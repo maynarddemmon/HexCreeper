@@ -1,7 +1,10 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu} from './helpers.mjs';
 
-const ITEMS = ['Character', 'Inventory', 'Go to', 'Explore', 'Swap', 'Jump', 'Attack', 'Use', 'Rally', 'Place · 5', 'Attach', 'Detach', 'Snake', 'Tree'];
+const ITEMS = [
+    'Character (H)', 'Inventory (I)', 'Go to (G)', 'Explore (O)', 'Swap (V)', 'Jump (J)', 'Attack (F)', 'Use (U)', 'Rally (R)',
+    'Place · 5 (P)', 'Attach (L)', 'Detach (B)', 'Snake (N)', 'Tree (T)'
+];
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -113,4 +116,14 @@ test('Place in the menu (or P) offers only the empty cells next to the selected 
         const g = hc.app.game, p = g.pieceAt(2, 0);
         return p && p.parentId === g.pieceAt(1, 0).id;
     })).toBe(true);
+});
+
+test('each menu item with a key shows it after its label', async ({page}) => {
+    await startGame(page);
+    await page.keyboard.press('Enter');
+    const labels = await page.locator('[role=menuitem]').evaluateAll(els => els.map(e => e.textContent));
+    expect(labels).toContain('Character (H)');
+    expect(labels).toContain('Inventory (I)');
+    expect(labels).toContain('Jump (J)');
+    expect(labels.every(l => /\([A-Z]\)$/.test(l))).toBe(true);
 });

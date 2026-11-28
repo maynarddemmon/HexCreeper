@@ -104,7 +104,7 @@ test('Cancel puts the points back; without points the sheet only shows, with Clo
 test('Character is first in the menu, and pulses while the piece has points to spend', async ({page}) => {
     await openMenu(page);
     const item = menuItem(page, 'Character');
-    await expect(page.getByRole('menuitem').filter({visible:true}).first()).toHaveText('Character');
+    await expect(page.getByRole('menuitem').filter({visible:true}).first()).toHaveText('Character (H)');
     await expect(item).not.toHaveClass(/attention/);
     await levelUp(page);
     await expect(item).toHaveClass(/attention/);

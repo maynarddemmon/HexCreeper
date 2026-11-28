@@ -161,7 +161,10 @@ export const pressStart = async page => {
 };
 
 // An item of the selected piece's menu, while it's open.
-export const menuItem = (page, text) => page.getByRole('menuitem', {name:text, exact:true}).filter({visible:true});
+// (By its label, with or without its key after it: "Jump (J)")
+export const menuItem = (page, text) => page.getByRole('menuitem', {
+    name:new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( \\([A-Z]\\))?$')
+}).filter({visible:true});
 
 // Opens the selected piece's menu, by clicking the piece again.
 export const openMenu = async page => {

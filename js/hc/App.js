@@ -571,7 +571,7 @@
                     enabled:() => !game.over && !!sel(),
                     run:() => startNav('tree')
                 }
-            ];
+            ].map(it => ({...it, key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id)?.toUpperCase()}));
         },
         
         /*  A menu of the actions piece p can do to the fixture at choice ({x, y}: see Use),

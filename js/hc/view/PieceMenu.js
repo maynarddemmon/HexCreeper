@@ -5,11 +5,15 @@
         
         {spacing, fontSizeMedium} = pkg.theme,
         
-        MENU_WIDTH = 120;
+        MENU_WIDTH = 130,
+        
+        // An item's label, with its key, if it has one: "Jump (J)"
+        labelOf = item => item.label() + (item.key ? ' (' + item.key + ')' : '');
     
     /*  A small menu that floats beside the selected piece, listing what can be done on or by
         it (opened by clicking the piece again, or with Enter: see App). items: [{label(), tip(), enabled(), run()}],
-        and optionally attention() (whether it has something waiting, so it pulses);
+        and optionally key (its key, shown after its label) and attention() (whether it
+        has something waiting, so it pulses);
         labels, tooltips, whether each is enabled and wants attention are refreshed every
         frame, so an item that can't be used shows, disabled. Picking an item calls
         onPick, then the item's run. */
@@ -28,7 +32,7 @@
             
             self.getIDE().setAttribute('role', 'menu');
             self._buttons = items.map(item => {
-                const btn = new pkg.Btn(self, {width:MENU_WIDTH, text:item.label(), fontSize:fontSizeMedium}, [{
+                const btn = new pkg.Btn(self, {width:MENU_WIDTH, text:labelOf(item), fontSize:fontSizeMedium}, [{
                     doActivated: () => {
                         if (item.enabled()) {
                             onPick();
@@ -49,7 +53,7 @@
         refresh: function() {
             for (const btn of this._buttons) {
                 const {item} = btn;
-                btn.setText(item.label());
+                btn.setText(labelOf(item));
                 btn.setTooltip(item.tip());
                 btn.setDisabled(!item.enabled());
                 btn[item.attention?.() ? 'addDomClass' : 'removeDomClass']('attention');
