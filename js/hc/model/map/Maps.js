@@ -154,6 +154,9 @@
                             if (f.destroyInto && !pkg.fixtures.get(f.destroyInto)) {
                                 console.warn('Fixture', f.id, 'leaves fixture', f.destroyInto, 'which there is none of');
                             }
+                            if (f.decay?.into && !pkg.fixtures.get(f.decay.into)) {
+                                console.warn('Fixture', f.id, 'decays into', f.decay.into, 'which there is none of');
+                            }
                         }
                         pkg.effects.define(data.effects);
                         
@@ -163,6 +166,9 @@
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);
                         }
                         for (const it of pkg.items.list()) {
+                            if (it.decay?.into && !pkg.items.get(it.decay.into)) {
+                                console.warn('Item', it.id, 'decays into', it.decay.into, 'which there is none of');
+                            }
                             if (it.category && !pkg.Items.categories().includes(it.category)) {
                                 console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
                             }

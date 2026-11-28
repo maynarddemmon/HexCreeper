@@ -62,6 +62,11 @@
 		"groundCapacity":1000,
 		"groundWeight":10000000, // 10 tonnes
 		"groundVolume":10000000, // 10 cubic metres
+		// Two stacks of a kind that decays (mold cakes) are one only if the one with longer
+		// to go has no more than this times as long as the other: 2, and cakes 10 turns from
+		// decaying stack with those 20 turns from it, but not 21 (see
+		// js/hc/model/Decayable.js). The stack decays when the sooner would have.
+		"decayStackFactor":2,
 		
 		// Thirst, hunger and fatigue (see js/hc/model/Needs.js): your pieces' needs, each in
 		// points (kept in hundredths), between its min and max; it starts at its upper. Each

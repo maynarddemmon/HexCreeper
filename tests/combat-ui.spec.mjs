@@ -126,7 +126,7 @@ test('a muted status effect shows in the character sheet, but has no icon; a hid
     await expect(page.getByText(/Marked/)).toHaveCount(0);
 });
 
-test('I opens the selected piece\'s character sheet', async ({page}) => {
+test('H opens the selected piece\'s character sheet', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
         g.selectedId = g.playerCoreId;
@@ -135,7 +135,7 @@ test('I opens the selected piece\'s character sheet', async ({page}) => {
     });
     await page.keyboard.press('h');
     await expect(page.getByText('Tess · Human · Urchin', {exact:true})).toBeVisible();
-    for (const text of ['Strength', 'Charisma', 'Melee accuracy', '0/20', '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
+    for (const text of ['Strength', 'Charisma', 'Melee accuracy', '0/100', '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
         await expect(page.getByText(text, {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel shows XP too)
     }
 });

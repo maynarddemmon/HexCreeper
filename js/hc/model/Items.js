@@ -36,6 +36,10 @@
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given
+        decay      if it decays, when and into what (see Decayable.js): an item decayed
+                   into a kind that stacks is as many of it, else one; what was in it goes
+                   into what held it (a piece's, or the ground under it, if it can't
+                   carry it)
     Entries can extend others (see Subtypes.js).
 
     An item is plain data, saved with the game: {id, kind, count}, count being how many
@@ -80,7 +84,7 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            Subtypes, isObj, attrs:{evaluate},
+            Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
             STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, NEED_UNIT, TILE_TYPE_FLOOR,
             formatVolume,
             isNatNum, isIntOfAtLeast
@@ -114,19 +118,20 @@
                 inventory = entry.inventory === undefined ? null : parseLimits(entry.inventory) ?? undefined,
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
                 {dose = 1, consumeCost = null, fluid = false, category = null} = entry,
+                decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && Object.values(effects).every(Boolean) && isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
-                    (category === null || isText(category));
+                    (category === null || isText(category)) && decay !== undefined;
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ...effects, dose, consumeCost, fluid, category
+                capacity, stack, inventory, equip, ...effects, dose, consumeCost, fluid, category, decay
             } : null;
         },
         
@@ -170,19 +175,23 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
-            quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null
+            quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null, decay:null
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
         howMany = (room, each) => each > 0 ? Math.floor(room / each + 1e-9) : Infinity,
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, inventory?}, all the way down.
+        // count, name?, expanded?, equipped?, decayAt?, remainsOf?, inventory?}, all the way
+        // down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
             (it.equipped === undefined || typeof it.equipped === 'boolean') &&
+            (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
+            (it.remainsOf === undefined || (isObj(it.remainsOf) &&
+                [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
     pkg.items = new Subtypes('item', parseItem);
@@ -226,11 +235,26 @@
         },
         
         /*  A new item of the kind with id kind, count of them, holding nothing. (More than
-            a stack is made into stacks when it's put somewhere: see addItem.) */
-        makeItem: function(kind, count = 1) {
+            a stack is made into stacks when it's put somewhere: see addItem.) It starts to
+            decay, if its kind does, or, made from item like (part of a stack), decays when
+            that does (see Decayable.js). */
+        makeItem: function(kind, count = 1, like = null) {
             const it = {id:this.nextItemId++, kind, count};
             if (this.itemKind(it).inventory) it.inventory = {items:[]};
+            if (like) {
+                this.keepDecay(like, it);
+            } else {
+                this.startDecay(it);
+            }
             return it;
+        },
+        
+        /*  What item it, someone's remains (remainsOf: {name} or {species}), is called, by
+            its kind: "corpse of Tess", "goblin bones"; or undefined (its kind's name). */
+        remainsName: function(it) {
+            const r = it.remainsOf, kindName = this.itemKind(it).name;
+            return r?.name ? i18n('item-remains-of', r.name, kindName) :
+                r?.species ? i18n('item-remains', r.species, kindName) : undefined;
         },
         
         /*  What item it is called: its own name, or its kind's (its plural for more
@@ -258,10 +282,11 @@
         /*  Item it's volume, in cubic centimetres (not counting what's in it). */
         itemVolume: function(it) {return this.itemKind(it).volume * it.count;},
         
-        /*  Whether item b can go in item a's stack. */
+        /*  Whether item b can go in item a's stack (decaying near enough together: see
+            Decayable.decayStacks). */
         stacksWith: function(a, b) {
             return a.kind === b.kind && this.itemKind(a).stack > 1 && a.name === undefined && b.name === undefined &&
-                !a.equipped && !b.equipped;
+                !a.equipped && !b.equipped && this.decayStacks(a, b);
         },
         
         /*  Whether item it is target, or holds it (at any depth). */
@@ -362,6 +387,8 @@
                         const n = Math.min(left, k.stack - i.count);
                         i.count += n;
                         left -= n;
+                        // (The stack decays when the sooner would.)
+                        if (it.decayAt < i.decayAt) this.setDecayAt(i, it.decayAt);
                     }
                 }
                 let next = it;
@@ -369,7 +396,7 @@
                     next.count = Math.min(left, k.stack);
                     left -= next.count;
                     items.push(next);
-                    if (left > 0) next = this.makeItem(it.kind, left);
+                    if (left > 0) next = this.makeItem(it.kind, left, it);
                 }
             }
             return problem;
@@ -382,7 +409,7 @@
             let retval = it;
             if (count < it.count) {
                 it.count -= count;
-                retval = this.makeItem(it.kind, count);
+                retval = this.makeItem(it.kind, count, it);
             } else {
                 items.splice(items.indexOf(it), 1);
             }
@@ -492,15 +519,71 @@
                 }
             } else {
                 const c = this.makeItem(corpse),
-                    into = c.inventory ? c : ground,
-                    kindName = this.itemKind(c).name;
+                    into = c.inventory ? c : ground;
                 c.expanded = true; // (what it had shows)
-                c.name = p.name ? i18n('item-remains-of', p.name, kindName) :
-                    species ? i18n('item-remains', species.name.toLowerCase(), kindName) : kindName;
+                // (Its bones are named for it too: see decayItem.)
+                if (p.name || species) c.remainsOf = p.name ? {name:p.name} : {species:species.name.toLowerCase()};
+                c.name = this.remainsName(c) ?? this.itemKind(c).name;
                 for (const it of had) this.addItem(into, it, true);
                 this.addItem(ground, c, true);
             }
             this.tidyGround(p.x, p.y);
+        },
+        
+        // ---- Decay (see Decayable.js) ----
+        /*  What holds things at the top: the pieces, the ground, and the fixtures that hold
+            things. */
+        itemTops: function() {
+            return [
+                ...this.pieces.values(), ...this.ground.values(), ...[...this.fixtures.values()].filter(f => f.inventory)
+            ];
+        },
+        
+        /*  Where item it is in the game: {holder (what holds it), top (what holds that, and
+            so on: a piece, a cell's ground or a fixture: see itemTops)}, or null. */
+        whereItem: function(it) {
+            for (const top of this.itemTops()) {
+                const found = this.findItem(top, it.id);
+                if (found?.item === it) return {holder:found.holder, top};
+            }
+            return null;
+        },
+        
+        /*  Item it decays (see Decayable.js): it's replaced, where it was, by what its decay
+            makes it, if anything: as many of that as there were of it, if that stacks, else
+            one, named for whose remains they were if it was (corpse to bones). What was in
+            it (unless its decay says not) goes where it was too: unequipped, and for a piece,
+            on the ground under it what it can't carry (see giveItem). Says so if you can see
+            it. */
+        decayItem: function(it, decay) {
+            const {holder, top} = this.whereItem(it),
+                kind = decay.into ? pkg.items.get(decay.into) : null,
+                into = kind ? this.makeItem(decay.into, kind.stack > 1 ? it.count : 1) : null,
+                put = thing => {
+                    if (holder === top && top.owner !== undefined) {
+                        this.giveItem(top, thing);
+                    } else {
+                        this.addItem(holder, thing, true);
+                    }
+                },
+                label = this.itemLabel(it);
+            this.takeOut(holder, it);
+            if (into) {
+                if (it.remainsOf) {
+                    into.remainsOf = it.remainsOf;
+                    into.name = this.remainsName(into);
+                }
+                put(into);
+            }
+            for (const thing of decay.contentsPreserved ? it.inventory?.items ?? [] : []) {
+                delete thing.equipped;
+                put(thing);
+            }
+            if (this.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
+            if (this.inSight(top.x, top.y)) {
+                const text = into ? i18n('fx-decay-into', label, this.itemLabel(into)) : i18n('fx-decay', label);
+                this.fx(top.x, top.y, text, '--place-ink', {});
+            }
         },
         
         // ---- Gold ----
@@ -1003,5 +1086,22 @@
             }
             return done;
         }
+    });
+    
+    // Items decay (see Decayable.js).
+    pkg.Decayable.handle({
+        is:thing => thing.kind !== undefined && thing.count !== undefined,
+        decayOf:function(it) {return this.itemKind(it).decay;},
+        each:function(fn) {
+            const walk = holder => {
+                for (const it of holder.inventory?.items ?? []) {
+                    fn(it);
+                    walk(it);
+                }
+            };
+            for (const top of this.itemTops()) walk(top);
+        },
+        there:function(it) {return !!this.whereItem(it);},
+        decay:function(it, decay) {this.decayItem(it, decay);}
     });
 })(hc);

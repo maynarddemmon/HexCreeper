@@ -26,7 +26,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Goals, pkg.Fixtures, pkg.Effects, pkg.Items,
-            pkg.Needs
+            pkg.Needs, pkg.Decayable
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -52,6 +52,7 @@
             this.turn = 1;
             this.nextId = 1;
             this.nextItemId = 1;             // for items (see Items.js)
+            this.decaying = new Map();       // turn -> Set of what decays then (see Decayable.js)
             this.nextBand = 1;               // for enemies spawned together (see newBand)
             this.pieces = new Map();         // id -> piece
             this.board = new Map();          // "x,y" -> id
@@ -239,6 +240,7 @@
             for (const [x, y] of o.corePath) this.extendCorePath(x, y);
             this.gameMap = o.gameMap ?? null;
             this._sightKey = null;
+            this.rebuildDecay();
         },
         
         key: function(x, y) { return x + ',' + y; },
@@ -837,6 +839,7 @@
             this.turn++;
             this.tickFixtures();
             if (this.over) return;
+            this.tickDecay();
             this.spawnGenerator.turnEnded();
             this.tickNeeds();
             if (this.over) return;

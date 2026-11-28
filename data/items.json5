@@ -34,6 +34,11 @@
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
+	//   decay:     {"byCountdown":n or [min, max], "into":"<item>", "contentsPreserved":true}:
+	//              n turns after it's made (rolled), it becomes into (as many of it, if it
+	//              stacks, else one), or without into it's gone; what's in it goes into what
+	//              held it, unless contentsPreserved is false (see js/hc/model/Decayable.js).
+	//              Corpses rot to bones, bones crumble to dust, and dust blows away.
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
@@ -57,7 +62,8 @@
 			"description":"What's left of something that died, and everything it had.",
 			"material":"flesh",
 			"volume":70000,
-			"inventory":{}
+			"inventory":{},
+			"decay":{"byCountdown":[100, 200], "into":"bones"}
 		},
 		"small_corpse":{
 			"extends":"corpse",
@@ -73,7 +79,27 @@
 			"description":"The dry shell a creeper leaves.",
 			"material":"fungus",
 			"volume":20000,
-			"weight":3000
+			"weight":3000,
+			"decay":{"byCountdown":[50, 100], "into":"dust"}
+		},
+		"bones":{
+			"category":"remains",
+			"name":"bones",
+			"plural":"bones",
+			"description":"Picked clean.",
+			"material":"bone",
+			"volume":5000,
+			"decay":{"byCountdown":[300, 500], "into":"dust"}
+		},
+		"dust":{
+			"category":"remains",
+			"name":"dust",
+			"plural":"dust",
+			"description":"A little heap of dust. It won't be here long.",
+			"material":"dust",
+			"volume":10,
+			"stack":1000,
+			"decay":{"byCountdown":[50, 100]}
 		},
 		
 		// Weapons (from Ouroboros)
@@ -195,7 +221,8 @@
 			"volume":100,
 			"stack":10,
 			"satiates":{"goblin":100, "hobgoblin":90, "orc":50, "half_orc":25, "ogre":75, "*":5},
-			"heals":{"goblin":0, "orc":0, "half_orc":0, "ogre":0, "*":-1}
+			"heals":{"goblin":0, "orc":0, "half_orc":0, "ogre":0, "*":-1},
+			"decay":{"byCountdown":[150, 300], "into":"dust"}
 		},
 		"crawler_stalk":{
 			"category":"food",

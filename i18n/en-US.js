@@ -191,6 +191,8 @@ myt.I18N.setDictionary({
 "item-remains":"$0 $1",
 "item-remains-of":"$1 of $0",
 "fx-take":"took $0",
+"fx-decay":"$0 decays away",
+"fx-decay-into":"$0 decays to $1",
 "fx-drop":"dropped $0",
 "fx-transfer":"moved $0",
 "fx-equip":"equipped $0",

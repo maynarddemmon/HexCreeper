@@ -230,6 +230,7 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.rules.hitMin = g.rules.hitMax = 100;
+        g.rules.xpToLevel = '20 * level';   // (pinned: the data tunes it)
         c.damage = [99, 99];
         c.hp = 10;
         // Goblins (5 xp each) next to the core, killed one at a time (with Attack, so the

@@ -46,7 +46,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.holes','hc.floors','hc.defineShadow').requires('hc.Subtypes','hc.cfg');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions').requires(
-        'hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.ITEM_GOLD'
+        'hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.ITEM_GOLD','hc.Decayable'
     );
     
     // Map
@@ -71,11 +71,12 @@ JS.Packages(file => {
         'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'
     );
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires('hc.attrs','hc.STAT_VARS','hc.NEEDS','hc.NEED_UNIT');
+    file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.Subtypes','hc.attrs','hc.solids','hc.STAT_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS'
+        'hc.Subtypes','hc.attrs','hc.solids','hc.STAT_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.Decayable'
     );
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.PIECE_TYPES','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Needs','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.PIECE_TYPES','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires('hc.cfg','hc.attrs','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS');
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     

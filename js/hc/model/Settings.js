@@ -131,6 +131,9 @@
             num('groundCapacity', 1000, 0, 1000000),
             num('groundWeight', 10000000, 0, 1000000000),  // 10 tonnes
             num('groundVolume', 10000000, 0, 1000000000),  // 10 cubic metres
+            // Two stacks of a kind that decays are one only if the one with longer to go has
+            // no more than this times as long as the other (see Decayable.decayStacks).
+            num('decayStackFactor', 2, 1, 1000, 0.1),
             // Costs (see Game.costRule): formulas of your levels (COST_VARS), rounded down.
             // (Not in rules.json5: a map can set them, as any rule.)
             expr('placeCost', '4 + ceil(levels / 2)', COST_VARS),   // to place a piece

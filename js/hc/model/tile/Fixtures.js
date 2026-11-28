@@ -76,6 +76,8 @@
     - access: a formula of its state: what's in it can be got at only when this isn't 0
       (default 1: a chest has to be open).
     When a container is gone, what was in it falls on the ground where it was.
+    - decay: if it decays, when and into what fixture (see Decayable.js): it's gone as if
+      broken (see removeFixture), what it decays into (if anything) in its place.
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece; loot gives gold coins to the
@@ -86,7 +88,7 @@
     'use strict';
     
     const {
-            Subtypes, hexDist, Items:{parseLimits, parseItemList},
+            Subtypes, hexDist, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, TILE_TYPE_FLOOR, ITEM_GOLD,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -223,7 +225,8 @@
                     describe:parseDescribe(e.describe, names),
                     inventory:e.inventory === undefined ? null : parseLimits(e.inventory) ?? undefined,
                     contents:parseItemList(e.contents),
-                    access:parseFormula(e.access, 1, names)
+                    access:parseFormula(e.access, 1, names),
+                    decay:parseDecay(e.decay)
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
                     typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
@@ -231,7 +234,7 @@
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
                     [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
-                    own.inventory !== undefined && own.contents && own.access !== undefined;
+                    own.inventory !== undefined && own.contents && own.access !== undefined && own.decay !== undefined;
             return ok ? own : null;
         },
         
@@ -277,6 +280,7 @@
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng);
             }
+            this.startDecay(f);
             return f;
         },
         
@@ -358,10 +362,11 @@
         },
         
         /*  Fixture f is gone (broken, used up, or its countdown has run out): it leaves the
-            floor its kind names (if there is one) under it, and the fixture its kind's
-            destroyInto names (if there is one) in its place, revealed if f was. What was in
-            it falls on the ground there. */
-        removeFixture: function(f) {
+            floor its kind names (if there is one) under it, and the fixture into names (if
+            there is one: its kind's destroyInto, if not given; for one that's decayed, its
+            decay's) in its place, revealed if f was. What was in it falls on the ground
+            there. */
+        removeFixture: function(f, into = this.fixtureType(f).destroyInto) {
             const kind = this.fixtureType(f),
                 k = this.key(f.x, f.y);
             this.fixtures.delete(k);
@@ -371,10 +376,10 @@
             if (pkg.floors.get(kind.floor)) {
                 this.tiles.set(k, this.makeTile(f.x, f.y, TILE_TYPE_FLOOR, kind.floor));
             }
-            if (pkg.fixtures.get(kind.destroyInto)) {
-                const into = this.makeFixture(f.x, f.y, kind.destroyInto, this.rngFor('rolls', k, 'into', this.turn));
-                if (f.revealedAt != null) into.revealedAt = this.turn;
-                this.fixtures.set(k, into);
+            if (pkg.fixtures.get(into)) {
+                const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
+                if (f.revealedAt != null) g.revealedAt = this.turn;
+                this.fixtures.set(k, g);
             }
             this._sightKey = null; // what's there may block sight differently
         },
@@ -609,6 +614,21 @@
         turnsLeft: function(t) {
             const {mode, n} = this.fixtureType(t).duration;
             return mode === 'countdown' && t.revealedAt != null ? Math.max(0, n - (this.turn - t.revealedAt)) : null;
+        }
+    });
+    
+    // Fixtures decay (see Decayable.js): as if broken, what they decay into (if anything) in
+    // their place; what's in one is gone with it, unless its decay keeps it.
+    pkg.Decayable.handle({
+        is:thing => thing.subtype !== undefined && FIXTURE_TYPES.includes(thing.type),
+        decayOf:function(f) {return this.fixtureType(f).decay;},
+        each:function(fn) {
+            for (const f of this.fixtures.values()) fn(f);
+        },
+        there:function(f) {return this.fixtures.get(this.key(f.x, f.y)) === f;},
+        decay:function(f, decay) {
+            if (!decay.contentsPreserved) delete f.inventory;
+            this.removeFixture(f, decay.into);
         }
     });
 })(hc);
