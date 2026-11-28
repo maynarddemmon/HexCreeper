@@ -7,7 +7,7 @@
         
         // 9 since 2026-11-27 (needs): saves made before then aren't loaded (nothing is kept just
         // for them).
-        SAVE_FORMAT_VERSION = 10,
+        SAVE_FORMAT_VERSION = 11,
         DEFAULT_STORAGE_KEY = 'hc.save',
         
         readStorage = key => {

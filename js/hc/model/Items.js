@@ -182,7 +182,7 @@
         howMany = (room, each) => each > 0 ? Math.floor(room / each + 1e-9) : Infinity,
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, expanded?, equipped?, decayAt?, remainsOf?, inventory?}, all the way
+        // count, name?, expanded?, equipped?, decayAt?, decayLeft?, remainsOf?, inventory?}, all the way
         // down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
@@ -190,6 +190,7 @@
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
             (it.equipped === undefined || typeof it.equipped === 'boolean') &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
+            (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
                 [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
             (it.inventory === undefined || isInventory(it.inventory)));
@@ -382,13 +383,13 @@
                 const k = this.itemKind(it),
                     items = (holder.inventory ??= {items:[]}).items;
                 let left = it.count;
+                this.decayIn(it, holder); // (its countdown pauses or goes on there: see Decayable.js)
                 for (const i of items) {
                     if (left > 0 && this.stacksWith(i, it) && i.count < k.stack) {
                         const n = Math.min(left, k.stack - i.count);
                         i.count += n;
                         left -= n;
-                        // (The stack decays when the sooner would.)
-                        if (it.decayAt < i.decayAt) this.setDecayAt(i, it.decayAt);
+                        this.soonerDecay(i, it); // (the stack decays when the sooner would)
                     }
                 }
                 let next = it;

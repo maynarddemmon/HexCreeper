@@ -18,8 +18,9 @@ test('the data: corpses rot to bones, bones and mold cake to dust, dust to nothi
         ];
     });
     expect(r).toEqual([
-        {min:100, max:200, into:'bones', contentsPreserved:true}, 'bones', 'dust', 'dust', 'dust',
-        {min:50, max:100, into:null, contentsPreserved:true}, null
+        {min:100, max:200, into:'bones', contentsPreserved:true, insideOf:null, notInsideOf:null},
+        'bones', 'dust', 'dust', 'dust',
+        {min:50, max:100, into:null, contentsPreserved:true, insideOf:null, notInsideOf:null}, null
     ]);
 });
 
@@ -78,13 +79,14 @@ test('stacks merge only within decayStackFactor of each other; the sooner counts
         g.addItem(c, cakes(20), true);
         g.addItem(c, cakes(10), true);      // 20 is twice 10: one stack, decaying in 10
         g.addItem(c, cakes(21), true);      // over twice 10: a stack of its own
-        const out = [c.inventory.items.map(it => [it.count, it.decayAt - g.turn])];
+        // (Carried, they're paused: what counts is the turns they have left.)
+        const left = () => c.inventory.items.map(it => [it.count, g.decayTurnsLeft(it)]), out = [left()];
         g.rules.decayStackFactor = 3;
         g.addItem(c, cakes(30), true);      // three times 10
-        out.push(c.inventory.items.map(it => [it.count, it.decayAt - g.turn]));
+        out.push(left());
         // Part of a stack decays when it did.
         const part = g.takeOut(c, c.inventory.items[0], 1);
-        out.push(part.decayAt - g.turn);
+        out.push(g.decayTurnsLeft(part));
         return out;
     });
     expect(r).toEqual([[[2, 10], [1, 21]], [[3, 10], [1, 21]], 10]);
@@ -128,4 +130,66 @@ test('what\'s due is found again from the things when a game is loaded', async (
         return out;
     });
     expect(r).toEqual([true, 2]);
+});
+
+test('insideOf, notInsideOf: a countdown runs only where its holder is allowed, paused elsewhere', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ground = g.groundAt(0, 0, true), pouch = g.makeItem('belt_pouch'),
+            flask = g.makeItem('flask'), out = [];
+        g.enemyPhase = () => {};
+        // Mold cake: not carried, nor in a container (category) item
+        const cake = g.makeItem('mold_cake');
+        g.addItem(ground, cake, true);
+        const at = cake.decayAt;
+        out.push(g.decaying.get(at)?.has(cake));
+        g.takeOut(ground, cake);
+        g.addItem(c, cake, true);                       // carried: paused
+        out.push(cake.decayAt, cake.decayLeft === at - g.turn);
+        g.playerWait();
+        g.playerWait();
+        out.push(cake.decayLeft === at - g.turn + 2);   // (it kept its turns left)
+        g.takeOut(c, cake);
+        g.addItem(c, pouch, true);
+        g.addItem(pouch, cake, true);                   // in a pouch: still paused
+        out.push(cake.decayAt);
+        g.takeOut(pouch, cake);
+        g.addItem(ground, cake, true);                  // on the ground: going on, from where it was
+        out.push(cake.decayAt === at + 2);
+        // Named places: by kind ("item.flask") and by fixture kind
+        const parse = places => hc.Decayable.parseDecay({byCountdown:1, insideOf:places}).insideOf,
+            inside = (places, holder) => g.decaysIn({insideOf:parse(places), notInsideOf:null}, holder),
+            fixture = subtype => g.makeFixture(5, 5, subtype, () => 0, 'feature');
+        out.push(
+            inside(['item.flask'], flask), inside(['item.flask'], pouch),
+            inside(['hex', 'fixture.chest'], fixture('chest')),
+            inside(['fixture.feature'], fixture('table')), inside(['hex'], c)
+        );
+        return out;
+    });
+    expect(r).toEqual([true, undefined, true, true, undefined, true, true, false, true, true, false]);
+});
+
+test('the data: bones and mold cake keep in a pack, or a container in it; on an enemy too', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, e = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'), cake = g.makeItem('mold_cake', 3),
+            places = id => [hc.items.get(id).decay.notInsideOf.map(p => p.sort + (p.id ? '.' + p.id : ''))];
+        g.addItem(e, cake, true);
+        return [places('bones'), places('mold_cake'), cake.decayAt, cake.decayLeft > 0];
+    });
+    expect(r).toEqual([[['piece', 'item.container']], [['piece', 'item.container']], undefined, true]);
+});
+
+test('parsing places: a sort, or item or fixture with what after a dot; nothing else', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const p = places => hc.Decayable.parseDecay({byCountdown:5, insideOf:places})?.insideOf;
+        return [
+            p(['hex', 'piece', 'item.drink', 'fixture.chest', 'fixture']),
+            p(['hex.x']), p(['cave']), p(['item.']), p('hex')
+        ];
+    });
+    expect(r).toEqual([
+        [{sort:'hex', id:null}, {sort:'piece', id:null}, {sort:'item', id:'drink'}, {sort:'fixture', id:'chest'},
+            {sort:'fixture', id:null}],
+        undefined, undefined, undefined, undefined
+    ]);
 });

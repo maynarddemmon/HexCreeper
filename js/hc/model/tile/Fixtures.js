@@ -280,7 +280,7 @@
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng);
             }
-            this.startDecay(f);
+            this.startDecay(f, {x, y}); // (in its hex)
             return f;
         },
         

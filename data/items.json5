@@ -39,6 +39,12 @@
 	//              stacks, else one), or without into it's gone; what's in it goes into what
 	//              held it, unless contentsPreserved is false (see js/hc/model/Decayable.js).
 	//              Corpses rot to bones, bones crumble to dust, and dust blows away.
+	//              "insideOf" and "notInsideOf": where it decays (its countdown paused
+	//              elsewhere): only while what holds it (not what holds that) is one of
+	//              insideOf's, and none of notInsideOf's: "hex" (loose on the ground),
+	//              "piece" (carried), "item" or "item.<category or kind>", "fixture" or
+	//              "fixture.<type or kind>". Bones and mold cake keep in a pack (or a pouch
+	//              in it, or anywhere), so the goblins' food doesn't turn to dust on them.
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
@@ -89,7 +95,7 @@
 			"description":"Picked clean.",
 			"material":"bone",
 			"volume":5000,
-			"decay":{"byCountdown":[300, 500], "into":"dust"}
+			"decay":{"byCountdown":[300, 500], "into":"dust", "notInsideOf":["piece", "item.container"]}
 		},
 		"dust":{
 			"category":"remains",
@@ -222,7 +228,7 @@
 			"stack":10,
 			"satiates":{"goblin":100, "hobgoblin":90, "orc":50, "half_orc":25, "ogre":75, "*":5},
 			"heals":{"goblin":0, "orc":0, "half_orc":0, "ogre":0, "*":-1},
-			"decay":{"byCountdown":[150, 300], "into":"dust"}
+			"decay":{"byCountdown":[150, 300], "into":"dust", "notInsideOf":["piece", "item.container"]}
 		},
 		"crawler_stalk":{
 			"category":"food",

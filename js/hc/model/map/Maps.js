@@ -1,7 +1,7 @@
 (pkg => {
     'use strict';
     
-    const {cfg:{DATA_BASE_DIR}, isObj, ITEM_GOLD} = pkg,
+    const {cfg:{DATA_BASE_DIR}, isObj, ITEM_GOLD, FIXTURE_TYPES} = pkg,
         
         MAPS_DIR = DATA_BASE_DIR + 'gamemap/',
         
@@ -165,7 +165,22 @@
                         if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);
                         }
+                        // What decays where (see Decayable.js: insideOf): each item category or
+                        // kind, fixture type or kind named, there is.
+                        const placeKnown = ({sort, id}) => id === null ||
+                                (sort === 'item' ? pkg.Items.categories().includes(id) || !!pkg.items.get(id) :
+                                    FIXTURE_TYPES.includes(id) || !!pkg.fixtures.get(id)),
+                            warnPlaces = (what, k) => {
+                                for (const p of [...k.decay?.insideOf ?? [], ...k.decay?.notInsideOf ?? []]) {
+                                    if (!placeKnown(p)) {
+                                        const place = p.sort + '.' + p.id;
+                                        console.warn(what, k.id, 'decays (or not) inside', place, 'which there is none of');
+                                    }
+                                }
+                            };
+                        for (const f of pkg.fixtures.list()) warnPlaces('Fixture', f);
                         for (const it of pkg.items.list()) {
+                            warnPlaces('Item', it);
                             if (it.decay?.into && !pkg.items.get(it.decay.into)) {
                                 console.warn('Item', it.id, 'decays into', it.decay.into, 'which there is none of');
                             }
