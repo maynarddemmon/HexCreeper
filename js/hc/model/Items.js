@@ -719,10 +719,9 @@
             'piece'), the ground under it ('ground': with nothing on it, one that isn't
             kept), and the fixtures you know of with an inventory on its cell or next to it
             ('fixture:x,y'), open if they can be got at now (see fixtureOpen), and the ground
-            next to it where something there holds things (a corpse: 'near:x,y',
-            containersOnly: only those things, and what's in them, can be got at; nothing
-            can be put there but in them). dir: where it is, an index into hex.dirs, or -1
-            for p's own cell. */
+            next to it where there's something ('near:x,y': all of it, since 2026-11-28; only
+            what held things, a corpse, before). dir: where it is, an index into hex.dirs,
+            or -1 for p's own cell. */
         reachHolders: function(p) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
@@ -734,13 +733,10 @@
                     out.push({ref:'fixture:' + this.key(f.x, f.y), holder:f, open:this.fixtureOpen(f), dir});
                 }
             }
-            // What holds things on the ground next to it (a corpse): only those, not what's
-            // loose there.
+            // What's on the ground next to it
             pkg.hex.dirs.forEach(([dx, dy], dir) => {
                 const g = this.groundAt(p.x + dx, p.y + dy);
-                if (g?.inventory.items.some(it => it.inventory)) {
-                    out.push({ref:'near:' + this.key(g.x, g.y), holder:g, open:true, dir, containersOnly:true});
-                }
+                if (g?.inventory.items.length) out.push({ref:'near:' + this.key(g.x, g.y), holder:g, open:true, dir});
             });
             return out;
         },
@@ -751,15 +747,7 @@
         reachItem: function(p, id) {
             let retval = null;
             for (const top of this.reachHolders(p)) {
-                let found = null;
-                if (top.containersOnly) {
-                    // (Only what holds things, and what's in them)
-                    for (const it of top.holder.inventory.items) {
-                        if (it.inventory) found ??= it.id === id ? {item:it, holder:top.holder} : this.findItem(it, id);
-                    }
-                } else if (top.open) {
-                    found = this.findItem(top.holder, id);
-                }
+                const found = top.open ? this.findItem(top.holder, id) : null;
                 if (found) {
                     retval = {...found, top};
                     break;
@@ -777,9 +765,8 @@
                 const found = this.reachItem(p, ref);
                 retval = found?.item.inventory ? found.item : null;
             } else {
-                // (Not the ground next to it: what was put there it couldn't get at.)
                 const top = this.reachHolders(p).find(t => t.ref === ref);
-                retval = top?.open && !top.containersOnly ? top.holder : null;
+                retval = top?.open ? top.holder : null;
             }
             return retval;
         },

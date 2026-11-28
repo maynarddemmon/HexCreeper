@@ -351,14 +351,11 @@
                     ...game.reachHolders(p).map(top => ({
                         ref:top.ref,
                         title:title(top),
-                        summary:top.open && !top.containersOnly ? summary(top.holder, top.ref !== 'ground') : '',
+                        summary:top.open ? summary(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : '',
                         open:top.open,
                         expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
-                        takeAll:top.ref === 'piece' || top.containersOnly ? null : why(game.takeAllProblem(p, top.ref)),
-                        // (On the ground next to it, only what holds things: a corpse)
-                        rows:!top.open ? [] : top.containersOnly ?
-                            rows({inventory:{items:top.holder.inventory.items.filter(it => it.inventory)}}, false) :
-                            rows(top.holder, top.ref === 'piece')
+                        takeAll:top.ref === 'piece' ? null : why(game.takeAllProblem(p, top.ref)),
+                        rows:top.open ? rows(top.holder, top.ref === 'piece') : []
                     })),
                     ...game.fluidSources(p).map(sourceSection)
                 ],

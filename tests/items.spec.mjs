@@ -456,7 +456,7 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
     await expect(page.getByText('Table (here)')).toBeHidden();
 });
 
-test('corpses next to a piece can be got at (only what holds things there, and what\'s in it)', async ({page}) => {
+test('what\'s on the ground next to a piece can be got at, all of it, and things put there', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
@@ -472,14 +472,14 @@ test('corpses next to a piece can be got at (only what holds things there, and w
         g.addItem(g.groundAt(2, 0, true), far);
         out.push(g.reachHolders(c).filter(t => t.ref.startsWith('near:')).map(t => t.ref + '@' + t.dir));
         out.push(!!g.reachItem(c, dagger.id), !!g.reachItem(c, loose.id), !!g.reachItem(c, far.id));
-        // Nothing goes on the ground there, but in the corpse it can.
-        out.push(g.transferProblem(c, dagger.id, 'near:1,0'));
+        // Onto the ground there, or into the corpse
+        out.push(g.transferProblem(c, dagger.id, 'near:1,0'), g.takeAllProblem(c, 'near:1,0'));
         out.push(g.playerTake(c, dagger.id), g.playerTransfer(c, dagger.id, corpse.id), g.playerTake(c, corpse.id) || g.takeProblem(c, corpse.id));
         // Taken away, the ground there is let go of (once nothing's left)
         g.findItem(g.groundAt(1, 0), loose.id);
         return out;
     });
-    expect(r).toEqual([['near:1,0@1'], true, false, false, 'nowhere', true, true, 'weight']);
+    expect(r).toEqual([['near:1,0@1'], true, true, false, '', '', true, true, 'weight']);
 });
 
 test('a flask can be drunk from as it is', async ({page}) => {
@@ -623,4 +623,18 @@ test('H and I switch between the Inventory dialog and the character sheet; H clo
     await page.keyboard.press('h');
     await expect(page.locator('.myt-CharacterSheet')).toBeHidden();
     await expect(inventory).toBeHidden();
+});
+
+test('the Inventory dialog lists all that\'s on the ground next to the piece, not just corpses', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, ground = g.groundAt(1, 0, true);
+        g.addItem(ground, g.makeItem('dagger'), true);
+        g.addItem(ground, g.makeItem('canteen'), true);
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText('On the ground (east)')).toBeVisible();
+    await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
+    await expect(page.getByText('canteen', {exact:true}).last()).toBeVisible();
 });
