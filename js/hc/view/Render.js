@@ -11,13 +11,14 @@
             cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT},
             TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
-            AP_UNIT
+            AP_UNIT, hexDist
         } = pkg,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
         LEVEL_UP_RINGS = 3,
         ENEMY_ARROW_SIZE = 0.75,     // an off-board enemy squad's arrow, of your core's
+        ORIGIN_ARROW_SIZE = 0.75,    // and the map's origin's
         // The board as you see it, in pixels in from each edge of the canvas: the header
         // and footer lie over the top and bottom of it. Off-board arrows show for what's
         // outside it, and run along its edges, ARROW_INSET further in.
@@ -26,6 +27,8 @@
         BOARD_INSET_BOTTOM = FOOTER_HEIGHT,
         BOARD_INSET_LEFT = 0,
         ARROW_INSET = 22,
+        ARROW_DIST_GAP = 22,         // an arrow's distance, this far back from it (times its size)
+        ARROW_DIST_FONT = 12,
         
         // A hole's rim lines fade into it in this many steps (see drawTile): each a part of
         // the line drawn fainter, rather than a gradient, since making a gradient for every
@@ -678,8 +681,9 @@
             return [0, 2, 4].map(i => parseInt(long.slice(i, i + 2), 16) || 0);
         },
         
-        // Under the HP bar (red), a thinner one for the piece's action points (white), out
-        // of its pool, with a tick at each whole point.
+        // Under the HP bar (red), a thinner one for the piece's action points (white, and
+        // light grey for the part of a point past its whole ones), out of its pool, with a
+        // tick at each whole point.
         drawBars = (p, cx, cy, s) => {
             const w = s * 0.56,
                 h = Math.max(3, s * 0.06),
@@ -696,7 +700,10 @@
             if (pool > 0) {
                 const ay = y + h + 1,
                     ah = Math.max(2, h * 0.5);
-                bar(ay, ah, p.ap / pool, '--ap-bar');
+                // (The part of a point past its whole points in a lighter colour)
+                bar(ay, ah, p.ap / pool, '--ap-bar-partial');
+                ctx.fillStyle = css('--ap-bar');
+                ctx.fillRect(x, ay, w * Math.min(1, Math.floor(p.ap / AP_UNIT) * AP_UNIT / pool), ah);
                 ctx.fillStyle = css('--bg');
                 for (let k = AP_UNIT; k < pool; k += AP_UNIT) {
                     ctx.fillRect(x + w * k / pool - 0.5, ay, 1, ah);
@@ -735,6 +742,16 @@
                 }
             }
         };
+    
+    /*  How far cell c, at (sx, sy) on the screen, is from the board as you see it (see
+        BOARD_INSET_TOP...), in hexes, give or take: from the cell at the edge of it nearest
+        (sx, sy) on the screen, some of which you can see. For off-board arrows. */
+    V.edgeDistance = (c, sx, sy) => {
+        const right = V.W - BOARD_INSET_RIGHT, bottom = V.H - BOARD_INSET_BOTTOM;
+        return hexDist(c, V.cellAt(
+            Math.min(right - 1, Math.max(BOARD_INSET_LEFT, sx)), Math.min(bottom - 1, Math.max(BOARD_INSET_TOP, sy))
+        ));
+    };
     
     /*  Draws a frame: floor and fog, quadrant tint, tiles, grid lines, highlights, the golden
         path, links, pieces and effects. */
@@ -1124,7 +1141,11 @@
         
         // Off-screen indicators: an arrow at the edge of the board (as you see it, between
         // the header and footer: see BOARD_INSET_TOP...), pointing (from its middle) at
-        // what's off it. Red, and smaller, for each enemy squad you can see none of on the
+        // what's off it, with how far it is in hexes from the board (from the nearest cell
+        // you can see some of, give or take: the one at the edge nearest it, on the screen)
+        // beside it, on the side towards the middle. White, and smaller, for the map's
+        // origin (0, 0: where you started),
+        // under the rest; red, and smaller, for each enemy squad you can see none of on the
         // board, at its leader (or, if you can't see that, a piece of it you can); gold for
         // your core, over them.
         const left = BOARD_INSET_LEFT,
@@ -1132,24 +1153,39 @@
             right = W - BOARD_INSET_RIGHT,
             bottom = H - BOARD_INSET_BOTTOM,
             offBoard = (sx, sy) => sx < left || sx > right || sy < top || sy > bottom,
-            edgeArrow = (sx, sy, color, size) => {
+            // The arrow for cell c, at (sx, sy) on the screen
+            edgeArrow = (c, sx, sy, color, size) => {
                 const ax = Math.min(right - ARROW_INSET, Math.max(left + ARROW_INSET, sx)),
-                    ay = Math.min(bottom - ARROW_INSET, Math.max(top + ARROW_INSET, sy));
-                ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(sy - (top + bottom) / 2, sx - (left + right) / 2)); ctx.scale(size, size);
+                    ay = Math.min(bottom - ARROW_INSET, Math.max(top + ARROW_INSET, sy)),
+                    angle = Math.atan2(sy - (top + bottom) / 2, sx - (left + right) / 2),
+                    back = ARROW_DIST_GAP * size;
+                ctx.save(); ctx.translate(ax, ay); ctx.rotate(angle); ctx.scale(size, size);
                 ctx.fillStyle = css(color);
                 ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
                 ctx.restore();
+                ctx.save();
+                ctx.font = `600 ${ARROW_DIST_FONT}px ui-sans-serif, system-ui, sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.lineWidth = 3; ctx.strokeStyle = '#000a'; ctx.lineJoin = 'round'; ctx.fillStyle = css(color);
+                const text = String(V.edgeDistance(c, sx, sy)),
+                    tx = ax - Math.cos(angle) * back, ty = ay - Math.sin(angle) * back;
+                ctx.strokeText(text, tx, ty);
+                ctx.fillText(text, tx, ty);
+                ctx.restore();
             };
+        const [ox, oy] = cellCenter(0, 0);
+        if (offBoard(ox, oy)) edgeArrow({x:0, y:0}, ox, oy, '--origin-arrow', ORIGIN_ARROW_SIZE);
         for (const leader of game.piecesOf('enemy').filter(e => !game.parent(e))) {
             const seen = game.group(leader).filter(e => game.inSight(e.x, e.y)).map(e => [e, cellCenter(e.x, e.y)]);
             if (seen.length && seen.every(([, [sx, sy]]) => offBoard(sx, sy))) {
-                edgeArrow(...(seen.find(([e]) => e === leader) ?? seen[0])[1], '--enemy-arrow', ENEMY_ARROW_SIZE);
+                const [e, at] = seen.find(([q]) => q === leader) ?? seen[0];
+                edgeArrow(e, ...at, '--enemy-arrow', ENEMY_ARROW_SIZE);
             }
         }
         const core = game.getPlayerCore();
         if (core) {
             const [sx, sy] = cellCenter(core.x, core.y);
-            if (offBoard(sx, sy)) edgeArrow(sx, sy, '--core', 1);
+            if (offBoard(sx, sy)) edgeArrow(core, sx, sy, '--core', 1);
         }
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));

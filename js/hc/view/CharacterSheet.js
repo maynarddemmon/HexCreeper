@@ -425,6 +425,25 @@
             const self = this;
             self.hide();
             if (self._mode === 'create') self._onCancel?.();
+        },
+        
+        /*  H, which opens it, closes it too (levelling, as Cancel does); I switches to the
+            Inventory dialog (as Inventory does). Not creating, nor while typing in a
+            field. */
+        _keyDownCapture: function(event) {
+            const code = M.KeyObservable.getCodeFromEvent(event),
+                typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+            let retval;
+            if (this._mode !== 'create' && !typing && code === 'KeyH') {
+                this.doCancel();
+                retval = false;
+            } else if (this._mode !== 'create' && !typing && code === 'KeyI' && this._onInventory) {
+                this._onInventory();
+                retval = false;
+            } else {
+                retval = this.callSuper(event);
+            }
+            return retval;
         }
     });
 })(hc);

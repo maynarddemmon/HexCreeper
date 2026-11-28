@@ -3,7 +3,7 @@
 
     const JSClass = JS.Class,
         M = myt,
-        {I18N:{get:i18n}, Text, SpacedLayout} = M,
+        {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
 
         {
             WideView, UnderlineBtn, ICON_CANCEL,
@@ -14,12 +14,12 @@
             }
         } = pkg,
 
-        PANEL_WIDTH = 640,
+        PANEL_WIDTH = 700,
         ROW_HEIGHT = rowHeight - 6,
         INDENT = 16,           // each level deeper, in what holds it
         TOGGLE_WIDTH = 16,     // a container's ▸ / ▾
         BTN_WIDTH = 64,        // each action
-        SLOTS = 3,             // the actions a row can have: take or drop, take all, transfer
+        SLOTS = 4,             // a row's actions: take or drop; eat or drink; take all, equip or fill; transfer
         WEIGHT_WIDTH = 72,
         ACTIONS_X = PANEL_WIDTH - padding - SLOTS * BTN_WIDTH,
         WEIGHT_X = ACTIONS_X - padding - WEIGHT_WIDTH,
@@ -80,7 +80,8 @@
 
         /*  An item: a ▸ / ▾ to show or hide what's in it (if it holds things), what it is
             (indented as deep as it is in what holds it), what it weighs, and its actions'
-            buttons. */
+            buttons; with divider, a faint line over it, from where it starts, where a new
+            group starts (see Items.inventoryOrder). */
         ItemRow = new JSClass('ItemRow', WideView, {
             initNode: function(parent, attrs) {
                 const self = this,
@@ -93,6 +94,12 @@
                 self.callSuper(parent, attrs);
 
                 const x = padding + row.depth * INDENT;
+                if (row.divider) {
+                    new View(self, {
+                        x, width:PANEL_WIDTH - padding - x, height:1,
+                        bgColor:colorTextMuted, opacity:0.35, ignoreLayout:true
+                    });
+                }
                 if (row.container) toggleBtn(self, x, row.label, expanded, () => onToggle(row.id), {item:row.id});
                 new Text(self, {
                     x:x + TOGGLE_WIDTH, y:3, width:WEIGHT_X - x - TOGGLE_WIDTH - padding, text:row.label,
@@ -141,8 +148,9 @@
                     Items.reachHolder; open: whether what's in it can be got at; expanded:
                     whether what's in it shows, or null if it always does; takeAll: why it
                     can't all be taken, '' if it can, or null for no Take all), its rows
-                    [{id, label, weight, depth, container, expanded, equipped, fluid,
-                    actions}] (actions: {take, drop, takeAll, transfer, equip, consume,
+                    [{id, label, weight, depth, divider, container, expanded, equipped,
+                    fluid, actions}] (divider: a new group starts there; actions: {take,
+                    drop, takeAll, transfer, equip, consume,
                     fill}, each why it can't be done, '' if it can, if it's offered: equip
                     is Equip, or Unequip for what's equipped; consume Eat, or Drink for a
                     fluid). A section for a stream or pool (something to drink from, not
@@ -150,6 +158,7 @@
                     note (what to say in place of its rows: an I18N key).
                 onSheet()   switches to the piece's character sheet (Character, on the
                     left of the footer)
+                onEndTurn()  ends the turn (Space), the dialog staying open
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, takeAll, transfer, equip, unequip, eat, drink,
@@ -164,12 +173,15 @@
             this._opts = opts;
             this._moving = null;
             this.setTitle(opts.title);
+            this.getContentView().getIDE().scrollTop = 0;
             this.refresh();
         },
 
-        /*  Brings it up to date. */
+        /*  Brings it up to date, scrolled where it was (after an action, say). */
         refresh: function() {
             const self = this,
+                scroller = self.getContentView().getIDE(),
+                scrollTop = scroller.scrollTop,
                 {describe, tips, hereProblem, onAction, onToggle} = self._opts,
                 moving = self._moving,
                 container = self._container,
@@ -217,7 +229,7 @@
                     );
                 } else if (section.takeAll != null) {
                     actionBtn(
-                        head, 1, 'takeAll', tips.takeAll(section.title), section.takeAll,
+                        head, 2, 'takeAll', tips.takeAll(section.title), section.takeAll,
                         act('takeAll', null, section.ref), data
                     );
                 }
@@ -247,7 +259,7 @@
                         }
                         if (takeAll != null) {
                             actionBtn(
-                                view, 1, 'takeAll', tips.takeAll(row.label), takeAll, act('takeAll', null, row.id), item
+                                view, 2, 'takeAll', tips.takeAll(row.label), takeAll, act('takeAll', null, row.id), item
                             );
                         }
                         if (consume != null) {
@@ -255,14 +267,14 @@
                             actionBtn(view, 1, action, tips[action](row.label, row.id), consume, act(action, row.id), item);
                         }
                         if (fill != null) {
-                            actionBtn(view, 1, 'fill', tips.fill(row.label), fill, act('fill', row.id), item);
+                            actionBtn(view, 2, 'fill', tips.fill(row.label), fill, act('fill', row.id), item);
                         }
                         if (equip != null) {
                             const action = row.equipped ? 'unequip' : 'equip';
-                            actionBtn(view, 1, action, tips[action](row.label, row.id), equip, act(action, row.id), item);
+                            actionBtn(view, 2, action, tips[action](row.label, row.id), equip, act(action, row.id), item);
                         }
                         if (transfer != null) {
-                            actionBtn(view, 2, 'transfer', tips.transfer(row.label), transfer, () => {
+                            actionBtn(view, 3, 'transfer', tips.transfer(row.label), transfer, () => {
                                 self._moving = {id:row.id, label:row.label};
                                 self.refresh();
                             }, item);
@@ -271,6 +283,7 @@
                 }
             }
             self.setContentHeightToFit(container.height);
+            scroller.scrollTop = scrollTop;
         },
 
         /*  Esc (or ×) in a Transfer leaves it (then closes). */
@@ -281,6 +294,30 @@
             } else {
                 this.callSuper();
             }
+        },
+        
+        /*  I, which opens it, closes it too (a Transfer and all); H switches to the
+            character sheet (as Character does); Space ends the turn (no button takes it: see
+            Btn). */
+        _keyDownCapture: function(event) {
+            const code = M.KeyObservable.getCodeFromEvent(event);
+            let retval;
+            if (code === 'KeyI') {
+                this._moving = null;
+                this.doClose();
+                retval = false;
+            } else if (code === 'KeyH' && this._opts?.onSheet) {
+                this._moving = null;
+                this._opts.onSheet();
+                retval = false;
+            } else if (code === M.global.keys.CODE_SPACE) {
+                event.value.preventDefault();
+                this._opts?.onEndTurn?.();
+                retval = false;
+            } else {
+                retval = this.callSuper(event);
+            }
+            return retval;
         }
     });
 })(hc);

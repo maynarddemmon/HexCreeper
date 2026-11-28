@@ -5,7 +5,7 @@ const settingsTitle = page => page.getByText('Settings', {exact:true}).filter({v
 
 test('the header has every button, and End Turn ends the turn', async ({page}) => {
     await startGame(page);
-    for (const name of ['End Turn', 'Move: Fixed', 'Center', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
+    for (const name of ['End Turn', 'Center', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
         await expect(button(page, name)).toBeVisible();
     }
     await button(page, 'End Turn').click();
@@ -125,12 +125,11 @@ test('shift-click moves just the piece, in Fixed or Follow', async ({page}) => {
         hc.app.centerOn(false);
     });
     // Where the core and the piece linked to it are, after a shift-click to the core's left
-    const shiftClick = async mode => {
-        await page.evaluate(mode => {
+    const shiftClick = async () => {
+        await page.evaluate(() => {
             const g = hc.app.game;
-            g.moveMode = mode;
             g.selectedId = g.playerCoreId;
-        }, mode);
+        });
         await page.keyboard.down('Shift');
         await page.mouse.click(...await cellOnPage(page, -1, 0));
         await page.keyboard.up('Shift');
@@ -143,15 +142,7 @@ test('shift-click moves just the piece, in Fixed or Follow', async ({page}) => {
     expect(await shiftShown()).toBe(true);
     await page.keyboard.up('Shift');
     expect(await shiftShown()).toBe(false);
-    expect(await shiftClick('fixed')).toEqual([[-1, 0], [1, 0]]); // the core alone
-    // Back where it was, on a new turn
-    await page.evaluate(() => {
-        const g = hc.app.game;
-        g.playerWait();
-        g.playerAct(g.getPlayerCore(), 0, 0, 'free');
-        g.playerWait();
-    });
-    expect(await shiftClick('follow')).toEqual([[-1, 0], [1, 0]]);
+    expect(await shiftClick()).toEqual([[-1, 0], [1, 0]]); // the core alone
 });
 
 test('clicking a cell the selected piece can jump to jumps it there', async ({page}) => {
@@ -168,11 +159,6 @@ test('clicking a cell the selected piece can jump to jumps it there', async ({pa
         const c = hc.app.game.getPlayerCore();
         return [c.x, c.y, c.ap];
     });
-    // Not in Follow mode
-    await page.evaluate(() => {hc.app.game.moveMode = 'follow';});
-    await page.mouse.click(...await cellOnPage(page, 2, -1));
-    expect(await core()).toEqual([0, 0, 200]);
-    await page.evaluate(() => {hc.app.game.moveMode = 'fixed';});
     // Hovering shows it there, as a ghost, and a click jumps.
     await page.mouse.move(...await cellOnPage(page, 2, -1));
     expect(await page.evaluate(() => hc.view.jumpAt(hc.app.game.getPlayerCore(), hc.view.hover))).toEqual({x:2, y:-1});
@@ -261,9 +247,29 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
     expect(await focused()).toMatch(/^Inventory/);
     for (let i = 0; i < 12 && !/^Place/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Place/);
-    await page.keyboard.press('Space');       // the focused item's, not the end of the turn
+    // Its focus looks as hovering does (see .hc-Btn:focus-visible).
+    const [focusedBg, blurredBg] = await page.evaluate(() => {
+        const btn = document.activeElement, focused = getComputedStyle(btn).backgroundColor;
+        btn.blur();
+        return [focused, getComputedStyle(btn).backgroundColor];
+    });
+    expect(focusedBg).not.toBe(blurredBg);
+    await page.evaluate(() => {
+        const V = hc.view;
+        V.menuOpen = false;
+        hc.view.draw();
+    });
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 12 && !/^Place/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');       // the focused item's
     await expect(page.getByText(/Place piece: choose an empty cell/)).toBeVisible();
     expect(await page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([false, 1]);
+    // Space, with the menu open, ends the turn (no button takes it).
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => hc.view.menuOpen)).toBe(true);
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([false, 2]);
 });
 
 test('nearing the edge of the board pans it by one hex; elsewhere it stays put', async ({page}) => {
@@ -360,4 +366,34 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
         hc.view.draw();
     });
     await expect(page.getByText('Detached piece · level 1', {exact:true})).toBeVisible();
+});
+
+test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), b = n => g.needBounds(c, n);
+        g.rules.thirstHighRecovery = '0.1';
+        g.rules.hungerLowHp = '-0.25';
+        g.rules.fatigueLowStats = '0';
+        g.rules.fatigueLowRecovery = '0';
+        g.rules.fatigueLowHp = '0';
+        c.needs.thirst = b('thirst').max;
+        c.needs.hunger = b('hunger').min;
+        c.needs.fatigue = b('fatigue').min;    // low, but it does nothing
+        c.ap = 150;
+        g.rules.apPool = '2';
+        hc.view.draw();
+    });
+    const color = async label => (await bar(label).locator('.myt-PlainText').last().evaluate(e => e.style.color));
+    expect(await color('Thirst')).toBe('var(--gain)');
+    expect(await color('Hunger')).toContain('var(--');
+    expect(await color('Hunger')).not.toBe('var(--gain)');
+    expect(await color('Fatigue')).toBe(await color('XP'));
+    // The AP bar: a whole point in white, the half past it lighter
+    const widths = await bar('AP').evaluate(e => [...e.querySelectorAll('div')].filter(d => d.style.backgroundColor.includes('ap-bar'))
+        .map(d => [d.style.backgroundColor, parseFloat(d.style.width)]));
+    const full = widths.find(([c]) => c === 'var(--ap-bar)')[1], partial = widths.find(([c]) => c.includes('partial'))[1];
+    expect(partial).toBeCloseTo(full * 1.5, 0);
 });

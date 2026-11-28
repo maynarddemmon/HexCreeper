@@ -64,7 +64,7 @@ test('a weapon\'s damage and penetration replace the piece\'s own; armour adds t
     expect(r.after).toEqual([[2 + r.bonus, 8 + r.bonus].map(n => Math.max(0, n)), 2 + r.pen, 4]);
 });
 
-test('enemies equip what they\'re given; what\'s moved or left in a corpse isn\'t equipped', async ({page}) => {
+test('enemies equip what they\'re given; what\'s left in a corpse stays equipped, and must be unequipped to be taken', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
@@ -73,7 +73,21 @@ test('enemies equip what they\'re given; what\'s moved or left in a corpse isn\'
             out = [g.equipment(e).map(it => it.kind), g.damageRange(e)[1] - Math.max(0, g.statRule('damageBonus', e))];
         g.damage(e, 100, c);
         const corpse = g.groundAt(1, 0).inventory.items[0];
-        out.push(corpse.inventory.items.map(it => it.kind + (it.equipped ? '*' : '')));
+        // (Not its food, which the data tunes)
+        out.push(corpse.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind + (it.equipped ? '*' : '')));
+        // Worn: it can't be taken, moved or taken with the rest, till it's unequipped, for
+        // its equip cost.
+        const sword = corpse.inventory.items.find(it => it.kind === 'long_sword');
+        g.rules.apPool = '9';
+        c.ap = 900;
+        c.x = 1;
+        g.board.delete('0,0');
+        g.board.set('1,0', c.id);
+        out.push(g.takeProblem(c, sword.id), g.transferProblem(c, sword.id, 'ground'), g.equipProblem(c, sword.id));
+        g.playerTakeAll(c, corpse.id);
+        out.push(corpse.inventory.items.map(it => it.kind), g.takeAllProblem(c, corpse.id));
+        const ap = c.ap;
+        out.push(g.playerEquip(c, sword.id, true), ap - c.ap, g.takeProblem(c, sword.id), g.playerTake(c, sword.id), !!sword.equipped);
         // Yours: dropping it unequips it.
         const dagger = g.makeItem('dagger');
         g.addItem(c, dagger, true);
@@ -82,7 +96,12 @@ test('enemies equip what they\'re given; what\'s moved or left in a corpse isn\'
         out.push(dagger.equipped);
         return out;
     });
-    expect(r).toEqual([['long_sword'], 8, ['long_sword', 'belt_pouch', 'canteen', 'dagger'], undefined]);
+    expect(r).toEqual([
+        ['long_sword'], 8, ['long_sword*', 'belt_pouch', 'canteen', 'dagger'],
+        'worn', 'worn', 'missing', ['long_sword'], 'worn',
+        true, 25, '', true, false,
+        undefined
+    ]);
 });
 
 test('the Inventory dialog equips and unequips; the character sheet shows what\'s equipped and its armor', async ({page}) => {
@@ -93,14 +112,14 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
         g.addItem(c, it, true);
         return it.id;
     });
-    await page.keyboard.press('h');
+    await page.keyboard.press('i');
     const btn = action => page.locator(`[data-item="${id}"][data-action="${action}"]`);
     await expect(btn('equip')).toHaveAttribute('title', 'Equip chain shirt (in place of what\'s equipped there), for 1 action points.');
     await btn('equip').click();
     await expect(page.getByText('chain shirt (body)')).toBeVisible();
     await expect(btn('unequip')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.keyboard.press('i');
+    await page.keyboard.press('h');
     await expect(page.getByText('chain shirt', {exact:true})).toBeVisible();
     const armor = page.getByText('Armor', {exact:true}).locator('xpath=..');
     await expect(armor).toContainText('2');
@@ -135,7 +154,7 @@ test('backgrounds give items: your character starts with them, equipped, and an 
 test('the Inventory dialog and the character sheet each switch to the other', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await page.keyboard.press('h');
+    await page.keyboard.press('i');
     await expect(page.getByText('Tess · Inventory')).toBeVisible();
     await page.getByRole('button', {name:'Character', exact:true}).filter({visible:true}).click();
     await expect(page.getByText('Tess · Inventory')).toBeHidden();

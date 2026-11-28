@@ -133,7 +133,8 @@ test('eating and drinking: a dose (what\'s left, if less, does less), for the co
     });
     // Jerky: hunger +15, thirst -3; 100 mL of a 250 mL dose: thirst +10. Each less a hundredth for the
     // 0.25 points it took (0.05 a point, rounded).
-    expect(r).toEqual([true, 1, 8999, 7199, 975, true, 0, 8198, 'inedible']);
+    // (The flask, empty now, has nothing to drink.)
+    expect(r).toEqual([true, 1, 8999, 7199, 975, true, 0, 8198, 'empty']);
 });
 
 test('fluids go only in what holds fluids; flasks fill from a stream or pool, and pieces drink from one', async ({page}) => {
@@ -193,7 +194,7 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
         c.needs.thirst = 2000;
         return {flask:flask.id, jerky:jerky.id};
     });
-    await page.keyboard.press('h');
+    await page.keyboard.press('i');
     const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
     await expect(page.getByText('Stream (east)')).toBeVisible();
     await expect(btn(`data-item="${ids.jerky}"`, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +10), for 0.25 action points.');

@@ -10,7 +10,6 @@
         goldView,
         turnView,
         endTurnBtn,
-        modeBtn,
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         saveBtn,
@@ -43,14 +42,14 @@
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
-                colorAccent, colorText, colorTextMuted, colorError, colorHeaderBg, colorHeaderText, colorBtn,
+                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderBg, colorHeaderText, colorBtn,
                 fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
             },
             cfg:{
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL,
-            TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR, PLAYER_MOVE_MODES,
+            TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
             formatAp, formatXp, formatWeight, formatVolume,
             VAR_XP, VAR_LEVEL, NEEDS, NEED_UNIT, AP_UNIT
         } = pkg,
@@ -271,9 +270,21 @@
             draw();
             inventoryDialog ??= new pkg.InventoryDialog(appView);
             const why = problem => problem ? i18n('inv-why-' + problem) : '',
-                // An action's problem, or null when it isn't offered
-                rows = (holder, carried, depth = 0) => (holder.inventory?.items ?? []).flatMap(it => {
+                // After an action or a turn: it closes if the game's over or p is gone.
+                afterAction = () => {
+                    if (game.over || !game.pieces.has(p.id)) {
+                        inventoryDialog.hide();
+                    } else {
+                        inventoryDialog.refresh();
+                    }
+                },
+                // An action's problem, or null when it isn't offered. What's equipped first,
+                // then by category, a line before each group but the first (see
+                // Items.inventoryOrder).
+                rows = (holder, carried, depth = 0) => game.inventoryOrder(holder).flatMap(({item:it, group}, i, a) => {
                     const kind = game.itemKind(it),
+                        // (What's worn on a corpse has to be unequipped before it goes anywhere.)
+                        worn = it.equipped && holder !== p,
                         // (A fluid can't be taken or dropped: it's poured from one flask to another.)
                         actions = kind.fluid ? {} : carried ? {drop:why(game.dropProblem(p, it.id))} : {take:why(game.takeProblem(p, it.id))},
                         slot = kind.equip?.slot;
@@ -284,15 +295,21 @@
                     } else if (it.inventory) {
                         actions.takeAll = why(game.takeAllProblem(p, it.id));
                     }
-                    if (game.isConsumable(kind)) actions.consume = why(game.consumeProblem(p, it.id));
-                    // What it carries itself can be equipped (or unequipped).
-                    if (slot && holder === p) actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
-                    actions.transfer = why(game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap');
+                    // Food, a drink, or a flask (to drink what's in it)
+                    if (game.isConsumable(kind) || kind.inventory?.fluids) actions.consume = why(game.consumeProblem(p, it.id));
+                    // What it carries itself can be equipped (or unequipped), and what's worn
+                    // on a corpse, unequipped.
+                    if (slot && (holder === p || worn)) actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
+                    actions.transfer = why(
+                        game.over ? 'over' : worn ? 'worn' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
+                    );
                     return [
                         {
                             id:it.id, weight:formatWeight(game.itemWeight(it)), depth,
+                            divider:i > 0 && group !== a[i - 1].group,
                             label:it.equipped ? i18n('item-equipped', game.itemLabel(it), i18n('slot-' + slot)) : game.itemLabel(it),
-                            container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped, fluid:kind.fluid, actions
+                            container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
+                            fluid:kind.fluid || !!kind.inventory?.fluids, actions
                         },
                         ...rows(it, carried, depth + 1)
                     ];
@@ -309,7 +326,7 @@
                 // Something named, where it is: "Chest (here)", "Stream (east)"
                 where = (name, dir) => dir < 0 ? i18n('inv-fixture-here', name) : i18n('inv-fixture-near', name, i18n('dir-' + dir)),
                 title = ({ref, holder, dir}) => ref === 'piece' ? i18n('inv-carried') : ref === 'ground' ? i18n('inv-ground') :
-                    where(game.fixtureType(holder).name, dir),
+                    ref.startsWith('near:') ? where(i18n('inv-ground'), dir) : where(game.fixtureType(holder).name, dir),
                 // A stream or pool's section: something to drink, or fill a flask from
                 sourceSection = s => ({
                     ref:s.ref, title:where(s.floor.name, s.dir), summary:'', open:true, expanded:null, takeAll:null, rows:[],
@@ -334,11 +351,14 @@
                     ...game.reachHolders(p).map(top => ({
                         ref:top.ref,
                         title:title(top),
-                        summary:top.open ? summary(top.holder, top.ref !== 'ground') : '',
+                        summary:top.open && !top.containersOnly ? summary(top.holder, top.ref !== 'ground') : '',
                         open:top.open,
                         expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
-                        takeAll:top.ref === 'piece' ? null : why(game.takeAllProblem(p, top.ref)),
-                        rows:top.open ? rows(top.holder, top.ref === 'piece') : []
+                        takeAll:top.ref === 'piece' || top.containersOnly ? null : why(game.takeAllProblem(p, top.ref)),
+                        // (On the ground next to it, only what holds things: a corpse)
+                        rows:!top.open ? [] : top.containersOnly ?
+                            rows({inventory:{items:top.holder.inventory.items.filter(it => it.inventory)}}, false) :
+                            rows(top.holder, top.ref === 'piece')
                     })),
                     ...game.fluidSources(p).map(sourceSection)
                 ],
@@ -348,9 +368,12 @@
                     takeAll:what => i18n('tip-takeAll', what, cost(game.takeCost(p))),
                     transfer:what => i18n('tip-transfer', what, cost(game.transferCost(p))),
                     equip:(what, id) => i18n('tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))),
-                    unequip:(what, id) => i18n('tip-unequip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))),
-                    eat:(what, id) => consumeTip('tip-eat', what, game.reachItem(p, id).item),
-                    drink:(what, id) => consumeTip('tip-drink', what, game.reachItem(p, id).item),
+                    // (What's worn on a corpse too)
+                    unequip:(what, id) => i18n(
+                        'tip-unequip', what, cost(game.equipCostOf(p, game.reachItem(p, id).item))
+                    ),
+                    eat:(what, id) => consumeTip('tip-eat', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
+                    drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                     drinkFrom:sourceTip,
                     fill:what => i18n('tip-fill', what, cost(game.fillCost(p)))
                 },
@@ -359,6 +382,10 @@
                 onSheet:() => {
                     inventoryDialog.hide();
                     openSheet(p);
+                },
+                onEndTurn:() => {
+                    endTurn();
+                    afterAction();
                 },
                 onAction:(action, id, ref) => {
                     const done = action === 'equip' || action === 'unequip' ? game.playerEquip(p, id, action === 'unequip') :
@@ -370,11 +397,7 @@
                         action === 'fill' ? game.playerFill(p, id) :
                         game.playerTakeAll(p, ref);
                     if (done) gameView.afterTurn();
-                    if (game.over || !game.pieces.has(p.id)) {
-                        inventoryDialog.hide();
-                    } else {
-                        inventoryDialog.refresh();
-                    }
+                    afterAction();
                 }
             });
         },
@@ -572,8 +595,8 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', i:'sheet', h:'inventory',
-            g:'goto', o:'explore', n:'snake', t:'tree'
+            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', h:'sheet',
+            i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
         },
         
         // ---- Go to and Explore ----
@@ -623,7 +646,7 @@
         doPlanned = ({id, kind, x, y, other}) => {
             const q = game.pieces.get(id);
             return kind === 'swap' ? game.playerSwap(q, game.pieces.get(other)) :
-                kind === 'jump' ? game.playerJump(q, x, y, true) :
+                kind === 'jump' ? game.playerJump(q, x, y) :
                 game.playerAct(q, x, y, kind);
         },
         
@@ -745,11 +768,20 @@
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
         
+        /*  Your piece p steps (or attacks) into (x, y), in mode (see Game.playerAct); or, into
+            a container in the way (a chest), opens it, if it's shut, and its inventory (see
+            Fixtures.containerStep). Returns whether it did anything. */
+        stepInto = (p, x, y, mode) => {
+            const box = game.containerStep(p, x, y);
+            if (box) openInventory(p);
+            return box ?? game.playerAct(p, x, y, mode);
+        },
+        
         // Moves (or attacks with) the selected piece by d, [dx, dy]. Returns whether it did.
         stepSelected = d => {
             const sel = game.getSelected();
             let retval = false;
-            if (sel && game.playerAct(sel, sel.x + d[0], sel.y + d[1])) {
+            if (sel && stepInto(sel, sel.x + d[0], sel.y + d[1])) {
                 gameView.afterTurn();
                 retval = true;
             }
@@ -857,19 +889,28 @@
                     x:HUD_VALUE_X, y:3 + (self.height - HUD_BAR_HEIGHT) / 2, width:HUD_BAR_WIDTH, height:HUD_BAR_HEIGHT,
                     bgColor:'var(--grid)', roundedCorners:2
                 });
+                // (Past whole, in a lighter colour: see show)
+                self._partial = new View(self._track, {
+                    height:HUD_BAR_HEIGHT, bgColor:`var(${color}-partial, transparent)`, roundedCorners:2
+                });
                 self._fill = new View(self._track, {height:HUD_BAR_HEIGHT, bgColor:`var(${color})`, roundedCorners:2});
                 self._marks = [];
             },
             
             makeValue: function(textColor) {return this.callSuper(textColor, HUD_VALUE_X + HUD_BAR_WIDTH + HUD_GAP);},
             
-            /*  Shows value of max (as text: shown), with marks at the fractions marks (of the
-                bar's width). */
-            show: function(value, max, text, marks = []) {
+            /*  Shows value of max (as text: shown, in textColor, if given), with marks at the
+                fractions marks (of the bar's width). Given whole, the bar's colour goes only
+                to that, and from there to value in its lighter colour (its colour's CSS
+                variable with "-partial": AP's part of a point). */
+            show: function(value, max, text, marks = [], {whole = value, textColor = colorText} = {}) {
                 const self = this,
-                    track = self._track;
-                self._fill.setWidth(track.width * Math.min(1, Math.max(0, max > 0 ? value / max : 0)));
+                    track = self._track,
+                    width = v => track.width * Math.min(1, Math.max(0, max > 0 ? v / max : 0));
+                self._partial.setWidth(width(value));
+                self._fill.setWidth(width(Math.min(whole, value)));
                 self._value.setText(text);
+                self._value.setTextColor(textColor);
                 while (self._marks.length < marks.length) {
                     self._marks.push(new View(track, {width:1, height:HUD_BAR_HEIGHT, bgColor:'var(--bg)'}));
                 }
@@ -924,14 +965,21 @@
                     const pool = game.apMax(sel),
                         dashes = [];
                     for (let k = AP_UNIT; k < pool; k += AP_UNIT) dashes.push(k / pool);
-                    bars.ap.show(sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes);
+                    bars.ap.show(
+                        sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes, {whole:Math.floor(sel.ap / AP_UNIT) * AP_UNIT}
+                    );
                     bars.hp.show(sel.hp, sel.maxHp, Math.max(0, sel.hp) + '/' + sel.maxHp);
                     // Each need, with marks at its lower and upper (see Needs.js)
                     for (const n of NEEDS) {
                         const v = game.needValue(sel, n);
                         if (v != null) {
                             const {lower, upper, max} = game.needBounds(sel, n);
-                            bars[n].show(v, max, Math.floor(v / NEED_UNIT) + '/' + Math.floor(max / NEED_UNIT), [lower / max, upper / max]);
+                            // Its value green while it does the piece good, red while it does it harm
+                            const effect = ['Recovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
+                                text = Math.floor(v / NEED_UNIT) + '/' + Math.floor(max / NEED_UNIT);
+                            bars[n].show(v, max, text, [lower / max, upper / max], {
+                                textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText
+                            });
                         }
                     }
                     const toLevel = game.xpRule('xpToLevel', sel);
@@ -1227,13 +1275,6 @@
             endTurnBtn = new Btn(ftrView, {buttonType:'solid', text:i18n('btn-end-turn'), fontSize:fontSizeMedium, tooltip:i18n('tip-end-turn')}, [{
                 doActivated:endTurn
             }]);
-            modeBtn = new Btn(ftrView, {text:i18n('btn-mode', i18n('mode-fixed')), fontSize:fontSizeMedium, tooltip:i18n('tip-mode')}, [{
-                doActivated: () => {
-                    const modes = PLAYER_MOVE_MODES;
-                    game.moveMode = modes[(modes.indexOf(game.moveMode) + 1) % modes.length];
-                    draw();
-                }
-            }]);
             
             new IconBtn(ftrView, {icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')}, [{
                 doActivated: () => {centerOn();}
@@ -1259,8 +1300,6 @@
             endTurnBtn.setDisabled(gameOver);
             saveBtn.setDisabled(gameOver);
             exportBtn.setDisabled(gameOver);
-            
-            modeBtn.setTextAndFit(i18n('btn-mode', i18n('mode-' + game.moveMode)));
             
             // The selected piece's menu, beside it while it's open.
             const sel = game.getSelected();
@@ -1334,6 +1373,8 @@
         
         /*  Go to: the selected piece sets off for cell c. */
         goTo: c => {startNav('goto', [c.x, c.y]);},
+        
+        stepInto: (p, x, y, mode) => stepInto(p, x, y, mode),
         
         newGame: () => {
             stopNav('');
@@ -1510,8 +1551,9 @@
                     }
                     return;
                 }
-                if (V.menuOpen) {
-                    // The menu: arrows and Tab move between its items.
+                if (V.menuOpen && k !== ' ') {
+                    // The menu: arrows and Tab move between its items (and Enter picks one;
+                    // Space ends the turn, as ever: see Btn).
                     const delta = {ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1, Tab:e.shiftKey ? -1 : 1}[k];
                     if (delta) {
                         handled();
@@ -1519,7 +1561,6 @@
                     }
                     return;
                 }
-                if (k === 'm') {modeBtn.doActivated(); return;}
                 if (k === 'Tab') {
                     e.preventDefault();
                     const mine = game.piecesOf('player');

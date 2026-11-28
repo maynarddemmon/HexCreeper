@@ -122,9 +122,9 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
         const g = hc.app.game,
             jerky = Array.from({length:30}, (_, i) => g.countOf(g.addPiece('core', 'enemy', 3 + i, 5, null, 'goblin'), 'mold_cake')),
             reaver = g.addPiece('core', 'enemy', 0, 9, null, 'hobgoblin_reaver');
-        return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.map(it => it.kind)];
+        return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind)];
     });
-    // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background.)
+    // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background; not its food, which the data tunes.)
     expect(r.slice(0, 2)).toEqual([0, 2]);
     expect(r[2]).toEqual(['long_sword', 'belt_pouch', 'canteen', 'dagger']);
 });
@@ -247,7 +247,7 @@ test('weights and volumes show in the Units preference\'s units', async ({page})
     expect(r).toEqual(['2.36 kg', '0.3 L', '66.5 kg', '5.2 lb', '2.5 gal']);
 });
 
-test('the Inventory dialog (H) lists what your piece carries and what\'s on the ground, what\'s in things shown with ▸; Take takes it', async ({page}) => {
+test('the Inventory dialog (I) lists what your piece carries and what\'s on the ground, what\'s in things shown with ▸; Take takes it', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const ids = await page.evaluate(() => {
@@ -260,7 +260,7 @@ test('the Inventory dialog (H) lists what your piece carries and what\'s on the 
         g.setGold(12);
         return {dagger:dagger.id, corpse:corpse.id};
     });
-    await page.keyboard.press('h');
+    await page.keyboard.press('i');
     const dialog = page.locator('body');
     await expect(dialog.getByText('Tess · Inventory')).toBeVisible();
     await expect(dialog.getByText('12 gold coins')).toBeVisible();
@@ -421,7 +421,7 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
     await startGame(page);
     await clearBoard(page);
     const ids = await putContainers(page, true);
-    await page.keyboard.press('h');
+    await page.keyboard.press('i');
     const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
     await expect(page.getByText('Table (here)')).toBeVisible();
     await expect(page.getByText('Chest (east)')).toBeVisible();
@@ -454,4 +454,173 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
     await expect(btn('data-holder="fixture:0,0"', 'takeAll')).toHaveAttribute('title', 'There\'s nothing in it.');
     await button(page, 'X Close').click();
     await expect(page.getByText('Table (here)')).toBeHidden();
+});
+
+test('corpses next to a piece can be got at (only what holds things there, and what\'s in it)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.rules.placeCost = '0';
+        g.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        c.inventory.items.length = 0;
+        const corpse = g.makeItem('corpse'), dagger = g.makeItem('dagger'), loose = g.makeItem('club'), far = g.makeItem('corpse');
+        g.addItem(corpse, dagger);
+        g.addItem(g.groundAt(1, 0, true), corpse);
+        g.addItem(g.groundAt(1, 0), loose);
+        g.addItem(g.groundAt(2, 0, true), far);
+        out.push(g.reachHolders(c).filter(t => t.ref.startsWith('near:')).map(t => t.ref + '@' + t.dir));
+        out.push(!!g.reachItem(c, dagger.id), !!g.reachItem(c, loose.id), !!g.reachItem(c, far.id));
+        // Nothing goes on the ground there, but in the corpse it can.
+        out.push(g.transferProblem(c, dagger.id, 'near:1,0'));
+        out.push(g.playerTake(c, dagger.id), g.playerTransfer(c, dagger.id, corpse.id), g.playerTake(c, corpse.id) || g.takeProblem(c, corpse.id));
+        // Taken away, the ground there is let go of (once nothing's left)
+        g.findItem(g.groundAt(1, 0), loose.id);
+        return out;
+    });
+    expect(r).toEqual([['near:1,0@1'], true, false, false, 'nowhere', true, true, 'weight']);
+});
+
+test('a flask can be drunk from as it is', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.rules.placeCost = '0';
+        c.inventory.items.length = 0;
+        const flask = g.makeItem('flask'), dry = g.makeItem('flask');
+        g.addItem(c, flask);
+        g.addItem(c, dry);
+        g.addItem(flask, g.makeItem('water', 250));
+        c.needs.thirst = 0;
+        return [g.consumeProblem(c, dry.id), g.playerConsume(c, flask.id), flask.inventory.items.length, c.needs.thirst > 0];
+    });
+    expect(r).toEqual(['empty', true, 0, true]);
+});
+
+test('I closes the Inventory dialog', async ({page}) => {
+    await startGame(page);
+    await page.keyboard.press('i');
+    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await page.keyboard.press('i');
+    await expect(page.getByText('Tess · Inventory')).toBeHidden();
+    await page.keyboard.press('i');
+    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+});
+
+test('stepping into a chest opens it (an action) and its inventory, and never breaks it; open, just the inventory', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await putContainers(page, true);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.rules.apPool = '3';
+        g.getPlayerCore().ap = 300;
+        g.selectedId = g.playerCoreId;
+        hc.app.centerOn(false);
+    });
+    const chest = () => page.evaluate(() => {
+        const g = hc.app.game, f = g.fixtures.get('1,0'), c = g.getPlayerCore();
+        return [f.state.open, f.hp, c.ap, c.x, c.y];
+    });
+    const [, hp] = await chest();
+    const title = page.getByText('Tess · Inventory');
+    await page.mouse.click(...await cellOnPage(page, 1, 0));
+    await expect(title).toBeVisible();
+    await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
+    expect(await chest()).toEqual([true, hp, 200, 0, 0]);
+    await page.keyboard.press('i');
+    await expect(title).toBeHidden();
+    await page.mouse.click(...await cellOnPage(page, 1, 0));    // open already: no points
+    await expect(title).toBeVisible();
+    expect(await chest()).toEqual([true, hp, 200, 0, 0]);
+});
+
+test('an inventory lists what\'s equipped first, then by category, a faint line between groups', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const order = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.inventory = {items:[]};
+        for (const kind of ['mushroom_jerky', 'gold_coin', 'dagger', 'chain_shirt', 'flask', 'iron_helm', 'club']) {
+            g.addItem(c, g.makeItem(kind), true);
+        }
+        g.playerEquip(c, c.inventory.items.find(it => it.kind === 'chain_shirt').id);
+        return g.inventoryOrder(c).map(({item, group}) => item.kind + ':' + group);
+    });
+    expect(order).toEqual([
+        'chain_shirt:equipped', 'dagger:weapon', 'club:weapon', 'iron_helm:armor', 'mushroom_jerky:food', 'flask:drink',
+        'gold_coin:money'
+    ]);
+    await page.keyboard.press('i');
+    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    const rows = await page.locator('.myt-ItemRow').evaluateAll(els => els.map(e =>
+        [e.querySelector('.myt-Text')?.textContent, [...e.children].some(d => d.style.height === '1px')]));
+    expect(rows.map(([t]) => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
+    expect(rows.map(([, line]) => line)).toEqual([false, true, false, true, true, true, true]);
+});
+
+test('Space in the Inventory dialog ends the turn, and it stays open; no button takes Space', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const turn = () => page.evaluate(() => hc.app.game.turn);
+    const title = page.getByText('Tess · Inventory');
+    await page.keyboard.press('i');
+    await expect(title).toBeVisible();
+    const before = await turn();
+    // (With its Character button focused, which Space would have clicked)
+    await page.locator('[data-action], button').filter({hasText:'Character'}).last().focus();
+    await page.keyboard.press('Space');
+    await expect.poll(turn).toBe(before + 1);
+    await expect(title).toBeVisible();
+    await expect(page.getByText('Tess · Character')).toHaveCount(0);
+});
+
+test('the Inventory dialog keeps its scroll after an action', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ground = g.groundAt(c.x, c.y, true);
+        g.rules.apPool = '9';
+        c.ap = 900;
+        for (let i = 0; i < 40; i++) g.addItem(ground, g.makeItem('dagger'), true);   // (a row each)
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    // (What scrolls: the dialog's content)
+    const scrollTop = (to = null) => page.evaluate(to => {
+        const e = [...document.querySelectorAll('.myt-InventoryDialog *')]
+            .find(d => getComputedStyle(d).overflowY === 'auto' && d.scrollHeight > d.clientHeight);
+        if (to != null) e.scrollTop = to;
+        return e.scrollTop;
+    }, to);
+    const top = await scrollTop(100000);
+    expect(top).toBeGreaterThan(50);
+    await page.locator('[data-action="take"]').last().click();
+    await expect.poll(() => page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.length)).toBeGreaterThan(0);
+    expect(await scrollTop()).toBeGreaterThan(top - 60);
+});
+
+test('H and I switch between the Inventory dialog and the character sheet; H closes the sheet', async ({page}) => {
+    await startGame(page);
+    const inventory = page.getByText('Tess · Inventory');
+    await page.keyboard.press('i');
+    await expect(inventory).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(inventory).toBeHidden();
+    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    await page.keyboard.press('i');
+    await expect(inventory).toBeVisible();
+    await expect(page.locator('.myt-CharacterSheet')).toBeHidden();
+    await page.keyboard.press('h');
+    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    // Not while typing (its name)
+    await page.locator('.myt-CharacterSheet input').first().focus();
+    await page.keyboard.press('h');
+    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    await page.locator('.myt-CharacterSheet button').last().focus();
+    await page.keyboard.press('h');
+    await expect(page.locator('.myt-CharacterSheet')).toBeHidden();
+    await expect(inventory).toBeHidden();
 });
