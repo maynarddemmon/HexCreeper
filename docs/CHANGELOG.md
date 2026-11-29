@@ -10,6 +10,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
   - they play with copies of the rules and data entries they were written against (`tests/test-rules.json5`, `tests/test-data.json5`);
   - they read the rest from the code and data: the save version, the test character, and the UI's text from i18n;
   - `Math.random` is seeded per test.
+- The tests got quicker (about 9 minutes to 5 on one worker): `startGame` skips the brief and creating a character (App's `quickStart`), turns animation off with the beats as short as can be, and serves the data from memory.
 
 ## 2026-11-28
 - **Rest** (Shift+R): settling, then resting, the turns going by by themselves. Keys became case-sensitive (r rallies, R rests), and every other key its lower-case letter.

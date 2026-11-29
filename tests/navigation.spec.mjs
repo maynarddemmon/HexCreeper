@@ -183,7 +183,7 @@ test('Explore: O sends the piece off a step a turn; a key stops it and does noth
     await expect.poll(() => page.evaluate(() => hc.app.game.turn), {timeout:10000}).toBeGreaterThan(start + 1);
     await page.keyboard.press('d');
     const [turn, at] = await page.evaluate(() => [hc.app.game.turn, [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]]);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(100);     // (many turns' beats, as the tests have them: see noAnimation)
     expect(await page.evaluate(() => [hc.app.game.turn, [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]])).toEqual([turn, at]);
     expect(at).not.toEqual([0, 0]);
 });

@@ -131,9 +131,11 @@ test('a piece of yours with points to spend has an arrow up over it, in the leve
     });
     expect(await marker()).toBe(0);
     await levelUp(page);
-    await page.evaluate(() => hc.view.render(performance.now()));
-    await page.waitForTimeout(300);     // for the icon to load
-    expect(await marker()).toBeGreaterThan(5);
+    // (Drawn again till its icon has loaded)
+    await expect.poll(async () => {
+        await page.evaluate(() => hc.view.render(performance.now()));
+        return marker();
+    }).toBeGreaterThan(5);
 });
 
 test('a level up plays rings out from the piece, which stay on it (with its texts) as it moves', async ({page}) => {

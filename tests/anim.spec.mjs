@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
-    await startGame(page);
+    await startGame(page, {animate:true});  // (these test it)
     await clearBoard(page);
 });
 

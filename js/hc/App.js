@@ -83,6 +83,19 @@
                 return null;
             }
         },
+        /*  For tests (see tests/helpers.mjs: startGame): with hc.quickStart "true" in
+            localStorage, a first visit without a save starts the default map straight away,
+            without its brief or creating a character: with the last you created. */
+        quickStart = () => {
+            try {
+                return localStorage.getItem('hc.quickStart') === 'true' && lastCharacter() != null;
+            } catch {
+                return false;
+            }
+        },
+        // The seed a new game in gameMap starts with: the map's, or a random one.
+        mapSeed = gameMap => Number.isInteger(gameMap.seed) ? gameMap.seed : pkg.randomSeed(),
+        
         rememberCharacter = ch => {
             try {
                 localStorage.setItem(LAST_CHARACTER_KEY, JSON.stringify(ch));
@@ -939,6 +952,11 @@
                 if (persistenceMgr.hasSave()) {
                     appView.loadSave();
                     whenReady();
+                } else if (index && quickStart()) {
+                    maps.loadMap(index.defaultMap, gameMap => {
+                        if (gameMap) appView.startMap(gameMap, mapSeed(gameMap), lastCharacter());
+                        whenReady();
+                    });
                 } else if (index) {
                     appView.briefMap(index.defaultMap, whenReady);
                 } else {
@@ -1203,16 +1221,12 @@
                 openWhenClear(() => {
                     mapBrief ??= new pkg.MapBrief(appView);
                     mapBrief.show(gameMap, {
-                        seed:Number.isInteger(gameMap.seed) ? gameMap.seed : pkg.randomSeed(),
+                        seed:mapSeed(gameMap),
                         underway:!game.over && game.turn > 1,
                         // Then your character (Cancel there goes back to the brief).
                         onStart: seed => {
                             createCharacter(gameMap, ch => {
-                                const {name, rules, tileGenerator, spawnGenerator, enemyAI, objectives} = gameMap;
-                                game.gameMap = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives};
-                                game.seed = seed;
-                                game.character = ch;
-                                appView.newGame();
+                                appView.startMap(gameMap, seed, ch);
                                 callback?.();
                             }, () => {
                                 appView.briefMap(id, callback);
@@ -1224,6 +1238,16 @@
                     });
                 });
             });
+        },
+        
+        /*  Begins a new game in the map gameMap (with its rules and components), with the
+            seed and your character ch. */
+        startMap: (gameMap, seed, ch) => {
+            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives} = gameMap;
+            game.gameMap = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives};
+            game.seed = seed;
+            game.character = ch;
+            appView.newGame();
         },
         
         /*  The brief for the map being played, or a new game straight away when there are

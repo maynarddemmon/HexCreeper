@@ -59,6 +59,12 @@ So that retuning the game doesn't break them, the tests (see `tests/helpers.mjs`
 - read the rest from the code and data: `readData` (a data file, as the tests have it), `TEST_CHARACTER` (made from the data), `SAVE_VERSION`, and `T(key, ...args)` for the UI's text, from `i18n/en-US.js`;
 - seed `Math.random` from each test's title, so a test plays the same every run.
 
+And so that they're quick, `startGame`:
+
+- goes straight into the game (`hc.quickStart` in localStorage: see App's `quickStart`), without the map's brief or creating the character; `startGame(page, {quickStart:false})` for a test of those;
+- turns animation off, and makes Go to, Explore, Rest and formations' beat a turn as short as it can be (`noAnimation`); `startGame(page, {animate:true})` for a test of animation;
+- serves the data from memory, made once a worker.
+
 ### Combat simulator
 
 `npm run sim` plays fights between a hero and enemy groups with the real game code (rules, profiles, action points, squad AI) in headless Chromium, and prints win rate, turns, HP left, damage and hit rates for each challenge tier of a map, or each group you name:

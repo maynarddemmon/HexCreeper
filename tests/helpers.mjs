@@ -29,6 +29,9 @@ const asTested = (file, data) => {
     return data;
 };
 
+// The data files as the tests have them, as served (see startGame)
+const AS_TESTED = new Map();
+
 /*  A data file (in data/), parsed, as the game the tests play has it (see asTested), or
     with real, as it is. */
 export const readData = (file, {real = false} = {}) => {
@@ -69,7 +72,7 @@ const hashString = str => {
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
     the tests don't change with it. */
-export const startGame = async (page, {skipHelp = true, realData = false} = {}) => {
+export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
     page.on('console', msg => {
@@ -79,18 +82,24 @@ export const startGame = async (page, {skipHelp = true, realData = false} = {}) 
     });
 
     await page.route(url => url.origin !== BASE_URL, route => route.fulfill({status:200, body:''}));
-    await page.route('**/data/init.json5', async route => {
-        const response = await route.fetch();
-        route.fulfill({response, body:(await response.text()).replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"')});
+    await page.route('**/data/init.json5', route => {
+        if (!AS_TESTED.has('init.json5')) {
+            const text = fs.readFileSync(path.join(ROOT, 'data/init.json5'), 'utf8');
+            AS_TESTED.set('init.json5', text.replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"'));
+        }
+        route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get('init.json5')});
     });
     // The rules and data the tests are written against (see asTested), unless realData.
     // (init.json5 is the route above's; map files aren't these.)
     if (!realData) {
-        await page.route('**/data/*.json5', async route => {
+        await page.route('**/data/*.json5', route => {
             const file = new URL(route.request().url()).pathname.split('/').pop();
-            if (file === 'init.json5') return route.fallback();
-            const response = await route.fetch();
-            route.fulfill({response, body:JSON.stringify(asTested(file, JSON5.parse(await response.text())))});
+            if (file === 'init.json5' || !fs.existsSync(path.join(ROOT, 'data', file))) return route.fallback();
+            // (Made once a worker: the files don't change while the tests run.)
+            if (!AS_TESTED.has(file)) {
+                AS_TESTED.set(file, JSON.stringify(asTested(file, readData(file, {real:true}))));
+            }
+            route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
         });
     }
     // Math.random seeded from the test's title (mulberry32, as hc.makeRng), so every run of
@@ -107,12 +116,16 @@ export const startGame = async (page, {skipHelp = true, realData = false} = {}) 
         };
     }, hashString(test.info().titlePath.join(' > ')));
     if (skipHelp) await page.addInitScript(() => {localStorage.setItem('hc.helpSeen', 'true');});
+    // Straight into the game, without the map's brief or creating TEST_CHARACTER (see App's
+    // quickStart), unless the test is of those.
+    if (quickStart) await page.addInitScript(() => {localStorage.setItem('hc.quickStart', 'true');});
     await page.addInitScript(ch => {
         if (!localStorage.getItem('hc.character')) localStorage.setItem('hc.character', JSON.stringify(ch));
     }, TEST_CHARACTER);
 
     await page.goto('/index.html');
     await waitForGame(page);
+    if (!animate) await noAnimation(page);
     return problems;
 };
 
@@ -182,9 +195,17 @@ export const waitForGame = async page => {
                 await confirm.click();
             }
         }
-        await page.waitForTimeout(50);
+        // (Till it's ready, or 50 ms, to look for the buttons again.)
+        await page.waitForFunction(isReady, null, {polling:'raf', timeout:50}).catch(() => {});
     }
 };
+
+/*  No animation, and what's left of it (a beat a turn for Go to, Explore, Rest and
+    formations: see AutoPilot) as quick as can be: startGame does this unless animate. */
+export const noAnimation = page => page.evaluate(() => {
+    hc.cfg.ANIM.on = false;
+    hc.cfg.ANIM.speed = 100000;
+});
 
 /*  Clears the board for a rules test: no enemies, no tiles, and no waves, so a test can
     place exactly what it needs. Combat is made sure, so rules tests don't depend on the

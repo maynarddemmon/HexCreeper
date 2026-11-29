@@ -126,7 +126,7 @@ test('an enemy coming into view leaves you to end the turns, still resting', asy
     await page.evaluate(() => hc.app.game.addPiece('core', 'enemy', 3, 0));
     await expect(page.getByText(/An enemy came into view: still resting/)).toBeVisible({timeout:10000});
     const turn = await page.evaluate(() => hc.app.game.turn);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(100);     // (many turns' beats, as the tests have them: see noAnimation)
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(turn);
     expect(await page.evaluate(() => hc.app.game.isResting(hc.app.game.getPlayerCore()))).toBe(true);
 });
