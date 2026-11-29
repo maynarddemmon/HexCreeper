@@ -127,15 +127,17 @@ test('a muted status effect shows in the character sheet, but has no icon; a hid
 });
 
 test('H opens the selected piece\'s character sheet', async ({page}) => {
-    await page.evaluate(() => {
+    // (The XP to level up, as the data tunes it)
+    const xp = await page.evaluate(() => {
         const g = hc.app.game;
         g.selectedId = g.playerCoreId;
         g.addEffect(g.getPlayerCore(), 'exhausted', 1);
         hc.view.draw();
+        return '0/' + g.xpRule('xpToLevel', g.getPlayerCore()) / hc.XP_UNIT;
     });
     await page.keyboard.press('h');
     await expect(page.getByText('Tess · Human · Urchin', {exact:true})).toBeVisible();
-    for (const text of ['Strength', 'Charisma', 'Melee accuracy', '0/100', '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
+    for (const text of ['Strength', 'Charisma', 'Melee accuracy', xp, '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
         await expect(page.getByText(text, {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel shows XP too)
     }
 });
