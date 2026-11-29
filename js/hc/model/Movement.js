@@ -475,6 +475,7 @@
             for (const g of moved) this.board.delete(this.key(g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
+                this.breakRest(g); // (being moved ends a rest: see Needs.js)
                 this.motionFx(g, [g.x, g.y], [x, y], jump);
                 this._leaveCell(g, jump);
                 g.x = x;

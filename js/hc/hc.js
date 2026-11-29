@@ -95,6 +95,8 @@
         EFFECT_EXHAUSTED:'exhausted',
         EFFECT_RALLYING:'rallying',
         EFFECT_RALLIED:'rallied',
+        EFFECT_SETTLING:'settling',
+        EFFECT_RESTING:'resting',
         
         // Move Modes (see Movement.js)
         MOVE_MODES:['fixed', 'free', 'follow'],

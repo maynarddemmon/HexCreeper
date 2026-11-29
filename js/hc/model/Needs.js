@@ -10,8 +10,8 @@
     Each goes down (its ticks are added: they're below 0) at the end of every turn
     (thirstTurnTick: housekeeping, before action points come back) and for every action
     point a piece spends (thirstApTick, times the points: see Combat.spend). Drinking
-    raises thirst and eating hunger (an item's quench and satiates: see Items.js); fatigue
-    will come down with rest, later.
+    raises thirst and eating hunger (an item's quench and satiates: see Items.js), and
+    resting fatigue (see Rest, below).
 
     A need is low at or below its lower, high above its upper, and in between does
     nothing. Low or high it adds to:
@@ -22,14 +22,24 @@
                   way can kill it
         stats     each of its stats (thirstLowStats, thirstHighStats: see statVars)
     At its min, what it does low is its MinMultiplier (thirstMinMultiplier, 2) times as
-    much. By default thirst does recovery, hunger HP, and fatigue (for now) nothing. */
+    much. By default thirst does recovery, hunger HP, and fatigue (for now) nothing.
+    
+    Rest (2026-11-28): a piece of yours whose fatigue is between its lower and its upper
+    (lower or below, it's so tired it would fall asleep: that's for sleep, later) can rest,
+    for nothing. It's settling (an effect) for the settleTurns rule's turns (10), its
+    fatigue not going down each turn; then resting (another, with the same icon) for the
+    restTurns rule's (40), its fatigue not going down and coming up by the
+    restingEffectFatigue rule's points (ceil(con / 5)) each turn, up to its upper, where
+    resting ends. Any action of its (anything it spends action points on: see
+    Combat.spend), being moved (dragged with its swarm, swapped), or being hurt (see
+    Game.damage), ends either, and it has to start again. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
         {
             isObj, attrs:{evaluate},
-            STATS, STAT_VARS, NEEDS, NEED_UNIT, AP_UNIT
+            STATS, STAT_VARS, NEEDS, NEED_UNIT, AP_UNIT, EFFECT_SETTLING, EFFECT_RESTING
         } = pkg,
         
         // A need's name as it is in its rules' names: "Thirst"
@@ -167,10 +177,58 @@
         tickNeeds: function() {
             for (const p of [...this.pieces.values()]) {
                 if (p.needs && this.pieces.has(p.id) && !this.over) {
-                    for (const n of NEEDS) this.changeNeed(p, n, NEED_UNIT * this.needRule(n + 'TurnTick', p));
+                    const resting = this.isResting(p);
+                    // (Resting, fatigue doesn't go down.)
+                    for (const n of NEEDS.filter(n => !(resting && n === 'fatigue'))) {
+                        this.changeNeed(p, n, NEED_UNIT * this.needRule(n + 'TurnTick', p));
+                    }
+                    if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     this.changeHp(p, this.needsEffect(p, 'Hp'));
                 }
             }
+        },
+        
+        // ---- Rest (see above) ----
+        /*  Whether piece p is settling or resting. */
+        isResting: function(p) {return !!(this.effectOn(p, EFFECT_SETTLING) || this.effectOn(p, EFFECT_RESTING));},
+        
+        /*  Why piece p can't rest: '' if it can, else 'over', 'player' (not yours, or no
+            needs), 'resting' (it is), 'tired' (its fatigue's at or below its lower: it would
+            sleep) or 'rested' (at or above its upper). */
+        restProblem: function(p) {
+            const v = this.needValue(p, 'fatigue'), b = p?.needs ? this.needBounds(p, 'fatigue') : null;
+            return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isResting(p) ? 'resting' :
+                v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
+        },
+        canRest: function(p) {return !this.restProblem(p);},
+        
+        /*  Piece p of yours starts to rest (settling first), if it can, for nothing.
+            Returns whether it did. */
+        playerRest: function(p) {
+            const done = this.canRest(p);
+            if (done) this.addEffect(p, EFFECT_SETTLING, Math.max(1, Math.floor(this.rules.settleTurns)));
+            return done;
+        },
+        
+        /*  Piece p has settled: it's resting. */
+        startResting: function(p) {
+            this.addEffect(p, EFFECT_RESTING, Math.max(1, Math.floor(this.rules.restTurns)));
+        },
+        
+        /*  A turn of piece p's rest: its fatigue comes up by the restingEffectFatigue rule's
+            points, up to its upper, where it's rested (and resting ends). */
+        restTurn: function(p) {
+            const {upper} = this.needBounds(p, 'fatigue'),
+                v = this.needValue(p, 'fatigue'),
+                gain = Math.max(0, NEED_UNIT * this.needRule('restingEffectFatigue', p));
+            this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, upper - v)));
+            if (this.needValue(p, 'fatigue') >= upper) this.removeEffect(p, EFFECT_RESTING);
+        },
+        
+        /*  Piece p acted, was moved or was hurt: it stops settling or resting. */
+        breakRest: function(p) {
+            this.removeEffect(p, EFFECT_SETTLING);
+            this.removeEffect(p, EFFECT_RESTING);
         },
         
         /*  Piece p's HP changes by delta points: whole points of it now (gained up to its

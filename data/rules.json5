@@ -94,7 +94,15 @@
 		"fatigueLowRecovery":"0", "fatigueHighRecovery":"0",
 		"fatigueLowHp":"0", "fatigueHighHp":"0",
 		"fatigueLowStats":"0", "fatigueHighStats":"0",
-		"fatigueMinMultiplier":"2"
+		"fatigueMinMultiplier":"2",
+		
+		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
+		// fatigue not going down), then resting for restTurns (its fatigue coming up by
+		// restingEffectFatigue points each turn, to its upper). Anything it does, being
+		// moved or being hurt ends it.
+		"settleTurns":10,
+		"restTurns":40,
+		"restingEffectFatigue":"Math.ceil(con / 5)"
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
@@ -116,6 +124,16 @@
 			"name":"Rallied",
 			"description":"Can't rally again until this wears off.",
 			"muted":true
+		},
+		"settling":{
+			"name":"Settling",
+			"description":"Settling down to rest: fatigue doesn't build up. Acting, being moved or being hurt ends it.",
+			"icon":"armchair"
+		},
+		"resting":{
+			"name":"Resting",
+			"description":"Resting: fatigue eases each turn. Acting, being moved or being hurt ends it.",
+			"icon":"armchair"
 		}
 	}
 }

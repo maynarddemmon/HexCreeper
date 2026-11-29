@@ -399,7 +399,9 @@
             });
         },
         
-        keyOf = e => e.code.startsWith('Numpad') ? e.code : (e.key.length === 1 ? e.key.toLowerCase() : e.key),
+        // (A letter as typed, with Shift or not, whatever Caps Lock says: r and R are different keys.)
+        keyOf = e => e.code.startsWith('Numpad') ? e.code :
+            e.key.length === 1 ? (e.shiftKey ? e.key.toUpperCase() : e.key.toLowerCase()) : e.key,
         
         /*  After the game has been replaced by a saved one. */
         afterLoad = () => {
@@ -528,6 +530,20 @@
                         if (game.playerRally(sel())) gameView.afterTurn();
                         draw();
                     }
+                },{
+                    id:'rest',
+                    label:() => i18n('btn-rest'),
+                    tip:() => {
+                        const p = sel(), problem = p ? game.restProblem(p) : '',
+                            known = ['tired', 'rested', 'resting'].includes(problem),
+                            why = known ? i18n('rest-why-' + problem) + ' ' : '';
+                        return why + i18n('tip-rest', game.rules.settleTurns, game.rules.restTurns);
+                    },
+                    enabled:() => game.canRest(sel()),
+                    run:() => {
+                        if (game.playerRest(sel())) startNav('rest');
+                        draw();
+                    }
                 },
                 
                 // Squad Organization
@@ -568,7 +584,7 @@
                     enabled:() => !game.over && !!sel(),
                     run:() => startNav('tree')
                 }
-            ].map(it => ({...it, key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id)?.toUpperCase()}));
+            ].map(it => ({...it, key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id)}));
         },
         
         /*  A menu of the actions piece p can do to the fixture at choice ({x, y}: see Use),
@@ -592,7 +608,7 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', h:'sheet',
+            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', h:'sheet',
             i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
         },
         
@@ -670,6 +686,13 @@
             let stop = '', did = '';
             if (!p || game.over) {
                 stop = game.over ? 'nav-over' : 'nav-lost';
+            } else if (nav.kind === 'rest') {
+                // Resting: the turns go by while it is (see Needs.js: Rest).
+                if (game.isResting(p)) {
+                    endTurn();
+                } else {
+                    stop = 'rest-done';
+                }
             } else if (nav.kind === 'snake' || nav.kind === 'tree') {
                 const action = game.formationAction(nav.ids, nav.root, nav.id, nav.kind);
                 if (action === 'done' || action === 'stuck') {
@@ -724,6 +747,8 @@
                 }
             }
             stop ||= navStopReason();
+            // (An enemy in view doesn't end a rest: you end the turns yourself, then.)
+            if (stop === 'nav-enemy' && nav.kind === 'rest') stop = 'rest-enemy';
             // A step (or a door opened) that leaves the piece without the points for another
             // ends the turn with it (so the turn is one beat, below).
             if (!stop && (did === 'step' || did === 'open') && game.turn === turn && !game.canMove(p)) {
@@ -744,7 +769,8 @@
         
         /*  The selected piece goes: kind 'goto' (to target, [x, y]) or 'explore' (on toward
             the nearest place you haven't seen, again and again); or its swarm (its whole
-            tree) gets into formation: kind 'snake' (with it at the head) or 'tree'. */
+            tree) gets into formation: kind 'snake' (with it at the head) or 'tree'; or it
+            rests: kind 'rest' (the turns go by till it's done: see Needs.js). */
         startNav = (kind, target) => {
             const p = game.getSelected();
             stopNav('');

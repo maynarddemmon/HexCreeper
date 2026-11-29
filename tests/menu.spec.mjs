@@ -2,8 +2,8 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu} from './helpers.mjs';
 
 const ITEMS = [
-    'Character (H)', 'Inventory (I)', 'Go to (G)', 'Explore (O)', 'Swap (V)', 'Jump (J)', 'Attack (F)', 'Use (U)', 'Rally (R)',
-    'Place · 5 (P)', 'Attach (L)', 'Detach (B)', 'Snake (N)', 'Tree (T)'
+    'Character (H)', 'Inventory (I)', 'Go to (G)', 'Explore (O)', 'Swap (V)', 'Jump (J)', 'Attack (F)', 'Use (U)',
+    'Rally (R)', 'Rest (⇧R)', 'Place · 5 (P)', 'Attach (L)', 'Detach (B)', 'Snake (N)', 'Tree (T)'
 ];
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
@@ -33,9 +33,12 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     const disabled = await items(page).evaluateAll(els => els.map(e => e.classList.contains('disabled')));
     // It always has a character sheet (first) and an inventory, and can always go to a cell or explore. a
     // can swap with the core and jump; there's nothing to attack or use; it isn't hurt, so
-    // it can't rally. A piece can go next to a; it has a parent, so it can't attach, but
-    // can be detached. It can always get into formation.
-    expect(disabled).toEqual([false, false, false, false, false, false, true, true, true, false, true, false, false, false]);
+    // it can't rally, but can rest (a turn has gone by: its fatigue's under its upper). A
+    // piece can go next to a; it has a parent, so it can't attach, but can be detached. It
+    // can always get into formation.
+    expect(disabled).toEqual([
+        false, false, false, false, false, false, true, true, true, false, false, true, false, false, false
+    ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
         box = await page.getByRole('menu').filter({visible:true}).boundingBox();
@@ -125,5 +128,7 @@ test('each menu item with a key shows it after its label', async ({page}) => {
     expect(labels).toContain('Character (H)');
     expect(labels).toContain('Inventory (I)');
     expect(labels).toContain('Jump (J)');
-    expect(labels.every(l => /\([A-Z]\)$/.test(l))).toBe(true);
+    expect(labels).toContain('Rally (R)');
+    expect(labels).toContain('Rest (⇧R)');     // (Shift+R)
+    expect(labels.every(l => /\(⇧?[A-Z]\)$/.test(l))).toBe(true);
 });

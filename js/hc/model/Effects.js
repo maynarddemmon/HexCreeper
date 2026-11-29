@@ -11,6 +11,9 @@
                     see Combat.js). Rallying gives a piece it for the rallyTurns rule's turns.
         rallied     can't rally (muted). Rallying gives a piece it for the rallyRefresh
                     rule's turns.
+        settling    the first part of resting (see Needs.js: Rest): its fatigue doesn't
+                    go down each turn; when it runs out, the piece is resting.
+        resting     its fatigue doesn't go down each turn, and comes up (see Needs.js).
     
     A piece's effects are plain data, saved with it: piece.effects, [{id, countdown}].
     countdown is how many more turns it lasts: at the end of each turn (housekeeping, after
@@ -20,7 +23,7 @@
 (pkg => {
     'use strict';
 
-    const {Subtypes} = pkg;
+    const {Subtypes, EFFECT_SETTLING} = pkg;
     
     pkg.effects = new Subtypes('effect', e => ({icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true}));
     
@@ -40,10 +43,20 @@
             }
         },
         
-        /*  Housekeeping: every piece's effects count down a turn, and end at 0. */
+        /*  Piece p's effect id ends now, if it has it. */
+        removeEffect: function(p, id) {
+            if (this.effectOn(p, id)) p.effects = p.effects.filter(e => e.id !== id);
+        },
+        
+        /*  Housekeeping: every piece's effects count down a turn, and end at 0. Settling
+            that ends so becomes resting (see Needs.startResting). */
         tickEffects: function() {
             for (const p of this.pieces.values()) {
-                if (p.effects?.length) p.effects = p.effects.filter(e => --e.countdown > 0);
+                if (p.effects?.length) {
+                    const settled = this.effectOn(p, EFFECT_SETTLING)?.countdown === 1;
+                    p.effects = p.effects.filter(e => --e.countdown > 0);
+                    if (settled) this.startResting(p);
+                }
             }
         }
     });

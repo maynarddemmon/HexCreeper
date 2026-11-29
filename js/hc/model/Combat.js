@@ -382,6 +382,7 @@
         spend: function(p, cost) {
             cost ??= this.actionCost(p);
             p.ap = Math.max(0, p.ap - cost);
+            this.breakRest(p); // (any action ends a rest: see Needs.js)
             if (p.needs) this.needsSpend(p, cost);
         },
         

@@ -7,8 +7,9 @@
         
         MENU_WIDTH = 130,
         
-        // An item's label, with its key, if it has one: "Jump (J)"
-        labelOf = item => item.label() + (item.key ? ' (' + item.key + ')' : '');
+        // An item's label, with its key, if it has one: "Jump (J)", or with Shift, "Rest (⇧R)"
+        labelOf = item => item.label() + (item.key ?
+            ' (' + (item.key === item.key.toLowerCase() ? item.key.toUpperCase() : '⇧' + item.key) + ')' : '');
     
     /*  A small menu that floats beside the selected piece, listing what can be done on or by
         it (opened by clicking the piece again, or with Enter: see App). items: [{label(), tip(), enabled(), run()}],

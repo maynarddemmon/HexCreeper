@@ -512,6 +512,7 @@
         // below it), however it dies: that piece earns their xp, once the action is over,
         // with the other kills of the action (see Combat.awardKills).
         damage: function(target, dmg, attacker, by = attacker) {
+            this.breakRest(target); // (being hurt ends a rest: see Needs.js)
             if (by?.owner === 'player' && target.owner === 'enemy') target.lastHitBy = by.id;
             target.hp -= dmg;
             this.fx(target.x, target.y, `-${dmg}`, '--dmg', { flash: true, bump: attacker ? { from: attacker } : null });

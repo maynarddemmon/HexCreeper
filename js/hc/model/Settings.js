@@ -119,6 +119,11 @@
             expr('fillCost', '0.5', STAT_VARS),
             // Thirst, hunger and fatigue (see NEED_RULES)
             ...NEED_RULES,
+            // Rest (see Needs.js): settling's turns, then resting's, and what resting adds to
+            // fatigue each turn
+            num('settleTurns', 10, 1, 1000),
+            num('restTurns', 40, 1, 1000),
+            expr('restingEffectFatigue', 'Math.ceil(con / 5)', STAT_VARS),
             expr('rallyTurns', '5', STAT_VARS),
             expr('rallyAmount', '(con / 10) * level', STAT_VARS),
             expr('rallyRefresh', 'Math.max(10, 150 - level)', STAT_VARS),
