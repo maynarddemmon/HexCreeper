@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
 
 /*  The core at (0, 0), a at (1, 0) linked to it, b at (2, 0) linked to a, c at (-1, 0)
     linked to the core, in a new turn with plenty of gold. Ids on window.ids. */
@@ -59,7 +59,7 @@ test('V, then a ringed piece, swaps the selected piece with it', async ({page}) 
         hc.view.draw();
     });
     await page.keyboard.press('v');
-    await page.getByText('Swap: click a ringed piece to swap the selected piece with. Esc cancels.').waitFor();
+    await page.getByText(T('status-swap')).waitFor();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     expect(await at(page)).toEqual({core:[0, 0], a:[2, 0], b:[1, 0], c:[-1, 0]});
 });

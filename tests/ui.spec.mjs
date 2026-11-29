@@ -1,23 +1,23 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER} from './helpers.mjs';
 
-const settingsTitle = page => page.getByText('Settings', {exact:true}).filter({visible:true});
+const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
 test('the header has every button, and End Turn ends the turn', async ({page}) => {
     await startGame(page);
     for (const name of ['End Turn', 'Center', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
         await expect(button(page, name)).toBeVisible();
     }
-    await button(page, 'End Turn').click();
+    await button(page, T('btn-end-turn')).click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(2);
 });
 
 test('help opens on a first visit only, loaded from data/help.txt', async ({page}) => {
     await startGame(page, {skipHelp:false});
-    const title = page.getByText('How to Play', {exact:true}).filter({visible:true});
+    const title = page.getByText(T('dlg-help-title'), {exact:true}).filter({visible:true});
     await expect(title).toBeVisible();
     await expect(page.getByText(/Grow it into a swarm of linked pieces/)).toBeVisible();
-    await button(page, 'X Close').click();
+    await button(page, 'X ' + T('btn-close')).click();
     await expect(title).toHaveCount(0);
 
     await page.reload();
@@ -25,14 +25,14 @@ test('help opens on a first visit only, loaded from data/help.txt', async ({page
     await page.waitForTimeout(300);
     await expect(title).toHaveCount(0);
 
-    await button(page, 'Help').click();
+    await button(page, T('lbl-help')).click();
     await expect(title).toBeVisible();
 });
 
 test('keys are ignored while a dialog is open', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await button(page, 'Settings').click();
+    await button(page, T('tip-settings')).click();
     await expect(settingsTitle(page)).toBeVisible();
     await page.keyboard.press('Enter');   // closes the dialog (its default button), not the turn
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
@@ -40,14 +40,14 @@ test('keys are ignored while a dialog is open', async ({page}) => {
 
 test('New Game shows the map\'s brief, which warns once the game has started', async ({page}) => {
     await startGame(page);
-    const warning = page.getByText('Starting abandons the game in progress.').filter({visible:true});
-    await button(page, 'New game').click();
-    await expect(page.getByRole('textbox', {name:'Seed', exact:true}).filter({visible:true})).toBeVisible();
+    const warning = page.getByText(T('brief-abandons')).filter({visible:true});
+    await button(page, T('lbl-new-game')).click();
+    await expect(page.getByRole('textbox', {name:T('brief-seed'), exact:true}).filter({visible:true})).toBeVisible();
     await expect(warning).toHaveCount(0);
-    await button(page, '✗ Cancel').click();
+    await button(page, '✗ ' + T('btn-cancel')).click();
     
-    await button(page, 'End Turn').click();
-    await button(page, 'New game').click();
+    await button(page, T('btn-end-turn')).click();
+    await button(page, T('lbl-new-game')).click();
     await expect(warning).toBeVisible();
     await pressStart(page);
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
@@ -60,8 +60,8 @@ test('losing the core offers to play again', async ({page}) => {
         g.damage(g.getPlayerCore(), 99, e);
         hc.view.draw();
     });
-    await expect(page.getByText('Core Destroyed', {exact:true}).filter({visible:true})).toBeVisible();
-    await button(page, 'Play Again').click();
+    await expect(page.getByText(T('dlg-game-over-title'), {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('btn-play-again')).click();
     await pressStart(page);
     expect(await page.evaluate(() => [hc.app.game.over, hc.app.game.turn])).toEqual([false, 1]);
 });
@@ -74,8 +74,8 @@ test('after losing, recentering goes to the start cell', async ({page}) => {
         hc.view.cam.x = 40; hc.view.cam.y = -30;
         hc.view.draw();
     });
-    await button(page, 'X Close').click();
-    await button(page, 'Center').click();
+    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, T('lbl-center')).click();
     await expect.poll(() => page.evaluate(() => [hc.view.cam.x, hc.view.cam.y])).toEqual([0, 0]); // after the pan
     
     await page.evaluate(() => {hc.view.cam.x = 40; hc.view.cam.y = -30;});
@@ -349,7 +349,7 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
     });
     const [map, seed, maxHp, maxThirst] = r;
     await expect(page.getByText(`${map} · seed ${seed}`, {exact:true})).toBeVisible();
-    await expect(page.getByText('Tess · level 1', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     for (const label of ['AP', 'HP', 'Thirst', 'Hunger', 'Fatigue', 'XP']) await expect(bar(label)).toBeVisible();
     await expect(bar('HP')).toContainText(`1/${maxHp}`);
@@ -365,7 +365,7 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
         g.pieceAt(x, y).parentId = null;
         hc.view.draw();
     });
-    await expect(page.getByText('Detached piece · level 1', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1), {exact:true})).toBeVisible();
 });
 
 test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {

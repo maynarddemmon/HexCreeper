@@ -1,10 +1,64 @@
 // Shared helpers for driving the game from tests.
+import fs from 'node:fs';
 import path from 'node:path';
+import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {test} from '@playwright/test';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     PORT = 8766,
     BASE_URL = 'http://localhost:' + PORT;
+
+// ---- What the code and data say, for tests to go by rather than numbers of their own ----
+const JSON5 = createRequire(import.meta.url)('../lib/json5.min.js'),
+    source = file => fs.readFileSync(path.join(ROOT, 'js/hc', file), 'utf8');
+
+/*  The rules and data entries the tests are written against (see test-rules.json5 and
+    test-data.json5), in place of the data's: the game the tests play has them (see
+    startGame). */
+export const TEST_RULES = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/test-rules.json5'), 'utf8')),
+    TEST_DATA = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/test-data.json5'), 'utf8'));
+
+/*  A data file's tables as the tests have them: TEST_DATA's entries in place of its own,
+    and in rules.json5, TEST_RULES in place of its rules. */
+const asTested = (file, data) => {
+    for (const [table, entries] of Object.entries(TEST_DATA)) {
+        if (data[table]) Object.assign(data[table], structuredClone(entries));
+    }
+    if (file === 'rules.json5') data.rules = {...data.rules, ...TEST_RULES};
+    return data;
+};
+
+/*  A data file (in data/), parsed, as the game the tests play has it (see asTested), or
+    with real, as it is. */
+export const readData = (file, {real = false} = {}) => {
+    const data = JSON5.parse(fs.readFileSync(path.join(ROOT, 'data', file), 'utf8'));
+    return real ? data : asTested(file, data);
+};
+
+/*  The save format's version (Persistence.js), for tests that make save records. */
+export const SAVE_VERSION = Number(source('model/Persistence.js').match(/SAVE_FORMAT_VERSION = (\d+)/)[1]);
+
+/*  The UI's text (i18n/en-US.js): T(key, ...args) is what myt.I18N.get gives for it,
+    each $n replaced by the nth arg, so tests find text as the game words it. */
+const DICTIONARY = (() => {
+    const dict = {};
+    new Function('myt', fs.readFileSync(path.join(ROOT, 'i18n/en-US.js'), 'utf8'))(
+        {I18N:{setDictionary:d => Object.assign(dict, d)}}
+    );
+    return dict;
+})();
+export const T = (key, ...args) => {
+    if (!(key in DICTIONARY)) throw new Error('No such i18n key: ' + key);
+    return DICTIONARY[key].replace(/\$(\d+)/g, (m, i) => i < args.length ? String(args[i]) : m);
+};
+
+/*  A 32-bit hash of a string (FNV-1a, as hc.hashString). */
+const hashString = str => {
+    let h = 0x811C9DC5;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
+    return h >>> 0;
+};
 
 /*  Loads the game and waits until it is ready to play. Returns an object that collects page
     errors, console warnings and console errors for the rest of the test.
@@ -15,7 +69,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
     the tests don't change with it. */
-export const startGame = async (page, {skipHelp=true} = {}) => {
+export const startGame = async (page, {skipHelp = true, realData = false} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
     page.on('console', msg => {
@@ -29,6 +83,29 @@ export const startGame = async (page, {skipHelp=true} = {}) => {
         const response = await route.fetch();
         route.fulfill({response, body:(await response.text()).replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"')});
     });
+    // The rules and data the tests are written against (see asTested), unless realData.
+    // (init.json5 is the route above's; map files aren't these.)
+    if (!realData) {
+        await page.route('**/data/*.json5', async route => {
+            const file = new URL(route.request().url()).pathname.split('/').pop();
+            if (file === 'init.json5') return route.fallback();
+            const response = await route.fetch();
+            route.fulfill({response, body:JSON.stringify(asTested(file, JSON5.parse(await response.text())))});
+        });
+    }
+    // Math.random seeded from the test's title (mulberry32, as hc.makeRng), so every run of
+    // a test plays the same: waves, the AI, decay, item counts... A test that fails, fails
+    // every time. (A reload starts the sequence again.)
+    await page.addInitScript(seed => {
+        let a = seed >>> 0;
+        Math.random = () => {
+            a = (a + 0x6D2B79F5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }, hashString(test.info().titlePath.join(' > ')));
     if (skipHelp) await page.addInitScript(() => {localStorage.setItem('hc.helpSeen', 'true');});
     await page.addInitScript(ch => {
         if (!localStorage.getItem('hc.character')) localStorage.setItem('hc.character', JSON.stringify(ch));
@@ -39,18 +116,57 @@ export const startGame = async (page, {skipHelp=true} = {}) => {
     return problems;
 };
 
-/*  The character tests play: a human urchin, as a plain human would be in what the rules
-    use (str, agl, con, wis: 10). The urchin's adjustments (dex and wil up a point, int
-    and cha down: see entities.json5) and its creation points (on int and cha) are on
-    stats nothing uses yet. If the urchin's adjustments change, so must this. */
-export const TEST_CHARACTER = {
-    name:'Tess', description:'', species:'human', background:'urchin',
-    stats:{str:10, agl:10, con:10, dex:11, int:10, wis:10, wil:11, cha:10}
-};
+/*  The character tests play: a human urchin, its stats the pair's baseline (the human's
+    typical ones with the urchin's statAdj: see Combat.baselineStats), with its creation
+    points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet. All from the
+    data, so it can always be created. Tests that depend on its stats read them from the
+    game. */
+export const TEST_CHARACTER = (() => {
+    const STATS = source('hc.js').match(/STATS = \[([^\]]*)\]/)[1].match(/[a-z]+/g),
+        entities = readData('entities.json5'),
+        lineage = (table, id) => {
+            const e = table[id];
+            const parent = e.extends && lineage(table, e.extends);
+            return parent ? {...parent, ...e, stats:{...parent.stats, ...e.stats}} : e;
+        },
+        species = lineage(entities.species, 'human'),
+        adj = lineage(entities.backgrounds, 'urchin').statAdj ?? {},
+        range = s => {
+            const r = species.stats?.[s] ?? [3, 10, 18];
+            return {min:r[0], typical:r.length === 3 ? r[1] : Math.round((r[0] + r[1]) / 2), max:r.at(-1)};
+        },
+        rule = id => TEST_RULES[id],
+        stats = Object.fromEntries(STATS.map(s => {
+            const {min, typical, max} = range(s);
+            return [s, Math.min(max, Math.max(min, typical + (adj[s] ?? 0)))];
+        }));
+    // The creation points, a point at a time, on int then cha, as far as creation allows.
+    for (let left = rule('creationPoints'), i = 0; left > 0 && i < 100; i++) {
+        const s = ['int', 'cha'][i % 2], {typical, max} = range(s);
+        if (stats[s] < Math.min(max, typical + rule('creationPosAdj'))) {
+            stats[s]++;
+            left--;
+        }
+    }
+    return {name:'Tess', description:'', species:'human', background:'urchin', stats};
+})();
 
 /*  Waits until the App exists and its game has started. Without a save, the game starts
     from the map brief, so its Start button is clicked when it shows, and then your
     character is created: the last you made (TEST_CHARACTER, from startGame), confirmed. */
+/*  TEST_CHARACTER's character sheet's and Inventory dialog's titles, as the game words
+    them (its species' and background's names from the data). */
+export const SHEET_TITLE = (() => {
+    const entities = readData('entities.json5');
+    return T('dlg-sheet-title', TEST_CHARACTER.name, entities.species[TEST_CHARACTER.species].name,
+        entities.backgrounds[TEST_CHARACTER.background].name);
+})();
+export const INVENTORY_TITLE = T('dlg-inventory-title', TEST_CHARACTER.name);
+
+/*  The name the data gives an entry of one of its tables: readName('items.json5', 'items',
+    'dagger'). */
+export const readName = (file, table, id) => readData(file)[table][id].name;
+
 export const waitForGame = async page => {
     const isReady = () => window.hc?.app?.ready && window.hc.app.game.getPlayerCore() != null,
         start = button(page, '✓ Start'),

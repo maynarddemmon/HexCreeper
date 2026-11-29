@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, cellOnPage, button} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName} from './helpers.mjs';
 
 /*  Items and inventories (see Items.js). Tests add their own item kinds to the data's:
     "pebble" (1 g, 1 cm³, stacks of 3), "brick" (1 kg, 500 cm³) and "box" (holds 2
@@ -262,7 +262,7 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
     });
     await page.keyboard.press('i');
     const dialog = page.locator('body');
-    await expect(dialog.getByText('Tess · Inventory')).toBeVisible();
+    await expect(dialog.getByText(INVENTORY_TITLE)).toBeVisible();
     await expect(dialog.getByText('12 gold coins')).toBeVisible();
     await expect(dialog.getByText('goblin corpse')).toBeVisible();
     // What's in the corpse shows once it's expanded, and hides again.
@@ -277,11 +277,11 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
     await btn(ids.corpse, 'toggle').click();
     // The corpse is too heavy (66.5 kg); the dagger in it can be taken.
     await expect(btn(ids.corpse, 'take')).toHaveClass(/disabled/);
-    await expect(btn(ids.corpse, 'take')).toHaveAttribute('title', 'It\'s too heavy.');
+    await expect(btn(ids.corpse, 'take')).toHaveAttribute('title', T('inv-why-weight'));
     await expect(btn(ids.dagger, 'take')).toHaveAttribute('title', 'Take dagger (as much as it can carry), for 0.25 action points.');
     await btn(ids.dagger, 'take').click();
     // It's carried now, to drop.
-    await expect(btn(ids.dagger, 'drop')).toHaveText('Drop');
+    await expect(btn(ids.dagger, 'drop')).toHaveText(T('btn-drop'));
     await expect(btn(ids.dagger, 'drop')).toHaveAttribute('title', 'Drop dagger on the ground here, for 0.15 action points.');
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().ap)).toBe(75);
     const r = await page.evaluate(() => {
@@ -289,8 +289,8 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
         return [c.inventory.items.map(it => it.kind), g.groundAt(c.x, c.y).inventory.items[0].inventory.items.length];
     });
     expect(r).toEqual([['gold_coin', 'dagger'], 0]);
-    await button(page, 'X Close').click();
-    await expect(dialog.getByText('Tess · Inventory')).toBeHidden();
+    await button(page, 'X ' + T('btn-close')).click();
+    await expect(dialog.getByText(INVENTORY_TITLE)).toBeHidden();
 });
 
 test('pointing at a cell with things on the ground says what they are', async ({page}) => {
@@ -423,9 +423,9 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
     const ids = await putContainers(page, true);
     await page.keyboard.press('i');
     const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
-    await expect(page.getByText('Table (here)')).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
     await expect(page.getByText('Chest (east)')).toBeVisible();
-    await expect(page.getByText('It\'s shut: open it first (Use).')).toBeVisible();
+    await expect(page.getByText(T('inv-shut'))).toBeVisible();
     // A container fixture's ▾ hides what's in it, and it keeps that.
     await expect(page.getByText('belt pouch', {exact:true})).toBeVisible();
     await btn('data-holder="fixture:0,0"', 'toggle').click();
@@ -435,25 +435,25 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
     await expect(page.getByText('dagger', {exact:true}).filter({visible:true})).toHaveCount(0);
     // Transfer the pouch: each place it could go has a Here; Esc leaves the transfer.
     await btn(`data-item="${ids.pouch}"`, 'transfer').click();
-    await expect(page.getByText('Transfer belt pouch: where to?')).toBeVisible();
-    await expect(btn('data-holder="fixture:1,0"', 'here')).toHaveAttribute('title', 'It can\'t go there.');
-    await expect(btn('data-holder="fixture:0,0"', 'here')).toHaveAttribute('title', 'It\'s there already.');
+    await expect(page.getByText(T('inv-moving', readName('items.json5', 'items', 'belt_pouch')))).toBeVisible();
+    await expect(btn('data-holder="fixture:1,0"', 'here')).toHaveAttribute('title', T('inv-why-nowhere'));
+    await expect(btn('data-holder="fixture:0,0"', 'here')).toHaveAttribute('title', T('inv-why-there'));
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Transfer belt pouch: where to?')).toHaveCount(0);
-    await expect(page.getByText('Table (here)')).toBeVisible();
+    await expect(page.getByText(T('inv-moving', readName('items.json5', 'items', 'belt_pouch')))).toHaveCount(0);
+    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
     await btn(`data-item="${ids.pouch}"`, 'transfer').click();
     await btn('data-holder="piece"', 'here').click();
     // That used the core's last points, so the turn ended: still open, a turn on.
-    await expect(page.getByText('Table (here)')).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.turn, c.inventory.items.map(it => it.kind)];
     });
     expect(r).toEqual([2, ['belt_pouch']]);
     await btn('data-holder="fixture:0,0"', 'takeAll').waitFor();
-    await expect(btn('data-holder="fixture:0,0"', 'takeAll')).toHaveAttribute('title', 'There\'s nothing in it.');
-    await button(page, 'X Close').click();
-    await expect(page.getByText('Table (here)')).toBeHidden();
+    await expect(btn('data-holder="fixture:0,0"', 'takeAll')).toHaveAttribute('title', T('inv-why-empty'));
+    await button(page, 'X ' + T('btn-close')).click();
+    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeHidden();
 });
 
 test('what\'s on the ground next to a piece can be got at, all of it, and things put there', async ({page}) => {
@@ -502,11 +502,11 @@ test('a flask can be drunk from as it is', async ({page}) => {
 test('I closes the Inventory dialog', async ({page}) => {
     await startGame(page);
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeHidden();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
 });
 
 test('stepping into a chest opens it (an action) and its inventory, and never breaks it; open, just the inventory', async ({page}) => {
@@ -525,7 +525,7 @@ test('stepping into a chest opens it (an action) and its inventory, and never br
         return [f.state.open, f.hp, c.ap, c.x, c.y];
     });
     const [, hp] = await chest();
-    const title = page.getByText('Tess · Inventory');
+    const title = page.getByText(INVENTORY_TITLE);
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     await expect(title).toBeVisible();
     await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
@@ -543,6 +543,7 @@ test('an inventory lists what\'s equipped first, then by category, a faint line 
     const order = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         c.inventory = {items:[]};
+        hc.items.get('chain_shirt').equip.cost = 1;   // (pinned: the data tunes it; clearBoard gives a point)
         for (const kind of ['mushroom_jerky', 'gold_coin', 'dagger', 'chain_shirt', 'flask', 'iron_helm', 'club']) {
             g.addItem(c, g.makeItem(kind), true);
         }
@@ -554,7 +555,7 @@ test('an inventory lists what\'s equipped first, then by category, a faint line 
         'gold_coin:money'
     ]);
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
     const rows = await page.locator('.myt-ItemRow').evaluateAll(els => els.map(e =>
         [e.querySelector('.myt-Text')?.textContent, [...e.children].some(d => d.style.height === '1px')]));
     expect(rows.map(([t]) => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
@@ -565,7 +566,7 @@ test('Space in the Inventory dialog ends the turn, and it stays open; no button 
     await startGame(page);
     await clearBoard(page);
     const turn = () => page.evaluate(() => hc.app.game.turn);
-    const title = page.getByText('Tess · Inventory');
+    const title = page.getByText(INVENTORY_TITLE);
     await page.keyboard.press('i');
     await expect(title).toBeVisible();
     const before = await turn();
@@ -574,7 +575,7 @@ test('Space in the Inventory dialog ends the turn, and it stays open; no button 
     await page.keyboard.press('Space');
     await expect.poll(turn).toBe(before + 1);
     await expect(title).toBeVisible();
-    await expect(page.getByText('Tess · Character')).toHaveCount(0);
+    await expect(page.getByText(SHEET_TITLE)).toHaveCount(0);
 });
 
 test('the Inventory dialog keeps its scroll after an action', async ({page}) => {
@@ -587,7 +588,7 @@ test('the Inventory dialog keeps its scroll after an action', async ({page}) => 
         for (let i = 0; i < 40; i++) g.addItem(ground, g.makeItem('dagger'), true);   // (a row each)
     });
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
     // (What scrolls: the dialog's content)
     const scrollTop = (to = null) => page.evaluate(to => {
         const e = [...document.querySelectorAll('.myt-InventoryDialog *')]
@@ -604,7 +605,7 @@ test('the Inventory dialog keeps its scroll after an action', async ({page}) => 
 
 test('H and I switch between the Inventory dialog and the character sheet; H closes the sheet', async ({page}) => {
     await startGame(page);
-    const inventory = page.getByText('Tess · Inventory');
+    const inventory = page.getByText(INVENTORY_TITLE);
     await page.keyboard.press('i');
     await expect(inventory).toBeVisible();
     await page.keyboard.press('h');

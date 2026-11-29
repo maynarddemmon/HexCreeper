@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, T} from './helpers.mjs';
 
 /*  Rest (see Needs.js): settling, then resting, ended by any action, being moved or being
     hurt. Rules pinned: settling 3 turns, resting 5, 2 fatigue points a turn; needs tick
@@ -113,7 +113,7 @@ test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R
     })).toEqual([true, false]);
     const turn = await page.evaluate(() => hc.app.game.turn), before = (await state(page)).fatigue;
     await page.keyboard.press('Shift+R');
-    await expect(page.getByText('Rested.')).toBeVisible({timeout:20000});
+    await expect(page.getByText(T('rest-done'))).toBeVisible({timeout:20000});
     const after = await page.evaluate(() => hc.app.game.turn);
     // Settling 3 turns, then resting 5 (restTurns ran out), 2 a turn
     expect(after - turn).toBeGreaterThanOrEqual(8);

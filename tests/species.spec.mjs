@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -137,6 +137,6 @@ test('stat points can\'t take a stat over its species\' max, and the sheet\'s + 
         hc.app.game.selectedId = hc.app.game.playerCoreId;
     });
     await page.keyboard.press('h');
-    await expect(page.getByRole('button', {name:'Raise Strength'})).toHaveClass(/disabled/);
-    await expect(page.getByRole('button', {name:'Raise Agility'})).not.toHaveClass(/disabled/);
+    await expect(page.getByRole('button', {name:T('sheet-raise', T('stat-str'))})).toHaveClass(/disabled/);
+    await expect(page.getByRole('button', {name:T('sheet-raise', T('stat-agl'))})).not.toHaveClass(/disabled/);
 });

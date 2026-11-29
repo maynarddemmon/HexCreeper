@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame} from './helpers.mjs';
+import {startGame, SHEET_TITLE} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -115,7 +115,7 @@ test('the character sheet names the species and background', async ({page}) => {
         hc.app.game.selectedId = hc.app.game.playerCoreId;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText('Tess · Human · Urchin', {exact:true})).toBeVisible();
+    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
 });
 
 test('a background adjusts its species\' typical stats: the baseline, kept in the species\' range', async ({page}) => {

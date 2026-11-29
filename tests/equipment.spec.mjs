@@ -1,15 +1,14 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, readData, T, INVENTORY_TITLE, SHEET_TITLE} from './helpers.mjs';
 
 /*  Equipment (see Items.js): items with an equip, in a piece's slots. */
 
 test('item kinds that can be equipped: a slot, and a weapon\'s damage and penetration, armour\'s armor', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => ['long_sword', 'chain_shirt', 'leather_boots', 'corpse'].map(id => hc.items.get(id).equip));
-    expect(r).toEqual([
-        {slot:'weapon', damage:[2, 8], penetration:2, armor:0, cost:0.25}, {slot:'body', damage:null, penetration:0, armor:2, cost:1},
-        {slot:'feet', damage:null, penetration:0, armor:0, cost:0.5}, null
-    ]);
+    // As items.json5 has them, with what isn't given at its default
+    const equip = id => ({damage:null, penetration:0, armor:0, ...readData('items.json5').items[id].equip});
+    expect(r).toEqual([equip('long_sword'), equip('chain_shirt'), equip('leather_boots'), null]);
 });
 
 test('equipping: one in each slot, from what the piece carries itself, for its cost (or the equipCost rule\'s)', async ({page}) => {
@@ -24,6 +23,7 @@ test('equipping: one in each slot, from what the piece carries itself, for its c
             },
             dagger = give('dagger'), sword = give('long_sword'), shirt = give('chain_shirt'), pouch = give('belt_pouch'),
             helm = g.makeItem('iron_helm');
+        hc.items.get('dagger').equip.cost = 0.25;   // (pinned: the data tunes it)
         g.addItem(pouch, helm);
         g.rules.placeCost = '0';
         g.rules.apPool = '10';
@@ -58,10 +58,15 @@ test('a weapon\'s damage and penetration replace the piece\'s own; armour adds t
             g.addItem(c, it, true);
             it.equipped = true;
         }
-        return {bonus, pen, unarmed:c.damage, before, after:[g.damageRange(c), g.penetrationOf(c), g.armorOf(c)]};
+        const kind = id => hc.items.get(id).equip;
+        return {
+            bonus, pen, unarmed:c.damage, before, after:[g.damageRange(c), g.penetrationOf(c), g.armorOf(c)],
+            sword:kind('long_sword'),
+            armor:['chain_shirt', 'iron_helm', 'wooden_shield'].reduce((n, id) => n + kind(id).armor, 0)
+        };
     });
     expect(r.before).toEqual([r.unarmed.map(n => Math.max(0, n + r.bonus)), r.pen, 0]);
-    expect(r.after).toEqual([[2 + r.bonus, 8 + r.bonus].map(n => Math.max(0, n)), 2 + r.pen, 4]);
+    expect(r.after).toEqual([r.sword.damage.map(n => Math.max(0, n + r.bonus)), r.sword.penetration + r.pen, r.armor]);
 });
 
 test('enemies equip what they\'re given; what\'s left in a corpse stays equipped, and must be unequipped to be taken', async ({page}) => {
@@ -109,6 +114,7 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
     await clearBoard(page);
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), it = g.makeItem('chain_shirt');
+        Object.assign(hc.items.get('chain_shirt').equip, {cost:1, armor:2});   // (pinned: the data tunes them)
         g.addItem(c, it, true);
         return it.id;
     });
@@ -121,7 +127,7 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
     await page.keyboard.press('Escape');
     await page.keyboard.press('h');
     await expect(page.getByText('chain shirt', {exact:true})).toBeVisible();
-    const armor = page.getByText('Armor', {exact:true}).locator('xpath=..');
+    const armor = page.getByText(T('sheet-armor'), {exact:true}).locator('xpath=..');
     await expect(armor).toContainText('2');
 });
 
@@ -156,11 +162,11 @@ test('the Inventory dialog and the character sheet each switch to the other', as
     await startGame(page);
     await clearBoard(page);
     await page.keyboard.press('i');
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
-    await page.getByRole('button', {name:'Character', exact:true}).filter({visible:true}).click();
-    await expect(page.getByText('Tess · Inventory')).toBeHidden();
-    await expect(page.getByText('Tess · Human · Urchin')).toBeVisible();
-    await page.getByRole('button', {name:'Inventory', exact:true}).filter({visible:true}).click();
-    await expect(page.getByText('Tess · Human · Urchin')).toBeHidden();
-    await expect(page.getByText('Tess · Inventory')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(page.getByText(SHEET_TITLE)).toBeVisible();
+    await page.getByRole('button', {name:T('btn-inventory'), exact:true}).filter({visible:true}).click();
+    await expect(page.getByText(SHEET_TITLE)).toBeHidden();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
 });

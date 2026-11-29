@@ -1,5 +1,7 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture} from './helpers.mjs';
+import {
+    startGame, clearBoard, cellOnPage, putFixture, SHEET_TITLE, T, readName, readData, TEST_CHARACTER
+} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -27,8 +29,9 @@ test('attacks, kills, xp and harm go into the combat log, which shows its last l
     ]);
     // (Your core by the name you gave it: see TEST_CHARACTER.)
     await expect(page.getByText(/Tess hits Creeper for 1 \(\d+ vs 100%\)\./)).toBeVisible();
-    await expect(page.getByText('Creeper is destroyed.')).toBeVisible();
-    await expect(page.getByText('Tess gains 4 XP.')).toBeVisible();
+    await expect(page.getByText(T('log-destroyed', readName('entities.json5', 'enemies', 'creeper')))).toBeVisible();
+    const xp = readData('entities.json5').enemies.creeper.xp;
+    await expect(page.getByText(T('log-xp', TEST_CHARACTER.name, xp))).toBeVisible();
     
     await putFixture(page, 0, 1, 'harm', {magnitude:1});
     await page.evaluate(() => hc.app.game.playerAct(hc.app.game.getPlayerCore(), 0, 1));
@@ -41,7 +44,7 @@ test('K shows and hides the combat log, and it stays that way', async ({page}) =
         g.addPiece('core', 'enemy', 1, 0);
         g.playerAct(c, 1, 0);
     });
-    const line = page.getByText('Creeper is destroyed.');
+    const line = page.getByText(T('log-destroyed', readName('entities.json5', 'enemies', 'creeper')));
     await expect(line).toBeVisible();
     await page.keyboard.press('k');
     await expect(line).toBeHidden();
@@ -136,7 +139,7 @@ test('H opens the selected piece\'s character sheet', async ({page}) => {
         return '0/' + g.xpRule('xpToLevel', g.getPlayerCore()) / hc.XP_UNIT;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText('Tess · Human · Urchin', {exact:true})).toBeVisible();
+    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
     for (const text of ['Strength', 'Charisma', 'Melee accuracy', xp, '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
         await expect(page.getByText(text, {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel shows XP too)
     }

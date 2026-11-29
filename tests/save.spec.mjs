@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, waitForGame, pressStart} from './helpers.mjs';
+import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T} from './helpers.mjs';
 
-const mapsTitle = page => page.getByText('Maps', {exact:true}).filter({visible:true});
+const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
 // Plays a few turns so there's something worth saving: placed pieces, moves, tiles seen.
 const playABit = page => page.evaluate(() => {
@@ -34,10 +34,10 @@ const snapshot = page => page.evaluate(() => {
 });
 
 const saveWithButton = async page => {
-    await button(page, 'Save').click();
-    await button(page, '✓ Confirm').click();
-    await expect(page.getByText('Save Succeeded', {exact:true}).filter({visible:true})).toBeVisible();
-    await button(page, 'Acknowledge').click();
+    await button(page, T('lbl-save')).click();
+    await button(page, '✓ ' + T('btn-confirm')).click();
+    await expect(page.getByText(T('dlg-save-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('btn-acknowledge')).click();
 };
 
 test('saving with the header button, then reloading, carries on the same game', async ({page}) => {
@@ -89,28 +89,30 @@ test('without a save, a reload starts a new game', async ({page}) => {
 
 test('a save that can\'t be used is cleared, with a message, then the maps are shown', async ({page}) => {
     await startGame(page);
-    await page.evaluate(() => {localStorage.setItem('hc.save', JSON.stringify({version:12, format:'compact', data:{turn:'nope'}}));});
+    await page.evaluate(version => {
+        localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
+    }, SAVE_VERSION);
     await page.reload();
     await waitForGame(page);
-    await expect(page.getByText('Save Could Not Be Loaded', {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
     expect(await page.evaluate(() => [hc.app.game.turn, localStorage.getItem('hc.save')])).toEqual([1, null]);
     await expect(mapsTitle(page)).toHaveCount(0);
-    await button(page, 'Acknowledge').click();
+    await button(page, T('btn-acknowledge')).click();
     await expect(mapsTitle(page)).toBeVisible();
 });
 
 test('after losing, a last save that can\'t be used shows the maps after the message', async ({page}) => {
     await startGame(page);
     await saveWithButton(page);
-    await page.evaluate(() => {
-        localStorage.setItem('hc.save', JSON.stringify({version:12, format:'compact', data:{turn:'nope'}}));
+    await page.evaluate(version => {
+        localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 50, 50);
         g.damage(g.getPlayerCore(), 99, e);
         hc.view.draw();
-    });
-    await button(page, 'Load Last Save').click();
-    await expect(page.getByText('Save Could Not Be Loaded', {exact:true}).filter({visible:true})).toBeVisible();
-    await button(page, 'Acknowledge').click();
+    }, SAVE_VERSION);
+    await button(page, T('btn-load-save')).click();
+    await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('btn-acknowledge')).click();
     await expect(mapsTitle(page)).toBeVisible();
 });
 
@@ -126,16 +128,16 @@ test('after losing, the last save can be loaded', async ({page}) => {
         g.damage(g.getPlayerCore(), 99, e);
         hc.view.draw();
     });
-    await expect(page.getByText('Core Destroyed', {exact:true}).filter({visible:true})).toBeVisible();
-    await button(page, 'Load Last Save').click();
+    await expect(page.getByText(T('dlg-game-over-title'), {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('btn-load-save')).click();
     expect(await snapshot(page)).toEqual(before);
 });
 
 // Picks a file for the import after confirming it. contents is a string.
 const importFile = async (page, contents) => {
-    await button(page, 'Import').click();
+    await button(page, T('lbl-import')).click();
     const chooser = page.waitForEvent('filechooser');
-    await button(page, '✓ Confirm').click();
+    await button(page, '✓ ' + T('btn-confirm')).click();
     await (await chooser).setFiles({name:'save.json', mimeType:'application/json', buffer:Buffer.from(contents)});
 };
 
@@ -147,19 +149,19 @@ for (const format of ['compact', 'pretty']) {
         const before = await snapshot(page);
         
         const download = page.waitForEvent('download');
-        await button(page, 'Export').click();
+        await button(page, T('lbl-export')).click();
         const file = await download,
             contents = await (await file.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString());
         expect(file.suggestedFilename()).toBe('hexcreeper-save.json');
-        expect(JSON.parse(contents)).toMatchObject({version:12, format});
+        expect(JSON.parse(contents)).toMatchObject({version:SAVE_VERSION, format});
         expect(contents.includes('\n')).toBe(format === 'pretty');
         
-        await button(page, 'New game').click();
+        await button(page, T('lbl-new-game')).click();
         await pressStart(page);
         expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
         
         await importFile(page, contents);
-        await expect(page.getByText('Import Succeeded', {exact:true}).filter({visible:true})).toBeVisible();
+        await expect(page.getByText(T('dlg-import-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
         expect(await snapshot(page)).toEqual(before);
         expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')))).toMatchObject({format:'compact', data:{turn:before.turn}});
     });
@@ -167,9 +169,9 @@ for (const format of ['compact', 'pretty']) {
 
 for (const [what, contents, msg] of [
     ['not JSON', 'not a save', 'That file is not a HexCreeper save file.'],
-    ['not a save', JSON.stringify({version:12, format:'compact', data:{turn:'nope'}}), 'That file could not be imported because it could not be applied.'],
-    ['without a format', JSON.stringify({version:12, data:{}}), 'That file could not be imported because it is in an unknown format (undefined).'],
-    ['in an unknown format', JSON.stringify({version:12, format:'zipped', data:{}}), 'That file could not be imported because it is in an unknown format (zipped).'],
+    ['not a save', JSON.stringify({version:SAVE_VERSION, format:'compact', data:{turn:'nope'}}), 'That file could not be imported because it could not be applied.'],
+    ['without a format', JSON.stringify({version:SAVE_VERSION, data:{}}), 'That file could not be imported because it is in an unknown format (undefined).'],
+    ['in an unknown format', JSON.stringify({version:SAVE_VERSION, format:'zipped', data:{}}), 'That file could not be imported because it is in an unknown format (zipped).'],
     // (Saves of any other version aren't loaded.)
     ['from an unsupported version', JSON.stringify({version:1, format:'compact', data:{}}), 'That file could not be imported because it is from an unsupported version (1).']
 ]) {
@@ -178,7 +180,7 @@ for (const [what, contents, msg] of [
         await playABit(page);
         const before = await snapshot(page);
         await importFile(page, contents);
-        await expect(page.getByText('Import Failed', {exact:true}).filter({visible:true})).toBeVisible();
+        await expect(page.getByText(T('dlg-import-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
         await expect(page.getByText(msg, {exact:false})).toBeVisible();
         expect(await snapshot(page)).toEqual(before);
         expect(await page.evaluate(() => localStorage.getItem('hc.save'))).toBe(null);
@@ -189,7 +191,7 @@ test('once saved, the game can\'t be saved (or exported) again till saveLockout 
     await startGame(page);
     await clearBoard(page);
     await page.evaluate(() => {hc.app.game.rules.saveLockout = 3;});
-    const save = button(page, 'Save'), exp = button(page, 'Export');
+    const save = button(page, T('lbl-save')), exp = button(page, T('lbl-export'));
     await expect(save).not.toHaveClass(/disabled/);
     await saveWithButton(page);
     await expect(save).toHaveClass(/disabled/);

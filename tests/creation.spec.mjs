@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, TEST_CHARACTER} from './helpers.mjs';
+import {startGame, clearBoard, button, TEST_CHARACTER, T, SHEET_TITLE} from './helpers.mjs';
 
 // Creation as the code has it: 2 points, 2 below and 3 above a species' typical value.
 const pinRules = page => page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
@@ -68,18 +68,18 @@ test('a new game\'s core is the character created; pieces placed are of its spec
 
 // New game, Start: the creation sheet.
 const openCreation = async page => {
-    await button(page, 'New game').click();
-    await button(page, '✓ Start').click();
-    await expect(page.getByText('Create your character')).toBeVisible();
+    await button(page, T('lbl-new-game')).click();
+    await button(page, '✓ ' + T('btn-start')).click();
+    await expect(page.getByText(T('dlg-create-title'))).toBeVisible();
 };
 
 test('creating a character: from the last made, + and − within the limits, Confirm once named and spent', async ({page}) => {
     await openCreation(page);
-    const name = page.getByRole('textbox', {name:'Name', exact:true}),
-        raise = stat => page.getByRole('button', {name:'Raise ' + stat}),
-        lower = stat => page.getByRole('button', {name:'Lower ' + stat}),
-        confirm = button(page, '✓ Confirm'),
-        points = page.getByText('Available Points').locator('xpath=..');
+    const name = page.getByRole('textbox', {name:T('sheet-name'), exact:true}),
+        raise = stat => page.getByRole('button', {name:T('sheet-raise', stat)}),
+        lower = stat => page.getByRole('button', {name:T('sheet-lower', stat)}),
+        confirm = button(page, '✓ ' + T('btn-confirm')),
+        points = page.getByText(T('sheet-points')).locator('xpath=..');
     // The last made (TEST_CHARACTER): int and cha a point up, so none left.
     await expect(name).toHaveValue('Tess');
     await expect(points).toContainText('0');
@@ -101,7 +101,7 @@ test('creating a character: from the last made, + and − within the limits, Con
     await lower('Intelligence').click();
     await raise('Strength').click();
     await expect(raise('Strength')).toHaveClass(/disabled/);   // three above
-    await page.getByRole('textbox', {name:'Description', exact:true}).fill('Quick to anger.');
+    await page.getByRole('textbox', {name:T('sheet-description'), exact:true}).fill('Quick to anger.');
     await confirm.click();
     const r = await page.evaluate(() => {
         const c = hc.app.game.getPlayerCore();
@@ -125,8 +125,8 @@ test('species and background: those that fit nothing are disabled; choosing one 
         });
     });
     await openCreation(page);
-    const species = page.getByRole('combobox', {name:'Species'}),
-        background = page.getByRole('combobox', {name:'Background'}),
+    const species = page.getByRole('combobox', {name:T('sheet-species')}),
+        background = page.getByRole('combobox', {name:T('sheet-background')}),
         disabled = select => select.evaluate(s => [...s.options].filter(o => o.disabled).map(o => o.value));
     expect(await disabled(species)).toEqual(['ogre']);
     expect(await disabled(background)).toEqual(['hermit']);
@@ -135,8 +135,8 @@ test('species and background: those that fit nothing are disabled; choosing one 
     // A gnome isn't an urchin: the first background that fits it. Its stats are a gnome's.
     await species.selectOption('gnome');
     await expect(background).toHaveValue('tinker');
-    await expect(page.getByText('Intelligence', {exact:true}).locator('xpath=..')).toContainText('13');
-    await expect(page.getByText('Available Points').locator('xpath=..')).toContainText('2');
+    await expect(page.getByText(T('stat-int'), {exact:true}).locator('xpath=..')).toContainText('13');
+    await expect(page.getByText(T('sheet-points')).locator('xpath=..')).toContainText('2');
     // An urchin is only human.
     await background.selectOption('urchin');
     await expect(species).toHaveValue('human');
@@ -145,9 +145,9 @@ test('species and background: those that fit nothing are disabled; choosing one 
 test('Cancel goes back to the map\'s brief, and the game goes on as it was', async ({page}) => {
     await page.evaluate(() => {hc.app.game.turn = 5;});
     await openCreation(page);
-    await button(page, '✗ Cancel').click();
-    await expect(button(page, '✓ Start')).toBeVisible();
-    await button(page, '✗ Cancel').click();
+    await button(page, '✗ ' + T('btn-cancel')).click();
+    await expect(button(page, '✓ ' + T('btn-start'))).toBeVisible();
+    await button(page, '✗ ' + T('btn-cancel')).click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(5);
 });
 
@@ -158,19 +158,19 @@ test('the character sheet shows your name and description', async ({page}) => {
         g.selectedId = g.playerCoreId;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText('Tess · Human · Urchin', {exact:true})).toBeVisible();
-    await expect(page.getByRole('textbox', {name:'Description', exact:true})).toHaveValue('Fond of <b>tags</b>.');
+    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(page.getByRole('textbox', {name:T('sheet-description'), exact:true})).toHaveValue('Fond of <b>tags</b>.');
 });
 
 test('the first time, with no character made before: no name, the first species and background, typical stats', async ({page}) => {
     await page.evaluate(() => {localStorage.removeItem('hc.character');});
     await openCreation(page);
-    await expect(page.getByRole('textbox', {name:'Name', exact:true})).toHaveValue('');
-    await expect(page.getByRole('combobox', {name:'Species'})).toHaveValue('human');
-    await expect(page.getByRole('combobox', {name:'Background'})).toHaveValue('urchin');
-    await expect(page.getByText('Available Points').locator('xpath=..')).toContainText('2');
-    await expect(page.getByText('Strength', {exact:true}).locator('xpath=..')).toContainText('10');
-    await expect(button(page, '✓ Confirm')).toHaveClass(/disabled/);
+    await expect(page.getByRole('textbox', {name:T('sheet-name'), exact:true})).toHaveValue('');
+    await expect(page.getByRole('combobox', {name:T('sheet-species')})).toHaveValue('human');
+    await expect(page.getByRole('combobox', {name:T('sheet-background')})).toHaveValue('urchin');
+    await expect(page.getByText(T('sheet-points')).locator('xpath=..')).toContainText('2');
+    await expect(page.getByText(T('stat-str'), {exact:true}).locator('xpath=..')).toContainText('10');
+    await expect(button(page, '✓ ' + T('btn-confirm'))).toHaveClass(/disabled/);
 });
 
 test('the sheet\'s name can be edited after creation: a placed piece can be named, and your core renamed', async ({page}) => {
@@ -186,7 +186,7 @@ test('the sheet\'s name can be edited after creation: a placed piece can be name
         return g.selectedId;
     });
     await page.keyboard.press('h');
-    const name = page.getByRole('textbox', {name:'Name', exact:true}).filter({visible:true});
+    const name = page.getByRole('textbox', {name:T('sheet-name'), exact:true}).filter({visible:true});
     await expect(name).toHaveValue('');
     await name.fill('Pip');
     await expect(page.getByText('Pip · Human · Urchin', {exact:true})).toBeVisible();

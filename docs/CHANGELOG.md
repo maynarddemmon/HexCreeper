@@ -6,6 +6,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 - `App.js` split: Go to, Explore, Rest, Snake and Tree moved into `control/AutoPilot.js`, and the Inventory dialog's actions into `control/InventoryControl.js`.
 - The history notes in DESIGN.md and in code comments moved here.
 - `Game.js` split: what's open, floors, solids and barriers into `Terrain.js`, fog of war into `Sight.js`, link trees (ranks, placing, heal flow, detach and attach) into `Links.js`, the game as data and the save lockout into `Saving.js`, and animation into `Animation.js`, all modules Game includes.
+- The tests stopped breaking on retuning:
+  - they play with copies of the rules and data entries they were written against (`tests/test-rules.json5`, `tests/test-data.json5`);
+  - they read the rest from the code and data: the save version, the test character, and the UI's text from i18n;
+  - `Math.random` is seeded per test.
 
 ## 2026-11-28
 - **Rest** (Shift+R): settling, then resting, the turns going by by themselves. Keys became case-sensitive (r rallies, R rests), and every other key its lower-case letter.

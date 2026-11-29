@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
 
 /*  Pools of 2 action points, all of it back each turn (unless exhausted), and a jump
     exhausting a piece for a turn. */
@@ -123,7 +123,7 @@ test('J, then a highlighted cell, jumps the selected piece there', async ({page}
         hc.view.draw();
     });
     await page.keyboard.press('j');
-    await page.getByText('Jump: click a highlighted cell to jump the selected piece to. Esc cancels.').waitFor();
+    await page.getByText(T('status-jump')).waitFor();
     await page.mouse.click(...await cellOnPage(page, 0, 2));
     expect(await page.evaluate(() => {
         const core = hc.app.game.getPlayerCore();

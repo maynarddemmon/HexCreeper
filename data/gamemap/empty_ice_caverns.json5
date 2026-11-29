@@ -6,7 +6,7 @@
 		
 		"maxSize":10000,
 		"growth":0,
-		"sprawl":0,
+		"sprawl":100,
 		"crowding":100,
 		
 		"cavernSizeMin":20,

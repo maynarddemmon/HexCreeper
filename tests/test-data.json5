@@ -1,0 +1,35 @@
+// Data entries the tests are written against, as they were when the tests were written:
+// each one here takes the place of the data's entry of that id in that table (see
+// startGame in helpers.mjs), so retuning the data doesn't break the tests. Only entries
+// tests depend on the numbers of are here; add one when a test comes to. To play with the
+// real data (to test the data itself): startGame(page, {realData:true}).
+{
+	"species":{
+		"human":{"name":"Human","description":"Adaptable, curious and stubborn.","damage":[1,2],"playable":true,"stats":{"str":[3,10,18],"agl":[3,10,18],"con":[3,10,18],"dex":[3,10,18],"int":[3,10,18],"wis":[3,10,18],"wil":[3,10,18],"cha":[3,10,18]}},
+		"goblin":{"name":"Goblin","description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.","stats":{"str":[4,8,14],"agl":[6,12,18],"con":[4,8,14],"dex":[4,10,16],"int":[3,6,12],"wis":[3,8,14],"wil":[3,6,12],"cha":[3,6,12]},"damage":[1,4],"corpse":"small_corpse"}
+	},
+	"backgrounds":{
+		"urchin":{"name":"Urchin","description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.","playable":true,"statAdj":{"dex":1,"wil":1,"int":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]}
+	},
+	"enemies":{
+		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4},
+		"goblin":{"name":"Goblin","description":"A small humanoid with green skin, big eyes and sharp teeth.","species":"goblin","backgrounds":["urchin","denizen"],"hp":5,"xp":5,"items":[{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]},{"kind":"gold_coin","count":[0,5]}]},
+		"goblin_reaver":{"extends":"goblin","name":"Goblin Reaver","backgrounds":["reaver"],"description":"A goblin with a cruel blade.","stats":{"str":12,"con":12},"hp":8,"xp":10,"items":["short_sword",{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]}]}
+	},
+	"floors":{
+		"loose_stone":{"name":"Loose stone","description":"Rocks that shift underfoot.","moveCost":1.5,"fillColor":"#4e4b47","offenseAdj":-1,"defenseAdj":-1},
+		"mud":{"name":"Mud","description":"Thick mud that sucks at your feet.","moveCost":1.75,"fillColor":"#4a3f33","offenseAdj":-3,"defenseAdj":-3,"noJump":true},
+		"ice":{"name":"Ice","description":"Slick ice.","moveCost":1.5,"fillColor":"#8ac","offenseAdj":-3,"defenseAdj":-3},
+		"stream":{"name":"Stream","description":"Shallow running water.","moveCost":1.5,"fillColor":"#039","fluid":"water","offenseAdj":-8,"defenseAdj":-8,"noJump":true},
+		"pool":{"name":"Pool","description":"A pool of water.","moveCost":2,"fillColor":"#039","fluid":"water","offenseAdj":-8,"defenseAdj":-8,"noJump":true}
+	},
+	"solids":{
+		"stone_wall":{"name":"Granite wall","composition":"granite","hp":30,"floor":"loose_stone"},
+		"boulder":{"name":"Boulder","composition":"basalt","hp":12,"floor":"loose_stone"}
+	},
+	"fixtures":{
+		"barricade":{"type":"feature","name":"Barricade","description":"Planks nailed across the way.","composition":"pinewood","hp":10,"coverage":80,"moveCost":0,"destroyInto":"broken_barricade","fillColor":"#7a5a3a","borderColor":"#5a4028"},
+		"wooden_door":{"type":"feature","name":"Wooden door","description":"A heavy oak door. It can be barred from behind.","shape":"door","orientable":true,"composition":"oakwood","hp":15,"state":{"open":false,"barred":false},"moveCost":"open ? 1 : 0","coverage":"open ? 0 : 100","destroyInto":"broken_door","actions":{"open":{"when":"!open && !barred","set":{"open":true},"onStep":true},"close":{"when":"open","set":{"open":false}},"bar":{"from":["back"],"when":"!open && !barred","set":{"barred":true}},"unbar":{"from":["back"],"when":"barred","set":{"barred":false}}},"describe":[{"when":"open","text":"open"},{"when":"!open","text":"shut"},{"when":"barred","text":"barred"}],"fillColor":"#753","borderColor":"#532"},
+		"chest":{"type":"feature","name":"Chest","description":"A heavy oak chest. Open it to get at what's inside.","composition":"oakwood","hp":20,"coverage":40,"moveCost":0,"state":{"open":false},"actions":{"open":{"when":"!open","set":{"open":true}},"close":{"when":"open","set":{"open":false}}},"describe":[{"when":"open","text":"open"},{"when":"!open","text":"shut"}],"access":"open","inventory":{"capacity":20,"volume":150000},"contents":[{"kind":"gold_coin","count":[0,40]},{"kind":"dagger","count":[0,1]},{"kind":"short_sword","count":[0,1]},{"kind":"belt_pouch","count":[0,1]},{"kind":"leather_armor","count":[0,1]},{"kind":"iron_helm","count":[0,1]}],"destroyInto":"wood_scraps","fillColor":"#8a5a2b","borderColor":"#c9a46b"}
+	}
+}

@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, putFixture, cellOnPage, menuItem} from './helpers.mjs';
+import {startGame, clearBoard, putTile, putFixture, cellOnPage, menuItem, T} from './helpers.mjs';
 
 // Fixture kinds for these tests, made as init.json5's are (Subtypes.define's parse), so
 // they don't depend on its data. Each a feature unless it says.
@@ -248,7 +248,7 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
         hc.app.centerOn(false);
     });
     await page.keyboard.press('f');
-    await expect(page.getByText('Attack: click a highlighted cell for the selected piece to attack. Esc cancels.')).toBeVisible();
+    await expect(page.getByText(T('status-attack'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     expect(await page.evaluate(() => [hc.app.game.fixtures.get('1,0').hp, hc.view.attackMode])).toEqual([1, false]);
 });
@@ -381,7 +381,7 @@ test('Use (U, or the menu) highlights what the piece can do something to; a clic
     });
     // From the front, only Open: a click opens it.
     await page.keyboard.press('u');
-    await expect(page.getByText('Use: click a highlighted cell for the selected piece to do something to what\'s there. Esc cancels.')).toBeVisible();
+    await expect(page.getByText(T('status-use'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     expect(await page.evaluate(() => hc.app.game.fixtures.get('1,0').state.open)).toBe(true);
     // Shut again, from the back (0, 0 is direction 3 round from it): Open or Bar it.
@@ -525,7 +525,7 @@ test('Go to opens a shut door on the way, then goes through', async ({page}) => 
     });
     await page.keyboard.press('g');
     await page.mouse.click(...await cellOnPage(page, 4, 0));
-    await expect(page.getByText('Arrived.', {exact:true}).filter({visible:true})).toBeVisible({timeout:15000});
+    await expect(page.getByText(T('nav-arrived'), {exact:true}).filter({visible:true})).toBeVisible({timeout:15000});
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [c.x, c.y, g.fixtures.get('2,0').state.open];

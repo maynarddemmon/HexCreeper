@@ -1,10 +1,13 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu} from './helpers.mjs';
+import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
+// The items' labels (as the game words them), each with its key (Place's cost as the test
+// rules make it for two pieces of level 1)
 const ITEMS = [
-    'Character (H)', 'Inventory (I)', 'Go to (G)', 'Explore (O)', 'Swap (V)', 'Jump (J)', 'Attack (F)', 'Use (U)',
-    'Rally (R)', 'Rest (⇧R)', 'Place · 5 (P)', 'Attach (L)', 'Detach (B)', 'Snake (N)', 'Tree (T)'
-];
+    ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
+    ['attack', 'F'], ['use', 'U'], ['rally', 'R'], ['rest', '⇧R'], ['place', 'P'], ['attach', 'L'],
+    ['detach', 'B'], ['snake', 'N'], ['tree', 'T']
+].map(([id, key]) => T('btn-' + id, 5) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -78,9 +81,9 @@ test('a click anywhere on the board just closes the menu, as does Esc', async ({
 test('picking Swap closes the menu and asks for the piece to swap with', async ({page}) => {
     await setUp(page);
     await openMenu(page);
-    await menuItem(page, 'Swap').click();
+    await menuItem(page, T('btn-swap')).click();
     await expect(items(page)).toHaveCount(0);
-    await expect(page.getByText('Swap: click a ringed piece to swap the selected piece with. Esc cancels.')).toBeVisible();
+    await expect(page.getByText(T('status-swap'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 0, 0));
     expect(await page.evaluate(() => [hc.app.game.pieceAt(0, 0).id !== hc.app.game.playerCoreId, hc.app.game.getPlayerCore().x])).toEqual([true, 1]);
 });
@@ -95,7 +98,7 @@ test('Rally in the menu (or R) rallies the selected piece, if it\'s hurt', async
         g.pieceAt(1, 0).hp = 1;
     });
     await openMenu(page);
-    await menuItem(page, 'Rally').click();
+    await menuItem(page, T('btn-rally')).click();
     expect(await rallying()).toEqual([false, true]);
     expect(await page.evaluate(() => hc.app.game.pieceAt(1, 0).ap)).toBe(150);
     // The core isn't hurt: R does nothing.
@@ -110,7 +113,7 @@ test('Place in the menu (or P) offers only the empty cells next to the selected 
     await setUp(page);
     await openMenu(page);
     await menuItem(page, 'Place · 5').click();
-    await expect(page.getByText('Place piece: choose an empty cell next to the selected piece. Esc cancels.')).toBeVisible();
+    await expect(page.getByText(T('status-place'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, -1, 0));   // next to the core, not a: cancels
     expect(await page.evaluate(() => [hc.app.game.pieceAt(-1, 0), hc.view.placeMode])).toEqual([null, false]);
     await page.keyboard.press('p');
@@ -125,10 +128,10 @@ test('each menu item with a key shows it after its label', async ({page}) => {
     await startGame(page);
     await page.keyboard.press('Enter');
     const labels = await page.locator('[role=menuitem]').evaluateAll(els => els.map(e => e.textContent));
-    expect(labels).toContain('Character (H)');
+    expect(labels).toContain(T('btn-sheet') + ' (H)');
     expect(labels).toContain('Inventory (I)');
     expect(labels).toContain('Jump (J)');
     expect(labels).toContain('Rally (R)');
-    expect(labels).toContain('Rest (⇧R)');     // (Shift+R)
+    expect(labels).toContain(T('btn-rest') + ' (⇧R)');     // (Shift+R)
     expect(labels.every(l => /\(⇧?[A-Z]\)$/.test(l))).toBe(true);
 });

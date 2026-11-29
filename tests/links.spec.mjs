@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, menuItem, openMenu} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
 /*  The core with two children, a (east) and c (west), and b linked below a, one step
     further east; then a new turn, so they can all move. Lots of gold, so the turn never
@@ -132,12 +132,12 @@ test('B detaches the selected piece; L, then a ringed piece, attaches it', async
         g.selectedId = window.ids.a;
         hc.view.draw();
     });
-    await expect(page.getByText('Detached piece · level 1', {exact:false})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1), {exact:false})).toBeVisible();
     await openMenu(page);
-    await expect(menuItem(page, 'Detach')).toHaveClass(/\bdisabled\b/);
+    await expect(menuItem(page, T('btn-detach'))).toHaveClass(/\bdisabled\b/);
     await page.keyboard.press('Escape');
     await page.keyboard.press('l');
-    await expect(page.getByText('Attach: click a ringed piece to link the selected piece to. Esc cancels.')).toBeVisible();
+    await expect(page.getByText(T('status-attach'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 0, 0));
     expect(await piece(page, 'a')).toMatchObject({parent:'core'});
 });

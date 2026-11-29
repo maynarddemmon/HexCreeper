@@ -53,6 +53,12 @@ The tests start their own static server and load the real `index.html`, then dri
 - saving: a saved game comes back intact on reload, a bad save is cleared and the maps are shown, and the last save can be loaded after losing;
 - the UI works: header buttons, help, click versus shift-click, keyboard moves and settings.
 
+So that retuning the game doesn't break them, the tests (see `tests/helpers.mjs`):
+
+- play with the rules in `tests/test-rules.json5` in place of `data/rules.json5`'s, and with the data entries in `tests/test-data.json5` (the human, the urchin, goblins, creepers, some floors, solids and fixtures) in place of the data's: both are copies of what the tests were written against. A test that depends on another rule or entry's numbers adds it there; one that tests the data itself starts with `startGame(page, {realData:true})`;
+- read the rest from the code and data: `readData` (a data file, as the tests have it), `TEST_CHARACTER` (made from the data), `SAVE_VERSION`, and `T(key, ...args)` for the UI's text, from `i18n/en-US.js`;
+- seed `Math.random` from each test's title, so a test plays the same every run.
+
 ### Combat simulator
 
 `npm run sim` plays fights between a hero and enemy groups with the real game code (rules, profiles, action points, squad AI) in headless Chromium, and prints win rate, turns, HP left, damage and hit rates for each challenge tier of a map, or each group you name:

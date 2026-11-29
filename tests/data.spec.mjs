@@ -33,7 +33,7 @@ test('an included file can include more; a table in two files is an error, the f
     await serve(page, 'more.json5', '{"include":["most.json5"], "moreTable":{"x":1}}');
     // (environs.json5 has a "shadow" too, after.)
     await serve(page, 'most.json5', '{"mostTable":{"y":2}, "shadow":{"angle":45}}');
-    const problems = await startGame(page);
+    const problems = await startGame(page, {realData:true}); // (rules.json5 as rewritten here)
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => done([data.moreTable, data.mostTable, data.shadow, 'include' in data]))));
     expect(r).toEqual([{x:1}, {y:2}, {angle:45}, false]);
     expect(problems.errors.filter(e => e.includes('Table shadow is in more than one data file'))).toHaveLength(1);

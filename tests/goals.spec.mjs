@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, button, clearBoard, pressStart} from './helpers.mjs';
+import {startGame, button, clearBoard, pressStart, T} from './helpers.mjs';
 
 /*  Evaluates an expression with the given values (and a "twice" function), or returns the
     message it was refused with. */
@@ -141,9 +141,9 @@ test('a map is won once every required goal is met and no required penalty is', 
     expect((await state(page)).over).toBe(false);
     await wait(page);
     expect(await state(page)).toMatchObject({over:true, outcome:'won', lostBy:null});
-    await expect(page.getByText('Map Complete')).toBeVisible();
+    await expect(page.getByText(T('dlg-won-title'))).toBeVisible();
     await expect(page.getByText('You completed Endless Play on turn 4.', {exact:false})).toBeVisible();
-    await button(page, 'Maps').filter({hasText:'Maps'}).click(); // the dialog's, not the header's
+    await button(page, T('btn-maps')).filter({hasText:'Maps'}).click(); // the dialog's, not the header's
     await expect(button(page, 'Play Open Ground')).toBeVisible();
 });
 
@@ -166,9 +166,9 @@ test('a required goal locked unmet, or penalty locked incurred, loses the map', 
     await playWith(page, [goal('turn < 2', {lockOnFailure:true}), goal('turn > 50')]);
     await wait(page);
     expect(await state(page)).toMatchObject({over:true, outcome:'lost', lostBy:0, objectives:[{value:false, locked:true}, {value:false, locked:false}]});
-    await expect(page.getByText('Map Failed')).toBeVisible();
+    await expect(page.getByText(T('dlg-lost-title'))).toBeVisible();
     await expect(page.getByText('"turn < 2" can no longer be achieved.', {exact:false})).toBeVisible();
-    await button(page, 'Close').click();
+    await button(page, T('btn-close')).click();
     
     await playWith(page, [goal('turn > 50')], [goal('turn >= 2', {lockOnSuccess:true})]);
     await wait(page);
@@ -189,7 +189,7 @@ test('losing the core loses the map', async ({page}) => {
     await playWith(page, [goal('turn > 50')]);
     await page.evaluate(() => {hc.app.game.damage(hc.app.game.getPlayerCore(), 999, null);});
     expect(await state(page)).toMatchObject({over:true, outcome:'lost', lostBy:null});
-    await expect(page.getByText('Core Destroyed')).toBeVisible();
+    await expect(page.getByText(T('dlg-game-over-title'))).toBeVisible();
 });
 
 test('goals, their state and the outcome are saved with the game', async ({page}) => {
@@ -218,10 +218,10 @@ test('goals, their state and the outcome are saved with the game', async ({page}
 
 test('the brief and the info panel show the map\'s goals and penalties', async ({page}) => {
     await startGame(page);
-    await expect(page.getByText('This map has no goals; play as long as you like.').filter({visible:true})).toHaveCount(0); // the brief is closed
+    await expect(page.getByText(T('brief-no-goals')).filter({visible:true})).toHaveCount(0); // the brief is closed
     await expect(page.getByText('Goals', {exact:true}).filter({visible:true})).toHaveCount(0);   // no goals in Endless
     
-    await button(page, 'Maps').click();
+    await button(page, T('btn-maps')).click();
     await button(page, 'Play Open Ground').click();
     const visible = text => page.getByText(text, {exact:true}).filter({visible:true});
     await expect(visible('Far Afield')).toBeVisible();
@@ -249,7 +249,7 @@ test('the brief and the info panel show the map\'s goals and penalties', async (
 test('a map whose goals are bad isn\'t loaded', async ({page}) => {
     await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"goals":[{"name":"G", "expression":"turn >"}]}'}));
     await startGame(page);
-    await button(page, 'Maps').click();
+    await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
-    await expect(page.getByText('Map Not Loaded')).toBeVisible();
+    await expect(page.getByText(T('dlg-map-failed-title'))).toBeVisible();
 });

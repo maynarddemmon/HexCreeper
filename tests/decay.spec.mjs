@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, readData} from './helpers.mjs';
 
 /*  Decay (see Decayable.js): corpses rot to bones, bones and mold cakes to dust, and dust
     blows away; stacks that decay near enough together are one. */
@@ -17,10 +17,13 @@ test('the data: corpses rot to bones, bones and mold cake to dust, dust to nothi
             d('mushroom_jerky')
         ];
     });
+    // (The countdowns as items.json5 has them)
+    const items = readData('items.json5').items,
+        countdown = id => ({min:items[id].decay.byCountdown[0], max:items[id].decay.byCountdown[1]});
     expect(r).toEqual([
-        {min:100, max:200, into:'bones', contentsPreserved:true, insideOf:null, notInsideOf:null},
+        {...countdown('corpse'), into:'bones', contentsPreserved:true, insideOf:null, notInsideOf:null},
         'bones', 'dust', 'dust', 'dust',
-        {min:50, max:100, into:null, contentsPreserved:true, insideOf:null, notInsideOf:null}, null
+        {...countdown('dust'), into:null, contentsPreserved:true, insideOf:null, notInsideOf:null}, null
     ]);
 });
 

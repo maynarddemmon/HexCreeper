@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, T} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -202,8 +202,8 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
     await expect(page.getByText('0.25 L water')).toBeVisible();
     await btn('data-holder="source:1,0"', 'drink').click();
     await btn('data-holder="piece"', 'takeAll').count();
-    await page.getByRole('button', {name:'Character', exact:true}).filter({visible:true}).click();
-    await expect(page.getByText('Hunger', {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
+    await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
+    await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
     // 20, +25 from the stream, less the turn's ticks for the points spent (0.5 fill, 0.25 drink: 0.0375)
     await expect(page.getByText('44/100', {exact:true}).last()).toBeVisible();
 });
@@ -221,7 +221,8 @@ test('food by species: a species\' own value, else the nearest it extends, else 
         cake.satiates = {goblin:100, hobgoblin:90};
         out.push(as('hobgoblin'), as('human'), g.isConsumable(cake));
         // As a number: for any species. Less than a dose does as much less.
-        const stalk = hc.items.get('crawler_stalk');
+        // (pinned: the data tunes them)
+        const stalk = Object.assign(hc.items.get('crawler_stalk'), {satiates:{'*':50}, heals:{'*':2.5}});
         out.push(g.consumeEffects(c, stalk), g.consumeEffects(c, hc.items.get('water'), 100).quench);
         return out;
     });
