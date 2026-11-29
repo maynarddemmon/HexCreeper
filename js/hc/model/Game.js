@@ -81,6 +81,7 @@
             this.fixtures = new Map();       // "x,y" -> {x, y, type:"heal" | "harm" | "loot", subtype, ...}: what's on open floor (see Fixtures.js)
             this.seenCells = new Set();      // keys of cells that have been in sight (fog of war)
             this.initiativeTurn = null;      // the turn your pieces last got initiative (see noticeEnemies)
+            this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
             const core = this.addPiece('core', 'player', 0, 0);
             this.playerCoreId = core.id;
             if (this.character && !this.characterProblem(this.character)) {
@@ -136,6 +137,7 @@
                 enemyAI:{type:this.enemyAI.type, attrs:{...this.enemyAI.attrs}, state:this.enemyAI.exportState()},
                 seenCells:[...this.seenCells],
                 initiativeTurn:this.initiativeTurn,
+                lastSaveTurn:this.lastSaveTurn,
                 playerCoreId:this.playerCoreId,
                 selectedId:this.selectedId,
                 corePath:this.corePath.map(c => [...c]),
@@ -233,6 +235,7 @@
             this.enemyAI = enemyAI;
             this.seenCells = new Set(o.seenCells);
             this.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            this.lastSaveTurn = Number.isInteger(o.lastSaveTurn) ? o.lastSaveTurn : null;
             this.playerCoreId = o.playerCoreId;
             this.selectedId = o.selectedId;
             this.rules = rules;
@@ -819,6 +822,27 @@
                 this.canRally(p) || this.canAttack(p) || this.canUse(p));
             if (!canAct && !this.canAffordPlace()) { this.endPlayerTurn(); return; }
             // The selection stays where it is, even on a piece that has acted.
+        },
+        
+        // ---- Saving ----
+        // Against save scumming, a game can be saved (or exported) again only once the
+        // saveLockout rule's turns (500; 0 for no wait) have gone by since it last was
+        // (2026-11-28). A save loaded or imported carries its turn, so it can't be saved
+        // again straight away either.
+        
+        /*  How many more turns till the game can be saved again: 0 if it can now. */
+        saveTurnsLeft: function() {
+            const lockout = this.rules.saveLockout ?? 0;
+            return this.lastSaveTurn == null ? 0 : Math.max(0, this.lastSaveTurn + lockout - this.turn);
+        },
+        canSave: function() {return !this.over && this.saveTurnsLeft() === 0;},
+        
+        /*  The game is being saved now (or exported): sets lastSaveTurn, returning what it
+            was (to put back if the saving fails). */
+        markSaved: function() {
+            const was = this.lastSaveTurn;
+            this.lastSaveTurn = this.turn;
+            return was;
         },
         
         playerWait: function() {

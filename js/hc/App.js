@@ -2,6 +2,7 @@
     'use strict';
     
     let appView,
+        lastTurnShown = null, // the turn the save buttons' tooltips were last brought up to date for
         infoPanel,
         statusTxt,
         logTxt,
@@ -422,12 +423,17 @@
             draw();
         },
         
-        /*  The save button's tooltip says when the game was last saved. */
+        /*  The save button's tooltip says when the game was last saved, and the save and
+            export buttons' how long till it can be again (see Game.canSave). */
         updateLastSaved = () => {
-            const lastSavedDate = persistenceMgr.getLastSavedDate();
-            saveBtn.setTooltip(lastSavedDate ?
+            const lastSavedDate = persistenceMgr.getLastSavedDate(),
+                left = game.saveTurnsLeft(),
+                locked = left > 1 ? ' ' + i18n('tip-save-locked', left) :
+                    left === 1 ? ' ' + i18n('tip-save-locked-1') : '';
+            saveBtn.setTooltip((lastSavedDate ?
                 i18n('tip-last-saved', lastSavedDate.toLocaleString(M.I18N.getLocale(), {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})) :
-                i18n('tip-not-saved'));
+                i18n('tip-not-saved')) + locked);
+            exportBtn.setTooltip(i18n('tip-export') + locked);
         },
         
         endTurn = () => {
@@ -1259,7 +1265,12 @@
                 doActivated:appView.confirmSave
             }]);
             exportBtn = new IconBtn(hdrView, {icon:'download', label:i18n('lbl-export'), tooltip:i18n('tip-export')}, [{
-                doActivated: () => {persistenceMgr.export();}
+                doActivated: () => {
+                    if (game.canSave()) {
+                        persistenceMgr.export();
+                        updateLastSaved();
+                    }
+                }
             }]);
             new IconBtn(hdrView, {icon:'upload', label:i18n('lbl-import'), tooltip:i18n('tip-import')}, [{
                 doActivated:appView.confirmImport
@@ -1323,8 +1334,15 @@
             const gameOver = game.over;
             
             endTurnBtn.setDisabled(gameOver);
-            saveBtn.setDisabled(gameOver);
-            exportBtn.setDisabled(gameOver);
+            // (Not till the saveLockout rule's turns have gone by since the last save: see
+            // Game.canSave.)
+            const canSave = game.canSave();
+            saveBtn.setDisabled(!canSave);
+            exportBtn.setDisabled(!canSave);
+            if (game.turn !== lastTurnShown) {
+                lastTurnShown = game.turn;
+                updateLastSaved();
+            }
             
             // The selected piece's menu, beside it while it's open.
             const sel = game.getSelected();
@@ -1456,7 +1474,7 @@
         
         /*  Asks first, since it replaces any existing save. */
         confirmSave: () => {
-            if (game.over) return;
+            if (!game.canSave()) return;
             openConfirmMsgDialog(i18n('dlg-save-title'), i18n('dlg-save-msg'), () => {
                 const saved = persistenceMgr.save();
                 updateLastSaved();

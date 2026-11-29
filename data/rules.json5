@@ -7,6 +7,10 @@
 	// defaults for every map (a map's own "rules" can change them, for it). Most are of a
 	// piece's "level" and stats (str agl con dex int wis wil cha), and are rounded down.
 	"rules":{
+		// Against save scumming: the turns till a game can be saved (or exported) again,
+		// once it has been (0: no wait). A save loaded carries the turn it was made.
+		"saveLockout":250,
+		
 		// HP and levels
 		"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)", // unless its profile fixes its hp
 		"xpToLevel":"Math.ceil(85 * level + 15 * Math.pow(1.35, level - 1))", // the xp to go up from this level

@@ -147,7 +147,9 @@
             // Costs (see Game.costRule): formulas of your levels (COST_VARS), rounded down.
             // (Not in rules.json5: a map can set them, as any rule.)
             expr('placeCost', '4 + ceil(levels / 2)', COST_VARS),   // to place a piece
-            num('corePathLength', 250, 0, 100000) // how many of the core's latest steps the golden path keeps (0: none)
+            num('corePathLength', 250, 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
+            // turns till the game can be saved again (see Game.canSave; 0: no wait)
+            num('saveLockout', 500, 0, 1000000)
         ],
         
         PREFERENCES_BY_ID = new Map(PREFERENCES.map(def => [def.id, def])),

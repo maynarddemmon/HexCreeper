@@ -7,7 +7,7 @@
         
         // 9 since 2026-11-27 (needs): saves made before then aren't loaded (nothing is kept just
         // for them).
-        SAVE_FORMAT_VERSION = 11,
+        SAVE_FORMAT_VERSION = 12,
         DEFAULT_STORAGE_KEY = 'hc.save',
         
         readStorage = key => {
@@ -75,13 +75,17 @@
         
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  Returns whether it saved. */
+        /*  Returns whether it saved. The save carries the turn it was made (see
+            Game.markSaved), whether the game could be saved now or not (see Game.canSave:
+            that's the caller's to check). */
         save: function() {
+            const was = this.game.markSaved();
             try {
                 localStorage.setItem(this.storageKey, writeRecord(this.game, 'compact'));
                 return true;
             } catch (err) {
                 console.error('Save failed', err);
+                this.game.lastSaveTurn = was;
                 return false;
             }
         },
@@ -107,6 +111,7 @@
             if that isn't a known format). */
         export: function() {
             const format = Object.hasOwn(FORMATS, pkg.cfg.EXPORT_FORMAT) ? pkg.cfg.EXPORT_FORMAT : 'compact';
+            this.game.markSaved(); // (an export is a save too: see Game.canSave)
             downloadBlob(new Blob([writeRecord(this.game, format)], {type:'application/json'}), 'hexcreeper-save.json');
         },
         

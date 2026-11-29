@@ -70,6 +70,8 @@ myt.I18N.setDictionary({
 "tip-new-game":"Start a new game.",
 "tip-last-saved":"Save the game. Last saved $0.",
 "tip-not-saved":"Save the game. Not saved yet.",
+"tip-save-locked":"It can be saved again in $0 turns.",
+"tip-save-locked-1":"It can be saved again next turn.",
 "tip-settings":"Settings",
 "tip-help":"How to play",
 "tip-github":"HexCreeper on GitHub",
