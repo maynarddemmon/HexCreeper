@@ -1164,10 +1164,8 @@
             
             Where caverns and tunnels overlap (a tunnel running into a cavern, tunnels
             meeting), a cell is the one region's, whichever cell it's asked about from: a
-            cavern's first, then the tunnel whose id comes first (see regionIdAt). It went by
-            the order the sites near the cell asked about came in, before 2026-11-28, so the
-            same cell could be in one tunnel asked from here and another from there: going
-            back into a tunnel could count as going into another, and spawn a band. */
+            cavern's first, then the tunnel whose id comes first (see regionIdAt), so going
+            back into a tunnel never counts as going into another, and spawns no band. */
         regionAt: function(x, y) {
             const id = this.regionIdAt(x, y);
             let retval = null;

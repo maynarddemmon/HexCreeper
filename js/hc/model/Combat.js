@@ -503,7 +503,7 @@
             return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
         },
         
-        /*  Flanking (2026-11-28): piece d with two or more hostile pieces next to it is
+        /*  Flanking: piece d with two or more hostile pieces next to it is
             flanked, and loses defence for each of them (any hostile piece next to it, acting
             or not; its own side's next to it don't help): the flankAdjacent rule's (3) if
             they're all side by side, the flankSplit rule's (4) if two of them have a cell

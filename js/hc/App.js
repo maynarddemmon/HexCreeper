@@ -21,16 +21,13 @@
         gameOverShown = false,
         settingsDialog,
         characterSheet,
-        inventoryDialog,
         mapsDialog,
         mapBrief,
         
         upDownSide = 0, // which side W and X go first, 0: left (Q, Z), 1: right (E, C); see stepUpDown
         
-        nav = null,     // the selected piece going somewhere by itself (see startNav), or null
-        lastForm = null, // the swarm the last formation was for, {root, ids} (see startNav)
-        navNote = '',   // why it last stopped, shown until you next press a key or click, or point at another cell
-        navNoteAt = null; // the cell pointed at when it stopped (V.hover then)
+        autoPilot,      // your pieces doing things by themselves: Go to, Explore... (see AutoPilot.js)
+        inventory;      // the Inventory dialog's workings (see InventoryControl.js)
     
     const JSClass = JS.Class,
         
@@ -51,7 +48,7 @@
             },
             ICON_SEPARATOR, ICON_CANCEL,
             TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
-            formatAp, formatXp, formatWeight, formatVolume,
+            formatAp, formatXp,
             VAR_XP, VAR_LEVEL, NEEDS, NEED_UNIT, AP_UNIT
         } = pkg,
         
@@ -267,143 +264,13 @@
             });
         },
         
-        /*  The inventory of your piece p, what's on the ground under it, and what's in
-            the containers it can get at (see InventoryDialog and Items.js): each thing can
-            be taken, dropped or transferred, for action points. It stays open when the
-            turn ends, and closes if the game is over, or p is gone. */
-        openInventory = p => {
-            V.menuOpen = false;
-            draw();
-            inventoryDialog ??= new pkg.InventoryDialog(appView);
-            const why = problem => problem ? i18n('inv-why-' + problem) : '',
-                // After an action or a turn: it closes if the game's over or p is gone.
-                afterAction = () => {
-                    if (game.over || !game.pieces.has(p.id)) {
-                        inventoryDialog.hide();
-                    } else {
-                        inventoryDialog.refresh();
-                    }
-                },
-                // An action's problem, or null when it isn't offered. What's equipped first,
-                // then by category, a line before each group but the first (see
-                // Items.inventoryOrder).
-                rows = (holder, carried, depth = 0) => game.inventoryOrder(holder).flatMap(({item:it, group}, i, a) => {
-                    const kind = game.itemKind(it),
-                        // (What's worn on a corpse has to be unequipped before it goes anywhere.)
-                        worn = it.equipped && holder !== p,
-                        // (A fluid can't be taken or dropped: it's poured from one flask to another.)
-                        actions = kind.fluid ? {} : carried ? {drop:why(game.dropProblem(p, it.id))} : {take:why(game.takeProblem(p, it.id))},
-                        slot = kind.equip?.slot;
-                    // Something that holds fluids is filled; anything else that holds things, its
-                    // all taken.
-                    if (kind.inventory?.fluids) {
-                        actions.fill = why(game.fillProblem(p, it.id));
-                    } else if (it.inventory) {
-                        actions.takeAll = why(game.takeAllProblem(p, it.id));
-                    }
-                    // Food, a drink, or a flask (to drink what's in it)
-                    if (game.isConsumable(kind) || kind.inventory?.fluids) actions.consume = why(game.consumeProblem(p, it.id));
-                    // What it carries itself can be equipped (or unequipped), and what's worn
-                    // on a corpse, unequipped.
-                    if (slot && (holder === p || worn)) actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
-                    actions.transfer = why(
-                        game.over ? 'over' : worn ? 'worn' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
-                    );
-                    return [
-                        {
-                            id:it.id, weight:formatWeight(game.itemWeight(it)), depth,
-                            divider:i > 0 && group !== a[i - 1].group,
-                            label:it.equipped ? i18n('item-equipped', game.itemLabel(it), i18n('slot-' + slot)) : game.itemLabel(it),
-                            container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
-                            fluid:kind.fluid || !!kind.inventory?.fluids, actions
-                        },
-                        ...rows(it, carried, depth + 1)
-                    ];
-                }),
-                // What holder holds, against its limits (but the ground's)
-                summary = (holder, limited) => {
-                    const t = game.inventoryTotals(holder),
-                        l = game.inventoryLimits(holder),
-                        part = (used, limit, format) => limited && limit !== Infinity ? format(used) + '/' + format(limit) : format(used);
-                    return [
-                        part(t.capacity, l.capacity, String), part(t.weight, l.weight, formatWeight), part(t.volume, l.volume, formatVolume)
-                    ].join(' · ');
-                },
-                // Something named, where it is: "Chest (here)", "Stream (east)"
-                where = (name, dir) => dir < 0 ? i18n('inv-fixture-here', name) : i18n('inv-fixture-near', name, i18n('dir-' + dir)),
-                title = ({ref, holder, dir}) => ref === 'piece' ? i18n('inv-carried') : ref === 'ground' ? i18n('inv-ground') :
-                    ref.startsWith('near:') ? where(i18n('inv-ground'), dir) : where(game.fixtureType(holder).name, dir),
-                // A stream or pool's section: something to drink, or fill a flask from
-                sourceSection = s => ({
-                    ref:s.ref, title:where(s.floor.name, s.dir), summary:'', open:true, expanded:null, takeAll:null, rows:[],
-                    note:'inv-source', drink:why(game.drinkProblem(p, s.ref))
-                }),
-                // What eating or drinking a dose of a kind would do for p, in words ("thirst
-                // +25, HP +2.5"), or that it does nothing (see Items.consumeEffects)
-                consumeWords = kind => {
-                    const words = Object.entries(game.consumeEffects(p, kind)).filter(([, v]) => v)
-                        .map(([e, v]) => i18n('consume-' + e, (v > 0 ? '+' : '') + Number(v.toFixed(2))));
-                    return words.length ? words.join(', ') : i18n('consume-nothing');
-                },
-                consumeTip = (key, what, it) => i18n(key, what, cost(game.consumeCostOf(p, it)), consumeWords(game.itemKind(it))),
-                sourceTip = (what, ref) => {
-                    const fluid = game.fluidSources(p).find(s => s.ref === ref)?.fluid;
-                    return consumeTip('tip-drink-from', what, {kind:fluid});
-                },
-                cost = n => formatAp(n);
-            inventoryDialog.show({
-                title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
-                describe:() => [
-                    ...game.reachHolders(p).map(top => ({
-                        ref:top.ref,
-                        title:title(top),
-                        summary:top.open ? summary(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : '',
-                        open:top.open,
-                        expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
-                        takeAll:top.ref === 'piece' ? null : why(game.takeAllProblem(p, top.ref)),
-                        rows:top.open ? rows(top.holder, top.ref === 'piece') : []
-                    })),
-                    ...game.fluidSources(p).map(sourceSection)
-                ],
-                tips:{
-                    take:what => i18n('tip-take', what, cost(game.takeCost(p))),
-                    drop:what => i18n('tip-drop', what, cost(game.dropCost(p))),
-                    takeAll:what => i18n('tip-takeAll', what, cost(game.takeCost(p))),
-                    transfer:what => i18n('tip-transfer', what, cost(game.transferCost(p))),
-                    equip:(what, id) => i18n('tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))),
-                    // (What's worn on a corpse too)
-                    unequip:(what, id) => i18n(
-                        'tip-unequip', what, cost(game.equipCostOf(p, game.reachItem(p, id).item))
-                    ),
-                    eat:(what, id) => consumeTip('tip-eat', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
-                    drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
-                    drinkFrom:sourceTip,
-                    fill:what => i18n('tip-fill', what, cost(game.fillCost(p)))
-                },
-                hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
-                onToggle:ref => game.toggleExpanded(p, ref),
-                onSheet:() => {
-                    inventoryDialog.hide();
-                    openSheet(p);
-                },
-                onEndTurn:() => {
-                    endTurn();
-                    afterAction();
-                },
-                onAction:(action, id, ref) => {
-                    const done = action === 'equip' || action === 'unequip' ? game.playerEquip(p, id, action === 'unequip') :
-                        action === 'take' ? game.playerTake(p, id) :
-                        action === 'drop' ? game.playerDrop(p, id) :
-                        action === 'transfer' ? game.playerTransfer(p, id, ref) :
-                        action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
-                        action === 'drinkFrom' ? game.playerDrink(p, ref) :
-                        action === 'fill' ? game.playerFill(p, id) :
-                        game.playerTakeAll(p, ref);
-                    if (done) gameView.afterTurn();
-                    afterAction();
-                }
-            });
-        },
+        // Your piece p's Inventory dialog (see InventoryControl.js)
+        openInventory = p => inventory.open(p),
+        
+        // The selected piece starts doing something by itself (see AutoPilot.js: start), or
+        // stops (stop).
+        startNav = (kind, target) => autoPilot.start(kind, target),
+        stopNav = note => autoPilot.stop(note),
         
         // (A letter as typed, with Shift or not, whatever Caps Lock says: r and R are different keys.)
         keyOf = e => e.code.startsWith('Numpad') ? e.code :
@@ -621,192 +488,6 @@
         MENU_KEYS = {
             p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', h:'sheet',
             i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
-        },
-        
-        // ---- Go to and Explore ----
-        // The selected piece goes somewhere by itself, a step a turn in Follow mode, so the
-        // rest of its swarm trails after it (see Navigation.js). After each step the turn
-        // ends, and the next step comes once that turn has played (or after a move's time,
-        // with animation off). It stops on getting there (Go to), when there's no way on,
-        // when one of your pieces is hurt or an enemy comes into view that wasn't in sight
-        // the step before, and when you press a key or click.
-        
-        // The ids of the enemies you can see.
-        enemiesInSight = () => {
-            const sight = game.cellsInSight();
-            return new Set(game.piecesOf('enemy').filter(e => !sight || sight.has(game.key(e.x, e.y))).map(e => e.id));
-        },
-        
-        // Your pieces' HP, by id.
-        playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.hp])),
-        
-        /*  Stops going (if it was), saying why: note is an i18n key, or '' for nothing. */
-        stopNav = note => {
-            if (nav) clearTimeout(nav.timer);
-            nav = null;
-            navNote = note ? i18n(note) : '';
-            navNoteAt = V.hover;
-            draw();
-        },
-        
-        /*  Why going on would stop, after a step or a turn (an i18n key, or '' if it goes
-            on): the game's over, one of your pieces was hurt, or an enemy came into view.
-            Remembers what's in sight and the HP for next time. */
-        navStopReason = () => {
-            const enemies = enemiesInSight(),
-                hp = playerHp(),
-                hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
-                seen = [...enemies].some(id => !nav.enemies.has(id));
-            nav.enemies = enemies;
-            nav.hp = hp;
-            return game.over ? 'nav-over' : hurt ? 'nav-hurt' : seen ? 'nav-enemy' : '';
-        },
-        
-        // The way on for piece p, going where nav says; and how far it is from each cell.
-        navRoute = p => nav.kind === 'goto' ? game.routeTo(p, ...nav.target) : game.exploreRoute(p),
-        navField = p => nav.kind === 'goto' ? game.fieldTo(p, ...nav.target) : game.exploreField(p),
-        
-        /*  Does one of the actions in a plan from planUntangle. Returns whether it did. */
-        doPlanned = ({id, kind, x, y, other}) => {
-            const q = game.pieces.get(id);
-            return kind === 'swap' ? game.playerSwap(q, game.pieces.get(other)) :
-                kind === 'jump' ? game.playerJump(q, x, y) :
-                game.playerAct(q, x, y, kind);
-        },
-        
-        /*  Does an action from formationAction. Returns whether it did. */
-        doFormation = ({kind, id, target, x, y}) => {
-            const q = game.pieces.get(id);
-            return kind === 'detach' ? game.playerDetach(q) :
-                kind === 'attach' ? game.playerAttach(q, game.pieces.get(target)) :
-                game.playerAct(q, x, y, 'follow');
-        },
-        
-        /*  The next step: plans the way from where the piece is now and takes a step along
-            it in Follow mode (which tries Fixed, then Free, if it can't follow), while it
-            has the action points; without them, it ends the turn and waits for that turn to
-            play. A shut door next on the way, it opens (a step into it does), and steps
-            through it next. If it can't step, it untangles its swarm (planUntangle), an action at a
-            time, with the points the swarm has, until it can step on, keeping off positions
-            the swarm has been in on the way. Getting into a formation, it takes the next
-            action for it (formationAction), with the points the swarm has, then ends the
-            turn. */
-        navStep = () => {
-            const p = game.pieces.get(nav.id),
-                turn = game.turn;
-            let stop = '', did = '';
-            if (!p || game.over) {
-                stop = game.over ? 'nav-over' : 'nav-lost';
-            } else if (nav.kind === 'rest') {
-                // Resting: the turns go by while it is (see Needs.js: Rest).
-                if (game.isResting(p)) {
-                    endTurn();
-                } else {
-                    stop = 'rest-done';
-                }
-            } else if (nav.kind === 'snake' || nav.kind === 'tree') {
-                const action = game.formationAction(nav.ids, nav.root, nav.id, nav.kind);
-                if (action === 'done' || action === 'stuck') {
-                    stop = 'form-' + action;
-                } else if (action === 'wait') {
-                    endTurn();
-                } else if (doFormation(action)) {
-                    did = 'form';
-                } else {
-                    stop = 'form-stuck';
-                }
-            } else if (nav.kind === 'explore' && game.exploreGold(p)) {
-                // Gold on or next to its cell, exploring: it takes it (see Navigation.js),
-                // with the points, else the turn ends to wait for them.
-                if (!game.canAfford(p, game.takeCost(p))) {
-                    endTurn();
-                } else if (game.playerTake(p, game.exploreGold(p).id)) {
-                    did = 'take';
-                } else {
-                    stop = 'nav-blocked';
-                }
-            } else {
-                const route = navRoute(p);
-                if (!route) {
-                    stop = nav.kind === 'goto' ? 'nav-no-route' : 'nav-explored';
-                } else {
-                    // The step on, if it can make it, points or not (dear going costs more:
-                    // see Combat.moveCost). Without the points, the turn ends, to wait for them.
-                    const [x, y] = route[0],
-                        move = game.findMove(p, x, y, 'follow', false),
-                        // A shut door on the way: the step opens it (see Fixtures.stepAction).
-                        opens = game.stepAction(p, x, y);
-                    if (!game.canAfford(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
-                        endTurn();
-                    } else if (opens && game.playerAct(p, x, y, 'follow')) {
-                        did = 'open';
-                    } else if (move && !move.attack && game.playerAct(p, x, y, 'follow')) {
-                        did = 'step';
-                    } else {
-                        const action = game.planUntangle(p, navField(p), nav.visited)?.[0],
-                            q = action && game.pieces.get(action.id);
-                        if (!action) {
-                            stop = 'nav-blocked';
-                        } else if (!game.canAfford(q, action.kind === 'jump' || action.kind === 'swap' ? game.actionCost(q) :
-                            game.moveCost(q, game.findMove(q, action.x, action.y, action.kind, false) ?? {})) ||
-                            (action.kind === 'swap' && !game.canMove(game.pieces.get(action.other)))) {
-                            // Its action is in a turn to come.
-                            endTurn();
-                        } else if (doPlanned(action)) {
-                            did = 'untangle';
-                        } else {
-                            stop = 'nav-blocked';
-                        }
-                    }
-                }
-            }
-            if (did) {
-                gameView.afterTurn();
-                if (did === 'step' || did === 'untangle') nav.visited.add(game.swarmKey(p));
-                if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
-                    stop = 'nav-arrived';
-                }
-            }
-            stop ||= navStopReason();
-            // (An enemy in view doesn't end a rest: you end the turns yourself, then.)
-            if (stop === 'nav-enemy' && nav.kind === 'rest') stop = 'rest-enemy';
-            // A step (or a door opened) that leaves the piece without the points for another
-            // ends the turn with it (so the turn is one beat, below).
-            if (!stop && (did === 'step' || did === 'open') && game.turn === turn && !game.canMove(p)) {
-                endTurn();
-            }
-            if (stop) {
-                stopNav(stop === 'nav-over' ? '' : stop);
-            } else {
-                // The next step once what's shown has played; and a turn takes at least a
-                // beat (a step's time), even one where nothing you can see happens, so the
-                // pace is the same whatever's out of sight, and you see the points come back.
-                const {ANIM} = pkg.cfg,
-                    beat = pkg.animMs(ANIM.MOVE_MS),
-                    wait = Math.max(game.animationEnd() - performance.now(), ANIM.on ? 0 : beat, game.turn !== turn ? beat : 0);
-                nav.timer = setTimeout(navStep, wait + 20);
-            }
-        },
-        
-        /*  The selected piece goes: kind 'goto' (to target, [x, y]) or 'explore' (on toward
-            the nearest place you haven't seen, again and again); or its swarm (its whole
-            tree) gets into formation: kind 'snake' (with it at the head) or 'tree'; or it
-            rests: kind 'rest' (the turns go by till it's done: see Needs.js). */
-        startNav = (kind, target) => {
-            const p = game.getSelected();
-            stopNav('');
-            cancelModes();
-            if (p && !game.over) {
-                // The swarm: p's whole tree, and for a formation, the groups cut loose from it
-                // by the last one, if it stopped before it was done.
-                const topOf = q => game.parent(q) ? topOf(game.parent(q)) : q,
-                    root = topOf(p),
-                    loose = lastForm?.root === root.id ? lastForm.ids : [],
-                    ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
-                nav = {kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), timer:null, visited:new Set(), root:root.id, ids};
-                if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};
-                navStep();
-            }
         },
         
         // The side of the board each move key goes to, for W and X (see stepUpDown).
@@ -1115,6 +796,10 @@
             }]);
             logTxt.getIDS().pointerEvents = 'none';
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
+            autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
+            inventory = pkg.InventoryControl({
+                appView, logName, openSheet, endTurn, afterTurn:() => gameView.afterTurn()
+            });
             
             statusTxt = new PaddedPlainText(appView, {
                 y:hudY, align:'right', alignOffset:padding,
@@ -1123,11 +808,9 @@
             }, [{
                 /*  Updates the overlays, once per frame. */
                 update: function() {
+                    // (What your pieces doing things by themselves have to say: see AutoPilot.js)
+                    const auto = autoPilot.status();
                     let status = '';
-                    // Why going stopped gives way once you point at another cell.
-                    if (navNote && !(V.hover?.x === navNoteAt?.x && V.hover?.y === navNoteAt?.y)) {
-                        navNote = '';
-                    }
                     if (V.placeMode) {
                         status = i18n('status-place');
                     } else if (V.attachMode) {
@@ -1142,11 +825,8 @@
                         status = i18n('status-use');
                     } else if (V.gotoMode) {
                         status = i18n('status-goto');
-                    } else if (nav?.kind === 'snake' || nav?.kind === 'tree') {
-                        // (Going somewhere or resting, what's under the pointer shows, as ever.)
-                        status = i18n('status-forming');
-                    } else if (navNote) {
-                        status = navNote;
+                    } else if (auto) {
+                        status = auto;
                     } else if (V.hover) {
                         // A named enemy you can see under the pointer: what it is, and its status
                         // effects. A solid, or a fixture you know of that can be broken: what
@@ -1435,11 +1115,7 @@
         /*  A key or a click: stops the selected piece going somewhere by itself, if it is,
             and returns true if so (the key or click does nothing else). Clears why it last
             stopped either way. */
-        interrupt: () => {
-            const going = !!nav;
-            stopNav('');
-            return going;
-        },
+        interrupt: () => autoPilot.interrupt(),
         
         /*  Go to: the selected piece sets off for cell c. */
         goTo: c => {startNav('goto', [c.x, c.y]);},

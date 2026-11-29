@@ -1,18 +1,18 @@
 /*  Needs: thirst, hunger and fatigue (NEEDS; a module included in Game).
-
+    
     Your pieces (only theirs, for now) each have a value for each need (piece.needs,
     {need:value}, saved), kept in hundredths of a point (NEED_UNIT), from its min to its
     max, starting at its upper. Its bounds are rules of the piece's level and stats (its
     own: not what its needs make them), so a tougher piece lasts longer: for thirst,
     minThirst, lowerThirst, upperThirst and maxThirst (0, 25, 75 and 100, times con / 10).
     If they change, the value keeps its place between its min and max (see rescaleNeeds).
-
+    
     Each goes down (its ticks are added: they're below 0) at the end of every turn
     (thirstTurnTick: housekeeping, before action points come back) and for every action
     point a piece spends (thirstApTick, times the points: see Combat.spend). Drinking
     raises thirst and eating hunger (an item's quench and satiates: see Items.js), and
     resting fatigue (see Rest, below).
-
+    
     A need is low at or below its lower, high above its upper, and in between does
     nothing. Low or high it adds to:
         recovery  the action points the piece gets back each turn (thirstLowRecovery,
@@ -21,14 +21,14 @@
                   fractions carry over (piece.hpCarry, in hundredths), and HP lost this
                   way can kill it
         stats     its stats (thirstLowStats, thirstHighStats: a formula for every stat, or
-                  {stat:formula} for some, 2026-11-28: see needStats and statVars),
+                  {stat:formula} for some: see needStats and statVars),
                   and so its max HP too, which follows them (see syncMaxHp)
     At its min, what it does low is its MinMultiplier (thirstMinMultiplier, 2) times as
     much. By default thirst does recovery, hunger HP, and fatigue (low) takes 1 from str,
     agl, dex, con and wil (2 at its min). A need's own bounds (con's) are of the piece's
     own stats, not what its needs make them, so fatigue's con can't shrink its range.
     
-    Rest (2026-11-28): a piece of yours whose fatigue is between its lower and its upper
+    Rest: a piece of yours whose fatigue is between its lower and its upper
     (lower or below, it's so tired it would fall asleep: that's for sleep, later) can rest,
     for nothing. It's settling (an effect) for the settleTurns rule's turns (10), its
     fatigue not going down each turn; then resting (another, with the same icon) for the

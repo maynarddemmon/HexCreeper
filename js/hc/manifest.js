@@ -7,7 +7,8 @@ JS.Packages(file => {
         MAP_SPAWN_ROOT = MAP_ROOT + 'spawn/',
         MAP_ENEMY_AI_ROOT = MAP_ROOT + 'enemy_ai/',
         TILE_ROOT = MODEL_ROOT + 'tile/',
-        VIEW_ROOT = HC_ROOT + 'view/';
+        VIEW_ROOT = HC_ROOT + 'view/',
+        CONTROL_ROOT = HC_ROOT + 'control/';
     
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
         'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.NEEDS','hc.NEED_UNIT',
@@ -78,7 +79,12 @@ JS.Packages(file => {
         'hc.Subtypes','hc.attrs','hc.solids','hc.STAT_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.Decayable'
     );
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.PIECE_TYPES','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist');
+    file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist');
+    file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist','hc.COST_VARS','hc.attrs');
+    file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
+    file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires('hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS');
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     
@@ -104,11 +110,17 @@ JS.Packages(file => {
         'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.STATS'
     );
     
+    // The App's workings, split out of it (see App.js)
+    file(CONTROL_ROOT + 'AutoPilot.js').provides('hc.AutoPilot').requires('hc.view');
+    file(CONTROL_ROOT + 'InventoryControl.js').provides('hc.InventoryControl').requires(
+        'hc.view','hc.InventoryDialog'
+    );
+    
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).
     file(HC_ROOT + 'dev/Simulate.js').provides('hc.simulate').requires('hc.Game','hc.maps','hc.settings','hc.SpawnGenerator','hc.attrs','hc.hexDist');
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.InventoryDialog','hc.PieceMenu','hc.dialogUtil','hc.Btn','hc.LabeledValue','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.InventoryDialog','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.dialogUtil','hc.Btn','hc.LabeledValue','hc.PersistenceManager'
     );
 });

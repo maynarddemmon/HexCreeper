@@ -335,9 +335,8 @@
         
         /*  Whether piece can break fixture f: it's a piece of yours, f has HP, and its most
             damage is more than f's DR (its material's hardness) after its penetration (see
-            Combat.js). Only Attack hits one (see Game.attackAt; 2026-11-28: a step into one
-            in the way did too, which broke chests you only meant to open: see
-            containerStep). */
+            Combat.js). Only Attack hits one (see Game.attackAt): a step into one in the way
+            doesn't, so chests you only mean to open don't break (see containerStep). */
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
                 this.damageRange(piece)[1] > this.armorAgainst(piece, this.fixtureType(f).material?.hardness ?? 0);

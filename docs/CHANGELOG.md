@@ -1,0 +1,139 @@
+# HexCreeper — changelog
+
+What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
+
+## 2026-11-29
+- `App.js` split: Go to, Explore, Rest, Snake and Tree moved into `control/AutoPilot.js`, and the Inventory dialog's actions into `control/InventoryControl.js`.
+- The history notes in DESIGN.md and in code comments moved here.
+- `Game.js` split: what's open, floors, solids and barriers into `Terrain.js`, fog of war into `Sight.js`, link trees (ranks, placing, heal flow, detach and attach) into `Links.js`, the game as data and the save lockout into `Saving.js`, and animation into `Animation.js`, all modules Game includes.
+
+## 2026-11-28
+- **Rest** (Shift+R): settling, then resting, the turns going by by themselves. Keys became case-sensitive (r rallies, R rests), and every other key its lower-case letter.
+- **Decay** (`Decayable.js`): corpses rot to bones, bones and mold cake crumble to dust. Later the same day: where things decay (`insideOf`, `notInsideOf`), the countdown pausing elsewhere. Save formats 10 and 11.
+- **Needs' stats per stat** (`exprTable`): low fatigue takes from str, agl, dex, con and wil (not just every stat alike), and max HP follows con. The character sheet shows stats the needs change in red or green. Needs keep their place when stats change (`rescaleNeeds`).
+- Food by species (`quench`, `satiates`, `heals`, `rests` may be `{species:n}`): goblins carry mold cake; the urchin no longer starts with jerky.
+- **Save lockout** (`saveLockout`, 500 turns) against save scumming. Save format 12.
+- **Footing**: floors' `noJump`, `offenseAdj` and `defenseAdj` (mud, ice, streams and pools).
+- **Flanking**: `flankAdjacent`, `flankSplit`, `flankOpposite`.
+- Explore goes out of its way for loot, gold on the ground and, while its swarm is hurt, heal tiles (`exploreDetour`).
+- The squad AI rework, in stages:
+  - Squads plan with footing and flanking. Exposure became the damage expected next turn, where it had been a flat penalty for each piece left next to a player piece (`caution` × the pieces in its subtree).
+  - Enemies break barriers (solids, barricades, barred doors). Until then only your pieces broke solids.
+  - Tuning and speed: planning had got 2–4 times slower with footing and flanking, and caching brought it back. The simulator gained `--swarm`, `--terrain mixed`, `--ai` and `aiMs`.
+- **The movement mode toggle went** (**Move: …** in the footer, M, saved with the game). Your steps are Fixed, falling back to Follow, then Free. Before, you picked Fixed or Follow, and Follow kept you from jumping. Go to and Explore had always gone in Follow, so the toggle mattered only for steps by hand.
+- A step into a fixture never attacks it: it used to, which broke chests you meant to open. Stepping into a container opens it instead (`containerStep`).
+- Inventory:
+  - I opens the Inventory dialog and H the character sheet; it had been the other way round. H and I switch between the two.
+  - The scroll stays put after an action, where it went back to the top.
+  - Inventories are ordered: what's equipped first, then by category.
+  - All of the ground next to a piece is in reach. At first only what held things there was (a corpse, and what was in it).
+  - What a piece wore when it died stays equipped on its corpse; it was unequipped before.
+- Pieces can be named (any piece, its name editable in the character sheet).
+- The info panel shows the selected piece; it had shown the core's HP. The part of an AP point past its whole ones shows grey.
+- Go to and Explore no longer replace the status line while going.
+- The piece menu shows each item's key. No button takes Space, so Space always ends the turn. Buttons focused by keyboard look hovered.
+- A white arrow points at the origin when it's off the board, and every edge arrow shows how far off what it points at is.
+- Caverns spawning: a cell where regions overlap is always the same region's (`regionIdAt`). It had gone by the order the sites near it were asked about, so going back into a tunnel could count as a new one and spawn a band.
+- The help text was rewritten.
+
+## 2026-11-27
+- **Items and inventories** (`Items.js`, `items.json5`, from Ouroboros): reach, take, drop, transfer, take all (take and drop cost an action at first), and corpses holding what a piece had. Save format 8.
+- **Gold became an item** (`gold_coin`). It had been one number, `Game.gold`.
+- **Container fixtures** (chest, cabinet, table), **equipment** and **starting items**.
+- **Needs**: thirst, hunger and fatigue (`Needs.js`). Save format 9.
+- Rally lasts 5 turns; it was 3.
+- The character sheet got two columns.
+
+## 2026-11-26
+- **Species** (save version 5) and **backgrounds** (save version 6), with `statAdj`. Backgrounds replaced `characters`, the adventurer class.
+- **Character creation** (save version 7).
+- XP kept in hundredths. **Stat points** (save version 4), with level-ups shown.
+- **Whose kill** (`lastHitBy`), **multi-kills** (replacing the score combo) and **XP sharing** along links, the first thing rank sets.
+- The data files: `init.json5` includes the rest.
+- The character sheet moved to `view/CharacterSheet.js`; the piece menu took its current order.
+- The board fills the window, with the header and footer over it.
+
+## 2026-11-25
+- **Gold replaced score.** Score had come from three things, and the header showed it as *to spend / earned in all*:
+  - kills, as a combo: n kills in one move scored n × their total score value (n² for 1-point enemies), counting pieces destroyed below a killed one;
+  - healing nobody needed (`healScore`, 1 a point);
+  - loot.
+- **Rally** replaced Heal, which spent score: `healCost` (5 × core level) for `healAmount` (4 × core level) HP, flowing along links. `rallyRefresh` arrived at the same time.
+- The `advance` setting went: advancing after a kill is always on, and Attack is how to strike without moving.
+- **Jump** costs an action and exhausts the piece. It had cost `jumpCost`, 2 points, so goblins (pool 1.8) couldn't jump, and the AI kept a distance field without jumps for them.
+- **Status effects** (`Effects.js`): muted, hidden, icons.
+- AP left the footer; it shows only in the info panel.
+- **Use** (U) and **Attack** (F).
+- **Features**: barricades, doors, facing and actions, describing state, and doors in pathing.
+- Expressions gained all of Math but `random`, where they had had only `min max floor ceil round sqrt log abs`. They also gained comparisons, `&& || !` and `c ? a : b`.
+- **Streams** and pools in the caverns.
+- The squad AI scores expected damage: until then every hit was a sure 1 damage. Stale plans are replanned.
+
+## 2026-11-24
+- **Stats and combat** (`Combat.js`): level replaced rank wherever rank stood for strength. That covered HP, costs, spawn pressure (the proximity generator's had been tied to rank), the caverns' challenge, goals, and the symbol in a piece, which had shown rank.
+- **Action points** replaced moves per turn, Recover, Quicken and a jump's tiredness (a jump had left the piece unable to act that turn or the next).
+- Tuning lives in `data/rules.json5`.
+- **Floor tiles** and their `moveCost`.
+- Tiles and fixtures split. Heals, harms and loot had been tiles too, so a cell couldn't have terrain and one of them.
+- Breaking a solid does the damage roll less its DR (it had been the attacker's rank less the DR). Broken solids leave their kind's floor.
+- `extends` for data entries.
+- **Caverns spawning**, with challenge tiers eased for a single piece.
+- **The combat simulator** (`npm run sim`).
+- In the UI:
+  - shadows, odds on hover, the combat log and the Animation speed preference;
+  - arrows for enemy squads off the board;
+  - moves out of sight take no time;
+  - every Go to or Explore turn takes at least a beat;
+  - a link into the fog runs as wide as at its parent's end. The lone piece's tapering stub had been too faint to see.
+
+## 2026-11-23
+- A Follow step became a search. Taking the best cell for each piece in turn had failed where an early piece's choice blocked a later one. A step that can't be done in Follow is tried in Fixed, then Free.
+- Free stopped being a mode you pick; shift-click took it over.
+- Go to and Explore **untangle** a stuck swarm (`planUntangle`). Before, a stuck step tried other steps no further from the goal, then a swap, then a jump.
+- Jump by clicking; swap by Alt-click.
+- **Named enemies** and enemy groups.
+- **Formations**: Snake and Tree.
+- The canvas sizes itself from a `ResizeObserver`. It had sized from window resizes, one resize behind.
+- Links run from piece edge to piece edge, not centre to centre.
+
+## 2026-11-22
+- Keys: Space ends the turn, S recenters and Enter opens the piece menu. Before, Enter ended the turn, Space recentered, ← / → moved, S swapped and X detached. W and X zigzag.
+- Followers go in footsteps. They had kept their places relative to each other, which caught stretched links on wall corners.
+- **Go to and Explore**. Cell keys became numbers: Explore had been making some 6 MB of garbage a step. `Game.reset` stopped setting a global `hc.GRID` for the quadrant radius.
+- The enemy AI became a map component. Components declare **attrs**, including tables. A map file names its `tileGenerator`, `spawnGenerator` and `enemyAI`; before, it had flat `attrs` for all of them.
+- Map rules live in `game.rules`, and are saved. Until then they were written into `hc.cfg` while a map was played.
+- The Follow margin preference arrived; the margin had been a fixed 100 px.
+- **The caverns tile generator**:
+  - crowding, junctions, collapses, cavern loops and limited size;
+  - tunnels walked a quarter of a cell at a time. Before, a tunnel swung side to side off the straight line, its points spaced along it, so thin, tangled tunnels had gaps;
+  - dead ends from `deadEndTable`. There had been only the lasso, a plain ring, at `tunnelLassoChance`%;
+  - joined caverns that join only when they can touch. They had always joined, a gap left over becoming a channel much wider than any tunnel.
+- The golden path keeps only its last `corePathLength` steps; it had kept every step since the start.
+
+## 2026-11-21
+- **Map components** (`MapComponent`, tile and spawn generators). Levels were renamed maps.
+- **Preferences** are the player's alone. Until then the rules were all settings the player could change, per map, where the map allowed (a map could mark one `pref` to show it).
+- **Fixture kinds** (heal, harm and loot subtypes) replaced several things:
+  - heal tiles worth ⌊unvisited neighbouring quadrants ÷ 2⌋ + 1;
+  - the countdown every tile started with (shown in a dashed outline; a tile arming under a piece took effect);
+  - the harm damage and loot score settings;
+  - the heal combo.
+- Quadrants stopped drawing lines of their own.
+- Place puts the new piece next to the selected piece and links it there. Before, it went on any cell next to any piece, and then you chose the piece to link to.
+- The selection stays on a piece after it acts; it used to jump to the next piece that could still move.
+- **The piece menu**: the actions had been in the footer, which was getting cluttered.
+- **Jump** (enemies too) and **Swap**.
+- Moves are animated. Links into the fog show as stubs.
+- **See-through solids** (opacity) and **hole subtypes**.
+
+## 2026-11-20
+- **Movement modes**: Fixed, Free and Follow.
+- **Detach and attach**.
+- **Solids are made of materials**.
+- An isometric view was prototyped, and set aside.
+
+## 2026-11-19
+- **Border walls**, with quadrants of radius 5 for bigger rooms. The radius had been 3, and 2 before that.
+
+## 2026-11-18
+- **Hex only.** A square grid (8 neighbours, Chebyshev distance, 5×5 quadrants) was dropped after playtesting both.

@@ -5,7 +5,7 @@
     step into it opens it. It's planned again before every step, as what you know
     changes.
     
-    Explore goes out of its way (2026-11-28: see exploreGoal), up to the exploreDetour
+    Explore goes out of its way (see exploreGoal), up to the exploreDetour
     rule's steps (8), for loot you know of (a loot tile, or gold on the ground, which it
     takes from on or next to it: see exploreGold) and, while any of its swarm is hurt, a
     heal tile; Go to doesn't (it's in haste). */

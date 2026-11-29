@@ -135,7 +135,7 @@ test('patience: a squad that can only wait commits within a few turns', async ({
     expect(r).toBeLessThanOrEqual(6);
 });
 
-// ---- Footing and flanking, where the plan puts them (2026-11-28) ----
+// ---- Footing and flanking, where the plan puts them ----
 test('a squad won\'t step into a stream to fight; on stone it does', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = [];
@@ -182,7 +182,7 @@ test('a planned strike\'s odds go by where the plan has the striker, and the fla
     expect(r).toEqual([-24, 30]);
 });
 
-// ---- Barriers (2026-11-28: see Game.barrierAt) ----
+// ---- Barriers (see Game.barrierAt) ----
 test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door a step opens', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game,

@@ -16,8 +16,7 @@
     
     Your pieces step in fixed (Go to and Explore in follow). A step that can't be done in
     follow is tried in fixed, then free; one of yours that can't be done in fixed, in
-    follow, then free (2026-11-28: there was a mode you picked, fixed or follow, before);
-    as long as that doesn't make it an attack. So a swarm keeps its shape where it can,
+    follow, then free; as long as that doesn't make it an attack. So a swarm keeps its shape where it can,
     and still gets through where it can't.
     
     In every mode a link may not end out of range unless it got shorter. Attacks: in fixed,

@@ -1,0 +1,90 @@
+/*  Fog of war (a module included in Game): which cells your pieces can see, worked
+    out again only when something it depends on changes, and which cells they've seen. */
+(pkg => {
+    'use strict';
+    
+    const {
+        cfg:{VISION},
+        TILE_TYPE_SOLID,
+        hex:{keysNear, lineCellInto},
+        hexDist
+    } = pkg,
+        
+        // Cells along the two sides of a line of sight (see canSee), filled in each time.
+        LEFT = [0, 0],
+        RIGHT = [0, 0];
+    
+    pkg.Sight = new JS.Module('Sight', {
+        // Keys of the cells in sight of a player piece, or null when fog of war is off.
+        // Once the game is over, every cell that has been seen counts as in sight, so the
+        // board you'd found can be seen at the end (and Render shows every enemy). Cells in sight are added to seenCells, so what's on them stays shown after.
+        // Worked out again only when
+        // something it depends on changes: piece positions, the tiles (solid tiles only
+        // come with new quadrants, which add tiles) or the settings.
+        cellsInSight: function() {
+            if (!VISION.fog) return null;
+            if (this.over) return this.seenCells;
+            const players = this.piecesOf('player'),
+                sightKey = [this.rules.visionRadius, this.tiles.size, ...players.map(p => this.key(p.x, p.y))].join(';');
+            if (sightKey !== this._sightKey) {
+                const sight = new Set(),
+                    // How much sight gets through each cell, worked out once.
+                    throughs = new Map(),
+                    {key:numKey} = keysNear(players[0]?.x ?? 0, players[0]?.y ?? 0),
+                    through = (x, y) => {
+                        const nk = numKey(x, y);
+                        let v = throughs.get(nk);
+                        if (v === undefined) {
+                            v = this.seeThrough(x, y);
+                            throughs.set(nk, v);
+                        }
+                        return v;
+                    };
+                for (const p of players) {
+                    for (const c of pkg.hex.disk(p.x, p.y, this.rules.visionRadius)) {
+                        const k = this.key(c.x, c.y);
+                        if (!sight.has(k) && this.canSee(p, c, through)) sight.add(k);
+                    }
+                }
+                for (const k of sight) this.seenCells.add(k);
+                this._sight = sight;
+                this._sightKey = sightKey;
+            }
+            return this._sight;
+        },
+        
+        // Can a piece at cell a see cell b, within the vision radius? Solids along the line
+        // between them shorten the sight past them: what's left of it (the radius less the
+        // distance to the solid) is cut to the share the solid lets through (seeThrough).
+        // So an opaque solid blocks it; one 50% opaque halves what's left. Along an edge
+        // the clearer of the cells on either side counts. The end cells don't count, so
+        // solid cells themselves can be seen. through(x, y) is seeThrough, or the same
+        // remembered (see cellsInSight).
+        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y)) {
+            const dist = hexDist(a, b);
+            let range = this.rules.visionRadius;
+            for (let i = 1; i < dist && range >= dist; i++) {
+                lineCellInto(a, b, dist, i, 1, LEFT);
+                lineCellInto(a, b, dist, i, -1, RIGHT);
+                range = i + (range - i) * Math.max(through(LEFT[0], LEFT[1]), through(RIGHT[0], RIGHT[1]));
+            }
+            return range >= dist;
+        },
+        
+        // The share of sight that gets through (x, y): 1, or for a solid, 1 less its
+        // opacity (Solids.js); none for a solid of an unknown subtype. A fixture there lets
+        // through 1 less its opacity of that (Fixtures.fixtureOpacity).
+        seeThrough: function(x, y) {
+            const tile = this.tiles.get(this.key(x, y)),
+                f = this.fixtures.get(this.key(x, y));
+            return (tile?.kind === TILE_TYPE_SOLID ? 1 - (pkg.solids.get(tile.subtype)?.opacity ?? 100) / 100 : 1) *
+                (f ? 1 - this.fixtureOpacity(f) / 100 : 1);
+        },
+        
+        // Whether cell (x, y) is in your sight (everything is, without fog).
+        inSight: function(x, y) {
+            const sight = this.cellsInSight();
+            return !sight || sight.has(this.key(x, y));
+        }
+    });
+})(hc);

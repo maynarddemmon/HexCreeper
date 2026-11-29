@@ -5,8 +5,8 @@
         
         {isObj} = pkg,
         
-        // 9 since 2026-11-27 (needs): saves made before then aren't loaded (nothing is kept just
-        // for them).
+        // Goes up whenever what's saved changes: saves of any other version aren't loaded
+        // (nothing is kept just for them).
         SAVE_FORMAT_VERSION = 12,
         DEFAULT_STORAGE_KEY = 'hc.save',
         

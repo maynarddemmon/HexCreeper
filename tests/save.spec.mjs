@@ -170,7 +170,7 @@ for (const [what, contents, msg] of [
     ['not a save', JSON.stringify({version:12, format:'compact', data:{turn:'nope'}}), 'That file could not be imported because it could not be applied.'],
     ['without a format', JSON.stringify({version:12, data:{}}), 'That file could not be imported because it is in an unknown format (undefined).'],
     ['in an unknown format', JSON.stringify({version:12, format:'zipped', data:{}}), 'That file could not be imported because it is in an unknown format (zipped).'],
-    // (Saves from before version 8, 2026-11-27, aren't loaded.)
+    // (Saves of any other version aren't loaded.)
     ['from an unsupported version', JSON.stringify({version:1, format:'compact', data:{}}), 'That file could not be imported because it is from an unsupported version (1).']
 ]) {
     test(`importing a file that is ${what} changes nothing`, async ({page}) => {

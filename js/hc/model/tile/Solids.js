@@ -68,7 +68,7 @@
     // fluid, the item kind (a fluid: water) a piece next to it can drink or fill a flask
     // with, or null (see Items.js); noJump, whether a piece on it can't jump (see
     // Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it adds to its melee
-    // accuracy and its defence (see Combat.hitChance; 2026-11-28).
+    // accuracy and its defence (see Combat.hitChance).
     pkg.floors = new Subtypes('floor', f => isText(f.fillColor) && (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
         isText(f.fluid) && (f.noJump === undefined || typeof f.noJump === 'boolean') &&
         [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v))

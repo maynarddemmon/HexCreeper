@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, putFixture} from './helpers.mjs';
 
 /*  The core at (0, 0), a at (1, 0) linked to it, and b at (2, 0) linked to a, on an empty
     board, in a new turn. Puts their ids on window.ids. */

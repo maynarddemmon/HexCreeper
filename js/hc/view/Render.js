@@ -771,7 +771,6 @@
             // that have been seen ("known"); the ones out of sight now are dimmed after.
             sight = game.cellsInSight(),
             inSight = (x, y) => !sight || sight.has(game.key(x, y)),
-            shown = p => p.owner === 'player' || game.over || inSight(p.x, p.y),
             isKnown = (x, y) => !sight || game.seenCells.has(game.key(x, y)),
             known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible;
         

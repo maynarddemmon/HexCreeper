@@ -7,11 +7,11 @@
     That lets them carry a piece into reach, strike with it, then pull it back out of
     reach by moving an ancestor. Shut doors they can open (Fixtures.stepOpens: not barred
     ones) are on their paths, and opening one is an action they plan. So are barriers
-    they can break (2026-11-28: see Game.barrierAt: a solid tile, a barricade, a barred
+    they can break (see Game.barrierAt: a solid tile, a barricade, a barred
     door; not a chest), at the cost of the hits it would take, and striking one on the way
     is an action they plan (and do, marching, when nothing else gets them closer).
     
-    Odds go by where the plan puts the pieces (2026-11-28): footing (each one's floor: see
+    Odds go by where the plan puts the pieces: footing (each one's floor: see
     Solids.js) and flanking (see Combat.flanking: a player piece's, by the squad where the
     plan has it and the other enemies), so a squad sets up a flank before it strikes and
     keeps out of water to fight. How exposed a piece is at the end is the damage the

@@ -1,5 +1,5 @@
 /*  Items and inventories (a module included in Game).
-
+    
     An item kind (`items`, in data/items.json5) is what a thing is. It has a name, a
     description, and
         plural     its name for more than one (its name with an "s" if not given)
@@ -41,12 +41,12 @@
                    into what held it (a piece's, or the ground under it, if it can't
                    carry it)
     Entries can extend others (see Subtypes.js).
-
+    
     An item is plain data, saved with the game: {id, kind, count}, count being how many
     there are (a stack: they're one item), and inventory if its kind has one, and name if
     it has its own (a corpse: "goblin corpse"). Item ids are the game's (nextItemId), apart
     from pieces'.
-
+    
     An inventory is {items:[...]}. A holder is what has one: a piece (what it carries), a
     cell's ground (what's on the ground there: Game.ground, "x,y" -> {x, y, inventory}) or
     an item (what's in it: so inventories nest, a corpse holding a sack holding coins). What
@@ -59,15 +59,15 @@
     its kind's. Some things are put in whatever the limits (force): what a piece had when
     it died goes into its corpse, and the corpse onto the ground, and an enemy starts with
     what its profile gives it.
-
+    
     When a piece dies it leaves its remains on its cell: its species' corpse (an item kind:
     "corpse" if it doesn't say), holding all it had, named for it (see leaveRemains). A
     species whose corpse is "none" leaves nothing of itself, only what it had.
-
+    
     Gold is an item (ITEM_GOLD, gold coins): loot gives it to the piece that takes it (what
     it can't carry falls on the ground), and placing a piece spends it (see spendGold).
     Your gold is all your pieces carry (see goldHeld).
-
+    
     A fixture can be a holder too: a container (a chest, a table: see Fixtures.js). What a
     piece of yours can get at (its reach: see reachHolders) is what it carries, the ground
     under it, and the containers you know of on its cell or next to it (what's in one only
@@ -719,8 +719,7 @@
             'piece'), the ground under it ('ground': with nothing on it, one that isn't
             kept), and the fixtures you know of with an inventory on its cell or next to it
             ('fixture:x,y'), open if they can be got at now (see fixtureOpen), and the ground
-            next to it where there's something ('near:x,y': all of it, since 2026-11-28; only
-            what held things, a corpse, before). dir: where it is, an index into hex.dirs,
+            next to it where there's something ('near:x,y': all of it). dir: where it is, an index into hex.dirs,
             or -1 for p's own cell. */
         reachHolders: function(p) {
             const out = [

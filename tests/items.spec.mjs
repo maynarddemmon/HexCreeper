@@ -202,7 +202,7 @@ test('inventories and what\'s on the ground are saved', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(),
+        const g = hc.app.game,
             corpse = g.makeItem('corpse');
         g.addItem(corpse, g.makeItem('dagger'));
         g.addItem(g.groundAt(3, 3, true), corpse);
