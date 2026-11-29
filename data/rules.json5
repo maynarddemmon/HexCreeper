@@ -31,6 +31,13 @@
 		"hitChance":"50 + 3 * (accuracy - defence)",
 		"hitMin":5,
 		"hitMax":95,
+		// Flanking: a piece with two or more hostile pieces next to it loses this much
+		// defence for each of them: flankAdjacent if they're all side by side, flankSplit if
+		// two have a cell between them round it, flankOpposite if two are on opposite sides
+		// (2 side by side: -6; 6 round it: -30). See js/hc/model/Combat.js: flanking.
+		"flankAdjacent":3,
+		"flankSplit":4,
+		"flankOpposite":5,
 		// Then the damage: damageRoll, of the weapon's range ("min" and "max", each with
 		// damageBonus, never below 0) and two rolls ("roll" and "roll2", each from 0 up to 1),
 		// less the target's armor after penetration (the weapon's, plus penetrationBonus if

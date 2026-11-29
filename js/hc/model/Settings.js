@@ -101,6 +101,12 @@
             expr('hitChance', '50 + 3 * (accuracy - defence)', ['accuracy', 'defence']),
             num('hitMin', 5, 0, 100),
             num('hitMax', 95, 0, 100),
+            // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
+            // from its defence, when there are two or more: all side by side, two with a
+            // cell between them, or two on opposite sides.
+            num('flankAdjacent', 3, 0, 100, 0.5),
+            num('flankSplit', 4, 0, 100, 0.5),
+            num('flankOpposite', 5, 0, 100, 0.5),
             expr('damageRoll', 'min + floor(roll * (max - min + 1))', DAMAGE_VARS),
             expr('damageBonus', '(str - 10) / 2', STAT_VARS),
             expr('penetrationBonus', '(str - 10) / 4', STAT_VARS),

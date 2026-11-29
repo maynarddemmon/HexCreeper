@@ -129,6 +129,8 @@ myt.I18N.setDictionary({
 "status-floor-no-jump":"no jumping from it",
 "status-ground":"On the ground: $0",
 "status-odds":"$0 · you: $1% to hit, $2 damage · it: $3%, $4",
+"status-flanked-it":"it's flanked by $0: defence $1",
+"status-flanked-you":"you're flanked by $0: defence $1",
 
 // Dialogs
 "dlg-help-title":"How to Play",

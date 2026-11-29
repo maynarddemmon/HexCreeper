@@ -485,12 +485,36 @@
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. */
         hitChance: function(a, d) {
-            // (Each with what the floor it's on adds: see Solids.js, floors.)
+            // (Each with what the floor it's on adds: see Solids.js, floors; and d's defence
+            // with what being flanked takes: see flanking.)
             const chance = Math.floor(evaluate(this.rules.hitChance, ['accuracy', 'defence'], {
                 accuracy:this.statRule('meleeAccuracy', a) + (this.floorAt(a.x, a.y)?.offenseAdj ?? 0),
-                defence:this.statRule('defence', d) + (this.floorAt(d.x, d.y)?.defenseAdj ?? 0)
+                defence:this.statRule('defence', d) + (this.floorAt(d.x, d.y)?.defenseAdj ?? 0) + this.flanking(d).adj
             })) || 0;
             return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
+        },
+        
+        /*  Flanking (2026-11-28): piece d with two or more hostile pieces next to it is
+            flanked, and loses defence for each of them (any hostile piece next to it, acting
+            or not; its own side's next to it don't help): the flankAdjacent rule's (3) if
+            they're all side by side, the flankSplit rule's (4) if two of them have a cell
+            between them round it, and the flankOpposite rule's (5) if two are on opposite
+            sides of it. So from 2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next
+            to it), per (what each takes), adj (what's added to its defence: 0, or below)}. */
+        flanking: function(d) {
+            const dirs = pkg.hex.dirs,
+                at = dirs.map(([dx, dy], i) => {
+                    const q = this.pieceAt(d.x + dx, d.y + dy);
+                    return q && q.owner !== d.owner ? i : -1;
+                }).filter(i => i >= 0),
+                count = at.length;
+            let gap = 0;
+            for (const i of at) {
+                for (const j of at) gap = Math.max(gap, Math.min(Math.abs(i - j), dirs.length - Math.abs(i - j)));
+            }
+            const {flankOpposite, flankSplit, flankAdjacent} = this.rules,
+                per = count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
+            return {count, per, adj:per ? -per * count : 0};
         },
         
         /*  The damage attacker a's hit does, before armor: [min, max], neither below 0:

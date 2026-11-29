@@ -1160,6 +1160,11 @@
                             if (sel?.owner === 'player') {
                                 status = i18n('status-odds', status, game.hitChance(sel, at), formatRange(game.damageAgainst(sel, at)),
                                     game.hitChance(at, sel), formatRange(game.damageAgainst(at, sel)));
+                                // Who's flanked (see Combat.flanking), as the odds have it
+                                for (const [who, q] of [['it', at], ['you', sel]]) {
+                                    const f = game.flanking(q);
+                                    if (f.adj) status += ' · ' + i18n('status-flanked-' + who, f.count, signed(f.adj));
+                                }
                             }
                         } else if (known) {
                             if (solid) {
