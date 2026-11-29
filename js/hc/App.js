@@ -208,6 +208,8 @@
                 },
                 statMax:stat => game.statRange(p, stat)[1],
                 describe:describePiece,
+                needsStats:q => q.needs ? game.needsStats(q) : null,
+                needsWhy:q => i18n('sheet-stat-needs', game.needWords(q)),
                 preview:adds => game.withStats(p, adds),
                 onConfirm:adds => {
                     game.spendStatPoints(p, adds);

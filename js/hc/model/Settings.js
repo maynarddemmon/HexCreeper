@@ -16,20 +16,24 @@
         
         {
             isObj,
-            attrs:{num, bool, choice, expr, normalize, resolve},
+            attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STAT_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         /*  Each need's rules (see Needs.js), with their defaults: its bounds (minThirst,
             lowerThirst, upperThirst, maxThirst), its ticks (thirstTurnTick, thirstApTick),
             what it does low and high (thirstLowRecovery, thirstHighRecovery, thirstLowHp,
-            thirstHighHp, thirstLowStats, thirstHighStats) and how much more at its min
-            (thirstMinMultiplier). Defaults not given are 0. */
+            thirstHighHp; thirstLowStats, thirstHighStats: each a formula for every stat, or
+            {stat:formula} for some) and how much more at its min (thirstMinMultiplier).
+            Defaults not given are 0. */
         NEED_DEFAULTS = {
             thirst:{TurnTick:'-0.25', ApTick:'-0.05', LowRecovery:'-0.25', HighRecovery:'0.1'},
             hunger:{TurnTick:'-0.25', ApTick:'-0.05', LowHp:'-0.25', HighHp:'0.1'},
-            fatigue:{TurnTick:'-0.1', ApTick:'-0.15'}
+            fatigue:{
+                TurnTick:'-0.1', ApTick:'-0.15',
+                LowStats:{str:'-1', agl:'-1', dex:'-1', con:'-1', wil:'-1'}
+            }
         },
         NEED_RULES = NEEDS.flatMap(need => {
             const Need = need[0].toUpperCase() + need.slice(1),
@@ -39,8 +43,9 @@
                 expr('lower' + Need, '25 * (con / 10)', STAT_VARS),
                 expr('upper' + Need, '75 * (con / 10)', STAT_VARS),
                 expr('max' + Need, '100 * (con / 10)', STAT_VARS),
-                ...['TurnTick', 'ApTick', 'LowRecovery', 'HighRecovery', 'LowHp', 'HighHp', 'LowStats', 'HighStats']
+                ...['TurnTick', 'ApTick', 'LowRecovery', 'HighRecovery', 'LowHp', 'HighHp']
                     .map(k => expr(need + k, defaults[k] ?? '0', STAT_VARS)),
+                ...['LowStats', 'HighStats'].map(k => exprTable(need + k, defaults[k] ?? '0', STATS, STAT_VARS)),
                 expr(need + 'MinMultiplier', '2', STAT_VARS)
             ];
         }),

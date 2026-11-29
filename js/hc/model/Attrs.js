@@ -142,8 +142,10 @@
         
         /*  A value the attr can hold, or undefined: booleans must be booleans, choices one of
             the options, tables {option:weight} with whole-number weights from 0 to 1000,
-            exprs formulas that make sense (see compile), tiers lists of tiers (see
-            isTiers), and numbers are rounded (to a whole number of steps) and clamped. */
+            exprs formulas that make sense (see compile), exprTables a formula or
+            {key:formula} for some of their keys (numbers taken as formulas), tiers lists of
+            tiers (see isTiers), and numbers are rounded (to a whole number of steps) and
+            clamped. */
         normalize = (def, value) => {
             let retval;
             if (def.type === 'boolean') {
@@ -157,6 +159,16 @@
             } else if (def.type === 'expr') {
                 if (typeof value === 'string' && !(compile(value, def.names) instanceof Error)) {
                     retval = value;
+                }
+            } else if (def.type === 'exprTable') {
+                const formula = v => (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'string' ?
+                    String(v) : null,
+                    ok = f => f !== null && !(compile(f, def.names) instanceof Error);
+                if (isObj(value)) {
+                    const table = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, formula(v)]));
+                    if (Object.entries(table).every(([k, f]) => def.keys.includes(k) && ok(f))) retval = table;
+                } else if (ok(formula(value))) {
+                    retval = formula(value);
                 }
             } else if (def.type === 'tiers') {
                 if (isTiers(def, value)) retval = value.map(t => ({...t, table:{...t.table}}));
@@ -186,6 +198,11 @@
             given for them (see evaluate). */
         expr: (id, defaultValue, names) => ({id, type:'expr', defaultValue, names}),
         
+        /*  Formulas (as for expr) for some of keys: {key:formula} (numbers are taken as
+            formulas; a key not given is 0), or one formula for them all. See
+            evaluateTable. */
+        exprTable: (id, defaultValue, keys, names) => ({id, type:'exprTable', defaultValue, keys, names}),
+        
         /*  Tables (as for table) for ranges of a number, [{min, max, table}, ...] (no max:
             min and up), to pick one of the values options() gives from by the number (see
             pickTier). */
@@ -198,6 +215,13 @@
             const f = compile(text, names);
             return f instanceof Error ? NaN : f(values);
         },
+        
+        /*  What an exprTable attr's value comes to for each of keys, with values for the
+            variables names: {key:n} (NaN where a formula doesn't make sense). */
+        evaluateTable: (value, keys, names, values) => Object.fromEntries(keys.map(k => {
+            const f = typeof value === 'string' ? value : value?.[k];
+            return [k, f == null ? 0 : pkg.attrs.evaluate(String(f), names, values)];
+        })),
         
         /*  What's wrong with formula text for the variables names, or '' if nothing. */
         formulaProblem: (text, names) => {

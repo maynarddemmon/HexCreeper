@@ -61,10 +61,16 @@
                 }
             },
             
-            /*  Shows label, and the value was, or if it would change, now beside it. */
-            set: function(label, was, now = was) {
+            /*  Shows label, and the value was, or if it would change, now beside it. With
+                actual (what the piece's needs make a stat: see Needs.statVars), if that
+                isn't now, it first, in red (green if it's more), and the rest after it in
+                brackets, tip saying why. */
+            set: function(label, was, now = was, actual = now, tip = '') {
                 this._label.setText(label);
-                this._value.setText(changed(was, now));
+                const color = actual < now ? colorError : colorSuccess;
+                this._value.setText(actual === now ? changed(was, now) :
+                    '<span style="color:' + color + ';">' + actual + '</span> (' + changed(was, now) + ')');
+                this._value.setTooltip(actual === now ? '' : tip);
             }
         }),
         
@@ -199,7 +205,9 @@
             them). statMax(stat) is the most a stat can be (its species'). preview(adds) is
             p with the points of adds ({stat:n}) put in, and onConfirm(adds) spends them.
             onName(text) and onDescription(text) are called as its name and description are
-            edited, and onInventory() when Inventory is clicked. */
+            edited, and onInventory() when Inventory is clicked. needsStats(q) is what q's
+            needs add to each of its stats ({stat:n}, or null), and needsWhy(q) why, in
+            words: a stat they change shows as it is now, in red (see SheetRow.set). */
         show: function(p, opts) {
             this.callSuper();
             if ('create' in opts) {
@@ -210,13 +218,17 @@
         },
         
         /** @private */
-        _show: function(p, {title, describe, statMax, preview, onConfirm, onName, onDescription, onInventory}) {
+        _show: function(p, opts) {
+            const {
+                title, describe, statMax, preview, onConfirm, onName, onDescription, onInventory, needsStats, needsWhy
+            } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0;
             self._onInventory = onInventory;
             self._setMode(levelling ? 'level' : 'show', title, {
                 describe, onConfirm, onName, onDescription,
                 base: () => p.stats,
+                actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
                 points: () => p.statPoints.available,
                 piece: adds => Object.keys(adds).length ? preview(adds) : p
@@ -385,6 +397,8 @@
                 was = opts.describe(opts.piece({})),
                 now = opts.describe(opts.piece(self._adds)),
                 base = opts.base(),
+                // (What its needs do to its stats, and why: see Needs.needsStats)
+                actual = opts.actual?.(), why = opts.actualWhy?.() ?? '',
                 left = opts.points() - self.getAdded(),
                 fill = (rows, key) => rows.forEach((r, i) => r.set(was[key][i][0], was[key][i][1], now[key][i][1]));
             fill(self._infoRows, 'info');
@@ -394,7 +408,9 @@
                 const r = self._statRows[i],
                     added = self._adds[stat] ?? 0,
                     [lo, hi] = opts.limits(stat);
-                r.set(i18n('stat-' + stat), base[stat], base[stat] + added);
+                const add = actual?.[stat] ?? 0;
+                const now = base[stat] + added;
+                r.set(i18n('stat-' + stat), base[stat], now, Math.max(0, Math.round(now + add)), why);
                 r.minusBtn.setDisabled(added <= lo);
                 r.plusBtn.setDisabled(left <= 0 || added >= hi);
             });

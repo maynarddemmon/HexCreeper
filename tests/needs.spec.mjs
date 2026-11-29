@@ -239,7 +239,7 @@ test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page
         g.rules.apPool = '10';
         c.ap = g.apMax(c);
         c.hp = 1;
-        c.maxHp = 10;
+        c.fixedHp = c.maxHp = 10;   // (as its max HP is worked out again: see syncMaxHp)
         const stalk = hc.items.get('crawler_stalk');
         stalk.rests = {'*':-20};
         const a = g.makeItem('crawler_stalk', 2);
@@ -272,4 +272,73 @@ test('raising or lowering con scales the needs with their bounds (and the levell
         return [preview.needs.thirst, unchanged, c.needs.thirst, c.needs.hunger, c.needs.fatigue, g.needBounds(c, 'thirst').max];
     });
     expect(r).toEqual([6000, 5000, 6000, 12000, 9000, 12000]);
+});
+
+test('a need\'s Stats: per stat ({stat:formula}) or one formula for all; max HP follows con', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await pinNeeds(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), b = g.needBounds(c, 'fatigue'), out = [];
+        g.rules.maxHp = '10 + con';
+        delete c.fixedHp;   // (the test core's)
+        g.rules.fatigueLowStats = {str:'-1', con:'-2'};
+        g.rules.thirstLowStats = '-1';
+        c.stats.str = c.stats.con = c.stats.cha = 10;
+        g.updateMaxHp(c);
+        c.hp = c.maxHp;
+        const vars = () => {
+            const v = g.statVars(c);
+            return [v.str, v.con, v.cha];
+        };
+        out.push(vars(), c.maxHp);
+        // Fatigue low: str -1, con -2, and max HP (and HP) down with con
+        g.changeNeed(c, 'fatigue', b.lower - c.needs.fatigue);
+        out.push(vars(), c.maxHp, c.hp);
+        // At its min, twice as much; thirst low too, 1 off every stat
+        g.changeNeed(c, 'fatigue', -c.needs.fatigue);
+        g.changeNeed(c, 'thirst', g.needBounds(c, 'thirst').lower - c.needs.thirst);
+        out.push(vars(), c.maxHp);
+        // Rested again: max HP back up, HP not given back
+        g.changeNeed(c, 'fatigue', b.upper);
+        g.changeNeed(c, 'thirst', g.needBounds(c, 'thirst').upper);
+        out.push(vars(), c.maxHp, c.hp);
+        // The need's own bounds don't move with it.
+        out.push(g.needBounds(c, 'fatigue').upper === b.upper);
+        return out;
+    });
+    expect(r).toEqual([[10, 10, 10], 20, [9, 8, 10], 18, 18, [7, 5, 9], 15, [10, 10, 10], 20, 15, true]);
+});
+
+test('the data: fatigue, low, takes 1 from str, agl, dex, con and wil', async ({page}) => {
+    await startGame(page);
+    expect(await page.evaluate(() => hc.app.game.rules.fatigueLowStats))
+        .toEqual({str:'-1', agl:'-1', dex:'-1', con:'-1', wil:'-1'});
+});
+
+test('a Stats rule from a map: a formula, or {stat:formula} of known stats only', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const def = hc.attrs.exprTable('fatigueLowStats', '0', hc.STATS, hc.STAT_VARS),
+            n = v => hc.attrs.normalize(def, v);
+        return [n('-1'), n(-2), n({str:-1, con:'-con / 10'}), n({luck:-1}), n({str:'nope('}), n([1])];
+    });
+    expect(r).toEqual(['-1', '-2', {str:'-1', con:'-con / 10'}, undefined, undefined, undefined]);
+});
+
+test('the character sheet shows a stat its needs change as it is now, in red, its own in brackets', async ({page}) => {
+    await startGame(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.rules.fatigueLowStats = {str:'-1'};
+        c.stats.str = 10;
+        g.changeNeed(c, 'fatigue', g.needBounds(c, 'fatigue').lower - c.needs.fatigue);
+        g.selectedId = c.id;
+    });
+    await page.keyboard.press('h');
+    const row = page.locator('.myt-CharacterSheet .myt-SheetRow').filter({hasText:'Strength'});
+    await expect(row).toContainText('9 (10)');
+    expect(await row.locator('span').first().evaluate(e => e.style.color)).toBe('var(--dmg)');   // (red: colorError)
+    // Not a stat it doesn't change
+    await expect(page.locator('.myt-CharacterSheet .myt-SheetRow').filter({hasText:'Charisma'})).not.toContainText('(');
 });

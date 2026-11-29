@@ -20,9 +20,13 @@
         HP        its HP each turn, at the end of the turn (thirstLowHp, thirstHighHp):
                   fractions carry over (piece.hpCarry, in hundredths), and HP lost this
                   way can kill it
-        stats     each of its stats (thirstLowStats, thirstHighStats: see statVars)
+        stats     its stats (thirstLowStats, thirstHighStats: a formula for every stat, or
+                  {stat:formula} for some, 2026-11-28: see needStats and statVars),
+                  and so its max HP too, which follows them (see syncMaxHp)
     At its min, what it does low is its MinMultiplier (thirstMinMultiplier, 2) times as
-    much. By default thirst does recovery, hunger HP, and fatigue (for now) nothing.
+    much. By default thirst does recovery, hunger HP, and fatigue (low) takes 1 from str,
+    agl, dex, con and wil (2 at its min). A need's own bounds (con's) are of the piece's
+    own stats, not what its needs make them, so fatigue's con can't shrink its range.
     
     Rest (2026-11-28): a piece of yours whose fatigue is between its lower and its upper
     (lower or below, it's so tired it would fall asleep: that's for sleep, later) can rest,
@@ -38,7 +42,7 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            isObj, attrs:{evaluate},
+            isObj, attrs:{evaluate, evaluateTable},
             STATS, STAT_VARS, NEEDS, NEED_UNIT, AP_UNIT, EFFECT_SETTLING, EFFECT_RESTING
         } = pkg,
         
@@ -122,12 +126,14 @@
             return retval;
         },
         
-        /*  What need does to what (Recovery, Hp or Stats) for piece p now, in points (see
-            above): 0 in the middle, or without needs. */
+        /*  What need does to what (Recovery or Hp; Stats: what it does to them all, added
+            up) for piece p now, in points (see above): 0 in the middle, or without needs. */
         needEffect: function(p, need, what) {
             const level = this.needLevel(p, need);
             let retval = 0;
-            if (level === 'high') {
+            if (what === 'Stats') {
+                retval = Object.values(this.needStats(p, need)).reduce((a, b) => a + b, 0);
+            } else if (level === 'high') {
                 retval = this.needRule(need + 'High' + what, p);
             } else if (level === 'low' || level === 'min') {
                 retval = this.needRule(need + 'Low' + what, p) * (level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1);
@@ -135,16 +141,48 @@
             return retval;
         },
         
-        /*  What all piece p's needs do to what (Recovery, Hp or Stats), in points. */
+        /*  What all piece p's needs do to what (Recovery or Hp), in points. */
         needsEffect: function(p, what) {
             return p.needs ? NEEDS.reduce((n, need) => n + this.needEffect(p, need, what), 0) : 0;
         },
         
-        /*  Piece p's need changes by delta (hundredths), kept within its bounds. */
+        /*  What need does to each of piece p's stats now: {stat:n} (its LowStats or
+            HighStats rule, of its own level and stats; low at its min, times its
+            MinMultiplier), all 0 in the middle, or without needs. */
+        needStats: function(p, need) {
+            const level = this.needLevel(p, need),
+                rule = level === 'high' ? 'HighStats' : level === 'low' || level === 'min' ? 'LowStats' : null,
+                times = level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1,
+                vars = {level:p.level, ...p.stats},
+                table = rule ? evaluateTable(this.rules[need + rule], STATS, STAT_VARS, vars) : {};
+            return Object.fromEntries(STATS.map(s => [s, (table[s] || 0) * times]));
+        },
+        
+        /*  What all piece p's needs do to each of its stats: {stat:n}. */
+        needsStats: function(p) {
+            const all = p.needs ? NEEDS.map(n => this.needStats(p, n)) : [];
+            return Object.fromEntries(STATS.map(s => [s, all.reduce((n, t) => n + t[s], 0)]));
+        },
+        
+        /*  Piece p's max HP follows what its needs do to its stats (con, fatigued): worked
+            out again, its HP no more than it (and not given back as it comes up again: it
+            heals as ever). */
+        syncMaxHp: function(p) {
+            const max = this.maxHpOf(p);
+            if (max !== p.maxHp) {
+                p.maxHp = max;
+                p.hp = Math.min(p.hp, max);
+            }
+        },
+        
+        /*  Piece p's need changes by delta (hundredths), kept within its bounds; its max HP
+            following, if it's gone into another level (see syncMaxHp). */
         changeNeed: function(p, need, delta) {
             if (p.needs) {
-                const {min, max} = this.needBounds(p, need);
+                const {min, max} = this.needBounds(p, need),
+                    was = this.needLevel(p, need);
                 p.needs[need] = Math.min(max, Math.max(min, this.needValue(p, need) + Math.round(delta)));
+                if (this.needLevel(p, need) !== was) this.syncMaxHp(p);
             }
         },
         
@@ -159,9 +197,9 @@
         /*  The vars for piece p's stat rules: its level, and its stats with what its needs
             add (each rounded, and not below 0). */
         statVars: function(p) {
-            const add = this.needsEffect(p, 'Stats'),
+            const add = p.needs ? this.needsStats(p) : null,
                 vars = {level:p.level};
-            for (const s of STATS) vars[s] = add ? Math.max(0, Math.round(p.stats[s] + add)) : p.stats[s];
+            for (const s of STATS) vars[s] = add?.[s] ? Math.max(0, Math.round(p.stats[s] + add[s])) : p.stats[s];
             return vars;
         },
         

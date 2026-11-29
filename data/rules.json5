@@ -74,26 +74,28 @@
 		// spent (ApTick). At or below its lower it's low, above its upper high, and at its
 		// min the low effects are MinMultiplier times as much. Low and high it adds its
 		// LowRecovery or HighRecovery to the piece's AP recovery, its LowHp or HighHp to its
-		// HP each turn, and its LowStats or HighStats to each of its stats.
+		// HP each turn, and its LowStats or HighStats to its stats: a formula for every stat,
+		// or {"stat":formula} for some (the rest 0). Its max HP follows what they do to con.
+		// (A need's own bounds are of the piece's own stats, not what needs make them.)
 		"minThirst":"0", "lowerThirst":"250 * (con / 10)", "upperThirst":"750 * (con / 10)", "maxThirst":"1000 * (con / 10)",
 		"thirstTurnTick":"-0.25", "thirstApTick":"-0.3",
 		"thirstLowRecovery":"-0.25", "thirstHighRecovery":"0.1",
 		"thirstLowHp":"0", "thirstHighHp":"0",
-		"thirstLowStats":"0", "thirstHighStats":"0",
+		"thirstLowStats":{"dex":"-1", "con":"-1", "wil":"-1"}, "thirstHighStats":"0",
 		"thirstMinMultiplier":"2",
 		
 		"minHunger":"0", "lowerHunger":"250 * (con / 10)", "upperHunger":"750 * (con / 10)", "maxHunger":"1000 * (con / 10)",
 		"hungerTurnTick":"-0.25", "hungerApTick":"-0.15",
 		"hungerLowRecovery":"0", "hungerHighRecovery":"0",
 		"hungerLowHp":"-0.15", "hungerHighHp":"0.05",
-		"hungerLowStats":"0", "hungerHighStats":"0",
+		"hungerLowStats":{"str":"-1", "agl":"-1", "con":"-1"}, "hungerHighStats":"0",
 		"hungerMinMultiplier":"2",
 		
 		"minFatigue":"0", "lowerFatigue":"250 * (con / 10)", "upperFatigue":"750 * (con / 10)", "maxFatigue":"1000 * (con / 10)",
 		"fatigueTurnTick":"-0.25", "fatigueApTick":"-0.1",
 		"fatigueLowRecovery":"0", "fatigueHighRecovery":"0",
 		"fatigueLowHp":"0", "fatigueHighHp":"0",
-		"fatigueLowStats":"0", "fatigueHighStats":"0",
+		"fatigueLowStats":{"str":"-1", "agl":"-1", "dex":"-1", "con":"-1", "wil":"-1"}, "fatigueHighStats":"0",
 		"fatigueMinMultiplier":"2",
 		
 		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
