@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T} from './helpers.mjs';
+import {startGame, clearBoard, T, framing} from './helpers.mjs';
 
 /*  Rest (see Needs.js): settling, then resting, ended by any action, being moved or being
     hurt. Rules pinned: settling 3 turns, resting 5, 2 fatigue points a turn; needs tick
@@ -129,4 +129,23 @@ test('an enemy coming into view leaves you to end the turns, still resting', asy
     await page.waitForTimeout(100);     // (many turns' beats, as the tests have them: see noAnimation)
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(turn);
     expect(await page.evaluate(() => hc.app.game.isResting(hc.app.game.getPlayerCore()))).toBe(true);
+});
+
+test('enemies coming into view frame the view on the piece and them, zooming in or out to fit', async ({page}) => {
+    await page.keyboard.press('Shift+R');
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBeGreaterThan(2);
+    // Two at once, in sight but not too near (so the zoom can fit them, this side of its most)
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.enemyAI.takeTurn = () => {};
+        g.addPiece('core', 'enemy', 4, 0);
+        g.addPiece('core', 'enemy', -4, 4);
+    });
+    await expect(page.getByText(/An enemy came into view: still resting/)).toBeVisible({timeout:10000});
+    const f = await framing(page, [[0, 0], [4, 0], [-4, 4]]);
+    expect(f.off).toBeLessThan(1e-6);
+    for (const side of ['left', 'right', 'top', 'bottom']) expect(f[side]).toBeGreaterThan(-0.5);
+    // Just fitting, one way or the other
+    expect(Math.min(Math.max(Math.abs(f.left), Math.abs(f.right)), Math.max(Math.abs(f.top), Math.abs(f.bottom))))
+        .toBeLessThan(0.5);
 });

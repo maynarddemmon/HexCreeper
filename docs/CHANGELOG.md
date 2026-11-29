@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-29
+- When enemies coming into view stop Go to, Explore or Rest, the view pans and zooms (animated) to frame the piece and them inside the follow margin.
 - `App.js` split: Go to, Explore, Rest, Snake and Tree moved into `control/AutoPilot.js`, and the Inventory dialog's actions into `control/InventoryControl.js`.
 - The history notes in DESIGN.md and in code comments moved here.
 - `Game.js` split: what's open, floors, solids and barriers into `Terrain.js`, fog of war into `Sight.js`, link trees (ranks, placing, heal flow, detach and attach) into `Links.js`, the game as data and the save lockout into `Saving.js`, and animation into `Animation.js`, all modules Game includes.

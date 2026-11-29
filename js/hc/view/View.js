@@ -29,32 +29,56 @@
             }
         },
         
-        /*  An animated pan of the camera, or null: {fromX, fromY, toX, toY, t0}. */
+        /*  An animated pan (and zoom) of the camera, or null:
+            {fromX, fromY, fromSize, toX, toY, toSize, t0, ms}. */
         pan = {current:null},
         
-        /*  Moves the camera's centre to world point (x, y), animated over PAN_MS unless
-            animate is false. */
-        panTo = (x, y, animate = true) => {
+        /*  Moves the camera's centre to world point (x, y), and its zoom to size (px a hex:
+            as it is, if not given), animated over ms (PAN_MS) unless animate is false. */
+        panTo = (x, y, animate = true, size = cam.size, ms = pkg.cfg.PAN_MS) => {
             if (animate) {
-                pan.current = {fromX:cam.x, fromY:cam.y, toX:x, toY:y, t0:performance.now()};
+                pan.current = {
+                    fromX:cam.x, fromY:cam.y, fromSize:cam.size, toX:x, toY:y, toSize:size, t0:performance.now(), ms
+                };
             } else {
                 pan.current = null;
                 cam.x = x;
                 cam.y = y;
+                cam.size = size;
             }
             draw();
         },
         
-        /*  Steps the camera's pan to time now. Returns true while it's still going. */
+        /*  Steps the camera's pan to time now. Returns true while it's still going. The zoom
+            goes by the same ratio each moment (so zooming far out doesn't rush at the start). */
         stepPan = now => {
             const p = pan.current;
             if (!p) return false;
-            const t = mathMin(1, mathMax(0, (now - p.t0) / pkg.cfg.PAN_MS)),
+            const t = mathMin(1, mathMax(0, (now - p.t0) / p.ms)),
                 ease = 1 - (1 - t) ** 3; // fast, then settling
             cam.x = p.fromX + (p.toX - p.fromX) * ease;
             cam.y = p.fromY + (p.toY - p.fromY) * ease;
+            cam.size = p.fromSize * (p.toSize / p.fromSize) ** ease;
             if (t >= 1) pan.current = null;
             return t < 1;
+        },
+        
+        /*  How far in from the edges of the board, in px, along a side across px long, the
+            follow margin is (FOLLOW_MARGIN % of the way to the middle). */
+        followMargin = across => mathMin(across / 2 * pkg.cfg.FOLLOW_MARGIN / 100, across / 2 - 1),
+        
+        /*  Pans and zooms (animated, over FRAME_MS) to frame cells, [[x, y]...]: centred on
+            the middle of them, zoomed so they all just fit inside the follow margin (half a
+            hex round each, so the pieces on them are inside, not just their centres), as far
+            as the zoom goes (ZOOM_MIN to ZOOM_MAX). */
+        frame = cells => {
+            const pts = cells.map(([x, y]) => pkg.hex.center(x, y)),
+                xs = pts.map(p => p[0]), ys = pts.map(p => p[1]),
+                [x0, x1, y0, y1] = [mathMin(...xs), mathMax(...xs), mathMin(...ys), mathMax(...ys)],
+                {ZOOM_MIN, ZOOM_MAX, FRAME_MS} = pkg.cfg,
+                fit = (across, span) => (across - 2 * followMargin(across)) / (span + 1),
+                size = mathMin(fit(V.W, x1 - x0), fit(V.H, y1 - y0));
+            panTo((x0 + x1) / 2, (y0 + y1) / 2, true, mathMin(ZOOM_MAX, mathMax(ZOOM_MIN, size)), FRAME_MS);
         },
         
         worldToScreen = (wx, wy) => {
@@ -121,6 +145,8 @@
             draw,
             panTo,
             stepPan,
+            followMargin,
+            frame,
             
             /*  The moves a click can make for piece p: as usual (Fixed); or, with Shift held
                 (or shift true), in Free mode (just it moves), and where that can't go, as usual.
@@ -139,8 +165,12 @@
             /*  The cell c, if piece p can jump to it (from jumpTargets), else null. */
             jumpAt: (p, c) => c && p ? V.game.jumpTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
             
-            /*  Where the camera is headed: the end of the pan under way, or where it is. */
-            camTarget: () => pan.current ? [pan.current.toX, pan.current.toY] : [cam.x, cam.y],
+            /*  Where the camera is headed, [x, y, size]: the end of the pan under way, or
+                where it is. */
+            camTarget: () => {
+                const p = pan.current;
+                return p ? [p.toX, p.toY, p.toSize] : [cam.x, cam.y, cam.size];
+            },
             
             /*  Stops a pan where it is, e.g. when the player drags or zooms. */
             stopPan: () => {pan.current = null;},

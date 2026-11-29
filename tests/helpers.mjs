@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {test} from '@playwright/test';
+import {test, expect} from '@playwright/test';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     PORT = 8766,
@@ -206,6 +206,30 @@ export const noAnimation = page => page.evaluate(() => {
     hc.cfg.ANIM.on = false;
     hc.cfg.ANIM.speed = 100000;
 });
+
+/*  How the camera frames cells, [[x, y]...], once its pan (and zoom) is done (it waits
+    for that): how far (px) the box round the pieces on them (half a hex round each centre)
+    is in from the follow margin on each side (left, right, top, bottom: negative if past
+    it), and how far the camera's centre is from the middle of the cells (off, in hexes). */
+export const framing = async (page, cells) => {
+    await expect.poll(() => page.evaluate(() => {
+        const V = hc.view, [x, y, size] = V.camTarget();
+        return x === V.cam.x && y === V.cam.y && size === V.cam.size;
+    })).toBe(true);
+    return page.evaluate(cells => {
+        const V = hc.view, {x:cx, y:cy, size} = V.cam,
+            world = cells.map(([x, y]) => hc.hex.center(x, y)),
+            screen = world.map(([x, y]) => [(x - cx) * size + V.W / 2, (y - cy) * size + V.H / 2]),
+            xs = screen.map(p => p[0]), ys = screen.map(p => p[1]),
+            mx = V.followMargin(V.W), my = V.followMargin(V.H),
+            mid = [0, 1].map(i => (Math.min(...world.map(p => p[i])) + Math.max(...world.map(p => p[i]))) / 2);
+        return {
+            left:Math.min(...xs) - size / 2 - mx, right:V.W - mx - (Math.max(...xs) + size / 2),
+            top:Math.min(...ys) - size / 2 - my, bottom:V.H - my - (Math.max(...ys) + size / 2),
+            off:Math.hypot(mid[0] - cx, mid[1] - cy)
+        };
+    }, cells);
+};
 
 /*  Clears the board for a rules test: no enemies, no tiles, and no waves, so a test can
     place exactly what it needs. Combat is made sure, so rules tests don't depend on the

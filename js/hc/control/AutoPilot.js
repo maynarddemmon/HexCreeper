@@ -60,12 +60,13 @@
             
             /*  Why going on would stop, after a step or a turn (an i18n key, or '' if it goes
                 on): the game's over, one of your pieces was hurt, or an enemy came into view.
-                Remembers what's in sight and the HP for next time. */
+                Remembers what's in sight and the HP for next time, and the enemies that came
+                into view (nav.seen, their ids). */
             navStopReason = () => {
                 const enemies = enemiesInSight(),
                     hp = playerHp(),
                     hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
-                    seen = [...enemies].some(id => !nav.enemies.has(id));
+                    seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0;
                 nav.enemies = enemies;
                 nav.hp = hp;
                 return game.over ? 'nav-over' : hurt ? 'nav-hurt' : seen ? 'nav-enemy' : '';
@@ -185,6 +186,11 @@
                     endTurn();
                 }
                 if (stop) {
+                    // Stopped by enemies coming into view: the view frames the piece and them.
+                    if (stop === 'nav-enemy' || stop === 'rest-enemy') {
+                        const seen = nav.seen.map(id => game.pieces.get(id)).filter(e => e);
+                        V.frame([p, ...seen].map(q => [q.x, q.y]));
+                    }
                     stopNav(stop === 'nav-over' ? '' : stop);
                 } else {
                     // The next step once what's shown has played; and a turn takes at least a

@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, framing} from './helpers.mjs';
 
 // The status line, saying this.
 const status = (page, text) => page.getByText(text, {exact:typeof text === 'string'}).filter({visible:true});
@@ -164,6 +164,14 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     await go();
     await expect(status(page, 'Stopped: an enemy came into view.')).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBe(1);
+    // The view frames the core and the enemy: centred between them, zoomed so they just fit
+    // inside the follow margin (side to side, here).
+    const R = await page.evaluate(() => hc.app.game.rules.visionRadius),
+        f = await framing(page, [[1, 0], [R + 1, 0]]);
+    expect(f.off).toBeLessThan(1e-6);
+    for (const side of ['left', 'right', 'top', 'bottom']) expect(f[side]).toBeGreaterThan(-0.5);
+    expect(Math.abs(f.left)).toBeLessThan(0.5);
+    expect(Math.abs(f.right)).toBeLessThan(0.5);
     // A hidden trap on the way.
     await page.evaluate(() => {
         const g = hc.app.game;
@@ -175,6 +183,23 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     await go();
     await expect(status(page, 'Stopped: one of your pieces was hurt.')).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBe(2);
+});
+
+test('an enemy stopping a piece other than the core frames that piece with it', async ({page}) => {
+    // A piece of yours on its own far to the west, an enemy just out of its sight east of
+    // it (and far out of the core's)
+    const R = await page.evaluate(() => {
+        const g = hc.app.game, R = g.rules.visionRadius, p = g.addPiece('core', 'player', -30, 0);
+        g.addPiece('core', 'enemy', -30 + R + 1, 0);
+        g.enemyAI.takeTurn = () => {};
+        g.selectedId = p.id;
+        return R;
+    });
+    await page.evaluate(() => {hc.app.goTo({x:-27, y:0});});
+    await expect(status(page, 'Stopped: an enemy came into view.')).toBeVisible({timeout:10000});
+    const f = await framing(page, [[-29, 0], [-30 + R + 1, 0]]);
+    expect(f.off).toBeLessThan(1e-6);
+    expect(Math.abs(f.left)).toBeLessThan(0.5);
 });
 
 test('Explore: O sends the piece off a step a turn; a key stops it and does nothing else', async ({page}) => {

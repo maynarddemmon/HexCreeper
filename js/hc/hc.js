@@ -146,9 +146,14 @@
             
             // The camera. It pans (animated) to keep your core at least FOLLOW_MARGIN % of the
             // way from the edges of the board to its middle (a preference), one hex at a
-            // time, and pans over PAN_MS.
+            // time, and pans over PAN_MS. Its zoom (px a hex) is from ZOOM_MIN to ZOOM_MAX.
+            // When an enemy stops Go to, Explore or Rest, it pans and zooms over FRAME_MS to
+            // frame the piece and the enemy (see View.frame).
             FOLLOW_MARGIN:30,
             PAN_MS:250,
+            FRAME_MS:500,
+            ZOOM_MIN:12,
+            ZOOM_MAX:140,
             
             // Whether the combat log shows (a preference; K toggles it).
             COMBAT_LOG:true,

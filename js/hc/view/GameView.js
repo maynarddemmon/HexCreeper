@@ -5,10 +5,7 @@
     'use strict';
     
     const V = pkg.view,
-        {canvas, game, cam, screenToWorld, cellAt, sameCell, draw, eventPos} = V,
-        
-        MIN_SIZE = 12,
-        MAX_SIZE = 140;
+        {canvas, game, cam, screenToWorld, cellAt, sameCell, draw, eventPos} = V;
     
     pkg.GameView = new JS.Class('GameView', myt.View, {
         // Life Cycle //////////////////////////////////////////////////////////
@@ -27,19 +24,19 @@
         afterTurn: function() {
             const c = game.getPlayerCore();
             if (c) {
-                const [tx, ty] = V.camTarget(),
+                const [tx, ty, size] = V.camTarget(),
                     // Where the core will be on screen once any pan under way ends.
                     [wx, wy] = pkg.hex.center(c.x, c.y),
-                    sx = (wx - tx) * cam.size + V.W / 2,
-                    sy = (wy - ty) * cam.size + V.H / 2,
+                    sx = (wx - tx) * size + V.W / 2,
+                    sy = (wy - ty) * size + V.H / 2,
                     // One hex across, and one row of hexes down, in world units.
                     stepX = 1, stepY = Math.sqrt(3) / 2,
-                    steps = (pos, size, step) => {
-                        const margin = Math.min(size / 2 * pkg.cfg.FOLLOW_MARGIN / 100, size / 2 - 1);
-                        if (pos < 0 || pos > size) return 0; // off screen: leave it
-                        if (pos < margin) return -Math.ceil((margin - pos) / (step * cam.size));
-                        if (pos > size - margin) {
-                            return Math.ceil((pos - (size - margin)) / (step * cam.size));
+                    steps = (pos, across, step) => {
+                        const margin = V.followMargin(across);
+                        if (pos < 0 || pos > across) return 0; // off screen: leave it
+                        if (pos < margin) return -Math.ceil((margin - pos) / (step * size));
+                        if (pos > across - margin) {
+                            return Math.ceil((pos - (across - margin)) / (step * size));
                         }
                         return 0;
                     },
@@ -235,7 +232,7 @@
                 const [px, py] = eventPos(e),
                     [wx, wy] = screenToWorld(px, py),
                     factor = Math.exp(-e.deltaY * 0.0015);
-                cam.size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, cam.size * factor));
+                cam.size = Math.min(pkg.cfg.ZOOM_MAX, Math.max(pkg.cfg.ZOOM_MIN, cam.size * factor));
                 cam.x = wx - (px - V.W / 2) / cam.size;
                 cam.y = wy - (py - V.H / 2) / cam.size;
                 draw();
