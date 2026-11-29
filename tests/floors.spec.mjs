@@ -116,7 +116,9 @@ test('pointing at a floor says what it is and what a step onto it costs', async 
         hc.view.draw();
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText('Mud (a step onto it costs ×2) · Thick mud that sucks at your feet.')).toBeVisible();
+    await expect(page.getByText(
+        'Mud (a step onto it costs ×2) · accuracy −3, defence −3, no jumping from it · Thick mud that sucks at your feet.'
+    )).toBeVisible();
 });
 
 test('a cell with no tile is the map\'s base floor, and costs what it does', async ({page}) => {

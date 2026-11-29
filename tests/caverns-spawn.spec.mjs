@@ -120,3 +120,26 @@ test('the challenge comes from the enemyChallenge formula', async ({page}) => {
     expect(await moveCore(page, ...found.cavern)).toEqual([]);
     expect(await page.evaluate(() => hc.app.game.spawnGenerator.chance.cavern)).toBe(70);
 });
+
+test('a cell is always in the same cavern or tunnel (so going back in spawns nothing)', async ({page}) => {
+    await caverns(page, {});
+    const r = await page.evaluate(() => {
+        const tg = hc.app.game.tileGenerator, seen = new Map();
+        let mismatches = 0, overlaps = 0;
+        for (const {x, y} of hc.hex.disk(0, 0, 50)) {
+            const region = tg.regionAt(x, y);
+            if (!region || seen.has(region.id)) continue;
+            seen.set(region.id, region);
+            for (const k of region.cells) {
+                if (tg.regionAt(...k.split(',').map(Number))?.id !== region.id) mismatches++;
+            }
+        }
+        // (There are cells in more than one, where tunnels meet or run into caverns.)
+        for (const {x, y} of hc.hex.disk(0, 0, 50)) {
+            if (tg.regionsAround(x, y).filter(r => r.cells.has(x + ',' + y)).length > 1) overlaps++;
+        }
+        return {regions:seen.size, mismatches, overlaps:overlaps > 0};
+    });
+    expect(r.regions).toBeGreaterThan(5);
+    expect(r).toMatchObject({mismatches:0, overlaps:true});
+});

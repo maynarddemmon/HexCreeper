@@ -357,10 +357,12 @@
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 range = this.rules.linkRange,
                 [px, py] = posOf(id),
+                // (Not from a floor that says so: mud, water. See Solids.js, floors.)
+                stuck = this.floorAt(px, py)?.noJump,
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
-            for (const {dx, dy, over} of this.jumpOffsets()) {
+            for (const {dx, dy, over} of stuck ? [] : this.jumpOffsets()) {
                 const x = px + dx,
                     y = py + dy;
                 if (this.canJumpOver(px, py, over) && !(overGaps && over.some(([ox, oy]) => open(px + ox, py + oy))) &&

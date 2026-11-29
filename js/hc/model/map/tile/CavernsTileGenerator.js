@@ -242,6 +242,7 @@
             this.tunnels = new Map();     // tunnel key -> {cells, spine}: the keys of its cells and of those kept clear
             this.deadEndShapes = new Map(); // site key -> its dead end's shape, or null
             this.cavernLoops = new Map(); // site key -> its cavern loop, or null
+            this.regions = new Map();     // region id -> the region (see regionAt)
             this.springs = new Map();     // site key -> the stream from it, or null (see spring)
             this.pools = new Map();       // site key -> its pool, or null (see poolOf)
             this.doorways = new Map();    // tunnel key + '>' + site key -> its doorway there, or null (see doorway)
@@ -1157,37 +1158,64 @@
         
         /*  The cavern or tunnel cell (x, y) is in, as the seed makes them: {kind:'cavern' or
             'tunnel', id (one for each cavern and tunnel, dead end shapes and loops counting
-            as tunnels), cells (the keys of its cells), size (how many), start (whether you
-            start in it)}, or null if it's in neither. A cavern counts first, where a tunnel
-            runs into one. For spawn generators (see CavernsSpawnGenerator). */
+            as tunnels), cells (the keys of its cells: those that are its, see below), size
+            (how many), start (whether you start in it, or it runs into where you do)}, or
+            null if it's in neither. For spawn generators (see CavernsSpawnGenerator).
+            
+            Where caverns and tunnels overlap (a tunnel running into a cavern, tunnels
+            meeting), a cell is the one region's, whichever cell it's asked about from: a
+            cavern's first, then the tunnel whose id comes first (see regionIdAt). It went by
+            the order the sites near the cell asked about came in, before 2026-11-28, so the
+            same cell could be in one tunnel asked from here and another from there: going
+            back into a tunnel could count as going into another, and spawn a band. */
         regionAt: function(x, y) {
-            const k = x + ',' + y,
-                sites = hex.disk(...this.siteOf(x, y), this.siteReach).map(q => [q.x, q.y]);
-            for (const q of sites) {
-                const keys = this.cavern(...q);
-                if (keys.has(k)) {
-                    return {kind:'cavern', id:'cavern ' + q.join(), cells:keys, size:keys.size, start:keys.has('0,0')};
+            const id = this.regionIdAt(x, y);
+            let retval = null;
+            if (id) {
+                retval = this.regions.get(id);
+                if (!retval) {
+                    const {kind, cells} = this.regionsAround(x, y).find(r => r.id === id),
+                        own = new Set([...cells].filter(c => this.regionIdAt(...c.split(',').map(Number)) === id));
+                    retval = {kind, id, cells:own, size:own.size, start:cells.has('0,0')};
+                    this.regions.set(id, retval);
                 }
             }
-            const inRange = new Set(sites.map(q => q.join()));
+            return retval;
+        },
+        
+        /*  The id of the region (see regionAt) cell (x, y) is in, or null: of those it's in,
+            a cavern's first, then the one whose id comes first. */
+        regionIdAt: function(x, y) {
+            const k = x + ',' + y,
+                ids = this.regionsAround(x, y).filter(r => r.cells.has(k))
+                    .map(r => (r.kind === 'cavern' ? '0 ' : '1 ') + r.id).sort();
+            return ids.length ? ids[0].slice(2) : null;
+        },
+        
+        /*  The caverns and tunnels near cell (x, y) (of the sites within siteReach of its
+            site), each {kind, id, cells}: all their cells, as the seed makes them. */
+        regionsAround: function(x, y) {
+            const sites = hex.disk(...this.siteOf(x, y), this.siteReach).map(q => [q.x, q.y]),
+                inRange = new Set(sites.map(q => q.join())),
+                out = [];
             for (const q of sites) {
+                const keys = this.cavern(...q);
+                if (keys.size) out.push({kind:'cavern', id:'cavern ' + q.join(), cells:keys});
                 for (const [di, dj] of hex.dirs) {
                     const n = [q[0] + di, q[1] + dj];
                     if (inRange.has(n.join()) && this.hasTunnel(q, n)) {
-                        const tk = pkg.CavernsTileGenerator.tunnelKey(q.join(), n.join()),
-                            t = this.tunnel(tk);
-                        if (t.cells.has(k)) {
-                            return {kind:'tunnel', id:'tunnel ' + tk, cells:t.cells, size:t.cells.size, start:t.cells.has('0,0')};
+                        const tk = pkg.CavernsTileGenerator.tunnelKey(q.join(), n.join());
+                        // (Each tunnel once: from the site its key starts with)
+                        if (tk.startsWith(q.join() + '|')) {
+                            out.push({kind:'tunnel', id:'tunnel ' + tk, cells:this.tunnel(tk).cells});
                         }
                     }
                 }
                 for (const [name, t] of [['dead end', this.deadEndShape(...q)], ['loop', this.cavernLoop(...q)]]) {
-                    if (t?.cells.has(k)) {
-                        return {kind:'tunnel', id:name + ' ' + q.join(), cells:t.cells, size:t.cells.size, start:t.cells.has('0,0')};
-                    }
+                    if (t) out.push({kind:'tunnel', id:name + ' ' + q.join(), cells:t.cells});
                 }
             }
-            return null;
+            return out;
         },
         
         /*  Makes the tiles of the cells of region (from regionAt), and those round them, if

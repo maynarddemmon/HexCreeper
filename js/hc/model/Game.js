@@ -438,6 +438,13 @@
             (see Solids.js), or undefined if it has none (or it isn't known). */
         baseFloor: function() {return pkg.floors.get(this.tileGenerator?.attrs.baseFloor);},
         
+        /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile the
+            map's base floor; null on a solid or hole (or with no base floor). */
+        floorAt: function(x, y) {
+            const t = this.tiles.get(this.key(x, y));
+            return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) : this.baseFloor()) ?? null;
+        },
+        
         /*  What stepping onto (x, y) costs, as a multiple of an action: its floor's moveCost
             (see Solids.js; the base floor's where there's no tile), or 1, times its
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs

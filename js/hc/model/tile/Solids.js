@@ -64,11 +64,18 @@
         getMaterial: function(id) {return materials.get(id);}
     }))('solid', parseSolid);
     
-    // {id:{name, description, fillColor, moveCost, fluid}}: fluid, the item kind (a fluid:
-    // water) a piece next to it can drink or fill a flask with, or null (see Items.js)
+    // {id:{name, description, fillColor, moveCost, fluid, noJump, offenseAdj, defenseAdj}}:
+    // fluid, the item kind (a fluid: water) a piece next to it can drink or fill a flask
+    // with, or null (see Items.js); noJump, whether a piece on it can't jump (see
+    // Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it adds to its melee
+    // accuracy and its defence (see Combat.hitChance; 2026-11-28).
     pkg.floors = new Subtypes('floor', f => isText(f.fillColor) && (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
-        isText(f.fluid)
-        ? {fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1, fluid:f.fluid || null}
+        isText(f.fluid) && (f.noJump === undefined || typeof f.noJump === 'boolean') &&
+        [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v))
+        ? {
+            fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1, fluid:f.fluid || null,
+            noJump:f.noJump ?? false, offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0
+        }
         : null);
     
     // {id:{name, description, fillColor, shadowLength}}

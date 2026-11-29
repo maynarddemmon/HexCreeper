@@ -181,12 +181,10 @@ test('Explore: O sends the piece off a step a turn; a key stops it and does noth
     const start = await page.evaluate(() => hc.app.game.turn);
     await page.keyboard.press('o');
     await expect.poll(() => page.evaluate(() => hc.app.game.turn), {timeout:10000}).toBeGreaterThan(start + 1);
-    await expect(status(page, /^Exploring/)).toBeVisible();
     await page.keyboard.press('d');
     const [turn, at] = await page.evaluate(() => [hc.app.game.turn, [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]]);
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => [hc.app.game.turn, [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]])).toEqual([turn, at]);
-    await expect(status(page, /^Exploring/)).toHaveCount(0);
     expect(at).not.toEqual([0, 0]);
 });
 
@@ -195,4 +193,17 @@ test('with nothing left to see, exploring says so', async ({page}) => {
     await page.keyboard.press('o');
     await expect(status(page, 'There\'s nothing more to explore nearby.')).toBeVisible();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
+});
+
+test('while going (or exploring), pointing at a cell says what\'s there, as ever', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.selectedId = g.playerCoreId;
+        hc.app.centerOn(false);
+    });
+    await page.keyboard.press('g');
+    await page.mouse.click(...await cellOnPage(page, 8, 0));
+    await page.mouse.move(...await cellOnPage(page, 1, -2));
+    await expect(status(page, 'Stone floor · Plain stone.')).toBeVisible();
+    expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBeLessThan(8);   // (still going)
 });

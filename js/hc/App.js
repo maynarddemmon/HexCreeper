@@ -103,6 +103,9 @@
         // A damage range, [min, max], as "1–6", or "3" if there's only the one
         formatRange = ([min, max]) => min === max ? String(min) : min + '–' + max,
         
+        // n with its sign: "+2", "−3" (a minus sign), "0"
+        signed = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0',
+        
         // Piece p's status effects (see Effects.js), but hidden ones, as "Exhausted (2 more
         // turns)", or ''
         formatEffects = p => [
@@ -1129,8 +1132,9 @@
                         status = i18n('status-use');
                     } else if (V.gotoMode) {
                         status = i18n('status-goto');
-                    } else if (nav) {
-                        status = i18n({goto:'status-going', explore:'status-exploring'}[nav.kind] ?? 'status-forming');
+                    } else if (nav?.kind === 'snake' || nav?.kind === 'tree') {
+                        // (Going somewhere or resting, what's under the pointer shows, as ever.)
+                        status = i18n('status-forming');
                     } else if (navNote) {
                         status = navNote;
                     } else if (V.hover) {
@@ -1187,7 +1191,15 @@
                             if (floor) {
                                 // (Times a fixture's you know of, if it isn't in the way.)
                                 const cost = fixture && !game.fixtureBlocks(fixture.x, fixture.y) ? floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost,
-                                    what = cost === 1 ? floor.name : i18n('status-floor', floor.name, Math.round(cost * 100) / 100);
+                                    // (And what standing on it does: see Solids.js, floors.)
+                                    footing = [
+                                        floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
+                                        floor.defenseAdj ? i18n('status-floor-defense', signed(floor.defenseAdj)) : '',
+                                        floor.noJump ? i18n('status-floor-no-jump') : ''
+                                    ].filter(Boolean).join(', '),
+                                    rounded = Math.round(cost * 100) / 100,
+                                    named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
+                                    what = footing ? named + ' · ' + footing : named;
                                 status = status ? status + ' · ' + what : floor.description ? i18n('status-tile', what, floor.description) : what;
                             }
                             // What's on the ground there (see Items.js).

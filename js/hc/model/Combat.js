@@ -485,9 +485,10 @@
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. */
         hitChance: function(a, d) {
+            // (Each with what the floor it's on adds: see Solids.js, floors.)
             const chance = Math.floor(evaluate(this.rules.hitChance, ['accuracy', 'defence'], {
-                accuracy:this.statRule('meleeAccuracy', a),
-                defence:this.statRule('defence', d)
+                accuracy:this.statRule('meleeAccuracy', a) + (this.floorAt(a.x, a.y)?.offenseAdj ?? 0),
+                defence:this.statRule('defence', d) + (this.floorAt(d.x, d.y)?.defenseAdj ?? 0)
             })) || 0;
             return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
         },

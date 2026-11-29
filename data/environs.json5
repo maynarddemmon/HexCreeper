@@ -118,21 +118,23 @@
 	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS colour, or a
 	// --variable from index.html) is what it's drawn in; without it it's the usual floor. A
 	// cell with no tile is its map's base floor (its tile generator's "baseFloor"), drawn
-	// under everything.
+	// under everything. "noJump":true: a piece standing on it can't jump (mud, water).
+	// "offenseAdj" and "defenseAdj": what a piece standing on it adds to its melee accuracy
+	// and its defence (below 0, for bad footing: so where a fight happens matters).
 	"floors":{
 		// Base floors
 		"stone_floor": {"name":"Stone floor",  "description":"Plain stone.",                   "fillColor":"--bg"},
 		"cave_floor":  {"name":"Cave floor",   "description":"The rock floor of the caves.",   "fillColor":"#46423e"},
 		"dirt_floor":  {"name":"Dirt floor",   "description":"Packed earth.",                  "fillColor":"#48413a"},
-		"frozen_floor":{"name":"Frozen floor", "description":"Rock under a crust of frost.",   "fillColor":"#678"},
+		"frozen_floor":{"name":"Frozen floor", "description":"Rock under a crust of frost.",   "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
 		// Harder going
-		"loose_stone":{"name":"Loose stone", "description":"Rocks that shift underfoot.",        "moveCost":1.5, "fillColor":"#4e4b47"},
-		"mud":        {"name":"Mud",         "description":"Thick mud that sucks at your feet.", "moveCost":1.75,"fillColor":"#4a3f33"},
-		"ice":        {"name":"Ice",         "description":"Slick ice.",                         "moveCost":1.5, "fillColor":"#8ac"},
+		"loose_stone":{"name":"Loose stone", "description":"Rocks that shift underfoot.",        "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
+		"mud":        {"name":"Mud",         "description":"Thick mud that sucks at your feet.", "moveCost":1.75,"fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
+		"ice":        {"name":"Ice",         "description":"Slick ice.",                         "moveCost":1.5, "fillColor":"#8ac",    "offenseAdj":-3, "defenseAdj":-3},
 		// Water
-		"stream":       {"name":"Stream",        "description":"Shallow running water.",         "moveCost":1.5, "fillColor":"#039", "fluid":"water"},
+		"stream":       {"name":"Stream",        "description":"Shallow running water.",         "moveCost":1.5, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
 		"stream_frozen":{"name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
-		"pool":         {"name":"Pool",          "description":"A pool of water.",               "moveCost":2.0, "fillColor":"#039", "fluid":"water"}
+		"pool":         {"name":"Pool",          "description":"A pool of water.",               "moveCost":2.0, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true}
 	},
 	
 	// Fixtures: what sits on the ground of a cell (over its open floor), and may do something
