@@ -588,6 +588,61 @@
             return broken;
         },
         
+        // ---- Barriers ----
+        // Enemies break through what's in their way (2026-11-28): a solid tile, or a
+        // fixture in the way with HP that a step wouldn't open and that isn't a container
+        // (a barricade, a barred door; not a chest), if they can damage it. Their routes go
+        // through one at a cost of the hits it would take (see distanceField), and their
+        // squads plan to break one on the way (see SquadAI.js).
+        
+        /*  The barrier at (x, y), as enemies see it (all of it, known or not): {target (the
+            tile or fixture), solid (whether it's a tile), hp, dr}, or null. */
+        barrierAt: function(x, y) {
+            const k = this.key(x, y),
+                tile = this.tiles.get(k),
+                f = this.fixtures.get(k);
+            let retval = null;
+            if (tile?.kind === TILE_TYPE_SOLID) {
+                const kind = pkg.solids.get(tile.subtype);
+                if (kind) retval = {target:tile, solid:true, hp:tile.hp, dr:kind.dr};
+            } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y)) {
+                retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).material?.hardness ?? 0};
+            }
+            return retval;
+        },
+        
+        /*  The damage piece p's hits can be expected to do to something with DR dr (after its
+            penetration), each value of its damage alike. */
+        meanDamageThrough: function(p, dr) {
+            const [min, max] = this.damageRange(p), armor = this.armorAgainst(p, dr);
+            let sum = 0;
+            for (let v = min; v <= max; v++) sum += Math.max(0, v - armor);
+            return max >= min ? sum / (max - min + 1) : 0;
+        },
+        
+        /*  Whether enemy piece p, next to (x, y), could break the barrier there (do it any
+            damage). */
+        canBreakBarrier: function(p, x, y) {
+            const b = this.barrierAt(x, y);
+            return !!b && p.owner !== 'player' && hexDist(p, {x, y}) === 1 && this.meanDamageThrough(p, b.dr) > 0;
+        },
+        
+        /*  Enemy piece p strikes the barrier at (x, y), for an action, if it can (see
+            canBreakBarrier) and has the points. Returns whether it did. */
+        enemyBreak: function(p, x, y) {
+            const done = this.canAfford(p) && this.canBreakBarrier(p, x, y);
+            if (done) {
+                const b = this.barrierAt(x, y);
+                if (b.solid) {
+                    this.damageSolid(b.target, p);
+                } else {
+                    this.damageFixture(b.target, p);
+                }
+                this.spend(p);
+            }
+            return done;
+        },
+        
         // ---- Tiles ----
         // Your pieces have moved (or one was placed): the tiles they now need, the fixtures
         // they now find, and any enemies that come of where they've gone.
@@ -905,15 +960,27 @@
         // points its exhaustion costs: about as much again), so it's no quicker than
         // walking, but it can cross holes. With openDoors, a door a step would open (see
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
-        // opens it). Worked out in tenths, so it can go by whole numbers, and given in
-        // actions.
-        distanceField: function(sources, radius = 30, openDoors = false) {
+        // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
+        // could break counts as a cell it can go on, as many actions dearer as the hits the
+        // best of them would take to break it (see meanDamageThrough). Worked out in tenths,
+        // so it can go by whole numbers, and given in actions.
+        distanceField: function(sources, radius = 30, openDoors = false, breakers = []) {
             // Each cell's numeric key (see keysNear) is used while searching, and what's on
             // it looked up only once, so the search makes as little as it can.
             const {key:numKey} = keysNear(sources[0]?.x ?? 0, sources[0]?.y ?? 0),
                 OPEN = 1,
                 SOLID = 2,
+                BARRIER = 3, // (open to steps, at a cost; solid to jumps)
                 TENTHS = 10,
+                // The hits the best of breakers would take to break barrier b, or Infinity
+                hitsFor = new Map(), // dr -> the best of breakers' mean damage through it
+                hitsTo = b => {
+                    if (!hitsFor.has(b.dr)) {
+                        hitsFor.set(b.dr, Math.max(0, ...breakers.map(p => this.meanDamageThrough(p, b.dr))));
+                    }
+                    const mean = hitsFor.get(b.dr);
+                    return mean > 0 ? Math.ceil(b.hp / mean) : Infinity;
+                },
                 far = radius * TENTHS,
                 dist = new Map(),     // numeric key -> distance, in tenths
                 costs = new Map(),    // numeric key -> a step onto it, in tenths
@@ -921,7 +988,9 @@
                     const nk = numKey(x, y);
                     let v = costs.get(nk);
                     if (v === undefined) {
-                        costs.set(nk, v = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y))) + (openDoors && !this.isOpen(x, y) ? TENTHS : 0));
+                        const barrier = kindAt(x, y) === BARRIER ? this.barrierAt(x, y) : null;
+                        costs.set(nk, v = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y))) +
+                            (barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0));
                     }
                     return v;
                 },
@@ -930,7 +999,11 @@
                     const nk = numKey(x, y);
                     let v = kinds.get(nk);
                     if (v === undefined) {
-                        v = this.isOpen(x, y) ? (this.isHarm(x, y) ? 0 : OPEN) : openDoors && this.stepOpens(x, y) ? OPEN : this.blocksJumps(x, y) ? SOLID : 0;
+                        const barrier = breakers.length && !this.isOpen(x, y) ? this.barrierAt(x, y) : null;
+                        v = this.isOpen(x, y) ? (this.isHarm(x, y) ? 0 : OPEN) :
+                            openDoors && this.stepOpens(x, y) ? OPEN :
+                            barrier && hitsTo(barrier) < Infinity ? BARRIER :
+                            this.blocksJumps(x, y) ? SOLID : 0;
                         kinds.set(nk, v);
                     }
                     return v;
@@ -938,7 +1011,7 @@
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
                 reach = (x, y, d) => {
                     const nk = numKey(x, y);
-                    if (d <= far && !(dist.get(nk) <= d) && kindAt(x, y) === OPEN) {
+                    if (d <= far && !(dist.get(nk) <= d) && (kindAt(x, y) === OPEN || kindAt(x, y) === BARRIER)) {
                         dist.set(nk, d);
                         (buckets[d] ??= []).push(x, y);
                     }
@@ -968,7 +1041,8 @@
                         for (let j = 0; j < jumpSteps.length; j += 6) {
                             const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
                                 kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
-                            if ((ka !== SOLID || kb !== SOLID) && ka !== OPEN && kb !== OPEN) {
+                            const solid = k => k === SOLID || k === BARRIER;
+                            if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
                                 reach(x + jumpSteps[j], y + jumpSteps[j + 1], d + 2 * TENTHS);
                             }
                         }

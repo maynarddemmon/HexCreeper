@@ -715,6 +715,16 @@
                 } else {
                     stop = 'form-stuck';
                 }
+            } else if (nav.kind === 'explore' && game.exploreGold(p)) {
+                // Gold on or next to its cell, exploring: it takes it (see Navigation.js),
+                // with the points, else the turn ends to wait for them.
+                if (!game.canAfford(p, game.takeCost(p))) {
+                    endTurn();
+                } else if (game.playerTake(p, game.exploreGold(p).id)) {
+                    did = 'take';
+                } else {
+                    stop = 'nav-blocked';
+                }
             } else {
                 const route = navRoute(p);
                 if (!route) {
@@ -752,7 +762,7 @@
             }
             if (did) {
                 gameView.afterTurn();
-                if (did !== 'form' && did !== 'open') nav.visited.add(game.swarmKey(p));
+                if (did === 'step' || did === 'untangle') nav.visited.add(game.swarmKey(p));
                 if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
                     stop = 'nav-arrived';
                 }
@@ -1330,10 +1340,10 @@
             }]);
             
             new IconBtn(ftrView, {icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')}, [{
-                doActivated: () => {centerOn();}
+                doActivated:centerOn
             }]);
             new IconBtn(ftrView, {icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')}, [{
-                doActivated: () => {toggleLog();}
+                doActivated:toggleLog
             }]);
             
             new Spacer(ftrView);

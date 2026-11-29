@@ -21,10 +21,19 @@
             and c ? a : b (a if c isn't 0, else b), loosest of all. ! (not: 1 for 0, else 0)
             is as tight as unary minus. Made once for each text (formulas). */
         formulas = new Map(),
+        // (And by the names array, which is usually a constant, so the key needn't be made
+        // each time: names -> Map(text -> formula).)
+        byNames = new WeakMap(),
         compile = (text, names) => {
+            let known = byNames.get(names);
+            if (!known) byNames.set(names, known = new Map());
+            let retval = known.get(text);
+            if (retval) return retval;
             const key = names.join() + '|' + text;
-            let retval = formulas.get(key);
-            if (!retval) {
+            retval = formulas.get(key);
+            if (retval) {
+                known.set(text, retval);
+            } else {
                 const tokens = text.match(/\d+(\.\d+)?|[A-Za-z_]\w*|<=|>=|==|!=|&&|\|\||\S/g) ?? [];
                 let i = 0;
                 const peek = () => tokens[i],
@@ -123,6 +132,7 @@
                     retval = err;
                 }
                 formulas.set(key, retval);
+                known.set(text, retval);
             }
             return retval;
         },

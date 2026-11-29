@@ -20,17 +20,31 @@
         seed       for the fights' rolls and picks (1); the AI also uses Math.random, so
                    runs differ a little
         rules      rules to change, {id:value}, over the map's (e.g. {hitChance:'...'})
+        ai         the enemy AI's attrs to change, {id:value}, over the map's (e.g.
+                   {flankSetup:0}: see SquadAI.js)
+        swarm      how many more of your pieces there are, linked to the hero (0): a fight
+                   is lost when the hero (your core) is
+        terrain    'open' (the default: plain floor) or 'mixed': floor tiles scattered
+                   round the arena, a sixth each of loose stone, mud and stream (for
+                   footing: see Solids.js)
     
-    The hero is played by a simple bot: it attacks the enemy next to it with the least HP,
-    else steps toward the nearest enemy, while it has the points, then ends its turn. A
-    better player would do better, so these numbers are on the hard side. The arena is open
-    floor: no tiles, no spawning, and no levelling in the fight beyond what kills give. */
+    The hero is played by a simple bot: each of your pieces in turn attacks the enemy next
+    to it with the least HP, else steps toward the nearest enemy, while it has the points,
+    then the turn ends. A better player would do better, so these numbers are on the hard
+    side. The arena: no solids, no spawning, and no levelling in the fight beyond what kills
+    give. Each row also has aiMs: the enemies' turns' time, on average a turn (ms). */
 (pkg => {
     'use strict';
     
     const {hexDist, attrs:{pickTier}} = pkg,
         
-        DEFAULTS = {map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1, rules:{}},
+        DEFAULTS = {
+            map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1,
+            rules:{}, ai:{}, swarm:0, terrain:'open'
+        },
+        
+        // Mixed terrain's floors, each with its share of the arena's cells (the rest plain)
+        MIXED = [['loose_stone', 1 / 6], ['mud', 1 / 6], ['stream', 1 / 6]],
         
         // The groups to fight, [{name, pick(rng)}], from opts and the map's challengeTable.
         opponents = (opts, table) => {
@@ -51,6 +65,18 @@
             game.tiles.clear();
             game.fixtures.clear();
             for (const e of game.piecesOf('enemy')) game.removePiece(e);
+            const rng = pkg.makeRng(seed);
+            if (opts.terrain === 'mixed') {
+                for (const {x, y} of pkg.hex.disk(0, 0, 10)) {
+                    let r = rng();
+                    for (const [floor, share] of MIXED) {
+                        if (r >= 0 && r < share && hexDist({x, y}, {x:0, y:0}) > 0) {
+                            game.tiles.set(game.key(x, y), game.makeTile(x, y, 'floor', floor));
+                        }
+                        r -= share;
+                    }
+                }
+            }
             const tiles = game.tileGenerator, spawns = game.spawnGenerator;
             tiles.piecesMoved = spawns.piecesMoved = spawns.turnEnded = () => {};
             game.revealFixtures = () => {};
@@ -70,6 +96,22 @@
             hero.level = opts.level;
             hero.maxHp = hero.hp = game.maxHpOf(hero);
             hero.ap = game.actionCost(hero);
+            // The swarm: pieces linked to the hero, round it
+            game.setGold(1e6);
+            for (let i = 0, cells = pkg.hex.dirs.slice(2); i < opts.swarm && i < cells.length; i++) {
+                game.playerPlace(cells[i][0], cells[i][1], hero);
+            }
+            game.setGold(0);
+            for (const p of game.piecesOf('player')) p.ap = game.actionCost(p);
+            // The enemies' turns, timed
+            let aiMs = 0, aiTurns = 0;
+            const enemyPhase = game.enemyPhase;
+            game.enemyPhase = function() {
+                const t0 = performance.now();
+                enemyPhase.call(this);
+                aiMs += performance.now() - t0;
+                aiTurns++;
+            };
             if (!spawns.spawnGroup(id, [[opts.distance, 0]])) {
                 throw new Error('Simulation: cannot spawn ' + id);
             }
@@ -79,14 +121,16 @@
             
             while (!game.over && game.piecesOf('enemy').length && game.turn <= opts.maxTurns) {
                 const turn = game.turn;
-                while (!game.over && game.turn === turn && game.canMove(hero) && game.piecesOf('enemy').length) {
-                    if (!heroAct(game, hero)) break;
+                for (const p of game.piecesOf('player')) {
+                    const going = () => !game.over && game.turn === turn && game.pieces.has(p.id) && game.canMove(p) &&
+                        game.piecesOf('enemy').length;
+                    while (going() && heroAct(game, p)) {/* (acts while it can) */}
                 }
                 if (!game.over && game.turn === turn) game.playerWait();
             }
             return {
                 outcome:game.over ? 'lost' : game.piecesOf('enemy').length ? 'timeout' : 'won',
-                turns:game.turn, hp:Math.max(0, hero.hp), maxHp:hero.maxHp, tally
+                turns:game.turn, hp:Math.max(0, hero.hp), maxHp:hero.maxHp, tally, aiMs, aiTurns
             };
         },
         
@@ -120,7 +164,8 @@
                 table = spawnAttrs.challengeTable,
                 // The map's rules and enemy AI, in an open arena (see fight)
                 gameMap = {id:'simulation', name:'Simulation', rules:map.rules, objectives:[],
-                    tileGenerator:pkg.Game.NO_MAP.tileGenerator, spawnGenerator:pkg.Game.NO_MAP.spawnGenerator, enemyAI:map.enemyAI},
+                    tileGenerator:pkg.Game.NO_MAP.tileGenerator, spawnGenerator:pkg.Game.NO_MAP.spawnGenerator,
+                    enemyAI:{...map.enemyAI, attrs:{...map.enemyAI.attrs, ...opts.ai}}},
                 rng = pkg.makeRng(opts.seed);
             if (!opts.groups && !table) {
                 throw new Error('Simulation: map ' + opts.map + ' has no challengeTable; give groups');
@@ -133,7 +178,8 @@
                     results.push(fight(gameMap, id, opts, Math.floor(rng() * 1e9)));
                 }
                 const won = results.filter(r => r.outcome === 'won'),
-                    sum = k => results.reduce((n, r) => n + r.tally[k], 0);
+                    sum = k => results.reduce((n, r) => n + r.tally[k], 0),
+                    sumOf = k => results.reduce((n, r) => n + r[k], 0);
                 return {
                     name, fights:results.length,
                     wins:won.length,
@@ -147,6 +193,7 @@
                     taken:round(sum('taken') / results.length),
                     hits:percent(sum('hits'), sum('misses')),
                     theirHits:percent(sum('theirHits'), sum('theirMisses')),
+                    aiMs:round(sumOf('aiMs') / Math.max(1, sumOf('aiTurns')), 2),
                     groups
                 };
             });

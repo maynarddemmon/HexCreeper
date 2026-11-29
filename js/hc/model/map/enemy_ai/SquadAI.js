@@ -6,9 +6,23 @@
     chances of a kill: see Combat.js) and how exposed the squad is when the turn ends.
     That lets them carry a piece into reach, strike with it, then pull it back out of
     reach by moving an ancestor. Shut doors they can open (Fixtures.stepOpens: not barred
-    ones) are on their paths, and opening one is an action they plan. A plan that goes stale as it's carried out (a strike kills
-    its target, so the next attack there would be a step) is made again from there. Far-away
-    squads just march as a block. */
+    ones) are on their paths, and opening one is an action they plan. So are barriers
+    they can break (2026-11-28: see Game.barrierAt: a solid tile, a barricade, a barred
+    door; not a chest), at the cost of the hits it would take, and striking one on the way
+    is an action they plan (and do, marching, when nothing else gets them closer).
+    
+    Odds go by where the plan puts the pieces (2026-11-28): footing (each one's floor: see
+    Solids.js) and flanking (see Combat.flanking: a player piece's, by the squad where the
+    plan has it and the other enemies), so a squad sets up a flank before it strikes and
+    keeps out of water to fight. How exposed a piece is at the end is the damage the
+    player's pieces next to it could be expected to do to it next turn, with its footing
+    and their flanking of it (exposeHit), and the chance of losing it and what's linked
+    below it (expose); and it's worth having player pieces flanked at the end
+    (flankSetup), and poor footing within 2 steps of one costs (footing).
+    
+    A plan that goes stale as it's carried out (a strike kills its target, so the next
+    attack there would be a step) is made again from there. Far-away squads just march as
+    a block. */
 (pkg => {
     'use strict';
     
@@ -30,7 +44,15 @@
                 num('killPer', 6, 0, 100),         // extra value per player piece destroyed (incl. pieces linked below it), times the chance
                 num('coreHit', 15, 0, 100),        // extra value per HP of damage to the player's core
                 num('coreKill', 1000, 0, 10000),   // destroying the core, times the chance
-                num('expose', 12, 0, 50),          // caution: penalty per piece (incl. pieces linked below) left next to a player piece
+                // caution: penalty per piece (incl. pieces linked below) the player can be
+                // expected to destroy next turn, and per HP of damage it can be expected to do
+                num('expose', 12, 0, 50),
+                num('exposeHit', 3, 0, 50, 0.1),
+                // bonus per point of defence the squad's flanking takes from a player piece at the end
+                num('flankSetup', 0.5, 0, 10, 0.1),
+                // caution: penalty per point of defence a piece's floor takes, ending within 2
+                // steps of a player piece
+                num('footing', 1, 0, 10, 0.1),
                 num('patience', 2, 1, 20),         // turns without a hit before a nearby squad stops minding exposure
                 num('poise', 1, 0, 10, 0.1),       // bonus for a piece ending exactly 2 steps away (can strike next turn, can't be hit)
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
@@ -46,7 +68,7 @@
             // (Without enemies there's nothing to plan, so no distances to work out.)
             if (players.length && this.game.piecesOf('enemy').length) {
                 // (Through the doors they'd open: see Fixtures.stepOpens.)
-                const field = this.game.distanceField(players, 30, true),
+                const field = this.game.distanceField(players, 30, true, this.game.piecesOf('enemy')),
                     fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
                     front = squad => Math.min(...squad.map(fd)),
                     roots = this.game.piecesOf('enemy').filter(e => !this.game.parent(e)),
@@ -77,7 +99,9 @@
                             while (ok && next < plan.length && !this.game.over) {
                                 const a = plan[next++],
                                     pc = this.game.pieces.get(a.id),
-                                    m = pc && !a.swap && !a.jump && !a.open ? this.game.findMove(pc, pc.x + a.dx, pc.y + a.dy, a.mode) : null;
+                                    planned = a.swap || a.jump || a.open || a.break,
+                                    m = pc && !planned ?
+                                        this.game.findMove(pc, pc.x + a.dx, pc.y + a.dy, a.mode) : null;
                                 if (m && !m.attack !== !a.attack) {
                                     // Stale: plan the rest of the turn again, from here (unless
                                     // the plan was only just made, which would go round again).
@@ -123,6 +147,8 @@
                 if (done) this.game.spend(pc);
             } else if (a.open) {
                 done = !!pc && this.game.enemyStepAction(pc, pc.x + a.dx, pc.y + a.dy);
+            } else if (a.break) {
+                done = !!pc && this.game.enemyBreak(pc, pc.x + a.dx, pc.y + a.dy);
             } else if (m) {
                 const cost = this.game.moveCost(pc, m);
                 done = this.game.canAfford(pc, cost) && this.game.act(pc, pc.x + a.dx, pc.y + a.dy, a.mode);
@@ -182,6 +208,17 @@
                     }
                 }
             }
+            // Nor a jump (below), but breaking a barrier on the way would: a piece with the
+            // points next to it strikes it (see Game.barrierAt).
+            let broke = false;
+            const breakOnWay = () => {
+                for (const g of members) {
+                    for (const [dx, dy] of pkg.hex.dirs) {
+                        const d = field.get(this.game.key(g.x + dx, g.y + dy));
+                        if (!broke && d !== undefined && d < fd(g)) broke = this.game.enemyBreak(g, g.x + dx, g.y + dy);
+                    }
+                }
+            };
             if (!opened && !(best && bestKey[0] < cur) && cur !== Infinity) {
                 // [nearest, total] after a jump of piece g to (x, y)
                 const sumOf = vals => vals.reduce((a, v) => a + v, 0),
@@ -208,6 +245,9 @@
                     if (this.game.jumpPiece(jump[0], jump[1].x, jump[1].y)) {
                         this.game.spend(jump[0]);
                     }
+                } else {
+                    breakOnWay();
+                    if (broke) best = null;
                 }
             }
             if (best) {
@@ -253,13 +293,14 @@
             // Player pieces (static during planning), and each one's line up to its top,
             // for the chance it's still there.
             const players = this.game.piecesOf('player'),
-                pAt = new Map(players.map(p => [this.game.key(p.x, p.y), p])),
+                // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
+                nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
+                pAt = new Map(players.map(p => [nk(p.x, p.y), p])),
                 pLine = new Map(players.map(p => {
                     const line = [];
                     for (let q = p; q; q = this.game.parent(q)) line.push(q.id);
                     return [p.id, line];
                 })),
-                pById = new Map(players.map(p => [p.id, p])),
                 fdist = (x, y) => {
                     const d = field.get(this.game.key(x, y));
                     if (d !== undefined) return d;
@@ -282,6 +323,46 @@
                     for (const [id, [x, y]] of st.pos) m.set(x + ',' + y, id);
                     return m;
                 },
+                // The enemy piece at (x, y) in state st: the squad's where the plan has them,
+                // the others where they are (for flanking a player piece)
+                // (The others' cells, once; the squad's, once for each state's positions.)
+                others = new Set(this.game.piecesOf('enemy').filter(q => !inSquad.has(q.id)).map(q => nk(q.x, q.y))),
+                squadCells = new WeakMap(), // st.pos -> the keys of the cells the squad is on
+                enemyAt = (st, x, y) => {
+                    let cells = squadCells.get(st.pos);
+                    if (!cells) {
+                        cells = new Set([...st.pos.values()].map(([cx, cy]) => nk(cx, cy)));
+                        squadCells.set(st.pos, cells);
+                    }
+                    const k = nk(x, y);
+                    return cells.has(k) || others.has(k);
+                },
+                // What being flanked by the enemies takes from player piece t's defence in st
+                // (once for each state's positions)
+                flanks = new WeakMap(), // st.pos -> Map(t.id -> adj)
+                flankOf = (st, t) => {
+                    let m = flanks.get(st.pos);
+                    if (!m) flanks.set(st.pos, m = new Map());
+                    if (!m.has(t.id)) m.set(t.id, this.game.flanking(t, {hostileAt:(x, y) => enemyAt(st, x, y)}).adj);
+                    return m.get(t.id);
+                },
+                // Hit chances (0 to 1), by who strikes whom from where, with what flanking
+                chances = new Map(),
+                stat = new Map(), // piece id + rule -> what it comes to (they don't change while planning)
+                statOf = (p, rule) => {
+                    const k = p.id + rule;
+                    if (!stat.has(k)) stat.set(k, this.game.statRule(rule, p));
+                    return stat.get(k);
+                },
+                chanceOf = (a, d, at) => {
+                    const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank;
+                    if (!chances.has(k)) {
+                        chances.set(k, this.game.hitChance(a, d, {
+                            ...at, accuracy:statOf(a, 'meleeAccuracy'), defence:statOf(d, 'defence')
+                        }) / 100);
+                    }
+                    return chances.get(k);
+                },
                 // whether piece id has the points for an action costing cost in state st
                 costs = new Map(squad.map(p => [p.id, this.game.actionCost(p)])),
                 can = (st, id, cost=costs.get(id)) => st.ap.get(id) >= cost,
@@ -292,25 +373,56 @@
                     if (other !== undefined) ap.set(other, ap.get(other) - costs.get(other));
                     return ap;
                 },
-                // the odds of player piece id's HP in state st ([h]: the chance it has h)
-                hpOdds = (st, id) => st.hp.get(id) ?? Object.assign(Array(pById.get(id).hp + 1).fill(0), {[pById.get(id).hp]:1}),
-                // the chance player piece id is still there in state st
-                there = (st, id) => pLine.get(id).reduce((c, q) => c * (1 - hpOdds(st, q)[0]), 1),
+                // the odds of player piece id's HP in state st ([h]: the chance it has h): as it
+                // is, if the plan hasn't struck it (made once)
+                hpNow = new Map(players.map(p => [p.id, Object.assign(Array(p.hp + 1).fill(0), {[p.hp]:1})])),
+                hpOdds = (st, id) => st.hp.get(id) ?? hpNow.get(id),
+                // the chance player piece id is still there in state st (once for each state's
+                // HP odds)
+                thereIn = new WeakMap(), // st.hp -> Map(id -> chance)
+                there = (st, id) => {
+                    let m = thereIn.get(st.hp);
+                    if (!m) thereIn.set(st.hp, m = new Map());
+                    let c = m.get(id);
+                    if (c === undefined) m.set(id, c = pLine.get(id).reduce((n, q) => n * (1 - hpOdds(st, q)[0]), 1));
+                    return c;
+                },
                 livePlayerAt = (st, x, y) => {
-                    const p = pAt.get(x + ',' + y);
+                    const p = pAt.get(nk(x, y));
                     return p && there(st, p.id) > 1e-9 ? p : null;
                 },
                 // what the chances of destroying player pieces are worth in state st
                 killValue = st => players.reduce((v, p) => v + (1 - there(st, p.id)) * (A.killPer + (p.id === this.game.playerCoreId ? A.coreKill : 0)), 0),
-                // piece id's strikes on player piece t: {chance (0 to 1), odds (Combat.damageOdds), mean (damage a hit does)}
+                // piece id's strikes on player piece t in state st (from where it is, with t's
+                // flanking then): {chance (0 to 1), odds (Combat.damageOdds), mean (damage a
+                // hit does)}
+                odds = new Map(),
+                oddsOf = (a, d) => {
+                    const k = a.id + '>' + d.id;
+                    if (!odds.has(k)) {
+                        const o = this.game.damageOdds(a, d);
+                        odds.set(k, {odds:o, mean:o.reduce((s, c, n) => s + c * n, 0)});
+                    }
+                    return odds.get(k);
+                },
                 strikes = new Map(),
-                strikeOn = (id, t) => {
-                    const k = id + ',' + t.id;
+                strikeOn = (st, id, t) => {
+                    const a = st.pos.get(id), flank = flankOf(st, t),
+                        k = id + ',' + t.id + ',' + a + ',' + flank;
                     if (!strikes.has(k)) {
-                        const odds = this.game.damageOdds(byId.get(id), t);
-                        strikes.set(k, {chance:this.game.hitChance(byId.get(id), t) / 100, odds, mean:odds.reduce((a, o, n) => a + o * n, 0)});
+                        const chance = chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank});
+                        strikes.set(k, {chance, ...oddsOf(byId.get(id), t)});
                     }
                     return strikes.get(k);
+                },
+                // The damage the player pieces next to squad piece id at (x, y) in state st
+                // could be expected to do to it next turn (each once, as likely as it's still
+                // there), with its footing and their flanking of it there
+                threatTo = (st, id, x, y, near) => {
+                    const pc = byId.get(id),
+                        flank = this.game.flanking(pc, {x, y, hostileAt:(hx, hy) => !!livePlayerAt(st, hx, hy)}).adj;
+                    return near.reduce((v, q) => v + there(st, q.id) *
+                        chanceOf(q, pc, {a:[q.x, q.y], d:[x, y], flank}) * oddsOf(q, pc).mean, 0);
                 },
                 // HP odds h after a strike s
                 struck = (h, {chance, odds}) => {
@@ -328,24 +440,30 @@
                 evaluate = st => {
                     let v = st.gain;
                     for (const id of ids) {
-                        const [x, y] = st.pos.get(id);
-                        // (safe: the chance none of the player pieces next to it is there)
-                        let adj = 0,
-                            safe = 1;
+                        const [x, y] = st.pos.get(id),
+                            near = [];
                         for (const [dx, dy] of pkg.hex.dirs) {
                             const p = livePlayerAt(st, x + dx, y + dy);
-                            if (p) {
-                                adj++;
-                                safe *= 1 - there(st, p.id);
-                            }
+                            if (p) near.push(p);
                         }
-                        if (adj) {
-                            const pc = byId.get(id);
-                            v -= caution * A.expose * sub(id).length * (pc.hp <= 1 ? 1 : 0.6) * (1 - safe);
+                        if (near.length) {
+                            // What the player can be expected to do to it next turn, and the
+                            // chance of losing it (and what's linked below it).
+                            const hp = byId.get(id).hp,
+                                threat = threatTo(st, id, x, y, near);
+                            v -= caution * (
+                                A.exposeHit * threat + A.expose * sub(id).length * Math.min(1, threat / Math.max(1, hp))
+                            );
                         } else {
-                            const d = fdist(x, y);
-                            v += (d === 2 ? caution * A.poise : 0) - A.approach * Math.min(d, 30);
+                            const d = fdist(x, y),
+                                footing = d <= 2 ? Math.max(0, -(this.game.floorAt(x, y)?.defenseAdj ?? 0)) : 0;
+                            v += (d === 2 ? caution * A.poise : 0) - A.approach * Math.min(d, 30) -
+                                caution * A.footing * footing;
                         }
+                    }
+                    // Player pieces left flanked, for the strikes to come
+                    for (const p of players) {
+                        if (there(st, p.id) > 1e-9) v -= A.flankSetup * there(st, p.id) * flankOf(st, p);
                     }
                     return v;
                 },
@@ -417,7 +535,7 @@
                                         };
                                         for (const t of r.hits) {
                                             const h = hpOdds(n, t.id),
-                                                after = struck(h, strikeOn(id, t));
+                                                after = struck(h, strikeOn(n, id, t));
                                             n.hp.set(t.id, after);
                                             n.gain += (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0)) * (meanOf(h) - meanOf(after));
                                         }
@@ -454,6 +572,20 @@
                                     opened:new Set(st.opened).add(k),
                                     gain:st.gain + A.approach,
                                     actions:[...st.actions, {id, dx, dy, open:true}]
+                                });
+                            }
+                            // Striking a barrier there on the way (see Game.barrierAt), for an
+                            // action: the plan doesn't count it broken, so it's worth a step of
+                            // approach, as opening a door is.
+                            if (can(st, id) && fdist(tx, ty) < fdist(px, py) && !this.game.isOpen(tx, ty) &&
+                                this.game.canBreakBarrier({...pc, x:px, y:py}, tx, ty)) {
+                                out.push({
+                                    pos:st.pos,
+                                    ap:spent(st, id),
+                                    hp:st.hp,
+                                    opened:st.opened,
+                                    gain:st.gain + A.approach,
+                                    actions:[...st.actions, {id, dx, dy, break:true}]
                                 });
                             }
                         }
@@ -496,7 +628,7 @@
                                 for (const [dx, dy] of pkg.hex.dirs) {
                                     const t = livePlayerAt(st, x + dx, y + dy);
                                     if (t) {
-                                        const s = strikeOn(id, t);
+                                        const s = strikeOn(st, id, t);
                                         b = Math.max(b, s.chance * s.mean);
                                     }
                                 }

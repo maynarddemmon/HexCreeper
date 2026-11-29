@@ -100,6 +100,8 @@
             isNatNum, isIntOfAtLeast, isIntBetween, formatXp
         } = pkg,
         
+        HIT_VARS = ['accuracy', 'defence'], // the hitChance rule's variables
+        
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
         rolled = (rules, min, max, roll, roll2) => Math.max(0, Math.floor(evaluate(rules.damageRoll, DAMAGE_VARS, {min, max, roll, roll2})) || 0),
@@ -483,14 +485,21 @@
         /*  Piece p's max HP: fixed by its profile, or the maxHp rule's. At least 1. */
         maxHpOf: function(p) {return Math.max(1, p.fixedHp ?? this.statRule('maxHp', p));},
         
-        /*  How likely (in %) attacker a's attack on piece d is to hit. */
-        hitChance: function(a, d) {
+        /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
+            where each would be; flank, what d's flanking would add: see flanking}), as it
+            would be there (for the enemies' planning: see SquadAI.js; and accuracy and defence,
+            a's and d's own, if they're known already). */
+        hitChance: function(a, d, at = null) {
             // (Each with what the floor it's on adds: see Solids.js, floors; and d's defence
             // with what being flanked takes: see flanking.)
-            const chance = Math.floor(evaluate(this.rules.hitChance, ['accuracy', 'defence'], {
-                accuracy:this.statRule('meleeAccuracy', a) + (this.floorAt(a.x, a.y)?.offenseAdj ?? 0),
-                defence:this.statRule('defence', d) + (this.floorAt(d.x, d.y)?.defenseAdj ?? 0) + this.flanking(d).adj
-            })) || 0;
+            const [ax, ay] = at?.a ?? [a.x, a.y],
+                [dx, dy] = at?.d ?? [d.x, d.y],
+                chance = Math.floor(evaluate(this.rules.hitChance, HIT_VARS, {
+                    accuracy:(at?.accuracy ?? this.statRule('meleeAccuracy', a)) +
+                        (this.floorAt(ax, ay)?.offenseAdj ?? 0),
+                    defence:(at?.defence ?? this.statRule('defence', d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
+                        (at?.flank ?? this.flanking(d).adj)
+                })) || 0;
             return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
         },
         
@@ -500,13 +509,17 @@
             they're all side by side, the flankSplit rule's (4) if two of them have a cell
             between them round it, and the flankOpposite rule's (5) if two are on opposite
             sides of it. So from 2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next
-            to it), per (what each takes), adj (what's added to its defence: 0, or below)}. */
-        flanking: function(d) {
+            to it), per (what each takes), adj (what's added to its defence: 0, or below)}.
+            With where ({x, y, hostileAt(x, y)}), as it would be at (x, y), with hostile
+            pieces where hostileAt says (for the enemies' planning: see SquadAI.js). */
+        flanking: function(d, where = {}) {
             const dirs = pkg.hex.dirs,
-                at = dirs.map(([dx, dy], i) => {
-                    const q = this.pieceAt(d.x + dx, d.y + dy);
-                    return q && q.owner !== d.owner ? i : -1;
-                }).filter(i => i >= 0),
+                {x = d.x, y = d.y} = where,
+                hostileAt = where.hostileAt ?? ((hx, hy) => {
+                    const q = this.pieceAt(hx, hy);
+                    return !!q && q.owner !== d.owner;
+                }),
+                at = dirs.map(([dx, dy], i) => hostileAt(x + dx, y + dy) ? i : -1).filter(i => i >= 0),
                 count = at.length;
             let gap = 0;
             for (const i of at) {

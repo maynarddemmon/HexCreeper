@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture} from './helpers.mjs';
 
 // The status line, saying this.
 const status = (page, text) => page.getByText(text, {exact:typeof text === 'string'}).filter({visible:true});
@@ -206,4 +206,53 @@ test('while going (or exploring), pointing at a cell says what\'s there, as ever
     await page.mouse.move(...await cellOnPage(page, 1, -2));
     await expect(status(page, 'Stone floor · Plain stone.')).toBeVisible();
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBeLessThan(8);   // (still going)
+});
+
+// ---- Explore's detours (see Navigation.exploreGoal) ----
+// Fog on, nothing seen but round the core, so the nearest edge is a step or two away; a
+// fixture you know of (or gold on the ground you've seen) further off, within the detour.
+const seeAround = page => page.evaluate(() => {
+    const g = hc.app.game;
+    hc.cfg.VISION.fog = true;
+    g.seenCells = new Set(hc.hex.disk(0, 0, 5).map(c => g.key(c.x, c.y)));
+    g.cellsInSight = () => g.seenCells;
+});
+const firstStep = page => page.evaluate(() => hc.app.game.exploreRoute(hc.app.game.getPlayerCore())?.at(-1));
+
+test('exploring goes out of its way for loot you know of, within exploreDetour steps', async ({page}) => {
+    await seeAround(page);
+    await putFixture(page, -4, 0, 'loot');
+    expect(await firstStep(page)).toEqual([-4, 0]);
+    await page.evaluate(() => {hc.app.game.rules.exploreDetour = 3;});
+    expect(await firstStep(page)).not.toEqual([-4, 0]);     // too far: the edge
+});
+
+test('exploring goes for a heal tile only while one of its swarm is hurt', async ({page}) => {
+    await seeAround(page);
+    await putFixture(page, -4, 0, 'heal', {pool:3});
+    expect(await firstStep(page)).not.toEqual([-4, 0]);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        g.pieceAt(1, 0).hp -= 1;          // (not the core: one of its swarm)
+    });
+    expect(await firstStep(page)).toEqual([-4, 0]);
+});
+
+test('exploring takes gold on the ground it sees, from next to it; Go to doesn\'t go for it', async ({page}) => {
+    await seeAround(page);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.addItem(g.groundAt(-4, 0, true), g.makeItem('gold_coin', 7), true);
+    });
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [g.exploreRoute(c)?.at(-1), g.routeTo(c, 3, 0)?.at(-1)];
+    })).toEqual([[-3, 0], [3, 0]]);       // (next to it is near enough)
+    const gold = () => page.evaluate(() => hc.app.game.goldHeld());
+    const before = await gold();
+    await page.keyboard.press('o');
+    await expect.poll(gold, {timeout:15000}).toBe(before + 7);
+    expect(await page.evaluate(() => hc.app.game.groundAt(-4, 0))).toBeFalsy();
 });

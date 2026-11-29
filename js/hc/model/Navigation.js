@@ -3,11 +3,16 @@
     cells you haven't seen may be anything, and harm tiles you know of are kept off. A shut
     door a step would open (Fixtures.stepOpens) is a way through, an action dearer: the
     step into it opens it. It's planned again before every step, as what you know
-    changes. */
+    changes.
+    
+    Explore goes out of its way (2026-11-28: see exploreGoal), up to the exploreDetour
+    rule's steps (8), for loot you know of (a loot tile, or gold on the ground, which it
+    takes from on or next to it: see exploreGold) and, while any of its swarm is hurt, a
+    heal tile; Go to doesn't (it's in haste). */
 (pkg => {
     'use strict';
     
-    const {cfg, AP_UNIT, EFFECT_EXHAUSTED} = pkg,
+    const {cfg, AP_UNIT, EFFECT_EXHAUSTED, ITEM_GOLD, FIXTURE_LOOT, FIXTURE_HEAL} = pkg,
         UNSEEN_COST = 3, // a step onto a cell you haven't seen counts as this many, so known ways come first
         SWARM_COST = 2,  // and onto one of the piece's swarm, which makes way (Follow), this many
         RADIUS = 120,    // the farthest a route goes, in steps (unseen ones counting as UNSEEN_COST)
@@ -25,8 +30,8 @@
             piece on them but one of p's swarm (its whole tree, which makes way for it in
             Follow), and, if unseen is true, cells you haven't seen. Returns the
             route to the nearest cell (not p's own) that isGoal(x, y) accepts, as the cells
-            after p's, [[x, y], ...], or null if there's none within RADIUS. */
-        searchRoute: function(p, isGoal, unseen) {
+            after p's, [[x, y], ...], or null if there's none within radius (RADIUS) steps. */
+        searchRoute: function(p, isGoal, unseen, radius = RADIUS) {
             const {key, cell} = pkg.hex.keysNear(p.x, p.y), // (numbers, which cost nothing to make)
                 costOf = this._stepCosts(p, unseen, SWARM_COST),
                 start = key(p.x, p.y),
@@ -48,14 +53,14 @@
                             }
                             return route;
                         }
-                        if (d < RADIUS * TENTHS) {
+                        if (d < radius * TENTHS) {
                             for (const [dx, dy] of pkg.hex.dirs) {
                                 const nx = x + dx,
                                     ny = y + dy,
                                     nk = key(nx, ny),
                                     step = costOf(nx, ny, nk),
                                     next = d + step;
-                                if (step && !(cost.get(nk) <= next)) {
+                                if (step && next <= radius * TENTHS && !(cost.get(nk) <= next)) {
                                     cost.set(nk, next);
                                     from.set(nk, k);
                                     (buckets[next] ??= []).push(nx, ny);
@@ -105,11 +110,61 @@
         routeTo: function(p, x, y) {return this.searchRoute(p, this._isAt(x, y), true);},
         fieldTo: function(p, x, y) {return this.goalField(p, this._isAt(x, y), true);},
         
-        // A route for piece p to the nearest cell you've seen that's next to one you
-        // haven't (where there's more to see), through cells you've seen, or null; and how
-        // far that is from each cell (see goalField).
-        exploreRoute: function(p) {return this.searchRoute(p, this._isEdge(), false);},
-        exploreField: function(p) {return this.goalField(p, this._isEdge(), false);},
+        // A route for piece p to where it explores next (see exploreGoal), through cells
+        // you've seen, or null; and how far that is from each cell (see goalField).
+        exploreRoute: function(p) {
+            const {isGoal, radius} = this.exploreGoal(p);
+            return this.searchRoute(p, isGoal, false, radius);
+        },
+        exploreField: function(p) {return this.goalField(p, this.exploreGoal(p).isGoal, false);},
+        
+        /*  Where piece p, exploring, heads next: {isGoal(x, y), radius}. A detour, if
+            there's one within the exploreDetour rule's steps: a loot tile you know of, a cell
+            on or next to gold on the ground you've seen that it could carry (see
+            exploreGold), or, while any of its swarm (its whole tree) is hurt, a heal tile
+            you know of with something left in it. Else the nearest cell you've seen that's
+            next to one you haven't (where there's more to see). */
+        exploreGoal: function(p) {
+            const reach = this.rules.exploreDetour ?? 0,
+                goals = new Set();
+            if (reach > 0) {
+                let top = p;
+                while (this.parent(top)) top = this.parent(top);
+                const hurt = this.group(top).some(q => q.hp < q.maxHp),
+                    near = c => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= reach + 1;
+                for (const f of this.fixtures.values()) {
+                    const wanted = f.type === FIXTURE_LOOT || (hurt && f.type === FIXTURE_HEAL);
+                    if (wanted && near(f) && this.fixtureAt(f.x, f.y) === f && (f.pool == null || f.pool > 0)) {
+                        goals.add(this.key(f.x, f.y));
+                    }
+                }
+                for (const g of this.ground.values()) {
+                    if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._goldFor(p, g)) {
+                        for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) goals.add(this.key(g.x + dx, g.y + dy));
+                    }
+                }
+            }
+            const detour = (x, y) => goals.has(this.key(x, y));
+            return goals.size && this.searchRoute(p, detour, false, reach) ? {isGoal:detour, radius:reach} :
+                {isGoal:this._isEdge(), radius:RADIUS};
+        },
+        
+        /*  Gold on ground g, loose, that piece p could carry (some of), or undefined. @private */
+        _goldFor: function(p, g) {
+            return g.inventory.items.find(it => it.kind === ITEM_GOLD && !this.addProblem(p, it, 1));
+        },
+        
+        /*  Gold piece p, exploring, can take now: loose on the ground on its cell or next to
+            it, as much as it could carry (some of); or null. (Whether it has the points is
+            the caller's to know.) */
+        exploreGold: function(p) {
+            for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
+                const g = this.groundAt(p.x + dx, p.y + dy),
+                    gold = g && this._goldFor(p, g);
+                if (gold) return gold;
+            }
+            return null;
+        },
         
         // Goals for routes, as isGoal(x, y). @private
         _isAt: (x, y) => (gx, gy) => gx === x && gy === y,

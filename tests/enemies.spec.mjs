@@ -81,14 +81,14 @@ test('a squad facing a wall strikes and pulls back out of reach', async ({page})
 });
 
 // A creeper two steps from your core, with the points to step in and strike (but not to
-// pull back), and 3 HP, so standing next to you costs it 0.6 of expose (12): it steps in
+// pull back), and 3 HP, so standing next to you (who hit it for sure) costs it: it steps in
 // only if the strike is worth more, at its hit chance (hit 10 per HP it can expect to do).
 for (const [chance, strikes] of [[100, true], [5, false]]) {
     test(`a squad strikes by its odds: at ${chance}% a creeper ${strikes ? 'steps in to strike' : 'keeps its distance'}`, async ({page}) => {
         const r = await page.evaluate(chance => {
             const g = hc.app.game, c = g.getPlayerCore();
             g.rules.apPool = g.rules.apRecovery = '2';
-            g.rules.hitMin = g.rules.hitMax = chance;
+            g.hitChance = a => a.owner === 'enemy' ? chance : 100;
             hc.enemies.byId.set('creeper', {...hc.enemies.get('creeper'), hp:3});
             g.addPiece('core', 'enemy', c.x, c.y - 2);
             g.playerWait();
@@ -133,4 +133,111 @@ test('patience: a squad that can only wait commits within a few turns', async ({
     });
     expect(r).not.toBeNull();
     expect(r).toBeLessThanOrEqual(6);
+});
+
+// ---- Footing and flanking, where the plan puts them (2026-11-28) ----
+test('a squad won\'t step into a stream to fight; on stone it does', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = [];
+        g.rules.apPool = g.rules.apRecovery = '2';
+        // (0, -1) is the only cell next to both the creeper and your core.
+        for (const floor of ['stone_floor', 'stream']) {
+            for (const e of g.piecesOf('enemy')) g.removePiece(e);
+            g.tiles.set('0,-1', g.makeTile(0, -1, 'floor', floor));
+            const e = g.addPiece('core', 'enemy', 0, -2);
+            g.playerWait();
+            out.push([e.x, e.y]);
+        }
+        return out;
+    });
+    expect(r[0]).toEqual([0, -1]);
+    expect(r[1]).not.toEqual([0, -1]);
+});
+
+test('two squads close in on opposite sides, flanking your piece', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.rules.apPool = g.rules.apRecovery = '2';
+        c.hp = c.maxHp = 50;     // (it won't die of it)
+        g.addPiece('core', 'enemy', -2, 0);
+        g.addPiece('core', 'enemy', 2, -1);
+        g.playerWait();
+        return g.flanking(c);
+    });
+    expect(r).toEqual({count:2, per:5, adj:-10});
+});
+
+test('a planned strike\'s odds go by where the plan has the striker, and the flank then', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 0, -1);
+        Object.assign(g.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
+        const here = g.hitChance(e, c),
+            inStream = (() => {
+                g.tiles.set('5,5', g.makeTile(5, 5, 'floor', 'stream'));
+                return g.hitChance(e, c, {a:[5, 5], d:[c.x, c.y], flank:0});
+            })(),
+            flanked = g.hitChance(e, c, {a:[e.x, e.y], d:[c.x, c.y], flank:-10});
+        return [inStream - here, flanked - here];
+    });
+    expect(r).toEqual([-24, 30]);
+});
+
+// ---- Barriers (2026-11-28: see Game.barrierAt) ----
+test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door a step opens', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game,
+            put = (x, subtype, state) => {
+                const f = g.makeFixture(x, 5, subtype, () => 0, 'feature');
+                if (state) f.state = {...f.state, ...state};
+                g.fixtures.set(g.key(x, 5), f);
+            };
+        g.tiles.set('0,5', g.makeTile(0, 5, 'solid', 'boulder'));
+        put(1, 'barricade');
+        put(2, 'wooden_door', {barred:true});
+        put(3, 'wooden_door');
+        put(4, 'chest');
+        return [0, 1, 2, 3, 4].map(x => g.barrierAt(x, 5)?.hp ?? null);
+    });
+    expect(r).toEqual([12, 10, 15, null, null]);
+});
+
+/*  An enemy walled in at (5, 0) (iron, which it can't damage), a barricade the only way out
+    at (4, 0), and your core at (0, 0), or further off for a march. */
+const walledIn = (page, coreX) => page.evaluate(coreX => {
+    const g = hc.app.game, c = g.getPlayerCore();
+    g.board.delete(g.key(c.x, c.y));
+    c.x = coreX;
+    g.board.set(g.key(c.x, c.y), c.id);
+    c.hp = c.maxHp = 100;
+    for (const [dx, dy] of hc.hex.dirs) g.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
+    g.tiles.delete('4,0');
+    const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');
+    g.fixtures.set('4,0', f);
+    const e = g.addPiece('core', 'enemy', 5, 0);
+    e.damage = [12, 12];       // (through pine, DR 4: 8 a hit; not through iron, DR 17)
+    window.e = e;
+    return g.distanceField([c], 30, true, [e]).get('5,0');
+}, coreX);
+
+for (const [what, coreX] of [['close by, its plan', 0], ['far off, its march', -14]]) {
+    test(`an enemy breaks through a barricade in its way (${what})`, async ({page}) => {
+        const d = await walledIn(page, coreX);
+        // (Through the barricade, 2 hits dearer)
+        expect(d).toBe(4 - coreX + 1 + 2);
+        const r = await page.evaluate(() => {
+            const g = hc.app.game;
+            for (let t = 0; t < 4 && g.fixtures.has('4,0'); t++) g.playerWait();
+            return [g.fixtures.get('4,0')?.subtype ?? null, g.pieces.has(window.e.id)];
+        });
+        expect(r).toEqual(['broken_barricade', true]);
+    });
+}
+
+test('with nothing it can damage in the way, there\'s no way through', async ({page}) => {
+    await walledIn(page, 0);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        window.e.damage = [3, 3];
+        return g.distanceField([g.getPlayerCore()], 30, true, [window.e]).get('5,0');
+    })).toBeUndefined();
 });

@@ -3,7 +3,8 @@
 // table. Usage:
 //     npm run sim -- [--map caverns] [--level 1] [--tiers 0,3,5 | --groups goblin,goblin_pair]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
-//                    [--rule name=formula ...] [--json]
+//                    [--rule name=formula ...] [--ai name=value ...] [--swarm n]
+//                    [--terrain open|mixed] [--json]
 // e.g. npm run sim -- --level 2 --groups goblin,goblin_pair,goblin_trio --rule "hitMax=90"
 import {spawn} from 'node:child_process';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     
     // The options from the arguments, as hc.simulate takes them
     parseArgs = args => {
-        const opts = {rules:{}}, list = s => s.split(',').map(v => v.trim()).filter(Boolean);
+        const opts = {rules:{}, ai:{}}, list = s => s.split(',').map(v => v.trim()).filter(Boolean);
         let json = false;
         for (let i = 0; i < args.length; i++) {
             const arg = args[i], next = () => {
@@ -36,6 +37,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                     opts.rules[id.trim()] = /^-?\d+(\.\d+)?$/.test(value.trim()) ? Number(value) : value.trim();
                     break;
                 }
+                case '--ai': {
+                    const [id, value] = next().split('=');
+                    opts.ai[id.trim()] = Number(value);
+                    break;
+                }
+                case '--swarm': opts.swarm = Number(next()); break;
+                case '--terrain': opts.terrain = next(); break;
                 case '--json': json = true; break;
                 default: throw new Error('Unknown argument ' + arg);
             }
@@ -49,6 +57,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 ['', r => r.name], ['fights', r => r.fights], ['win %', r => r.winRate], ['lost', r => r.losses],
                 ['timeout', r => r.timeouts], ['turns', r => r.turns], ['HP left', r => r.hpLeft + ' (' + r.hpLeftPct + '%)'],
                 ['dealt', r => r.dealt], ['taken', r => r.taken], ['hit %', r => r.hits], ['their hit %', r => r.theirHits],
+                ['AI ms', r => r.aiMs],
                 ['groups', r => Object.entries(r.groups).map(([id, n]) => id + ' ' + n).join(', ')]
             ],
             cells = [cols.map(([h]) => h), ...rows.map(r => cols.map(([, f]) => String(f(r))))],
@@ -75,6 +84,8 @@ try {
     const {map = 'caverns', level = 1} = opts;
     console.log(json ? JSON.stringify(rows, null, 2) :
         'Map ' + map + ', hero level ' + level + (Object.keys(opts.rules).length ? ', rules ' + JSON.stringify(opts.rules) : '') +
+        (Object.keys(opts.ai).length ? ', AI ' + JSON.stringify(opts.ai) : '') +
+        (opts.swarm ? ', swarm ' + opts.swarm : '') + (opts.terrain ? ', terrain ' + opts.terrain : '') +
         ' (a simple bot plays the hero: see js/hc/dev/Simulate.js)\n\n' + table(rows));
 } finally {
     await browser.close();

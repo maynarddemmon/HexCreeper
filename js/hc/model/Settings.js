@@ -154,6 +154,8 @@
             // (Not in rules.json5: a map can set them, as any rule.)
             expr('placeCost', '4 + ceil(levels / 2)', COST_VARS),   // to place a piece
             num('corePathLength', 250, 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
+            // how far out of its way (steps) Explore goes for loot and heals (see Navigation.js)
+            num('exploreDetour', 8, 0, 50),
             // turns till the game can be saved again (see Game.canSave; 0: no wait)
             num('saveLockout', 500, 0, 1000000)
         ],

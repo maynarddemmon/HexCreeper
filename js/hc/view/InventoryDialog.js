@@ -4,7 +4,7 @@
     const JSClass = JS.Class,
         M = myt,
         {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
-
+        
         {
             WideView, UnderlineBtn, ICON_CANCEL,
             theme:{
@@ -13,7 +13,7 @@
                 fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
         } = pkg,
-
+        
         PANEL_WIDTH = 700,
         ROW_HEIGHT = rowHeight - 6,
         INDENT = 16,           // each level deeper, in what holds it
@@ -23,7 +23,7 @@
         WEIGHT_WIDTH = 72,
         ACTIONS_X = PANEL_WIDTH - padding - SLOTS * BTN_WIDTH,
         WEIGHT_X = ACTIONS_X - padding - WEIGHT_WIDTH,
-
+        
         /*  An action's button, in slot (0 to SLOTS - 1) of view: action names it (its label
             is "btn-" + action), with tip as its tooltip, or problem if it can't be done
             (then it's disabled). Its element has data-action, and data-item or
@@ -48,7 +48,7 @@
             btn.getIDE().setAttribute('aria-expanded', String(expanded));
             return btn;
         },
-
+        
         /*  A section's heading, as wide as what it's in, over a line: a ▸ / ▾ (if expanded
             isn't null: see toggleBtn), its name, a summary (what it holds against what it
             can), and maybe an action. */
@@ -77,7 +77,7 @@
                 });
             }
         }),
-
+        
         /*  An item: a ▸ / ▾ to show or hide what's in it (if it holds things), what it is
             (indented as deep as it is in what holds it), what it weighs, and its actions'
             buttons; with divider, a faint line over it, from where it starts, where a new
@@ -90,9 +90,9 @@
                 delete attrs.expanded;
                 delete attrs.onToggle;
                 attrs.height = ROW_HEIGHT;
-
+                
                 self.callSuper(parent, attrs);
-
+                
                 const x = padding + row.depth * INDENT;
                 if (row.divider) {
                     new View(self, {
@@ -111,7 +111,7 @@
                 });
             }
         });
-
+    
     /*  What one of your pieces carries, what's on the ground under it, and what's in the
         containers (fixtures: chests, tables) on its cell or next to it, each with what it
         holds against what it can. What's in each thing is below it, indented, shown with
@@ -130,16 +130,16 @@
             attrs.leftItemCfgs = [{klass:UnderlineBtn, attrs:{
                 name:'sheetBtn', text:i18n('btn-sheet'), tooltip:i18n('tip-to-sheet'), fontSize:fontSizeLarge, valign:'middle'
             }, mixins:[{doActivated:() => self._opts?.onSheet?.()}]}];
-
+            
             self.callSuper(parent, attrs);
-
+            
             self.getFooterView().ackBtn.setText(ICON_CANCEL + ' ' + i18n('btn-close'));
-
+            
             const container = self._container = new WideView(self.getContentView());
             new SpacedLayout(container, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
         },
-
-
+        
+        
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows it. opts:
                 title
@@ -176,7 +176,7 @@
             this.getContentView().getIDE().scrollTop = 0;
             this.refresh();
         },
-
+        
         /*  Brings it up to date, scrolled where it was (after an action, say). */
         refresh: function() {
             const self = this,
@@ -285,7 +285,7 @@
             self.setContentHeightToFit(container.height);
             scroller.scrollTop = scrollTop;
         },
-
+        
         /*  Esc (or ×) in a Transfer leaves it (then closes). */
         doClose: function() {
             if (this._moving) {
