@@ -1,17 +1,18 @@
 /*  Your pieces doing things by themselves, a turn at a time, till they're done or
     something happens: Go to and Explore (a piece goes somewhere, its swarm following: see
-    Navigation.js), Snake and Tree (its swarm gets into formation: see Formation.js) and Rest
-    (the turns go by while it rests: see Needs.js).
+    Navigation.js), Snake and Tree (its swarm gets into formation: see Formation.js) and
+    Down (the turns go by while all your pieces are down: settling, resting, nodding off or
+    sleeping: see Needs.js).
     Only one at a time: starting one stops the last. Each step comes once the last has
     played (see navStep); it stops, saying why, when it's done or can't go on, when one of
-    your pieces is hurt, when an enemy comes into view (but a rest goes on: you end the
-    turns), and when you press a key or click (interrupt).
+    your pieces is hurt, when an enemy comes into view (but your pieces stay down: you end
+    the turns), and when you press a key or click (interrupt).
 
     pkg.AutoPilot(deps) makes one, for the App: deps are endTurn() (ends your turn, as End
     Turn does), afterTurn() (after an action: GameView.afterTurn) and cancelModes() (ends
     any mode the board is in: Place, Jump...). It gives:
         start(kind, target)  the selected piece starts: kind 'goto' (to target, [x, y]),
-                             'explore', 'snake', 'tree' or 'rest'
+                             'explore', 'snake', 'tree' or 'down'
         stop(note)           stops, saying why (an i18n key, or '' for nothing)
         interrupt()          a key or a click: stops, and returns whether it was going
         status()             what the status line should say for it: that it's getting
@@ -110,9 +111,10 @@
                 let stop = '', did = '';
                 if (!p || game.over) {
                     stop = game.over ? 'nav-over' : 'nav-lost';
-                } else if (nav.kind === 'rest') {
-                    // Resting: the turns go by while it is (see Needs.js: Rest).
-                    if (game.isResting(p)) {
+                } else if (nav.kind === 'down') {
+                    // All down: the turns go by while they are (see Needs.js), till one of them
+                    // is up again (and you can play it).
+                    if (game.allDown()) {
                         endTurn();
                     } else {
                         stop = 'rest-done';
@@ -183,8 +185,8 @@
                 stop ||= navStopReason();
                 // (It can't move at all: it's overloaded. See Items.isOverloaded.)
                 if (stop === 'nav-blocked' && game.isOverloaded(p)) stop = 'nav-overloaded';
-                // (An enemy in view doesn't end a rest: you end the turns yourself, then.)
-                if (stop === 'nav-enemy' && nav.kind === 'rest') stop = 'rest-enemy';
+                // (An enemy in view doesn't get your pieces up: you end the turns yourself, then.)
+                if (stop === 'nav-enemy' && nav.kind === 'down') stop = 'rest-enemy';
                 // A step (or a door opened) that leaves the piece without the points for another
                 // ends the turn with it (so the turn is one beat, below).
                 if (!stop && (did === 'step' || did === 'open') && game.turn === turn && !game.canMove(p)) {
@@ -210,8 +212,8 @@
             
             /*  The selected piece goes: kind 'goto' (to target, [x, y]) or 'explore' (on toward
                 the nearest place you haven't seen, again and again); or its swarm (its whole
-                tree) gets into formation: kind 'snake' (with it at the head) or 'tree'; or it
-                rests: kind 'rest' (the turns go by till it's done: see Needs.js). */
+                tree) gets into formation: kind 'snake' (with it at the head) or 'tree'; or
+                the turns go by while all your pieces are down: kind 'down' (see Needs.js). */
             startNav = (kind, target) => {
                 const p = game.getSelected();
                 stopNav('');

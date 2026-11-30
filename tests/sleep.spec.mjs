@@ -1,0 +1,206 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, T} from './helpers.mjs';
+
+/*  Weariness and sleep (see Needs.js). Rules pinned: fatigue 0, 25, 75, 100 points (con 10),
+    a tick of 1 a turn (thirst too, hunger none) and 0.5 an action point, weariness a tenth of
+    it; nodding off from 1 at the lower to 25 at the upper, sleeping 20 turns, 4 fatigue and 1
+    weariness a turn, thirst and hunger at half the rate. */
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
+        Object.assign(g.rules, {
+            fatigueTurnTick:'-1', thirstTurnTick:'-1', hungerTurnTick:'0', fatigueApTick:'-0.5', thirstApTick:'0',
+            hungerApTick:'0', minFatigue:'0', lowerFatigue:'25', upperFatigue:'75', maxFatigue:'100',
+            fatigueWeariness:'0.1', sleepTurns:20, sleepingEffectFatigue:'4', sleepingEffectWeariness:'1',
+            sleepingNeedsFactor:'0.5', placeCost:'0'
+        });
+        c.stats.con = 10;
+        g.syncVitals(c);
+        g.setNeed(c, 'fatigue', 50 * N);
+        g.enemyPhase = () => {};
+        g.selectedId = c.id;
+        hc.view.draw();
+    });
+});
+
+test('fatigue ticking down at or below its upper builds up weariness (a tenth of it) off its max', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
+        g.playerWait();                         // a turn: -1, so 0.1
+        out.push(g.weariness(c), g.needBounds(c, 'fatigue').max);
+        g.spend(c, 30);                         // 0.3 of a point: -0.15, so 0.015, up to 0.02
+        out.push(g.weariness(c), c.vitals.fatigue.modifiers.length);
+        g.setNeed(c, 'fatigue', 80 * N);        // above its upper: none
+        g.playerWait();
+        out.push(g.weariness(c), g.needBounds(c, 'fatigue').baseMax);
+        return out;
+    });
+    expect(r).toEqual([10, 9990, 12, 1, 12, 10000]);
+});
+
+test('rest stops at the effective max, if weariness has brought that below the upper', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
+        Object.assign(g.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
+        g.changeWeariness(c, 30 * N);           // max 70: below the upper, 75
+        g.playerRest(c);
+        for (let i = 0; i < 6 && g.isResting(c); i++) g.playerWait();
+        return [g.isResting(c), g.needValue(c, 'fatigue') / N, g.needBounds(c, 'fatigue').max / N];
+    });
+    expect(r).toEqual([false, 70, 70]);
+});
+
+test('a piece can sleep unless its fatigue\'s above its upper; less tired, it nods off longer', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
+        for (const f of [10, 25, 50, 75, 76]) {
+            g.setNeed(c, 'fatigue', f * N);
+            out.push([g.sleepProblem(c), g.canSleep(c) ? g.nodOffTurns(c) : 0]);
+        }
+        g.setNeed(c, 'fatigue', 50 * N);
+        out.push(g.playerSleep(c), g.sleepProblem(c), g.effectOn(c, 'nodding_off')?.countdown);
+        return out;
+    });
+    expect(r).toEqual([['', 1], ['', 1], ['', 13], ['', 25], ['rested', 0], true, 'asleep', 13]);
+});
+
+test('nodding off holds fatigue; sleep raises it, lifting weariness, till it\'s none and full', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
+        g.setNeed(c, 'fatigue', 25 * N);
+        g.setNeed(c, 'thirst', 50 * N);
+        g.changeWeariness(c, 3 * N);
+        g.playerSleep(c);                       // nods off for a turn
+        g.playerWait();
+        out.push([g.effectOn(c, 'sleeping')?.countdown, g.needValue(c, 'fatigue') / N, g.weariness(c) / N,
+            g.needValue(c, 'thirst') / N]);     // thirst at half the rate
+        g.playerWait();
+        out.push([g.needValue(c, 'fatigue') / N, g.weariness(c) / N]);
+        let turns = 1;
+        while (g.isAsleep(c) && turns < 30) {
+            g.playerWait();
+            turns++;
+        }
+        // 3 turns to lift the weariness, 19 (25 to 100, 4 a turn) to be full
+        out.push([turns, g.needValue(c, 'fatigue') / N, g.weariness(c), c.vitals.fatigue.modifiers.length]);
+        return out;
+    });
+    expect(r).toEqual([[20, 25, 3, 49.5], [29, 2], [19, 100, 0, 0]]);
+});
+
+test('asleep, a piece sees nothing, can\'t act or be moved, and being hurt wakes it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        const a = g.pieceAt(1, 0);
+        g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
+        g.playerWait();
+        g.playerSleep(a);
+        // (Only the core sees: as far as its vision radius, 12, and no further, as a would.)
+        const sight = g.cellsInSight();
+        out.push(sight.has(g.key(12, 0)), sight.has(g.key(13, 0)), g.canAfford(a));
+        // The core steps away: a is left behind, its link broken
+        for (let i = 0; i < 4; i++) {
+            g.playerAct(c, c.x - 1, 0);
+            g.playerWait();
+        }
+        out.push([a.x, a.y], a.parentId === c.id);
+        g.damage(a, 1, null);
+        out.push(g.isAsleep(a));
+        return out;
+    });
+    expect(r).toEqual([true, false, false, [1, 0], false, false]);
+});
+
+test('a piece of yours next to one asleep can rouse it with Use, for an action', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        const a = g.pieceAt(1, 0);
+        g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
+        g.playerWait();
+        out.push(g.useActions(c, 1, 0));
+        g.playerSleep(a);
+        out.push(g.useActions(c, 1, 0), g.useTargets(c), g.useActions(a, 0, 0));
+        const ap = c.ap;
+        out.push(g.playerUse(c, 1, 0, 'rouse'), g.isAsleep(a), ap - c.ap);
+        return out;
+    });
+    expect(r).toEqual([[], ['rouse'], [{x:1, y:0}], [], true, false, 100]);
+});
+
+test('nodding off, an enemy in its own sight rouses it; sleeping, it doesn\'t', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.playerSleep(c);                       // 13 turns nodding off
+        g.playerWait();
+        const e = g.addPiece('core', 'enemy', 3, 0);
+        g.playerWait();
+        out.push(g.isAsleep(c));
+        g.removePiece(e);
+        g.setNeed(c, 'fatigue', 25 * hc.VITAL_UNIT);
+        g.playerSleep(c);                       // a turn nodding off
+        g.playerWait();
+        g.addPiece('core', 'enemy', 3, 0);
+        g.playerWait();
+        out.push(!!g.effectOn(c, 'sleeping'));
+        return out;
+    });
+    expect(r).toEqual([false, true]);
+});
+
+test('the turns go by by themselves only while all your pieces are down', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        g.setNeed(g.pieceAt(1, 0), 'fatigue', 50 * hc.VITAL_UNIT);
+        g.playerWait();
+        g.selectedId = c.id;
+    });
+    const turn = () => page.evaluate(() => hc.app.game.turn), t0 = await turn();
+    await page.keyboard.press('Shift+S');
+    await page.waitForTimeout(300);
+    expect(await turn()).toBe(t0);
+    // The other piece too: now all are down, and the turns go by till one is up again.
+    await page.evaluate(() => {hc.app.game.selectedId = hc.app.game.pieceAt(1, 0).id;});
+    await page.keyboard.press('Shift+R');
+    await expect(page.getByText(T('rest-done'))).toBeVisible({timeout:20000});
+    expect(await turn()).toBeGreaterThan(t0 + 5);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        return [g.isAsleep(g.getPlayerCore()), g.isDown(g.pieceAt(1, 0))];
+    })).toEqual([true, false]);
+});
+
+test('the bars show what a lowered max is short of the base one, and what a raised one is over it', async ({page}) => {
+    // (The widths of the fatigue bar's lost and extra parts: its track's first two)
+    const widths = () => page.evaluate(() => {
+        const bar = [...document.querySelectorAll('.myt-HudBar')].find(e => e.textContent.includes('Fatigue')),
+            track = [...bar.querySelectorAll('div')].find(d => d.style.backgroundColor === 'var(--grid)');
+        return [...track.children].slice(0, 2).map(d => Math.round(d.getBoundingClientRect().width));
+    });
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.changeWeariness(c, 2500);
+        hc.view.draw();
+    });
+    await expect.poll(async () => (await widths())[0]).toBeGreaterThan(0);
+    const lowered = await widths();
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.changeWeariness(c, -2500);
+        c.vitals.fatigue.addModifier({type:'blessing', value:2500, description:''});
+        hc.view.draw();
+    });
+    await expect.poll(async () => (await widths())[1]).toBeGreaterThan(0);
+    const raised = await widths();
+    expect(lowered[0]).toBeGreaterThan(0);
+    expect(lowered[1]).toBe(0);
+    expect(raised[0]).toBe(0);
+    expect(raised[1]).toBeGreaterThan(0);
+});

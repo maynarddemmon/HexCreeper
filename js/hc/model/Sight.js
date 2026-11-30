@@ -24,7 +24,8 @@
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.seenCells;
-            const players = this.piecesOf('player'),
+            // (Your pieces asleep see nothing: see Needs.js, Sleep.)
+            const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
                 sightKey = [this.rules.visionRadius, this.tiles.size, ...players.map(p => this.key(p.x, p.y))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),

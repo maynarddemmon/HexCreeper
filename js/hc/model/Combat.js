@@ -494,7 +494,10 @@
         
         /*  Whether piece p has the points for an action costing cost (an action's if not
             given), and the game's on. */
-        canAfford: function(p, cost) {return !this.over && !!p && p.ap >= (cost ?? this.actionCost(p));},
+        // (Asleep, it can't do anything: see Needs.js, Sleep.)
+        canAfford: function(p, cost) {
+            return !this.over && !!p && p.ap >= (cost ?? this.actionCost(p)) && !this.isAsleep(p);
+        },
         
         /*  Piece p spends cost action points (an action's if not given), and its needs go
             down for them (see Needs.needsSpend). */

@@ -479,7 +479,23 @@
                     },
                     enabled:() => game.canRest(sel()),
                     run:() => {
-                        if (game.playerRest(sel())) startNav('rest');
+                        // (With all your pieces down now, the turns go by by themselves.)
+                        if (game.playerRest(sel()) && game.allDown()) startNav('down');
+                        draw();
+                    }
+                },{
+                    id:'sleep',
+                    label:() => i18n('btn-sleep'),
+                    tip:() => {
+                        const p = sel(), problem = p ? game.sleepProblem(p) : '',
+                            known = ['asleep', 'rested'].includes(problem),
+                            why = known ? i18n('sleep-why-' + problem) + ' ' : '';
+                        return why + i18n('tip-sleep', game.rules.sleepTurns);
+                    },
+                    enabled:() => game.canSleep(sel()),
+                    run:() => {
+                        // (With all your pieces down now, the turns go by by themselves.)
+                        if (game.playerSleep(sel()) && game.allDown()) startNav('down');
                         draw();
                     }
                 },
@@ -525,16 +541,19 @@
             ].map(it => ({...it, key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id)}));
         },
         
-        /*  A menu of the actions piece p can do to the fixture at choice ({x, y}: see Use),
-            each doing it (see Fixtures.playerUse). */
+        /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
+            or the actions it can do to the fixture there, each doing it (see
+            Fixtures.useActions and playerUse). */
         makeActionMenu = (p, {x, y}) => {
             const f = game.fixtureAt(x, y),
-                kind = game.fixtureType(f);
+                kind = f ? game.fixtureType(f) : null,
+                rouse = name => name === 'rouse';
             return new pkg.PieceMenu(gameView, {
-                items:game.fixtureActions(p, f).map(name => ({
-                    label:() => kind.actions[name].label,
-                    tip:() => i18n('tip-use-action', kind.actions[name].label, kind.name),
-                    enabled:() => game.canAfford(p) && game.fixtureActions(p, f).includes(name),
+                items:game.useActions(p, x, y).map(name => ({
+                    label:() => rouse(name) ? i18n('btn-rouse') : kind.actions[name].label,
+                    tip:() => rouse(name) ? i18n('tip-rouse', game.pieceAt(x, y)?.name ?? '') :
+                        i18n('tip-use-action', kind.actions[name].label, kind.name),
+                    enabled:() => game.useActions(p, x, y).includes(name),
                     run:() => {
                         if (game.playerUse(p, x, y, name)) gameView.afterTurn();
                         draw();
@@ -546,7 +565,8 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', h:'sheet',
+            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', S:'sleep',
+            h:'sheet',
             i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
         },
         
@@ -674,26 +694,51 @@
                     x:HUD_VALUE_X, y:3 + (self.height - HUD_BAR_HEIGHT) / 2, width:HUD_BAR_WIDTH, height:HUD_BAR_HEIGHT,
                     bgColor:'var(--grid)', roundedCorners:2
                 });
+                // (What its max is short of its base max, in a dimmer shade of its colour, and
+                // what it's over it, in a brighter one: see show)
+                self._lost = new View(self._track, {
+                    height:HUD_BAR_HEIGHT, roundedCorners:2,
+                    bgColor:`color-mix(in srgb, var(${color}) 35%, var(--grid))`
+                });
+                self._extra = new View(self._track, {
+                    height:HUD_BAR_HEIGHT, roundedCorners:2,
+                    bgColor:`color-mix(in srgb, color-mix(in srgb, var(${color}) 55%, white) 35%, var(--grid))`
+                });
                 // (Past whole, in a lighter colour: see show)
                 self._partial = new View(self._track, {
                     height:HUD_BAR_HEIGHT, bgColor:`var(${color}-partial, transparent)`, roundedCorners:2
                 });
                 self._fill = new View(self._track, {height:HUD_BAR_HEIGHT, bgColor:`var(${color})`, roundedCorners:2});
+                self._bright = new View(self._track, {
+                    height:HUD_BAR_HEIGHT, bgColor:`color-mix(in srgb, var(${color}) 55%, white)`, roundedCorners:2
+                });
                 self._marks = [];
             },
             
             makeValue: function(textColor) {return this.callSuper(textColor, HUD_VALUE_X + HUD_BAR_WIDTH + HUD_GAP);},
             
             /*  Shows value of max (as text: shown, in textColor, if given), with marks at the
-                fractions marks (of the bar's width). Given whole, the bar's colour goes only
-                to that, and from there to value in its lighter colour (its colour's CSS
-                variable with "-partial": AP's part of a point). */
-            show: function(value, max, text, marks = [], {whole = value, textColor = colorText} = {}) {
+                fractions marks (of the bar's width: of max, or of baseMax if that's more).
+                Given whole, the bar's colour goes only to that, and from there to value in its
+                lighter colour (its colour's CSS variable with "-partial": AP's part of a
+                point). Given baseMax (a vital's: see NumericStat.js) other than max (its
+                effective max), the bar is as long as the more of them: what max is short of
+                baseMax shows in a dimmer shade of its colour, and what it's over it in a
+                brighter one (filled as far as value goes, and fainter past that). */
+            show: function(value, max, text, marks = [], {whole = value, textColor = colorText, baseMax = max} = {}) {
                 const self = this,
                     track = self._track,
-                    width = v => track.width * Math.min(1, Math.max(0, max > 0 ? v / max : 0));
-                self._partial.setWidth(width(value));
-                self._fill.setWidth(width(Math.min(whole, value)));
+                    scale = Math.max(max, baseMax),
+                    pos = v => track.width * Math.min(1, Math.max(0, scale > 0 ? v / scale : 0)),
+                    span = (view, from, to) => {
+                        view.setX(pos(from));
+                        view.setWidth(Math.max(0, pos(to) - pos(from)));
+                    };
+                span(self._lost, max, Math.max(max, baseMax));
+                span(self._extra, baseMax, Math.max(max, baseMax));
+                span(self._bright, baseMax, Math.max(baseMax, value));
+                self._partial.setWidth(pos(value));
+                self._fill.setWidth(pos(Math.min(whole, value, baseMax)));
                 self._value.setText(text);
                 self._value.setTextColor(textColor);
                 while (self._marks.length < marks.length) {
@@ -755,17 +800,20 @@
                         sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes, {whole:Math.floor(sel.ap / AP_UNIT) * AP_UNIT}
                     );
                     const hp = sel.vitals.hp;
-                    bars.hp.show(hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel));
+                    bars.hp.show(hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel), [], {
+                        baseMax:hp.baseMax
+                    });
                     // Each need, with marks at its lower and upper (see Needs.js)
                     for (const n of NEEDS) {
                         const v = game.needValue(sel, n);
                         if (v != null) {
-                            const {lower, upper, max} = game.needBounds(sel, n);
+                            const {lower, upper, max, baseMax} = game.needBounds(sel, n),
+                                scale = Math.max(max, baseMax);
                             // Its value green while it does the piece good, red while it does it harm
                             const effect = ['Recovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
                                 text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(max / VITAL_UNIT);
-                            bars[n].show(v, max, text, [lower / max, upper / max], {
-                                textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText
+                            bars[n].show(v, max, text, [lower / scale, upper / scale], {
+                                textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText, baseMax
                             });
                         }
                     }

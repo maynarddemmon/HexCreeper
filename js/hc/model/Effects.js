@@ -23,7 +23,7 @@
 (pkg => {
     'use strict';
 
-    const {Subtypes, EFFECT_SETTLING} = pkg;
+    const {Subtypes, EFFECT_SETTLING, EFFECT_NODDING_OFF} = pkg;
     
     pkg.effects = new Subtypes('effect', e => ({icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true}));
     
@@ -49,13 +49,16 @@
         },
         
         /*  Housekeeping: every piece's effects count down a turn, and end at 0. Settling
-            that ends so becomes resting (see Needs.startResting). */
+            that ends so becomes resting (see Needs.startResting), and nodding off sleeping
+            (Needs.startSleeping). */
         tickEffects: function() {
             for (const p of this.pieces.values()) {
                 if (p.effects?.length) {
-                    const settled = this.effectOn(p, EFFECT_SETTLING)?.countdown === 1;
+                    const settled = this.effectOn(p, EFFECT_SETTLING)?.countdown === 1,
+                        noddedOff = this.effectOn(p, EFFECT_NODDING_OFF)?.countdown === 1;
                     p.effects = p.effects.filter(e => --e.countdown > 0);
                     if (settled) this.startResting(p);
+                    if (noddedOff) this.startSleeping(p);
                 }
             }
         }

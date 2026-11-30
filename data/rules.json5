@@ -138,8 +138,27 @@
 		// restingEffectFatigue points each turn, to its upper). Anything it does, being
 		// moved or being hurt ends it.
 		"settleTurns":10,
-		"restTurns":40,
-		"restingEffectFatigue":"Math.ceil(con / 5)"
+		"restTurns":50,
+		"restingEffectFatigue":"con / 6",
+		
+		// Weariness (see js/hc/model/Needs.js): as fatigue ticks down at or below its upper,
+		// fatigueWeariness of the tick (rounded up to the hundredth) builds up as weariness,
+		// taking that much off fatigue's max till the piece sleeps.
+		"fatigueWeariness":"0.25",
+		
+		// Sleep (see js/hc/model/Needs.js): a piece whose fatigue isn't above its upper is
+		// nodding off for nodOffTurns turns (at least 1; the sleep rules also see fatigue,
+		// lowerFatigue and upperFatigue, in points), its fatigue holding, then sleeping for
+		// sleepTurns, its fatigue coming up sleepingEffectFatigue points a turn (to its
+		// effective max) and its weariness going down sleepingEffectWeariness. Asleep, it
+		// sees nothing and can't act or be moved, and thirst and hunger tick at
+		// sleepingNeedsFactor of their rate. Being hurt wakes it, as does having no
+		// weariness left with fatigue at its max; nodding off, so does an enemy in its sight.
+		"nodOffTurns":"25 * (fatigue - lowerFatigue) / (1 + upperFatigue - lowerFatigue)",
+		"sleepTurns":250,
+		"sleepingEffectFatigue":"con / 5",
+		"sleepingEffectWeariness":"con / 100",
+		"sleepingNeedsFactor":"0.5"
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
@@ -171,6 +190,16 @@
 			"name":"Resting",
 			"description":"Resting: fatigue eases each turn. Acting, being moved or being hurt ends it.",
 			"icon":"armchair"
+		},
+		"nodding_off":{
+			"name":"Nodding off",
+			"description":"Dropping off to sleep: sees nothing, can't act or be moved; fatigue doesn't build up. An enemy in sight, being hurt or being roused wakes it.",
+			"icon":"eye-closed"
+		},
+		"sleeping":{
+			"name":"Sleeping",
+			"description":"Asleep: sees nothing, can't act or be moved; fatigue eases and weariness lifts each turn. Being hurt or being roused wakes it.",
+			"icon":"zzz"
 		}
 	}
 }

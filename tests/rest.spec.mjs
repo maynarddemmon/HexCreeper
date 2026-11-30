@@ -125,7 +125,7 @@ test('an enemy coming into view leaves you to end the turns, still resting', asy
     await page.keyboard.press('Shift+R');
     await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBeGreaterThan(2);
     await page.evaluate(() => hc.app.game.addPiece('core', 'enemy', 3, 0));
-    await expect(page.getByText(/An enemy came into view: still resting/)).toBeVisible({timeout:10000});
+    await expect(page.getByText(T('rest-enemy'))).toBeVisible({timeout:10000});
     const turn = await page.evaluate(() => hc.app.game.turn);
     await page.waitForTimeout(100);     // (many turns' beats, as the tests have them: see noAnimation)
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(turn);
@@ -142,7 +142,7 @@ test('enemies coming into view frame the view on the piece and them, zooming in 
         g.addPiece('core', 'enemy', 4, 0);
         g.addPiece('core', 'enemy', -4, 4);
     });
-    await expect(page.getByText(/An enemy came into view: still resting/)).toBeVisible({timeout:10000});
+    await expect(page.getByText(T('rest-enemy'))).toBeVisible({timeout:10000});
     const f = await framing(page, [[0, 0], [4, 0], [-4, 4]]);
     expect(f.off).toBeLessThan(1e-6);
     for (const side of ['left', 'right', 'top', 'bottom']) expect(f[side]).toBeGreaterThan(-0.5);

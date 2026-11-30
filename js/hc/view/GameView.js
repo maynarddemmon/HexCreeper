@@ -90,11 +90,12 @@
                     return;
                 }
                 if (V.useMode) {
-                    // Use: the one thing the selected piece can do to the fixture there, or
-                    // a choice of them (see App: actionMenu).
+                    // Use: the one thing the selected piece can do there (rouse the piece
+                    // there, or something to the fixture), or a choice of them (see App:
+                    // actionMenu).
                     V.useMode = false;
                     const sel = game.getSelected(),
-                        actions = game.canAfford(sel) ? game.fixtureActions(sel, game.fixtureAt(c.x, c.y)) : [];
+                        actions = game.useActions(sel, c.x, c.y);
                     if (actions.length === 1 && game.playerUse(sel, c.x, c.y, actions[0])) {
                         this.afterTurn();
                     } else {

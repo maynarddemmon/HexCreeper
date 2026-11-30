@@ -435,17 +435,27 @@
             return state;
         },
         
-        /*  The cells next to piece p with a fixture it can do something to (see
-            fixtureActions), if it has the points. */
+        /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
+            piece of yours asleep there: see Needs.canRouse), then the actions it can do to
+            the fixture there (see fixtureActions), if it has the points. */
+        useActions: function(p, x, y) {
+            if (!this.canAfford(p)) return [];
+            const q = this.pieceAt(x, y);
+            return [...q && this.canRouse(p, q) ? ['rouse'] : [], ...this.fixtureActions(p, this.fixtureAt(x, y))];
+        },
+        
+        /*  The cells next to piece p with something it can do with Use (see useActions). */
         useTargets: function(p) {
             return p?.owner === 'player' && this.canAfford(p) ?
-                pkg.hex.dirs.map(([dx, dy]) => this.fixtureAt(p.x + dx, p.y + dy)).filter(f => f && this.fixtureActions(p, f).length).map(f => ({x:f.x, y:f.y})) : [];
+                pkg.hex.dirs.map(([dx, dy]) => ({x:p.x + dx, y:p.y + dy}))
+                    .filter(c => this.useActions(p, c.x, c.y).length) : [];
         },
         canUse: function(p) {return this.useTargets(p).length > 0;},
         
-        /*  Piece p does action name to the fixture at (x, y), if it can (see fixtureActions),
-            for an action. Returns whether it did. */
+        /*  Piece p does action name at (x, y), if it can (see useActions): rouses the piece
+            there, or does it to the fixture there, for an action. Returns whether it did. */
         playerUse: function(p, x, y, name) {
+            if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
             const f = this.fixtureAt(x, y),
                 done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.fixtureActions(p, f).includes(name);
             if (done) {

@@ -97,6 +97,9 @@
         EFFECT_RALLIED:'rallied',
         EFFECT_SETTLING:'settling',
         EFFECT_RESTING:'resting',
+        EFFECT_NODDING_OFF:'nodding_off',
+        EFFECT_SLEEPING:'sleeping',
+        MODIFIER_WEARINESS:'weariness',
         
         // Move Modes (see Movement.js)
         MOVE_MODES:['fixed', 'free', 'follow'],
@@ -106,6 +109,8 @@
         VAR_LEVEL,
         
         STAT_VARS: [VAR_LEVEL, ...STATS],
+        // the sleep rules' (see Needs.sleepRule)
+        SLEEP_VARS: [VAR_LEVEL, ...STATS, 'fatigue', 'lowerFatigue', 'upperFatigue'],
         XP_VARS: [VAR_XP, 'rank', 'parentRank', VAR_LEVEL], // the parentXPShare and childXPBonus rules'
         MULTI_KILL_VARS: [VAR_XP, 'killCount', VAR_LEVEL], // the multiKillBonusXP rule's
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's

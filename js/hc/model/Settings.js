@@ -18,7 +18,7 @@
             isObj,
             attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         /*  Each need's rules (see Needs.js), with their defaults: its bounds (minThirst,
@@ -142,6 +142,15 @@
             num('settleTurns', 10, 1, 1000),
             num('restTurns', 40, 1, 1000),
             expr('restingEffectFatigue', 'Math.ceil(con / 5)', STAT_VARS),
+            // Weariness and sleep (see Needs.js): the share of fatigue's ticks that builds up
+            // as weariness; nodding off's turns, sleeping's, and what sleeping adds to fatigue
+            // and takes off weariness each turn; and how fast thirst and hunger go asleep
+            expr('fatigueWeariness', '0.1', STAT_VARS),
+            expr('nodOffTurns', '25 * (fatigue - lowerFatigue) / (upperFatigue - lowerFatigue)', SLEEP_VARS),
+            num('sleepTurns', 250, 1, 10000),
+            expr('sleepingEffectFatigue', 'Math.ceil(con / 3)', SLEEP_VARS),
+            expr('sleepingEffectWeariness', 'con / 10', SLEEP_VARS),
+            expr('sleepingNeedsFactor', '0.5', STAT_VARS),
             expr('rallyTurns', '5', STAT_VARS),
             expr('rallyAmount', '(con / 10) * level', STAT_VARS),
             expr('rallyRefresh', 'Math.max(10, 150 - level)', STAT_VARS),

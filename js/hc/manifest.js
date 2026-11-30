@@ -13,8 +13,9 @@ JS.Packages(file => {
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
         'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.NEEDS','hc.VITAL_UNIT',
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
+        'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.MODIFIER_WEARINESS',
         'hc.MOVE_MODES',
-        'hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS','hc.COST_VARS',
+        'hc.STAT_VARS','hc.SLEEP_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS','hc.COST_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE'
     );
     
@@ -67,14 +68,18 @@ JS.Packages(file => {
     file(MAP_ENEMY_AI_ROOT + 'EnemyAI.js').provides('hc.EnemyAI').requires('hc.MapComponent');
     file(MAP_ENEMY_AI_ROOT + 'SquadAI.js').provides('hc.SquadAI').requires('hc.EnemyAI','hc.hex','hc.PIECE_TYPES');
     
-    file(MODEL_ROOT + 'Effects.js').provides('hc.Effects','hc.effects').requires('hc.Subtypes','hc.EFFECT_SETTLING');
+    file(MODEL_ROOT + 'Effects.js').provides('hc.Effects','hc.effects').requires(
+        'hc.Subtypes','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF'
+    );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
         'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'
     );
     file(MODEL_ROOT + 'NumericStat.js').provides('hc.NumericStat','hc.AbsoluteMaxModifier').requires('hc.VITAL_UNIT');
     file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT');
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires(
-        'hc.attrs','hc.STAT_VARS','hc.NEEDS','hc.VITAL_UNIT','hc.NumericStat','hc.EFFECT_SETTLING','hc.EFFECT_RESTING'
+        'hc.attrs','hc.STAT_VARS','hc.SLEEP_VARS','hc.NEEDS','hc.VITAL_UNIT','hc.NumericStat',
+        'hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
+        'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.MODIFIER_WEARINESS'
     );
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(

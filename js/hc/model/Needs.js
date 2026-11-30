@@ -12,7 +12,7 @@
     (thirstTurnTick: housekeeping, before action points come back) and for every action
     point a piece spends (thirstApTick, times the points: see Combat.spend). Drinking
     raises thirst and eating hunger (an item's quench and satiates: see Items.js), and
-    resting fatigue (see Rest, below).
+    resting and sleeping fatigue (see Rest and Sleep, below).
     
     What drinking and eating add to thirst and hunger counts for more the emptier they are
     (see consumedGain): each bit of it consumeEmptyFactor (2) times what it says at its
@@ -36,27 +36,57 @@
     own stats, not what its needs make them, so fatigue's con can't shrink its range.
     
     Rest: a piece of yours whose fatigue is between its lower and its upper
-    (lower or below, it's so tired it would fall asleep: that's for sleep, later) can rest,
+    (lower or below, it's so tired it would fall asleep: it can only sleep) can rest,
     for nothing. It's settling (an effect) for the settleTurns rule's turns (10), its
     fatigue not going down each turn; then resting (another, with the same icon) for the
     restTurns rule's (40), its fatigue not going down and coming up by the
-    restingEffectFatigue rule's points (ceil(con / 5)) each turn, up to its upper, where
-    resting ends. Any action of its (anything it spends action points on: see
-    Combat.spend), being moved (dragged with its swarm, swapped), or being hurt (see
-    Game.damage), ends either, and it has to start again. */
+    restingEffectFatigue rule's points (ceil(con / 5)) each turn, up to its upper (or its
+    effective max, if weariness has brought that below it), where resting ends. Any action
+    of its (anything it spends action points on: see Combat.spend), being moved (dragged
+    with its swarm, swapped), or being hurt (see Game.damage), ends either, and it has to
+    start again.
+    
+    Weariness: as fatigue ticks down (each turn, and for action points spent) at or below
+    its upper, the fatigueWeariness rule's share of the tick (0.1, rounded up to the
+    hundredth) builds up as weariness: one unique max modifier on fatigue (see
+    NumericStat.js) taking that much off its max, which only sleep mends.
+    
+    Sleep: a piece of yours whose fatigue isn't above its upper can sleep, for nothing.
+    It's nodding off (an effect) for the nodOffTurns rule's turns (at least 1: by default
+    from 1 at its fatigue's lower to 25 at its upper; the rules see fatigue, lowerFatigue
+    and upperFatigue, in points, besides its level and stats), its fatigue holding; then
+    sleeping for the sleepTurns rule's (250), its fatigue coming up each turn by the
+    sleepingEffectFatigue rule's points (ceil(con / 3)), as far as its effective max, and
+    its weariness going down by the sleepingEffectWeariness rule's (con / 10). It wakes
+    when its sleep's done, when it's hurt (see Game.damage), or once its weariness is gone
+    and its fatigue's at its max. Nodding off, an enemy coming into its own sight (as if it
+    were awake) rouses it. While it's nodding off or sleeping (asleep), it sees nothing
+    (see Sight.js), can't act (see Combat.canAfford) or be moved (its swarm leaves it
+    behind: see Movement.boardView), thirst and hunger tick at the sleepingNeedsFactor
+    rule's share (0.5), and a piece of yours next to it can rouse it (Use: see
+    Fixtures.useActions), for an action.
+    
+    While all your pieces are down (settling, resting or asleep), the turns go by by
+    themselves (see AutoPilot.js). */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
         {
-            NumericStat, attrs:{evaluate, evaluateTable},
-            STATS, STAT_VARS, NEEDS, VITAL_UNIT, AP_UNIT, EFFECT_SETTLING, EFFECT_RESTING
+            NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
+            STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
+            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, MODIFIER_WEARINESS
         } = pkg,
+        
+        /*  Weariness (see above): one to a stat, more of it merged in. */
+        Weariness = new JS.Class('Weariness', AbsoluteMaxModifier, {isUnique:() => true}),
         
         // A need's name as it is in its rules' names: "Thirst"
         cap = need => need[0].toUpperCase() + need.slice(1),
         
         LEVELS = ['min', 'low', 'mid', 'high']; // what a need's value can make it (see needLevel)
+    
+    AbsoluteMaxModifier.register(MODIFIER_WEARINESS, Weariness);
     
     pkg.Needs = new JS.Module('Needs', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -224,20 +254,38 @@
         /*  Piece p has spent cost action points (hundredths): each of its needs goes by its
             ApTick for each point. */
         needsSpend: function(p, cost) {
-            for (const n of NEEDS) this.changeNeed(p, n, VITAL_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT);
+            for (const n of NEEDS) this.tickNeed(p, n, VITAL_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT);
         },
         
-        /*  Housekeeping: each of your pieces' needs goes by its TurnTick, then what they do
-            to its HP (see changeHp). */
+        /*  Piece p's need ticks by delta (hundredths): as fatigue goes down at or below its
+            upper, weariness builds up by the fatigueWeariness rule's share of it, rounded up
+            to the hundredth (see Weariness, above). */
+        tickNeed: function(p, need, delta) {
+            if (need === 'fatigue' && delta < 0 && this.needValue(p, need) <= this.needBounds(p, need).upper) {
+                // (Less a hair, so a share that comes out whole isn't rounded up past it.)
+                this.changeWeariness(p, Math.ceil(-delta * Math.max(0, this.needRule('fatigueWeariness', p)) - 1e-9));
+            }
+            this.changeNeed(p, need, delta);
+        },
+        
+        /*  Housekeeping: a piece of yours nodding off that sees an enemy is roused (see
+            Sleep, above); each of your pieces' needs goes by its TurnTick (asleep, thirst
+            and hunger at the sleepingNeedsFactor rule's share), then a turn of its rest or
+            sleep, then what its needs do to its HP (see changeHp). */
         tickNeeds: function() {
             for (const p of [...this.pieces.values()]) {
                 if (this.hasNeeds(p) && this.pieces.has(p.id) && !this.over) {
-                    const resting = this.isResting(p);
-                    // (Resting, fatigue doesn't go down.)
-                    for (const n of NEEDS.filter(n => !(resting && n === 'fatigue'))) {
-                        this.changeNeed(p, n, VITAL_UNIT * this.needRule(n + 'TurnTick', p));
+                    if (this.effectOn(p, EFFECT_NODDING_OFF) && this.seesEnemy(p)) this.wake(p);
+                    const asleep = this.isAsleep(p),
+                        // (Resting or asleep, fatigue doesn't go down.)
+                        still = asleep || this.isResting(p),
+                        factor = asleep ? Math.max(0, this.needRule('sleepingNeedsFactor', p)) : 1;
+                    for (const n of NEEDS.filter(n => !(still && n === 'fatigue'))) {
+                        const tick = VITAL_UNIT * this.needRule(n + 'TurnTick', p);
+                        this.tickNeed(p, n, n === 'fatigue' ? tick : tick * factor);
                     }
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
+                    if (this.effectOn(p, EFFECT_SLEEPING)) this.sleepTurn(p);
                     this.changeHp(p, this.needsEffect(p, 'Hp'));
                 }
             }
@@ -271,19 +319,140 @@
         },
         
         /*  A turn of piece p's rest: its fatigue comes up by the restingEffectFatigue rule's
-            points, up to its upper, where it's rested (and resting ends). */
+            points, up to its upper (or its effective max, if that's lower: see Weariness),
+            where it's rested (and resting ends). */
         restTurn: function(p) {
-            const {upper} = this.needBounds(p, 'fatigue'),
+            const {upper, max} = this.needBounds(p, 'fatigue'),
+                top = Math.min(upper, max),
                 v = this.needValue(p, 'fatigue'),
                 gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p));
-            this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, upper - v)));
-            if (this.needValue(p, 'fatigue') >= upper) this.removeEffect(p, EFFECT_RESTING);
+            this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, top - v)));
+            if (this.needValue(p, 'fatigue') >= top) this.removeEffect(p, EFFECT_RESTING);
         },
         
-        /*  Piece p acted, was moved or was hurt: it stops settling or resting. */
+        /*  Piece p acted, was moved or was hurt: it stops settling or resting, and wakes if
+            it's asleep. */
         breakRest: function(p) {
             this.removeEffect(p, EFFECT_SETTLING);
             this.removeEffect(p, EFFECT_RESTING);
+            this.wake(p);
+        },
+        
+        // ---- Weariness (see above) ----
+        /*  Piece p's weariness: how much it takes off its fatigue's max, in hundredths (0 for
+            none, or no needs). */
+        weariness: function(p) {
+            const v = p.vitals?.fatigue?.findModifier(MODIFIER_WEARINESS)?.value;
+            return v ? -v : 0;
+        },
+        
+        /*  Piece p's weariness changes by delta hundredths: up, it's wearier; down, less so
+            (never below none). */
+        changeWeariness: function(p, delta) {
+            const stat = p.vitals?.fatigue,
+                d = Math.max(delta, -this.weariness(p));
+            if (stat && d) stat.addModifier({type:MODIFIER_WEARINESS, value:-d, description:i18n('mod-weariness')});
+        },
+        
+        // ---- Sleep (see above) ----
+        /*  Whether piece p is asleep: nodding off or sleeping. */
+        isAsleep: function(p) {return !!(this.effectOn(p, EFFECT_NODDING_OFF) || this.effectOn(p, EFFECT_SLEEPING));},
+        
+        /*  Whether piece p is down: settling, resting or asleep. */
+        isDown: function(p) {return this.isResting(p) || this.isAsleep(p);},
+        
+        /*  Whether you have pieces, all down (see above). */
+        allDown: function() {
+            const pieces = this.piecesOf('player');
+            return pieces.length > 0 && pieces.every(p => this.isDown(p));
+        },
+        
+        /*  What a sleep rule's formula comes to for piece p, in points: of its level, its own
+            stats, and its fatigue (fatigue, lowerFatigue and upperFatigue, in points). */
+        sleepRule: function(rule, p) {
+            const b = this.needBounds(p, 'fatigue');
+            return evaluate(this.rules[rule], SLEEP_VARS, {
+                level:p.level, ...p.stats, fatigue:this.needValue(p, 'fatigue') / VITAL_UNIT,
+                lowerFatigue:b.lower / VITAL_UNIT, upperFatigue:b.upper / VITAL_UNIT
+            }) || 0;
+        },
+        
+        /*  Why piece p can't sleep: '' if it can, else 'over', 'player' (not yours, or no
+            needs), 'asleep' (it is) or 'rested' (its fatigue's above its upper). */
+        sleepProblem: function(p) {
+            const b = this.hasNeeds(p) ? this.needBounds(p, 'fatigue') : null;
+            return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isAsleep(p) ? 'asleep' :
+                this.needValue(p, 'fatigue') > b.upper ? 'rested' : '';
+        },
+        canSleep: function(p) {return !this.sleepProblem(p);},
+        
+        /*  How many turns piece p would nod off for, sleeping now: the nodOffTurns rule's, at
+            least 1. */
+        nodOffTurns: function(p) {return Math.max(1, Math.round(this.sleepRule('nodOffTurns', p)));},
+        
+        /*  Piece p of yours goes to sleep (nodding off first, a rest it's taking ending), if
+            it can, for nothing. Returns whether it did. */
+        playerSleep: function(p) {
+            const done = this.canSleep(p);
+            if (done) {
+                this.removeEffect(p, EFFECT_SETTLING);
+                this.removeEffect(p, EFFECT_RESTING);
+                this.addEffect(p, EFFECT_NODDING_OFF, this.nodOffTurns(p));
+                this._sightKey = null; // (it sees nothing now: see Sight.js)
+            }
+            return done;
+        },
+        
+        /*  Piece p has nodded off: it's sleeping. */
+        startSleeping: function(p) {
+            this.addEffect(p, EFFECT_SLEEPING, Math.max(1, Math.floor(this.rules.sleepTurns)));
+        },
+        
+        /*  A turn of piece p's sleep: its weariness goes down by the sleepingEffectWeariness
+            rule's points, then its fatigue comes up by the sleepingEffectFatigue rule's (as
+            far as its effective max); with no weariness left and its fatigue at its max, it
+            wakes. */
+        sleepTurn: function(p) {
+            const stat = p.vitals.fatigue;
+            const lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)));
+            this.changeWeariness(p, -lifts);
+            this.changeNeed(p, 'fatigue', Math.max(0, VITAL_UNIT * this.sleepRule('sleepingEffectFatigue', p)));
+            if (!this.weariness(p) && stat.isFull()) this.wake(p);
+        },
+        
+        /*  Piece p wakes, if it's asleep. */
+        wake: function(p) {
+            if (this.isAsleep(p)) {
+                this.removeEffect(p, EFFECT_NODDING_OFF);
+                this.removeEffect(p, EFFECT_SLEEPING);
+                this._sightKey = null; // (it sees again: see Sight.js)
+            }
+        },
+        
+        /*  Whether piece p would see an enemy, if it were awake (in its sight: see
+            Sight.canSee). */
+        seesEnemy: function(p) {
+            const r = this.rules.visionRadius;
+            return this.piecesOf('enemy').some(e => pkg.hex.dist(p, e) <= r && this.canSee(p, e));
+        },
+        
+        /*  Whether piece p of yours can rouse piece q: q's yours and asleep, next to it, and
+            p has the points. */
+        canRouse: function(p, q) {
+            return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
+                pkg.hex.dist(p, q) === 1 && this.canAfford(p);
+        },
+        
+        /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it
+            did. */
+        playerRouse: function(p, q) {
+            const done = this.canRouse(p, q);
+            if (done) {
+                this.wake(q);
+                this.spend(p);
+                this.afterPlayerAction();
+            }
+            return done;
         },
         
         /*  Piece p's HP changes by delta points (with hundredths): gained up to its max, or
