@@ -23,6 +23,7 @@
         INPUT_WIDTH = PANEL_WIDTH - VALUE_X - padding,
         ROW_HEIGHT = rowHeight - 6,
         DESCRIPTION_HEIGHT = 3*ROW_HEIGHT,
+        PICK_ROWS = 4,                         // the most backgrounds creation can pick
         CLOSE_LABEL = ICON_CANCEL + ' ' + i18n('btn-close'),
         CONFIRM_LABEL = ICON_CHECKED + ' ' + i18n('btn-confirm'),
         INPUT_ATTRS = {
@@ -111,7 +112,7 @@
     
     /*  The character sheet for one of your pieces: across the top, its name and its
         description (both can always be edited: a placed piece can be named), level, XP,
-        status effects, needs and equipment;
+        status effects, needs, equipment and backgrounds;
         then, side by side, its stats, and what they make it in combat: HP, action points
         (its pool, recovery and initiative), accuracy and so on. It has three modes.
         
@@ -123,11 +124,12 @@
         in, spends them; Cancel puts them all back.
         
         Creating (create): your character for a new game: a name, a description, a
-        species and a background (from the playable ones: one that fits none of the
-        other's playable ones is disabled, and choosing one the other doesn't fit changes
-        the other to the first that does), and the stats, from the species' typical ones
-        with the background's adjustments (again whenever the species or background
-        changes), + and − on each (lowering one
+        species (from the playable ones: one with a pick it has nothing to pick from is
+        disabled), a background for each of its picks (a row each, up to PICK_ROWS: what
+        each pick can be, for the species; choosing one another row of the same pick has
+        changes that one to the first not taken), and the stats, from the species'
+        typical ones with its backgrounds' adjustments (again whenever the species or a
+        background changes), + and − on each (lowering one
         gives a point back), within what creation allows (see Combat.characterProblem).
         Confirm, once it has a name and every point is in, makes it; Cancel doesn't.
         
@@ -171,12 +173,19 @@
                 self.attachToDom(input, '_typedDescription', 'input');
                 return input;
             }});
-            // Creating: its species and background
+            // Creating: its species and the backgrounds it picks (see _setPicks)
             self._speciesInput = new InputRow(container, {label:i18n('sheet-species'), make:select('_choseSpecies')});
-            self._backgroundInput = new InputRow(container, {label:i18n('sheet-background'), make:select('_choseBackground')});
+            self._pickRows = Array.from({length:PICK_ROWS}, (_, i) => new InputRow(container, {
+                label:i18n('sheet-background'), make:(parent, attrs) => {
+                    const s = new M.InputSelect(parent, attrs);
+                    s.getIDE().addEventListener('change', () => self._choseBackground(i));
+                    return s;
+                }
+            }));
+            self._rowSlots = self._pickRows.map(() => null);
             
-            // Level, XP, status, equipment, thirst, hunger and fatigue
-            self._infoRows = [0, 1, 2, 3, 4, 5, 6].map(() => row(container));
+            // Level, XP, status, thirst, hunger, fatigue, equipment and backgrounds
+            self._infoRows = [0, 1, 2, 3, 4, 5, 6, 7].map(() => row(container));
             
             // Stats on the left, combat on the right
             const columns = self._columns = new WideView(container),
@@ -201,7 +210,7 @@
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
             start from, or null for none), creates a character (see _create).
             describe(q) gives the lines for a piece q, as it is or would be:
-            {info:[[label, value], ...], combat:[[label, value], ...]} (seven and nine of
+            {info:[[label, value], ...], combat:[[label, value], ...]} (eight and nine of
             them). statMax(stat) is the most a stat can be (its species'). preview(adds) is
             p with the points of adds ({stat:n}) put in, and onConfirm(adds) spends them.
             onName(text) and onDescription(text) are called as its name and description are
@@ -239,44 +248,42 @@
         },
         
         /** @private Creates a character (see above), starting as character create
-            ({name, description, species, background, stats}: its stats, if they're
-            allowed, else its baseline). species and backgrounds are the
-            playable ones ({id, name}), and fits(speciesId, backgroundId) whether a pair
-            fits. baseline(speciesId, backgroundId) is the stats a pair starts from,
-            range(speciesId, backgroundId, stat) the range a stat can be in ([min, max]), points the points to spend, preview(ch)
-            a piece as ch would be, and describe as for show. onConfirm(ch) makes it;
-            onCancel is called if it's not made. */
-        _create: function({create:ch, title, species, backgrounds, fits, baseline, range, points, preview, describe, onConfirm, onCancel}) {
+            ({name, description, species, backgrounds (the ids picked), stats}: its stats,
+            if they're allowed, else its baseline). species are the playable ones ({id,
+            name}), and picks(speciesId) what a character of one picks: [{count,
+            choices:[{id, name}]}]. baseline(speciesId, picked) is the stats it starts
+            from with the backgrounds picked (ids, in order), range(speciesId, picked,
+            stat) the range a stat can be in ([min, max]), points the points to spend,
+            preview(ch) a piece as ch would be, and describe as for show. onConfirm(ch)
+            makes it; onCancel is called if it's not made. */
+        _create: function(opts) {
+            const {create:ch, title, species, picks, baseline, range, points, preview, describe, onConfirm, onCancel} = opts;
             const self = this,
-                setOptions = (input, list, enabled) => {
-                    const select = input.input;
-                    select.setOptions(list.map(o => ({value:o.id, label:o.name})));
-                    [...select.getIDE().options].forEach((o, i) => {o.disabled = !enabled(list[i].id);});
-                };
-            self._fits = fits;
-            self._speciesList = species;
-            self._backgroundList = backgrounds;
-            self._baseline = () => baseline(self._speciesInput.input.getIDE().value, self._backgroundInput.input.getIDE().value);
+                speciesSelect = self._speciesInput.input,
+                // (A species with a pick it has nothing to pick from can't be had.)
+                possible = id => picks(id).every(s => s.count === 0 || s.choices.length > 0);
+            self._picksOf = picks;
+            self._baseline = () => baseline(speciesSelect.getIDE().value, self._picked());
             self._onCancel = onCancel;
             self._setMode('create', title, {
                 describe,
                 onConfirm: adds => onConfirm(self._character(adds)),
                 base: () => self._baseline(),
                 limits: stat => {
-                    const [min, max] = range(self._speciesInput.input.getIDE().value, self._backgroundInput.input.getIDE().value, stat),
+                    const [min, max] = range(speciesSelect.getIDE().value, self._picked(), stat),
                         base = self._baseline()[stat];
                     return [min - base, max - base];
                 },
                 points: () => points,
                 piece: adds => preview(self._character(adds))
             });
-            setOptions(self._speciesInput, species, id => backgrounds.some(b => fits(id, b.id)));
-            setOptions(self._backgroundInput, backgrounds, id => species.some(s => fits(s.id, id)));
+            speciesSelect.setOptions(species.map(o => ({value:o.id, label:o.name})));
+            [...speciesSelect.getIDE().options].forEach((o, i) => {o.disabled = !possible(species[i].id);});
             self._nameInput.input.setValue(ch?.name ?? '');
             self._descriptionInput.input.setValue(ch?.description ?? '');
-            const sp = species.find(s => s.id === ch?.species && backgrounds.some(b => fits(s.id, b.id))) ?? species.find(s => backgrounds.some(b => fits(s.id, b.id)));
-            self._speciesInput.input.getIDE().value = sp?.id ?? '';
-            self._backgroundInput.input.getIDE().value = backgrounds.find(b => b.id === ch?.background && fits(sp?.id, b.id))?.id ?? backgrounds.find(b => fits(sp?.id, b.id))?.id ?? '';
+            const sp = species.find(s => s.id === ch?.species && possible(s.id)) ?? species.find(s => possible(s.id));
+            speciesSelect.getIDE().value = sp?.id ?? '';
+            self._setPicks(Array.isArray(ch?.backgrounds) ? ch.backgrounds : []);
             // Its stats, if they're its baseline with points that are allowed
             const base = sp ? self._baseline() : {},
                 adds = Object.fromEntries(STATS.map(s => [s, (ch?.stats?.[s] ?? base[s]) - base[s]])),
@@ -305,12 +312,48 @@
             // (Close, just showing, in red, as other dialogs' Close and Cancel are.)
             footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
             footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
-            for (const r of [self._speciesInput, self._backgroundInput]) r.setVisible(creating);
+            for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
             self._pointsRow.setVisible(editing);
             for (const r of self._statRows) {
                 r.minusBtn.setVisible(editing);
                 r.plusBtn.setVisible(editing);
             }
+        },
+        
+        /** @private The picks' rows for the species chosen: a row for each background
+            it picks (see _create: picks), in order, each with what its pick can be, set to
+            the next of wanted (ids) where that's one of them and not taken by another row
+            of its pick, else the first not taken. The rows left over are hidden. */
+        _setPicks: function(wanted) {
+            const self = this,
+                next = [...wanted],
+                slots = self._picksOf(self._speciesInput.input.getIDE().value);
+            self._rowSlots = self._pickRows.map(() => null); // each row's pick (its slot), or null
+            let i = 0;
+            slots.forEach((s, k) => {
+                const taken = [];
+                for (let n = Math.min(s.count, s.choices.length); n > 0 && i < PICK_ROWS; n--, i++) {
+                    const select = self._pickRows[i].input;
+                    let id = next.shift();
+                    if (!s.choices.some(o => o.id === id) || taken.includes(id)) {
+                        id = s.choices.find(o => !taken.includes(o.id)).id;
+                    }
+                    taken.push(id);
+                    select.setOptions(s.choices.map(o => ({value:o.id, label:o.name})));
+                    select.getIDE().value = id;
+                    self._rowSlots[i] = k;
+                }
+            });
+            if (slots.reduce((n, s) => n + Math.min(s.count, s.choices.length), 0) > PICK_ROWS) {
+                console.warn('Character creation shows only', PICK_ROWS, 'background picks');
+            }
+            self._pickRows.forEach((r, j) => r.setVisible(self._rowSlots[j] != null));
+            self._slots = slots;
+        },
+        
+        /** @private The backgrounds picked (ids, in order). */
+        _picked: function() {
+            return this._pickRows.filter((r, i) => this._rowSlots[i] != null).map(r => r.input.getIDE().value);
         },
         
         /** @private The character being created, with the points of adds put in. */
@@ -322,32 +365,34 @@
                 name:self._nameInput.input.value ?? '',
                 description:self._descriptionInput.input.value ?? '',
                 species:speciesId,
-                background:self._backgroundInput.input.getIDE().value,
+                backgrounds:self._picked(),
                 stats:Object.fromEntries(STATS.map(s => [s, base[s] + (adds[s] ?? 0)]))
             };
         },
         
-        /** @private The species was chosen: if the background doesn't fit it, the first
-            that does, and the stats as the species has them. */
+        /** @private The species was chosen: its picks (keeping those that still can be),
+            and the stats as it has them. */
         _choseSpecies: function(_event) {
-            const self = this,
-                species = self._speciesInput.input.getIDE().value,
-                background = self._backgroundInput.input.getIDE();
-            if (!self._fits(species, background.value)) {
-                background.value = self._backgroundList.find(b => self._fits(species, b.id))?.id ?? '';
-            }
+            const self = this;
+            self._setPicks(self._picked());
             self._adds = {};
             self.refresh();
         },
         
-        /** @private The background was chosen: if the species doesn't fit it, the first
-            that does, and the stats as the species has them. */
-        _choseBackground: function(_event) {
+        /** @private A background was chosen, in row i: another row of the same pick that had it
+            changes to the first not taken, and the stats are as the backgrounds have
+            them. */
+        _choseBackground: function(i) {
             const self = this,
-                background = self._backgroundInput.input.getIDE().value,
-                species = self._speciesInput.input.getIDE();
-            if (!self._fits(species.value, background)) {
-                species.value = self._speciesList.find(s => self._fits(s.id, background))?.id ?? '';
+                k = self._rowSlots[i];
+            if (k != null) {
+                const id = self._pickRows[i].input.getIDE().value,
+                    same = self._pickRows.filter((r, j) => j !== i && self._rowSlots[j] === k),
+                    clash = same.find(r => r.input.getIDE().value === id);
+                if (clash) {
+                    const taken = [id, ...same.filter(r => r !== clash).map(r => r.input.getIDE().value)];
+                    clash.input.getIDE().value = self._slots[k].choices.find(o => !taken.includes(o.id))?.id ?? '';
+                }
             }
             self._adds = {};
             self.refresh();
@@ -416,7 +461,8 @@
             });
             let ready = !editing || left === 0;
             if (self._mode === 'create') {
-                ready = ready && !!(self._nameInput.input.value ?? '').trim() && !!self._speciesInput.input.getIDE().value && !!self._backgroundInput.input.getIDE().value;
+                ready = ready && !!(self._nameInput.input.value ?? '').trim() &&
+                    !!self._speciesInput.input.getIDE().value && self._picked().every(id => !!id);
             }
             self.getFooterView().confirmBtn.setDisabled(!ready);
             self._columns.setHeight(Math.max(self._left.height, self._right.height));

@@ -288,6 +288,7 @@ myt.I18N.setDictionary({
 
 // The character sheet
 "dlg-sheet-title":"$0 · $1 · $2",
+"dlg-sheet-title-plain":"$0 · $1",
 "dlg-create-title":"Create your character",
 "sheet-level":"Level",
 "sheet-xp":"XP",
@@ -313,6 +314,8 @@ myt.I18N.setDictionary({
 "need-fatigue-low":"Drowsy",
 "need-fatigue-high":"Well rested",
 "sheet-equipment-none":"Nothing",
+"sheet-backgrounds":"Backgrounds",
+"sheet-backgrounds-none":"None",
 "effect-turn":"$0 (1 more turn)",
 "effect-turns":"$0 ($1 more turns)",
 "sheet-stats":"Stats",

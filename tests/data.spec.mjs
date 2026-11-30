@@ -21,8 +21,8 @@ test('the data is init.json5\'s tables and those of the files it includes: rules
     }))));
     expect(r).toEqual({
         tables:[
-            'backgrounds', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures', 'floors', 'holes', 'itemCategories', 'items',
-            'maps', 'materials', 'rules', 'shadow', 'solids', 'species'
+            'backgrounds', 'character', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures', 'floors', 'holes',
+            'itemCategories', 'items', 'maps', 'materials', 'rules', 'shadow', 'solids', 'species'
         ],
         maps:true, rules:'number', species:true, solids:true
     });
@@ -51,4 +51,15 @@ test('a file included twice, or one that can\'t be loaded, is an error, and ther
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadIndex(done)))).toBe(null);
     expect(errors.some(e => e.includes('Data file entities.json5 is included more than once'))).toBe(true);
     expect(errors.some(e => e.includes('Unable to parse') && e.includes('missing.json5'))).toBe(true);
+});
+
+test('the data: every playable species has something for each of the character block\'s picks', async ({page}) => {
+    await startGame(page, {realData:true});
+    const lonely = await page.evaluate(() => {
+        const g = hc.app.game;
+        return hc.species.list()
+            .filter(s => s.playable && g.characterSlots(s.id).some(p => !p.fixed && p.count > 0 && !p.choices.length))
+            .map(s => s.id);
+    });
+    expect(lonely).toEqual([]);
 });

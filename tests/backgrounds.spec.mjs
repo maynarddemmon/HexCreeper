@@ -1,16 +1,17 @@
 import {test, expect} from '@playwright/test';
-import {startGame, SHEET_TITLE} from './helpers.mjs';
+import {startGame, SHEET_TITLE, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
 });
 
-// Runs fn (in the page) with init.json5's data, then puts its species, backgrounds and
-// enemies back as they were.
+// Runs fn (in the page) with init.json5's data, then puts its species, backgrounds,
+// character block and enemies back as they were.
 const withData = (page, fn) => page.evaluate(fn => new Promise(done => hc.maps.loadIndex(data => {
     const out = new Function('data', 'return (' + fn + ')(data);')(data);
     hc.species.define(data.species);
     hc.backgrounds.define(data.backgrounds);
+    hc.character = hc.parseCharacter(data.character ?? {}, '');
     hc.defineEnemies(data.enemies, data.enemyGroups);
     done(out);
 })), fn.toString());
@@ -23,12 +24,19 @@ test('backgrounds: urchin and reaver playable, denizen not; your pieces are huma
             reaver = g.addPiece('core', 'enemy', 5, 0, null, 'goblin_reaver');
         return {
             playable:Object.fromEntries(['urchin', 'denizen', 'reaver'].map(id => [id, hc.backgrounds.get(id).playable])),
-            you:[c.species, c.background],
+            you:[c.species, c.backgrounds],
             // (A creeper has no backgrounds of its own: a denizen.)
-            enemies:[plain.background, hc.enemies.get('goblin').backgrounds.includes(gob.background), reaver.background]
+            enemies:[
+                plain.backgrounds,
+                gob.backgrounds.length === 1 && ['urchin', 'denizen'].includes(gob.backgrounds[0].id),
+                reaver.backgrounds
+            ]
         };
     });
-    expect(r).toEqual({playable:{urchin:true, denizen:false, reaver:true}, you:['human', 'urchin'], enemies:['denizen', true, 'reaver']});
+    expect(r).toEqual({
+        playable:{urchin:true, denizen:false, reaver:true}, you:['human', [{id:'urchin', picked:true}]],
+        enemies:[[{id:'denizen', picked:false}], true, [{id:'reaver', picked:false}]]
+    });
 });
 
 test('a species and a background fit if each allows the other', async ({page}) => {
@@ -53,7 +61,7 @@ test('a species and a background fit if each allows the other', async ({page}) =
     expect(r).toEqual([true, false, true, true, true, false, false, false]);
 });
 
-test('your pieces get the species and background they\'re given, if they fit, else the first playable ones that do', async ({page}) => {
+test('your pieces get the backgrounds they\'re given, else the character block\'s, each pick its first choice', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({
             human:{name:'Human', playable:true},
@@ -64,58 +72,161 @@ test('your pieces get the species and background they\'re given, if they fit, el
             urchin:{name:'Urchin', playable:true, species:['human']},
             tinker:{name:'Tinker', playable:true}
         });
-        const g = hc.app.game, p = g.addPiece('core', 'player', 9, 9), out = [];
-        for (const [s, b] of [[undefined, undefined], ['gnome', undefined], ['gnome', 'urchin'], ['human', 'tinker'], ['human', 'wanderer']]) {
+        const g = hc.app.game, p = g.addPiece('core', 'player', 9, 9), out = [],
+            given = id => [{id, picked:true}];
+        const cases = [[undefined, undefined], ['gnome', undefined], ['gnome', given('urchin')], ['human', given('wanderer')]];
+        for (const [s, b] of cases) {
             g.giveProfile(p, undefined, s, b);
-            out.push(p.species + ' ' + p.background);
+            out.push(p.species + ' ' + g.backgroundIds(p).join(','));
         }
         g.removePiece(p);
         return out;
     });
-    // (The wanderer isn't playable.)
-    expect(r).toEqual(['human urchin', 'gnome tinker', 'gnome tinker', 'human tinker', 'human urchin']);
+    // (One picked from "*": the first playable one that fits. Given, whatever they are.)
+    expect(r).toEqual(['human urchin', 'gnome tinker', 'gnome urchin', 'human wanderer']);
 });
 
-test('an enemy gets one of its backgrounds that fits its species, at random; none, with an error, if none do', async ({page}) => {
+test('an enemy\'s backgrounds are its profile\'s block, picked at random: named ones whether they fit or not', async ({page}) => {
     const errors = [];
     page.on('console', m => {if (m.type() === 'error') errors.push(m.text());});
     const r = await withData(page, () => {
-        hc.species.define({orc:{name:'Orc', backgrounds:['raider', 'brute', 'shaman']}});
+        hc.species.define({orc:{name:'Orc', backgrounds:['raider', 'brute', 'shaman', 'cook']}});
         hc.backgrounds.define({
             raider:{name:'Raider'},
             brute:{name:'Brute'},
             shaman:{name:'Shaman', species:['goblin']},
+            cook:{name:'Cook'},
             denizen:{name:'Denizen'}
         });
         hc.enemies.define({
-            orc:{name:'Orc', species:'orc', backgrounds:['raider', 'brute', 'shaman']},
+            orc:{name:'Orc', species:'orc', backgrounds:[[1, ['raider', 'shaman']], [1, '*']]},
+            pair:{name:'Pair', species:'orc', backgrounds:[[2, '*']]},
             plain:{name:'Plain', species:'orc'},
-            lost:{name:'Lost', species:'orc', backgrounds:['shaman']}
+            bad:{name:'Bad', species:'orc', backgrounds:['raider']}
         });
-        const g = hc.app.game, seen = new Set();
-        for (let i = 0; i < 40; i++) seen.add(g.addPiece('core', 'enemy', 20 + i, 0, null, 'orc').background);
+        const g = hc.app.game, ids = p => g.backgroundIds(p), seen = new Set(), pairs = new Set();
+        for (let i = 0; i < 40; i++) {
+            seen.add(ids(g.addPiece('core', 'enemy', 20 + i, 0, null, 'orc')).join(' '));
+            pairs.add(ids(g.addPiece('core', 'enemy', 20 + i, 2, null, 'pair')).sort().join(' '));
+        }
         return {
             seen:[...seen].sort(),
-            plain:g.addPiece('core', 'enemy', 0, 20, null, 'plain').background,
-            lost:g.addPiece('core', 'enemy', 2, 20, null, 'lost').background,
-            chosen:(() => {
+            pairs:[...pairs].sort(),
+            plain:ids(g.addPiece('core', 'enemy', 0, 20, null, 'plain')),
+            bad:!!hc.enemies.get('bad'),
+            given:(() => {
                 const p = g.addPiece('core', 'enemy', 4, 20);
-                g.giveProfile(p, 'orc', undefined, 'brute');
-                return p.background;
+                g.giveProfile(p, 'orc', undefined, [{id:'cook', picked:true}]);
+                return ids(p);
             })()
         };
     });
-    // The shaman is only for goblins; an orc doesn't allow a denizen (the default).
-    expect(r).toEqual({seen:['brute', 'raider'], plain:'', lost:'', chosen:'brute'});
-    expect(errors.some(e => e.includes('Enemy lost has no background that fits its species orc'))).toBe(true);
+    // The shaman is only for goblins, but named; "*" is what fits and its block doesn't name
+    // (for the orc, a brute or a cook, not a raider or a shaman); two of them, never the
+    // same one twice. An orc doesn't allow a denizen (the default), but it's named.
+    expect(r).toEqual({
+        seen:['raider brute', 'raider cook', 'shaman brute', 'shaman cook'],
+        pairs:['brute cook', 'brute raider', 'cook raider'],
+        plain:['denizen'], bad:false, given:['cook']
+    });
+    expect(errors.some(e => e.includes('Profile bad has backgrounds that aren\'t a background block'))).toBe(true);
 });
 
-test('the character sheet names the species and background', async ({page}) => {
+test('the character block: given ones whether they fit or not, picks from fewer than their count get as many as there are', async ({page}) => {
+    const r = await withData(page, () => {
+        hc.species.define({human:{name:'Human', playable:true}});
+        hc.backgrounds.define({
+            adventurer:{name:'Adventurer', statAdj:{con:1}},
+            urchin:{name:'Urchin', playable:true, statAdj:{dex:1}},
+            soldier:{name:'Soldier', playable:true, statAdj:{str:1, dex:1}},
+            hermit:{name:'Hermit'}
+        });
+        const g = hc.app.game,
+            block = picks => hc.parseCharacter({backgrounds:picks}, 'Test'),
+            slots = picks => g.characterSlots('human', block(picks)),
+            all = (picks, picked) => g.characterBackgrounds({species:'human', backgrounds:picked}, block(picks));
+        return {
+            slots:slots([[1, 'adventurer'], [1, '*'], [1, ['hermit', 'urchin']]]),
+            all:all([[1, 'adventurer'], [3, '*']], ['soldier']),
+            none:all([], []),
+            zero:all([[0, 'adventurer'], [0, '*']], []),
+            baseline:g.baselineStats('human', ['adventurer', 'urchin', 'soldier']),
+            bad:[[[1]], [['1', 'urchin']], [[1, ['*']]], [[1, '']], 'urchin'].map(block)
+        };
+    });
+    expect(r.slots).toEqual([
+        {fixed:'adventurer', count:1}, {count:1, choices:['soldier']}, {count:1, choices:['hermit', 'urchin']}
+    ]);
+    // Two left for three: both, the one picked first
+    expect(r.all).toEqual([{id:'adventurer', picked:false}, {id:'soldier', picked:true}, {id:'urchin', picked:true}]);
+    expect(r.none).toEqual([]);
+    expect(r.zero).toEqual([]);
+    // They add up
+    expect(r.baseline).toMatchObject({str:11, dex:12, con:11});
+    expect(r.bad).toEqual([null, null, null, null, null]);
+});
+
+test('a new character has what its block gives, the picked first; each one\'s items in turn, the first to equip a slot keeping it', async ({page}) => {
+    const r = await withData(page, () => {
+        hc.backgrounds.define({
+            ...Object.fromEntries(hc.backgrounds.list().map(b => [b.id, {name:b.name, playable:b.playable}])),
+            kit:{name:'Kit', items:['club', 'flask']},
+            fencer:{name:'Fencer', playable:true, items:['long_sword']}
+        });
+        const g = hc.app.game, ch = {...g.character, backgrounds:['fencer']};
+        const block = hc.parseCharacter({backgrounds:[[1, 'kit'], [1, ['fencer', 'urchin']]]}, 'Test');
+        g.gameMap = {...g.gameMap, character:block};
+        g.character = {...ch, stats:g.baselineStats(ch.species, ['kit', 'fencer'])};
+        g.character.stats.int += g.creationPoints();
+        const problem = g.characterProblem(g.character);
+        g.reset();
+        const c = g.getPlayerCore();
+        return {
+            problem, backgrounds:c.backgrounds,
+            items:c.inventory.items.map(it => it.kind + (it.equipped ? '*' : ''))
+        };
+    });
+    expect(r).toEqual({
+        problem:'', backgrounds:[{id:'kit', picked:false}, {id:'fencer', picked:true}],
+        items:['club*', 'flask', 'long_sword']
+    });
+});
+
+test('a map\'s own character block takes the place of the data\'s', async ({page}) => {
+    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:JSON.stringify({
+        tileGenerator:{type:'proximity'}, spawnGenerator:{type:'proximity'}, enemyAI:{type:'squad'},
+        character:{backgrounds:[[1, 'soldier']]}
+    })}));
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('warrens', m => {
+        const g = hc.app.game;
+        g.gameMap = {...g.gameMap, character:m.character};
+        const ids = g.characterBackgrounds({species:'human', backgrounds:[]}).map(b => b.id);
+        g.gameMap = {...g.gameMap, character:undefined};
+        done([m.character, ids, g.characterBackgrounds({species:'human', backgrounds:['urchin']}).map(b => b.id)]);
+    })));
+    expect(r).toEqual([{backgrounds:[{count:1, ids:['soldier'], fixed:true}]}, ['soldier'], ['urchin']]);
+});
+
+test('the character sheet names the species and the picked backgrounds; its details all of them', async ({page}) => {
     await page.evaluate(() => {
-        hc.app.game.selectedId = hc.app.game.playerCoreId;
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.selectedId = c.id;
+        c.backgrounds = [{id:'denizen', picked:false}, ...c.backgrounds];
     });
     await page.keyboard.press('h');
     await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    const names = await page.evaluate(() => ['denizen', 'urchin'].map(id => hc.backgrounds.get(id).name));
+    const line = page.getByText(T('sheet-backgrounds'), {exact:true}).locator('xpath=..');
+    await expect(line).toContainText(names.join(', '));
+    // With none picked, just the species
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {hc.app.game.getPlayerCore().backgrounds = [{id:'denizen', picked:false}];});
+    await page.keyboard.press('h');
+    const title = await page.evaluate(() => {
+        const g = hc.app.game;
+        return [g.getPlayerCore().name, hc.species.get('human').name];
+    });
+    await expect(page.getByText(T('dlg-sheet-title-plain', ...title), {exact:true})).toBeVisible();
 });
 
 test('a background adjusts its species\' typical stats: the baseline, kept in the species\' range', async ({page}) => {
@@ -130,21 +241,14 @@ test('a background adjusts its species\' typical stats: the baseline, kept in th
             worse:{name:'Worse', statAdj:{str:1.5}}
         });
         const g = hc.app.game, p = g.addPiece('core', 'player', 9, 9),
-            human = g.baselineStats('human', 'smith'), gnome = g.baselineStats('gnome', 'smith');
-        g.giveProfile(p, undefined, 'human', 'smith');
+            human = g.baselineStats('human', ['smith']), gnome = g.baselineStats('gnome', ['smith']);
+        g.giveProfile(p, undefined, 'human', [{id:'smith', picked:true}]);
         const out = {human:[human.str, human.cha, human.agl], gnome:gnome.str, piece:[p.stats.str, p.stats.cha],
-            range:g.creationRange('human', 'smith', 'str'), bad:[!!hc.backgrounds.get('bad'), !!hc.backgrounds.get('worse')]};
+            range:g.creationRange('human', ['smith'], 'str'),
+            bad:[!!hc.backgrounds.get('bad'), !!hc.backgrounds.get('worse')]};
         g.removePiece(p);
         return out;
     });
     // A gnome's str is at most 8. The range is 2 below and 3 above the baseline (12).
     expect(r).toEqual({human:[12, 8, 10], gnome:8, piece:[12, 8], range:[10, 15], bad:[false, false]});
-});
-
-test('the data: every playable species has a playable background that fits it', async ({page}) => {
-    const lonely = await page.evaluate(() => {
-        const g = hc.app.game, playable = hc.backgrounds.list().filter(b => b.playable);
-        return hc.species.list().filter(s => s.playable && !playable.some(b => g.backgroundFits(s.id, b.id))).map(s => s.id);
-    });
-    expect(lonely).toEqual([]);
 });

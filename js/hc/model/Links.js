@@ -84,8 +84,8 @@
             this.spendGold(cost, parent);
             const p = this.addPiece('core', 'player', x, y, parent.id),
                 core = this.getPlayerCore();
-            // (Of your core's species and background.)
-            if (core) this.giveProfile(p, undefined, core.species, core.background);
+            // (Of your core's species and backgrounds.)
+            if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
             this.piecesPlaced++;
             this.recomputeRanks();
             p.hp = p.maxHp;

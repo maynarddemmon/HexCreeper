@@ -137,8 +137,8 @@ test('backgrounds give items: your character starts with them, equipped, and an 
         const g = hc.app.game, c = g.getPlayerCore(),
             kinds = p => p.inventory.items.map(it => it.kind + (it.equipped ? '*' : '')).sort(),
             out = [hc.backgrounds.get('soldier').items.map(i => i.kind), kinds(c)];   // Tess, an urchin
-        const base = g.baselineStats(g.character.species, 'soldier');
-        g.character = {...g.character, background:'soldier', stats:{...base, str:base.str + 2}};
+        const base = g.baselineStats(g.character.species, ['soldier']);
+        g.character = {...g.character, backgrounds:['soldier'], stats:{...base, str:base.str + 2}};
         g.reset();
         out.push(kinds(g.getPlayerCore()), g.goldHeld(), g.characterProblem(g.character));
         // A goblin reaver: its own short sword (equipped first) and food (mold cake, and

@@ -47,7 +47,7 @@ test('saving with the header button, then reloading, carries on the same game', 
     // Taken after saving: what's in sight is only worked out as the board is drawn, so
     // before then the cells seen may not be up to date yet.
     const before = await snapshot(page);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')).version)).toBe(12);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')).version)).toBe(SAVE_VERSION);
 
     await page.reload();
     await waitForGame(page);

@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-29
+- **Several backgrounds** a creature, from a background block (`[[count, what], ...]`: an id given, a list or `"*"` to pick from). Characters' is `character`'s in `entities.json5` (a map can have its own), `[[1, "adventurer"], [1, "*"]]`: every character is an **adventurer**, which has the canteen, food and belt pouch, and the backgrounds and enemies no longer carry canteens. Enemies' profiles have blocks too, picked at random. `piece.background` became `piece.backgrounds`. Save format 13.
 - When enemies coming into view stop Go to, Explore or Rest, the view pans and zooms (animated) to frame the piece and them inside the follow margin.
 - `App.js` split: Go to, Explore, Rest, Snake and Tree moved into `control/AutoPilot.js`, and the Inventory dialog's actions into `control/InventoryControl.js`.
 - The history notes in DESIGN.md and in code comments moved here.

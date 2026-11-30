@@ -215,6 +215,9 @@
                                 if (!pkg.species.get(s)) console.warn('Background', b.id, 'allows species', s, 'which there is none of');
                             }
                         }
+                        pkg.character = (data.character !== undefined && pkg.parseCharacter(data.character, 'The data')) ||
+                            pkg.parseCharacter({}, '');
+                        pkg.warnBackgrounds(pkg.character.backgrounds, 'The character block');
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
                         for (const it of pkg.items.list()) {
                             for (const e of pkg.Items.CONSUME_EFFECTS) {
@@ -273,7 +276,9 @@
                             tileGenerator:componentOf(pkg.TileGenerator, data.tileGenerator, where + ' tile generator'),
                             spawnGenerator:componentOf(pkg.SpawnGenerator, data.spawnGenerator, where + ' spawn generator'),
                             enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
-                            objectives:pkg.goals.fromMap(data)
+                            objectives:pkg.goals.fromMap(data),
+                            // (Its own background block for characters, if it has one: else the data's)
+                            character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };
                         loaded.set(id, gameMap);
                     } catch (err) {

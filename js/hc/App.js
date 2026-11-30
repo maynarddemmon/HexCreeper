@@ -172,13 +172,18 @@
         },
         
         /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
+        // The names of the backgrounds with these ids, in a list ('' for none)
+        backgroundNames = ids => ids.map(id => pkg.backgrounds.get(id)?.name ?? id).join(', '),
+        
         describePiece = q => ({
             info:[
                 [i18n('sheet-level'), q.level],
                 [i18n('sheet-xp'), formatXp(q.xp) + '/' + formatXp(game.xpRule('xpToLevel', q))],
                 [i18n('sheet-effects'), formatEffects(q) || i18n('sheet-effects-none')],
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
-                [i18n('sheet-equipment'), game.equipment(q).map(it => game.itemLabel(it)).join(', ') || i18n('sheet-equipment-none')]
+                [i18n('sheet-equipment'), game.equipment(q).map(it => game.itemLabel(it)).join(', ') ||
+                    i18n('sheet-equipment-none')],
+                [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')]
             ],
             combat:[
                 [i18n('sheet-hp'), q.hp + '/' + q.maxHp],
@@ -200,9 +205,12 @@
             V.menuOpen = false;
             draw();
             characterSheet ??= new pkg.CharacterSheet(appView);
-            const title = () => i18n(
-                'dlg-sheet-title', logName(game.whoOf(p), true), pkg.species.get(p.species)?.name ?? '', pkg.backgrounds.get(p.background)?.name ?? ''
-            );
+            // (Its picked backgrounds: the ones every character has would make it long.)
+            const title = () => {
+                const picked = backgroundNames((p.backgrounds ?? []).filter(b => b.picked).map(b => b.id));
+                return i18n(picked ? 'dlg-sheet-title' : 'dlg-sheet-title-plain',
+                    logName(game.whoOf(p), true), pkg.species.get(p.species)?.name ?? '', picked);
+            };
             characterSheet.show(p, {
                 title:title(),
                 onDescription:text => {
@@ -237,7 +245,7 @@
         },
         
         /*  The character sheet for creating your character for a new game (in the map
-            gameMap's rules), starting from the last you created. onConfirm(ch) is called
+            gameMap's rules and character block), starting from the last you created. onConfirm(ch) is called
             with it (and it's remembered for next time); onCancel if you cancel. */
         createCharacter = (gameMap, onConfirm, onCancel) => {
             characterSheet ??= new pkg.CharacterSheet(appView);
@@ -253,18 +261,24 @@
                         game.rules = saved;
                     }
                 },
-                playable = table => table.list().filter(e => e.playable).map(({id, name}) => ({id, name}));
+                playable = table => table.list().filter(e => e.playable).map(({id, name}) => ({id, name})),
+                block = game.characterBlock(gameMap),
+                // All the backgrounds a character of a species has, with those picked
+                all = (species, picked) => game.characterBackgrounds({species, backgrounds:picked}, block)
+                    .map(b => b.id);
             characterSheet.show(null, {
                 create:lastCharacter(),
                 title:i18n('dlg-create-title'),
                 species:playable(pkg.species),
-                backgrounds:playable(pkg.backgrounds),
-                fits:(s, b) => game.backgroundFits(s, b),
-                baseline:(species, background) => game.baselineStats(species, background),
-                range:(species, background, stat) => inRules(() => game.creationRange(species, background, stat)),
+                // (The picks: what's given isn't to choose.)
+                picks:species => game.characterSlots(species, block).filter(s => !s.fixed).map(({count, choices}) => ({
+                    count, choices:choices.map(id => ({id, name:pkg.backgrounds.get(id).name}))
+                })),
+                baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
+                range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
                 points:inRules(() => game.creationPoints()),
                 preview:ch => inRules(() => {
-                    const q = game.characterPiece(ch);
+                    const q = game.characterPiece(ch, block);
                     q.ap = game.apMax(q);
                     return q;
                 }),
@@ -1243,8 +1257,8 @@
         /*  Begins a new game in the map gameMap (with its rules and components), with the
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
-            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives} = gameMap;
-            game.gameMap = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives};
+            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character} = gameMap;
+            game.gameMap = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character};
             game.seed = seed;
             game.character = ch;
             appView.newGame();

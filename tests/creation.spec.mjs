@@ -13,7 +13,7 @@ test.beforeEach(async ({page}) => {
     await pinRules(page);
 });
 
-test('a character must have a name, a playable species and background that fit, and its points spent within limits', async ({page}) => {
+test('a character must have a name, a playable species, a pick for each of its block\'s picks, and its points spent within limits', async ({page}) => {
     const r = await page.evaluate(ch => {
         const g = hc.app.game,
             problem = changes => g.characterProblem({...ch, ...changes}),
@@ -23,7 +23,10 @@ test('a character must have a name, a playable species and background that fit, 
             name:[problem({name:''}), problem({name:'   '}), problem({name:'x'.repeat(65)}), problem({name:'x'.repeat(64)})],
             description:[problem({description:'x'.repeat(1025)}), problem({description:'x'.repeat(1024)})],
             species:[problem({species:'goblin'}), problem({species:'nobody'})],
-            background:problem({background:'denizen'}),
+            background:[
+                problem({backgrounds:['denizen']}), problem({backgrounds:[]}), problem({backgrounds:['urchin', 'reaver']}),
+                problem({backgrounds:'urchin'})
+            ],
             stats:[
                 // (From the urchin's baseline: int and cha 9.)
                 problem({stats:stats({int:9})}),                     // a point not spent
@@ -32,7 +35,7 @@ test('a character must have a name, a playable species and background that fit, 
                 problem({stats:stats({str:8, int:13, cha:9})}),      // 2 below, 4 above: too far
                 problem({stats:stats({str:8, int:12, cha:10})})      // 2 below, 3 above (and 1)
             ],
-            range:g.creationRange('human', 'urchin', 'str')
+            range:g.creationRange('human', ['urchin'], 'str')
         };
     }, TEST_CHARACTER);
     expect(r).toEqual({
@@ -40,7 +43,7 @@ test('a character must have a name, a playable species and background that fit, 
         name:['name', 'name', 'name', ''],
         description:['description', ''],
         species:['species', 'species'],
-        background:'background',
+        background:['background', 'background', 'background', 'background'],
         stats:['stats', '', 'stats', 'stats', ''],
         range:[8, 13]
     });
@@ -51,8 +54,8 @@ test('a new game\'s core is the character created; pieces placed are of its spec
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         delete g.giveProfile;    // (clearBoard's)
-        g.character = {name:' Brin ', description:'Short and stubborn.', species:'dwarf', background:'reaver',
-            stats:{...g.baselineStats('dwarf', 'reaver'), str:g.baselineStats('dwarf', 'reaver').str + 2}};
+        g.character = {name:' Brin ', description:'Short and stubborn.', species:'dwarf', backgrounds:['reaver'],
+            stats:{...g.baselineStats('dwarf', ['reaver']), str:g.baselineStats('dwarf', ['reaver']).str + 2}};
         g.reset();
         const c = g.getPlayerCore();
         g.setGold(100);
@@ -60,10 +63,18 @@ test('a new game\'s core is the character created; pieces placed are of its spec
         const {x, y} = g.placeCells(c)[0];
         g.playerPlace(x, y, c);
         const p = g.pieceAt(x, y);
-        return {core:[c.name, c.description, c.species, c.background, c.stats.str - g.baselineStats('dwarf', 'reaver').str, c.hp === c.maxHp],
-            placed:[p.name, p.species, p.background], who:g.whoOf(c).name};
+        return {
+            core:[
+                c.name, c.description, c.species, g.backgroundIds(c), c.stats.str - g.baselineStats('dwarf', ['reaver']).str,
+                c.hp === c.maxHp
+            ],
+            placed:[p.name, p.species, p.backgrounds], who:g.whoOf(c).name
+        };
     });
-    expect(r).toEqual({core:['Brin', 'Short and stubborn.', 'dwarf', 'reaver', 2, true], placed:[undefined, 'dwarf', 'reaver'], who:'Brin'});
+    expect(r).toEqual({
+        core:['Brin', 'Short and stubborn.', 'dwarf', ['reaver'], 2, true],
+        placed:[undefined, 'dwarf', [{id:'reaver', picked:true}]], who:'Brin'
+    });
 });
 
 // New game, Start: the creation sheet.
@@ -111,7 +122,7 @@ test('creating a character: from the last made, + and − within the limits, Con
     expect(r).toEqual(['Wren', 'Quick to anger.', 13, 8, 9, 10, 'Wren']);
 });
 
-test('species and background: those that fit nothing are disabled; choosing one the other doesn\'t fit changes the other', async ({page}) => {
+test('a species with a pick it has nothing to pick from is disabled; a pick shows what fits the species', async ({page}) => {
     await page.evaluate(() => {
         hc.species.define({
             human:{name:'Human', playable:true},
@@ -129,17 +140,16 @@ test('species and background: those that fit nothing are disabled; choosing one 
         background = page.getByRole('combobox', {name:T('sheet-background')}),
         disabled = select => select.evaluate(s => [...s.options].filter(o => o.disabled).map(o => o.value));
     expect(await disabled(species)).toEqual(['ogre']);
-    expect(await disabled(background)).toEqual(['hermit']);
     await expect(species).toHaveValue('human');
     await expect(background).toHaveValue('urchin');
+    const options = () => background.evaluate(s => [...s.options].map(o => o.value));
+    expect(await options()).toEqual(['urchin', 'tinker']);
     // A gnome isn't an urchin: the first background that fits it. Its stats are a gnome's.
     await species.selectOption('gnome');
     await expect(background).toHaveValue('tinker');
+    expect(await options()).toEqual(['tinker']);
     await expect(page.getByText(T('stat-int'), {exact:true}).locator('xpath=..')).toContainText('13');
     await expect(page.getByText(T('sheet-points')).locator('xpath=..')).toContainText('2');
-    // An urchin is only human.
-    await background.selectOption('urchin');
-    await expect(species).toHaveValue('human');
 });
 
 test('Cancel goes back to the map\'s brief, and the game goes on as it was', async ({page}) => {
@@ -207,4 +217,26 @@ test('the sheet\'s name can be edited after creation: a placed piece can be name
     await name.fill('');
     await page.keyboard.press('Escape');
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().name)).toBe('Tessa');
+});
+
+test('a block with two picks: two rows; picking one the other has changes that one to the first not taken', async ({page}) => {
+    await page.evaluate(() => {hc.character = hc.parseCharacter({backgrounds:[[2, '*']]}, 'Test');});
+    await openCreation(page);
+    const rows = page.getByRole('combobox', {name:T('sheet-background')});
+    await expect(rows).toHaveCount(2);
+    // From the last made (an urchin), then the next one that's to choose
+    const choices = await rows.first().evaluate(s => [...s.options].map(o => o.value));
+    expect(choices.slice(0, 2)).toEqual(['urchin', 'reaver']);
+    await expect(rows.nth(0)).toHaveValue('urchin');
+    await expect(rows.nth(1)).toHaveValue('reaver');
+    await rows.nth(1).selectOption('urchin');
+    await expect(rows.nth(0)).toHaveValue('reaver');
+    // (Its stats start again from the new baseline: the points to put in.)
+    const raise = page.getByRole('button', {name:T('sheet-raise', T('stat-int'))});
+    await raise.click();
+    await raise.click();
+    await button(page, '✓ ' + T('btn-confirm')).click();
+    expect(await page.evaluate(() => [
+        hc.app.game.getPlayerCore().backgrounds, JSON.parse(localStorage.getItem('hc.character')).backgrounds
+    ])).toEqual([[{id:'reaver', picked:true}, {id:'urchin', picked:true}], ['reaver', 'urchin']]);
 });

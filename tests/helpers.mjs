@@ -129,7 +129,8 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
     return problems;
 };
 
-/*  The character tests play: a human urchin, its stats the pair's baseline (the human's
+/*  The character tests play: a human urchin (its one background, as the tests' character
+    block has it: see test-data.json5), its stats the pair's baseline (the human's
     typical ones with the urchin's statAdj: see Combat.baselineStats), with its creation
     points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet. All from the
     data, so it can always be created. Tests that depend on its stats read them from the
@@ -161,7 +162,7 @@ export const TEST_CHARACTER = (() => {
             left--;
         }
     }
-    return {name:'Tess', description:'', species:'human', background:'urchin', stats};
+    return {name:'Tess', description:'', species:'human', backgrounds:['urchin'], stats};
 })();
 
 /*  Waits until the App exists and its game has started. Without a save, the game starts
@@ -172,7 +173,7 @@ export const TEST_CHARACTER = (() => {
 export const SHEET_TITLE = (() => {
     const entities = readData('entities.json5');
     return T('dlg-sheet-title', TEST_CHARACTER.name, entities.species[TEST_CHARACTER.species].name,
-        entities.backgrounds[TEST_CHARACTER.background].name);
+        entities.backgrounds[TEST_CHARACTER.backgrounds[0]].name);
 })();
 export const INVENTORY_TITLE = T('dlg-inventory-title', TEST_CHARACTER.name);
 

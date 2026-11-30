@@ -11,6 +11,7 @@ const withData = (page, fn) => page.evaluate(fn => new Promise(done => hc.maps.l
     const out = new Function('data', 'return (' + fn + ')(data);')(data);
     hc.species.define(data.species);
     hc.backgrounds.define(data.backgrounds);
+    hc.character = hc.parseCharacter(data.character ?? {}, '');
     hc.defineEnemies(data.enemies, data.enemyGroups);
     done(out);
 })), fn.toString());
