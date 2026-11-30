@@ -387,7 +387,9 @@ test('the info panel: a need\'s value is green while it does the piece good, red
         hc.view.draw();
     });
     const color = async label => (await bar(label).locator('.myt-PlainText').last().evaluate(e => e.style.color));
-    expect(await color('Thirst')).toBe('var(--gain)');
+    // (Polled: draw waits for the next frame.)
+    await expect.poll(() => color('Thirst')).toBe('var(--gain)');
+    await expect.poll(() => color('Hunger')).not.toBe('var(--ink)');
     expect(await color('Hunger')).toContain('var(--');
     expect(await color('Hunger')).not.toBe('var(--gain)');
     expect(await color('Fatigue')).toBe(await color('XP'));
