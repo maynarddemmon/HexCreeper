@@ -101,7 +101,7 @@ JS.Packages(file => {
     );
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
     file(VIEW_ROOT + 'InventoryDialog.js').provides('hc.InventoryDialog').requires(
-        'hc.AckDialog','hc.WideView','hc.UnderlineBtn'
+        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn'
     );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'

@@ -281,7 +281,7 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
     await expect(btn(ids.dagger, 'take')).toHaveAttribute('title', 'Take dagger (as much as it can carry), for 0.25 action points.');
     await btn(ids.dagger, 'take').click();
     // It's carried now, to drop.
-    await expect(btn(ids.dagger, 'drop')).toHaveText(T('btn-drop'));
+    await expect(btn(ids.dagger, 'drop')).toHaveAttribute('aria-label', T('btn-drop'));
     await expect(btn(ids.dagger, 'drop')).toHaveAttribute('title', 'Drop dagger on the ground here, for 0.15 action points.');
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().ap)).toBe(75);
     const r = await page.evaluate(() => {
@@ -417,7 +417,7 @@ test('containers and what\'s in them are saved', async ({page}) => {
     expect(r).toEqual([true, ['dagger', '5 gold coins']]);
 });
 
-test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it stays open as turns end', async ({page}) => {
+test('the Inventory dialog: containers near, Transfer\'s Here, and it stays open as turns end', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const ids = await putContainers(page, true);
@@ -450,8 +450,6 @@ test('the Inventory dialog: containers near, Transfer\'s Here, Take all, and it 
         return [g.turn, c.inventory.items.map(it => it.kind)];
     });
     expect(r).toEqual([2, ['belt_pouch']]);
-    await btn('data-holder="fixture:0,0"', 'takeAll').waitFor();
-    await expect(btn('data-holder="fixture:0,0"', 'takeAll')).toHaveAttribute('title', T('inv-why-empty'));
     await button(page, 'X ' + T('btn-close')).click();
     await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeHidden();
 });
@@ -537,7 +535,7 @@ test('stepping into a chest opens it (an action) and its inventory, and never br
     expect(await chest()).toEqual([true, hp, 200, 0, 0]);
 });
 
-test('an inventory lists what\'s equipped first, then by category, a faint line between groups', async ({page}) => {
+test('an inventory lists what\'s equipped first, then by category', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const order = await page.evaluate(() => {
@@ -556,10 +554,72 @@ test('an inventory lists what\'s equipped first, then by category, a faint line 
     ]);
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    const rows = await page.locator('.myt-ItemRow').evaluateAll(els => els.map(e =>
-        [e.querySelector('.myt-Text')?.textContent, [...e.children].some(d => d.style.height === '1px')]));
-    expect(rows.map(([t]) => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
-    expect(rows.map(([, line]) => line)).toEqual([false, true, false, true, true, true, true]);
+    // (Each row's name, without a container's count)
+    const rows = await page.locator('.myt-ItemRow [data-label] > span:first-child').allTextContents();
+    expect(rows.map(t => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
+});
+
+test('the Inventory dialog\'s headings sort every section, what\'s equipped first and what\'s in a thing under it',
+    async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    // What the core carries, by kind, sorted by weight (lightest first) and by name (Z to A), what's equipped
+    // first; the pouch, expanded, holding 3 gold coins.
+    const expected = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.inventory = {items:[]};
+        hc.items.get('chain_shirt').equip.cost = 1;   // (pinned: the data tunes it; clearBoard gives a point)
+        for (const kind of ['mushroom_jerky', 'dagger', 'chain_shirt', 'flask', 'iron_helm', 'club', 'belt_pouch']) {
+            g.addItem(c, g.makeItem(kind), true);
+        }
+        g.playerEquip(c, c.inventory.items.find(it => it.kind === 'chain_shirt').id);
+        const pouch = c.inventory.items.find(it => it.kind === 'belt_pouch');
+        g.addItem(pouch, g.makeItem('gold_coin', 3), true);
+        pouch.expanded = true;
+        const rest = c.inventory.items.filter(it => !it.equipped),
+            kinds = list => ['chain_shirt', ...list.flatMap(it => it === pouch ? [it.kind, 'gold_coin'] : [it.kind])];
+        return {
+            weight:kinds([...rest].sort((a, b) => g.itemWeight(a) - g.itemWeight(b))),
+            name:kinds([...rest].sort((a, b) => g.itemLabel(b).localeCompare(g.itemLabel(a))))
+        };
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    // (The kinds of the rows, in order, in what the core carries)
+    const kinds = () => page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            all = [...c.inventory.items, ...c.inventory.items.flatMap(it => it.inventory?.items ?? [])],
+            byId = new Map(all.map(it => [String(it.id), it.kind]));
+        return [...document.querySelectorAll('.myt-ItemRow')].map(r => byId.get(r.querySelector('[data-item]').dataset.item));
+    });
+    const sortBy = id => page.locator(`[data-sort="${id}"]`).first().click();
+    await sortBy('weight');
+    await expect.poll(kinds).toEqual(expected.weight);
+    await sortBy('name');
+    await sortBy('name');
+    await expect.poll(kinds).toEqual(expected.name);
+    // It stays sorted so when the dialog opens again.
+    await page.keyboard.press('i');
+    await page.keyboard.press('i');
+    await expect.poll(kinds).toEqual(expected.name);
+    // The pouch shows how many things are in it, of the most it holds; the chain shirt, what it counts
+    // for, equipped, what it is in its tooltip.
+    const shown = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {formatWeight} = hc,
+            pouch = c.inventory.items.find(it => it.kind === 'belt_pouch'),
+            shirt = c.inventory.items.find(it => it.kind === 'chain_shirt');
+        return {
+            count:'1/' + g.inventoryLimits(pouch).capacity,
+            eased:formatWeight(g.itemWeight(shirt) * g.rules.equippedWeight),
+            full:formatWeight(g.itemWeight(shirt)), shirt:shirt.id
+        };
+    });
+    await expect(page.locator('.myt-ItemRow [data-label]', {hasText:'belt pouch'})).toContainText(shown.count);
+    await expect(page.getByText(shown.eased, {exact:true})).toHaveAttribute('title', T('tip-inv-eased', shown.full));
+    // What's equipped can't be dropped or transferred (it's unequipped first).
+    await expect(page.locator(`[data-item="${shown.shirt}"][data-action="unequip"]`)).toBeVisible();
+    await expect(page.locator(`[data-item="${shown.shirt}"]:is([data-action="drop"], [data-action="transfer"])`))
+        .toHaveCount(0);
 });
 
 test('Space in the Inventory dialog ends the turn, and it stays open; no button takes Space', async ({page}) => {

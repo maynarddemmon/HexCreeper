@@ -127,7 +127,8 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
     await page.keyboard.press('Escape');
     await page.keyboard.press('h');
     await expect(page.getByText('chain shirt', {exact:true})).toBeVisible();
-    const armor = page.getByText(T('sheet-armor'), {exact:true}).locator('xpath=..');
+    // (The sheet's: the hidden Inventory dialog has an Armor too, the chain shirt's type)
+    const armor = page.getByText(T('sheet-armor'), {exact:true}).filter({visible:true}).locator('xpath=..');
     await expect(armor).toContainText('2');
 });
 

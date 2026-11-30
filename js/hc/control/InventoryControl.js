@@ -36,61 +36,96 @@
                             inventoryDialog.refresh();
                         }
                     },
-                    // An action's problem, or null when it isn't offered. What's equipped first,
-                    // then by category, a line before each group but the first (see
-                    // Items.inventoryOrder).
-                    rows = (holder, carried, depth = 0) =>
-                        game.inventoryOrder(holder).flatMap(({item:it, group}, i, a) => {
+                    categories = pkg.Items.categories(),
+                    // A category, in words (its id, if there are none), or '' for none
+                    typeName = c => {
+                        const key = 'cat-' + c, text = c ? i18n(key) : '';
+                        return text === key ? c : text;
+                    },
+                    // The rows for what holder holds (and what's in each, as its rows), as
+                    // Items.inventoryOrder has them; an action's problem, or null when it isn't
+                    // offered.
+                    rows = (holder, carried) => game.inventoryOrder(holder).map(({item:it}) => {
                         const kind = game.itemKind(it),
+                            category = kind.category ?? '',
+                            // (What p has equipped counts for less: see Items.inventoryTotals.)
+                            eased = carried && !!it.equipped,
+                            weight = game.itemWeight(it) * (eased ? game.rules.equippedWeight : 1),
+                            volume = game.itemVolume(it) * (eased ? game.rules.equippedVolume : 1),
+                            // (What's in a container, against its limits; where it has no limit,
+                            // its own weight or volume, with what's in it)
+                            inside = it.inventory ? totals(it, true) : null,
+                            limits = it.inventory ? game.inventoryLimits(it) : {},
+                            insideWeight = limits.weight < Infinity,
+                            insideVolume = limits.volume < Infinity,
+                            name = game.itemLabel(it),
                             // (What's worn on a corpse has to be unequipped before it goes anywhere.)
                             worn = it.equipped && holder !== p,
                             // (A fluid can't be taken or dropped: it's poured from one flask to another.)
-                            actions = kind.fluid ? {} : carried ? {drop:why(game.dropProblem(p, it.id))} : {take:why(game.takeProblem(p, it.id))},
+                            // (Nor is what's equipped dropped, or transferred, below: it's unequipped
+                            // first.)
+                            actions = kind.fluid ? {} :
+                                carried ? (it.equipped ? {} : {drop:why(game.dropProblem(p, it.id))}) :
+                                {take:why(game.takeProblem(p, it.id))},
                             slot = kind.equip?.slot;
-                        // Something that holds fluids is filled; anything else that holds things, its
-                        // all taken.
+                        // Something that holds fluids is filled.
                         if (kind.inventory?.fluids) {
                             actions.fill = why(game.fillProblem(p, it.id));
-                        } else if (it.inventory) {
-                            actions.takeAll = why(game.takeAllProblem(p, it.id));
                         }
                         // Food, a drink, or a flask (to drink what's in it)
-                        if (game.isConsumable(kind) || kind.inventory?.fluids) actions.consume = why(game.consumeProblem(p, it.id));
+                        if (game.isConsumable(kind) || kind.inventory?.fluids) {
+                            actions.consume = why(game.consumeProblem(p, it.id));
+                        }
                         // What it carries itself can be equipped (or unequipped), and what's worn
                         // on a corpse, unequipped.
                         if (slot && (holder === p || worn)) {
                             actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
                         }
-                        actions.transfer = why(
-                            game.over ? 'over' : worn ? 'worn' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
-                        );
-                        return [
-                            {
-                                id:it.id, weight:formatWeight(game.itemWeight(it)), depth,
-                                divider:i > 0 && group !== a[i - 1].group,
-                                label:it.equipped ? i18n('item-equipped', game.itemLabel(it), i18n('slot-' + slot)) : game.itemLabel(it),
-                                container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
-                                fluid:kind.fluid || !!kind.inventory?.fluids, actions
-                            },
-                            ...rows(it, carried, depth + 1)
-                        ];
+                        if (!it.equipped) {
+                            actions.transfer = why(
+                                game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
+                            );
+                        }
+                        return {
+                            id:it.id, name, type:typeName(category),
+                            rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
+                            weight, volume, eased, count:inside?.count ?? null,
+                            weightText:insideWeight ? inside.weight : formatWeight(weight),
+                            volumeText:insideVolume ? inside.volume : formatVolume(volume),
+                            weightTip:eased ? i18n('tip-inv-eased', formatWeight(game.itemWeight(it))) :
+                                insideWeight ? i18n('tip-inv-inside', formatWeight(game.itemWeight(it))) : '',
+                            volumeTip:eased ? i18n('tip-inv-eased', formatVolume(game.itemVolume(it))) :
+                                insideVolume ? i18n('tip-inv-inside', formatVolume(game.itemVolume(it))) : '',
+                            label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + slot)) : name,
+                            container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
+                            fluid:kind.fluid || !!kind.inventory?.fluids, actions, rows:rows(it, carried)
+                        };
                     }),
-                    // What holder holds, against its limits (but the ground's)
-                    summary = (holder, limited) => {
+                    // What holder holds, against its limits (but the ground's), in words
+                    totals = (holder, limited) => {
                         const t = game.inventoryTotals(holder),
                             l = game.inventoryLimits(holder),
-                            part = (used, limit, format) => limited && limit !== Infinity ? format(used) + '/' + format(limit) : format(used);
-                        return [
-                            part(t.capacity, l.capacity, String), part(t.weight, l.weight, formatWeight), part(t.volume, l.volume, formatVolume)
-                        ].join(' · ');
+                            // ("11.2/25 kg": the unit once, if they share it)
+                            part = (used, limit, format) => {
+                                if (!limited || limit === Infinity) return format(used);
+                                const u = format(used), m = format(limit), unit = ' ' + m.split(' ').pop();
+                                return (u.endsWith(unit) && m.includes(' ') ? u.slice(0, -unit.length) : u) + '/' + m;
+                            };
+                        return {
+                            count:part(t.capacity, l.capacity, String), weight:part(t.weight, l.weight, formatWeight),
+                            volume:part(t.volume, l.volume, formatVolume)
+                        };
                     },
                     // Something named, where it is: "Chest (here)", "Stream (east)"
-                    where = (name, dir) => dir < 0 ? i18n('inv-fixture-here', name) : i18n('inv-fixture-near', name, i18n('dir-' + dir)),
-                    title = ({ref, holder, dir}) => ref === 'piece' ? i18n('inv-carried') : ref === 'ground' ? i18n('inv-ground') :
-                        ref.startsWith('near:') ? where(i18n('inv-ground'), dir) : where(game.fixtureType(holder).name, dir),
+                    where = (name, dir) => dir < 0 ? i18n('inv-fixture-here', name) :
+                        i18n('inv-fixture-near', name, i18n('dir-' + dir)),
+                    title = ({ref, holder, dir}) => ref === 'piece' ? i18n('inv-carried') :
+                        ref === 'ground' ? i18n('inv-ground') :
+                        ref.startsWith('near:') ? where(i18n('inv-ground'), dir) :
+                        where(game.fixtureType(holder).name, dir),
                     // A stream or pool's section: something to drink, or fill a flask from
                     sourceSection = s => ({
-                        ref:s.ref, title:where(s.floor.name, s.dir), summary:'', open:true, expanded:null, takeAll:null, rows:[],
+                        ref:s.ref, title:where(s.floor.name, s.dir), totals:null, open:true, expanded:null, rows:[],
                         note:'inv-source', drink:why(game.drinkProblem(p, s.ref))
                     }),
                     // What eating or drinking a dose of a kind would do for p, in words ("thirst
@@ -100,7 +135,8 @@
                             .map(([e, v]) => i18n('consume-' + e, (v > 0 ? '+' : '') + Number(v.toFixed(2))));
                         return words.length ? words.join(', ') : i18n('consume-nothing');
                     },
-                    consumeTip = (key, what, it) => i18n(key, what, cost(game.consumeCostOf(p, it)), consumeWords(game.itemKind(it))),
+                    consumeTip = (key, what, it) =>
+                        i18n(key, what, cost(game.consumeCostOf(p, it)), consumeWords(game.itemKind(it))),
                     sourceTip = (what, ref) => {
                         const fluid = game.fluidSources(p).find(s => s.ref === ref)?.fluid;
                         return consumeTip('tip-drink-from', what, {kind:fluid});
@@ -113,10 +149,10 @@
                         ...game.reachHolders(p).map(top => ({
                             ref:top.ref,
                             title:title(top),
-                            summary:top.open ? summary(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : '',
+                            totals:top.open ?
+                                totals(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : null,
                             open:top.open,
                             expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
-                            takeAll:top.ref === 'piece' ? null : why(game.takeAllProblem(p, top.ref)),
                             rows:top.open ? rows(top.holder, top.ref === 'piece') : []
                         })),
                         ...game.fluidSources(p).map(sourceSection)
@@ -124,7 +160,6 @@
                     tips:{
                         take:what => i18n('tip-take', what, cost(game.takeCost(p))),
                         drop:what => i18n('tip-drop', what, cost(game.dropCost(p))),
-                        takeAll:what => i18n('tip-takeAll', what, cost(game.takeCost(p))),
                         transfer:what => i18n('tip-transfer', what, cost(game.transferCost(p))),
                         equip:(what, id) => i18n(
                             'tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))
@@ -149,14 +184,14 @@
                         afterAction();
                     },
                     onAction:(action, id, ref) => {
-                        const done = action === 'equip' || action === 'unequip' ? game.playerEquip(p, id, action === 'unequip') :
+                        const done = action === 'equip' || action === 'unequip' ?
+                                game.playerEquip(p, id, action === 'unequip') :
                             action === 'take' ? game.playerTake(p, id) :
                             action === 'drop' ? game.playerDrop(p, id) :
                             action === 'transfer' ? game.playerTransfer(p, id, ref) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
-                            action === 'fill' ? game.playerFill(p, id) :
-                            game.playerTakeAll(p, ref);
+                            game.playerFill(p, id);
                         if (done) afterTurn();
                         afterAction();
                     }

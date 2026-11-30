@@ -2,6 +2,9 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-11-30
+- The Inventory dialog became a stack of grids, one per section (`myt.Grid`), each under its title: columns for type, item, weight and volume, then the actions: Take or Equip / Unequip (icons), Eat, Drink and Fill together, Drop and Transfer (icons). A section's totals moved into its headings, and rows are shaded alternately. A container's row shows its count, and what's in it against its limits; what's equipped, in green, what it counts for. In a Transfer, what's moving and Cancel sit beside the Load bar. What's equipped has no Drop or Transfer. Type, Item, Weight and Volume sort every section (what's equipped first, what's in a thing under it); the faint lines between categories went. Take all left the dialog.
+
 ## 2026-11-29
 - **Encumbrance**: the weight a piece of yours carries, of the most it can. Low, more action points back (up to 1.25×); high, everything costs more (up to 1.25×). What's equipped counts for 3/4 of its weight and 1/2 its volume. Over the limits (unequipping, or str or con down), **overloaded**: it can't move, and in its swarm's step it stays put, its link breaking only if it must. A Load bar in the info panel and the Inventory dialog, and a line in the sheet.
 - Food and drink count for more the emptier hunger and thirst are: each bit of a gain worth `consumeEmptyFactor` (2) times itself at the need's min, falling to nothing at its max (`Needs.consumedGain`). What they take is as it is.

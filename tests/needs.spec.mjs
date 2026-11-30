@@ -203,7 +203,6 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
     await btn(`data-item="${ids.flask}"`, 'fill').click();
     await expect(page.getByText('0.25 L water')).toBeVisible();
     await btn('data-holder="source:1,0"', 'drink').click();
-    await btn('data-holder="piece"', 'takeAll').count();
     await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
     await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
     // 20, less the ticks for the points spent (0.5 fill, 0.25 drink: 0.04), then +25 from the
