@@ -2,7 +2,7 @@ You are a single core on an endless grid. Grow it into a swarm of linked pieces,
 
 <span style="font-size:16px;">YOUR TURN</span>
 Each piece acts by spending action points (AP): a step, an attack, a jump, a swap, an attach or a detach is an action (1 point); smaller things, like taking or dropping an item, eating or rallying, cost a fraction of one. Your pieces act in any order, each as often as its points allow. At the end of each turn every piece gets back ½ + agl/40 points, up to its pool (1 + con/10), unless it's exhausted; a new piece starts with none. When an enemy first comes into sight, your pieces get (wis + agl)/40 points, once a turn, and so do the enemies. The thin bar under a piece's HP bar shows its points (a part of a point in lighter grey), and a piece without the points to act is drawn hollow.
-Click a piece to select it, then click a highlighted cell to move it, or use the keys Q E / A D / Z C (or the numpad); W and X go up and down, zigzagging between the two sides. Tab cycles your pieces. End Turn (Space, or .) lets the enemies act; the turn ends by itself once nothing can act.
+Click a piece to select it, then click a highlighted cell to move it, or use the keys Q E / A D / Z C (or the numpad); W and X go up and down, zigzagging between the two sides. Tab cycles your pieces. End Turn (Space, or .) lets the enemies act, once what's moving on the board has finished; the turn ends by itself once nothing can act.
 The panel at the top left shows the selected piece: its name and level, and bars for its AP, HP, thirst, hunger, fatigue and XP (a need's number turns green while it does the piece good, red while it does harm), then the map and its seed.
 
 <span style="font-size:16px;">THE SWARM</span>

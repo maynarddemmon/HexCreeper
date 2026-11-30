@@ -15,8 +15,9 @@
         start(kind, target)  the selected piece starts: kind 'goto' (to target, [x, y]),
                              'explore', 'snake', 'tree' or 'down'
         stop(note)           stops, saying why (an i18n key, or '' for nothing)
-        interrupt(click)     a key or a click (click true): stops, and returns whether it
-                             was going. While all your pieces are down, a click doesn't
+        interrupt(click)     a key or a click (click true, or a key with the piece menu
+                             open): stops, and returns whether it was going. While all
+                             your pieces are down, a click (or a key for the menu) doesn't
                              stop the turns going by (and goes on to do what it does).
         status()             what the status line should say for it: that it's getting
                              into formation, or why it last stopped (till you point at

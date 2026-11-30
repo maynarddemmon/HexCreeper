@@ -366,8 +366,11 @@
             exportBtn.setTooltip(i18n('tip-export') + locked);
         },
         
+        /*  Ends the turn: not while what's moving on the board is still moving (so holding
+            Space can't get the board behind the game: with animation off there's none), and
+            the selected piece's menu stays open (see update). */
         endTurn = () => {
-            if (game.over) return;
+            if (game.over || game.animationEnd() > performance.now()) return;
             V.placeMode = false;
             V.attachMode = false;
             V.swapMode = false;
@@ -376,7 +379,6 @@
             V.useMode = false;
             V.useChoice = null;
             V.gotoMode = false;
-            V.menuOpen = false;
             game.playerWait();
             gameView.afterTurn();
         },
@@ -1412,7 +1414,9 @@
                     e.preventDefault();
                     e.stopPropagation();
                 };
-            if (this.interrupt()) {
+            // (With the menu open, a key is the menu's, so it doesn't stop the turns going by
+            // while all your pieces are down: see AutoPilot.interrupt.)
+            if (this.interrupt(V.menuOpen)) {
                 handled();
             } else if (k === 's') {
                 handled();

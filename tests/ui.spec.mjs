@@ -264,12 +264,12 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
     await page.keyboard.press('Enter');       // the focused item's
     await expect(page.getByText(/Place piece: choose an empty cell/)).toBeVisible();
     expect(await page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([false, 1]);
-    // Space, with the menu open, ends the turn (no button takes it).
+    // Space, with the menu open, ends the turn (no button takes it), and the menu stays open.
     await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
     expect(await page.evaluate(() => hc.view.menuOpen)).toBe(true);
     await page.keyboard.press('Space');
-    await expect.poll(() => page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([false, 2]);
+    await expect.poll(() => page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([true, 2]);
 });
 
 test('nearing the edge of the board pans it by one hex; elsewhere it stays put', async ({page}) => {

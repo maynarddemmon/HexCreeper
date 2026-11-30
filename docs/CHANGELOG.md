@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-30
+- A turn doesn't end while anything on the board is still moving (so holding Space can't get the board behind the game; at once with animation off). The piece menu stays open as turns end, and keys for it don't stop the turns going by while all your pieces are down.
 - **Rules' defaults only in rules.json5**: `Settings.js`'s `RULES` declares each rule's type and range, no longer a default (the nine only it had moved to rules.json5); `setDefaultRules` warns of any rule rules.json5 hasn't.
 - Rallying and Rallied have icons (`heart-pulse`, `hourglass`) and show like any effect (no longer hidden or muted).
 - Sleep: nodding off can be called off (acting, being moved or resting wakes it); sleeping, the piece menu has only Character and Inventory, Rest is refused, and HP comes back at `hungerHighHp` a turn (as if hunger were high). A click no longer stops the turns going by while all your pieces are down (a key still does).
