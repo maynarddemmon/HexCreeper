@@ -60,11 +60,14 @@
     its weariness going down by the sleepingEffectWeariness rule's (con / 10). It wakes
     when its sleep's done, when it's hurt (see Game.damage), or once its weariness is gone
     and its fatigue's at its max. Nodding off, an enemy coming into its own sight (as if it
-    were awake) rouses it. While it's nodding off or sleeping (asleep), it sees nothing
-    (see Sight.js), can't act (see Combat.canAfford) or be moved (its swarm leaves it
-    behind: see Movement.boardView), thirst and hunger tick at the sleepingNeedsFactor
-    rule's share (0.5), and a piece of yours next to it can rouse it (Use: see
-    Fixtures.useActions), for an action.
+    were awake) rouses it, as does anything it does, or being moved (as for a rest: see
+    breakRest). While it's nodding off or sleeping (asleep), it sees nothing (see
+    Sight.js), thirst and hunger tick at the sleepingNeedsFactor rule's share (0.5), and a
+    piece of yours next to it can rouse it (Use: see Fixtures.useActions), for an action.
+    Sleeping, it can't act (see Combat.canAfford; the piece menu has only its character
+    sheet and inventory) or be moved (its swarm leaves it behind: see
+    Movement.boardView), and it gets back HP at the hungerHighHp rule's rate (as if its
+    hunger were high, which then adds no more).
     
     While all your pieces are down (settling, resting or asleep), the turns go by by
     themselves (see AutoPilot.js). */
@@ -286,7 +289,9 @@
                     }
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     if (this.effectOn(p, EFFECT_SLEEPING)) this.sleepTurn(p);
-                    this.changeHp(p, this.needsEffect(p, 'Hp'));
+                    // (Sleeping, it heals as if its hunger were high: see Sleep, above.)
+                    const sleepHeals = this.isSleeping(p) && this.needLevel(p, 'hunger') !== 'high';
+                    this.changeHp(p, this.needsEffect(p, 'Hp') + (sleepHeals ? this.needRule('hungerHighHp', p) : 0));
                 }
             }
         },
@@ -301,15 +306,18 @@
         restProblem: function(p) {
             const v = this.needValue(p, 'fatigue'), b = this.hasNeeds(p) ? this.needBounds(p, 'fatigue') : null;
             return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isResting(p) ? 'resting' :
-                v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
+                this.isSleeping(p) ? 'asleep' : v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
         },
         canRest: function(p) {return !this.restProblem(p);},
         
-        /*  Piece p of yours starts to rest (settling first), if it can, for nothing.
-            Returns whether it did. */
+        /*  Piece p of yours starts to rest (settling first), if it can, for nothing (waking
+            it, if it's nodding off). Returns whether it did. */
         playerRest: function(p) {
             const done = this.canRest(p);
-            if (done) this.addEffect(p, EFFECT_SETTLING, Math.max(1, Math.floor(this.rules.settleTurns)));
+            if (done) {
+                this.wake(p);
+                this.addEffect(p, EFFECT_SETTLING, Math.max(1, Math.floor(this.rules.settleTurns)));
+            }
             return done;
         },
         
@@ -357,6 +365,9 @@
         // ---- Sleep (see above) ----
         /*  Whether piece p is asleep: nodding off or sleeping. */
         isAsleep: function(p) {return !!(this.effectOn(p, EFFECT_NODDING_OFF) || this.effectOn(p, EFFECT_SLEEPING));},
+        
+        /*  Whether piece p is sleeping (not just nodding off). */
+        isSleeping: function(p) {return !!this.effectOn(p, EFFECT_SLEEPING);},
         
         /*  Whether piece p is down: settling, resting or asleep. */
         isDown: function(p) {return this.isResting(p) || this.isAsleep(p);},

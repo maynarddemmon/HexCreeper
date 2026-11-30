@@ -24,9 +24,9 @@
     free and follow only the piece itself attacks.
     
     A piece that's overloaded (see Items.isOverloaded: view.pinned) can't move: it can't
-    step, jump or swap, but it can still attack. One that's asleep (see Needs.js, Sleep) is
-    pinned too (and can't attack either). In another's step it stays where it is,
-    and so does what's beyond it from the piece stepping (what's below it, or for one
+    step, jump or swap, but it can still attack. One that's sleeping (see Needs.js, Sleep)
+    is pinned too (and can't attack either); one nodding off is moved, which wakes it. In
+    another's step it stays where it is, and so does what's beyond it from the piece stepping (what's below it, or for one
     above it, the rest of the tree but the piece's own branch); the rest go. Every mode is
     tried with it so first, keeping every link in range; only if none can, a link between
     what goes and what stays may end out of range, and breaks (breaks: [{id, left}], id
@@ -472,9 +472,9 @@
             tiles count as closed. */
         boardView: function(avoidHarm = false) {
             const kids = new Map(),
-                // (Your pieces that are overloaded, or asleep: see Items.isOverloaded, and
+                // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
                 // Needs.js, Sleep)
-                overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isAsleep(p))
+                overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
                     .map(p => p.id));
             for (const p of this.pieces.values()) {
                 if (p.parentId) {

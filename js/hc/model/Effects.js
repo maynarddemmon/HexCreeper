@@ -7,10 +7,12 @@
     each does is the game's, by its id:
         exhausted   gets no action points back at the end of the turn (see Combat.js). A
                     jump exhausts a piece for the jumpExhaustion rule's turns.
-        rallying    gets back the rallyAmount rule's HP at the end of each turn (hidden;
-                    see Combat.js). Rallying gives a piece it for the rallyTurns rule's turns.
-        rallied     can't rally (muted). Rallying gives a piece it for the rallyRefresh
-                    rule's turns.
+        rallying    gets back the rallyAmount rule's HP at the end of each turn (see
+                    Combat.js). Rallying gives a piece it for the rallyTurns rule's turns.
+        rallied     can't rally. Rallying gives a piece it for the rallyRefresh rule's
+                    turns.
+        nodding_off, sleeping
+                    asleep (see Needs.js: Sleep).
         settling    the first part of resting (see Needs.js: Rest): its fatigue doesn't
                     go down each turn; when it runs out, the piece is resting.
         resting     its fatigue doesn't go down each turn, and comes up (see Needs.js).

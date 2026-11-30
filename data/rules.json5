@@ -11,6 +11,21 @@
 		// once it has been (0: no wait). A save loaded carries the turn it was made.
 		"saveLockout":250,
 		
+		// The board and swarms
+		"visionRadius":12,       // how far your pieces see
+		"linkRange":3,           // the farthest a linked piece can get from the one it's linked to
+		"rankBase":1,            // the rank of a piece without two children (it sets how XP is shared)
+		"corePathLength":250,    // how many of the core's latest steps the golden path keeps (0: none)
+		"exploreDetour":8,       // how far out of its way (steps) Explore goes for loot and heals
+		// What placing a piece costs, of your pieces' levels (levels)
+		"placeCost":"4 + ceil(levels / 2)",
+		
+		// Character creation: the stat points to spend, and how far a stat can go below and
+		// above its species' typical value.
+		"creationPoints":2,
+		"creationNegAdj":2,
+		"creationPosAdj":3,
+		
 		// HP and levels
 		"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)", // unless its profile fixes its hp
 		"minHp":"0",                                          // HP's min, in points
@@ -151,9 +166,10 @@
 		// lowerFatigue and upperFatigue, in points), its fatigue holding, then sleeping for
 		// sleepTurns, its fatigue coming up sleepingEffectFatigue points a turn (to its
 		// effective max) and its weariness going down sleepingEffectWeariness. Asleep, it
-		// sees nothing and can't act or be moved, and thirst and hunger tick at
-		// sleepingNeedsFactor of their rate. Being hurt wakes it, as does having no
-		// weariness left with fatigue at its max; nodding off, so does an enemy in its sight.
+		// sees nothing, and thirst and hunger tick at sleepingNeedsFactor of their rate;
+		// sleeping, it can't act or be moved, and gets back HP at hungerHighHp a turn (as if
+		// its hunger were high). Being hurt wakes it, as does having no weariness left with
+		// fatigue at its max; nodding off, so does an enemy in its sight, or anything it does.
 		"nodOffTurns":"25 * (fatigue - lowerFatigue) / (1 + upperFatigue - lowerFatigue)",
 		"sleepTurns":250,
 		"sleepingEffectFatigue":"con / 6",
@@ -174,12 +190,12 @@
 		"rallying":{
 			"name":"Rallying",
 			"description":"Gets back some HP at the end of each turn.",
-			"hidden":true
+			"icon":"heart-pulse"
 		},
 		"rallied":{
 			"name":"Rallied",
 			"description":"Can't rally again until this wears off.",
-			"muted":true
+			"icon":"hourglass"
 		},
 		"settling":{
 			"name":"Settling",

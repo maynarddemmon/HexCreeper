@@ -220,8 +220,10 @@
         
         /*  What an expr attr's formula (text) comes to, with values for its variables
             ({name:n}; names, the variables it may use): a number, or NaN if the formula
-            doesn't make sense. */
+            doesn't make sense (or there's none: a rule before rules.json5 has loaded, see
+            Settings.js). */
         evaluate: (text, names, values) => {
+            if (typeof text !== 'string') return NaN;
             const f = compile(text, names);
             return f instanceof Error ? NaN : f(values);
         },

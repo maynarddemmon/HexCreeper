@@ -6,7 +6,8 @@
     Only one at a time: starting one stops the last. Each step comes once the last has
     played (see navStep); it stops, saying why, when it's done or can't go on, when one of
     your pieces is hurt, when an enemy comes into view (but your pieces stay down: you end
-    the turns), and when you press a key or click (interrupt).
+    the turns), and when you press a key or click (interrupt: but a click doesn't stop the
+    turns going by while all your pieces are down).
 
     pkg.AutoPilot(deps) makes one, for the App: deps are endTurn() (ends your turn, as End
     Turn does), afterTurn() (after an action: GameView.afterTurn) and cancelModes() (ends
@@ -14,7 +15,9 @@
         start(kind, target)  the selected piece starts: kind 'goto' (to target, [x, y]),
                              'explore', 'snake', 'tree' or 'down'
         stop(note)           stops, saying why (an i18n key, or '' for nothing)
-        interrupt()          a key or a click: stops, and returns whether it was going
+        interrupt(click)     a key or a click (click true): stops, and returns whether it
+                             was going. While all your pieces are down, a click doesn't
+                             stop the turns going by (and goes on to do what it does).
         status()             what the status line should say for it: that it's getting
                              into formation, or why it last stopped (till you point at
                              another cell), or '' */
@@ -237,7 +240,8 @@
         return {
             start:startNav,
             stop:stopNav,
-            interrupt:() => {
+            interrupt:click => {
+                if (click && nav?.kind === 'down') return false;
                 const going = !!nav;
                 stopNav('');
                 return going;

@@ -5,7 +5,7 @@ test.beforeEach(async ({page}) => {
     await startGame(page);
 });
 
-test('init.json5\'s rules are the defaults, under a map\'s own', async ({page}) => {
+test('init.json5\'s rules are the defaults (the only ones), under a map\'s own', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         const s = hc.settings, out = [];
         out.push(s.resolveRules({}).damageRoll === data.rules.damageRoll, hc.app.game.rules.maxHp === data.rules.maxHp);
@@ -14,7 +14,8 @@ test('init.json5\'s rules are the defaults, under a map\'s own', async ({page}) 
         s.setDefaultRules(data.rules);
         done(out);
     })));
-    expect(r).toEqual([true, true, 7, 9, 95]);
+    // (hitMax isn't given, and there's no other default for it.)
+    expect(r).toEqual([true, true, 7, 9, undefined]);
 });
 
 test('an enemy whose profile has no xp (here, the fallback) is worth the xpValue rule\'s', async ({page}) => {

@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
 
 /*  Weariness and sleep (see Needs.js). Rules pinned: fatigue 0, 25, 75, 100 points (con 10),
     a tick of 1 a turn (thirst too, hunger none) and 0.5 an action point, weariness a tenth of
@@ -90,18 +90,20 @@ test('nodding off holds fatigue; sleep raises it, lifting weariness, till it\'s 
     expect(r).toEqual([[20, 25, 3, 49.5], [29, 2], [19, 100, 0, 0]]);
 });
 
-test('asleep, a piece sees nothing, can\'t act or be moved, and being hurt wakes it', async ({page}) => {
+test('sleeping, a piece sees nothing, can\'t act or be moved, and being hurt wakes it', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.setGold(100);
         g.playerPlace(1, 0, c);
         const a = g.pieceAt(1, 0);
-        g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
+        g.setNeed(a, 'fatigue', 25 * hc.VITAL_UNIT);
         g.playerWait();
-        g.playerSleep(a);
+        g.playerSleep(a);                       // nods off for a turn, then sleeps
+        g.playerWait();
+        out.push(g.isSleeping(a));
         // (Only the core sees: as far as its vision radius, 12, and no further, as a would.)
         const sight = g.cellsInSight();
-        out.push(sight.has(g.key(12, 0)), sight.has(g.key(13, 0)), g.canAfford(a));
+        out.push(sight.has(g.key(12, 0)), sight.has(g.key(13, 0)), g.canAfford(a), g.canRest(a));
         // The core steps away: a is left behind, its link broken
         for (let i = 0; i < 4; i++) {
             g.playerAct(c, c.x - 1, 0);
@@ -112,7 +114,76 @@ test('asleep, a piece sees nothing, can\'t act or be moved, and being hurt wakes
         out.push(g.isAsleep(a));
         return out;
     });
-    expect(r).toEqual([true, false, false, [1, 0], false, false]);
+    expect(r).toEqual([true, true, false, false, false, [1, 0], false, false]);
+});
+
+test('nodding off can be called off: acting, being moved or resting wakes it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        const a = g.pieceAt(1, 0);
+        g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
+        g.playerWait();
+        // Acting
+        g.playerSleep(c);
+        out.push(g.canAfford(c));
+        g.playerAct(c, c.x - 1, 0);
+        out.push(g.isAsleep(c));
+        // Being moved: a nods off, the core steps on, and a comes with it
+        g.playerWait();
+        g.playerSleep(a);
+        const was = a.x;
+        g.playerAct(c, c.x - 1, 0);
+        out.push(g.isAsleep(a), a.x !== was);
+        // Resting
+        g.playerWait();
+        g.playerSleep(c);
+        out.push(g.playerRest(c), g.isAsleep(c), g.isResting(c));
+        return out;
+    });
+    expect(r).toEqual([true, false, false, true, true, false, true]);
+});
+
+test('sleeping, HP comes back as if hunger were high (no more if it is)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
+        g.rules.hungerHighHp = '0.5';
+        g.fixMaxHp(c, 10, 5);
+        g.setNeed(c, 'fatigue', 25 * N);
+        const hunger = g.needBounds(c, 'hunger');
+        g.setNeed(c, 'hunger', (hunger.lower + hunger.upper) / 2);   // mid: no HP of its own
+        g.playerSleep(c);
+        g.playerWait();                         // (nodding off: none)
+        out.push(g.hpOf(c));
+        g.playerWait();
+        out.push(g.hpOf(c));
+        g.setNeed(c, 'hunger', hunger.max);     // high: its own 0.5, and no more
+        g.playerWait();
+        out.push(g.hpOf(c));
+        return out;
+    });
+    expect(r).toEqual([5, 5.5, 6]);
+});
+
+test('sleeping, the piece menu has only Character and Inventory', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        g.setNeed(c, 'fatigue', 25 * hc.VITAL_UNIT);
+        g.playerWait();
+        g.playerSleep(c);
+        g.playerWait();
+        g.selectedId = c.id;
+        hc.view.draw();
+    });
+    await page.keyboard.press('Enter');
+    const items = page.getByRole('menuitem').filter({visible:true});
+    await expect(items.first()).toBeVisible();
+    const enabled = await items.evaluateAll(els => els.filter(e => !e.classList.contains('disabled'))
+        .map(e => e.textContent));
+    expect(enabled).toEqual([T('btn-sheet') + ' (H)', T('btn-inventory') + ' (I)']);
 });
 
 test('a piece of yours next to one asleep can rouse it with Use, for an action', async ({page}) => {
@@ -175,6 +246,21 @@ test('the turns go by by themselves only while all your pieces are down', async 
         const g = hc.app.game;
         return [g.isAsleep(g.getPlayerCore()), g.isDown(g.pieceAt(1, 0))];
     })).toEqual([true, false]);
+});
+
+test('a click doesn\'t stop the turns going by while all your pieces are down; a key does', async ({page}) => {
+    const turn = () => page.evaluate(() => hc.app.game.turn);
+    await page.keyboard.press('Shift+S');
+    await expect.poll(turn).toBeGreaterThan(2);
+    const [x, y] = await cellOnPage(page, 3, -2);
+    await page.mouse.click(x, y);
+    const t = await turn();
+    await expect.poll(turn).toBeGreaterThan(t + 2);
+    await page.keyboard.press('k');
+    await page.waitForTimeout(100);
+    const stopped = await turn();
+    await page.waitForTimeout(200);
+    expect(await turn()).toBe(stopped);
 });
 
 test('the bars show what a lowered max is short of the base one, and what a raised one is over it', async ({page}) => {

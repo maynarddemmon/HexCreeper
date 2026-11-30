@@ -52,8 +52,9 @@
             vacating), it moves instead of selecting the piece there. Alt-click (swap) on a
             piece the selected one can swap with swaps them (see swapAt). */
         handleClick: function(c, force=false, swap=false) {
-            // Stops the selected piece going somewhere by itself, and that's all.
-            if (pkg.app.interrupt()) return;
+            // Stops the selected piece going somewhere by itself, and that's all (but not
+            // the turns going by while all your pieces are down: see AutoPilot.interrupt).
+            if (pkg.app.interrupt(true)) return;
             // With a menu open, a click anywhere on the board just closes it.
             if (V.menuOpen || V.useChoice) {
                 V.menuOpen = false;

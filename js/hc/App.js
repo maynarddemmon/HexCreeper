@@ -473,7 +473,7 @@
                     label:() => i18n('btn-rest'),
                     tip:() => {
                         const p = sel(), problem = p ? game.restProblem(p) : '',
-                            known = ['tired', 'rested', 'resting'].includes(problem),
+                            known = ['tired', 'rested', 'resting', 'asleep'].includes(problem),
                             why = known ? i18n('rest-why-' + problem) + ' ' : '';
                         return why + i18n('tip-rest', game.rules.settleTurns, game.rules.restTurns);
                     },
@@ -538,7 +538,12 @@
                     enabled:() => !game.over && !!sel(),
                     run:() => startNav('tree')
                 }
-            ].map(it => ({...it, key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id)}));
+            ].map(it => ({
+                ...it,
+                key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id),
+                // (A piece sleeping can only be looked at: see Needs.js, Sleep.)
+                enabled:SLEEPING_ITEMS.has(it.id) ? it.enabled : () => !game.isSleeping(sel()) && it.enabled()
+            }));
         },
         
         /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
@@ -569,6 +574,9 @@
             h:'sheet',
             i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
         },
+        
+        // The menu's items a piece sleeping has (see menuItems).
+        SLEEPING_ITEMS = new Set(['sheet', 'inventory']),
         
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
@@ -1235,7 +1243,7 @@
         /*  A key or a click: stops the selected piece going somewhere by itself, if it is,
             and returns true if so (the key or click does nothing else). Clears why it last
             stopped either way. */
-        interrupt: () => autoPilot.interrupt(),
+        interrupt: click => autoPilot.interrupt(click),
         
         /*  Go to: the selected piece sets off for cell c. */
         goTo: c => {startNav('goto', [c.x, c.y]);},
