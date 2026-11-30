@@ -106,25 +106,25 @@
 		// HP each turn, and its LowStats or HighStats to its stats: a formula for every stat,
 		// or {"stat":formula} for some (the rest 0). Its max HP follows what they do to con.
 		// (A need's own bounds are of the piece's own stats, not what needs make them.)
-		"minThirst":"0", "lowerThirst":"250 * (con / 10)", "upperThirst":"750 * (con / 10)", "maxThirst":"1000 * (con / 10)",
+		"minThirst":"0", "lowerThirst":"250 * (con / 10)", "upperThirst":"850 * (con / 10)", "maxThirst":"1000 * (con / 10)",
 		"thirstTurnTick":"-0.25", "thirstApTick":"-0.3",
 		"thirstLowRecovery":"-0.25", "thirstHighRecovery":"0.1",
 		"thirstLowHp":"0", "thirstHighHp":"0",
 		"thirstLowStats":{"dex":"-1", "con":"-1", "wil":"-1"}, "thirstHighStats":"0",
 		"thirstMinMultiplier":"2",
 		
-		"minHunger":"0", "lowerHunger":"250 * (con / 10)", "upperHunger":"750 * (con / 10)", "maxHunger":"1000 * (con / 10)",
+		"minHunger":"0", "lowerHunger":"250 * (con / 10)", "upperHunger":"850 * (con / 10)", "maxHunger":"1000 * (con / 10)",
 		"hungerTurnTick":"-0.25", "hungerApTick":"-0.15",
 		"hungerLowRecovery":"0", "hungerHighRecovery":"0",
 		"hungerLowHp":"-0.15", "hungerHighHp":"0.05",
 		"hungerLowStats":{"str":"-1", "agl":"-1", "con":"-1"}, "hungerHighStats":"0",
 		"hungerMinMultiplier":"2",
 		
-		"minFatigue":"0", "lowerFatigue":"250 * (con / 10)", "upperFatigue":"750 * (con / 10)", "maxFatigue":"1000 * (con / 10)",
+		"minFatigue":"0", "lowerFatigue":"250 * (con / 10)", "upperFatigue":"850 * (con / 10)", "maxFatigue":"1000 * (con / 10)",
 		"fatigueTurnTick":"-0.25", "fatigueApTick":"-0.1",
 		"fatigueLowRecovery":"0", "fatigueHighRecovery":"0",
 		"fatigueLowHp":"0", "fatigueHighHp":"0",
-		"fatigueLowStats":{"str":"-1", "agl":"-1", "dex":"-1", "con":"-1", "wil":"-1"}, "fatigueHighStats":"0",
+		"fatigueLowStats":{"str":"-1", "agl":"-1", "dex":"-1", "con":"-1", "wil":"-1"}, "fatigueHighStats":{"str":"1", "agl":"1", "wil":"1"},
 		"fatigueMinMultiplier":"2",
 		
 		// What drinking and eating add to thirst and hunger counts for more the emptier they
@@ -139,7 +139,7 @@
 		// moved or being hurt ends it.
 		"settleTurns":10,
 		"restTurns":50,
-		"restingEffectFatigue":"con / 6",
+		"restingEffectFatigue":"con / 7",
 		
 		// Weariness (see js/hc/model/Needs.js): as fatigue ticks down at or below its upper,
 		// fatigueWeariness of the tick (rounded up to the hundredth) builds up as weariness,
@@ -156,8 +156,8 @@
 		// weariness left with fatigue at its max; nodding off, so does an enemy in its sight.
 		"nodOffTurns":"25 * (fatigue - lowerFatigue) / (1 + upperFatigue - lowerFatigue)",
 		"sleepTurns":250,
-		"sleepingEffectFatigue":"con / 5",
-		"sleepingEffectWeariness":"con / 100",
+		"sleepingEffectFatigue":"con / 6",
+		"sleepingEffectWeariness":"con / 50",
 		"sleepingNeedsFactor":"0.5"
 	},
 	
