@@ -11,7 +11,7 @@
             cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT},
             TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
-            AP_UNIT, hexDist
+            AP_UNIT, VITAL_UNIT, hexDist
         } = pkg,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
@@ -695,7 +695,7 @@
                     ctx.fillStyle = css(color);
                     ctx.fillRect(x, by, w * Math.min(1, Math.max(0, frac)), bh);
                 };
-            if (p.maxHp > 1) bar(y, h, p.hp / p.maxHp, '--hp-bar');
+            if (p.vitals.hp.effectiveMax > VITAL_UNIT) bar(y, h, p.vitals.hp.fraction(), '--hp-bar');
             const pool = game.apMax(p);
             if (pool > 0) {
                 const ay = y + h + 1,

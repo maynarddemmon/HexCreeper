@@ -94,7 +94,7 @@
                 game.fx(q.x, q.y, '', '--enemy', { spawn: true });
             }
             game.recomputeRanks();
-            for (const n of nodes) n.hp = n.maxHp;
+            for (const n of nodes) game.setHp(n, Infinity);
             return root;
         },
         

@@ -20,7 +20,7 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES} = pkg;
+    const {PIECE_TYPES, VITAL_UNIT} = pkg;
     
     // ---------------------------------------------------------------------------
     // Game state
@@ -28,7 +28,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
+            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -92,7 +92,7 @@
                 this.giveBackgroundItems(core); // (as a character of its background would)
             }
             this.recomputeRanks();
-            core.hp = core.maxHp;
+            this.setHp(core, Infinity);
             core.ap = this.actionCost(core); // so it can act on the first turn
             this.selectedId = core.id;
             this.corePath = [[0, 0]];       // the cells the core has been on, in order (the golden path: see extendCorePath)
@@ -254,19 +254,26 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece; returns the list of pieces destroyed (empty if it survived).
-        // Destroying a piece also destroys everything linked below it, each leaving its
-        // remains where it was (see Items.leaveRemains). by is the piece the
-        // damage is from (the attacker, or who set off a harm). An enemy remembers the last
-        // of your pieces to hurt it (lastHitBy), whose kill it is (with what was linked
-        // below it), however it dies: that piece earns their xp, once the action is over,
-        // with the other kills of the action (see Combat.awardKills).
+        // Damage a piece: it loses dmg HP points (see hurt).
         damage: function(target, dmg, attacker, by = attacker) {
+            target.vitals.hp.adjValue(-Math.round(VITAL_UNIT * dmg));
+            return this.hurt(target, dmg, attacker, by);
+        },
+        
+        // A piece has lost shown HP points (its HP already down: see damage, and
+        // Needs.changeHp); returns the list of pieces destroyed (empty if it survived:
+        // it's destroyed at its min HP). Destroying a piece also destroys everything
+        // linked below it, each leaving its remains where it was (see
+        // Items.leaveRemains). by is the piece the damage is from (the attacker, or who
+        // set off a harm). An enemy remembers the last of your pieces to hurt it
+        // (lastHitBy), whose kill it is (with what was linked below it), however it dies:
+        // that piece earns their xp, once the action is over, with the other kills of the
+        // action (see Combat.awardKills).
+        hurt: function(target, shown, attacker, by = attacker) {
             this.breakRest(target); // (being hurt ends a rest: see Needs.js)
             if (by?.owner === 'player' && target.owner === 'enemy') target.lastHitBy = by.id;
-            target.hp -= dmg;
-            this.fx(target.x, target.y, `-${dmg}`, '--dmg', { flash: true, bump: attacker ? { from: attacker } : null });
-            if (target.hp > 0) return [];
+            this.fx(target.x, target.y, `-${shown}`, '--dmg', {flash:true, bump:attacker ? {from:attacker} : null});
+            if (!target.vitals.hp.isEmpty()) return [];
             const lost = this.group(target),
                 col = target.owner === 'player' ? '--core' : '--enemy';
             this.logCombat({kind:'destroyed', d:this.whoOf(target), linked:lost.length - 1});
@@ -394,6 +401,7 @@
             if (this.over) return;
             this.tickDecay();
             this.spawnGenerator.turnEnded();
+            this.tickVitals();
             this.tickNeeds();
             if (this.over) return;
             this.recoverAp();

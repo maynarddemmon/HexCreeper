@@ -85,7 +85,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, NEED_UNIT, TILE_TYPE_FLOOR,
+            STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR,
             formatVolume,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -985,7 +985,7 @@
                 of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose,
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
             for (const [e, need] of [['quench', 'thirst'], ['satiates', 'hunger']]) {
-                effects[e] = this.consumedGain(p, need, NEED_UNIT * effects[e]) / NEED_UNIT;
+                effects[e] = this.consumedGain(p, need, VITAL_UNIT * effects[e]) / VITAL_UNIT;
             }
             return effects;
         },
@@ -995,9 +995,9 @@
             Needs.js), and its HP by its heals (see Needs.changeHp: it can kill it). */
         _consume: function(p, kind, n) {
             const {quench, satiates, heals, rests} = this.consumeEffects(p, kind, n);
-            this.changeNeed(p, 'thirst', NEED_UNIT * quench);
-            this.changeNeed(p, 'hunger', NEED_UNIT * satiates);
-            this.changeNeed(p, 'fatigue', NEED_UNIT * rests);
+            this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
+            this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
+            this.changeNeed(p, 'fatigue', VITAL_UNIT * rests);
             if (heals) this.changeHp(p, heals);
         },
         
@@ -1027,7 +1027,7 @@
                 retval = 'empty';
             } else if (!this.isConsumable(this.itemKind(found.item))) {
                 retval = 'inedible';
-            } else if (!p.needs) {
+            } else if (!this.hasNeeds(p)) {
                 retval = 'needless';
             } else if (!this.canAfford(p, this.consumeCostOf(p, found.item))) {
                 retval = 'ap';
@@ -1071,7 +1071,7 @@
                 retval = 'nowhere';
             } else if (!this.isConsumable(kind)) {
                 retval = 'inedible';
-            } else if (!p.needs) {
+            } else if (!this.hasNeeds(p)) {
                 retval = 'needless';
             } else if (!this.canAfford(p, this.consumeCostOf(p, {kind:source.fluid}))) {
                 retval = 'ap';

@@ -96,6 +96,11 @@
             // of accuracy and defence, the damage roll, and action points and xp (kept in
             // hundredths).
             expr('maxHp', '10 + con / 2 + (level - 1) * (2 + con / 5)', STAT_VARS),
+            // HP's other bounds (see Vitals.js): its min, in points, and its lower and upper,
+            // fractions of its max (of a piece's level and its own stats).
+            expr('minHp', '0', STAT_VARS),
+            expr('lowerHp', '0.25', STAT_VARS),
+            expr('upperHp', '0.75', STAT_VARS),
             expr('meleeAccuracy', 'str + level', STAT_VARS),
             expr('defence', 'agl + level', STAT_VARS),
             expr('hitChance', '50 + 3 * (accuracy - defence)', ['accuracy', 'defence']),

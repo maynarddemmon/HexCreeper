@@ -90,7 +90,7 @@
                             // less it cares about exposure, so it can't hang back forever.
                             const idle = root.idle || 0,
                                 caution = Math.max(0, 1 - idle / Math.max(1, this.attrs.patience)),
-                                hpBefore = this.game.piecesOf('player').reduce((a, q) => a + q.hp, 0),
+                                hpBefore = this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0),
                                 nBefore = this.game.piecesOf('player').length;
                             let plan = this.planSquad(squad, budget, field, caution),
                                 next = 0,
@@ -119,7 +119,8 @@
                                 }
                             }
                             if (this.game.over) return;
-                            const hit = this.game.piecesOf('player').length < nBefore || this.game.piecesOf('player').reduce((a, q) => a + q.hp, 0) < hpBefore;
+                            const hit = this.game.piecesOf('player').length < nBefore ||
+                                this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0) < hpBefore;
                             if (this.game.pieces.has(root.id)) root.idle = hit ? 0 : idle + 1;
                         } else {
                             this.marchSquad(root, field);
@@ -374,8 +375,11 @@
                     return ap;
                 },
                 // the odds of player piece id's HP in state st ([h]: the chance it has h): as it
-                // is, if the plan hasn't struck it (made once)
-                hpNow = new Map(players.map(p => [p.id, Object.assign(Array(p.hp + 1).fill(0), {[p.hp]:1})])),
+                // is (in whole points, as it's shown), if the plan hasn't struck it (made once)
+                hpNow = new Map(players.map(p => {
+                    const hp = this.game.hpShown(p);
+                    return [p.id, Object.assign(Array(hp + 1).fill(0), {[hp]:1})];
+                })),
                 hpOdds = (st, id) => st.hp.get(id) ?? hpNow.get(id),
                 // the chance player piece id is still there in state st (once for each state's
                 // HP odds)
@@ -449,7 +453,7 @@
                         if (near.length) {
                             // What the player can be expected to do to it next turn, and the
                             // chance of losing it (and what's linked below it).
-                            const hp = byId.get(id).hp,
+                            const hp = this.game.hpOf(byId.get(id)),
                                 threat = threatTo(st, id, x, y, near);
                             v -= caution * (
                                 A.exposeHit * threat + A.expose * sub(id).length * Math.min(1, threat / Math.max(1, hp))

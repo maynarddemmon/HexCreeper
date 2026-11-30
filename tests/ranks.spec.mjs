@@ -10,11 +10,11 @@ test('rank needs two children; it sets neither max HP (level does) nor action po
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), [d0, d1] = [hc.hex.dirs[0], hc.hex.dirs[3]];
         g.setGold(100);
-        const before = {rank:c.rank, hp:c.hp, max:c.maxHp, pool:g.apMax(c), cost:g.placeCost()};
+        const before = {rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c), cost:g.placeCost()};
         g.playerPlace(d0[0], d0[1], c);
         const oneChild = c.rank;
         g.playerPlace(d1[0], d1[1], c);
-        return {before, oneChild, after:{rank:c.rank, hp:c.hp, max:c.maxHp, pool:g.apMax(c), cost:g.placeCost()}, gold:g.goldHeld()};
+        return {before, oneChild, after:{rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c), cost:g.placeCost()}, gold:g.goldHeld()};
     });
     expect(r.before).toEqual({rank:1, hp:2, max:2, pool:100, cost:5});
     expect(r.oneChild).toBe(1);
@@ -66,7 +66,7 @@ test('destroying a piece destroys everything linked below it and lowers ranks', 
         const before = {pieces:g.piecesOf('player').length, core:c.rank};
         const e = g.addPiece('core', 'enemy', 50, 50);
         const lost = g.damage(a, 99, e);
-        return {before, lost:lost.length, after:{pieces:g.piecesOf('player').length, core:c.rank, max:c.maxHp}};
+        return {before, lost:lost.length, after:{pieces:g.piecesOf('player').length, core:c.rank, max:g.maxHpOf(c)}};
     });
     expect(r.before).toEqual({pieces:5, core:2});
     expect(r.lost).toBe(3);

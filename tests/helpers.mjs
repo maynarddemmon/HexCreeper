@@ -258,7 +258,7 @@ export const clearBoard = page => page.evaluate(() => {
         giveProfile.call(this, p, ...args);
         if (p.owner === 'player') {
             Object.assign(p, {damage:[1, 1], penetration:0, armor:0, fixedHp:2});
-            p.maxHp = p.hp = 2;
+            g.fixMaxHp(p, 2);
         }
     };
     for (const p of g.piecesOf('player')) {

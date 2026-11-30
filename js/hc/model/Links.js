@@ -88,7 +88,7 @@
             if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
             this.piecesPlaced++;
             this.recomputeRanks();
-            p.hp = p.maxHp;
+            this.setHp(p, Infinity);
             this.fx(x, y, `-${cost} gold`, '--place-ink', { spawn: true });
             this.landOnFixtures([p]);
             this.piecesMoved();
@@ -97,34 +97,40 @@
         },
         
         // ---- Heal flow ----
-        // Heal units (from a heal tile) heal the piece first; any
-        // surplus flows along links: up to the nearest damaged ancestor, or down toward the
-        // most damaged child. Units alternate up / down, starting up (so with two spare
-        // units one goes up and one goes down). Returns how many were used: the rest find
-        // nobody to heal.
+        // Heal units (from a heal tile: HP points) heal the piece first, as many as it
+        // takes (a unit topping up a part of a point is used up); any surplus flows along
+        // links: up to the nearest damaged ancestor, or down toward the most damaged
+        // child, a unit at a time. Units alternate up / down, starting up (so with two
+        // spare units one goes up and one goes down). Returns how many were used: the
+        // rest find nobody to heal.
         applyHeal: function(piece, units) {
-            const given = units;
-            const self = Math.min(units, piece.maxHp - piece.hp);
+            const given = units,
+                self = Math.min(units, Math.ceil(this.hpDeficit(piece)));
             if (self > 0) {
-                piece.hp += self;
+                const n = this.heal(piece, self);
                 units -= self;
-                this.fx(piece.x, piece.y, `+${self} HP`, '--heal', {delay: 60});
+                if (n) this.fx(piece.x, piece.y, `+${n} HP`, '--heal', {delay: 60});
             }
             let up = true;
             while (units > 0) {
                 const t = up ? (this.healTargetUp(piece) || this.healTargetDown(piece))
                     : (this.healTargetDown(piece) || this.healTargetUp(piece));
                 if (!t) break;
-                t.hp += 1; units -= 1; up = !up;
-                this.fx(t.x, t.y, '+1 HP', '--heal', {delay: 160});
+                const n = this.heal(t, 1);
+                units -= 1;
+                up = !up;
+                if (n) this.fx(t.x, t.y, `+${n} HP`, '--heal', {delay: 160});
             }
             return given - units;
         },
         
+        // How much HP piece p is short of its max, in points.
+        hpDeficit: function(p) {return this.maxHpOf(p) - this.hpOf(p);},
+        
         // Nearest damaged ancestor.
         healTargetUp: function(p) {
             for (let a = this.parent(p); a; a = this.parent(a)) {
-                if (a.hp < a.maxHp) return a;
+                if (this.isHurt(a)) return a;
             }
             return null;
         },
@@ -136,7 +142,7 @@
             for (;;) {
                 const kids = this.children(cur);
                 if (!kids.length) return null;
-                const deficit = k => k.maxHp - k.hp;
+                const deficit = k => this.hpDeficit(k);
                 const damaged = kids.filter(k => deficit(k) > 0);
                 if (damaged.length) {
                     return damaged.reduce((a, b) => deficit(b) > deficit(a) ? b : a);

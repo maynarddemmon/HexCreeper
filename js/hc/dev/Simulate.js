@@ -94,7 +94,8 @@
             
             const hero = game.getPlayerCore();
             hero.level = opts.level;
-            hero.maxHp = hero.hp = game.maxHpOf(hero);
+            game.updateMaxHp(hero);
+            game.setHp(hero, Infinity);
             hero.ap = game.actionCost(hero);
             // The swarm: pieces linked to the hero, round it
             game.setGold(1e6);
@@ -130,7 +131,7 @@
             }
             return {
                 outcome:game.over ? 'lost' : game.piecesOf('enemy').length ? 'timeout' : 'won',
-                turns:game.turn, hp:Math.max(0, hero.hp), maxHp:hero.maxHp, tally, aiMs, aiTurns
+                turns:game.turn, hp:game.hpShown(hero), maxHp:game.maxHpShown(hero), tally, aiMs, aiTurns
             };
         },
         
@@ -140,7 +141,8 @@
             const moves = game.legalMoves(hero, 'fixed'),
                 // (a move's hits: [{attacker, target}])
                 attacks = moves.filter(m => m.attack && m.hits.some(h => h.target.owner === 'enemy')),
-                hpOf = m => Math.min(...m.hits.map(h => h.target.hp ?? Infinity));
+                hpOf = m =>
+                    Math.min(...m.hits.map(h => h.target.vitals ? game.hpOf(h.target) : h.target.hp ?? Infinity));
             if (attacks.length) {
                 const m = attacks.reduce((a, b) => hpOf(b) < hpOf(a) ? b : a);
                 return game.playerAct(hero, m.x, m.y, 'fixed');

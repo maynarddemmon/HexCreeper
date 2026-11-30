@@ -8,14 +8,15 @@ test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), N = hc.NEED_UNIT;
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
         Object.assign(g.rules, {
             settleTurns:3, restTurns:5, restingEffectFatigue:'2',
             fatigueTurnTick:'-1', thirstTurnTick:'-1', hungerTurnTick:'0', fatigueApTick:'0',
             lowerFatigue:'25', upperFatigue:'75', maxFatigue:'100'
         });
+        g.syncVitals(c);    // (its fatigue's bounds changed)
         g.enemyPhase = () => {};
-        c.needs.fatigue = 50 * N;
+        g.setNeed(c, 'fatigue', 50 * N);
         g.selectedId = c.id;
         hc.view.draw();
     });
@@ -23,17 +24,17 @@ test.beforeEach(async ({page}) => {
 
 const state = page => page.evaluate(() => {
     const g = hc.app.game, c = g.getPlayerCore(), e = id => g.effectOn(c, id)?.countdown ?? 0;
-    return {settling:e('settling'), resting:e('resting'), fatigue:c.needs.fatigue / hc.NEED_UNIT};
+    return {settling:e('settling'), resting:e('resting'), fatigue:g.needValue(c, 'fatigue') / hc.VITAL_UNIT};
 });
 
 test('a piece can rest only between its fatigue\'s lower and upper, and not while it is', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), N = hc.NEED_UNIT, out = [];
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
         for (const f of [25, 26, 74, 75]) {
-            c.needs.fatigue = f * N;
+            g.setNeed(c, 'fatigue', f * N);
             out.push(g.restProblem(c));
         }
-        c.needs.fatigue = 50 * N;
+        g.setNeed(c, 'fatigue', 50 * N);
         out.push(g.playerRest(c), g.restProblem(c), g.playerRest(c));
         return out;
     });
@@ -60,13 +61,13 @@ test('settling holds fatigue; then resting raises it restingEffectFatigue a turn
     // Thirst still goes down.
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        return c.needs.thirst < g.needBounds(c, 'thirst').upper;
+        return g.needValue(c, 'thirst') < g.needBounds(c, 'thirst').upper;
     })).toBe(true);
     // At its upper, resting ends.
     await page.evaluate(() => {
-        const c = hc.app.game.getPlayerCore();
-        c.needs.fatigue = 74 * hc.NEED_UNIT;
-        hc.app.game.playerWait();
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setNeed(c, 'fatigue', 74 * hc.VITAL_UNIT);
+        g.playerWait();
     });
     expect(await state(page)).toEqual({settling:0, resting:0, fatigue:75});
 });
@@ -77,7 +78,7 @@ test('acting, being moved or being hurt ends settling or resting', async ({page}
         g.setGold(100);
         g.playerPlace(1, 0, c);
         const a = g.pieceAt(1, 0);
-        a.needs.fatigue = 50 * hc.NEED_UNIT;
+        g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
         g.playerWait();
         // Its own action
         g.playerRest(c);
@@ -103,7 +104,7 @@ test('acting, being moved or being hurt ends settling or resting', async ({page}
 test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R still rallies', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        c.hp -= 1;
+        g.setHp(c, g.hpOf(c) - 1);
         g.rules.rallyTurns = '1';
     });
     await page.keyboard.press('r');

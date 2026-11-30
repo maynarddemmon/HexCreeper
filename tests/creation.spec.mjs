@@ -66,7 +66,7 @@ test('a new game\'s core is the character created; pieces placed are of its spec
         return {
             core:[
                 c.name, c.description, c.species, g.backgroundIds(c), c.stats.str - g.baselineStats('dwarf', ['reaver']).str,
-                c.hp === c.maxHp
+                g.hpOf(c) === g.maxHpOf(c)
             ],
             placed:[p.name, p.species, p.backgrounds], who:g.whoOf(c).name
         };

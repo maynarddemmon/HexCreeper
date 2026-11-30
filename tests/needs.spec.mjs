@@ -27,11 +27,15 @@ test('your pieces have needs, starting at their upper; enemies don\'t; the bound
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 4, 4, null, 'goblin'),
-            tough = {level:1, stats:{...c.stats, con:20}};
-        return [c.needs, e.needs, g.needBounds(c, 'thirst'), g.needBounds(tough, 'hunger'), g.needLevel(c, 'fatigue')];
+            tough = {level:1, stats:{...c.stats, con:20}},
+            needsOf = (g, p) => Object.fromEntries(['thirst', 'hunger', 'fatigue'].map(n => [n, g.needValue(p, n)]));
+        return [
+            needsOf(g, c), g.hasNeeds(e), g.needBounds(c, 'thirst'), g.needRuleBounds(tough, 'hunger'),
+            g.needLevel(c, 'fatigue')
+        ];
     });
-    expect(r).toEqual([{thirst:7500, hunger:7500, fatigue:7500}, undefined, {min:0, lower:2500, upper:7500, max:10000},
-        {min:0, lower:5000, upper:15000, max:20000}, 'mid']);
+    expect(r).toEqual([{thirst:7500, hunger:7500, fatigue:7500}, false,
+        {min:0, lower:2500, upper:7500, max:10000, baseMax:10000}, {min:0, lower:5000, upper:15000, max:20000}, 'mid']);
 });
 
 test('needs go down each turn, and for each action point spent, kept within their bounds', async ({page}) => {
@@ -39,15 +43,16 @@ test('needs go down each turn, and for each action point spent, kept within thei
     await clearBoard(page);
     await pinNeeds(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            needsOf = (g, p) => Object.fromEntries(['thirst', 'hunger', 'fatigue'].map(n => [n, g.needValue(p, n)]));
         g.rules.placeCost = '0';
         g.playerWait();
-        out.push({...c.needs});                 // a turn: -0.25, -0.25, -0.1
+        out.push(needsOf(g, c));                // a turn: -0.25, -0.25, -0.1
         g.spend(c, 200);                        // 2 points: -0.1, -0.1, -0.3
-        out.push({...c.needs});
+        out.push(needsOf(g, c));
         g.changeNeed(c, 'thirst', -100000);
         g.changeNeed(c, 'hunger', 100000);
-        out.push({...c.needs});
+        out.push(needsOf(g, c));
         return out;
     });
     expect(r).toEqual([
@@ -62,7 +67,7 @@ test('thirst: low, less AP back; high, more; at its min, twice as little', async
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), base = g.apRecovery(c), out = [];
         for (const v of [8000, 2500, 0]) {
-            c.needs.thirst = v;
+            g.setNeed(c, 'thirst', v);
             out.push([g.needLevel(c, 'thirst'), g.apRecovery(c) - base, g.needWords(c)]);
         }
         return out;
@@ -70,7 +75,7 @@ test('thirst: low, less AP back; high, more; at its min, twice as little', async
     expect(r).toEqual([['high', 10, 'Hydrated'], ['low', -25, 'Parched'], ['min', -50, 'Dehydrated']]);
 });
 
-test('hunger: low, HP lost each turn (fractions carry over, and it can kill); high, HP back', async ({page}) => {
+test('hunger: low, HP lost each turn (in hundredths, and it can kill); high, HP back', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await pinNeeds(page);
@@ -78,22 +83,21 @@ test('hunger: low, HP lost each turn (fractions carry over, and it can kill); hi
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.rules.placeCost = '0';
         g.rules.hungerTurnTick = '0';
-        c.hp = c.maxHp = 10;
-        c.needs.hunger = 2000;                  // low: -0.25 a turn
+        g.fixMaxHp(c, 10);
+        g.setNeed(c, 'hunger', 2000);                  // low: -0.25 a turn
         for (let i = 0; i < 4; i++) g.playerWait();
-        out.push([c.hp, c.hpCarry]);
-        c.needs.hunger = 9000;                  // high: +0.1
+        out.push(g.hpOf(c));
+        g.setNeed(c, 'hunger', 9000);                  // high: +0.1
         for (let i = 0; i < 10; i++) g.playerWait();
-        out.push([c.hp, c.hpCarry]);
-        c.needs.hunger = 0;                     // starving: -0.5
-        c.hp = 1;
-        c.hpCarry = 0;
+        out.push(g.hpOf(c));
+        g.setNeed(c, 'hunger', 0);                     // starving: -0.5
+        g.setHp(c, 1);
         g.playerWait();
         g.playerWait();
         out.push(g.over);
         return out;
     });
-    expect(r).toEqual([[9, 0], [10, 0], true]);
+    expect(r).toEqual([9, 10, true]);
 });
 
 test('needs can change stats (fatigue\'s rules, 0 for now)', async ({page}) => {
@@ -102,7 +106,7 @@ test('needs can change stats (fatigue\'s rules, 0 for now)', async ({page}) => {
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [g.statVars(c).str];
-        c.needs.fatigue = 1000;
+        g.setNeed(c, 'fatigue', 1000);
         out.push(g.statVars(c).str);
         g.rules.fatigueLowStats = '-2';
         out.push(g.statVars(c).str, g.statRule('defence', c));
@@ -125,9 +129,9 @@ test('eating and drinking: a dose (what\'s left, if less, does less), for the co
         g.addItem(c, flask);
         g.addItem(flask, g.makeItem('water', 100));
         c.ap = g.apMax(c);
-        out.push(g.playerConsume(c, jerky.id), jerky.count, c.needs.hunger, c.needs.thirst, c.ap);
+        out.push(g.playerConsume(c, jerky.id), jerky.count, g.needValue(c, 'hunger'), g.needValue(c, 'thirst'), c.ap);
         const water = flask.inventory.items[0];
-        out.push(g.playerConsume(c, water.id), flask.inventory.items.length, c.needs.thirst);
+        out.push(g.playerConsume(c, water.id), flask.inventory.items.length, g.needValue(c, 'thirst'));
         out.push(g.consumeProblem(c, flask.id));
         return out;
     });
@@ -156,30 +160,33 @@ test('fluids go only in what holds fluids; flasks fill from a stream or pool, an
         g.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'pool'});
         out.push(g.fluidSources(c).map(s => s.ref + '@' + s.dir));
         out.push(g.playerFill(c, flask.id), g.countOf(flask, 'water'), g.itemLabel(flask.inventory.items[0]));
-        c.needs.thirst = 1000;
-        out.push(g.playerDrink(c, 'source:1,0'), c.needs.thirst);
+        g.setNeed(c, 'thirst', 1000);
+        out.push(g.playerDrink(c, 'source:1,0'), g.needValue(c, 'thirst'));
         return out;
     });
     // (A drink: +25 from 9.99 (less a hundredth for the points it took): 90.01 × (1 - e^(-0.5)) = 35.42.)
     expect(r).toEqual(['fluid', 'fluid', 'solid', '', 'dry', 'unfillable', ['source:1,0@1'], true, 250, '0.25 L water', true, 4541]);
 });
 
-test('needs are saved', async ({page}) => {
+test('vitals are saved: needs, HP in hundredths, and what changes their max', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        c.needs.thirst = 1234;
-        c.hpCarry = -40;
+        g.setNeed(c, 'thirst', 1234);
+        g.setHp(c, 1.25);
+        c.vitals.hp.addModifier({type:'wound', value:-50, description:'A cut.'});
         const saved = JSON.parse(JSON.stringify(g.exportToObj()));
         g.reset();
         g.importFromObj(saved);
         const again = g.getPlayerCore();
-        saved.pieces.find(p => p.id === again.id).needs.thirst = 1;
-        return [again.needs.thirst, again.hpCarry];
+        saved.pieces.find(p => p.id === again.id).vitals.thirst.value = 1;    // (a copy)
+        return [g.needValue(again, 'thirst'), g.hpOf(again), again.vitals.hp.modifiers.map(m => m.toData()),
+            g.maxHpOf(again)];
     });
-    expect(r).toEqual([1234, -40]);
+    // (Its max HP is 2: less the wound's half a point)
+    expect(r).toEqual([1234, 1.25, [{type:'wound', value:-50, description:'A cut.'}], 1.5]);
 });
 
 test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async ({page}) => {
@@ -193,7 +200,7 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
         g.addItem(c, jerky);
         flask.expanded = true;
         g.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'stream'});
-        c.needs.thirst = 2000;
+        g.setNeed(c, 'thirst', 2000);
         return {flask:flask.id, jerky:jerky.id};
     });
     await page.keyboard.press('i');
@@ -243,21 +250,20 @@ test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page
         g.rules.placeCost = '0';
         g.rules.apPool = '10';
         c.ap = g.apMax(c);
-        c.hp = 1;
-        c.fixedHp = c.maxHp = 10;   // (as its max HP is worked out again: see syncMaxHp)
+        g.fixMaxHp(c, 10, 1);   // (fixed, as its max HP is worked out again: see syncMaxHp)
         const stalk = hc.items.get('crawler_stalk');
         stalk.rests = {'*':-20};
         const a = g.makeItem('crawler_stalk', 2);
         g.addItem(c, a);
         g.playerConsume(c, a.id);
-        out.push(c.hp, c.hpCarry, c.needs.fatigue);
+        out.push(g.hpOf(c), g.needValue(c, 'fatigue'));
         stalk.heals = {human:-5};
         g.playerConsume(c, a.id);
         out.push(g.over);
         return out;
     });
-    // 2.5 HP: 2 now, half carried; fatigue -20, less the eating's tick
-    expect(r).toEqual([3, 50, 7500 - 2000 - 4, true]);
+    // 2.5 HP; fatigue -20, less the eating's tick
+    expect(r).toEqual([3.5, 7500 - 2000 - 4, true]);
 });
 
 test('raising or lowering con scales the needs with their bounds (and the levelling sheet shows it)', async ({page}) => {
@@ -268,13 +274,16 @@ test('raising or lowering con scales the needs with their bounds (and the levell
         const g = hc.app.game, c = g.getPlayerCore();
         c.stats.con = 10;
         g.giveNeeds(c);
-        c.needs.thirst = 5000;                  // half of 0 to 100
-        c.needs.hunger = 10000;                 // full
+        g.setNeed(c, 'thirst', 5000);                  // half of 0 to 100
+        g.setNeed(c, 'hunger', 10000);                 // full
         c.statPoints.available = 2;
         const preview = g.withStats(c, {con:2});
-        const unchanged = c.needs.thirst;
+        const unchanged = g.needValue(c, 'thirst');
         g.spendStatPoints(c, {con:2});          // 0 to 120
-        return [preview.needs.thirst, unchanged, c.needs.thirst, c.needs.hunger, c.needs.fatigue, g.needBounds(c, 'thirst').max];
+        return [
+            g.needValue(preview, 'thirst'), unchanged, g.needValue(c, 'thirst'), g.needValue(c, 'hunger'),
+            g.needValue(c, 'fatigue'), g.needBounds(c, 'thirst').max
+        ];
     });
     expect(r).toEqual([6000, 5000, 6000, 12000, 9000, 12000]);
 });
@@ -290,24 +299,24 @@ test('a need\'s Stats: per stat ({stat:formula}) or one formula for all; max HP 
         g.rules.fatigueLowStats = {str:'-1', con:'-2'};
         g.rules.thirstLowStats = '-1';
         c.stats.str = c.stats.con = c.stats.cha = 10;
-        g.updateMaxHp(c);
-        c.hp = c.maxHp;
+        g.syncVitals(c);    // (its stats and rules changed)
+        g.setHp(c, Infinity);
         const vars = () => {
             const v = g.statVars(c);
             return [v.str, v.con, v.cha];
         };
-        out.push(vars(), c.maxHp);
+        out.push(vars(), g.maxHpOf(c));
         // Fatigue low: str -1, con -2, and max HP (and HP) down with con
-        g.changeNeed(c, 'fatigue', b.lower - c.needs.fatigue);
-        out.push(vars(), c.maxHp, c.hp);
+        g.changeNeed(c, 'fatigue', b.lower - g.needValue(c, 'fatigue'));
+        out.push(vars(), g.maxHpOf(c), g.hpOf(c));
         // At its min, twice as much; thirst low too, 1 off every stat
-        g.changeNeed(c, 'fatigue', -c.needs.fatigue);
-        g.changeNeed(c, 'thirst', g.needBounds(c, 'thirst').lower - c.needs.thirst);
-        out.push(vars(), c.maxHp);
+        g.changeNeed(c, 'fatigue', -g.needValue(c, 'fatigue'));
+        g.changeNeed(c, 'thirst', g.needBounds(c, 'thirst').lower - g.needValue(c, 'thirst'));
+        out.push(vars(), g.maxHpOf(c));
         // Rested again: max HP back up, HP not given back
         g.changeNeed(c, 'fatigue', b.upper);
         g.changeNeed(c, 'thirst', g.needBounds(c, 'thirst').upper);
-        out.push(vars(), c.maxHp, c.hp);
+        out.push(vars(), g.maxHpOf(c), g.hpOf(c));
         // The need's own bounds don't move with it.
         out.push(g.needBounds(c, 'fatigue').upper === b.upper);
         return out;
@@ -337,7 +346,7 @@ test('the character sheet shows a stat its needs change as it is now, in red, it
         const g = hc.app.game, c = g.getPlayerCore();
         g.rules.fatigueLowStats = {str:'-1'};
         c.stats.str = 10;
-        g.changeNeed(c, 'fatigue', g.needBounds(c, 'fatigue').lower - c.needs.fatigue);
+        g.changeNeed(c, 'fatigue', g.needBounds(c, 'fatigue').lower - g.needValue(c, 'fatigue'));
         g.selectedId = c.id;
     });
     await page.keyboard.press('h');
@@ -356,14 +365,14 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
         const g = hc.app.game, c = g.getPlayerCore(),
             // What a gain of n hundredths of thirst does from thirst v, per hundredth
             per = (v, n) => {
-                c.needs.thirst = v;
+                g.setNeed(c, 'thirst', v);
                 return g.consumedGain(c, 'thirst', n) / n;
             },
             // Thirst after drinking quench points from v, at once or in sips
             drunk = (v, ...sips) => {
-                c.needs.thirst = v;
+                g.setNeed(c, 'thirst', v);
                 for (const n of sips) g.changeNeed(c, 'thirst', g.consumedGain(c, 'thirst', 100 * n));
-                return c.needs.thirst;
+                return g.needValue(c, 'thirst');
             };
         const out = {
             empty:per(0, 1), half:per(5000, 1), full:per(10000, 1),
@@ -371,7 +380,7 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
             flood:drunk(9000, 1000),
             // Taking from it is as it is, however full
             salt:(() => {
-                c.needs.thirst = 10000;
+                g.setNeed(c, 'thirst', 10000);
                 return g.consumeEffects(c, hc.items.get('mushroom_jerky')).quench;
             })(),
             // No needs: as it is

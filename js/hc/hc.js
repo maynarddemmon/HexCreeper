@@ -22,8 +22,8 @@
         VAR_XP = 'xp',
         
         AP_UNIT = 100, // Action Points are kept to the hundredth of a point.
-        XP_UNIT = 100, // Hit Points are kept to the hundredth of a point.
-        NEED_UNIT = 100, // Needs (thirst, hunger, fatigue) are kept to the hundredth of a point.
+        XP_UNIT = 100, // Experience Points are kept to the hundredth of a point.
+        VITAL_UNIT = 100, // Vitals (HP, thirst, hunger, fatigue) are kept to the hundredth of a point.
         STATS = ['str', 'agl', 'con', 'dex', 'int', 'wis', 'wil', 'cha'],
         
         FIXTURE_HEAL = 'heal',
@@ -78,7 +78,7 @@
         // Entities and Characters //
         AP_UNIT,
         XP_UNIT,
-        NEED_UNIT,
+        VITAL_UNIT,
         STATS,
         CHARACTER_NAME_MAX:64, // the longest a character's name can be
         CHARACTER_DESCRIPTION_MAX:1024, // and its description

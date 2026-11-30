@@ -13,6 +13,8 @@
 		
 		// HP and levels
 		"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)", // unless its profile fixes its hp
+		"minHp":"0",                                          // HP's min, in points
+		"lowerHp":"0.25", "upperHp":"0.75",                   // and its lower and upper, of its max (they do nothing yet)
 		"xpToLevel":"Math.ceil(35 * level + 15 * Math.pow(1.35, level - 1))", // the xp to go up from this level
 		"xpValue":"5 * level",                                // what killing an enemy is worth, unless its profile says
 		"statPointsPerLevel":"1",                             // stat points to spend at each level up (of the new level)

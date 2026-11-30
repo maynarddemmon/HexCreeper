@@ -20,16 +20,16 @@ test.beforeEach(async ({page}) => {
 test('a hurt piece rallies for its points, and gets back HP at the end of each of the turns it lasts, up to its max', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {};
-        c.hp = c.maxHp = 10;
+        g.fixMaxHp(c, 10);
         out.whole = g.canRally(c);
-        c.hp = 3;
+        g.setHp(c, 3);
         out.rallied = g.playerRally(c);
-        out.after = [c.ap, c.effects.map(e => ({...e})), c.hp];
+        out.after = [c.ap, c.effects.map(e => ({...e})), g.hpOf(c)];
         out.again = [g.canRally(c), g.playerRally(c)];
         out.turns = [];
         for (let i = 0; i < 4; i++) {
             g.playerWait();
-            out.turns.push([c.hp, g.canRally(c)]);
+            out.turns.push([g.hpOf(c), g.canRally(c)]);
         }
         return out;
     });
@@ -46,14 +46,13 @@ test('a hurt piece rallies for its points, and gets back HP at the end of each o
 test('rallying stops at max HP, takes at least a turn, and needs the points', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        c.maxHp = 10;
-        c.hp = 9;
+        g.fixMaxHp(c, 10, 9);
         g.rules.rallyTurns = '0';
         g.playerRally(c);
         out.push(c.effects.map(e => e.countdown));
         g.playerWait();
-        out.push(c.hp, c.effects.length);
-        c.hp = 5;
+        out.push(g.hpOf(c), c.effects.length);
+        g.setHp(c, 5);
         c.ap = 40;
         out.push(g.canRally(c));
         return out;
@@ -66,8 +65,7 @@ test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s tu
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.rules.rallyRefresh = 'Math.max(5, 7 - level)';
         g.rules.rallyAmount = '1';
-        c.maxHp = 100;
-        c.hp = 10;
+        g.fixMaxHp(c, 100, 10);
         c.level = 1;
         g.playerRally(c);
         // Rallying for 3 turns, then it rallied 6 turns ago: it can rally again.
@@ -84,8 +82,7 @@ test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s tu
 test('a piece that could still rally keeps the turn from ending by itself', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), t0 = g.turn, out = [];
-        c.maxHp = 10;
-        c.hp = 5;
+        g.fixMaxHp(c, 10, 5);
         c.ap = 50;
         g.afterPlayerAction();
         out.push(g.turn - t0);

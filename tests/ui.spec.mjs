@@ -342,10 +342,10 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        c.needs.thirst = 0;
-        c.hp = 1;
+        g.setNeed(c, 'thirst', 0);
+        g.setHp(c, 1);
         hc.view.draw();
-        return [g.gameMap.name, g.seed, c.maxHp, g.needBounds(c, 'thirst').max / 100];
+        return [g.gameMap.name, g.seed, g.maxHpOf(c), g.needBounds(c, 'thirst').max / 100];
     });
     const [map, seed, maxHp, maxThirst] = r;
     await expect(page.getByText(`${map} · seed ${seed}`, {exact:true})).toBeVisible();
@@ -379,9 +379,9 @@ test('the info panel: a need\'s value is green while it does the piece good, red
         g.rules.fatigueLowStats = '0';
         g.rules.fatigueLowRecovery = '0';
         g.rules.fatigueLowHp = '0';
-        c.needs.thirst = b('thirst').max;
-        c.needs.hunger = b('hunger').min;
-        c.needs.fatigue = b('fatigue').min;    // low, but it does nothing
+        g.setNeed(c, 'thirst', b('thirst').max);
+        g.setNeed(c, 'hunger', b('hunger').min);
+        g.setNeed(c, 'fatigue', b('fatigue').min);    // low, but it does nothing
         c.ap = 150;
         g.rules.apPool = '2';
         hc.view.draw();

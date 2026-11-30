@@ -39,7 +39,7 @@ test('killing a squad leader destroys the squad and every piece counts as a kill
         g.addPiece('core', 'enemy', far[0].x, far[0].y, lead.id);
         g.addPiece('core', 'enemy', far[1].x, far[1].y, lead.id);
         g.recomputeRanks();
-        lead.hp = 1;
+        g.setHp(lead, 1);
         const k0 = g.kills;
         g.playerAct(c, lead.x, lead.y);
         return {kills:g.kills - k0, left:g.piecesOf('enemy').length};
@@ -57,9 +57,9 @@ test('after a kill the attacker advances, unless that would land on harm', async
         const tx = c.x + d[0], ty = c.y + d[1];
         g.addPiece('core', 'enemy', tx, ty);
         g.fixtures.set(g.key(tx, ty), {...g.makeFixture(tx, ty, 'harm'), revealedAt:g.turn});
-        const hp = c.hp;
+        const hp = g.hpOf(c);
         g.playerAct(c, tx, ty);
-        return {advanced, stayed:c.x === d[0] && c.y === d[1], hp:c.hp === hp};
+        return {advanced, stayed:c.x === d[0] && c.y === d[1], hp:g.hpOf(c) === hp};
     });
     expect(r).toEqual({advanced:true, stayed:true, hp:true});
 });
@@ -137,7 +137,7 @@ test('pieces get their profiles: you a human\'s, an enemy its own, or a creeper\
         const g = hc.app.game, c = g.getPlayerCore(),
             gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
             plain = g.addPiece('core', 'enemy', 5, 0);
-        return [[c.level, c.hp, c.maxHp, c.stats.con, c.damage], [gob.hp, gob.stats.agl, gob.xpValue], [plain.hp, plain.xpValue]];
+        return [[c.level, g.hpOf(c), g.maxHpOf(c), c.stats.con, c.damage], [g.hpOf(gob), gob.stats.agl, gob.xpValue], [g.hpOf(plain), plain.xpValue]];
     });
     // xp in hundredths
     expect(r).toEqual([[1, 15, 15, 10, [1, 2]], [5, 12, 500], [4, 400]]);
@@ -170,7 +170,7 @@ test('damage: the weapon\'s plus the str bonus, less armor after penetration; ar
         g.rules.hitMin = g.rules.hitMax = 100;
         gob.armor = 100;
         for (let i = 0; i < 20; i++) g.strike(c, gob);
-        out.push(gob.hp);
+        out.push(g.hpOf(gob));
         return out;
     });
     expect(r).toEqual([[1, 2], [0, 3], [5, 6], 3, 0, 5]);
@@ -204,14 +204,14 @@ test('attacks roll from the seed, and hit about as often as the chance says', as
             run = () => {
                 g.combatRolls = 0;
                 const gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin');
-                gob.fixedHp = gob.hp = gob.maxHp = 1e9;
+                g.fixMaxHp(gob, 1e9);
                 let hits = 0, total = 0;
                 for (let i = 0; i < 1000; i++) {
-                    const before = gob.hp;
+                    const before = g.hpOf(gob);
                     g.strike(c, gob);
-                    if (gob.hp < before) {
+                    if (g.hpOf(gob) < before) {
                         hits++;
-                        total += before - gob.hp;
+                        total += before - g.hpOf(gob);
                     }
                 }
                 g.removePiece(gob);
@@ -232,7 +232,7 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
         g.rules.hitMin = g.rules.hitMax = 100;
         g.rules.xpToLevel = '20 * level';   // (pinned: the data tunes it)
         c.damage = [99, 99];
-        c.hp = 10;
+        g.setHp(c, 10);
         // Goblins (5 xp each) next to the core, killed one at a time (with Attack, so the
         // core stays where it is)
         for (let i = 0; i < 4; i++) {
@@ -241,7 +241,7 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
             g.playerAttack(c, 1, 0);
             out.push([c.xp, c.level]);
         }
-        return [out, c.hp, c.maxHp];
+        return [out, g.hpOf(c), g.maxHpOf(c)];
     });
     // 20 xp for level 2: max HP 10 + 5 + 1 x (2 + 2) = 19, and HP up by the 4 more. (xp in
     // hundredths)
@@ -285,10 +285,10 @@ test('a kill is the last of your pieces to hurt the enemy\'s, however it dies', 
         const g = hc.app.game, c = g.getPlayerCore();
         for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
         const e = g.addPiece('core', 'enemy', 1, 0);
-        e.hp = e.maxHp = 3;
+        g.fixMaxHp(e, 3);
         c.ap = 100;
         g.playerAttack(c, 1, 0);           // 1 damage: c's now
-        const hurt = [e.hp, e.lastHitBy === c.id];
+        const hurt = [g.hpOf(e), e.lastHitBy === c.id];
         g.damage(e, 5, null);              // dies of something else
         const gone = g.pieces.has(e.id);
         g.playerWait();                    // (its xp comes at the end of the action, or turn)

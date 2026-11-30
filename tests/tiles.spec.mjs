@@ -191,9 +191,9 @@ test.describe('rules', () => {
         await putFixture(page, d[0], d[1], 'harm');
         const r = await page.evaluate(() => {
             const g = hc.app.game, c = g.getPlayerCore(), d = hc.hex.dirs[0];
-            const hp = c.hp;
+            const hp = g.hpOf(c);
             g.playerAct(c, d[0], d[1]);
-            return {lost:hp - c.hp, gone:!g.fixtures.has(g.key(d[0], d[1]))};
+            return {lost:hp - g.hpOf(c), gone:!g.fixtures.has(g.key(d[0], d[1]))};
         });
         expect(r).toEqual({lost:1, gone:true});
     });
@@ -242,13 +242,13 @@ test.describe('rules', () => {
             const kids = g.placeCells().filter(q => hc.hexDist(q, a) === 1 && hc.hexDist(q, c) > 1).slice(0, 2);
             for (const q of kids) g.playerPlace(q.x, q.y, a);
             const leaf = g.pieceAt(kids[0].x, kids[0].y);
-            for (const p of g.piecesOf('player')) p.hp = p.maxHp;
-            c.hp = c.maxHp - 1; leaf.hp = leaf.maxHp - 1;
+            for (const p of g.piecesOf('player')) g.setHp(p, Infinity);
+            g.setHp(c, g.maxHpOf(c) - 1); g.setHp(leaf, g.maxHpOf(leaf) - 1);
             const used = [g.applyHeal(a, 1)];
-            const oneUp = c.hp === c.maxHp && leaf.hp === leaf.maxHp - 1;
-            c.hp -= 1;
+            const oneUp = g.hpOf(c) === g.maxHpOf(c) && g.hpOf(leaf) === g.maxHpOf(leaf) - 1;
+            g.setHp(c, g.hpOf(c) - 1);
             used.push(g.applyHeal(a, 2));
-            const upAndDown = c.hp === c.maxHp && leaf.hp === leaf.maxHp;
+            const upAndDown = g.hpOf(c) === g.maxHpOf(c) && g.hpOf(leaf) === g.maxHpOf(leaf);
             const gold = g.goldHeld();
             used.push(g.applyHeal(a, 3));
             return {oneUp, upAndDown, used, gold:g.goldHeld() - gold};
@@ -265,10 +265,10 @@ test.describe('rules', () => {
             const a = g.pieceAt(D[0][0], D[0][1]), m = D[2];
             for (const p of [c, a]) {
                 g.fixtures.set(g.key(p.x + m[0], p.y + m[1]), {...g.makeFixture(p.x + m[0], p.y + m[1], 'heal'), pool:1, revealedAt:0});
-                p.hp = p.maxHp - 1;
+                g.setHp(p, g.maxHpOf(p) - 1);
             }
             g.playerAct(c, c.x + m[0], c.y + m[1]);
-            return [c.hp === c.maxHp, a.hp === a.maxHp, g.fixtures.size];
+            return [g.hpOf(c) === g.maxHpOf(c), g.hpOf(a) === g.maxHpOf(a), g.fixtures.size];
         });
         expect(r).toEqual([true, true, 0]);
     });
@@ -278,9 +278,9 @@ test.describe('rules', () => {
             const g = hc.app.game, c = g.getPlayerCore(), [d] = hc.hex.dirs, out = [];
             g.fixtures.set(g.key(d[0], d[1]), {...g.makeFixture(d[0], d[1], 'heal'), pool:4, revealedAt:0});
             const heal = g.fixtures.get(g.key(d[0], d[1])), gold = g.goldHeld();
-            c.hp = c.maxHp - 1;
+            g.setHp(c, g.maxHpOf(c) - 1);
             g.playerAct(c, d[0], d[1]);
-            out.push(c.hp === c.maxHp, heal.pool, heal.uses);
+            out.push(g.hpOf(c) === g.maxHpOf(c), heal.pool, heal.uses);
             g.playerWait();
             g.playerAct(c, 0, 0);
             g.playerWait();

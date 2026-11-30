@@ -130,7 +130,7 @@
             if (reach > 0) {
                 let top = p;
                 while (this.parent(top)) top = this.parent(top);
-                const hurt = this.group(top).some(q => q.hp < q.maxHp),
+                const hurt = this.group(top).some(q => this.isHurt(q)),
                     near = c => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= reach + 1;
                 for (const f of this.fixtures.values()) {
                     const wanted = f.type === FIXTURE_LOOT || (hurt && f.type === FIXTURE_HEAL);

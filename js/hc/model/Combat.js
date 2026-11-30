@@ -388,7 +388,7 @@
             p.stats = {...ch.stats};
             p.name = ch.name.trim();
             p.description = ch.description;
-            p.maxHp = p.hp = this.maxHpOf(p);
+            this.giveVitals(p);
             this.giveNeeds(p);
         },
         
@@ -425,8 +425,7 @@
                 profile = enemy ? pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK : FALLBACK,
                 species = (enemy ? pkg.species.get(profile.species.includes(speciesId) ? speciesId : profile.species[0]) :
                     pkg.species.get(speciesId) ?? pkg.species.list().find(s => s.playable)) ?? FALLBACK_SPECIES;
-            delete p.needs; // (what they'd do to its stats isn't its profile's)
-            delete p.hpCarry;
+            delete p.vitals; // (what its needs would do to its stats isn't its profile's)
             delete p.background;
             p.species = species.id;
             backgrounds ??= enemy ?
@@ -442,8 +441,7 @@
             p.armor = profile.armor;
             p.fixedHp = profile.hp;
             p.xpValue = profile.xp != null ? profile.xp * XP_UNIT : this.xpRule('xpValue', p);
-            p.maxHp = this.maxHpOf(p);
-            p.hp = p.maxHp;
+            this.giveVitals(p);
             p.ap = 0;
             p.effects = [];
             p.inventory = {items:[]};
@@ -504,7 +502,7 @@
             cost ??= this.actionCost(p);
             p.ap = Math.max(0, p.ap - cost);
             this.breakRest(p); // (any action ends a rest: see Needs.js)
-            if (p.needs) this.needsSpend(p, cost);
+            if (this.hasNeeds(p)) this.needsSpend(p, cost);
         },
         
         /*  Piece p gets ap more action points, up to its pool (but never loses any). */
@@ -551,7 +549,7 @@
         fillCost: function(p) {return this.burdened(p, this.apRule('fillCost', p));},
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
-            return !this.over && p?.owner === 'player' && p.hp < p.maxHp && !this.effectOn(p, EFFECT_RALLYING) &&
+            return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
                 !this.effectOn(p, EFFECT_RALLIED) && this.canAfford(p, this.rallyCost(p));
         },
         playerRally: function(p) {
@@ -569,11 +567,8 @@
         rallyHeal: function() {
             for (const p of this.pieces.values()) {
                 if (this.effectOn(p, EFFECT_RALLYING)) {
-                    const n = Math.min(p.maxHp - p.hp, Math.max(0, this.statRule('rallyAmount', p)));
-                    if (n > 0) {
-                        p.hp += n;
-                        this.fx(p.x, p.y, `+${n} HP`, '--heal', {});
-                    }
+                    const n = this.heal(p, Math.max(0, this.statRule('rallyAmount', p)));
+                    if (n > 0) this.fx(p.x, p.y, `+${n} HP`, '--heal', {});
                 }
             }
         },
@@ -600,9 +595,6 @@
         statRule: function(rule, p) {
             return Math.floor(evaluate(this.rules[rule], STAT_VARS, this.statVars(p))) || 0;
         },
-        
-        /*  Piece p's max HP: fixed by its profile, or the maxHp rule's. At least 1. */
-        maxHpOf: function(p) {return Math.max(1, p.fixedHp ?? this.statRule('maxHp', p));},
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
             where each would be; flank, what d's flanking would add: see flanking}), as it
@@ -838,9 +830,9 @@
         /*  Piece p's max HP worked out again (after a level or stats changed), its HP going
             up by as much as it does. */
         updateMaxHp: function(p) {
-            const max = this.maxHpOf(p);
-            p.hp += Math.max(0, max - p.maxHp);
-            p.maxHp = max;
+            const hp = p.vitals.hp, was = hp.baseMax;
+            hp.setBounds(this.vitalBounds(p, 'hp'));
+            hp.adjValue(Math.max(0, hp.baseMax - was));
         },
         
         /*  The range piece p's stat can be in: [min, max], from its species. */
@@ -852,7 +844,7 @@
             copy, its max HP (and HP) worked out again. For the character sheet to show
             what spending them would do. */
         withStats: function(p, adds) {
-            const q = {...p, stats:{...p.stats}, needs:p.needs && {...p.needs}};
+            const q = {...p, stats:{...p.stats}, vitals:this.cloneVitals(p)};
             this.changeStats(q, adds);
             return q;
         },
@@ -862,8 +854,9 @@
         changeStats: function(p, adds) {
             const was = this.needsBounds(p);
             for (const [s, v] of Object.entries(adds)) p.stats[s] += v;
-            this.updateMaxHp(p);
+            // (Its needs first: its max HP is of what they do to its stats.)
             this.rescaleNeeds(p, was);
+            this.updateMaxHp(p);
         },
         
         /*  Your piece p spends stat points: adds, {stat:n}, says how many on each stat (none

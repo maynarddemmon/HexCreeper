@@ -94,8 +94,7 @@ test('Rally in the menu (or R) rallies the selected piece, if it\'s hurt', async
     await page.evaluate(() => {
         const g = hc.app.game;
         g.rules.rallyCost = '0.5';
-        g.pieceAt(1, 0).maxHp = 3;
-        g.pieceAt(1, 0).hp = 1;
+        g.fixMaxHp(g.pieceAt(1, 0), 3, 1);
     });
     await openMenu(page);
     await menuItem(page, T('btn-rally')).click();

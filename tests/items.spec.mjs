@@ -491,8 +491,8 @@ test('a flask can be drunk from as it is', async ({page}) => {
         g.addItem(c, flask);
         g.addItem(c, dry);
         g.addItem(flask, g.makeItem('water', 250));
-        c.needs.thirst = 0;
-        return [g.consumeProblem(c, dry.id), g.playerConsume(c, flask.id), flask.inventory.items.length, c.needs.thirst > 0];
+        g.setNeed(c, 'thirst', 0);
+        return [g.consumeProblem(c, dry.id), g.playerConsume(c, flask.id), flask.inventory.items.length, g.needValue(c, 'thirst') > 0];
     });
     expect(r).toEqual(['empty', true, 0, true]);
 });

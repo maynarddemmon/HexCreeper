@@ -25,7 +25,9 @@
                 lootOpened:this.lootOpened,
                 lootTaken:this.lootTaken,
                 objectives:this.objectives.map(s => ({...s})),
-                pieces:[...this.pieces.values()].map(p => ({...p, inventory:structuredClone(p.inventory), needs:structuredClone(p.needs)})),
+                pieces:[...this.pieces.values()].map(p => ({
+                    ...p, inventory:structuredClone(p.inventory), vitals:this.vitalsToData(p)
+                })),
                 ground:[...this.ground.values()].map(g => structuredClone(g)),
                 tiles:[...this.tiles.values()].map(t => ({...t})),
                 fixtures:[...this.fixtures.values()].map(f => structuredClone(f)),
@@ -49,7 +51,7 @@
             const isNum = v => Number.isFinite(v),
                 isArr = Array.isArray;
             const {isInventory} = pkg.Items,
-                {isNeeds} = pkg.Needs;
+                {isVitals} = pkg.Vitals;
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
                 !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.lootOpened) || !isNum(o.lootTaken) ||
                 !pkg.isObj(o.rules) ||
@@ -58,7 +60,7 @@
                     isArr(p.backgrounds) &&
                     p.backgrounds.every(b => typeof b?.id === 'string' && typeof b.picked === 'boolean') &&
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
-                    isInventory(p.inventory) && isNeeds(p.needs) && (p.hpCarry === undefined || Number.isInteger(p.hpCarry))) ||
+                    isInventory(p.inventory) && isVitals(p.vitals)) ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !o.tiles.every(t => isNum(t?.x) && isNum(t.y) && typeof t.kind === 'string') ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
@@ -116,7 +118,7 @@
                 const trail = isArr(p.trail) && p.trail.every(c => isArr(c) && c.length === 2 && c.every(Number.isInteger)) ? p.trail : [],
                     piece = {
                         ...p, trail, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
-                        inventory:structuredClone(p.inventory), needs:structuredClone(p.needs)
+                        inventory:structuredClone(p.inventory)
                     };
                 // A named enemy's id and band (see newBand), if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
@@ -138,6 +140,8 @@
             this.playerCoreId = o.playerCoreId;
             this.selectedId = o.selectedId;
             this.rules = rules;
+            // (Their vitals' bounds are the rules', so once they're in.)
+            for (const p of o.pieces) this.vitalsFromData(this.pieces.get(p.id), p.vitals);
             this.corePath = [];
             for (const [x, y] of o.corePath) this.extendCorePath(x, y);
             this.gameMap = o.gameMap ?? null;

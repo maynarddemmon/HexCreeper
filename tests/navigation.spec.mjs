@@ -177,7 +177,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
         const g = hc.app.game;
         for (const e of g.piecesOf('enemy')) g.removePiece(e);
         g.fixtures.set(g.key(2, 0), g.makeFixture(2, 0, 'trap'));
-        g.getPlayerCore().hp = g.getPlayerCore().maxHp = 10;
+        g.fixMaxHp(g.getPlayerCore(), 10);
         hc.view.draw();
     });
     await go();
@@ -260,7 +260,7 @@ test('exploring goes for a heal tile only while one of its swarm is hurt', async
         const g = hc.app.game, c = g.getPlayerCore();
         g.setGold(100);
         g.playerPlace(1, 0, c);
-        g.pieceAt(1, 0).hp -= 1;          // (not the core: one of its swarm)
+        g.setHp(g.pieceAt(1, 0), g.hpOf(g.pieceAt(1, 0)) - 1);          // (not the core: one of its swarm)
     });
     expect(await firstStep(page)).toEqual([-4, 0]);
 });

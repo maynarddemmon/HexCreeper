@@ -10,8 +10,8 @@
         VALUES = {
             turn:g => g.turn,
             gold:g => g.goldHeld(),
-            coreHp:g => Math.max(0, g.getPlayerCore()?.hp ?? 0),
-            coreMaxHp:g => g.getPlayerCore()?.maxHp ?? 0,
+            coreHp:g => (c => c ? g.hpShown(c) : 0)(g.getPlayerCore()),
+            coreMaxHp:g => (c => c ? g.maxHpShown(c) : 0)(g.getPlayerCore()),
             coreLevel:g => g.getPlayerCore()?.level ?? 0,
             coreX:g => corePos(g).x,
             coreY:g => corePos(g).y,

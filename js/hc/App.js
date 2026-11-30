@@ -49,7 +49,7 @@
             ICON_SEPARATOR, ICON_CANCEL,
             TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
             formatAp, formatXp, formatWeight,
-            VAR_XP, VAR_LEVEL, NEEDS, NEED_UNIT, AP_UNIT
+            VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
         
         {game, draw} = V,
@@ -157,7 +157,7 @@
             let retval = '—';
             if (v != null) {
                 const level = game.needLevel(p, need),
-                    text = Math.floor(v / NEED_UNIT) + '/' + Math.floor(game.needBounds(p, need).max / NEED_UNIT);
+                    text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(game.needBounds(p, need).max / VITAL_UNIT);
                 retval = level === 'mid' ? text : i18n('sheet-need-level', text, i18n('need-' + need + '-' + level));
             }
             return retval;
@@ -219,7 +219,7 @@
                 [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')]
             ],
             combat:[
-                [i18n('sheet-hp'), q.hp + '/' + q.maxHp],
+                [i18n('sheet-hp'), game.hpShown(q) + '/' + game.maxHpShown(q)],
                 [i18n('sheet-ap'), formatAp(q.ap) + '/' + formatAp(game.apMax(q))],
                 [i18n('sheet-recovery'), i18n('sheet-recovery-value', formatAp(game.apRecovery(q)))],
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
@@ -263,7 +263,7 @@
                 },
                 statMax:stat => game.statRange(p, stat)[1],
                 describe:describePiece,
-                needsStats:q => q.needs ? game.needsStats(q) : null,
+                needsStats:q => game.hasNeeds(q) ? game.needsStats(q) : null,
                 needsWhy:q => i18n('sheet-stat-needs', game.needWords(q)),
                 preview:adds => game.withStats(p, adds),
                 onConfirm:adds => {
@@ -754,7 +754,8 @@
                     bars.ap.show(
                         sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes, {whole:Math.floor(sel.ap / AP_UNIT) * AP_UNIT}
                     );
-                    bars.hp.show(sel.hp, sel.maxHp, Math.max(0, sel.hp) + '/' + sel.maxHp);
+                    const hp = sel.vitals.hp;
+                    bars.hp.show(hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel));
                     // Each need, with marks at its lower and upper (see Needs.js)
                     for (const n of NEEDS) {
                         const v = game.needValue(sel, n);
@@ -762,7 +763,7 @@
                             const {lower, upper, max} = game.needBounds(sel, n);
                             // Its value green while it does the piece good, red while it does it harm
                             const effect = ['Recovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
-                                text = Math.floor(v / NEED_UNIT) + '/' + Math.floor(max / NEED_UNIT);
+                                text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(max / VITAL_UNIT);
                             bars[n].show(v, max, text, [lower / max, upper / max], {
                                 textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText
                             });

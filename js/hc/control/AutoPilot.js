@@ -47,7 +47,7 @@
             },
             
             // Your pieces' HP, by id.
-            playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.hp])),
+            playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
             
             /*  Stops going (if it was), saying why: note is an i18n key, or '' for nothing. */
             stopNav = note => {

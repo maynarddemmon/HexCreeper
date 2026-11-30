@@ -25,7 +25,7 @@ test.describe('waves', () => {
     test('squads spawn as binary link trees, of creepers', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game;
-            const sizes = [3, 7].map(n => { const root = g.spawnGenerator.spawnSquad(n); return [g.group(root).length, root.rank, root.hp]; });
+            const sizes = [3, 7].map(n => { const root = g.spawnGenerator.spawnSquad(n); return [g.group(root).length, root.rank, g.hpOf(root)]; });
             return sizes;
         });
         expect(r).toEqual([[3, 2, 1], [7, 3, 1]]); // (a creeper has 1 HP, with clearBoard)
@@ -45,7 +45,7 @@ for (const kind of ['harm', 'solid', 'hole']) {
             for (let i = 0; i < 20 && !hit; i++) {
                 g.playerWait();
                 if (g.pieces.has(e.id) && (layer.get(g.key(e.x, e.y))?.type ?? layer.get(g.key(e.x, e.y))?.kind) === kind) stepped = true;
-                hit = g.over || g.getPlayerCore().hp < g.getPlayerCore().maxHp;
+                hit = g.over || g.hpOf(g.getPlayerCore()) < g.maxHpOf(g.getPlayerCore());
             }
             return {stepped, hit};
         }, kind);
@@ -61,12 +61,12 @@ test('a squad facing a wall strikes and pulls back out of reach', async ({page})
         let L = c, R = c;
         for (let k = 1; k <= 3; k++) { g.playerPlace(-k, 0, L); L = g.pieceAt(-k, 0); g.playerPlace(k, 0, R); R = g.pieceAt(k, 0); }
         g.setGold(0);
-        for (const p of g.piecesOf('player')) p.hp = p.maxHp;
+        for (const p of g.piecesOf('player')) g.setHp(p, Infinity);
         const lead = g.addPiece('core', 'enemy', 0, -4), A = g.addPiece('core', 'enemy', -1, -4, lead.id), B = g.addPiece('core', 'enemy', 1, -4, lead.id);
         g.addPiece('core', 'enemy', -2, -4, A.id); g.addPiece('core', 'enemy', -1, -5, A.id);
         g.addPiece('core', 'enemy', 2, -4, B.id); g.addPiece('core', 'enemy', 1, -5, B.id);
         g.recomputeRanks();
-        const total = () => g.piecesOf('player').reduce((a, p) => a + p.hp, 0);
+        const total = () => g.piecesOf('player').reduce((a, p) => a + g.hpOf(p), 0);
         let hp = total(), dealt = 0, safeStrikes = 0;
         for (let t = 0; t < 12; t++) {
             g.playerWait();
@@ -124,11 +124,11 @@ test('a plan gone stale is made again: once a strike kills a piece, the next one
 test('patience: a squad that can only wait commits within a few turns', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        hc.app.game.rules.hpPer = 25; g.recomputeRanks(); c.hp = c.maxHp;
+        hc.app.game.rules.hpPer = 25; g.recomputeRanks(); g.setHp(c, Infinity);
         const lead = g.addPiece('core', 'enemy', 0, -4);
         g.addPiece('core', 'enemy', -1, -4, lead.id); g.addPiece('core', 'enemy', 1, -4, lead.id);
         g.recomputeRanks();
-        for (let t = 1; t <= 8; t++) { g.playerWait(); if (c.hp < c.maxHp) return t; }
+        for (let t = 1; t <= 8; t++) { g.playerWait(); if (g.hpOf(c) < g.maxHpOf(c)) return t; }
         return null;
     });
     expect(r).not.toBeNull();
@@ -158,7 +158,7 @@ test('two squads close in on opposite sides, flanking your piece', async ({page}
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.rules.apPool = g.rules.apRecovery = '2';
-        c.hp = c.maxHp = 50;     // (it won't die of it)
+        g.fixMaxHp(c, 50);     // (it won't die of it)
         g.addPiece('core', 'enemy', -2, 0);
         g.addPiece('core', 'enemy', 2, -1);
         g.playerWait();
@@ -208,7 +208,7 @@ const walledIn = (page, coreX) => page.evaluate(coreX => {
     g.board.delete(g.key(c.x, c.y));
     c.x = coreX;
     g.board.set(g.key(c.x, c.y), c.id);
-    c.hp = c.maxHp = 100;
+    g.fixMaxHp(c, 100);
     for (const [dx, dy] of hc.hex.dirs) g.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
     g.tiles.delete('4,0');
     const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');

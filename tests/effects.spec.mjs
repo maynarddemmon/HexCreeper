@@ -99,7 +99,7 @@ test('an area: flat, ring or fade, nearest first while the pool lasts; harm hits
         g.addPiece('core', 'enemy', 1, 1);
         g.enemyPhase = () => {};            // so the enemy stays put
         g.recomputeRanks();
-        for (const p of g.pieces.values()) p.hp = p.maxHp = 20;
+        for (const p of g.pieces.values()) g.fixMaxHp(p, 20);
         g.playerWait();
         // What each piece gets (gold is yours, not a piece's).
         const effect = g.fixtureEffect;
@@ -127,7 +127,7 @@ test('an area: flat, ring or fade, nearest first while the pool lasts; harm hits
     await putFixture(page, 1, 0, 'blast');
     const hp = () => page.evaluate(() => {
         const g = hc.app.game;
-        return [g.getPlayerCore().hp, g.pieceAt(2, 0).hp, g.pieceAt(1, 1).hp];
+        return [g.hpOf(g.getPlayerCore()), g.hpOf(g.pieceAt(2, 0)), g.hpOf(g.pieceAt(1, 1))];
     });
     const before = await hp();
     await page.evaluate(() => hc.app.game.playerAct(hc.app.game.getPlayerCore(), 1, 0, 'free'));
@@ -163,7 +163,10 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     await step(page, -1, 0);                            // within 2 of (-3, 0)
     expect((await revealed())['-3,0']).toBe(true);
     await step(page, 1, 0);
-    await page.evaluate(() => {hc.app.game.getPlayerCore().hp -= 1;}); // so it's needed
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.setHp(g.getPlayerCore(), g.hpOf(g.getPlayerCore()) - 1); // so it's needed
+    });
     await step(page, 1, 0);                             // onto the hidden one: found, and used
     expect(await revealed()).toMatchObject({'0,-9':false});
     expect(await page.evaluate(() => hc.app.game.fixtures.has('1,0'))).toBe(false);

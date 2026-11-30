@@ -1,11 +1,12 @@
 /*  Needs: thirst, hunger and fatigue (NEEDS; a module included in Game).
     
-    Your pieces (only theirs, for now) each have a value for each need (piece.needs,
-    {need:value}, saved), kept in hundredths of a point (NEED_UNIT), from its min to its
-    max, starting at its upper. Its bounds are rules of the piece's level and stats (its
-    own: not what its needs make them), so a tougher piece lasts longer: for thirst,
-    minThirst, lowerThirst, upperThirst and maxThirst (0, 25, 75 and 100, times con / 10).
-    If they change, the value keeps its place between its min and max (see rescaleNeeds).
+    Your pieces (only theirs, for now) each have a stat for each need (in piece.vitals:
+    see Vitals.js and NumericStat.js), in hundredths of a point (VITAL_UNIT), from its min
+    to its effective max, starting at its upper. Its bounds are rules of the piece's level
+    and stats (its own: not what its needs make them), so a tougher piece lasts longer:
+    for thirst, minThirst, lowerThirst, upperThirst and maxThirst (0, 25, 75 and 100,
+    times con / 10). If they change, the value keeps its place between its min and max
+    (see rescaleNeeds).
     
     Each goes down (its ticks are added: they're below 0) at the end of every turn
     (thirstTurnTick: housekeeping, before action points come back) and for every action
@@ -24,8 +25,8 @@
         recovery  the action points the piece gets back each turn (thirstLowRecovery,
                   thirstHighRecovery)
         HP        its HP each turn, at the end of the turn (thirstLowHp, thirstHighHp):
-                  fractions carry over (piece.hpCarry, in hundredths), and HP lost this
-                  way can kill it
+                  in hundredths, like HP itself (see Vitals.js), and HP lost this way can
+                  kill it
         stats     its stats (thirstLowStats, thirstHighStats: a formula for every stat, or
                   {stat:formula} for some: see needStats and statVars),
                   and so its max HP too, which follows them (see syncMaxHp)
@@ -48,8 +49,8 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            isObj, attrs:{evaluate, evaluateTable},
-            STATS, STAT_VARS, NEEDS, NEED_UNIT, AP_UNIT, EFFECT_SETTLING, EFFECT_RESTING
+            NumericStat, attrs:{evaluate, evaluateTable},
+            STATS, STAT_VARS, NEEDS, VITAL_UNIT, AP_UNIT, EFFECT_SETTLING, EFFECT_RESTING
         } = pkg,
         
         // A need's name as it is in its rules' names: "Thirst"
@@ -60,24 +61,20 @@
     pkg.Needs = new JS.Module('Needs', {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
-            LEVELS,
-            
-            /*  Whether a piece's needs as saved make sense: undefined (it has none), or a
-                whole number for each need. */
-            isNeeds: v => v === undefined || (isObj(v) && NEEDS.every(n => Number.isInteger(v[n])))
+            LEVELS
         },
         
         // ---- Rules ----
-        /*  What a need rule's formula comes to for piece p, in points: of its level and its
-            own stats. */
+        /*  What a need rule's formula (or a vital's: see Vitals.js) comes to for piece p, in
+            points: of its level and its own stats. */
         needRule: function(rule, p) {
             return evaluate(this.rules[rule], STAT_VARS, {level:p.level, ...p.stats}) || 0;
         },
         
-        /*  Need's bounds for piece p, in hundredths: {min, lower, upper, max}, in that
-            order (each at least the one before). */
-        needBounds: function(p, need) {
-            const at = id => Math.round(NEED_UNIT * this.needRule(id + cap(need), p)),
+        /*  Need's bounds for piece p by its rules, in hundredths: {min, lower, upper, max},
+            in that order (each at least the one before; see Vitals.vitalBounds). */
+        needRuleBounds: function(p, need) {
+            const at = id => Math.round(VITAL_UNIT * this.needRule(id + cap(need), p)),
                 min = at('min'),
                 lower = Math.max(min, at('lower')),
                 upper = Math.max(lower, at('upper'));
@@ -85,52 +82,56 @@
         },
         
         // ---- A piece's needs ----
-        /*  Every need's bounds for piece p: {need:{min, lower, upper, max}}, or null if it
-            has no needs. */
-        needsBounds: function(p) {
-            return p.needs ? Object.fromEntries(NEEDS.map(n => [n, this.needBounds(p, n)])) : null;
+        /*  Whether piece p has needs. */
+        hasNeeds: function(p) {return !!p?.vitals?.[NEEDS[0]];},
+        
+        /*  Need's bounds for piece p, in hundredths, as its stat has them: {min, lower,
+            upper, max, baseMax}, max its effective max; or null if it has no needs. */
+        needBounds: function(p, need) {
+            const s = p.vitals?.[need];
+            return s ? {min:s.min, lower:s.lower, upper:s.upper, max:s.effectiveMax, baseMax:s.baseMax} : null;
         },
         
-        /*  Piece p's bounds were was (see needsBounds) and have changed (its con has): each
-            of its needs keeps where it was between its min and max (a thirst half full
-            stays half full). */
+        /*  Every need's bounds for piece p: {need:{min, lower, upper, max, baseMax}}, or
+            null if it has no needs. */
+        needsBounds: function(p) {
+            return this.hasNeeds(p) ? Object.fromEntries(NEEDS.map(n => [n, this.needBounds(p, n)])) : null;
+        },
+        
+        /*  Piece p's bounds were was (see needsBounds) and have changed (its con has): its
+            needs' bounds are worked out again, and each keeps where it was between its min
+            and max (a thirst half full stays half full). */
         rescaleNeeds: function(p, was) {
-            if (p.needs && was) {
+            if (this.hasNeeds(p) && was) {
                 for (const n of NEEDS) {
-                    const before = was[n], after = this.needBounds(p, n),
+                    const stat = p.vitals[n], before = was[n],
                         span = before.max - before.min,
-                        part = span > 0 ? (Math.min(before.max, Math.max(before.min, p.needs[n])) - before.min) / span : 1;
-                    p.needs[n] = Math.round(after.min + part * (after.max - after.min));
+                        at = Math.min(before.max, Math.max(before.min, stat.value)),
+                        part = span > 0 ? (at - before.min) / span : 1;
+                    stat.setBounds(this.vitalBounds(p, n));
+                    stat.setValue(Math.round(stat.min + part * (stat.effectiveMax - stat.min)));
                 }
             }
         },
         
         /*  Piece p (one of yours) gets its needs, each at its upper. */
         giveNeeds: function(p) {
-            p.needs = Object.fromEntries(NEEDS.map(n => [n, this.needBounds(p, n).upper]));
-            p.hpCarry = 0;
+            for (const n of NEEDS) {
+                const stat = p.vitals[n] = new NumericStat({bounds:this.vitalBounds(p, n)});
+                stat.setValue(stat.upper);
+            }
         },
         
-        /*  Need's value for piece p, in hundredths, kept within its bounds; or null if it
-            has no needs. */
-        needValue: function(p, need) {
-            const v = p.needs?.[need];
-            if (v == null) return null;
-            const {min, max} = this.needBounds(p, need);
-            return Math.min(max, Math.max(min, v));
-        },
+        /*  Need's value for piece p, in hundredths; or null if it has no needs. */
+        needValue: function(p, need) {return p.vitals?.[need]?.value ?? null;},
+        
+        /*  Piece p's need is set to v (hundredths), kept within its bounds. */
+        setNeed: function(p, need, v) {p.vitals[need].setValue(v);},
         
         /*  Need's level for piece p: 'min' (at its min), 'low' (at or below its lower),
-            'high' (above its upper) or 'mid'; or null if it has no needs. */
-        needLevel: function(p, need) {
-            const v = this.needValue(p, need);
-            let retval = null;
-            if (v != null) {
-                const {min, lower, upper} = this.needBounds(p, need);
-                retval = v <= min ? 'min' : v <= lower ? 'low' : v > upper ? 'high' : 'mid';
-            }
-            return retval;
-        },
+            'high' (above its upper) or 'mid' (see NumericStat.level); or null if it has no
+            needs. */
+        needLevel: function(p, need) {return p.vitals?.[need]?.level() ?? null;},
         
         /*  What need does to what (Recovery or Hp; Stats: what it does to them all, added
             up) for piece p now, in points (see above): 0 in the middle, or without needs. */
@@ -149,7 +150,7 @@
         
         /*  What all piece p's needs do to what (Recovery or Hp), in points. */
         needsEffect: function(p, what) {
-            return p.needs ? NEEDS.reduce((n, need) => n + this.needEffect(p, need, what), 0) : 0;
+            return this.hasNeeds(p) ? NEEDS.reduce((n, need) => n + this.needEffect(p, need, what), 0) : 0;
         },
         
         /*  What need does to each of piece p's stats now: {stat:n} (its LowStats or
@@ -166,7 +167,7 @@
         
         /*  What all piece p's needs do to each of its stats: {stat:n}. */
         needsStats: function(p) {
-            const all = p.needs ? NEEDS.map(n => this.needStats(p, n)) : [];
+            const all = this.hasNeeds(p) ? NEEDS.map(n => this.needStats(p, n)) : [];
             return Object.fromEntries(STATS.map(s => [s, all.reduce((n, t) => n + t[s], 0)]));
         },
         
@@ -174,21 +175,17 @@
             out again, its HP no more than it (and not given back as it comes up again: it
             heals as ever). */
         syncMaxHp: function(p) {
-            const max = this.maxHpOf(p);
-            if (max !== p.maxHp) {
-                p.maxHp = max;
-                p.hp = Math.min(p.hp, max);
-            }
+            p.vitals.hp.setBounds(this.vitalBounds(p, 'hp'));
         },
         
         /*  Piece p's need changes by delta (hundredths), kept within its bounds; its max HP
             following, if it's gone into another level (see syncMaxHp). */
         changeNeed: function(p, need, delta) {
-            if (p.needs) {
-                const {min, max} = this.needBounds(p, need),
-                    was = this.needLevel(p, need);
-                p.needs[need] = Math.min(max, Math.max(min, this.needValue(p, need) + Math.round(delta)));
-                if (this.needLevel(p, need) !== was) this.syncMaxHp(p);
+            const stat = p.vitals?.[need];
+            if (stat) {
+                const was = stat.level();
+                stat.adjValue(Math.round(delta));
+                if (stat.level() !== was) this.syncMaxHp(p);
             }
         },
         
@@ -199,7 +196,7 @@
                 max - (max - v) * e^(-k * gain / (max - min)).
             A gain below 0 is as it is (and with no needs, it's as it is). */
         consumedGain: function(p, need, gain) {
-            if (!p.needs || !(gain > 0)) return gain;
+            if (!this.hasNeeds(p) || !(gain > 0)) return gain;
             const {min, max} = this.needBounds(p, need),
                 v = this.needValue(p, need),
                 k = Math.max(0, this.rules.consumeEmptyFactor) || 0;
@@ -217,7 +214,7 @@
         /*  The vars for piece p's stat rules: its level, and its stats with what its needs
             add (each rounded, and not below 0). */
         statVars: function(p) {
-            const add = p.needs ? this.needsStats(p) : null,
+            const add = this.hasNeeds(p) ? this.needsStats(p) : null,
                 vars = {level:p.level};
             for (const s of STATS) vars[s] = add?.[s] ? Math.max(0, Math.round(p.stats[s] + add[s])) : p.stats[s];
             return vars;
@@ -227,18 +224,18 @@
         /*  Piece p has spent cost action points (hundredths): each of its needs goes by its
             ApTick for each point. */
         needsSpend: function(p, cost) {
-            for (const n of NEEDS) this.changeNeed(p, n, NEED_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT);
+            for (const n of NEEDS) this.changeNeed(p, n, VITAL_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT);
         },
         
         /*  Housekeeping: each of your pieces' needs goes by its TurnTick, then what they do
             to its HP (see changeHp). */
         tickNeeds: function() {
             for (const p of [...this.pieces.values()]) {
-                if (p.needs && this.pieces.has(p.id) && !this.over) {
+                if (this.hasNeeds(p) && this.pieces.has(p.id) && !this.over) {
                     const resting = this.isResting(p);
                     // (Resting, fatigue doesn't go down.)
                     for (const n of NEEDS.filter(n => !(resting && n === 'fatigue'))) {
-                        this.changeNeed(p, n, NEED_UNIT * this.needRule(n + 'TurnTick', p));
+                        this.changeNeed(p, n, VITAL_UNIT * this.needRule(n + 'TurnTick', p));
                     }
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     this.changeHp(p, this.needsEffect(p, 'Hp'));
@@ -254,7 +251,7 @@
             needs), 'resting' (it is), 'tired' (its fatigue's at or below its lower: it would
             sleep) or 'rested' (at or above its upper). */
         restProblem: function(p) {
-            const v = this.needValue(p, 'fatigue'), b = p?.needs ? this.needBounds(p, 'fatigue') : null;
+            const v = this.needValue(p, 'fatigue'), b = this.hasNeeds(p) ? this.needBounds(p, 'fatigue') : null;
             return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isResting(p) ? 'resting' :
                 v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
         },
@@ -278,7 +275,7 @@
         restTurn: function(p) {
             const {upper} = this.needBounds(p, 'fatigue'),
                 v = this.needValue(p, 'fatigue'),
-                gain = Math.max(0, NEED_UNIT * this.needRule('restingEffectFatigue', p));
+                gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p));
             this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, upper - v)));
             if (this.needValue(p, 'fatigue') >= upper) this.removeEffect(p, EFFECT_RESTING);
         },
@@ -289,24 +286,19 @@
             this.removeEffect(p, EFFECT_RESTING);
         },
         
-        /*  Piece p's HP changes by delta points: whole points of it now (gained up to its
-            max; lost as damage, which can kill it), the rest carried over to the next
-            change (piece.hpCarry, in hundredths). */
+        /*  Piece p's HP changes by delta points (with hundredths): gained up to its max, or
+            lost, which can kill it. It shows (and a loss hurts it: see Game.hurt) as the
+            whole points shown change (see Vitals.hpShown). */
         changeHp: function(p, delta) {
-            const d = Math.round(100 * delta);
-            if (d > 0 && p.hp >= p.maxHp) {
-                p.hpCarry = 0;
-            } else if (d) {
-                const carry = (p.hpCarry ?? 0) + d,
-                    whole = Math.trunc(carry / 100);
-                p.hpCarry = carry - whole * 100;
-                if (whole > 0) {
-                    const n = Math.min(whole, p.maxHp - p.hp);
-                    p.hp += n;
-                    if (n) this.fx(p.x, p.y, `+${n} HP`, '--heal', {});
-                } else if (whole < 0) {
-                    this.damage(p, -whole);
-                }
+            const d = Math.round(VITAL_UNIT * delta);
+            if (d > 0) {
+                const n = this.heal(p, delta);
+                if (n) this.fx(p.x, p.y, `+${n} HP`, '--heal', {});
+            } else if (d < 0) {
+                const was = this.hpShown(p);
+                p.vitals.hp.adjValue(d);
+                const lost = was - this.hpShown(p);
+                if (lost > 0) this.hurt(p, lost);
             }
         }
     });

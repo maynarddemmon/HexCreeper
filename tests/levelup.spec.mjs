@@ -37,9 +37,10 @@ test('spending stat points raises the stats, with max HP and HP following; never
     await levelUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 3, 0);
-        c.fixedHp = undefined;            // (clearBoard fixes it)
-        c.maxHp = c.hp = g.maxHpOf(c);
-        const hp = [c.hp, c.maxHp],
+        delete c.fixedHp;                 // (clearBoard fixes it)
+        g.updateMaxHp(c);
+        g.setHp(c, Infinity);
+        const hp = [g.hpOf(c), g.maxHpOf(c)],
             refused = [
                 g.spendStatPoints(c, {con:3}),
                 g.spendStatPoints(c, {con:3, str:-1}),
@@ -48,7 +49,7 @@ test('spending stat points raises the stats, with max HP and HP following; never
                 g.spendStatPoints(e, {con:1})
             ],
             done = g.spendStatPoints(c, {con:2});
-        return {hp, refused, done, con:c.stats.con, after:[c.hp, c.maxHp], points:{...c.statPoints}};
+        return {hp, refused, done, con:c.stats.con, after:[g.hpOf(c), g.maxHpOf(c)], points:{...c.statPoints}};
     });
     // 10 + con / 2, rounded down: 15, then 16 with con 12.
     expect(r).toEqual({hp:[15, 15], refused:[false, false, false, false, false], done:true, con:12, after:[16, 16], points:{available:0, spent:2}});
