@@ -915,13 +915,18 @@
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
-            piece p, by its species (see parseItem: its own, else the nearest it extends,
-            else "*"): {quench, satiates, heals, rests}, in points (as much less as n is
-            less than a dose). */
+            piece p now, by its species (see parseItem: its own, else the nearest it
+            extends, else "*"): {quench, satiates, heals, rests}, in points (as much less
+            as n is less than a dose). What quench and satiates add counts for more the
+            emptier thirst and hunger are (see Needs.consumedGain). */
         consumeEffects: function(p, kind, n = kind.dose) {
             const lineage = pkg.species.lineage(p.species),
-                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose;
-            return Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose,
+                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+            for (const [e, need] of [['quench', 'thirst'], ['satiates', 'hunger']]) {
+                effects[e] = this.consumedGain(p, need, NEED_UNIT * effects[e]) / NEED_UNIT;
+            }
+            return effects;
         },
         
         /** @private Piece p eats or drinks n of a kind (see consumeEffects): its thirst goes

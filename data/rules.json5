@@ -109,6 +109,12 @@
 		"fatigueLowStats":{"str":"-1", "agl":"-1", "dex":"-1", "con":"-1", "wil":"-1"}, "fatigueHighStats":"0",
 		"fatigueMinMultiplier":"2",
 		
+		// What drinking and eating add to thirst and hunger counts for more the emptier they
+		// are: each bit of it consumeEmptyFactor times itself at the need's min, falling in a
+		// line to nothing at its max (see js/hc/model/Needs.js: consumedGain). What they take
+		// (salty jerky) is as it is.
+		"consumeEmptyFactor":2,
+		
 		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
 		// fatigue not going down), then resting for restTurns (its fatigue coming up by
 		// restingEffectFatigue points each turn, to its upper). Anything it does, being

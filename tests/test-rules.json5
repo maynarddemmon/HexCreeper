@@ -80,6 +80,7 @@
 	"fatigueLowStats":{"str": "-1", "agl": "-1", "dex": "-1", "con": "-1", "wil": "-1"},
 	"fatigueHighStats":"0",
 	"fatigueMinMultiplier":"2",
+	"consumeEmptyFactor":2,
 	"settleTurns":10,
 	"restTurns":40,
 	"restingEffectFatigue":"Math.ceil(con / 5)",

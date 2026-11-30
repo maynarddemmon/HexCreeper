@@ -19,7 +19,8 @@
 	"enemies":{
 		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4},
 		"goblin":{"name":"Goblin","description":"A small humanoid with green skin, big eyes and sharp teeth.","species":"goblin","backgrounds":[[1,["urchin","denizen"]]],"hp":5,"xp":5,"items":[{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]},{"kind":"gold_coin","count":[0,5]}]},
-		"goblin_reaver":{"extends":"goblin","name":"Goblin Reaver","backgrounds":[[1,"reaver"]],"description":"A goblin with a cruel blade.","stats":{"str":12,"con":12},"hp":8,"xp":10,"items":["short_sword",{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]}]}
+		"goblin_reaver":{"extends":"goblin","name":"Goblin Reaver","backgrounds":[[1,"reaver"]],"description":"A goblin with a cruel blade.","stats":{"str":12,"con":12},"hp":8,"xp":10,"items":["short_sword",{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]}]},
+		"hobgoblin_reaver":{"name":"Hobgoblin Reaver","description":"A big goblin with a cruel blade.","species":"hobgoblin","backgrounds":[[1,"reaver"]],"hp":13,"xp":15,"items":["long_sword","belt_pouch",{"kind":"mushroom_jerky","count":1},{"kind":"centipede_jerky","count":[0,1]}]}
 	},
 	"floors":{
 		"loose_stone":{"name":"Loose stone","description":"Rocks that shift underfoot.","moveCost":1.5,"fillColor":"#4e4b47","offenseAdj":-1,"defenseAdj":-1},

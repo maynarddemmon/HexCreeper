@@ -13,6 +13,12 @@
     raises thirst and eating hunger (an item's quench and satiates: see Items.js), and
     resting fatigue (see Rest, below).
     
+    What drinking and eating add to thirst and hunger counts for more the emptier they are
+    (see consumedGain): each bit of it consumeEmptyFactor (2) times what it says at its
+    min, falling in a line to nothing at its max, as it fills. So a need gets ever nearer
+    its max, never past it, and sips add up to what a gulp of the same would. What takes
+    from them (salty jerky's quench) takes what it says.
+    
     A need is low at or below its lower, high above its upper, and in between does
     nothing. Low or high it adds to:
         recovery  the action points the piece gets back each turn (thirstLowRecovery,
@@ -184,6 +190,20 @@
                 p.needs[need] = Math.min(max, Math.max(min, this.needValue(p, need) + Math.round(delta)));
                 if (this.needLevel(p, need) !== was) this.syncMaxHp(p);
             }
+        },
+        
+        /*  What drinking or eating that says it adds gain (in hundredths) to piece p's need
+            does add to it (in hundredths, not rounded): gain taken bit by bit, each bit
+            worth consumeEmptyFactor (k) times itself at the need's min and nothing at its
+            max, in a line between, so from value v the need comes to
+                max - (max - v) * e^(-k * gain / (max - min)).
+            A gain below 0 is as it is (and with no needs, it's as it is). */
+        consumedGain: function(p, need, gain) {
+            if (!p.needs || !(gain > 0)) return gain;
+            const {min, max} = this.needBounds(p, need),
+                v = this.needValue(p, need),
+                k = Math.max(0, this.rules.consumeEmptyFactor) || 0;
+            return max > min ? (max - v) * (1 - Math.exp(-k * gain / (max - min))) : 0;
         },
         
         /*  The words for piece p's needs that aren't in the middle (e.g. "Parched,

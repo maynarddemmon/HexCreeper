@@ -131,10 +131,12 @@ test('eating and drinking: a dose (what\'s left, if less, does less), for the co
         out.push(g.consumeProblem(c, flask.id));
         return out;
     });
-    // Jerky: hunger +15, thirst -3; 100 mL of a 250 mL dose: thirst +10. Each less a hundredth for the
-    // 0.25 points it took (0.05 a point, rounded).
-    // (The flask, empty now, has nothing to drink.)
-    expect(r).toEqual([true, 1, 8999, 7199, 975, true, 0, 8198, 'empty']);
+    // Jerky: hunger +15, thirst -3; 100 mL of a 250 mL dose: thirst +10. A gain counts for
+    // less the fuller the need (see Needs.consumedGain): from 75 of 100, +15 comes to
+    // 25 × (1 - e^(-2 × 15/100)) = 6.48; from 71.99, +10 to 5.08. What takes from it (the
+    // jerky's thirst) is as it is. Each less a hundredth for the 0.25 points it took (0.05
+    // a point, rounded). (The flask, empty now, has nothing to drink.)
+    expect(r).toEqual([true, 1, 8147, 7199, 975, true, 0, 7706, 'empty']);
 });
 
 test('fluids go only in what holds fluids; flasks fill from a stream or pool, and pieces drink from one', async ({page}) => {
@@ -158,8 +160,8 @@ test('fluids go only in what holds fluids; flasks fill from a stream or pool, an
         out.push(g.playerDrink(c, 'source:1,0'), c.needs.thirst);
         return out;
     });
-    // (A drink: +25, less a hundredth for the points it took.)
-    expect(r).toEqual(['fluid', 'fluid', 'solid', '', 'dry', 'unfillable', ['source:1,0@1'], true, 250, '0.25 L water', true, 3499]);
+    // (A drink: +25 from 9.99 (less a hundredth for the points it took): 90.01 × (1 - e^(-0.5)) = 35.42.)
+    expect(r).toEqual(['fluid', 'fluid', 'solid', '', 'dry', 'unfillable', ['source:1,0@1'], true, 250, '0.25 L water', true, 4541]);
 });
 
 test('needs are saved', async ({page}) => {
@@ -197,15 +199,16 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
     await page.keyboard.press('i');
     const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
     await expect(page.getByText('Stream (east)')).toBeVisible();
-    await expect(btn(`data-item="${ids.jerky}"`, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +10), for 0.25 action points.');
+    await expect(btn(`data-item="${ids.jerky}"`, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
     await btn(`data-item="${ids.flask}"`, 'fill').click();
     await expect(page.getByText('0.25 L water')).toBeVisible();
     await btn('data-holder="source:1,0"', 'drink').click();
     await btn('data-holder="piece"', 'takeAll').count();
     await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
     await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
-    // 20, +25 from the stream, less the turn's ticks for the points spent (0.5 fill, 0.25 drink: 0.0375)
-    await expect(page.getByText('44/100', {exact:true}).last()).toBeVisible();
+    // 20, less the ticks for the points spent (0.5 fill, 0.25 drink: 0.04), then +25 from the
+    // stream, which from 19.96 of 100 comes to 80.04 × (1 - e^(-0.5)) = 31.49
+    await expect(page.getByText('51/100', {exact:true}).last()).toBeVisible();
 });
 
 test('food by species: a species\' own value, else the nearest it extends, else "*", else 0', async ({page}) => {
@@ -226,8 +229,10 @@ test('food by species: a species\' own value, else the nearest it extends, else 
         out.push(g.consumeEffects(c, stalk), g.consumeEffects(c, hc.items.get('water'), 100).quench);
         return out;
     });
+    // (Not for a piece, as it is; for yours, with hunger and thirst at 75 of 100, what a
+    // gain counts for then: see Needs.consumedGain.)
     expect(r).toEqual([['hobgoblin', 'goblin'], 100, 100, 50, 5, 90, 0, true,
-        {quench:0, satiates:50, heals:2.5, rests:0}, 10]);
+        {quench:0, satiates:25 * (1 - Math.exp(-1)), heals:2.5, rests:0}, 25 * (1 - Math.exp(-0.2))]);
 });
 
 test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page}) => {
@@ -342,4 +347,49 @@ test('the character sheet shows a stat its needs change as it is now, in red, it
     expect(await row.locator('span').first().evaluate(e => e.style.color)).toBe('var(--dmg)');   // (red: colorError)
     // Not a stat it doesn't change
     await expect(page.locator('.myt-CharacterSheet .myt-SheetRow').filter({hasText:'Charisma'})).not.toContainText('(');
+});
+
+test('food and drink count for more the emptier hunger and thirst are: twice at the min, nothing at the max', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await pinNeeds(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            // What a gain of n hundredths of thirst does from thirst v, per hundredth
+            per = (v, n) => {
+                c.needs.thirst = v;
+                return g.consumedGain(c, 'thirst', n) / n;
+            },
+            // Thirst after drinking quench points from v, at once or in sips
+            drunk = (v, ...sips) => {
+                c.needs.thirst = v;
+                for (const n of sips) g.changeNeed(c, 'thirst', g.consumedGain(c, 'thirst', 100 * n));
+                return c.needs.thirst;
+            };
+        const out = {
+            empty:per(0, 1), half:per(5000, 1), full:per(10000, 1),
+            gulp:drunk(2000, 40), sips:drunk(2000, 10, 10, 10, 10),
+            flood:drunk(9000, 1000),
+            // Taking from it is as it is, however full
+            salt:(() => {
+                c.needs.thirst = 10000;
+                return g.consumeEffects(c, hc.items.get('mushroom_jerky')).quench;
+            })(),
+            // No needs: as it is
+            none:g.consumedGain({}, 'thirst', 500)
+        };
+        g.rules.consumeEmptyFactor = 3;
+        out.three = per(0, 1);
+        return out;
+    });
+    expect(r.empty).toBeCloseTo(2, 3);
+    expect(r.half).toBeCloseTo(1, 3);
+    expect(r.full).toBe(0);
+    // Sips add up to the gulp (but for rounding); and a flood never goes past the max
+    expect(Math.abs(r.gulp - r.sips)).toBeLessThanOrEqual(2);
+    expect(r.gulp).toBe(Math.round(2000 + 8000 * (1 - Math.exp(-0.8))));
+    expect(r.flood).toBe(10000);
+    expect(r.salt).toBe(-2);
+    expect(r.none).toBe(500);
+    expect(r.three).toBeCloseTo(3, 3);
 });

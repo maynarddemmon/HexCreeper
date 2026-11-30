@@ -128,8 +128,10 @@
             expr('equipCost', '0.5', STAT_VARS),
             expr('consumeCost', '0.25', STAT_VARS),
             expr('fillCost', '0.5', STAT_VARS),
-            // Thirst, hunger and fatigue (see NEED_RULES)
+            // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
+            // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,
+            num('consumeEmptyFactor', 2, 0, 100, 0.1),
             // Rest (see Needs.js): settling's turns, then resting's, and what resting adds to
             // fatigue each turn
             num('settleTurns', 10, 1, 1000),
