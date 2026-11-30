@@ -23,6 +23,39 @@
         WEIGHT_WIDTH = 72,
         ACTIONS_X = PANEL_WIDTH - padding - SLOTS * BTN_WIDTH,
         WEIGHT_X = ACTIONS_X - padding - WEIGHT_WIDTH,
+        LOAD_LABEL_WIDTH = 96,  // the load bar's label
+        LOAD_BAR_WIDTH = 240,
+        LOAD_BAR_HEIGHT = 8,
+        
+        /*  The load bar, at the top of container: what the piece carries, of the most it
+            can (load: {value, max, text, marks, textColor}: see App.encumbranceShown), in
+            the info panel's load colour, with marks at marks (fractions of it). */
+        loadBar = (container, load) => {
+            const row = new WideView(container, {height:ROW_HEIGHT}),
+                track = new View(row, {
+                    x:padding + LOAD_LABEL_WIDTH, y:(ROW_HEIGHT - LOAD_BAR_HEIGHT) / 2, width:LOAD_BAR_WIDTH,
+                    height:LOAD_BAR_HEIGHT, bgColor:'var(--grid)', roundedCorners:2
+                });
+            new Text(row, {
+                x:padding, y:3, width:LOAD_LABEL_WIDTH, text:i18n('inv-load'),
+                fontSize:fontSizeMedium, textColor:colorTextMuted
+            });
+            new View(track, {
+                height:LOAD_BAR_HEIGHT, roundedCorners:2, bgColor:'var(--encumbrance-bar)',
+                width:LOAD_BAR_WIDTH * Math.min(1, Math.max(0, load.max > 0 ? load.value / load.max : 1))
+            });
+            for (const m of load.marks) {
+                new View(track, {
+                    x:Math.round(LOAD_BAR_WIDTH * m) - 0.5, width:1, height:LOAD_BAR_HEIGHT, bgColor:'var(--bg)'
+                });
+            }
+            const text = new Text(row, {
+                x:padding + LOAD_LABEL_WIDTH + LOAD_BAR_WIDTH + padding, y:3, text:load.text,
+                fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:load.textColor ?? colorText
+            });
+            text.getIDE().dataset.load = '';
+            return row;
+        },
         
         /*  An action's button, in slot (0 to SLOTS - 1) of view: action names it (its label
             is "btn-" + action), with tip as its tooltip, or problem if it can't be done
@@ -159,6 +192,8 @@
                 onSheet()   switches to the piece's character sheet (Character, on the
                     left of the footer)
                 onEndTurn()  ends the turn (Space), the dialog staying open
+                load()      what the piece carries, for the load bar at the top (see
+                    loadBar), or null for none
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, takeAll, transfer, equip, unequip, eat, drink,
@@ -202,6 +237,8 @@
                     x:padding, height:ROW_HEIGHT, text:i18n(key), fontSize:fontSizeMedium, textColor:colorTextMuted
                 });
             container.destroyAllSubviews();
+            const load = self._opts.load?.();
+            if (load) loadBar(container, load);
             if (moving) {
                 const banner = new WideView(container, {height:ROW_HEIGHT});
                 new Text(banner, {

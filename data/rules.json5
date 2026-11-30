@@ -69,6 +69,22 @@
 		"carryCapacity":"10 + str / 2",
 		"carryWeight":"2500 * str",
 		"carryVolume":"2000 * con",
+		// What's equipped counts for this much of its weight and volume in what a piece carries.
+		"equippedWeight":0.75,
+		"equippedVolume":0.5,
+		// Encumbrance: the weight a piece of yours carries, of the most it can (carryWeight;
+		// volume doesn't encumber). Up to lowerEncumbrance (%), it gets back more action
+		// points each turn: unencumberedMaxRecovery times as many carrying nothing, falling
+		// in a line to unencumberedRecovery at lowerEncumbrance. From upperEncumbrance (%),
+		// everything it does costs more: encumberedCost times as much, rising in a line to
+		// encumberedMaxCost at its most. Carrying more weight or volume than it can (once
+		// something's unequipped, or its str or con is down), it's overloaded, and can't move.
+		"lowerEncumbrance":25,
+		"upperEncumbrance":75,
+		"unencumberedRecovery":1.1,
+		"unencumberedMaxRecovery":1.25,
+		"encumberedCost":1.1,
+		"encumberedMaxCost":1.25,
 		// And what the ground of a cell can hold.
 		"groundCapacity":1000,
 		"groundWeight":10000000, // 10 tonnes

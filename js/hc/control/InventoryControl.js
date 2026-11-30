@@ -15,7 +15,7 @@
         {view:V, formatAp, formatWeight, formatVolume} = pkg,
         {game, draw} = V;
     
-    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, afterTurn}) => {
+    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, afterTurn}) => {
         let inventoryDialog; // (made the first time it's opened)
         
         const
@@ -108,6 +108,7 @@
                     cost = n => formatAp(n);
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
+                    load:() => encumbranceShown(p),
                     describe:() => [
                         ...game.reachHolders(p).map(top => ({
                             ref:top.ref,

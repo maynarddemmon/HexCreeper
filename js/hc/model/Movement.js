@@ -23,12 +23,21 @@
     every piece of the subtree that would land on a target hits it (a group attack); in
     free and follow only the piece itself attacks.
     
+    A piece that's overloaded (see Items.isOverloaded: view.pinned) can't move: it can't
+    step, jump or swap, but it can still attack. In another's step it stays where it is,
+    and so does what's beyond it from the piece stepping (what's below it, or for one
+    above it, the rest of the tree but the piece's own branch); the rest go. Every mode is
+    tried with it so first, keeping every link in range; only if none can, a link between
+    what goes and what stays may end out of range, and breaks (breaks: [{id, left}], id
+    the piece cut loose from its parent, left the one left behind; see breakLinks).
+    
     resolveStep works on a view of the board, so the enemy planner can use it on positions
     it's trying out as well as on the board itself. */
 (pkg => {
     'use strict';
     
-    const {hexDist, EFFECT_EXHAUSTED} = pkg,
+    const {I18N:{get:i18n}} = myt,
+        {hexDist, EFFECT_EXHAUSTED} = pkg,
         dist = ([ax, ay], [bx, by]) => hexDist({x:ax, y:ay}, {x:bx, y:by}),
         
         // Whether key a comes before key b, comparing their entries in turn.
@@ -55,25 +64,31 @@
                 target(id, x, y) -> what the piece would hit by moving there, or null
             Returns null if it can't be done, {attack:true, hits} for an attack, or
             {attack:false, moves:[[id, x, y], ...]} for the pieces that move and where.
+                pinned(id) -> optional: whether the piece can't move (it's overloaded)
+            Returns null if it can't be done, {attack:true, hits} for an attack, or
+            {attack:false, moves:[[id, x, y], ...], breaks:[{id, left}, ...]} for the pieces
+            that move and where, and the links that break (see above).
             If it can't be done, it's tried in the other modes, but not to attack: in follow,
-            fixed then free; for a piece of yours in fixed, follow then free. */
+            fixed then free; for a piece of yours in fixed, follow then free. Then, with
+            pieces pinned, all of that again, links to them breaking if they must. */
         resolveStep: function(view, id, dx, dy, mode) {
-            let r = this._resolveStep(view, id, dx, dy, mode);
-            if (!r) {
-                const fallbacks = mode === 'follow' ? ['fixed', 'free'] :
-                    mode === 'fixed' && this.pieces.get(id)?.owner === 'player' ? ['follow', 'free'] : [];
-                for (const m of fallbacks) {
-                    r = this._resolveStep(view, id, dx, dy, m);
-                    if (r?.attack) r = null;
-                    if (r) break;
-                }
-            }
-            return r;
+            const modes = [mode, ...(mode === 'follow' ? ['fixed', 'free'] :
+                    mode === 'fixed' && this.pieces.get(id)?.owner === 'player' ? ['follow', 'free'] : [])],
+                attempt = breaking => {
+                    for (const [i, m] of modes.entries()) {
+                        const r = this._resolveStep(view, id, dx, dy, m, breaking);
+                        if (r && !(i > 0 && r.attack)) return r;
+                    }
+                    return null;
+                };
+            return attempt(false) ?? (view.pinned ? attempt(true) : null);
         },
         
-        /*  resolveStep, in mode alone. @private */
-        _resolveStep: function(view, id, dx, dy, mode) {
+        /*  resolveStep, in mode alone; with breaking, links between what goes and what stays
+            (for pinned pieces) may break. @private */
+        _resolveStep: function(view, id, dx, dy, mode, breaking = false) {
             const {posOf, kidsOf, parentOf, open, target} = view,
+                pinned = view.pinned ?? (() => false),
                 range = this.rules.linkRange,
                 [px, py] = posOf(id);
             
@@ -98,6 +113,22 @@
                 if (hit) hits.push(hit);
             }
             if (hits.length) return {attack:true, hits};
+            if (pinned(id)) return null;
+            
+            // What goes: the piece's part of the tree, short of pinned pieces (which stay,
+            // with what's beyond them), in the same order (the top first).
+            const inTree = new Set(pieces), goes = new Set([id]);
+            for (const q = [id]; q.length;) {
+                const n = q.pop();
+                for (const m of [...kidsOf(n), parentOf(n)]) {
+                    if (m != null && inTree.has(m) && !goes.has(m) && !pinned(m)) {
+                        goes.add(m);
+                        q.push(m);
+                    }
+                }
+            }
+            const going = pieces.filter(g => goes.has(g)),
+                stays = new Set(pieces.filter(g => !goes.has(g)));
             
             // Where each piece ends up
             const dest = gid => {
@@ -108,33 +139,37 @@
                     const d = dist(fromAfter, toAfter);
                     return d <= range || d < dist(from, to);
                 },
-                after = mode === 'follow' ? this._follow(view, id, pieces, dest, linkOk) : this._shift(view, pieces, dest, mode);
+                after = mode === 'follow' ? this._follow(view, id, going, dest, linkOk, stays, breaking) :
+                    this._shift(view, going, dest, mode, stays);
             if (!after) return null;
+            for (const gid of stays) after.set(gid, posOf(gid));
             
-            // Links: none may end out of range unless it got shorter.
-            const above = parentOf(top);
+            // Links: none may end out of range unless it got shorter (or, breaking, one
+            // between what goes and what stays, which breaks).
+            const above = parentOf(top), breaks = [];
             if (above != null && !linkOk(posOf(top), posOf(above), after.get(top), posOf(above))) {
                 return null;
             }
             for (const gid of pieces) {
                 for (const kid of kidsOf(gid)) {
                     if (!linkOk(posOf(gid), posOf(kid), after.get(gid), after.get(kid))) {
-                        return null;
+                        if (!breaking || stays.has(gid) === stays.has(kid)) return null;
+                        breaks.push({id:kid, left:stays.has(kid) ? kid : gid});
                     }
                 }
             }
             const moves = [];
-            for (const gid of pieces) {
+            for (const gid of going) {
                 const [x, y] = after.get(gid), [ox, oy] = posOf(gid);
                 if (x !== ox || y !== oy) moves.push([gid, x, y]);
             }
-            return {attack:false, moves};
+            return {attack:false, moves, breaks};
         },
         
         /*  Fixed and free: the pieces that move go by the same step; in free, only the piece
             and those dragged. Returns where each piece of the subtree ends up, or null if a
             piece that moves can't land. @private */
-        _shift: function(view, subtree, dest, mode) {
+        _shift: function(view, subtree, dest, mode, stays = new Set()) {
             const {posOf, kidsOf, occupant, open} = view,
                 range = this.rules.linkRange,
                 moving = new Set(mode === 'free' ? [subtree[0]] : subtree);
@@ -142,7 +177,7 @@
                 for (const gid of subtree) {
                     if (moving.has(gid)) {
                         for (const kid of kidsOf(gid)) {
-                            if (dist(dest(gid), posOf(kid)) > range) moving.add(kid);
+                            if (!stays.has(kid) && dist(dest(gid), posOf(kid)) > range) moving.add(kid);
                         }
                     }
                 }
@@ -170,9 +205,11 @@
             piece after it, the next. A piece would rather keep its link to the one it was
             reached from (its guide) in range, then follow it in its footsteps: the cell
             the guide just left, then its trail, the furthest along them, not going back
-            along them (or, off them, nearest the latest of them), then stay put. Returns
+            along them (or, off them, nearest the latest of them), then stay put. Pieces that
+            stay (stays: pinned, and what's beyond them) are where they are, in the way as
+            pieces outside the swarm are; links to them count too, unless breaking. Returns
             where each piece ends up, or null if there's no such arrangement. @private */
-        _follow: function(view, lead, pieces, dest, linkOk) {
+        _follow: function(view, lead, pieces, dest, linkOk, stays = new Set(), breaking = false) {
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 harm = view.harm ?? (() => false),
                 trailOf = view.trailOf ?? (() => []),
@@ -185,6 +222,8 @@
                 claimed = new Map([[keyOf(to), lead]]),
                 top = pieces[0],
                 above = parentOf(top),
+                // (No link above to keep: none, or to a piece that stays, while breaking)
+                aboveFree = above == null || (breaking && stays.has(above)),
                 // The pieces each is linked to in the swarm
                 linksOf = gid => {
                     const par = parentOf(gid);
@@ -199,7 +238,7 @@
             const order = [lead], guideOf = new Map();
             for (let i = 0; i < order.length; i++) {
                 for (const n of linksOf(order[i])) {
-                    if (n !== lead && !guideOf.has(n)) {
+                    if (n !== lead && !guideOf.has(n) && !stays.has(n)) {
                         guideOf.set(n, order[i]);
                         order.push(n);
                     }
@@ -246,7 +285,9 @@
                         return false;
                     }
                     for (const n of linksOf(gid)) {
-                        if (after.has(n)) {
+                        if (stays.has(n)) {
+                            if (!breaking && !linkOk(here, posOf(n), c, posOf(n))) return false;
+                        } else if (after.has(n)) {
                             if (!linkOk(here, posOf(n), c, after.get(n))) return false;
                         } else {
                             // n can get no nearer than a step: can it still make it?
@@ -254,9 +295,9 @@
                             if (d > range && d >= dist(here, posOf(n))) return false;
                         }
                     }
-                    return gid !== top || above == null || linkOk(here, posOf(above), c, posOf(above));
+                    return gid !== top || aboveFree || linkOk(here, posOf(above), c, posOf(above));
                 };
-            if (lead === top && above != null && !linkOk(posOf(lead), posOf(above), to, posOf(above))) {
+            if (lead === top && !aboveFree && !linkOk(posOf(lead), posOf(above), to, posOf(above))) {
                 return null;
             }
             
@@ -287,7 +328,8 @@
                 range = this.rules.linkRange,
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
-            if (dist(pa, pb) !== 1) return false;
+            // (Not an overloaded piece: it can't move.)
+            if (dist(pa, pb) !== 1 || view.pinned?.(a) || view.pinned?.(b)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
                 for (const other of [...kidsOf(id), ...(par != null ? [par] : [])]) {
@@ -356,8 +398,9 @@
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 range = this.rules.linkRange,
                 [px, py] = posOf(id),
-                // (Not from a floor that says so: mud, water. See Solids.js, floors.)
-                stuck = this.floorAt(px, py)?.noJump,
+                // (Not from a floor that says so: mud, water. See Solids.js, floors. Nor an
+                // overloaded piece.)
+                stuck = this.floorAt(px, py)?.noJump || view.pinned?.(id),
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
@@ -427,7 +470,9 @@
         /*  A view of the board as it is, for resolveStep. With avoidHarm, harm
             tiles count as closed. */
         boardView: function(avoidHarm = false) {
-            const kids = new Map();
+            const kids = new Map(),
+                // (Your pieces that are overloaded: see Items.isOverloaded)
+                overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p)).map(p => p.id));
             for (const p of this.pieces.values()) {
                 if (p.parentId) {
                     if (!kids.has(p.parentId)) kids.set(p.parentId, []);
@@ -440,6 +485,7 @@
                     return [p.x, p.y];
                 },
                 kidsOf: id => kids.get(id) ?? [],
+                pinned: id => overloaded.has(id),
                 trailOf: id => this.pieces.get(id).trail,
                 parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
                 occupant: (x, y) => this.board.get(this.key(x, y)),
@@ -467,6 +513,20 @@
             (exportToObj) doesn't change with it. @private */
         _leaveCell: function(g, jump=false) {
             g.trail = jump ? [] : [[g.x, g.y], ...g.trail].slice(0, this.rules.linkRange);
+        },
+        
+        /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
+            id is cut loose from its parent, and the one left behind (overloaded, or what's
+            beyond it) says so. Counted in leftBehind (see AutoPilot). */
+        breakLinks: function(breaks = []) {
+            for (const {id, left} of breaks) {
+                const p = this.pieces.get(id), q = this.pieces.get(left);
+                if (p) p.parentId = null;
+                if (q) this.fx(q.x, q.y, i18n('fx-left-behind'), '--dmg', {});
+                if (q) this.logCombat({kind:'left', d:this.whoOf(q)});
+                this.leftBehind = (this.leftBehind ?? 0) + 1;
+            }
+            if (breaks.length) this.recomputeRanks();
         },
         
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with

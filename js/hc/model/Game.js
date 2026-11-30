@@ -214,6 +214,7 @@
                 }
             } else {
                 this.applyMoves(piece, m.moves);
+                this.breakLinks(m.breaks);
             }
             return true;
         },
@@ -246,7 +247,10 @@
         // whether it did.
         moveGroup: function(piece, dx, dy, mode = 'fixed') {
             const r = this.resolveStep(this.boardView(), piece.id, dx, dy, mode);
-            if (r && !r.attack) this.applyMoves(piece, r.moves);
+            if (r && !r.attack) {
+                this.applyMoves(piece, r.moves);
+                this.breakLinks(r.breaks);
+            }
             return !!r && !r.attack;
         },
         

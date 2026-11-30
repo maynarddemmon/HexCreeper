@@ -145,6 +145,21 @@
             expr('carryCapacity', '10 + str / 2', STAT_VARS),
             expr('carryWeight', '2500 * str', STAT_VARS),
             expr('carryVolume', '2000 * con', STAT_VARS),
+            // What's equipped counts for this much of its weight and volume (see
+            // Items.inventoryTotals)
+            num('equippedWeight', 0.75, 0, 1, 0.05),
+            num('equippedVolume', 0.5, 0, 1, 0.05),
+            // Encumbrance, the weight a piece carries of the most it can (see Items.js): up to
+            // lowerEncumbrance (%) its recovery is unencumberedMaxRecovery times as much with
+            // nothing, falling to unencumberedRecovery at lowerEncumbrance; from
+            // upperEncumbrance its costs are encumberedCost times as much, rising to
+            // encumberedMaxCost at its most.
+            num('lowerEncumbrance', 25, 0, 100),
+            num('upperEncumbrance', 75, 0, 100),
+            num('unencumberedRecovery', 1.1, 0, 10, 0.05),
+            num('unencumberedMaxRecovery', 1.25, 0, 10, 0.05),
+            num('encumberedCost', 1.1, 0, 10, 0.05),
+            num('encumberedMaxCost', 1.25, 0, 10, 0.05),
             // And what the ground of a cell can hold.
             num('groundCapacity', 1000, 0, 1000000),
             num('groundWeight', 10000000, 0, 1000000000),  // 10 tonnes

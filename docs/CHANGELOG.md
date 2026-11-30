@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-29
+- **Encumbrance**: the weight a piece of yours carries, of the most it can. Low, more action points back (up to 1.25×); high, everything costs more (up to 1.25×). What's equipped counts for 3/4 of its weight and 1/2 its volume. Over the limits (unequipping, or str or con down), **overloaded**: it can't move, and in its swarm's step it stays put, its link breaking only if it must. A Load bar in the info panel and the Inventory dialog, and a line in the sheet.
 - Food and drink count for more the emptier hunger and thirst are: each bit of a gain worth `consumeEmptyFactor` (2) times itself at the need's min, falling to nothing at its max (`Needs.consumedGain`). What they take is as it is.
 - **Several backgrounds** a creature, from a background block (`[[count, what], ...]`: an id given, a list or `"*"` to pick from). Characters' is `character`'s in `entities.json5` (a map can have its own), `[[1, "adventurer"], [1, "*"]]`: every character is an **adventurer**, which has the canteen, food and belt pouch, and the backgrounds and enemies no longer carry canteens. Enemies' profiles have blocks too, picked at random. `piece.background` became `piece.backgrounds`. Save format 13.
 - When enemies coming into view stop Go to, Explore or Rest, the view pans and zooms (animated) to frame the piece and them inside the follow margin.

@@ -48,7 +48,7 @@
             },
             ICON_SEPARATOR, ICON_CANCEL,
             TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
-            formatAp, formatXp,
+            formatAp, formatXp, formatWeight,
             VAR_XP, VAR_LEVEL, NEEDS, NEED_UNIT, AP_UNIT
         } = pkg,
         
@@ -121,8 +121,34 @@
         formatEffects = p => [
             ...(p.effects ?? []).filter(e => !pkg.effects.get(e.id)?.hidden).map(e => i18n(e.countdown === 1 ? 'effect-turn' : 'effect-turns',
                 pkg.effects.get(e.id)?.name ?? e.id, e.countdown)),
-            game.needWords(p)  // (thirst, hunger and fatigue, when they aren't in the middle: see Needs.js)
+            game.needWords(p),  // (thirst, hunger and fatigue, when they aren't in the middle: see Needs.js)
+            encumbranceWord(p)
         ].filter(Boolean).join(', '),
+        
+        // Piece p's encumbrance in a word, if it does something ("Burdened", "Overloaded"),
+        // or ''
+        encumbranceWord = p => {
+            const level = game.encumbranceLevel(p),
+                does = level === 'over' || (level === 'high' && game.encumberedCostFactor(p) !== 1) ||
+                    (level === 'low' && game.unencumberedRecoveryFactor(p) !== 1);
+            return does ? i18n('encumbrance-' + level) : '';
+        },
+        
+        /*  Piece p's encumbrance (see Items.js), for a bar: {value, max (the weight it
+            carries, and the most it can), text (as a %), marks (at lowerEncumbrance and
+            upperEncumbrance), textColor (green while it does it good, red while it does it
+            harm)}, or null if it isn't yours. */
+        encumbranceShown = p => {
+            const e = game.encumbrance(p);
+            if (e === null) return null;
+            const level = game.encumbranceLevel(p), {lowerEncumbrance, upperEncumbrance} = game.rules;
+            return {
+                value:game.inventoryTotals(p).weight, max:game.inventoryLimits(p).weight,
+                text:i18n('encumbrance-value', Math.round(100 * e)),
+                marks:[lowerEncumbrance / 100, upperEncumbrance / 100],
+                textColor:level === 'low' ? colorSuccess : level === 'high' || level === 'over' ? colorError : colorText
+            };
+        },
         
         /*  Piece p's need, for the character sheet: "62/100", and what it's like, if it isn't
             in the middle ("62/100 · Parched"); or a dash, without needs. */
@@ -166,6 +192,7 @@
                 case VAR_XP: text = i18n('log-xp', a, formatXp(e.xp)); break;
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
+                case 'left': text = i18n('log-left', d); break;
                 default: text = e.kind;
             }
             return i18n('log-line', e.turn, text);
@@ -183,6 +210,12 @@
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
                 [i18n('sheet-equipment'), game.equipment(q).map(it => game.itemLabel(it)).join(', ') ||
                     i18n('sheet-equipment-none')],
+                [i18n('sheet-encumbrance'), (() => {
+                    const shown = encumbranceShown(q), word = encumbranceWord(q),
+                        text = shown &&
+                            i18n('sheet-encumbrance-value', shown.text, formatWeight(shown.value), formatWeight(shown.max));
+                    return !shown ? '—' : word ? i18n('sheet-need-level', text, word) : text;
+                })()],
                 [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')]
             ],
             combat:[
@@ -675,7 +708,7 @@
         }),
         
         /*  The stats that don't fit in the header: the map and its seed, the selected
-            piece (its name and level, then bars for its AP, HP, thirst, hunger, fatigue
+            piece (its name and level, then bars for its AP, HP, thirst, hunger, fatigue, load
             and XP), and the map's goals and penalties with how each stands. */
         InfoPanel = new JSClass('InfoPanel', View, {
             initNode: function(parent, attrs) {
@@ -688,7 +721,8 @@
                 self.selected = new HudLine(self, {label:i18n('info-selected'), valueColor:colorAccent});
                 // (Colours as the bars by the pieces: see index.html.)
                 self.bars = Object.fromEntries([
-                    ['ap', '--ap-bar'], ['hp', '--hp-bar'], ...NEEDS.map(n => [n, `--${n}-bar`]), ['xp', '--xp-bar']
+                    ['ap', '--ap-bar'], ['hp', '--hp-bar'], ...NEEDS.map(n => [n, `--${n}-bar`]),
+                    ['encumbrance', '--encumbrance-bar'], ['xp', '--xp-bar']
                 ].map(([key, color]) => [key, new HudBar(self, {label:i18n('info-bar-' + key), color})]));
                 
                 new View(self, {height:padding/2});
@@ -733,6 +767,11 @@
                                 textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText
                             });
                         }
+                    }
+                    // What it carries, of the most it can (see Items.js: encumbrance)
+                    const load = encumbranceShown(sel);
+                    if (load) {
+                        bars.encumbrance.show(load.value, load.max, load.text, load.marks, {textColor:load.textColor});
                     }
                     const toLevel = game.xpRule('xpToLevel', sel);
                     bars.xp.show(sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
@@ -825,7 +864,7 @@
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
-                appView, logName, openSheet, endTurn, afterTurn:() => gameView.afterTurn()
+                appView, logName, openSheet, endTurn, encumbranceShown, afterTurn:() => gameView.afterTurn()
             });
             
             statusTxt = new PaddedPlainText(appView, {

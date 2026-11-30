@@ -66,10 +66,13 @@
                 const enemies = enemiesInSight(),
                     hp = playerHp(),
                     hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
-                    seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0;
+                    seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
+                    // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
+                    left = (game.leftBehind ?? 0) !== nav.leftBehind;
                 nav.enemies = enemies;
                 nav.hp = hp;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : seen ? 'nav-enemy' : '';
+                nav.leftBehind = game.leftBehind ?? 0;
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : left ? 'nav-left-behind' : seen ? 'nav-enemy' : '';
             },
             
             // The way on for piece p, going where nav says; and how far it is from each cell.
@@ -178,6 +181,8 @@
                     }
                 }
                 stop ||= navStopReason();
+                // (It can't move at all: it's overloaded. See Items.isOverloaded.)
+                if (stop === 'nav-blocked' && game.isOverloaded(p)) stop = 'nav-overloaded';
                 // (An enemy in view doesn't end a rest: you end the turns yourself, then.)
                 if (stop === 'nav-enemy' && nav.kind === 'rest') stop = 'rest-enemy';
                 // A step (or a door opened) that leaves the piece without the points for another
@@ -218,7 +223,10 @@
                         root = topOf(p),
                         loose = lastForm?.root === root.id ? lastForm.ids : [],
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
-                    nav = {kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), timer:null, visited:new Set(), root:root.id, ids};
+                    nav = {
+                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), leftBehind:game.leftBehind ?? 0,
+                        timer:null, visited:new Set(), root:root.id, ids
+                    };
                     if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};
                     navStep();
                 }

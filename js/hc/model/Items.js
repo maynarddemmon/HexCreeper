@@ -319,15 +319,76 @@
             return limits;
         },
         
-        /*  What holder holds comes to: {capacity, weight, volume} (see above). */
+        /*  What holder holds comes to: {capacity, weight, volume} (see above). What a piece
+            has equipped counts for the equippedWeight and equippedVolume rules' of its
+            weight and volume (3/4 and 1/2): worn, it's easier to carry. */
         inventoryTotals: function(holder) {
-            const totals = {capacity:0, weight:0, volume:0};
+            const totals = {capacity:0, weight:0, volume:0},
+                worn = holder.owner !== undefined;
             for (const it of holder.inventory?.items ?? []) {
+                const equipped = worn && it.equipped;
                 totals.capacity += this.itemKind(it).capacity;
-                totals.weight += this.itemWeight(it);
-                totals.volume += this.itemVolume(it);
+                totals.weight += this.itemWeight(it) * (equipped ? this.rules.equippedWeight : 1);
+                totals.volume += this.itemVolume(it) * (equipped ? this.rules.equippedVolume : 1);
             }
             return totals;
+        },
+        
+        // ---- Encumbrance ----
+        // How much a piece of yours carries weighs on it: the weight it carries, of the
+        // most it can (see inventoryLimits; volume doesn't encumber). Low (up to the
+        // lowerEncumbrance rule's %), it gets back more action points each turn (see
+        // Combat.apRecovery); high (from upperEncumbrance), all it does costs more (see
+        // Combat.burdened). Carrying more than it can, by weight or volume (as it can,
+        // once it unequips something, or its str or con is down), it's overloaded: it
+        // can't move (see Movement.js), but it can do anything else, to put it right.
+        
+        /*  How encumbered piece p is: the weight it carries over the most it can (1 for all
+            it can; more, overloaded), or null if it isn't yours. */
+        encumbrance: function(p) {
+            if (p?.owner !== 'player') return null;
+            const weight = this.inventoryTotals(p).weight,
+                most = this.inventoryLimits(p).weight;
+            return most > 0 ? weight / most : weight > 0 ? Infinity : 0;
+        },
+        
+        /*  Whether piece p (yours) carries more than it can, by weight or volume. */
+        isOverloaded: function(p) {
+            if (p?.owner !== 'player') return false;
+            const totals = this.inventoryTotals(p),
+                limits = this.inventoryLimits(p);
+            return totals.weight > limits.weight || totals.volume > limits.volume;
+        },
+        
+        /*  Piece p's encumbrance, in a word: 'over' (overloaded), 'high' (from
+            upperEncumbrance), 'low' (up to lowerEncumbrance), 'mid', or null (not yours). */
+        encumbranceLevel: function(p) {
+            const e = this.encumbrance(p);
+            return e === null ? null : this.isOverloaded(p) ? 'over' : e >= this.rules.upperEncumbrance / 100 ? 'high' :
+                e <= this.rules.lowerEncumbrance / 100 ? 'low' : 'mid';
+        },
+        
+        /*  What piece p's action point costs are times, for its encumbrance: 1 below the
+            upperEncumbrance rule's %, from there encumberedCost rising in a line to
+            encumberedMaxCost at all it can carry (and more). */
+        encumberedCostFactor: function(p) {
+            const e = this.encumbrance(p), {upperEncumbrance, encumberedCost, encumberedMaxCost} = this.rules,
+                upper = upperEncumbrance / 100;
+            if (e === null || e < upper) return 1;
+            const t = upper < 1 ? Math.min(1, (e - upper) / (1 - upper)) : 1;
+            return encumberedCost + (encumberedMaxCost - encumberedCost) * t;
+        },
+        
+        /*  What piece p's action point recovery is times, for its encumbrance: 1 above the
+            lowerEncumbrance rule's %, up to it unencumberedRecovery, rising in a line to
+            unencumberedMaxRecovery with nothing. */
+        unencumberedRecoveryFactor: function(p) {
+            const e = this.encumbrance(p),
+                {lowerEncumbrance, unencumberedRecovery, unencumberedMaxRecovery} = this.rules,
+                lower = lowerEncumbrance / 100;
+            if (e === null || e > lower) return 1;
+            const t = lower > 0 ? e / lower : 1;
+            return unencumberedMaxRecovery + (unencumberedRecovery - unencumberedMaxRecovery) * t;
         },
         
         /*  How many of item it would fit in holder (from 0 to its count): stacks of its
