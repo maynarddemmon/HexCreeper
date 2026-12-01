@@ -89,7 +89,7 @@
                             );
                         }
                         return {
-                            id:it.id, name, type:typeName(category),
+                            id:it.id, name, type:typeName(category), stack:it.count > 1,
                             rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
                             weight, volume, eased, count:inside?.count ?? null,
                             weightText:insideWeight ? inside.weight : formatWeight(weight),
@@ -156,7 +156,8 @@
                         const fluid = game.fluidSources(p).find(s => s.ref === ref)?.fluid;
                         return consumeTip('tip-drink-from', what, {kind:fluid});
                     },
-                    cost = n => formatAp(n);
+                    cost = n => formatAp(n),
+                    qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '';
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
@@ -183,9 +184,11 @@
                         ];
                     },
                     tips:{
-                        take:what => i18n('tip-take', what, cost(game.takeCost(p))),
-                        drop:what => i18n('tip-drop', what, cost(game.dropCost(p))),
-                        transfer:what => i18n('tip-transfer', what, cost(game.transferCost(p))),
+                        // (Of a stack, how many is asked: see InventoryDialog's move.)
+                        take:(what, stack) => i18n('tip-take', what, cost(game.takeCost(p))) + qtyHint(stack),
+                        drop:(what, stack) => i18n('tip-drop', what, cost(game.dropCost(p))) + qtyHint(stack),
+                        transfer:(what, stack) =>
+                            i18n('tip-transfer', what, cost(game.transferCost(p))) + qtyHint(stack),
                         equip:(what, id) => i18n(
                             'tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))
                         ),
@@ -199,6 +202,12 @@
                         fill:what => i18n('tip-fill', what, cost(game.fillCost(p)))
                     },
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
+                    // (What it is, by name: "gold coins")
+                    quantity:(action, id, ref) => {
+                        const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
+                            q = game.moveCount(p, id, to);
+                        return q ? {...q, label:game.itemName(game.reachItem(p, id).item)} : null;
+                    },
                     onToggle:ref => game.toggleExpanded(p, ref),
                     onSheet:() => {
                         inventoryDialog.hide();
@@ -208,12 +217,12 @@
                         endTurn();
                         afterAction();
                     },
-                    onAction:(action, id, ref) => {
+                    onAction:(action, id, ref, count) => {
                         const done = action === 'equip' || action === 'unequip' ?
                                 game.playerEquip(p, id, action === 'unequip') :
-                            action === 'take' ? game.playerTake(p, id) :
-                            action === 'drop' ? game.playerDrop(p, id) :
-                            action === 'transfer' ? game.playerTransfer(p, id, ref) :
+                            action === 'take' ? game.playerTake(p, id, count) :
+                            action === 'drop' ? game.playerDrop(p, id, count) :
+                            action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
                             game.playerFill(p, id);

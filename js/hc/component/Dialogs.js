@@ -169,7 +169,7 @@
             }
         }),
         
-        ThreeColFooter = new JSModule('ThreeColFooter', {
+        ThreeColFooter = pkg.ThreeColFooter = new JSModule('ThreeColFooter', {
             initNode: function(parent, attrs) {
                 attrs.hasFooter ??= true;
                 

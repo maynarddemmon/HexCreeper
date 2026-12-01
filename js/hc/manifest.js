@@ -31,7 +31,7 @@ JS.Packages(file => {
         'hc.Btn','hc.UnderlineBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Dialogs.js').provides(
-        'hc.dialogUtil','hc.ModalDialog','hc.AckDialog','hc.ConfirmDialog'
+        'hc.dialogUtil','hc.ModalDialog','hc.AckDialog','hc.ConfirmDialog','hc.ThreeColFooter'
     ).requires('hc.IconBtn','hc.UnderlineBtn','hc.Spacer','hc.WideView','hc.Panel');
     
     
@@ -109,8 +109,11 @@ JS.Packages(file => {
         'hc.AckDialog','hc.maps','hc.UnderlineBtn','hc.WideView'
     );
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
+    file(VIEW_ROOT + 'QuantityDialog.js').provides('hc.QuantityDialog').requires(
+        'hc.ModalDialog','hc.ThreeColFooter','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.Spacer'
+    );
     file(VIEW_ROOT + 'InventoryDialog.js').provides('hc.InventoryDialog').requires(
-        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn'
+        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.QuantityDialog'
     );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'

@@ -17,6 +17,8 @@
         PANEL_WIDTH = 760,
         GRID_WIDTH = PANEL_WIDTH - 2 * padding,
         ROW_HEIGHT = rowHeight - 6,
+        
+        shiftDown = () => M.global.keys.isShiftKeyDown(),
         CELL_PAD = 4,          // a cell's text, from its edges
         INDENT = 16,           // each level deeper, in what holds it
         TOGGLE_WIDTH = 18,     // a container's ▸ / ▾ (chevrons, about as heavy as a letter)
@@ -304,9 +306,13 @@
                     drinkFrom, fill}: each action's tooltip, of what it's for in words (and
                     its id, or for drinkFrom the source's ref)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
-                onAction(action, id, ref)  does an action (take, drop, transfer, equip,
-                    unequip, eat, drink, fill or drinkFrom): to item id (to holder ref, for
-                    transfer), or for drinkFrom, to ref */
+                quantity(action, id, ref)  for take, drop or transfer (to holder ref):
+                    {count, fits, label}, how many of item id there are, how many of them
+                    can go, and what it is in words; or null (see move)
+                onAction(action, id, ref, count)  does an action (take, drop, transfer,
+                    equip, unequip, eat, drink, fill or drinkFrom): to item id (to holder
+                    ref, for transfer; no more than count of it, if given), or for
+                    drinkFrom, to ref */
         show: function(opts) {
             this.callSuper();
             this._opts = opts;
@@ -328,7 +334,7 @@
             const self = this,
                 scroller = self.getContentView().getIDE(),
                 scrollTop = scroller.scrollTop,
-                {describe, tips, hereProblem, onAction, onToggle} = self._opts,
+                {describe, tips, hereProblem, onAction, onToggle, quantity} = self._opts,
                 moving = self._moving,
                 sort = self._sort,
                 container = self._container,
@@ -340,10 +346,30 @@
                     self._moving = null;
                     onAction(action, id, ref);
                 },
+                // Taking, dropping or transferring item id (to the holder ref names): of a
+                // stack, as many as you choose (see QuantityDialog), or with Shift (here, or
+                // on Transfer), all that fit
+                move = (action, id, ref) => () => {
+                    const all = shiftDown() || !!self._moving?.all,
+                        q = quantity(action, id, ref);
+                    self._moving = null;
+                    if (all || !q || q.fits <= 1) {
+                        onAction(action, id, ref);
+                    } else {
+                        self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
+                        self._quantityDialog.show({
+                            title:i18n('dlg-qty-' + action),
+                            text:i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
+                            max:q.fits,
+                            onConfirm:count => onAction(action, id, ref, count)
+                        });
+                        self.refresh(); // (a Transfer's over)
+                    }
+                },
                 // In a Transfer, a Here button for the holder ref names, in group (see useGroup)
                 here = (group, ref, data) => actionBtn(
                     group, 'here', i18n('tip-here', moving.label), hereProblem(moving.id, ref),
-                    act('transfer', moving.id, ref), data, true
+                    move('transfer', moving.id, ref), data, true
                 ),
                 note = (box, key) => new Text(box, {
                     x:padding + CELL_PAD, text:i18n(key), fontSize:fontSizeMedium, textColor:colorTextMuted
@@ -393,7 +419,9 @@
                             cell('take'), action, tips[action](row.label, row.id), equip, act(action, row.id), item
                         );
                     } else if (take != null) {
-                        actionBtn(cell('take'), 'take', tips.take(row.label), take, act('take', row.id), item);
+                        actionBtn(
+                            cell('take'), 'take', tips.take(row.label, row.stack), take, move('take', row.id), item
+                        );
                     }
                     // Eat or Drink, and Fill
                     const uses = [];
@@ -415,11 +443,14 @@
                         });
                     }
                     if (drop != null) {
-                        actionBtn(cell('drop'), 'drop', tips.drop(row.label), drop, act('drop', row.id), item);
+                        actionBtn(
+                            cell('drop'), 'drop', tips.drop(row.label, row.stack), drop, move('drop', row.id), item
+                        );
                     }
                     if (transfer != null) {
-                        actionBtn(cell('transfer'), 'transfer', tips.transfer(row.label), transfer, () => {
-                            self._moving = {id:row.id, label:row.name};
+                        actionBtn(cell('transfer'), 'transfer', tips.transfer(row.label, row.stack), transfer, () => {
+                            // (With Shift, all that fit goes, wherever it goes: see move.)
+                            self._moving = {id:row.id, label:row.name, all:shiftDown()};
                             self.refresh();
                         }, item);
                     }

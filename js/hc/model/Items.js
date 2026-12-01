@@ -902,14 +902,27 @@
             return each > 0 ? Math.floor(left / each + 1e-9) : Infinity;
         },
         
-        /** @private Piece p moves item id into the holder ref names, as much as fits, for
-            cost action points (moveProblem has said it can). Returns what it moved, in
-            words (see itemLabel). */
-        _move: function(p, id, ref, cost) {
+        /*  How many of item id piece p could move into the holder ref names (see
+            moveProblem; 'ground' for the ground under it): {count, fits}, how many there
+            are, and how many of them fit there (see fitCount and _carrierRoom); or null if
+            it can't get at it. */
+        moveCount: function(p, id, ref) {
+            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+                to = !found ? null : ref === 'ground' ? this.reachHolder(p, 'ground') : this.reachHolder(p, ref);
+            return found && to ? {
+                count:found.item.count,
+                fits:Math.min(found.item.count, this.fitCount(to, found.item), this._carrierRoom(p, found, ref))
+            } : null;
+        },
+        
+        /** @private Piece p moves item id into the holder ref names, as much as fits (or no
+            more than count, if given), for cost action points (moveProblem has said it
+            can). Returns what it moved, in words (see itemLabel). */
+        _move: function(p, id, ref, cost, count = Infinity) {
             const found = this.reachItem(p, id),
                 {item, holder} = found,
                 to = ref === 'ground' ? this.groundAt(p.x, p.y, true) : this.reachHolder(p, ref),
-                n = Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref)),
+                n = Math.max(1, Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
             delete item.equipped; // (it's no longer carried as it was)
             this.addItem(to, this.takeOut(holder, item, n), true);
@@ -918,13 +931,13 @@
             return label;
         },
         
-        /** @private Piece p moves item id into the holder ref names, for cost action
-            points, if it can (see moveProblem), saying so with text (an I18N key). Returns
-            whether it did. */
-        _playerMove: function(p, id, ref, cost, text) {
+        /** @private Piece p moves item id (as many as fit, or no more than count) into the
+            holder ref names, for cost action points, if it can (see moveProblem), saying so
+            with text (an I18N key). Returns whether it did. */
+        _playerMove: function(p, id, ref, cost, text, count) {
             const done = !this.moveProblem(p, id, ref, cost);
             if (done) {
-                this.fx(p.x, p.y, i18n(text, this._move(p, id, ref, cost)), '--place-ink', {});
+                this.fx(p.x, p.y, i18n(text, this._move(p, id, ref, cost, count)), '--place-ink', {});
                 this.afterPlayerAction();
             }
             return done;
@@ -933,15 +946,22 @@
         /*  Taking, dropping and transferring: piece p moves item id (wherever it can get
             at it: see reachItem), as much of it as fits, into its own inventory (take),
             onto the ground under it (drop), or into the holder ref names (transfer: see
-            reachHolder), for the takeCost, dropCost or transferCost rule's action points.
-            The problems say why it can't ('' if it can: see moveProblem); the rest do it,
-            if it can, and return whether they did. */
+            reachHolder), for the takeCost, dropCost or transferCost rule's action points
+            (however many it moves: with count, no more than that of a stack; see
+            moveCount). The problems say why it can't ('' if it can: see moveProblem); the
+            rest do it, if it can, and return whether they did. */
         takeProblem: function(p, id) {return this.moveProblem(p, id, 'piece', this.takeCost(p));},
         dropProblem: function(p, id) {return this.moveProblem(p, id, 'ground', this.dropCost(p));},
         transferProblem: function(p, id, ref) {return this.moveProblem(p, id, ref, this.transferCost(p));},
-        playerTake: function(p, id) {return this._playerMove(p, id, 'piece', this.takeCost(p), 'fx-take');},
-        playerDrop: function(p, id) {return this._playerMove(p, id, 'ground', this.dropCost(p), 'fx-drop');},
-        playerTransfer: function(p, id, ref) {return this._playerMove(p, id, ref, this.transferCost(p), 'fx-transfer');},
+        playerTake: function(p, id, count) {
+            return this._playerMove(p, id, 'piece', this.takeCost(p), 'fx-take', count);
+        },
+        playerDrop: function(p, id, count) {
+            return this._playerMove(p, id, 'ground', this.dropCost(p), 'fx-drop', count);
+        },
+        playerTransfer: function(p, id, ref, count) {
+            return this._playerMove(p, id, ref, this.transferCost(p), 'fx-transfer', count);
+        },
         
         /*  Why piece p can't take all that's in the holder ref names (see reachHolder; not
             itself): '' if it can take something of it, else 'over', 'player', 'nowhere',

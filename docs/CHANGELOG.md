@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-30
+- **How many**: taking, dropping or transferring some of a stack asks how many (QuantityDialog: from 1 to as many as fit, starting there; ▲/▼, arrow keys, 1 / Half / All); Shift-click moves all that fit, unasked. `Items.moveCount`; the moves take an optional count.
 - Fixed: a rest that ended with fatigue at its upper, leaving the piece no other effects, didn't make it restless (`tickEffects` only looked for cooldowns on pieces with effects).
 - **Nearby Party**: your pieces next to the one whose Inventory it is show in one grid, each a row (Party Member) with what it carries: take from them or transfer to them (`party:id` holders), not what they have equipped. A move can't take the piece of yours that would carry it past the most it can (into its containers too). What your pieces carry is named in gold.
 - **Cooldowns**: after a rest, restless (`restCooldown`, of the turns rested); after a sleep, wakeful (`sleepCooldown`, of the turns slept). Hovering an effect's icon on the board says what it is and how long it has left. The info panel's bars draw a fill narrower than they're tall as a dot.

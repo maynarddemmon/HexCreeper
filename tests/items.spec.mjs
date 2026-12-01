@@ -699,3 +699,54 @@ test('the Inventory dialog lists all that\'s on the ground next to the piece, no
     await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
     await expect(page.getByText('canteen', {exact:true}).last()).toBeVisible();
 });
+
+test('taking, dropping or transferring some of a stack: how many is asked (all, with Shift)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const id = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.rules.dropCost = g.rules.takeCost = g.rules.transferCost = '0';
+        g.setGold(100);
+        return g.getPlayerCore().inventory.items.find(i => i.kind === 'gold_coin').id;
+    });
+    const counts = () => page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            n = h => (h?.inventory?.items ?? []).filter(i => i.kind === 'gold_coin').reduce((t, i) => t + i.count, 0);
+        return [n(c), n(g.groundAt(c.x, c.y))];
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    // Drop: asked, starting at all of them; typed over
+    await page.locator(`[data-item="${id}"][data-action="drop"]`).click();
+    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
+    const input = page.locator('[data-qty=""]');
+    await expect(input).toHaveValue('100');
+    await page.keyboard.type('30');
+    await page.keyboard.press('Enter');
+    expect(await counts()).toEqual([70, 30]);
+    // ▲ and the arrow keys step it; Esc does nothing
+    await page.locator(`[data-item="${id}"][data-action="drop"]`).click();
+    await page.locator('[data-qty="one"]').click();
+    await page.locator('[data-qty="more"]').click();
+    await input.press('Shift+ArrowUp');
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue('11');
+    await page.keyboard.press('Escape');
+    expect(await counts()).toEqual([70, 30]);
+    // Take, with Shift: all of them, unasked
+    const ground = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return g.groundAt(c.x, c.y).inventory.items[0].id;
+    });
+    await page.locator(`[data-item="${ground}"][data-action="take"]`).click({modifiers:['Shift']});
+    expect(await counts()).toEqual([100, 0]);
+    // Transfer: asked once there's somewhere (Here: no more than fit there)
+    expect(await page.evaluate(id => hc.app.game.moveCount(hc.app.game.getPlayerCore(), id, 'ground'), id))
+        .toEqual({count:100, fits:100});
+    await page.locator(`[data-item="${id}"][data-action="transfer"]`).click();
+    await page.locator('[data-holder="ground"][data-action="here"]').click();
+    await expect(page.getByText(T('dlg-qty-transfer'))).toBeVisible();
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
+    expect(await counts()).toEqual([95, 5]);
+});
