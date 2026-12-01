@@ -358,12 +358,13 @@
         
         /*  The cells piece p can attack now ({x, y, attack}): next to it, an enemy (as
             it would attack it: see Attacks.attackOption), a solid or a fixture it can
-            break; further off, an enemy it can reach, throw at or shoot (only a throw, with
-            forceThrow); none if it isn't yours or hasn't the points. */
-        attackTargets: function(p, forceThrow = false) {
+            break; further off, an enemy it can reach or shoot; or with throwing (an item it
+            has to throw: see Attacks.throwables), only an enemy it can throw that at; none if
+            it isn't yours or hasn't the points. */
+        attackTargets: function(p, throwing = null) {
             if (p?.owner !== 'player' || !this.canAfford(p)) return [];
             const out = [];
-            if (!forceThrow) {
+            if (!throwing) {
                 for (const [dx, dy] of pkg.hex.dirs) {
                     const x = p.x + dx, y = p.y + dy, hit = this.attackAt(p, x, y),
                         attack = hit && !hit.solid && !hit.fixture ? this.attackOption(p, hit.target) : null;
@@ -372,17 +373,21 @@
             }
             for (const e of this.piecesOf('enemy')) {
                 const near = pkg.hexDist(p, e) === 1,
-                    attack = !near || forceThrow ? this.attackOption(p, e, forceThrow) : null;
+                    attack = !near || throwing ? this.attackOption(p, e, throwing) : null;
                 if (attack) out.push({x:e.x, y:e.y, attack});
             }
             return out;
         },
         canAttack: function(p) {return this.attackTargets(p).length > 0;},
         
-        /*  Piece p attacks (x, y), if it can (see attackTargets; with forceThrow, by
-            throwing), for an action. Returns whether it did. */
-        playerAttack: function(p, x, y, forceThrow = false) {
-            const target = this.attackTargets(p, forceThrow).find(c => c.x === x && c.y === y),
+        /*  Whether piece p can throw anything now: it has something to throw (see
+            Attacks.throwables), the points, and an enemy to throw it at. */
+        canThrow: function(p) {return this.throwables(p).some(it => this.attackTargets(p, it).length > 0);},
+        
+        /*  Piece p attacks (x, y), if it can (see attackTargets; with throwing, by throwing
+            it), for an action. Returns whether it did. */
+        playerAttack: function(p, x, y, throwing = null) {
+            const target = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
                 done = !!target;
             if (done) {
                 this.applyHits(p, [{...this.attackAt(p, x, y), attack:target.attack}]);

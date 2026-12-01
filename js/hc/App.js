@@ -13,6 +13,7 @@
         endTurnBtn,
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
+        throwMenu = null, // the choice of what to throw (see Throw), while it's open
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -350,8 +351,10 @@
             V.swapMode = false;
             V.jumpMode = false;
             V.attackMode = false;
+            V.throwingId = null;
             V.useMode = false;
             V.useChoice = null;
+            V.throwChoice = false;
             V.gotoMode = false;
             V.menuOpen = false;
             centerOn(false);
@@ -381,8 +384,10 @@
             V.swapMode = false;
             V.jumpMode = false;
             V.attackMode = false;
+            V.throwingId = null;
             V.useMode = false;
             V.useChoice = null;
+            V.throwChoice = false;
             V.gotoMode = false;
             game.playerWait();
             gameView.afterTurn();
@@ -452,6 +457,12 @@
                     tip:() => i18n('tip-attack'),
                     enabled:() => game.canAttack(sel()),
                     run:choose('attackMode')
+                },{
+                    id:'throw',
+                    label:() => i18n('btn-throw'),
+                    tip:() => i18n('tip-throw'),
+                    enabled:() => game.canThrow(sel()),
+                    run:() => startThrow(sel())
                 },{
                     id:'use',
                     label:() => i18n('btn-use'),
@@ -553,6 +564,38 @@
             }));
         },
         
+        /*  Throw: piece p throws something it carries (see Attacks.throwables) that it can
+            throw at an enemy now; what, from a menu beside it if there's more than one
+            (V.throwChoice: see throwMenu), then where, in attack mode (V.throwingId). */
+        throwableNow = p => game.throwables(p).filter(it => game.attackTargets(p, it).length > 0),
+        startThrow = p => {
+            const items = p ? throwableNow(p) : [];
+            cancelModes();
+            if (items.length === 1) {
+                throwWith(items[0]);
+            } else if (items.length > 1) {
+                V.throwChoice = true;
+            }
+            draw();
+        },
+        throwWith = it => {
+            V.throwChoice = false;
+            V.attackMode = true;
+            V.throwingId = it.id;
+            draw();
+        },
+        
+        /*  The menu of what the selected piece, p, can throw now (see Throw). */
+        makeThrowMenu = p => new pkg.PieceMenu(gameView, {
+            items:throwableNow(p).map(it => ({
+                label:() => game.itemLabel(it),
+                tip:() => i18n('tip-throw-item', game.itemName(it), it.count),
+                enabled:() => throwableNow(p).includes(it),
+                run:() => throwWith(it)
+            })),
+            onPick:() => {V.throwChoice = false;}
+        }),
+        
         /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
             or the actions it can do to the fixture there, each doing it (see
             Fixtures.useActions and playerUse). */
@@ -579,7 +622,7 @@
         MENU_KEYS = {
             p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', S:'sleep',
             h:'sheet',
-            i:'inventory', g:'goto', o:'explore', n:'snake', t:'tree'
+            i:'inventory', g:'goto', o:'explore', N:'snake', T:'tree', t:'throw'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
@@ -626,8 +669,10 @@
             V.swapMode = false;
             V.jumpMode = false;
             V.attackMode = false;
+            V.throwingId = null;
             V.useMode = false;
             V.useChoice = null;
+            V.throwChoice = false;
             V.gotoMode = false;
             V.menuOpen = false;
             draw();
@@ -961,9 +1006,10 @@
                         // how much (see Attacks.js)
                         const sel = game.getSelected(),
                             d = V.hover && sel && game.canAfford(sel) && game.pieceAt(V.hover.x, V.hover.y),
-                            attack = d && game.attackOption(sel, d, V.alt);
+                            attack = d && game.attackOption(sel, d, V.throwing());
                         status = attack ? i18n('status-attack-' + attack.kind, game.hitChance(sel, d, {attack}),
-                            formatRange(game.damageAgainst(sel, d, attack)), attack.dist) : i18n('status-attack');
+                            formatRange(game.damageAgainst(sel, d, attack)), attack.dist) :
+                            V.throwing() ? i18n('status-throw', game.itemName(V.throwing())) : i18n('status-attack');
                     } else if (V.useMode) {
                         status = i18n('status-use');
                     } else if (V.gotoMode) {
@@ -1223,6 +1269,23 @@
                 actionMenu.placeNear(...V.cellCenter(V.useChoice.x, V.useChoice.y), V.cam.size);
                 actionMenu.setVisible(true);
             }
+            // What to throw, beside the selected piece, while that's being chosen (see Throw)
+            if (V.throwChoice && (!sel || gameOver)) V.throwChoice = false;
+            if (throwMenu && !V.throwChoice) {
+                throwMenu.destroy();
+                throwMenu = null;
+            }
+            if (V.throwChoice && !throwMenu) throwMenu = makeThrowMenu(sel);
+            if (throwMenu) {
+                throwMenu.refresh();
+                throwMenu.placeNear(...V.cellCenter(sel.x, sel.y), V.cam.size);
+                throwMenu.setVisible(true);
+            }
+            // Throwing what's run out (the last of it gone): attack mode ends
+            if (V.attackMode && V.throwingId !== null && !V.throwing()) {
+                V.attackMode = false;
+                V.throwingId = null;
+            }
             
             
             infoPanel.update();
@@ -1278,8 +1341,10 @@
             V.swapMode = false;
             V.jumpMode = false;
             V.attackMode = false;
+            V.throwingId = null;
             V.useMode = false;
             V.useChoice = null;
+            V.throwChoice = false;
             V.gotoMode = false;
             V.menuOpen = false;
             game.reset();
@@ -1472,7 +1537,8 @@
                     cancelModes();
                     return;
                 }
-                if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice || V.gotoMode) {
+                if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||
+                    V.throwChoice || V.gotoMode) {
                     return;
                 }
                 if (k === 'Enter') {

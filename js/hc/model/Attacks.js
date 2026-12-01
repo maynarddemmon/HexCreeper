@@ -6,9 +6,9 @@
     weapon is (with its own damage).
         melee   reach: range [min, max] hexes (a spear's [2, 3]); inside min, its close
                 accuracy (-30, say), or none (null: it can't)
-        thrown  what's in the piece's throw slot (see Items.slotOf: darts, or a spear
-                equipped to throw), out to its increment times the throwIncrements rule's
-                (of the piece's str): one of it goes, and lands by the target
+        thrown  something the piece carries that can be thrown (darts, a spear: chosen
+                with T, see throwables), out to its increment times the throwIncrements
+                rule's (of the piece's str): one of it goes, and lands by the target
         ranged  a bow or sling: out to its increment times its maxIncrements (5), shooting
                 ammo the piece carries (anywhere: a quiver too) of one of its ammo types
                 (an ammo kind's ammo.type), which lands by the target unless it breaks
@@ -28,8 +28,8 @@
     the ammo's with rangedDamageBonus (dex). Penetration: melee's and thrown's the
     weapon's (or what's thrown) with penetrationBonus; ranged's the ammo's.
 
-    Which attack: on a target, the weapon's (melee, then ranged) if it can, else a throw;
-    with Alt (forceThrow), a throw. */
+    Which attack: on a target, the weapon's (melee, then ranged); throwing (with an item
+    to throw), only that. */
 (pkg => {
     'use strict';
     
@@ -47,11 +47,11 @@
             return this.weaponOf(p)?.attacks ?? {melee:{range:[1, 1], close:null}};
         },
         
-        /*  What piece p has to throw: the item in its throw slot, if it can be thrown (and
-            its stats aren't past its hard limits: see Items.isUnusable). */
-        throwItem: function(p) {
-            const it = this.equippedIn(p, 'throw');
-            return it && this.isThrowable(it) && !this.isUnusable(p, it) ? it : null;
+        /*  What piece p has to throw: what it carries itself (not in something it
+            carries) that can be thrown (see Items.isThrowable; its weapon too, a spear),
+            and that its stats aren't past the hard limits of (see Items.statMisfit). */
+        throwables: function(p) {
+            return (p.inventory?.items ?? []).filter(it => this.isThrowable(it) && !this.statMisfit(p, it, true).length);
         },
         
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
@@ -76,8 +76,8 @@
         /*  How piece p would attack piece d (an enemy, where it is): {kind ('melee',
             'thrown' or 'ranged'), dist, adj (what's added to its accuracy: see above), item
             (what's thrown), ammo ({item, holder}: what's shot)}, or null if it can't. With
-            forceThrow, only a throw. */
-        attackOption: function(p, d, forceThrow = false) {
+            throwing (an item it has to throw: see throwables), only a throw of that. */
+        attackOption: function(p, d, throwing = null) {
             const dist = hexDist(p, d);
             if (dist < 1 || d.owner === p.owner || (dist > 1 && !this.inSight(d.x, d.y))) return null;
             const line = dist > 1 ? this.lineOfFire(p, d) : {pieces:0, cover:0};
@@ -97,7 +97,7 @@
                 {melee, ranged:shot} = this.weaponAttacks(p);
             // (With a weapon its stats are past the hard limits of, it can't attack but by
             // throwing: see Items.isUnusable)
-            if (!forceThrow && !this.isUnusable(p, this.equippedIn(p, 'weapon'))) {
+            if (!throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon'))) {
                 const m = melee ?? {range:[1, 1], close:null},
                     near = within(m.range[0], m.close);
                 if (dist <= m.range[1] && near !== null) options.push({kind:'melee', dist, adj:near + lineAdj});
@@ -105,7 +105,7 @@
                     adj = ammo ? ranged(shot.increment, shot.maxIncrements, shot.minRange, shot.close) : null;
                 if (adj !== null) options.push({kind:'ranged', dist, adj:adj + lineAdj, ammo});
             }
-            const item = this.throwItem(p),
+            const item = throwing && this.throwables(p).includes(throwing) ? throwing : null,
                 thrown = item && this.itemKind(item).equip.attacks.thrown,
                 adj = thrown ? ranged(thrown.increment, this.throwIncrements(p), thrown.minRange, thrown.close) : null;
             if (adj !== null) options.push({kind:'thrown', dist, adj:adj + lineAdj, item});
@@ -122,11 +122,11 @@
         },
         
         /*  Piece p's defence: the defence rule's, and for what it wears (all it has equipped
-            but its weapon and what it has to throw: armour, a shield), the misfitPenalty
+            but its weapon: armour, a shield), the misfitPenalty
             rule's (of how many points its stats are outside what they require, all told: see
             Items.misfitOf). */
         defenceOf: function(p) {
-            const misfit = this.equipment(p).filter(it => !['weapon', 'throw'].includes(this.slotOf(it)))
+            const misfit = this.equipment(p).filter(it => this.slotOf(it) !== 'weapon')
                 .reduce((n, it) => n + this.misfitOf(p, it), 0);
             return this.statRule('defence', p) + this.misfitAdj(misfit);
         },
@@ -168,18 +168,45 @@
                 (this.weaponOf(p) ? this.weaponOf(p).penetration : p.penetration) + bonus;
         },
         
-        /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown, or of
-            the ammo, lands there (ammo that doesn't break: see above), and an empty throw
-            slot is filled again with more of the same kind it carries, if it has any. */
+        /*  The range of the attack piece p would make past the cells next to it: with
+            throwing (an item it has to throw), a throw of that; else a shot, if its weapon
+            shoots and it has the ammo, else its weapon's reach if past 1: {kind, close,
+            bands}, or null if it has none (it reaches only the cells next to it). bands: [{from, to}], the distances (inclusive) in
+            each range increment it can attack at, nearest first (one, for a reach); close:
+            {to, blocked} for the distances (from 1) inside its least range, where it's
+            harder (or with blocked, it can't attack at all), or null if there are none.
+            For the board's range lines and tint (see Render.drawRange). */
+        rangeBands: function(p, throwing = null) {
+            const weapon = this.equippedIn(p, 'weapon'),
+                {melee, ranged:shot} = this.isUnusable(p, weapon) ? {} : this.weaponAttacks(p),
+                close = (min, near) => min > 1 ? {to:min - 1, blocked:near === null} : null,
+                increments = (kind, increment, count, minRange, near) => {
+                    const bands = [];
+                    for (let k = 1; k <= count; k++) {
+                        const from = Math.max(minRange, (k - 1) * increment + 1), to = k * increment;
+                        if (from <= to) bands.push({from, to});
+                    }
+                    return bands.length ? {kind, close:close(minRange, near), bands} : null;
+                },
+                t = throwing && this.isThrowable(throwing) ? this.itemKind(throwing).equip.attacks.thrown : null;
+            if (throwing) return t ? increments('thrown', t.increment, this.throwIncrements(p), t.minRange, t.close) : null;
+            if (shot && this.findAmmo(p, shot.ammo)) {
+                return increments('ranged', shot.increment, shot.maxIncrements, shot.minRange, shot.close);
+            }
+            if (melee && melee.range[1] > 1) {
+                return {kind:'melee', close:close(melee.range[0], melee.close), bands:[{from:melee.range[0], to:melee.range[1]}]};
+            }
+            return null;
+        },
+        
+        /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown (no
+            longer equipped, if it was: a spear), or of the ammo, lands there (ammo that
+            doesn't break: see above). */
         spendMissile: function(p, attack, x, y) {
             if (attack.kind === 'thrown') {
-                const it = attack.item, kind = it.kind, one = this.takeOut(p, it, 1);
+                const one = this.takeOut(p, attack.item, 1);
                 this._unequip(one);
                 this.addItem(this.groundAt(x, y, true), one, true);
-                if (!(p.inventory?.items ?? []).includes(it)) {
-                    const more = (p.inventory?.items ?? []).find(i => i.kind === kind && !i.equipped);
-                    if (more) this._equipIn(p, more, 'throw');
-                }
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
                     one = this.takeOut(holder, item, 1),

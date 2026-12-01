@@ -56,9 +56,10 @@
             // the turns going by while all your pieces are down: see AutoPilot.interrupt).
             if (pkg.app.interrupt(true)) return;
             // With a menu open, a click anywhere on the board just closes it.
-            if (V.menuOpen || V.useChoice) {
+            if (V.menuOpen || V.useChoice || V.throwChoice) {
                 V.menuOpen = false;
                 V.useChoice = null;
+                V.throwChoice = false;
                 draw();
                 return;
             }
@@ -106,9 +107,11 @@
                     return;
                 }
                 if (V.attackMode) {
+                    // (Throwing: what it's throwing, see App: Throw)
+                    const throwing = V.throwing();
                     V.attackMode = false;
-                    // (With Alt, a throw: see Attacks.js)
-                    if (game.playerAttack(game.getSelected(), c.x, c.y, swap)) {
+                    V.throwingId = null;
+                    if (game.playerAttack(game.getSelected(), c.x, c.y, throwing)) {
                         this.afterTurn();
                     } else {
                         draw();

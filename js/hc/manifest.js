@@ -80,7 +80,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT');
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires(
         'hc.attrs','hc.STAT_VARS','hc.SLEEP_VARS','hc.NEEDS','hc.VITAL_UNIT','hc.NumericStat',
-        'hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
+        'hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.MODIFIER_WEARINESS',
         'hc.COOLDOWN_VARS'
     );

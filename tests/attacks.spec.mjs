@@ -30,8 +30,9 @@ const setUp = async page => {
             return it;
         };
         window.foe = x => g.addPiece('core', 'enemy', x, 0, null, 'creeper');
-        window.opt = (e, force) => {
-            const o = g.attackOption(c, e, force);
+        // (How the core would attack e: throwing, an item it throws)
+        window.opt = (e, throwing) => {
+            const o = g.attackOption(c, e, throwing);
             return o && [o.kind, o.adj];
         };
     }, TEST_RULES);
@@ -68,19 +69,14 @@ test('reach: a pike from 2 to 3 hexes, at -6 next to it; a greatsword at 1 or 2;
     expect(await page.evaluate(() => opt(hc.app.game.pieceAt(2, 0)))).toBe(null);
 });
 
-test('throwing: from the throw slot, as far as its increment times throwIncrements, less for each increment', async ({page}) => {
+test('throwing (T): what it carries, as far as its increment times throwIncrements, less each increment', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             darts = give('dart', 5),
-            first = foe(3),
-            out = {before:opt(first)};
-        g.removePiece(first);
-        out.unready = g.equipProblem(c, darts.id, false, false) === '' && g.slotOf(darts);  // (its own slot: throw)
-        g.playerEquip(c, darts.id);
-        out.incs = g.throwIncrements(c);
+            out = {slot:[g.slotOf(darts) ?? null, g.equipProblem(c, darts.id)], incs:g.throwIncrements(c)};
         out.range = [1, 2, 3, 4, 5, 6].map(x => {
-            const e = foe(x), o = opt(e);
+            const e = foe(x), o = opt(e, darts);
             g.removePiece(e);
             return o;
         });
@@ -88,41 +84,38 @@ test('throwing: from the throw slot, as far as its increment times throwIncremen
         const e = foe(3);
         g.fixMaxHp(e, 1000);
         const ap = c.ap;
-        out.close = opt(foe(1), true);   // (close: -2)
-        out.thrown = g.playerAttack(c, 3, 0);
-        out.after = [darts.count, g.groundAt(3, 0)?.inventory.items.map(it => [it.kind, it.count, !!it.equipped]),
-            c.ap < ap];
+        out.weapon = opt(e);                     // (not without throwing: its fists don't reach)
+        out.thrown = g.playerAttack(c, 3, 0, darts);
+        out.after = [darts.count, g.groundAt(3, 0)?.inventory.items.map(it => [it.kind, it.count]), c.ap < ap];
         return out;
     });
-    expect(r.before).toBe(null);
-    expect(r.unready).toBe('throw');
+    expect(r.slot).toEqual([null, 'unequippable']);
     expect(r.incs).toBe(2);          // str 11: floor(11 / 4)
-    // Increment 2, twice: -2 for each past the first; next to it, melee (its fists)
-    expect(r.range).toEqual([['melee', 0], ['thrown', 0], ['thrown', -2], ['thrown', -2], null, null]);
-    expect(r.close).toEqual(['thrown', -2]);
-    expect(r.after).toEqual([4, [['dart', 1, false]], true]);
+    // Increment 2, twice: -2 for each past the first; next to it, its close (-2)
+    expect(r.range).toEqual([['thrown', -2], ['thrown', 0], ['thrown', -2], ['thrown', -2], null, null]);
+    expect(r.weapon).toBe(null);
+    expect(r.after).toEqual([4, [['dart', 1]], true]);
 });
 
-test('throwing the last one readies another of its kind; Alt (forceThrow) throws in place of the weapon', async ({page}) => {
+test('throwing its weapon (a spear): it goes, unequipped; what it can throw, and not', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
-            pike = give('pike', 1, 'weapon'), one = give('spear'), two = give('spear');
-        out.problem = [g.equipProblem(c, one.id, false, true), g.equipProblem(c, pike.id, false, true)];
-        g.playerEquip(c, one.id, false, true);
-        out.slots = [g.slotOf(one), g.equippedIn(c, 'weapon') === pike, g.equipProblem(c, one.id, false, true)];
-        const e = foe(2);
+            spear = give('spear', 1, 'weapon'), sword = give('greatsword'), darts = give('dart', 2);
+        out.throwables = g.throwables(c).map(it => it.kind);
+        const e = foe(3);
         g.fixMaxHp(e, 1000);
-        out.choice = [opt(e), opt(e, true)];
-        out.thrown = g.playerAttack(c, 2, 0, true);
-        out.after = [c.inventory.items.includes(one), g.equippedIn(c, 'throw') === two, !!one.equipped];
+        out.choice = [opt(e), opt(e, spear), opt(e, sword)];
+        out.can = [g.canThrow(c), g.attackTargets(c, spear).map(t => [t.x, t.attack.kind])];
+        out.thrown = g.playerAttack(c, 3, 0, spear);
+        out.after = [c.inventory.items.includes(spear), !!spear.equipped, g.equippedIn(c, 'weapon') ?? null, darts.count];
         return out;
     });
-    expect(r.problem).toEqual(['', 'unequippable']);
-    expect(r.slots).toEqual(['throw', true, 'equipped']);
-    expect(r.choice).toEqual([['melee', 0], ['thrown', 0]]);
+    expect(r.throwables).toEqual(['spear', 'dart']);
+    expect(r.choice).toEqual([null, ['thrown', -2], null]);
+    expect(r.can).toEqual([true, [[3, 'thrown']]]);
     expect(r.thrown).toBe(true);
-    expect(r.after).toEqual([false, true, false]);
+    expect(r.after).toEqual([false, false, null, 2]);
 });
 
 test('shooting: ammo from anywhere it carries, its own damage, landing by the target unless it breaks', async ({page}) => {
@@ -157,10 +150,10 @@ test('the line of fire: each piece in the way -2, and a fixture\'s cover', async
     await putFixture(page, 2, 0, 'table');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        give('dart', 5, 'throw');
+        const darts = give('dart', 5);
         foe(1);
         const e = foe(4);
-        return [g.lineOfFire(c, e), opt(e)];
+        return [g.lineOfFire(c, e), opt(e, darts)];
     });
     expect(r).toEqual([{pieces:1, cover:4}, ['thrown', -2 - 2 - 4]]);
 });
@@ -178,7 +171,7 @@ test('two-handed weapons: equipping one takes off what\'s in the offhand, and th
     expect(r).toEqual([['short_bow'], ['wooden_shield']]);
 });
 
-test('Ready equips a spear to throw; in attack mode a target says how it\'d be attacked; Alt-click throws', async ({page}) => {
+test('T: a menu of what it can throw (none for one thing), then a click throws', async ({page}) => {
     await setUp(page);
     const ids = await page.evaluate(() => {
         const g = hc.app.game;
@@ -186,26 +179,73 @@ test('Ready equips a spear to throw; in attack mode a target says how it\'d be a
         hc.app.centerOn(false);
         const e = foe(3);
         g.fixMaxHp(e, 1000);
-        return {spear:give('spear').id, sword:give('greatsword', 1, 'weapon').id};
+        g.enemyAI.takeTurn = () => {};
+        return {spear:give('spear').id, darts:give('dart', 2).id};
     });
-    await page.keyboard.press('i');
-    const btn = (id, action) => page.locator(`[data-item="${id}"][data-action="${action}"]`);
-    await expect(btn(ids.sword, 'ready')).toHaveCount(0);   // (it can't be thrown)
-    await btn(ids.spear, 'ready').click();
-    await expect(page.getByText('spear (to throw)')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('f');
+    const mode = () => page.evaluate(() => [hc.view.attackMode, hc.view.throwingId, hc.view.throwChoice]);
+    await page.keyboard.press('t');
+    expect(await mode()).toEqual([false, null, true]);
+    await page.getByText('2 darts', {exact:true}).click();
+    expect(await mode()).toEqual([true, ids.darts, false]);
     const [x, y] = await cellOnPage(page, 3, 0);
     await page.mouse.move(x, y);
-    const odds = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), e = g.pieceAt(3, 0), a = g.attackOption(c, e, true);
+    const odds = await page.evaluate(id => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = g.pieceAt(3, 0),
+            a = g.attackOption(c, e, c.inventory.items.find(it => it.id === id));
         return [g.hitChance(c, e, {attack:a}), g.damageAgainst(c, e, a).join('–')];
-    });
-    await page.keyboard.down('Alt');
-    await page.mouse.move(x + 1, y);
+    }, ids.darts);
     await expect(page.getByText(T('status-attack-thrown', odds[0], odds[1], 3))).toBeVisible();
-    await page.mouse.click(x + 1, y);
-    await page.keyboard.up('Alt');
-    expect(await page.evaluate(() => [hc.app.game.equippedIn(hc.app.game.getPlayerCore(), 'throw'),
-        hc.app.game.groundAt(3, 0)?.inventory.items.map(it => it.kind)])).toEqual([undefined, ['spear']]);
+    await page.mouse.click(x, y);
+    expect(await mode()).toEqual([false, null, false]);
+    expect(await page.evaluate(() => hc.app.game.groundAt(3, 0)?.inventory.items.map(it => it.kind))).toEqual(['dart']);
+    // With just one thing to throw (the spear, the last dart dropped), straight to throwing it; Esc cancels
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.removeKind(c, 'dart', Infinity);
+        c.ap = g.apMax(c);
+    });
+    await page.keyboard.press('t');
+    expect(await mode()).toEqual([true, ids.spear, false]);
+    await page.keyboard.press('Escape');
+    expect(await mode()).toEqual([false, null, false]);
+});
+
+test('the range the board shows: a shot\'s increments, else a reach past 1; throwing, the throw\'s', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            bands = force => {
+                const range = g.rangeBands(c, force);
+                return range && [range.kind, range.close, range.bands.map(b => [b.from, b.to])];
+            };
+        out.fists = bands();
+        const darts = give('dart', 5);
+        out.darts = [bands(), bands(darts)];     // (increment 2, twice: str 11)
+        const pike = give('pike', 1, 'weapon');
+        out.pike = [bands(), bands(darts)];
+        g._unequip(pike);
+        give('spear', 1, 'weapon');
+        out.spear = bands();
+        give('short_bow', 1, 'weapon');
+        out.noAmmo = bands();                    // (its fists)
+        give('arrow', 3);
+        out.bow = bands();
+        // Drawn without trouble, in attack mode and out of it
+        hc.view.attackMode = true;
+        hc.view.render(performance.now());
+        hc.view.throwingId = darts.id;
+        hc.view.render(performance.now());
+        hc.view.throwingId = null;
+        hc.view.attackMode = false;
+        hc.view.render(performance.now());
+        return out;
+    });
+    expect(r.fists).toBe(null);
+    expect(r.darts).toEqual([null, ['thrown', {to:1, blocked:false}, [[2, 2], [3, 4]]]]);
+    expect(r.pike).toEqual([
+        ['melee', {to:1, blocked:false}, [[2, 3]]], ['thrown', {to:1, blocked:false}, [[2, 2], [3, 4]]]
+    ]);
+    expect(r.spear).toEqual(['melee', null, [[1, 2]]]);
+    expect(r.noAmmo).toBe(null);
+    expect(r.bow).toEqual(['ranged', {to:1, blocked:true}, [[2, 6], [7, 12], [13, 18], [19, 24], [25, 30]]]);
 });

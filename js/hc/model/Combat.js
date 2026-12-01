@@ -554,14 +554,15 @@
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
             return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
-                !this.effectOn(p, EFFECT_RALLIED) && this.canAfford(p, this.rallyCost(p));
+                !this.effectOn(p, EFFECT_RALLIED) && !p.rallied && this.canAfford(p, this.rallyCost(p));
         },
         playerRally: function(p) {
             const done = this.canRally(p);
             if (done) {
                 this.spend(p, this.rallyCost(p));
+                // (Rallied, its cooldown, once it's over: see Needs.startCooldowns)
                 this.addEffect(p, EFFECT_RALLYING, Math.max(1, this.statRule('rallyTurns', p)));
-                this.addEffect(p, EFFECT_RALLIED, this.rallyRefresh(p));
+                p.rallied = true;
                 this.afterPlayerAction();
             }
             return done;

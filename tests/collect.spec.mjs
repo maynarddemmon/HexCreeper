@@ -77,7 +77,7 @@ test('it never starts a stack: a full one takes no more; with no stack, nothing'
     expect(r).toEqual([20, 3, 1, 5]);
 });
 
-test('not with an enemy in sight, nor what you left; into a stack in a quiver, or the throw slot', async ({page}) => {
+test('not with an enemy in sight, nor what you left; into a stack in a quiver', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
@@ -97,12 +97,10 @@ test('not with an enemy in sight, nor what you left; into a stack in a quiver, o
         out.dropped = [gold.count, g.countOf(g.groundAt(0, 0), 'gold_coin')];
         g.playerTake(c, g.groundAt(0, 0).inventory.items[0].id);
         out.taken = [gold.count, g.groundAt(0, 0)?.inventory.items.length ?? 0];
-        // In a quiver, and darts ready to throw
+        // In a quiver, and darts
         const quiver = give('quiver'), arrows = give('arrow', 2, quiver), darts = give('dart', 3);
         g.toggleAutocollect(c, arrows.id);
         g.toggleAutocollect(c, darts.id);
-        g.playerEquip(c, darts.id);
-        out.ready = [!!darts.equipped, g.slotOf(darts)];
         ground(1, 0, 'arrow', 4);
         ground(-1, 0, 'dart', 2);
         g.autoCollect();
@@ -110,7 +108,7 @@ test('not with an enemy in sight, nor what you left; into a stack in a quiver, o
         return out;
     });
     expect(r).toEqual({
-        seen:[true, 1], unseen:4, dropped:[2, 2], taken:[4, 0], ready:[true, 'throw'], into:[6, 5, 1, 1]
+        seen:[true, 1], unseen:4, dropped:[2, 2], taken:[4, 0], into:[6, 5, 1, 1]
     });
 });
 

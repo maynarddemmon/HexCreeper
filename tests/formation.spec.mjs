@@ -39,11 +39,11 @@ const shape = page => page.evaluate(() => {
     };
 });
 
-test('Snake (N) gets the swarm into a single chain, the selected piece at its end', async ({page}) => {
+test('Snake (Shift+N) gets the swarm into a single chain, the selected piece at its end', async ({page}) => {
     expect(await shape(page)).toEqual({pieces:7, mostKids:2, rank:3, head:true});
     // Lead from a piece in the middle: a, below the core.
     await page.evaluate(() => {hc.app.game.selectedId = hc.app.game.pieceAt(1, 0).id;});
-    await page.keyboard.press('n');
+    await page.keyboard.press('Shift+N');
     await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
     expect(await shape(page)).toEqual({pieces:7, mostKids:1, rank:1, head:true});
     expect(await page.evaluate(() => {
@@ -54,18 +54,18 @@ test('Snake (N) gets the swarm into a single chain, the selected piece at its en
     })).toBe(7);
 });
 
-test('Tree (T) gets a snake back into a tree, with the highest rank for its size', async ({page}) => {
-    await page.keyboard.press('n');
+test('Tree (Shift+T) gets a snake back into a tree, with the highest rank for its size', async ({page}) => {
+    await page.keyboard.press('Shift+N');
     await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
     expect((await shape(page)).rank).toBe(1);
-    await page.keyboard.press('t');
+    await page.keyboard.press('Shift+T');
     await expect(page.getByText(/^Getting into formation/).filter({visible:true})).toBeVisible();
     await expect(status(page, 'In formation.')).toBeVisible({timeout:30000});
     expect(await shape(page)).toEqual({pieces:7, mostKids:2, rank:3, head:true});
 });
 
 test("getting into formation stops at a key, and says so when it can't", async ({page}) => {
-    await page.keyboard.press('n');
+    await page.keyboard.press('Shift+N');
     await page.keyboard.press('Escape');
     await expect(status(page, 'In formation.')).toHaveCount(0);
     // Just the core and a piece either side of it, walled in, the one at (-1, 0) cut loose
@@ -84,6 +84,6 @@ test("getting into formation stops at a key, and says so when it can't", async (
         g.recomputeRanks();
         g.selectedId = g.playerCoreId;
     });
-    await page.keyboard.press('n');
+    await page.keyboard.press('Shift+N');
     await expect(status(page, "Can't get into formation from here.")).toBeVisible({timeout:20000});
 });

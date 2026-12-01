@@ -40,6 +40,15 @@
 		
 		--link:       #fa86; /* Link between unselected player pieces */
 		--range:      #fa86; /* Dashed Line around a piece's parent that shows allowed link distances */
+		/* The selected piece's attack range (see Render.drawRange): its range increments,
+		   near to far (more than three blend between these), and inside its least range,
+		   where it's harder or it can't attack (#rrggbb: they're blended) */
+		--range-near:   #5c5;
+		--range-mid:    #ec4;
+		--range-far:    #e54;
+		--range-close:  #f8c;
+		--range-blocked:#a6e;
+		--attack-label: #fdb; /* what the selected piece attacks with, over it in attack mode */
 		
 		--sel-bg:     #fb45; /* Hex Tint around a selected player piece */
 		--sel-fill:   #fb4;  /* Fill within a selected player piece */

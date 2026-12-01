@@ -216,7 +216,9 @@
                     armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
                     requires:parseRequires(v.requires)
                 } : null;
-            return equip && EQUIP_SLOTS.includes(equip.slot) && (equip.damage === null || isRange(equip.damage)) &&
+            // (No slot: it can't be equipped, but it has what it does: darts, thrown)
+            return equip && (equip.slot === undefined || EQUIP_SLOTS.includes(equip.slot)) &&
+                (equip.damage === null || isRange(equip.damage)) &&
                 (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined && equip.requires !== undefined &&
                 isNatNum(equip.penetration) && isNatNum(equip.armor) &&
                 (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
@@ -268,7 +270,6 @@
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
             [it.equipped, it.autocollect, it.left, it.searched].every(isFlag) &&
-            (it.slot === undefined || typeof it.slot === 'string') &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
@@ -427,17 +428,17 @@
         },
         
         /*  Whether piece p (yours) has item it equipped with its stats outside its hardMin
-            or hardMax (see statMisfit): it stays on, but if it's a weapon (or to throw),
-            it can't attack with it (see isUnusable), and if it's worn, it weighs more (see
+            or hardMax (see statMisfit): it stays on, but if it's a weapon, it can't attack
+            with it (see isUnusable), and if it's worn, it weighs more (see
             carriedWeight). */
         isHardMisfit: function(p, it) {
             return p.owner === 'player' && !!it?.equipped && this.statMisfit(p, it, true).length > 0;
         },
         isWornMisfit: function(p, it) {
-            return !!it && !['weapon', 'throw'].includes(this.slotOf(it)) && this.isHardMisfit(p, it);
+            return !!it && this.slotOf(it) !== 'weapon' && this.isHardMisfit(p, it);
         },
         isUnusable: function(p, it) {
-            return !!it && ['weapon', 'throw'].includes(this.slotOf(it)) && this.isHardMisfit(p, it);
+            return !!it && this.slotOf(it) === 'weapon' && this.isHardMisfit(p, it);
         },
         
         // ---- Encumbrance ----
@@ -803,12 +804,11 @@
             Combat.damageRange, penetrationOf and armorOf). */
         equipment: function(p) {return (p.inventory?.items ?? []).filter(it => it.equipped);},
         
-        /*  The slot item it goes in (or is in): its kind's, or 'throw' if it's equipped
-            to throw (item.slot, saved: see playerEquip), or undefined. */
-        slotOf: function(it) {return it.slot ?? this.itemKind(it).equip?.slot;},
+        /*  The slot item it goes in (or is in): its kind's, or undefined (it can't be
+            equipped). */
+        slotOf: function(it) {return this.itemKind(it).equip?.slot;},
         
-        /*  Whether item it can be thrown (its kind has a thrown attack: see Attacks.js),
-            and so equipped to throw. */
+        /*  Whether item it can be thrown (its kind has a thrown attack: see Attacks.js). */
         isThrowable: function(it) {return !!this.itemKind(it).equip?.attacks.thrown;},
         
         /*  What piece p has equipped in slot, or undefined. */
@@ -837,18 +837,10 @@
             if (slot === 'offhand') off.push(this.equipment(p).find(twoHanded));
             for (const x of off) if (x && x !== it) this._unequip(x);
             it.equipped = true;
-            if (slot === this.itemKind(it).equip.slot) {
-                delete it.slot;
-            } else {
-                it.slot = slot;
-            }
         },
         
-        /** @private Item it isn't equipped (in any slot). */
-        _unequip: function(it) {
-            delete it.equipped;
-            delete it.slot;
-        },
+        /** @private Item it isn't equipped. */
+        _unequip: function(it) {delete it.equipped;},
         
         /*  What a piece wore when it died stays equipped on its corpse (see leaveRemains),
             and has to be unequipped there before it can be taken (see moveProblem: 'worn'),
@@ -870,10 +862,10 @@
         /*  Why piece p can't equip item id (or with unequip, unequip it): '' if it can,
             else 'over', 'player' (not yours), 'missing' (it doesn't carry it, not in
             something it carries; to unequip, nor is it equipped where it can get at it),
-            'unequippable' (it can't be equipped; with toThrow, to throw: see
-            isThrowable), 'equipped' (or 'unequipped': it already is), or 'ap' (not the
-            points: see Combat.equipCostOf). */
-        equipProblem: function(p, id, unequip = false, toThrow = false) {
+            'unequippable' (it can't be equipped: no slot), 'equipped' (or 'unequipped': it
+            already is), 'stats' (outside its hardMin or hardMax: see statMisfit), or 'ap'
+            (not the points: see Combat.equipCostOf). */
+        equipProblem: function(p, id, unequip = false) {
             const it = this._equipItem(p, id, unequip);
             let retval;
             if (this.over) {
@@ -882,10 +874,9 @@
                 retval = 'player';
             } else if (!it) {
                 retval = 'missing';
-            } else if (!this.itemKind(it).equip || (toThrow && !unequip && !this.isThrowable(it))) {
+            } else if (!this.slotOf(it)) {
                 retval = 'unequippable';
-            } else if (toThrow && !unequip ? it.equipped && this.slotOf(it) === 'throw' : !!it.equipped !== unequip) {
-                // (What's equipped elsewhere can be equipped to throw: a spear, say)
+            } else if (!!it.equipped !== unequip) {
                 retval = unequip ? 'unequipped' : 'equipped';
             } else if (!unequip && this.statMisfit(p, it, true).length) {
                 retval = 'stats';
@@ -930,18 +921,17 @@
             )).join(', ');
         },
         
-        /*  Piece p equips item id (in place of what's in its slot; with toThrow, in its
-            throw slot: see slotOf), or with unequip, unequips it, for its kind's equip cost
-            (see Combat.equipCostOf), if it can (see equipProblem). Returns whether it
-            did. */
-        playerEquip: function(p, id, unequip = false, toThrow = false) {
-            const done = !this.equipProblem(p, id, unequip, toThrow);
+        /*  Piece p equips item id (in place of what's in its slot: see slotOf), or with
+            unequip, unequips it, for its kind's equip cost (see Combat.equipCostOf), if it
+            can (see equipProblem). Returns whether it did. */
+        playerEquip: function(p, id, unequip = false) {
+            const done = !this.equipProblem(p, id, unequip);
             if (done) {
                 const it = this._equipItem(p, id, unequip);
                 if (unequip) {
                     this._unequip(it);
                 } else {
-                    this._equipIn(p, it, toThrow ? 'throw' : this.itemKind(it).equip.slot);
+                    this._equipIn(p, it, this.slotOf(it));
                 }
                 this.fx(p.x, p.y, i18n(unequip ? 'fx-unequip' : 'fx-equip', this.itemLabel(it)), '--place-ink', {});
                 this.spend(p, this.equipCostOf(p, it));

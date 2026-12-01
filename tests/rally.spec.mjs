@@ -60,7 +60,7 @@ test('rallying stops at max HP, takes at least a turn, and needs the points', as
     expect(r).toEqual([[1], 10, 0, false]);
 });
 
-test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s turns, counting from then', async ({page}) => {
+test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s turns, counting from when it\'s over', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.rules.rallyRefresh = 'Math.max(5, 7 - level)';
@@ -68,15 +68,20 @@ test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s tu
         g.fixMaxHp(c, 100, 10);
         c.level = 1;
         g.playerRally(c);
-        // Rallying for 3 turns, then it rallied 6 turns ago: it can rally again.
-        for (let i = 0; i < 6; i++) {
-            out.push(g.canRally(c));
+        // Rallying for 3 turns (no hourglass yet), then rallied for 6: then it can rally
+        // again.
+        for (let i = 0; i < 9; i++) {
+            out.push([g.canRally(c), c.effects.map(e => e.id).join()]);
             g.playerWait();
         }
         out.push(g.canRally(c), c.effects.length);
         return out;
     });
-    expect(r).toEqual([false, false, false, false, false, false, true, 0]);
+    const rallied = [false, 'rallied'];
+    expect(r).toEqual([
+        [false, 'rallying'], [false, 'rallying'], [false, 'rallying'],
+        rallied, rallied, rallied, rallied, rallied, rallied, true, 0
+    ]);
 });
 
 test('a piece that could still rally keeps the turn from ending by itself', async ({page}) => {

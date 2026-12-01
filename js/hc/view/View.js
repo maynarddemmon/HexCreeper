@@ -134,13 +134,20 @@
             attachMode:false, // choosing which piece to attach the selected piece to
             swapMode:false, // choosing which piece the selected piece swaps with
             jumpMode:false, // choosing the cell the selected piece jumps to
-            attackMode:false, // choosing the cell next to the selected piece it attacks
+            attackMode:false, // choosing the cell the selected piece attacks
+            throwingId:null, // in attack mode, the id of the item it's throwing (see App: Throw)
+            throwChoice:false, // choosing what the selected piece throws (see App: Throw)
             useMode:false, // choosing the fixture next to the selected piece it does something to
             useChoice:null, // {x, y}: the fixture there, choosing which of its actions (see App: Use)
             gotoMode:false, // choosing the cell the selected piece goes to (see App: Go to)
             shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)
             rafPending:false,
+            // What the selected piece is throwing (see throwingId), if it still has it, or null
+            throwing:() => {
+                const sel = V.game.getSelected();
+                return V.throwingId === null ? null : sel?.inventory?.items.find(it => it.id === V.throwingId) ?? null;
+            },
             css,
             draw,
             panTo,

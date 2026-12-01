@@ -84,8 +84,7 @@ test('outside hardMin and hardMax, it can\'t be equipped; a weapon stats slip th
         // What's to throw, it can still throw
         const darts = give('dart');
         darts.count = 3;
-        g.playerEquip(c, darts.id);
-        out.throw = targets();
+        out.throw = g.attackTargets(c, darts).map(t => [t.x, t.y, t.attack?.kind ?? null]);
         return out;
     });
     expect(r.weak).toEqual(['stats', T('misfit-min', 'Strength', 11, null, 10), false]);

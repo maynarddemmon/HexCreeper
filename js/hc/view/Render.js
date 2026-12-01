@@ -634,6 +634,86 @@
             ctx.globalAlpha = 1;
         },
         
+        // ---- The selected piece's attack range (see Attacks.rangeBands) ----
+        RANGE_LINE_WIDTH = 2,
+        RANGE_LINE_ALPHA = 0.8,
+        RANGE_TINT_ALPHA = 0.2,
+        
+        // A #rgb or #rrggbb colour as [r, g, b], or null.
+        rgbOf = c => {
+            const h = c.trim().replace(/^#/, ''),
+                full = h.length === 3 ? [...h].map(d => d + d).join('') : h;
+            return /^[0-9a-f]{6}$/i.test(full) ? [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) : null;
+        },
+        
+        // Band i of n's colour: --range-near, --range-mid and --range-far, near to far, with
+        // those between blended (or the nearest of them, if they can't be).
+        bandColor = (i, n) => {
+            const t = n > 1 ? i / (n - 1) : 0,
+                [a, b, f] = t <= 0.5 ? ['--range-near', '--range-mid', t * 2] : ['--range-mid', '--range-far', t * 2 - 1],
+                ca = rgbOf(css(a)), cb = rgbOf(css(b));
+            return ca && cb ? `rgb(${ca.map((v, k) => Math.round(v + (cb[k] - v) * f)).join(',')})` : css(f < 0.5 ? a : b);
+        },
+        
+        // The edges facing out from the ring of cells r from a cell: [dx, dy, a, b] (the
+        // cell's offset, its edge's corners), worked out once for each r.
+        ringEdges = new Map(),
+        outerEdges = r => {
+            if (!ringEdges.has(r)) {
+                const out = [];
+                for (const c of pkg.hex.disk(0, 0, r)) {
+                    if (hexDist(c, {x:0, y:0}) !== r) continue;
+                    for (const [dx, dy, a, b] of pkg.hex.edges) {
+                        if (hexDist({x:c.x + dx, y:c.y + dy}, {x:0, y:0}) > r) out.push([c.x, c.y, a, b]);
+                    }
+                }
+                ringEdges.set(r, out);
+            }
+            return ringEdges.get(r);
+        },
+        
+        // The selected piece p's attack range (see Attacks.rangeBands; with throwing, an
+        // item it's throwing, that throw's): a line round each range increment (and round the distances inside its
+        // least range: pink where it's harder, purple where it can't), in its colour, near
+        // green to far red; and with tint (in attack mode), each cell in it filled faintly
+        // with that colour too, if it's in sight and in the line of fire.
+        drawRange = (p, throwing, tint) => {
+            const range = game.rangeBands(p, throwing);
+            if (!range) return;
+            const rings = range.bands.map((b, i) => [b, bandColor(i, range.bands.length)]);
+            if (range.close) rings.unshift([{from:1, to:range.close.to}, css(range.close.blocked ? '--range-blocked' : '--range-close')]);
+            if (tint) {
+                ctx.globalAlpha = RANGE_TINT_ALPHA;
+                for (const [{from, to}, color] of rings) {
+                    ctx.fillStyle = color;
+                    for (const c of pkg.hex.disk(p.x, p.y, to)) {
+                        const d = hexDist(c, p);
+                        if (d < from || !inView(c.x, c.y) || !game.inSight(c.x, c.y) ||
+                            game.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
+                            (d > 1 && !game.lineOfFire(p, c))) continue;
+                        ctx.beginPath();
+                        addCellPath(c.x, c.y, 0);
+                        ctx.fill();
+                    }
+                }
+            }
+            ctx.globalAlpha = RANGE_LINE_ALPHA;
+            ctx.lineWidth = RANGE_LINE_WIDTH;
+            for (const [{to}, color] of rings) {
+                ctx.beginPath();
+                for (const [dx, dy, a, b] of outerEdges(to)) {
+                    const x = p.x + dx, y = p.y + dy;
+                    if (!inView(x, y)) continue;
+                    const cs = pkg.hex.corners(x, y), [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
+                    ctx.moveTo(ax, ay);
+                    ctx.lineTo(bx, by);
+                }
+                ctx.strokeStyle = color;
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+        },
+        
         // Fills each cell on its own. (One path holding many closed cells is far slower to
         // fill: hundreds of ms for a screenful.)
         fillCells = (cells, color) => {
@@ -916,9 +996,11 @@
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
         } else if (V.attackMode && sel) {
-            // The cells the selected piece can attack.
+            // Its range, tinted, and the cells the selected piece can attack (throwing, what
+            // it's throwing: see App: Throw).
             fillCell(sel.x, sel.y, '--sel-bg');
-            for (const q of game.attackTargets(sel, V.alt)) {
+            if (sel.owner === 'player') drawRange(sel, V.throwing(), true);
+            for (const q of game.attackTargets(sel, V.throwing())) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--attack-hover' : '--attack');
             }
         } else if ((V.attachMode || V.swapMode) && sel) {
@@ -977,6 +1059,9 @@
                 for (const h of hoverHits) if (!sameCell(h.target, V.hover)) fillCell(h.target.x, h.target.y, '--attack-hover');
             }
         }
+        
+        // The selected piece's range lines (out of attack mode: there, with the tint)
+        if (sel?.owner === 'player' && !V.attackMode) drawRange(sel, null, false);
         
         // Origin marker
         {
@@ -1119,6 +1204,30 @@
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
             }
+        }
+        
+        // In attack mode, above the selected piece (over its effect icons): what it's
+        // attacking with, shooting or throwing.
+        if (V.attackMode && sel?.owner === 'player') {
+            const throwing = V.throwing(),
+                weapon = game.equippedIn(sel, 'weapon'),
+                shooting = !throwing && game.rangeBands(sel)?.kind === 'ranged',
+                text = throwing ? i18n('mode-throwing', game.itemName(throwing)) :
+                    weapon && !game.isUnusable(sel, weapon) ?
+                        i18n(shooting ? 'mode-shooting' : 'mode-attacking-with', game.itemName(weapon)) :
+                        i18n('mode-attacking'),
+                [sx, sy] = cellCenter(sel.x, sel.y),
+                size = Math.max(12, s * 0.28);
+            ctx.font = `600 ${size}px ui-sans-serif, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = css('--bg');
+            const y = sy - barGap(sel, s) - Math.max(8, s * 0.2) - 4;
+            ctx.strokeText(text, sx, y);
+            ctx.fillStyle = css('--attack-label');
+            ctx.fillText(text, sx, y);
         }
         
         // Floating text, death bursts and level up rings

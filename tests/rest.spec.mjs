@@ -110,7 +110,7 @@ test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R
     await page.keyboard.press('r');
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        return [!!g.effectOn(c, 'rallied'), g.isResting(c)];
+        return [!!(g.effectOn(c, 'rallying') || g.effectOn(c, 'rallied')), g.isResting(c)];
     })).toEqual([true, false]);
     const turn = await page.evaluate(() => hc.app.game.turn), before = (await state(page)).fatigue;
     await page.keyboard.press('Shift+R');

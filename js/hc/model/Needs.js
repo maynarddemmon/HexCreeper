@@ -79,7 +79,7 @@
             NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
             STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            MODIFIER_WEARINESS, COOLDOWN_VARS
+            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -356,7 +356,8 @@
             for the restCooldown rule's turns, of how many turns it rested (restTurns,
             piece.restedTurns, counted by restTurn), or wakeful for the sleepCooldown rule's,
             of how many it slept (sleepTurns, piece.sleptTurns: see sleepTurn). Settling
-            or nodding off called off counts for nothing. */
+            or nodding off called off counts for nothing. Its rally ended (piece.rallied:
+            see Combat.playerRally), it's rallied for the rallyRefresh rule's turns. */
         startCooldowns: function(p) {
             const turns = rule => Math.max(0, Math.round(evaluate(this.rules[rule], COOLDOWN_VARS, {
                 level:p.level, ...p.stats, restTurns:p.restedTurns ?? 0, sleepTurns:p.sleptTurns ?? 0
@@ -368,6 +369,10 @@
             if (p.sleptTurns && !this.isSleeping(p)) {
                 this.addEffect(p, EFFECT_WAKEFUL, turns('sleepCooldown'));
                 delete p.sleptTurns;
+            }
+            if (p.rallied && !this.effectOn(p, EFFECT_RALLYING)) {
+                this.addEffect(p, EFFECT_RALLIED, this.rallyRefresh(p));
+                delete p.rallied;
             }
         },
         
