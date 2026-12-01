@@ -112,6 +112,7 @@
 	// (Encumbrance does nothing, as before there was any: its tests set what they need.)
 	"equippedWeight":0.75,
 	"equippedVolume":0.5,
+	"misfitWeight":2,
 	"lowerEncumbrance":25,
 	"upperEncumbrance":75,
 	"unencumberedRecovery":1,

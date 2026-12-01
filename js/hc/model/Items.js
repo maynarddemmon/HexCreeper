@@ -402,17 +402,35 @@
         
         /*  What holder holds comes to: {capacity, weight, volume} (see above). What a piece
             has equipped counts for the equippedWeight and equippedVolume rules' of its
-            weight and volume (3/4 and 1/2): worn, it's easier to carry. */
+            weight and volume (3/4 and 1/2): worn, it's easier to carry (but see
+            carriedWeight). */
         inventoryTotals: function(holder) {
             const totals = {capacity:0, weight:0, volume:0},
                 worn = holder.owner !== undefined;
             for (const it of holder.inventory?.items ?? []) {
-                const equipped = worn && it.equipped;
                 totals.capacity += this.itemKind(it).capacity;
-                totals.weight += this.itemWeight(it) * (equipped ? this.rules.equippedWeight : 1);
-                totals.volume += this.itemVolume(it) * (equipped ? this.rules.equippedVolume : 1);
+                totals.weight += worn ? this.carriedWeight(holder, it) : this.itemWeight(it);
+                totals.volume += this.itemVolume(it) * (worn && it.equipped ? this.rules.equippedVolume : 1);
             }
             return totals;
+        },
+        
+        /*  What item it, carried by piece p itself, weighs on it: its weight, or if it's
+            equipped, the equippedWeight rule's of it, and if it's worn (all but a weapon
+            and what's to throw: armour, a shield) and p's stats are outside its hardMin or
+            hardMax (see statMisfit: it's too weak for it now, say), the misfitWeight
+            rule's times that (twice). */
+        carriedWeight: function(p, it) {
+            const weight = this.itemWeight(it);
+            return !it.equipped ? weight :
+                weight * this.rules.equippedWeight * (this.isWornMisfit(p, it) ? this.rules.misfitWeight : 1);
+        },
+        
+        /*  Whether piece p (yours) wears item it (equipped, but not as a weapon or to
+            throw) with its stats outside its hardMin or hardMax (see carriedWeight). */
+        isWornMisfit: function(p, it) {
+            return p.owner === 'player' && !!it.equipped && !['weapon', 'throw'].includes(this.slotOf(it)) &&
+                this.statMisfit(p, it, true).length > 0;
         },
         
         // ---- Encumbrance ----
@@ -905,12 +923,13 @@
             )).join(', ');
         },
         
-        /*  Each of your pieces unequips what its stats are now outside the hardMin and
-            hardMax of (see statMisfit), for nothing: it still carries it. */
+        /*  Each of your pieces unequips a weapon (or what it has to throw) its stats are
+            now outside the hardMin and hardMax of (see statMisfit), for nothing: it still
+            carries it. (What it wears it keeps on, weighing more: see carriedWeight.) */
         unequipMisfits: function() {
             for (const p of this.piecesOf('player')) {
                 for (const it of this.equipment(p)) {
-                    if (this.statMisfit(p, it, true).length) {
+                    if (['weapon', 'throw'].includes(this.slotOf(it)) && this.statMisfit(p, it, true).length) {
                         this._unequip(it);
                         this.fx(p.x, p.y, i18n('fx-unequipped', this.itemLabel(it)), '--dmg', {});
                         this.logCombat({kind:'unequipped', a:this.whoOf(p), what:this.itemLabel(it)});

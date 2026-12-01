@@ -55,7 +55,8 @@
                             category = kind.category ?? '',
                             // (What p has equipped counts for less: see Items.inventoryTotals.)
                             eased = carried && !!it.equipped,
-                            weight = game.itemWeight(it) * (eased ? game.rules.equippedWeight : 1),
+                            weight = carried && !party ? game.carriedWeight(p, it) :
+                                game.itemWeight(it) * (eased ? game.rules.equippedWeight : 1),
                             volume = game.itemVolume(it) * (eased ? game.rules.equippedVolume : 1),
                             // (What's in a container, against its limits; where it has no limit,
                             // its own weight or volume, with what's in it)
@@ -106,8 +107,10 @@
                             rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
                             weight, volume, eased, count:inside?.count ?? null,
                             // (What it carries that its stats are outside what it requires: in red)
-                            misfit:carried && !party && game.statMisfit(p, it).length ?
-                                i18n('tip-misfit', misfit(it)) : null,
+                            // (worn past its hard limits, weighing more: see Items.carriedWeight)
+                            misfit:carried && !party && game.isWornMisfit(p, it) ?
+                                i18n('tip-misfit-hard', game.misfitText(p, it, true), game.rules.misfitWeight) :
+                                carried && !party && game.statMisfit(p, it).length ? i18n('tip-misfit', misfit(it)) : null,
                             weightText:insideWeight ? inside.weight : formatWeight(weight),
                             volumeText:insideVolume ? inside.volume : formatVolume(volume),
                             weightTip:eased ? i18n('tip-inv-eased', formatWeight(game.itemWeight(it))) :

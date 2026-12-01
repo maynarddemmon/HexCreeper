@@ -83,6 +83,24 @@ test('outside hardMin and hardMax, it can\'t be equipped, and is unequipped when
     expect(r.after).toEqual([false, true]);
 });
 
+test('armour its stats slip past the hardMin of stays on, weighing twice as much', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            shirt = give('chain_shirt');
+        g.itemKind(shirt).equip.requires = {con:{min:null, max:null, hardMin:10, hardMax:null}};
+        g.playerEquip(c, shirt.id);
+        const worn = g.inventoryTotals(c).weight;
+        c.stats.con = 9;
+        g.afterPlayerAction();
+        return [!!shirt.equipped, g.inventoryTotals(c).weight - worn, g.itemWeight(shirt) * g.rules.equippedWeight,
+            g.isWornMisfit(c, shirt)];
+    });
+    expect(r[0]).toBe(true);
+    expect(r[1]).toBeCloseTo(r[2]);
+    expect(r[3]).toBe(true);
+});
+
 test('armour outside its min takes from defence', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {

@@ -7,13 +7,22 @@
 	// defaults for every map (a map's own "rules" can change them, for it). Most are of a
 	// piece's "level" and stats (str agl con dex int wis wil cha), and are rounded down.
 	"rules":{
-		// Against save scumming: the turns till a game can be saved (or exported) again,
-		// once it has been (0: no wait). A save loaded carries the turn it was made.
+		// After saving the UI locks out save and export for a number of turns as a simple measure
+		// to discourage save-scumming. Setting this to 0 removes the restriction. A save
+		// carries the turn it was made so the lockout will carry over from an import (of course
+		// a savvy player can edit their save file).
 		"saveLockout":250,
 		
-		// The board and swarms
-		"visionRadius":12,       // how far your pieces see
-		"linkRange":3,           // the farthest a linked piece can get from the one it's linked to
+		
+		// The board and swarms ////////////////////////////////////////////////////////////////////
+		
+		// How far pieces can see. Can be overridden at the map level.
+		"visionRadius":12,
+		
+		// How far a linked piece can get from its parent while maintaining the link. Can be 
+		// overridden at the map level.
+		"linkRange":3,
+		
 		"rankBase":1,            // the rank of a piece without two children (it sets how XP is shared)
 		"corePathLength":250,    // how many of the core's latest steps the golden path keeps (0: none)
 		"exploreDetour":8,       // how far out of its way (steps) Explore goes for loot and heals
@@ -63,28 +72,49 @@
 		"damageBonus":"(str - 10) / 2",
 		"penetrationBonus":"(str - 10) / 4",
 		
-		// Reach, throws and shots (see js/hc/model/Attacks.js). A throw's accuracy is
-		// thrownAccuracy, and its damage what's thrown, with thrownDamageBonus (str and dex
-		// alike); a shot's rangedAccuracy, and the ammo's damage with rangedDamageBonus.
-		// A throw goes as far as its increment times throwIncrements; a shot its weapon's
-		// increment times its maxIncrements (5). rangePenalty is what's taken from accuracy
-		// for the increment the target is in (rangeIncrement, from 1); pieceInLine for each
-		// piece in the way (a fixture in the way takes its cover). ammoBreak: the % chance
-		// a shot's ammo breaks (else it lands by the target, to be picked up).
+		
+		// Reach, throws and shots /////////////////////////////////////////////////////////////////
+		// How the base accuracy of a thrown attack is calculated.
 		"thrownAccuracy":"dex + level",
+		
+		// How the base accuracy of a ranged attack is calculated.
 		"rangedAccuracy":"dex + level",
+		
+		// How much additional damage a thrown weapon does.
 		"thrownDamageBonus":"((str - 10) + (dex - 10)) / 4",
+		
+		// How much additional damage ammo fired from a ranged weapon does.
 		"rangedDamageBonus":"(dex - 10) / 2",
+		
+		// Determines how far a thrown attack can reach per increment. This is multiplied with
+		// a weapon's increment when determining the maximum range of the thrown weapon.
 		"throwIncrements":"Math.max(1, Math.floor(str / 4))",
+		
+		// An adjustment to the accuracy of ranged and thrown attacks based on how many 
+		// rangeIncrements the target is from the attacker. The min rangeIncrement is 1 and as 
+		// configured no penalty applies at that range.
 		"rangePenalty":"-2 * (rangeIncrement - 1)",
+		
+		// An adjustment to the accuracy of an attack for each piece in the line-of-fire. A fixture
+		// in the way applies its cover.
 		"pieceInLine":"-2",
+		
+		// The % chance that a shot's ammo breaks. If it doesn't break it lands near the target
+		// and can be picked up.
 		"ammoBreak":"20",
 		
+		
+		// Misfit item penalties ///////////////////////////////////////////////////////////////////
 		// Equipment can require stats (its equip.requires, in items.json5): outside its
 		// min and max, attacking with it takes misfitPenalty from accuracy (for armour and
 		// the like, from defence), of misfit, how many points they're outside by; outside
 		// its hardMin and hardMax, it can't be equipped at all.
 		"misfitPenalty":"-1 * misfit",
+		
+		// Worn items such as armor and shields with stats that change such that they now fall
+		// outside hardMin and hardMax have their effective weight MULTIPLIED BY A FACTOR. Typically
+		// this will be an increase in weight.
+		"misfitWeight":2,
 		
 		// Action points, in points (not rounded: kept in hundredths). A pool is at least a
 		// point, and an action; an action or a jump costs at least 0.1.

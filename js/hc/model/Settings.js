@@ -175,6 +175,9 @@
             // Items.inventoryTotals)
             rnum('equippedWeight', 0, 1, 0.05),
             rnum('equippedVolume', 0, 1, 0.05),
+            // What's worn past its hardMin or hardMax counts for this many times its weight
+            // (see Items.carriedWeight)
+            rnum('misfitWeight', 1, 10, 0.25),
             // Encumbrance, the weight a piece carries of the most it can (see Items.js): up to
             // lowerEncumbrance (%) its recovery is unencumberedMaxRecovery times as much with
             // nothing, falling to unencumberedRecovery at lowerEncumbrance; from

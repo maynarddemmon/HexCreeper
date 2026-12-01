@@ -253,6 +253,7 @@ myt.I18N.setDictionary({
 "fx-unequipped":"Unequipped $0",
 "log-unequipped":"$0 can no longer use $1, and unequips it.",
 "sheet-equipment-misfit":"$0 (needs $1)",
+"tip-misfit-hard":"Too much for it now: needs $0. Worn as it is, it weighs $1 times as much.",
 "tip-misfit":"Better with $0: each point short makes it harder to hit with (or for armour, to defend in).",
 "misfit-min":"$0 $1+ (has $3)",
 "misfit-max":"$0 at most $1 (has $3)",
