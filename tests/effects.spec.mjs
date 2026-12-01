@@ -142,7 +142,7 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     });
     await page.evaluate(() => {
         hc.cfg.VISION.fog = true;
-        hc.app.game.rules.visionRadius = 6;
+        hc.app.game.rules.visionRadius = '6';
     });
     await putHidden(page, 0, -3, 'instant');   // in sight
     await putHidden(page, 0, -9, 'instant');   // out of sight

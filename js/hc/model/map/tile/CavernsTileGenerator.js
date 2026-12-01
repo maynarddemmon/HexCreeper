@@ -304,11 +304,12 @@
         
         // Makes the blocks within reach of your pieces: every cell they could see.
         piecesMoved: function() {
-            const k = BLOCK_RADIUS,
-                // Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart.
-                reach = ceil(2 * (this.game.rules.visionRadius + 2 * k) / (3 * k + 2));
+            const k = BLOCK_RADIUS;
             for (const p of this.game.piecesOf('player')) {
-                const [bi, bj] = this.blocks.of(p.x, p.y);
+                // (Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart; how
+                // far it sees: see Sight.visionOf)
+                const reach = ceil(2 * (this.game.visionOf(p) + 2 * k) / (3 * k + 2)),
+                    [bi, bj] = this.blocks.of(p.x, p.y);
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }
         },

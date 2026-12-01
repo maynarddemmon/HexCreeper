@@ -156,7 +156,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     };
     // An enemy just out of sight to the east: one step east brings it into view.
     await page.evaluate(() => {
-        const g = hc.app.game, R = g.rules.visionRadius;
+        const g = hc.app.game, R = g.visionOf(g.getPlayerCore());
         g.addPiece('core', 'enemy', R + 1, 0);
         g.enemyAI.takeTurn = () => {};
         hc.view.draw();
@@ -166,7 +166,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBe(1);
     // The view frames the core and the enemy: centred between them, zoomed so they just fit
     // inside the follow margin (side to side, here).
-    const R = await page.evaluate(() => hc.app.game.rules.visionRadius),
+    const R = await page.evaluate(() => hc.app.game.visionOf(hc.app.game.getPlayerCore())),
         f = await framing(page, [[1, 0], [R + 1, 0]]);
     expect(f.off).toBeLessThan(1e-6);
     for (const side of ['left', 'right', 'top', 'bottom']) expect(f[side]).toBeGreaterThan(-0.5);
@@ -189,7 +189,7 @@ test('an enemy stopping a piece other than the core frames that piece with it', 
     // A piece of yours on its own far to the west, an enemy just out of its sight east of
     // it (and far out of the core's)
     const R = await page.evaluate(() => {
-        const g = hc.app.game, R = g.rules.visionRadius, p = g.addPiece('core', 'player', -30, 0);
+        const g = hc.app.game, p = g.addPiece('core', 'player', -30, 0), R = g.visionOf(p);
         g.addPiece('core', 'enemy', -30 + R + 1, 0);
         g.enemyAI.takeTurn = () => {};
         g.selectedId = p.id;

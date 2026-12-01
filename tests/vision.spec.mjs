@@ -9,7 +9,7 @@ test.describe('fog of war', () => {
     
     test('cells within the vision radius are in sight', async ({page}) => {
         const r = await page.evaluate(() => {
-            const sight = hc.app.game.cellsInSight(), R = hc.app.game.rules.visionRadius;
+            const g = hc.app.game, sight = g.cellsInSight(), R = g.visionOf(g.getPlayerCore());
             return {edge:sight.has(R + ',0'), beyond:sight.has((R + 1) + ',0'), count:sight.size === 3*R*R + 3*R + 1};
         });
         expect(r).toEqual({edge:true, beyond:false, count:true});
@@ -51,7 +51,7 @@ test.describe('fog of war', () => {
         const r = await page.evaluate(() => {
             const g = hc.app.game;
             g.cellsInSight();
-            hc.app.game.rules.visionRadius = 1;
+            hc.app.game.rules.visionRadius = '1';
             return {inSight:g.cellsInSight().has('3,0'), seen:g.seenCells.has('3,0'), neverSeen:g.seenCells.has('13,0')};
         });
         expect(r).toEqual({inSight:false, seen:true, neverSeen:false});
@@ -129,7 +129,7 @@ test.describe('fog of war', () => {
             }, [ax + (bx - ax) / 3, ay + (by - ay) / 3]);
         };
         await page.evaluate(() => {
-            hc.app.game.rules.visionRadius = 3;
+            hc.app.game.rules.visionRadius = '3';
             hc.app.centerOn(false);
         });
         const floor = await colourAt(3, 0);
@@ -168,7 +168,7 @@ test('a map sets the vision radius; fog of war can be turned off in hc.cfg', asy
     await startGame(page);
     await clearBoard(page); // so no random solid tile blocks the cells checked below
     expect(await page.evaluate(() => {
-        hc.app.game.rules.visionRadius = 5;
+        hc.app.game.rules.visionRadius = '5';
         return hc.app.game.cellsInSight().has('5,0') && !hc.app.game.cellsInSight().has('6,0');
     })).toBe(true);
     expect(await page.evaluate(() => {
@@ -218,4 +218,23 @@ test('an edge arrow says how far, in hexes, what it points at is from the board'
     });
     expect(r[0]).toBe(true);
     expect(Math.abs(r[1] - 5)).toBeLessThanOrEqual(1);
+});
+
+test('how far a piece sees is the visionRadius rule\'s, of its stats (at least 1), each its own', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            p = g.addPiece('core', 'player', -40, 0);
+        g.rules.visionRadius = '1 + Math.floor(4 * (wis / 3))';
+        c.stats.wis = 10;
+        p.stats.wis = 4;
+        const out = [g.visionOf(c), g.visionOf(p)],
+            sight = g.cellsInSight();
+        out.push(sight.has('14,0'), sight.has('15,0'), sight.has('-34,0'), sight.has('-33,0'));
+        g.rules.visionRadius = '0';
+        out.push(g.visionOf(c));
+        return out;
+    });
+    expect(r).toEqual([14, 6, true, false, true, false, 1]);
 });

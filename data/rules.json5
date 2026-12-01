@@ -16,8 +16,9 @@
 		
 		// Misc ////////////////////////////////////////////////////////////////////////////////////
 		
-		// How far pieces can see. Can be overridden at the map level.
-		"visionRadius":12,
+		// How far a piece of yours sees. With wisdom 10 this is 14. Can be overridden at the
+		// map level.
+		"visionRadius":"1 + Math.floor(4 * (wis / 3))",
 		
 		// How far out of its way in steps an "explore" will go out of its way to pick up loot 
 		// or enter a heal tile.

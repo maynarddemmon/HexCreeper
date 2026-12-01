@@ -37,7 +37,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
         gameMap:hc.app.game.gameMap.id, turn:hc.app.game.turn, seed:hc.app.game.seed,
         wallChance:hc.app.game.tileGenerator.attrs.wallChance, quadRadius:hc.app.game.tileGenerator.quads.radius, vision:hc.app.game.rules.visionRadius
     }));
-    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:1, seed, wallChance:90, quadRadius:4, vision:8});
+    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:1, seed, wallChance:90, quadRadius:4, vision:'8'});
     
     // Saved, then reloaded: the map and its values come back with the game.
     await page.evaluate(() => {hc.app.game.playerWait();});
@@ -46,7 +46,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
     await button(page, T('btn-acknowledge')).click();
     await page.reload();
     await waitForGame(page);
-    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:2, seed, wallChance:90, quadRadius:4, vision:8});
+    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:2, seed, wallChance:90, quadRadius:4, vision:'8'});
 });
 
 const seedInput = page => page.getByRole('textbox', {name:T('brief-seed'), exact:true}).filter({visible:true}),
@@ -122,7 +122,7 @@ test('switching maps mid-game warns in the brief; values the new map doesn\'t se
     await expect(page.getByText(T('brief-abandons'))).toBeVisible();
     await pressStart(page);
     await page.waitForFunction(() => hc.app.game.gameMap?.id === 'open_ground');
-    expect(await page.evaluate(() => [hc.app.game.tileGenerator.attrs.wallChance, hc.app.game.spawnGenerator.attrs.spawnEvery, hc.app.game.rules.visionRadius, hc.app.game.turn])).toEqual([0, 2, 12, 1]);
+    expect(await page.evaluate(() => [hc.app.game.tileGenerator.attrs.wallChance, hc.app.game.spawnGenerator.attrs.spawnEvery, hc.app.game.rules.visionRadius, hc.app.game.turn])).toEqual([0, 2, '12', 1]);
 });
 
 test('a map file that can\'t be loaded says so and the game carries on', async ({page}) => {

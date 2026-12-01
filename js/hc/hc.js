@@ -227,7 +227,7 @@
             },
             
             // Fog of war: you see enemies only on cells in sight of one of your pieces: within
-            // the visionRadius rule's steps, with the line between the two cell centres not
+            // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centres not
             // blocked by solid tiles. Tiles stay shown once seen.
             VISION:{
                 fog:true

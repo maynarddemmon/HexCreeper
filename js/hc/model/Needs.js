@@ -470,7 +470,7 @@
         /*  Whether piece p would see an enemy, if it were awake (in its sight: see
             Sight.canSee). */
         seesEnemy: function(p) {
-            const r = this.rules.visionRadius;
+            const r = this.visionOf(p);
             return this.piecesOf('enemy').some(e => pkg.hex.dist(p, e) <= r && this.canSee(p, e));
         },
         

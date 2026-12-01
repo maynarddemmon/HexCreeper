@@ -77,7 +77,7 @@
             of its two highest-ranked children's) (a missing child counts as 0, so a piece
             needs two children to rank up). */
         RULES = [
-            rnum('visionRadius', 1, 30),   // how far your pieces see (see hc.cfg.VISION)
+            rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
             rnum('linkRange', 1, 20),       // the farthest a linked piece can get from the one it's linked to
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Combat.awardXp)
             // Character creation (see Combat.characterProblem): the stat points to spend, and

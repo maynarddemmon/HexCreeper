@@ -17,16 +17,16 @@
     pkg.Sight = new JS.Module('Sight', {
         // Keys of the cells in sight of a player piece, or null when fog of war is off.
         // Once the game is over, every cell that has been seen counts as in sight, so the
-        // board you'd found can be seen at the end (and Render shows every enemy). Cells in sight are added to seenCells, so what's on them stays shown after.
-        // Worked out again only when
-        // something it depends on changes: piece positions, the tiles (solid tiles only
-        // come with new quadrants, which add tiles) or the settings.
+        // board you'd found can be seen at the end (and Render shows every enemy). Cells in
+        // sight are added to seenCells, so what's on them stays shown after. Worked out
+        // again only when something it depends on changes: piece positions, the tiles (solid
+        // tiles only come with new quadrants, which add tiles) or how far a piece sees.
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.seenCells;
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                sightKey = [this.rules.visionRadius, this.tiles.size, ...players.map(p => this.key(p.x, p.y))].join(';');
+                sightKey = [this.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
                     // How much sight gets through each cell, worked out once.
@@ -42,7 +42,7 @@
                         return v;
                     };
                 for (const p of players) {
-                    for (const c of pkg.hex.disk(p.x, p.y, this.rules.visionRadius)) {
+                    for (const c of pkg.hex.disk(p.x, p.y, this.visionOf(p))) {
                         const k = this.key(c.x, c.y);
                         if (!sight.has(k) && this.canSee(p, c, through)) sight.add(k);
                     }
@@ -54,7 +54,11 @@
             return this._sight;
         },
         
-        // Can a piece at cell a see cell b, within the vision radius? Solids along the line
+        /*  How far piece p sees: the visionRadius rule's (of its stats as they are now: see
+            Needs.statVars), at least 1. */
+        visionOf: function(p) {return Math.max(1, this.statRule('visionRadius', p));},
+        
+        // Can piece a see cell b, within its vision radius (see visionOf)? Solids along the line
         // between them shorten the sight past them: what's left of it (the radius less the
         // distance to the solid) is cut to the share the solid lets through (seeThrough).
         // So an opaque solid blocks it; one 50% opaque halves what's left. Along an edge
@@ -63,7 +67,7 @@
         // remembered (see cellsInSight).
         canSee: function(a, b, through = (x, y) => this.seeThrough(x, y)) {
             const dist = hexDist(a, b);
-            let range = this.rules.visionRadius;
+            let range = this.visionOf(a);
             for (let i = 1; i < dist && range >= dist; i++) {
                 lineCellInto(a, b, dist, i, 1, LEFT);
                 lineCellInto(a, b, dist, i, -1, RIGHT);

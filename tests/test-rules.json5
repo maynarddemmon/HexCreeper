@@ -5,7 +5,7 @@
 // test comes to depend on its value. To play with the real rules: startGame(page,
 // {realData:true}).
 {
-	"visionRadius":12,
+	"visionRadius":"12",
 	"linkRange":3,
 	"rankBase":1,
 	"creationPoints":2,

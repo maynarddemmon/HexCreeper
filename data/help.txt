@@ -50,7 +50,7 @@ When something is off the board, an arrow at the edge points to it, with how man
 - Black hexes are holes: nothing can move onto them, but you can see across them.
 - Doors open when a piece steps into them, unless they're barred. Barricades are in the way until they're broken.
 - The trail of gold dots is the path your core has taken; it's darker where you've gone that way more than once. Dashed cells with a number are tiles counting down to appear. Quadrants you've visited are tinted blue.
-- You only see enemies within sight of your pieces: up to 12 steps away, with solids blocking the view. Cells out of sight are dimmed, and tiles stay on the map once you've seen them. Fog of war can be turned off in Settings.
+- You only see enemies within sight of your pieces: each sees further the wiser it is (14 steps at wisdom 10), with solids blocking the view. Cells out of sight are dimmed, and tiles stay on the map once you've seen them. Fog of war can be turned off in Settings.
 
 <span style="font-size:16px;">ITEMS</span>
 Your pieces carry things: gold, and whatever they pick up. What a piece can carry is limited by room, weight (more with str) and size (more with con). The header shows the gold your pieces carry between them. Whatever dies leaves a corpse on its cell, holding everything it had (what it wore still equipped); a small diamond in a cell's corner means there are things on the ground there (point at it to see what). Chests, cabinets and tables are containers.
