@@ -461,7 +461,9 @@
                     id:'throw',
                     label:() => i18n('btn-throw'),
                     tip:() => i18n('tip-throw'),
-                    enabled:() => game.canThrow(sel()),
+                    // (With nothing in range, too: its range shows how near they are; with
+                    // nothing to throw, it says so)
+                    enabled:() => !game.over && sel()?.owner === 'player',
                     run:() => startThrow(sel())
                 },{
                     id:'use',
@@ -564,17 +566,19 @@
             }));
         },
         
-        /*  Throw: piece p throws something it carries (see Attacks.throwables) that it can
-            throw at an enemy now; what, from a menu beside it if there's more than one
-            (V.throwChoice: see throwMenu), then where, in attack mode (V.throwingId). */
-        throwableNow = p => game.throwables(p).filter(it => game.attackTargets(p, it).length > 0),
+        /*  Throw: piece p throws something it carries (see Attacks.throwables): what, from a
+            menu beside it if there's more than one (V.throwChoice: see throwMenu), then
+            where, in attack mode (V.throwingId), its range shown whether or not there's an
+            enemy in it. With nothing to throw, it says so. */
         startThrow = p => {
-            const items = p ? throwableNow(p) : [];
+            const items = p ? game.throwables(p) : [];
             cancelModes();
             if (items.length === 1) {
                 throwWith(items[0]);
             } else if (items.length > 1) {
                 V.throwChoice = true;
+            } else {
+                stopNav('throw-nothing');
             }
             draw();
         },
@@ -587,10 +591,10 @@
         
         /*  The menu of what the selected piece, p, can throw now (see Throw). */
         makeThrowMenu = p => new pkg.PieceMenu(gameView, {
-            items:throwableNow(p).map(it => ({
+            items:game.throwables(p).map(it => ({
                 label:() => game.itemLabel(it),
                 tip:() => i18n('tip-throw-item', game.itemName(it), it.count),
-                enabled:() => throwableNow(p).includes(it),
+                enabled:() => game.throwables(p).includes(it),
                 run:() => throwWith(it)
             })),
             onPick:() => {V.throwChoice = false;}

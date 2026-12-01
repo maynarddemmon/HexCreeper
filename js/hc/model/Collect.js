@@ -74,8 +74,10 @@
             for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
                 for (const from of this._groundItems(p.x + dx, p.y + dy)) {
                     if (from.item.left) continue;
-                    const stack = stacks.find(s => this.stacksWith({...s.item, equipped:false}, from.item));
-                    if (stack) {
+                    // (Each flagged stack it could go onto, in turn, till one has room for some:
+                    // one may be full, or in something full, a quiver, say)
+                    for (const stack of stacks) {
+                        if (!this.stacksWith({...stack.item, equipped:false}, from.item)) continue;
                         const k = this.itemKind(from.item),
                             fits = this._fits(stack.holder, from.item),
                             count = Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume,

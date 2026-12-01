@@ -635,9 +635,10 @@
         },
         
         // ---- The selected piece's attack range (see Attacks.rangeBands) ----
-        RANGE_LINE_WIDTH = 2,
-        RANGE_LINE_ALPHA = 0.8,
-        RANGE_TINT_ALPHA = 0.2,
+        RANGE_LINE_WIDTH = 1.5,
+        RANGE_LINE_ALPHA = 0.35,
+        RANGE_LINE_DASH = [5, 4],
+        RANGE_TINT_ALPHA = 0.12,
         
         // A #rgb or #rrggbb colour as [r, g, b], or null.
         rgbOf = c => {
@@ -699,6 +700,7 @@
             }
             ctx.globalAlpha = RANGE_LINE_ALPHA;
             ctx.lineWidth = RANGE_LINE_WIDTH;
+            ctx.setLineDash(RANGE_LINE_DASH);
             for (const [{to}, color] of rings) {
                 ctx.beginPath();
                 for (const [dx, dy, a, b] of outerEdges(to)) {
@@ -711,6 +713,7 @@
                 ctx.strokeStyle = color;
                 ctx.stroke();
             }
+            ctx.setLineDash([]);
             ctx.globalAlpha = 1;
         },
         

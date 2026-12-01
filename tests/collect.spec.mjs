@@ -150,3 +150,20 @@ test('the Inventory dialog\'s Auto-collect toggles it, bright while on', async (
         return !!g.findItem(g.getPlayerCore(), id).item.autocollect;
     }, id)).toBe(true);
 });
+
+test('a flagged stack with no room (in a full quiver) passes to the next flagged one', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            quiver = give('quiver'), inQuiver = give('arrow', 5, quiver), loose = give('arrow', 2);
+        g.toggleAutocollect(c, inQuiver.id);
+        g.toggleAutocollect(c, loose.id);
+        // (The quiver full: nothing more fits in it)
+        const limits = g.inventoryLimits;
+        g.inventoryLimits = holder => holder === quiver ? {...limits.call(g, holder), volume:0} : limits.call(g, holder);
+        ground(1, 0, 'arrow', 3);
+        g.autoCollect();
+        return [inQuiver.count, loose.count];
+    });
+    expect(r).toEqual([5, 5]);
+});

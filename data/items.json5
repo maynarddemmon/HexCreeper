@@ -379,6 +379,7 @@
 			"material":"water",
 			"volume":1,
 			"stack":1000000,
+			"autocollect":true,
 			"fluid":true,
 			"dose":250,
 			"quench":250

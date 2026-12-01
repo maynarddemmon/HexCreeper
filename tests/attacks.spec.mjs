@@ -106,7 +106,7 @@ test('throwing its weapon (a spear): it goes, unequipped; what it can throw, and
         const e = foe(3);
         g.fixMaxHp(e, 1000);
         out.choice = [opt(e), opt(e, spear), opt(e, sword)];
-        out.can = [g.canThrow(c), g.attackTargets(c, spear).map(t => [t.x, t.attack.kind])];
+        out.can = [g.throwables(c).includes(spear), g.attackTargets(c, spear).map(t => [t.x, t.attack.kind])];
         out.thrown = g.playerAttack(c, 3, 0, spear);
         out.after = [c.inventory.items.includes(spear), !!spear.equipped, g.equippedIn(c, 'weapon') ?? null, darts.count];
         return out;
@@ -248,4 +248,21 @@ test('the range the board shows: a shot\'s increments, else a reach past 1; thro
     expect(r.spear).toEqual(['melee', null, [[1, 2]]]);
     expect(r.noAmmo).toBe(null);
     expect(r.bow).toEqual(['ranged', {to:1, blocked:true}, [[2, 6], [7, 12], [13, 18], [19, 24], [25, 30]]]);
+});
+
+test('T with nothing to throw says so; with nothing in range, it still shows the range', async ({page}) => {
+    await setUp(page);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.selectedId = g.playerCoreId;
+        g.enemyAI.takeTurn = () => {};
+    });
+    await page.keyboard.press('t');
+    await expect(page.getByText(T('throw-nothing'))).toBeVisible();
+    const id = await page.evaluate(() => give('dart', 2).id);
+    await page.keyboard.press('t');
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        return [hc.view.attackMode, hc.view.throwingId, g.attackTargets(g.getPlayerCore(), hc.view.throwing()).length];
+    })).toEqual([true, id, 0]);
 });

@@ -380,9 +380,6 @@
         },
         canAttack: function(p) {return this.attackTargets(p).length > 0;},
         
-        /*  Whether piece p can throw anything now: it has something to throw (see
-            Attacks.throwables), the points, and an enemy to throw it at. */
-        canThrow: function(p) {return this.throwables(p).some(it => this.attackTargets(p, it).length > 0);},
         
         /*  Piece p attacks (x, y), if it can (see attackTargets; with throwing, by throwing
             it), for an action. Returns whether it did. */
