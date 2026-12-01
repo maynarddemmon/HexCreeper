@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **Weapons past a hard limit** stay equipped (no more free unequip) but can't be used: no melee, shots or breaking solids and fixtures with them (`Items.isUnusable`); what's to throw past its limits can't be thrown. `unequipMisfits` went.
 - **Worn past a hard limit**: armour and the like whose hardMin/hardMax the piece's stats slip past now stays on and weighs `misfitWeight` (new rule, 2) times as much (`Items.carriedWeight`), instead of coming off for free; weapons and what's to throw are still unequipped.
 - **Stat requirements for equipment**: `equip.requires` (`{stat:{min, max, hardMin, hardMax}}`, any of the eight, any bound optional). Outside min/max it can be equipped, but each point outside takes `misfitPenalty` (new rule, `-2 * misfit`) from accuracy with it, or for armour and the like from defence (`Attacks.defenceOf`); it shows red in the Inventory dialog and is noted on the character sheet. Outside hardMin/hardMax it can't be equipped (the Equip and Ready buttons say what's needed), and it's unequipped if stats slip there. The sheet's accuracy and defence now include it. Long sword str 12, spear str 11, pike str 13 (hard 10), greatsword str 14 (hard 11), sling dex 11, short bow dex 12. Enemies and starting gear ignore requirements.
 

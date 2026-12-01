@@ -881,7 +881,6 @@
                 this.changeStats(p, adds);
                 p.statPoints.available -= total;
                 p.statPoints.spent += total;
-                this.unequipMisfits(); // (past a hardMax: see Items.statMisfit)
                 retval = true;
             }
             return retval;

@@ -426,11 +426,18 @@
                 weight * this.rules.equippedWeight * (this.isWornMisfit(p, it) ? this.rules.misfitWeight : 1);
         },
         
-        /*  Whether piece p (yours) wears item it (equipped, but not as a weapon or to
-            throw) with its stats outside its hardMin or hardMax (see carriedWeight). */
+        /*  Whether piece p (yours) has item it equipped with its stats outside its hardMin
+            or hardMax (see statMisfit): it stays on, but if it's a weapon (or to throw),
+            it can't attack with it (see isUnusable), and if it's worn, it weighs more (see
+            carriedWeight). */
+        isHardMisfit: function(p, it) {
+            return p.owner === 'player' && !!it?.equipped && this.statMisfit(p, it, true).length > 0;
+        },
         isWornMisfit: function(p, it) {
-            return p.owner === 'player' && !!it.equipped && !['weapon', 'throw'].includes(this.slotOf(it)) &&
-                this.statMisfit(p, it, true).length > 0;
+            return !!it && !['weapon', 'throw'].includes(this.slotOf(it)) && this.isHardMisfit(p, it);
+        },
+        isUnusable: function(p, it) {
+            return !!it && ['weapon', 'throw'].includes(this.slotOf(it)) && this.isHardMisfit(p, it);
         },
         
         // ---- Encumbrance ----
@@ -921,21 +928,6 @@
                 min === null ? 'misfit-max' : max === null ? 'misfit-min' : 'misfit-range',
                 i18n('stat-' + stat), min ?? max, max, has
             )).join(', ');
-        },
-        
-        /*  Each of your pieces unequips a weapon (or what it has to throw) its stats are
-            now outside the hardMin and hardMax of (see statMisfit), for nothing: it still
-            carries it. (What it wears it keeps on, weighing more: see carriedWeight.) */
-        unequipMisfits: function() {
-            for (const p of this.piecesOf('player')) {
-                for (const it of this.equipment(p)) {
-                    if (['weapon', 'throw'].includes(this.slotOf(it)) && this.statMisfit(p, it, true).length) {
-                        this._unequip(it);
-                        this.fx(p.x, p.y, i18n('fx-unequipped', this.itemLabel(it)), '--dmg', {});
-                        this.logCombat({kind:'unequipped', a:this.whoOf(p), what:this.itemLabel(it)});
-                    }
-                }
-            }
         },
         
         /*  Piece p equips item id (in place of what's in its slot; with toThrow, in its

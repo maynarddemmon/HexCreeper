@@ -344,6 +344,7 @@
             doesn't, so chests you only mean to open don't break (see containerStep). */
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
+                !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
                 this.damageRange(piece)[1] > this.armorAgainst(piece, this.fixtureType(f).material?.hardness ?? 0);
         },
         

@@ -395,7 +395,6 @@
         afterPlayerAction: function() {
             this.awardKills();
             this.noticeEnemies();
-            this.unequipMisfits(); // (stats that slipped: see Items.statMisfit)
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
@@ -434,7 +433,6 @@
             this.rallyHeal();
             this.tickEffects();
             this.noticeEnemies();
-            this.unequipMisfits();
             this.autoCollect();
             this.evaluateObjectives();
         },

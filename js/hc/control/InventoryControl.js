@@ -106,10 +106,13 @@
                             id:it.id, name, type:typeName(category), stack:it.count > 1,
                             rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
                             weight, volume, eased, count:inside?.count ?? null,
-                            // (What it carries that its stats are outside what it requires: in red)
-                            // (worn past its hard limits, weighing more: see Items.carriedWeight)
+                            // (What it carries that its stats are outside what it requires: in red;
+                            // past its hard limits, worn, weighing more, or a weapon, of no use: see
+                            // Items.isHardMisfit)
                             misfit:carried && !party && game.isWornMisfit(p, it) ?
                                 i18n('tip-misfit-hard', game.misfitText(p, it, true), game.rules.misfitWeight) :
+                                carried && !party && game.isUnusable(p, it) ?
+                                i18n('tip-misfit-unusable', game.misfitText(p, it, true)) :
                                 carried && !party && game.statMisfit(p, it).length ? i18n('tip-misfit', misfit(it)) : null,
                             weightText:insideWeight ? inside.weight : formatWeight(weight),
                             volumeText:insideVolume ? inside.volume : formatVolume(volume),

@@ -64,7 +64,9 @@
             material's hardness) after their penetration (see Combat.js). A solid of an
             unknown subtype can't be broken. */
         canBreak: function(piece, tile) {
+            // (Not with a weapon its stats are past the hard limits of: see Items.isUnusable)
             return piece.owner === 'player' && tile?.kind === TILE_TYPE_SOLID &&
+                !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) &&
                 this.damageRange(piece)[1] > this.armorAgainst(piece, pkg.solids.get(tile.subtype)?.dr ?? Infinity);
         },
         

@@ -32,30 +32,31 @@
     with Alt (forceThrow), a throw. */
 (pkg => {
     'use strict';
-
+    
     const {
             attrs:{evaluate}, hexDist,
             STAT_VARS, RANGE_VARS, MISFIT_VARS
         } = pkg,
-
+        
         // The accuracy rule each kind of attack has
         ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy'};
-
+    
     pkg.Attacks = new JS.Module('Attacks', {
         /*  Piece p's weapon's attacks (see above): its melee range at least. */
         weaponAttacks: function(p) {
             return this.weaponOf(p)?.attacks ?? {melee:{range:[1, 1], close:null}};
         },
-
-        /*  What piece p has to throw: the item in its throw slot, if it can be thrown. */
+        
+        /*  What piece p has to throw: the item in its throw slot, if it can be thrown (and
+            its stats aren't past its hard limits: see Items.isUnusable). */
         throwItem: function(p) {
             const it = this.equippedIn(p, 'throw');
-            return it && this.isThrowable(it) ? it : null;
+            return it && this.isThrowable(it) && !this.isUnusable(p, it) ? it : null;
         },
-
+        
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
         throwIncrements: function(p) {return Math.max(1, this.statRule('throwIncrements', p));},
-
+        
         /*  Ammo piece p carries (anywhere: in what it carries too) of one of types:
             {item, holder}, or null. What it carries itself first. */
         findAmmo: function(p, types) {
@@ -71,7 +72,7 @@
             };
             return look(p);
         },
-
+        
         /*  How piece p would attack piece d (an enemy, where it is): {kind ('melee',
             'thrown' or 'ranged'), dist, adj (what's added to its accuracy: see above), item
             (what's thrown), ammo ({item, holder}: what's shot)}, or null if it can't. With
@@ -94,7 +95,9 @@
                 },
                 options = [],
                 {melee, ranged:shot} = this.weaponAttacks(p);
-            if (!forceThrow) {
+            // (With a weapon its stats are past the hard limits of, it can't attack but by
+            // throwing: see Items.isUnusable)
+            if (!forceThrow && !this.isUnusable(p, this.equippedIn(p, 'weapon'))) {
                 const m = melee ?? {range:[1, 1], close:null},
                     near = within(m.range[0], m.close);
                 if (dist <= m.range[1] && near !== null) options.push({kind:'melee', dist, adj:near + lineAdj});
@@ -108,7 +111,7 @@
             if (adj !== null) options.push({kind:'thrown', dist, adj:adj + lineAdj, item});
             return options[0] ?? null;
         },
-
+        
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the
             target's defence: its kind's accuracy rule, with its adj, and, for your piece,
             the misfitPenalty rule's (of misfit: how many points its stats are outside what
@@ -142,7 +145,7 @@
             return attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? weapon :
                 attacks && (attacks.melee || !attacks.ranged) ? weapon : null;
         },
-
+        
         /*  Piece p's attack's damage, before armor, and its damage bonus rule: [[min, max],
             rule] (see Combat.damageRange). */
         attackDamage: function(p, attack) {
@@ -156,7 +159,7 @@
             }
             return retval;
         },
-
+        
         /*  Piece p's attack's penetration (see Combat.penetrationOf). */
         attackPenetration: function(p, attack) {
             const bonus = Math.max(0, this.statRule('penetrationBonus', p));
@@ -164,7 +167,7 @@
                 attack?.kind === 'ranged' ? this.itemKind(attack.ammo.item).ammo.penetration :
                 (this.weaponOf(p) ? this.weaponOf(p).penetration : p.penetration) + bonus;
         },
-
+        
         /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown, or of
             the ammo, lands there (ammo that doesn't break: see above), and an empty throw
             slot is filled again with more of the same kind it carries, if it has any. */

@@ -1,6 +1,6 @@
 /* global give */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, TEST_RULES} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, T, TEST_RULES} from './helpers.mjs';
 
 /*  What equipping takes of a piece's stats (an equip's requires: see Items.statMisfit).
     The core is at (0, 0), alone, with stats of 10 and plenty of points. */
@@ -65,22 +65,34 @@ test('outside min and max, equipping is allowed but attacking with it is harder 
     expect(r.over).toEqual([T('misfit-max', 'Dexterity', 8, 8, 10), -4]);
 });
 
-test('outside hardMin and hardMax, it can\'t be equipped, and is unequipped when stats slip there', async ({page}) => {
+test('outside hardMin and hardMax, it can\'t be equipped; a weapon stats slip there stays on, but can\'t attack', async ({page}) => {
     await setUp(page);
+    await putFixture(page, -1, 0, 'barricade');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
             sword = give('greatsword');
+        g.itemKind(sword).equip.requires = {str:{min:14, max:null, hardMin:11, hardMax:null}};
         out.weak = [g.equipProblem(c, sword.id), g.misfitText(c, sword, true), g.playerEquip(c, sword.id)];
         c.stats.str = 11;
         out.equipped = g.playerEquip(c, sword.id);
+        const e = g.addPiece('core', 'enemy', 1, 0, null, 'creeper'),
+            targets = () => g.attackTargets(c).map(t => [t.x, t.y, t.attack?.kind ?? null]);
+        out.can = targets();
         c.stats.str = 10;                       // (hungry, say)
         g.afterPlayerAction();
-        out.after = [!!sword.equipped, c.inventory.items.includes(sword)];
+        out.after = [!!sword.equipped, g.isUnusable(c, sword), g.attackOption(c, e), targets()];
+        // What's to throw, it can still throw
+        const darts = give('dart');
+        darts.count = 3;
+        g.playerEquip(c, darts.id);
+        out.throw = targets();
         return out;
     });
     expect(r.weak).toEqual(['stats', T('misfit-min', 'Strength', 11, null, 10), false]);
     expect(r.equipped).toBe(true);
-    expect(r.after).toEqual([false, true]);
+    expect(r.can).toEqual([[1, 0, 'melee'], [-1, 0, null]]);
+    expect(r.after).toEqual([true, true, null, []]);
+    expect(r.throw).toEqual([[1, 0, 'thrown']]);
 });
 
 test('armour its stats slip past the hardMin of stays on, weighing twice as much', async ({page}) => {

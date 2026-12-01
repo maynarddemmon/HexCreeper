@@ -14,41 +14,88 @@
 		"saveLockout":250,
 		
 		
-		// The board and swarms ////////////////////////////////////////////////////////////////////
+		// Misc ////////////////////////////////////////////////////////////////////////////////////
 		
 		// How far pieces can see. Can be overridden at the map level.
 		"visionRadius":12,
+		
+		// How far out of its way in steps an "explore" will go out of its way to pick up loot 
+		// or enter a heal tile.
+		"exploreDetour":8,
+		
+		
+		// UI //////////////////////////////////////////////////////////////////////////////////////
+		
+		// How many of the core's most recent steps the golden path keeps. Use 0 to turn it off.
+		"corePathLength":250,
+		
+		
+		// Swarms //////////////////////////////////////////////////////////////////////////////////
 		
 		// How far a linked piece can get from its parent while maintaining the link. Can be 
 		// overridden at the map level.
 		"linkRange":3,
 		
-		"rankBase":1,            // the rank of a piece without two children (it sets how XP is shared)
-		"corePathLength":250,    // how many of the core's latest steps the golden path keeps (0: none)
-		"exploreDetour":8,       // how far out of its way (steps) Explore goes for loot and heals
-		// What placing a piece costs, of your pieces' levels (levels)
+		// The rank of a piece without two children.
+		"rankBase":1,
+		
+		// What placing a new piece costs based on your core level. FIXME:rework needed.
 		"placeCost":"4 + ceil(levels / 2)",
 		
-		// Character creation: the stat points to spend, and how far a stat can go below and
-		// above its species' typical value.
+		
+		// Character Creation //////////////////////////////////////////////////////////////////////
+		
+		// The number of points provided at creation for spending on stats.
 		"creationPoints":2,
+		
+		// The most a stat can be reduced from its base during creation to obtain stat points to 
+		// be spent on other stats.
 		"creationNegAdj":2,
+		
+		// The most a stat can be raised from its base during creation by spending stat points on it.
 		"creationPosAdj":3,
 		
-		// HP and levels
-		"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)", // unless its profile fixes its hp
-		"minHp":"0",                                          // HP's min, in points
-		"lowerHp":"0.25", "upperHp":"0.75",                   // and its lower and upper, of its max (they do nothing yet)
-		"xpToLevel":"Math.ceil(35 * level + 15 * Math.pow(1.35, level - 1))", // the xp to go up from this level
-		"xpValue":"5 * level",                                // what killing an enemy is worth, unless its profile says
-		"statPointsPerLevel":"1",                             // stat points to spend at each level up (of the new level)
+		
+		// XP and Leveling /////////////////////////////////////////////////////////////////////////
+		
+		// The XP needed to go up to the next level from the current level.
+		"xpToLevel":"Math.ceil(35 * level + 15 * Math.pow(1.35, level - 1))",
+		
+		// How much XP is earned for killing an enemy unless specified in their profile.
+		"xpValue":"5 * level",
+		
+		// How many stat points are granted at each level up.
+		"statPointsPerLevel":"1",
+		
 		// The xp a piece gets for its kills in an action that killed killCount enemy pieces
 		// in all (of xp, killCount, level): 5% more for each kill after the first, at most
 		// double. Before XP sharing.
 		"multiKillBonusXP":"xp + xp * Math.min(20, killCount - 1) / 20",
+		
 		// XP sharing up a piece's links: of xp (what the piece got), rank (its), parentRank, level
-		"childXPBonus":"xp * parentRank / 20",             // more for a piece with a parent, first
-		"parentXPShare":"xp * rank / 20",                  // then passed up to its parent (which does the same)
+		"childXPBonus":"xp * parentRank / 20", // more for a piece with a parent, first
+		"parentXPShare":"xp * rank / 20",      // then passed up to its parent (which does the same)
+		
+		
+		// Hit Points //////////////////////////////////////////////////////////////////////////////
+		
+		// The maximum hp for an entity unless set by other means (for enemies that would be
+		// their profile).
+		"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)",
+		
+		// The minimum for HP. Set to 0. Changing this to another value would be an odd thing to do.
+		"minHp":"0",
+		
+		// The lower threshold for hit points as a % of max hp. Below this value negative effects 
+		// may occur.
+		"lowerHp":"0.25",
+		
+		// The upper threshold for hit points as a % of max hp. Above this value positive effects 
+		// may occur.
+		"upperHp":"0.75",
+		
+		
+		// Combat //////////////////////////////////////////////////////////////////////////////////
 		
 		// An attack: a d100 roll hits if it's no more than hitChance (in %, of the attacker's
 		// accuracy and the target's defence, kept from hitMin to hitMax).
@@ -57,6 +104,7 @@
 		"hitChance":"50 + 3 * (accuracy - defence)",
 		"hitMin":5,
 		"hitMax":95,
+		
 		// Flanking: a piece with two or more hostile pieces next to it loses this much
 		// defence for each of them: flankAdjacent if they're all side by side, flankSplit if
 		// two have a cell between them round it, flankOpposite if two are on opposite sides
@@ -64,6 +112,7 @@
 		"flankAdjacent":3,
 		"flankSplit":4,
 		"flankOpposite":5,
+		
 		// Then the damage: damageRoll, of the weapon's range ("min" and "max", each with
 		// damageBonus, never below 0) and two rolls ("roll" and "roll2", each from 0 up to 1),
 		// less the target's armor after penetration (the weapon's, plus penetrationBonus if
@@ -73,7 +122,7 @@
 		"penetrationBonus":"(str - 10) / 4",
 		
 		
-		// Reach, throws and shots /////////////////////////////////////////////////////////////////
+		// Melee Reach, Thown Weapons and Ranged Shots /////////////////////////////////////////////
 		// How the base accuracy of a thrown attack is calculated.
 		"thrownAccuracy":"dex + level",
 		
@@ -116,6 +165,9 @@
 		// this will be an increase in weight.
 		"misfitWeight":2,
 		
+		
+		// Action Points ///////////////////////////////////////////////////////////////////////////
+		
 		// Action points, in points (not rounded: kept in hundredths). A pool is at least a
 		// point, and an action; an action or a jump costs at least 0.1.
 		"apPool":"1 + con / 10",           // the most a piece can have
@@ -130,18 +182,20 @@
 		"equipCost":"0.5",                 // equipping an item, or unequipping one
 		"consumeCost":"0.25",              // eating or drinking (an item's consumeCost if it has one)
 		"fillCost":"0.5",                  // filling a flask (or the like) from a stream or pool
-		"rallyTurns":"5",                  // the turns a rally lasts
-		"rallyAmount":"(con / 10) * level", // the HP a rallying piece gets back at the end of each of them
-		"rallyRefresh":"Math.max(10, 150 - level)", // the turns from rallying until a piece can rally again
+		
+		
+		// Load, inventory and encumbrance /////////////////////////////////////////////////////////
 		
 		// What a piece can carry (see js/hc/model/Items.js): the most stacks (each item kind
 		// takes its "capacity", usually 1), grams and cubic centimetres.
 		"carryCapacity":"10 + str / 2",
 		"carryWeight":"2500 * str",
 		"carryVolume":"2000 * con",
+		
 		// What's equipped counts for this much of its weight and volume in what a piece carries.
 		"equippedWeight":0.75,
 		"equippedVolume":0.5,
+		
 		// Encumbrance: the weight a piece of yours carries, of the most it can (carryWeight;
 		// volume doesn't encumber). Up to lowerEncumbrance (%), it gets back more action
 		// points each turn: unencumberedMaxRecovery times as many carrying nothing, falling
@@ -155,15 +209,25 @@
 		"unencumberedMaxRecovery":1.25,
 		"encumberedCost":1.1,
 		"encumberedMaxCost":1.25,
-		// And what the ground of a cell can hold.
-		"groundCapacity":1000,
-		"groundWeight":10000000, // 10 tonnes
-		"groundVolume":10000000, // 10 cubic metres
+		
 		// Two stacks of a kind that decays (mold cakes) are one only if the one with longer
 		// to go has no more than this times as long as the other: 2, and cakes 10 turns from
 		// decaying stack with those 20 turns from it, but not 21 (see
 		// js/hc/model/Decayable.js). The stack decays when the sooner would have.
 		"decayStackFactor":2,
+		
+		// Hex inventories /////////////////////////////////////////////////////
+		// How many items a "hex" can hold in its inventory.
+		"groundCapacity":1000,
+		
+		// How much weight a "hex" can hold in its inventory.
+		"groundWeight":10000000, // 10 tonnes
+		
+		// How much volume a "hex" can hold in its inventory.
+		"groundVolume":10000000, // 10 cubic metres
+		
+		
+		// Needs ///////////////////////////////////////////////////////////////////////////////////
 		
 		// Thirst, hunger and fatigue (see js/hc/model/Needs.js): your pieces' needs, each in
 		// points (kept in hundredths), between its min and max; it starts at its upper. Each
@@ -174,21 +238,30 @@
 		// HP each turn, and its LowStats or HighStats to its stats: a formula for every stat,
 		// or {"stat":formula} for some (the rest 0). Its max HP follows what they do to con.
 		// (A need's own bounds are of the piece's own stats, not what needs make them.)
-		"minThirst":"0", "lowerThirst":"250 * (con / 10)", "upperThirst":"850 * (con / 10)", "maxThirst":"1000 * (con / 10)",
+		"minThirst":"0",
+		"lowerThirst":"250 * (con / 10)",
+		"upperThirst":"750 * (con / 10)",
+		"maxThirst":"1000 * (con / 10)",
 		"thirstTurnTick":"-0.25", "thirstApTick":"-0.3",
 		"thirstLowRecovery":"-0.25", "thirstHighRecovery":"0.1",
 		"thirstLowHp":"0", "thirstHighHp":"0",
 		"thirstLowStats":{"dex":"-1", "con":"-1", "wil":"-1"}, "thirstHighStats":"0",
 		"thirstMinMultiplier":"2",
 		
-		"minHunger":"0", "lowerHunger":"250 * (con / 10)", "upperHunger":"850 * (con / 10)", "maxHunger":"1000 * (con / 10)",
+		"minHunger":"0",
+		"lowerHunger":"250 * (con / 10)",
+		"upperHunger":"800 * (con / 10)",
+		"maxHunger":"1000 * (con / 10)",
 		"hungerTurnTick":"-0.25", "hungerApTick":"-0.15",
 		"hungerLowRecovery":"0", "hungerHighRecovery":"0",
 		"hungerLowHp":"-0.15", "hungerHighHp":"0.05",
 		"hungerLowStats":{"str":"-1", "agl":"-1", "con":"-1"}, "hungerHighStats":"0",
 		"hungerMinMultiplier":"2",
 		
-		"minFatigue":"0", "lowerFatigue":"250 * (con / 10)", "upperFatigue":"850 * (con / 10)", "maxFatigue":"1000 * (con / 10)",
+		"minFatigue":"0",
+		"lowerFatigue":"250 * (con / 10)",
+		"upperFatigue":"850 * (con / 10)",
+		"maxFatigue":"1000 * (con / 10)",
 		"fatigueTurnTick":"-0.25", "fatigueApTick":"-0.1",
 		"fatigueLowRecovery":"0", "fatigueHighRecovery":"0",
 		"fatigueLowHp":"0", "fatigueHighHp":"0",
@@ -200,6 +273,19 @@
 		// line to nothing at its max (see js/hc/model/Needs.js: consumedGain). What they take
 		// (salty jerky) is as it is.
 		"consumeEmptyFactor":2,
+		
+		
+		// Fatigue, Rest and Sleep /////////////////////////////////////////////////////////////////
+		
+		// How many turns a the "rallying" effect lasts.
+		"rallyTurns":"5",
+		
+		// How much HP a piece gets back at the end of each turn while the "rallying" effect exists.
+		"rallyAmount":"(con / 10) * level",
+		
+		// How many turns the "rallied" effect lasts after the "rallying" effect ends. While
+		// "rallied" the piece can't rally again.
+		"rallyRefresh":"Math.max(10, 150 - level)",
 		
 		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
 		// fatigue not going down), then resting for restTurns (its fatigue coming up by
