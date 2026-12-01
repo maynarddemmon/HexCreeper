@@ -76,7 +76,9 @@ test('outside hardMin and hardMax, it can\'t be equipped; a weapon stats slip th
         c.stats.str = 11;
         out.equipped = g.playerEquip(c, sword.id);
         const e = g.addPiece('core', 'enemy', 1, 0, null, 'creeper'),
-            targets = () => g.attackTargets(c).map(t => [t.x, t.y, t.attack?.kind ?? null]);
+            // (What there is to hit, in order: the barricade, then the creeper)
+            targets = (throwing = null) => g.attackTargets(c, throwing).filter(t => t.target)
+                .map(t => [t.x, t.y, t.attack?.kind ?? null]).sort((a, b) => a[0] - b[0]);
         out.can = targets();
         c.stats.str = 10;                       // (hungry, say)
         g.afterPlayerAction();
@@ -84,14 +86,14 @@ test('outside hardMin and hardMax, it can\'t be equipped; a weapon stats slip th
         // What's to throw, it can still throw
         const darts = give('dart');
         darts.count = 3;
-        out.throw = g.attackTargets(c, darts).map(t => [t.x, t.y, t.attack?.kind ?? null]);
+        out.throw = targets(darts);
         return out;
     });
     expect(r.weak).toEqual(['stats', T('misfit-min', 'Strength', 11, null, 10), false]);
     expect(r.equipped).toBe(true);
-    expect(r.can).toEqual([[1, 0, 'melee'], [-1, 0, null]]);
+    expect(r.can).toEqual([[-1, 0, 'melee'], [1, 0, 'melee']]);
     expect(r.after).toEqual([true, true, null, []]);
-    expect(r.throw).toEqual([[1, 0, 'thrown']]);
+    expect(r.throw).toEqual([[-1, 0, 'thrown'], [1, 0, 'thrown']]);
 });
 
 test('armour its stats slip past the hardMin of stays on, weighing twice as much', async ({page}) => {

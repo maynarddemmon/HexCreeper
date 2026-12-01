@@ -67,7 +67,8 @@
 	// hit points, and optionally the colours it's drawn in ("fillColor" and "borderColor":
 	// any CSS colour, or a --variable from index.html); without them it's the usual grey.
 	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. bars
-	// or a net: its opacity is its material's times its coverage. A solid that can be seen
+	// or a net: its opacity is its material's times its coverage. "defence" (default 0) is
+	// how hard it is to hit, as a piece's defence. A solid that can be seen
 	// through is drawn see-through too. "floor" is the floor it leaves when it's broken
 	// (else the map's base floor). "shadowLength" is how far its shadow reaches, in
 	// hexes (else the shadow's length): how tall it is. Its shadow is as dark as its
@@ -162,6 +163,8 @@
 	//     gone); coverage may be a formula.
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
+	//   defence: how hard it is to hit, as a piece's defence (0 if not given; a formula):
+	//     what has more of the cell to hit is easier, roughly (100 - coverage) / 10.
 	//   moveCost: what a step onto it costs, times the floor's (default 1), or a formula; 0
 	//     or less and it's in the way, as a solid is.
 	//   destroyInto: the fixture it leaves when it's gone (broken, used up or run out).
@@ -255,6 +258,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":80,
+			"defence":2,
 			"cover":6,
 			"moveCost":0,
 			"destroyInto":"broken_barricade",
@@ -268,6 +272,7 @@
 			"composition":"pinewood",
 			"hp":5,
 			"coverage":20,
+			"defence":8,
 			"moveCost":1.5,
 			"destroyInto":"wood_scraps",
 			"fillColor":"#7a5a3a",
@@ -284,6 +289,7 @@
 			"state":{"open":false, "barred":false},
 			"moveCost":"open ? 1 : 0",
 			"coverage":"open ? 0 : 100",
+			"defence":"open ? 10 : 0",
 			"destroyInto":"broken_door",
 			"actions":{
 				"open": {"when":"!open && !barred", "set":{"open":true}, "onStep":true},
@@ -324,6 +330,7 @@
 			"composition":"oakwood",
 			"hp":20,
 			"coverage":40,
+			"defence":6,
 			"moveCost":0,
 			"state":{"open":false},
 			"actions":{
@@ -352,6 +359,7 @@
 			"composition":"oakwood",
 			"hp":15,
 			"coverage":70,
+			"defence":3,
 			"moveCost":0,
 			"state":{"open":false},
 			"actions":{
@@ -383,6 +391,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":30,
+			"defence":7,
 			"cover":4,
 			"moveCost":2,
 			"inventory":{"capacity":6, "volume":100000},

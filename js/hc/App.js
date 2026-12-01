@@ -455,7 +455,8 @@
                     id:'attack',
                     label:() => i18n('btn-attack'),
                     tip:() => i18n('tip-attack'),
-                    enabled:() => game.canAttack(sel()),
+                    // (With nothing in range, too: its range shows how near they are)
+                    enabled:() => !game.over && sel()?.owner === 'player',
                     run:choose('attackMode')
                 },{
                     id:'throw',
@@ -1008,12 +1009,19 @@
                     } else if (V.attackMode) {
                         // Over a target: how it would be attacked, how likely to hit, and for
                         // how much (see Attacks.js)
+                        // (an enemy, a solid or a fixture: see Attacks.thingAt; or throwing, a
+                        // cell with nothing in it)
                         const sel = game.getSelected(),
-                            d = V.hover && sel && game.canAfford(sel) && game.pieceAt(V.hover.x, V.hover.y),
-                            attack = d && game.attackOption(sel, d, V.throwing());
-                        status = attack ? i18n('status-attack-' + attack.kind, game.hitChance(sel, d, {attack}),
-                            formatRange(game.damageAgainst(sel, d, attack)), attack.dist) :
-                            V.throwing() ? i18n('status-throw', game.itemName(V.throwing())) : i18n('status-attack');
+                            t = V.hover && sel && game.attackTargets(sel, V.throwing())
+                                .find(c => c.x === V.hover.x && c.y === V.hover.y),
+                            attack = t?.attack,
+                            thing = t?.solid || t?.fixture;
+                        status = !t ? (V.throwing() ? i18n('status-throw', game.itemName(V.throwing())) : i18n('status-attack')) :
+                            !t.target ? i18n(attack.kind === 'thrown' ? 'status-throw-at' : 'status-shoot-at', attack.dist) :
+                            i18n('status-attack-' + attack.kind,
+                                thing ? game.thingHitChance(sel, t.target, t.solid, attack) : game.hitChance(sel, t.target, {attack}),
+                                formatRange(thing ? game.damageAgainstThing(sel, t) : game.damageAgainst(sel, t.target, attack)),
+                                attack.dist);
                     } else if (V.useMode) {
                         status = i18n('status-use');
                     } else if (V.gotoMode) {
@@ -1539,6 +1547,20 @@
                     const i = mine.findIndex(p => p.id === game.selectedId);
                     game.selectedId = mine[(i + (e.shiftKey ? mine.length - 1 : 1)) % mine.length].id;
                     cancelModes();
+                    return;
+                }
+                // In attack mode (or throwing), ending the turn keeps it: for the points back,
+                // then the attack, without Esc and F again.
+                const endKey = k === ' ' || k === '.' || k === 'Numpad5';
+                if (V.attackMode && endKey) {
+                    handled();
+                    const throwingId = V.throwingId;
+                    endTurn();
+                    if (!game.over) {
+                        V.attackMode = true;
+                        V.throwingId = throwingId;
+                        draw();
+                    }
                     return;
                 }
                 if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||

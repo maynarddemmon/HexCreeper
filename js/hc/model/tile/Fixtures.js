@@ -44,6 +44,8 @@
       state.
     - cover: what it takes off the accuracy of a shot, a throw or a reach past it (0 if
       not given), or a formula of its state (see Attacks.js).
+    - defence: how hard it is to hit, as a piece's defence (0 if not given), or a formula
+      of its state (see Attacks.strikeThing).
     - moveCost: what stepping onto it costs, times the floor's (default 1), or a formula of
       its state: 0 or less, it's in the way, as a solid is (nothing can step onto it, be
       placed or land there, or jump over it).
@@ -217,6 +219,7 @@
                     hp:e.hp ?? null,
                     coverage:parseFormula(e.coverage, 100, names),
                     cover:parseFormula(e.cover, 0, names),
+                    defence:parseFormula(e.defence, 0, names),
                     moveCost:parseFormula(e.moveCost, 1, names),
                     floor:e.floor || null,
                     destroyInto:e.destroyInto || null,
@@ -234,7 +237,7 @@
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
                     typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
                     (own.hp === null || isIntOfAtLeast(own.hp, 1)) && own.coverage !== undefined &&
-                    own.cover !== undefined &&
+                    own.cover !== undefined && own.defence !== undefined &&
                     own.moveCost !== undefined &&
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
                     [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
@@ -291,7 +294,7 @@
         
         // ---- Features: in the way, seen through, broken ----
         
-        /*  What fixture f's kind's prop (moveCost, coverage or cover: a number or a formula of its
+        /*  What fixture f's kind's prop (moveCost, coverage, cover or defence: a number or a formula of its
             state and hp) comes to for it now. */
         fixtureValue: function(f, prop) {
             const kind = this.fixtureType(f),
@@ -351,8 +354,9 @@
         /*  An attack on fixture f, as on a solid (see Game.damageSolid): the attacker's
             damage roll less its DR. Returns whether that broke it (then it's gone: see
             removeFixture). */
-        damageFixture: function(f, attacker) {
-            const dmg = this.rollDamage(attacker) - this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0);
+        damageFixture: function(f, attacker, attack = null) {
+            const dmg = this.rollDamage(attacker, attack) -
+                this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
             let broken = false;
             if (dmg > 0) {
                 f.hp -= dmg;

@@ -114,8 +114,10 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         c.ap = 400;
-        // The hard one's DR is more than the core can do (sure combat: 1 damage).
-        out.push(g.attackTargets(c).some(m => m.x === 0 && m.y === 1));
+        // The hard one's DR is more than the core can do (sure combat: 1 damage): it can be
+        // attacked (in attack mode), but it can't be harmed.
+        const hard = g.attackTargets(c).find(m => m.x === 0 && m.y === 1);
+        out.push(!!hard && !g.couldHarm(c, hard));
         out.push(g.legalMoves(c).some(m => m.x === 1 && m.y === 0), g.playerAct(c, 1, 0), g.fixtures.get('1,0').hp);
         g.playerAttack(c, 1, 0);
         out.push(g.fixtures.get('1,0').hp);
@@ -124,7 +126,7 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
         out.push(f.subtype, f.revealedAt === g.turn, g.tiles.get('1,0')?.subtype, g.isOpen(1, 0), [c.x, c.y]);
         return out;
     });
-    expect(r).toEqual([false, false, false, 2, 1, 'rubbish', true, 'mud', true, [0, 0]]);
+    expect(r).toEqual([true, false, false, 2, 1, 'rubbish', true, 'mud', true, [0, 0]]);
 });
 
 test('a fixture used up or run out leaves its destroyInto too', async ({page}) => {
@@ -228,17 +230,21 @@ test('Attack hits a cell next to the piece, for an action, without stepping: a f
     await putFixture(page, -1, 1, 'rubbish');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', -1, 0), out = {};
-        // The bush (passable, HP) and the enemy; not the hard one (its DR is too much) or
-        // the rubbish (no HP).
+        // The bush (passable, HP), the enemy and the hard one (its DR is too much, but it
+        // can still be attacked); not the rubbish (no HP).
         out.targets = g.attackTargets(c).map(q => q.x + ',' + q.y).sort();
         out.hit = [g.playerAttack(c, 1, 0), g.fixtures.get('1,0').hp, c.ap, [c.x, c.y]];
         g.playerAttack(c, 1, 0);
         out.broken = g.fixtures.get('1,0').subtype;
         out.enemy = [g.playerAttack(c, -1, 0), g.pieces.has(e.id)];
-        out.not = g.playerAttack(c, 0, 1);
+        const hp = g.fixtures.get('0,1').hp;
+        out.hard = [g.playerAttack(c, 0, 1), g.fixtures.get('0,1').hp === hp];
+        out.not = g.playerAttack(c, -1, 1);
         return out;
     });
-    expect(r).toEqual({targets:['-1,0', '1,0'], hit:[true, 1, 200, [0, 0]], broken:'rubbish', enemy:[true, false], not:false});
+    expect(r).toEqual({
+        targets:['-1,0', '0,1', '1,0'], hit:[true, 1, 200, [0, 0]], broken:'rubbish', enemy:[true, false], hard:[true, true], not:false
+    });
 });
 
 test('Attack in the menu (or F) highlights what the piece can attack; a click attacks it', async ({page}) => {

@@ -35,8 +35,9 @@
     
     const {
             attrs:{evaluate}, hexDist,
-            STAT_VARS, RANGE_VARS, MISFIT_VARS
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE
         } = pkg,
+        {I18N:{get:i18n}} = myt,
         
         // The accuracy rule each kind of attack has
         ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy'};
@@ -73,43 +74,69 @@
             return look(p);
         },
         
-        /*  How piece p would attack piece d (an enemy, where it is): {kind ('melee',
-            'thrown' or 'ranged'), dist, adj (what's added to its accuracy: see above), item
-            (what's thrown), ammo ({item, holder}: what's shot)}, or null if it can't. With
-            throwing (an item it has to throw: see throwables), only a throw of that. */
-        attackOption: function(p, d, throwing = null) {
+        /*  How piece p would attack d (an enemy, a solid or a fixture, or a cell: where it
+            is): {kind ('melee', 'thrown' or 'ranged'), dist, adj (what's added to its
+            accuracy: see above), item (what's thrown), ammo ({item, holder}: what's shot)},
+            or null if it can't. With throwing (an item it has to throw: see throwables),
+            only a throw of that. kit: see attackKit. */
+        attackOption: function(p, d, throwing = null, kit = this.attackKit(p, throwing)) {
             const dist = hexDist(p, d);
-            if (dist < 1 || d.owner === p.owner || (dist > 1 && !this.inSight(d.x, d.y))) return null;
-            const line = dist > 1 ? this.lineOfFire(p, d) : {pieces:0, cover:0};
-            if (!line) return null;
-            const lineAdj = dist > 1 ?
-                    (evaluate(this.rules.pieceInLine, STAT_VARS, this.statVars(p)) || 0) * line.pieces - line.cover : 0,
-                // (Inside its least range, its close accuracy, if it has one)
-                within = (min, close) => dist >= min ? 0 : close,
+            if (dist < 1 || d.owner === p.owner || (dist > 1 && !(kit.sight?.has(this.key(d.x, d.y)) ?? true))) return null;
+            // (Inside its least range, its close accuracy, if it has one)
+            const within = (min, close) => dist >= min ? 0 : close,
                 ranged = (increment, max, min, close) => {
                     const near = within(min, close);
-                    if (dist > increment * max || near === null) return null;
-                    return near + (evaluate(this.rules.rangePenalty, RANGE_VARS, {
-                        rangeIncrement:Math.ceil(dist / increment)
-                    }) || 0);
+                    return dist > increment * max || near === null ? null : near + kit.rangePenalty(Math.ceil(dist / increment));
                 },
                 options = [],
-                {melee, ranged:shot} = this.weaponAttacks(p);
-            // (With a weapon its stats are past the hard limits of, it can't attack but by
-            // throwing: see Items.isUnusable)
-            if (!throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon'))) {
-                const m = melee ?? {range:[1, 1], close:null},
-                    near = within(m.range[0], m.close);
-                if (dist <= m.range[1] && near !== null) options.push({kind:'melee', dist, adj:near + lineAdj});
-                const ammo = shot ? this.findAmmo(p, shot.ammo) : null,
-                    adj = ammo ? ranged(shot.increment, shot.maxIncrements, shot.minRange, shot.close) : null;
-                if (adj !== null) options.push({kind:'ranged', dist, adj:adj + lineAdj, ammo});
+                {melee, shot, ammo, item, thrown} = kit;
+            if (melee) {
+                const near = within(melee.range[0], melee.close);
+                if (dist <= melee.range[1] && near !== null) options.push({kind:'melee', dist, adj:near});
             }
-            const item = throwing && this.throwables(p).includes(throwing) ? throwing : null,
-                thrown = item && this.itemKind(item).equip.attacks.thrown,
-                adj = thrown ? ranged(thrown.increment, this.throwIncrements(p), thrown.minRange, thrown.close) : null;
-            if (adj !== null) options.push({kind:'thrown', dist, adj:adj + lineAdj, item});
-            return options[0] ?? null;
+            if (ammo) {
+                const adj = ranged(shot.increment, shot.maxIncrements, shot.minRange, shot.close);
+                if (adj !== null) options.push({kind:'ranged', dist, adj, ammo});
+            }
+            if (thrown) {
+                const adj = ranged(thrown.increment, kit.throwIncrements, thrown.minRange, thrown.close);
+                if (adj !== null) options.push({kind:'thrown', dist, adj, item});
+            }
+            // (Past the cells next to it, the line of fire: last, as it's the most work)
+            const option = options[0] ?? null,
+                line = option && dist > 1 ? this.lineOfFire(p, d) : {pieces:0, cover:0};
+            if (!line) return null;
+            if (option && dist > 1) option.adj += kit.pieceInLine * line.pieces - line.cover;
+            return option;
+        },
+        
+        /*  What piece p attacks with (throwing, an item it has to throw), for attackOption:
+            {sight (what's in sight: see Sight.cellsInSight), melee (its weapon's reach, or its own: none if it can't use its weapon, or
+            throwing), shot and ammo (with what's shot, if it has any), item and thrown
+            (throwing: what), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
+            (the rule's, for range increment n)}. Worked out once for many targets (see
+            Game.attackTargets). */
+        attackKit: function(p, throwing = null) {
+            const penalties = new Map(),
+                {melee, ranged:shot} = this.weaponAttacks(p),
+                // (With a weapon its stats are past the hard limits of, it can't attack but
+                // by throwing: see Items.isUnusable)
+                armed = !throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
+                item = throwing && this.throwables(p).includes(throwing) ? throwing : null;
+            return {
+                sight:this.cellsInSight(), // (null with fog of war off)
+                melee:armed ? melee ?? {range:[1, 1], close:null} : null,
+                shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
+                item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
+                throwIncrements:item ? this.throwIncrements(p) : 0,
+                pieceInLine:evaluate(this.rules.pieceInLine, STAT_VARS, this.statVars(p)) || 0,
+                rangePenalty:n => {
+                    if (!penalties.has(n)) {
+                        penalties.set(n, evaluate(this.rules.rangePenalty, RANGE_VARS, {rangeIncrement:n}) || 0);
+                    }
+                    return penalties.get(n);
+                }
+            };
         },
         
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the
@@ -199,20 +226,96 @@
             return null;
         },
         
+        // ---- Solids and fixtures ----
+        // In attack mode (or throwing), a solid or a fixture with HP (a barricade, a chest)
+        // can be attacked as an enemy is, anywhere in range: its defence (a solid subtype's,
+        // or a fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its
+        // DR (its material's hardness), after penetration (see Terrain.damageSolid,
+        // Fixtures.damageFixture), whether or not that could do it any harm. A step into one
+        // attacks it only if it could (see Terrain.canBreak).
+        
+        /*  What piece p could attack at (x, y): {target, solid, fixture}, an enemy there, else
+            a fixture with HP, else a solid (of a subtype that's known); or null. */
+        thingAt: function(p, x, y) {
+            const q = this.pieceAt(x, y),
+                f = this.fixtureAt(x, y),
+                tile = this.tiles.get(this.key(x, y));
+            return q ? (q.owner !== p.owner ? {target:q} : null) :
+                f && f.hp != null ? {target:f, fixture:true} :
+                tile?.kind === TILE_TYPE_SOLID && pkg.solids.get(tile.subtype) ? {target:tile, solid:true} : null;
+        },
+        
+        /*  Solid or fixture t's defence (see above), and its DR. */
+        thingDefence: function(t, solid) {
+            return solid ? pkg.solids.get(t.subtype)?.defence ?? 0 : this.fixtureValue(t, 'defence') || 0;
+        },
+        thingDr: function(t, solid) {
+            return solid ? pkg.solids.get(t.subtype)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
+        },
+        
+        /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
+            (t, an attack target: see Game.attackTargets) could do it any harm. */
+        couldHarm: function(p, t) {
+            return this.damageRange(p, t.attack)[1] > this.armorAgainst(p, this.thingDr(t.target, t.solid), t.attack);
+        },
+        
+        /*  The damage piece p's attack on a solid or a fixture (t, an attack target: see
+            Game.attackTargets) would do, after its DR: [min, max]. */
+        damageAgainstThing: function(p, t) {
+            const dr = this.armorAgainst(p, this.thingDr(t.target, t.solid), t.attack);
+            return this.damageRange(p, t.attack).map(n => Math.max(0, n - dr));
+        },
+        
+        /*  How likely (in %) piece a's attack on solid or fixture t is to hit. */
+        thingHitChance: function(a, t, solid, attack) {
+            return this.hitChance(a, t, {attack, defence:this.thingDefence(t, solid), flank:0});
+        },
+        
+        /*  Piece a attacks solid or fixture t (with attack, if given: see attackOption): a
+            hit roll (see thingHitChance), then its damage (see above); what's thrown or shot
+            lands by it (in the cell before it, on the way, for a solid). Returns whether it
+            broke it. */
+        strikeThing: function(a, t, solid, attack) {
+            const roll = 1 + Math.floor(this.combatRoll() * 100),
+                {x, y} = t;
+            let broken = false;
+            if (roll > this.thingHitChance(a, t, solid, attack)) {
+                this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
+            } else {
+                broken = solid ? this.damageSolid(t, a, attack) : this.damageFixture(t, a, attack);
+            }
+            if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, ...(solid ? this.cellBefore(a, t) : [x, y]));
+            return broken;
+        },
+        
+        /*  The cell next to t on the way from piece a: next to t, a step nearer a, and not
+            a solid (a's own, if there's none). */
+        cellBefore: function(a, t) {
+            const dist = hexDist(a, t),
+                near = pkg.hex.dirs.map(([dx, dy]) => ({x:t.x + dx, y:t.y + dy}))
+                    .find(c => hexDist(a, c) === dist - 1 && this.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
+            return near ? [near.x, near.y] : [a.x, a.y];
+        },
+        
         /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown (no
             longer equipped, if it was: a spear), or of the ammo, lands there (ammo that
-            doesn't break: see above). */
+            doesn't break: see above); into a hole, it's lost. */
         spendMissile: function(p, attack, x, y) {
+            let one = null;
             if (attack.kind === 'thrown') {
-                const one = this.takeOut(p, attack.item, 1);
+                one = this.takeOut(p, attack.item, 1);
                 this._unequip(one);
-                this.addItem(this.groundAt(x, y, true), one, true);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
-                    one = this.takeOut(holder, item, 1),
-                    odds = evaluate(this.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0,
-                    breaks = this.combatRoll() * 100 < odds;
-                if (!breaks) this.addItem(this.groundAt(x, y, true), one, true);
+                    odds = evaluate(this.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0;
+                one = this.takeOut(holder, item, 1);
+                if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
+            }
+            // (Into a hole, it's lost: for now, gone)
+            if (one && this.tiles.get(this.key(x, y))?.kind === TILE_TYPE_HOLE) {
+                this.fx(x, y, i18n('fx-lost', this.itemLabel(one)), '--miss', {});
+            } else if (one) {
+                this.addItem(this.groundAt(x, y, true), one, true);
             }
         }
     });

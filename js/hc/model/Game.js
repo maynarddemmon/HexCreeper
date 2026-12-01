@@ -226,14 +226,11 @@
             let kills = 0, broken = 0;
             for (const h of hits) {
                 if (this.pieces.has(h.attacker.id)) {
-                    if (h.solid) {
-                        if (this.tiles.get(this.key(h.target.x, h.target.y)) === h.target && this.damageSolid(h.target, h.attacker)) {
-                            broken++;
-                        }
-                    } else if (h.fixture) {
-                        if (this.fixtures.get(this.key(h.target.x, h.target.y)) === h.target && this.damageFixture(h.target, h.attacker)) {
-                            broken++;
-                        }
+                    if (h.solid || h.fixture) {
+                        // (A hit roll first, as at a piece: see Attacks.strikeThing)
+                        const still = h.solid ? this.tiles.get(this.key(h.target.x, h.target.y)) === h.target :
+                            this.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
+                        if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
                     } else if (this.pieces.has(h.target.id)) {
                         // (Your piece's melee, as its weapon has it: a spear next to it, say;
                         // see Attacks.attackOption)
@@ -356,38 +353,59 @@
             return hit;
         },
         
-        /*  The cells piece p can attack now ({x, y, attack}): next to it, an enemy (as
-            it would attack it: see Attacks.attackOption), a solid or a fixture it can
-            break; further off, an enemy it can reach or shoot; or with throwing (an item it
-            has to throw: see Attacks.throwables), only an enemy it can throw that at; none if
-            it isn't yours or hasn't the points. */
+        /*  The cells piece p can attack now, in attack mode (or throwing, an item it has to
+            throw: see Attacks.throwables), each {x, y, attack, target, solid, fixture}: any
+            cell in its range it can attack (see Attacks.attackOption; in sight and in the
+            line of fire, past the cells next to it) with something there to attack (see
+            Attacks.thingAt: an enemy, else a fixture with HP, else a solid, whether or not it
+            could do it any harm), or throwing, with nothing there (target null: what's
+            thrown lands there). None if it isn't yours or hasn't the points. */
         attackTargets: function(p, throwing = null) {
             if (p?.owner !== 'player' || !this.canAfford(p)) return [];
-            const out = [];
-            if (!throwing) {
-                for (const [dx, dy] of pkg.hex.dirs) {
-                    const x = p.x + dx, y = p.y + dy, hit = this.attackAt(p, x, y),
-                        attack = hit && !hit.solid && !hit.fixture ? this.attackOption(p, hit.target) : null;
-                    if (hit && (attack || hit.solid || hit.fixture)) out.push({x, y, attack});
-                }
-            }
-            for (const e of this.piecesOf('enemy')) {
-                const near = pkg.hexDist(p, e) === 1,
-                    attack = !near || throwing ? this.attackOption(p, e, throwing) : null;
-                if (attack) out.push({x:e.x, y:e.y, attack});
+            const out = [],
+                reach = Math.max(1, ...(this.rangeBands(p, throwing)?.bands ?? []).map(b => b.to)),
+                kit = this.attackKit(p, throwing),
+                // (What's in sight, once: see Sight.cellsInSight, which inSight asks each time)
+                sight = this.cellsInSight();
+            for (const c of pkg.hex.disk(p.x, p.y, reach)) {
+                const dist = pkg.hexDist(p, c);
+                if (dist < 1 || (dist > 1 && sight && !sight.has(this.key(c.x, c.y)))) continue;
+                const thing = this.thingAt(p, c.x, c.y);
+                // (A cell with nothing to hit: for a throw or a shot, not a reach; one of your
+                // pieces is in the way, a solid would be a thing)
+                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y))) continue;
+                const attack = this.attackOption(p, thing?.target ?? c, throwing, kit);
+                if (attack && (thing || attack.kind !== 'melee')) out.push({x:c.x, y:c.y, attack, target:thing?.target ?? null, solid:!!thing?.solid, fixture:!!thing?.fixture});
             }
             return out;
         },
-        canAttack: function(p) {return this.attackTargets(p).length > 0;},
         
+        /*  Whether piece p has something it could hurt to attack now: an enemy it can
+            reach or shoot (see Attacks.attackOption), or next to it, a solid or a fixture it
+            could break (see attackAt). For the turn ending by itself (and quicker than
+            attackTargets). */
+        canAttack: function(p) {
+            return p?.owner === 'player' && this.canAfford(p) &&
+                (this.piecesOf('enemy').some(e => this.attackOption(p, e)) ||
+                    pkg.hex.dirs.some(([dx, dy]) => {
+                        const hit = this.attackAt(p, p.x + dx, p.y + dy);
+                        return hit && (hit.solid || hit.fixture);
+                    }));
+        },
         
         /*  Piece p attacks (x, y), if it can (see attackTargets; with throwing, by throwing
-            it), for an action. Returns whether it did. */
+            it), for an action: an enemy (see Combat.strike), a solid or a fixture (see
+            Attacks.strikeThing), or throwing at a cell with nothing to hit, one of what it
+            throws lands there. Returns whether it did. */
         playerAttack: function(p, x, y, throwing = null) {
-            const target = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
-                done = !!target;
+            const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
+                done = !!t;
             if (done) {
-                this.applyHits(p, [{...this.attackAt(p, x, y), attack:target.attack}]);
+                if (t.target) {
+                    this.applyHits(p, [{attacker:p, target:t.target, solid:t.solid, fixture:t.fixture, attack:t.attack}]);
+                } else {
+                    this.spendMissile(p, t.attack, x, y);
+                }
                 if (this.pieces.has(p.id)) this.spend(p);
                 this.afterPlayerAction();
             }

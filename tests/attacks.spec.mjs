@@ -106,7 +106,7 @@ test('throwing its weapon (a spear): it goes, unequipped; what it can throw, and
         const e = foe(3);
         g.fixMaxHp(e, 1000);
         out.choice = [opt(e), opt(e, spear), opt(e, sword)];
-        out.can = [g.throwables(c).includes(spear), g.attackTargets(c, spear).map(t => [t.x, t.attack.kind])];
+        out.can = [g.throwables(c).includes(spear), g.attackTargets(c, spear).filter(t => t.target).map(t => [t.x, t.attack.kind])];
         out.thrown = g.playerAttack(c, 3, 0, spear);
         out.after = [c.inventory.items.includes(spear), !!spear.equipped, g.equippedIn(c, 'weapon') ?? null, darts.count];
         return out;
@@ -263,6 +263,91 @@ test('T with nothing to throw says so; with nothing in range, it still shows the
     await page.keyboard.press('t');
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        return [hc.view.attackMode, hc.view.throwingId, g.attackTargets(g.getPlayerCore(), hc.view.throwing()).length];
+        return [hc.view.attackMode, hc.view.throwingId,
+            g.attackTargets(g.getPlayerCore(), hc.view.throwing()).filter(t => t.target).length];
     })).toEqual([true, id, 0]);
+});
+
+test('solids and fixtures: a target anywhere in range, a hit roll against their defence, what\'s thrown landing short of a solid', async ({page}) => {
+    await setUp(page);
+    await putTile(page, 3, 0, 'solid', 'stone_wall');
+    await putFixture(page, 0, 2, 'barricade');
+    await putFixture(page, -1, 0, 'barricade');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            darts = give('dart', 5), spear = give('spear'),
+            at = (x, y, throwing) => g.attackTargets(c, throwing).find(t => t.x === x && t.y === y),
+            wall = at(3, 0, darts), barricade = at(0, 2, spear), empty = at(2, -2, darts);
+        out.found = [wall?.solid, barricade?.fixture, empty && empty.target];
+        out.defence = [g.thingDefence(wall.target, true), g.thingDefence(barricade.target, false)];
+        out.chance = [g.thingHitChance(c, wall.target, true, wall.attack),
+            g.hitChance(c, wall.target, {attack:wall.attack, defence:0, flank:0})];
+        out.harm = [g.couldHarm(c, wall), g.couldHarm(c, barricade)];
+        // Hits: the barricade takes the spear's damage (darts couldn't harm it); the dart at
+        // the wall lands short of it
+        // (Each roll in turn: to hit, low, then damage, high)
+        let n = 0;
+        g.combatRoll = () => n++ % 2 ? 0.99 : 0;
+        const hp = barricade.target.hp;
+        g.playerAttack(c, 0, 2, spear);
+        out.barricade = [barricade.target.hp < hp, g.countOf(g.groundAt(0, 2), 'spear')];
+        g.playerAttack(c, 3, 0, darts);
+        out.wall = [g.countOf(g.groundAt(2, 0), 'dart'), g.groundAt(3, 0) ?? null];
+        // At nothing: it lands there
+        g.playerAttack(c, 2, -2, darts);
+        out.empty = g.countOf(g.groundAt(2, -2), 'dart');
+        // A miss, next to it, with its fists: melee rolls to hit too
+        g.combatRoll = () => 0.99;
+        g.rules.hitMax = '50';
+        const f = g.fixtures.get(g.key(-1, 0)), before = f.hp;
+        out.miss = [g.playerAttack(c, -1, 0), f.hp === before];
+        return out;
+    });
+    expect(r.found).toEqual([true, true, null]);
+    expect(r.defence).toEqual([0, 2]);
+    expect(r.chance[0]).toBe(r.chance[1]);
+    expect(r.harm).toEqual([false, true]);
+    expect(r.barricade).toEqual([true, 1]);
+    expect(r.wall).toEqual([1, null]);
+    expect(r.empty).toBe(1);
+    expect(r.miss).toEqual([true, true]);
+});
+
+test('shooting at nothing lands the ammo there; what lands in a hole is lost', async ({page}) => {
+    await setUp(page);
+    await putTile(page, 0, 3, 'hole', 'pit');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            at = (x, y, throwing) => g.attackTargets(c, throwing).find(t => t.x === x && t.y === y) ?? null;
+        give('short_bow', 1, 'weapon');
+        const arrows = give('arrow', 3), darts = give('dart', 2), out = {};
+        g.rules.ammoBreak = '0';
+        out.empty = [at(3, -3)?.attack.kind, at(1, 0)];    // (next to it, a bow can't: nothing to reach)
+        g.playerAttack(c, 3, -3);
+        out.shot = [arrows.count, g.countOf(g.groundAt(3, -3), 'arrow')];
+        out.hole = at(0, 3, darts)?.attack.kind;
+        g.playerAttack(c, 0, 3, darts);
+        out.lost = [darts.count, g.groundAt(0, 3) ?? null];
+        return out;
+    });
+    expect(r).toEqual({empty:['ranged', null], shot:[2, 1], hole:'thrown', lost:[1, null]});
+});
+
+test('Space in attack mode (or throwing) ends the turn and stays in it', async ({page}) => {
+    await setUp(page);
+    const id = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.selectedId = g.playerCoreId;
+        g.enemyAI.takeTurn = () => {};
+        return give('dart', 2).id;
+    });
+    const state = () => page.evaluate(() => [hc.app.game.turn, hc.view.attackMode, hc.view.throwingId]);
+    const [turn] = await state();
+    await page.keyboard.press('t');
+    await page.keyboard.press(' ');
+    await expect.poll(state).toEqual([turn + 1, true, id]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('f');
+    await page.keyboard.press(' ');
+    await expect.poll(state).toEqual([turn + 2, true, null]);
 });

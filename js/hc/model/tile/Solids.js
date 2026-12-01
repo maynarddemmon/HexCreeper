@@ -6,7 +6,8 @@
     A solid subtype is a kind of solid tile: its composition (a material) and its hit
     points, since how much a solid can take depends on how much material is in it, its
     coverage (0-100, default 100: how much of the cell the material fills, e.g. bars or a
-    net; its opacity is the material's times this), and optionally the colours it's drawn
+    net; its opacity is the material's times this), its defence (default 0: how hard it
+    is to hit, as a piece's defence; see Attacks.strikeThing), and optionally the colours it's drawn
     in, fillColor and borderColor (any CSS colour, or a --variable from index.html), in
     place of the usual solid colours, and floor: the floor subtype it leaves when it's
     broken (else the map's base floor; one that isn't known counts as none).
@@ -39,14 +40,15 @@
         // A shadowLength, if given, must be a number of hexes, not below 0.
         isLength = v => v === undefined || (isNum(v) && v >= 0),
         
-        // {id:{name, composition, hp, coverage, description, fillColor, borderColor, shadowLength, floor}}
+        // {id:{name, composition, hp, coverage, defence, description, fillColor, borderColor, shadowLength, floor}}
         parseSolid = s => {
             const material = materials.get(s.composition);
             let own = null;
-            if (material && isIntOfAtLeast(s.hp, 1) && isPercent(s.coverage) && isText(s.fillColor) && isText(s.borderColor) && isLength(s.shadowLength) && isText(s.floor)) {
+            if (material && isIntOfAtLeast(s.hp, 1) && isPercent(s.coverage) && (s.defence === undefined || isNum(s.defence)) &&
+                isText(s.fillColor) && isText(s.borderColor) && isLength(s.shadowLength) && isText(s.floor)) {
                 const coverage = s.coverage ?? 100;
                 own = {
-                    composition:s.composition, hp:s.hp, coverage,
+                    composition:s.composition, hp:s.hp, coverage, defence:s.defence ?? 0,
                     fillColor:s.fillColor || null, borderColor:s.borderColor || null, shadowLength:s.shadowLength ?? null, floor:s.floor || null,
                     material, dr:material.hardness, opacity:material.opacity * coverage / 100
                 };

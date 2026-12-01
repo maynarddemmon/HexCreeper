@@ -259,7 +259,7 @@
 			"volume":25,
 			"stack":20,
 			"autocollect":true,
-			"ammo":{"type":"stone", "damage":[1, 4]}
+			"ammo":{"type":"stone", "damage":[1, 5]}
 		},
 		"arrow":{
 			"category":"ammo",

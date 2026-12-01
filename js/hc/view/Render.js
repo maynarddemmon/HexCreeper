@@ -684,12 +684,13 @@
             const rings = range.bands.map((b, i) => [b, bandColor(i, range.bands.length)]);
             if (range.close) rings.unshift([{from:1, to:range.close.to}, css(range.close.blocked ? '--range-blocked' : '--range-close')]);
             if (tint) {
+                const sight = game.cellsInSight(); // (once: inSight asks for it each time)
                 ctx.globalAlpha = RANGE_TINT_ALPHA;
                 for (const [{from, to}, color] of rings) {
                     ctx.fillStyle = color;
                     for (const c of pkg.hex.disk(p.x, p.y, to)) {
                         const d = hexDist(c, p);
-                        if (d < from || !inView(c.x, c.y) || !game.inSight(c.x, c.y) ||
+                        if (d < from || !inView(c.x, c.y) || (sight && !sight.has(game.key(c.x, c.y))) ||
                             game.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
                             (d > 1 && !game.lineOfFire(p, c))) continue;
                         ctx.beginPath();
@@ -1003,8 +1004,14 @@
             // it's throwing: see App: Throw).
             fillCell(sel.x, sel.y, '--sel-bg');
             if (sel.owner === 'player') drawRange(sel, V.throwing(), true);
+            // (A cell with nothing to hit, that a throw can land in, or a solid it couldn't
+            // harm, only under the pointer: the range's tint shows where they are)
             for (const q of game.attackTargets(sel, V.throwing())) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--attack-hover' : '--attack');
+                if (sameCell(V.hover, q)) {
+                    fillCell(q.x, q.y, '--attack-hover');
+                } else if (q.target && (!q.solid || game.couldHarm(sel, q))) {
+                    fillCell(q.x, q.y, '--attack');
+                }
             }
         } else if ((V.attachMode || V.swapMode) && sel) {
             // The pieces the selected one can attach to, or swap with.

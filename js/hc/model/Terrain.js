@@ -70,11 +70,13 @@
                 this.damageRange(piece)[1] > this.armorAgainst(piece, pkg.solids.get(tile.subtype)?.dr ?? Infinity);
         },
         
-        /*  An attack on a solid tile: it can't dodge, so it takes the attacker's damage
-            roll less its DR (after penetration). Returns whether that broke it, leaving
+        /*  An attack on a solid tile that hits (see Attacks.strikeThing): it takes the
+            attacker's damage roll (with attack, a reach, throw or shot: see Attacks.js) less
+            its DR (after penetration). Returns whether that broke it, leaving
             the floor its kind names (Solids.js), or the base floor. */
-        damageSolid: function(tile, attacker) {
-            const dmg = this.rollDamage(attacker) - this.armorAgainst(attacker, pkg.solids.get(tile.subtype)?.dr ?? Infinity);
+        damageSolid: function(tile, attacker, attack = null) {
+            const dmg = this.rollDamage(attacker, attack) -
+                this.armorAgainst(attacker, pkg.solids.get(tile.subtype)?.dr ?? Infinity, attack);
             let broken = false;
             if (dmg > 0) {
                 tile.hp -= dmg;
