@@ -19,7 +19,7 @@
             isObj,
             attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -120,6 +120,9 @@
             rexpr('rangePenalty', RANGE_VARS),
             rexpr('pieceInLine', STAT_VARS),
             rexpr('ammoBreak', STAT_VARS),
+            // What's taken from accuracy (or defence) when a piece's stats are outside what
+            // its equipment requires (see Items.misfitOf), of misfit, how many points
+            rexpr('misfitPenalty', MISFIT_VARS),
             rexpr('xpToLevel', STAT_VARS),
             rexpr('xpValue', STAT_VARS),
             rexpr('statPointsPerLevel', STAT_VARS), // stat points to spend, at each level up (of the new level)

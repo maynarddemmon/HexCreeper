@@ -12,9 +12,10 @@ const setUp = async page => {
         g.rules.apPool = '100';
         c.ap = g.apMax(c);
         g.removeKind(c, 'gold_coin', Infinity);
-        // (Gives the core n of kind, into holder if given; returns it)
+        // (Gives the core n of kind, into holder if given, flagged only if gold; returns it)
         window.give = (kind, count = 1, holder = c) => {
             const it = g.makeItem(kind, count);
+            if (kind !== 'gold_coin') delete it.autocollect;
             g.addItem(holder, it, true);
             return it;
         };

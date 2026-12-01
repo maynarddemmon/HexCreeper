@@ -35,7 +35,7 @@
 
     const {
             attrs:{evaluate}, hexDist,
-            STAT_VARS, RANGE_VARS
+            STAT_VARS, RANGE_VARS, MISFIT_VARS
         } = pkg,
 
         // The accuracy rule each kind of attack has
@@ -110,9 +110,37 @@
         },
 
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the
-            target's defence: its kind's accuracy rule, with its adj. */
+            target's defence: its kind's accuracy rule, with its adj, and, for your piece,
+            the misfitPenalty rule's (of misfit: how many points its stats are outside what
+            it attacks with requires, see Items.misfitOf; none, nothing). */
         accuracyOf: function(p, attack) {
-            return this.statRule(ACCURACY[attack?.kind ?? 'melee'], p) + (attack?.adj ?? 0);
+            return this.statRule(ACCURACY[attack?.kind ?? 'melee'], p) + (attack?.adj ?? 0) +
+                this.misfitAdj(this.misfitOf(p, this.attackingWith(p, attack)));
+        },
+        
+        /*  Piece p's defence: the defence rule's, and for what it wears (all it has equipped
+            but its weapon and what it has to throw: armour, a shield), the misfitPenalty
+            rule's (of how many points its stats are outside what they require, all told: see
+            Items.misfitOf). */
+        defenceOf: function(p) {
+            const misfit = this.equipment(p).filter(it => !['weapon', 'throw'].includes(this.slotOf(it)))
+                .reduce((n, it) => n + this.misfitOf(p, it), 0);
+            return this.statRule('defence', p) + this.misfitAdj(misfit);
+        },
+        
+        /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
+        misfitAdj: function(misfit) {
+            return misfit ? evaluate(this.rules.misfitPenalty, MISFIT_VARS, {misfit}) || 0 : 0;
+        },
+        
+        /*  The item piece p attacks with in attack (see attackOption; melee if none): what's
+            thrown, the weapon shooting, or the weapon it reaches or strikes with (none if
+            it attacks with its own, as with a bow next to it); or null. */
+        attackingWith: function(p, attack) {
+            const weapon = this.equippedIn(p, 'weapon'),
+                attacks = weapon && this.itemKind(weapon).equip.attacks;
+            return attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? weapon :
+                attacks && (attacks.melee || !attacks.ranged) ? weapon : null;
         },
 
         /*  Piece p's attack's damage, before armor, and its damage bonus rule: [[min, max],

@@ -613,7 +613,7 @@
                 chance = Math.floor(evaluate(this.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
                         (this.floorAt(ax, ay)?.offenseAdj ?? 0),
-                    defence:(at?.defence ?? this.statRule('defence', d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
+                    defence:(at?.defence ?? this.defenceOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
             return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
@@ -881,6 +881,7 @@
                 this.changeStats(p, adds);
                 p.statPoints.available -= total;
                 p.statPoints.spent += total;
+                this.unequipMisfits(); // (past a hardMax: see Items.statMisfit)
                 retval = true;
             }
             return retval;

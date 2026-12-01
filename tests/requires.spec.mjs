@@ -1,0 +1,110 @@
+/* global give */
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, T, TEST_RULES} from './helpers.mjs';
+
+/*  What equipping takes of a piece's stats (an equip's requires: see Items.statMisfit).
+    The core is at (0, 0), alone, with stats of 10 and plenty of points. */
+const setUp = async page => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(rules => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.rules.apPool = '100';
+        g.rules.misfitPenalty = rules.misfitPenalty;
+        for (const s of hc.STATS) c.stats[s] = 10;
+        c.ap = g.apMax(c);
+        window.give = kind => {
+            const it = g.makeItem(kind, 1);
+            g.addItem(c, it, true);
+            return it;
+        };
+    }, TEST_RULES);
+};
+
+test('requires parses min, max, hardMin and hardMax of any of the eight stats, any left out', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
+        const define = requires => {
+            try {
+                hc.items.define({...data.items, t:{name:'t', material:'steel', volume:1, equip:{slot:'weapon', requires}}});
+            } catch {
+                return null;
+            }
+            return hc.items.get('t')?.equip?.requires ?? null;
+        };
+        done([define(undefined), define({cha:{max:12}, wil:{min:9, max:15, hardMin:6}}), define({luck:{min:3}}),
+            define({str:{min:14, max:12}}), define({str:{hardMin:14, hardMax:12}}), define({str:{min:1.5}}),
+            define({str:{least:3}}), hc.items.get('greatsword').equip.requires]);
+    })));
+    const none = {min:null, max:null, hardMin:null, hardMax:null};
+    expect(r).toEqual([
+        {}, {cha:{...none, max:12}, wil:{...none, min:9, max:15, hardMin:6}}, null, null, null, null, null,
+        {str:{...none, min:14, hardMin:11}}
+    ]);
+});
+
+test('outside min and max, equipping is allowed but attacking with it is harder (2 a point)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            sword = give('greatsword'),
+            less = () => g.accuracyOf(c) - g.statRule('meleeAccuracy', c);
+        c.stats.str = 12;                       // (2 points short of 14; past its hardMin, 11)
+        out.short = [g.equipProblem(c, sword.id), g.statMisfit(c, sword), g.misfitText(c, sword)];
+        out.equipped = [g.playerEquip(c, sword.id), less()];
+        c.stats.str = 14;
+        out.fits = less();
+        // A max: too much is as bad
+        g.itemKind(sword).equip.requires.dex = {min:null, max:8, hardMin:null, hardMax:null};
+        out.over = [g.misfitText(c, sword), less()];
+        return out;
+    });
+    expect(r.short).toEqual(['', [{stat:'str', min:14, max:null, has:12, by:2}], T('misfit-min', 'Strength', 14, null, 12)]);
+    expect(r.equipped).toEqual([true, -4]);
+    expect(r.fits).toBe(0);
+    expect(r.over).toEqual([T('misfit-max', 'Dexterity', 8, 8, 10), -4]);
+});
+
+test('outside hardMin and hardMax, it can\'t be equipped, and is unequipped when stats slip there', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            sword = give('greatsword');
+        out.weak = [g.equipProblem(c, sword.id), g.misfitText(c, sword, true), g.playerEquip(c, sword.id)];
+        c.stats.str = 11;
+        out.equipped = g.playerEquip(c, sword.id);
+        c.stats.str = 10;                       // (hungry, say)
+        g.afterPlayerAction();
+        out.after = [!!sword.equipped, c.inventory.items.includes(sword)];
+        return out;
+    });
+    expect(r.weak).toEqual(['stats', T('misfit-min', 'Strength', 11, null, 10), false]);
+    expect(r.equipped).toBe(true);
+    expect(r.after).toEqual([false, true]);
+});
+
+test('armour outside its min takes from defence', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            shirt = give('chain_shirt');
+        g.itemKind(shirt).equip.requires = {con:{min:13, max:null, hardMin:null, hardMax:null}};
+        g.playerEquip(c, shirt.id);
+        return g.defenceOf(c) - g.statRule('defence', c);
+    });
+    expect(r).toBe(-6);
+});
+
+test('the Inventory dialog says why it can\'t be equipped, and shows what\'s short in red', async ({page}) => {
+    await setUp(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.selectedId = g.playerCoreId;
+        return {sword:give('greatsword').id, bow:give('short_bow').id};
+    });
+    await page.keyboard.press('i');
+    const equip = id => page.locator(`[data-item="${id}"][data-action="equip"]`);
+    await expect(equip(ids.sword)).toHaveAttribute('title', T('inv-why-stats', T('misfit-min', 'Strength', 11, null, 10)));
+    await expect(equip(ids.bow)).not.toHaveClass(/disabled/);
+    await expect(page.locator(`[title="${T('tip-misfit', T('misfit-min', 'Dexterity', 12, null, 10))}"]`)).toBeVisible();
+});

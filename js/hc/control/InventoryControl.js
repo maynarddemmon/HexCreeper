@@ -27,7 +27,10 @@
                 V.menuOpen = false;
                 draw();
                 inventoryDialog ??= new pkg.InventoryDialog(appView);
-                const why = problem => problem ? i18n('inv-why-' + problem) : '',
+                // (What item needs of p's stats that it hasn't, in words: see Items.statMisfit)
+                const misfit = it => game.misfitText(p, it),
+                    why = (problem, it) => problem === 'stats' ? i18n('inv-why-stats', game.misfitText(p, it, true)) :
+                        problem ? i18n('inv-why-' + problem) : '',
                     // After an action or a turn: it closes if the game's over or p is gone.
                     afterAction = () => {
                         if (game.over || !game.pieces.has(p.id)) {
@@ -81,13 +84,13 @@
                         // What it carries itself can be equipped (or unequipped), and what's worn
                         // on a corpse, unequipped.
                         if (slot && !party && (holder === p || worn)) {
-                            actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
+                            actions.equip = why(game.equipProblem(p, it.id, !!it.equipped), it);
                         }
                         // What it carries that can be thrown can be equipped to throw (Ready: see
                         // Attacks.js), but what's there already.
                         const ready = it.equipped && game.slotOf(it) === 'throw';
                         if (game.isThrowable(it) && !party && holder === p && !ready) {
-                            actions.ready = why(game.equipProblem(p, it.id, false, true));
+                            actions.ready = why(game.equipProblem(p, it.id, false, true), it);
                         }
                         // A stack it carries can be flagged to auto-collect (see Collect.js).
                         if (carried && !party && game.canAutocollect(it)) {
@@ -102,6 +105,9 @@
                             id:it.id, name, type:typeName(category), stack:it.count > 1,
                             rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
                             weight, volume, eased, count:inside?.count ?? null,
+                            // (What it carries that its stats are outside what it requires: in red)
+                            misfit:carried && !party && game.statMisfit(p, it).length ?
+                                i18n('tip-misfit', misfit(it)) : null,
                             weightText:insideWeight ? inside.weight : formatWeight(weight),
                             volumeText:insideVolume ? inside.volume : formatVolume(volume),
                             weightTip:eased ? i18n('tip-inv-eased', formatWeight(game.itemWeight(it))) :

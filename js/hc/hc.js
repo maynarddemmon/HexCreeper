@@ -118,6 +118,9 @@
         COOLDOWN_VARS: [VAR_LEVEL, ...STATS, 'restTurns', 'sleepTurns'],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
+        // the misfitPenalty rule's (see Attacks.accuracyOf): how many points a piece's
+        // stats are outside what its weapon requires
+        MISFIT_VARS: ['misfit'],
         XP_VARS: [VAR_XP, 'rank', 'parentRank', VAR_LEVEL], // the parentXPShare and childXPBonus rules'
         MULTI_KILL_VARS: [VAR_XP, 'killCount', VAR_LEVEL], // the multiKillBonusXP rule's
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's

@@ -9,7 +9,7 @@
             WideView, Btn, UnderlineBtn, IconBtn, ICON_CANCEL, ICON_SEPARATOR, wrapInStyledSpan,
             theme:{
                 padding, rowHeight,
-                colorText, colorTextMuted, colorSuccess, colorAccent,
+                colorText, colorTextMuted, colorSuccess, colorAccent, colorError,
                 fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
         } = pkg,
@@ -284,7 +284,8 @@
                     group: whether it's a group of holders, each a row (your pieces next to
                     the piece: no Here of its own), its rows [{id, label, name, type, rank, weight, volume,
                     weightText, volumeText, weightTip, volumeTip, eased, count, container,
-                    expanded, equipped, autocollect, fluid, actions, rows}] (label: what to show; name:
+                    expanded, equipped, autocollect, misfit, fluid, actions, rows}] (misfit: why
+                    what's equipped is short of what it requires, shown in red; label: what to show; name:
                     what it sorts by; type: its category, in words, and rank, where that
                     comes; weight and volume: numbers, what it counts for, and what to show
                     (for a container, what's in it against its limits), with tooltips (or
@@ -398,10 +399,10 @@
                     const label = cell('name').addText(
                         x + TOGGLE_WIDTH,
                         '<span>' + row.label + '</span>' + (row.count != null ? ICON_SEPARATOR + mono(row.count) : ''),
-                        gold ? {textColor:colorAccent} : undefined
+                        gold ? {textColor:colorAccent} : row.misfit ? {textColor:colorError} : undefined
                     ).getIDE();
                     label.dataset.label = '';
-                    label.title = row.label;
+                    label.title = row.misfit ?? row.label;
                     // (What's equipped, what it counts for, in green)
                     for (const id of NUMERIC) {
                         const text = cell(id).addText(

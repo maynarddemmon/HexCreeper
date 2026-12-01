@@ -19,6 +19,9 @@ const setUp = async page => {
         g.rules.apPool = '100';
         const c = g.getPlayerCore();
         c.ap = g.apMax(c);
+        // (Enough to equip a spear and a bow: see Items.statMisfit)
+        c.stats.str = 11;
+        c.stats.dex = 12;
         // (Gives the core n of kind, equipped in slot if given; returns it)
         window.give = (kind, count = 1, slot = null) => {
             const it = g.makeItem(kind, count);
@@ -34,7 +37,7 @@ const setUp = async page => {
     }, TEST_RULES);
 };
 
-test('reach: a pike from 2 to 3 hexes, at -30 next to it; a greatsword at 1 or 2; not past a solid', async ({page}) => {
+test('reach: a pike from 2 to 3 hexes, at -6 next to it; a greatsword at 1 or 2; not past a solid', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = {};
@@ -57,7 +60,7 @@ test('reach: a pike from 2 to 3 hexes, at -30 next to it; a greatsword at 1 or 2
         g.removePiece(near);
         return out;
     });
-    expect(r.pike).toEqual([['melee', -30], ['melee', 0], ['melee', 0], null]);
+    expect(r.pike).toEqual([['melee', -6], ['melee', 0], ['melee', 0], null]);
     expect(r.sword).toEqual([['melee', 0], ['melee', 0], null]);
     expect(r.past).toEqual(['melee', -2]);
     expect(r.targets).toEqual([[1, 0, 'melee'], [2, 0, 'melee']]);
@@ -93,7 +96,7 @@ test('throwing: from the throw slot, as far as its increment times throwIncremen
     });
     expect(r.before).toBe(null);
     expect(r.unready).toBe('throw');
-    expect(r.incs).toBe(2);          // str 10: floor(10 / 4)
+    expect(r.incs).toBe(2);          // str 11: floor(11 / 4)
     // Increment 2, twice: -2 for each past the first; next to it, melee (its fists)
     expect(r.range).toEqual([['melee', 0], ['thrown', 0], ['thrown', -2], ['thrown', -2], null, null]);
     expect(r.close).toEqual(['thrown', -2]);
@@ -145,7 +148,7 @@ test('shooting: ammo from anywhere it carries, its own damage, landing by the ta
     expect(r.none).toBe(null);
     expect(r.some).toEqual(['ranged', -2]);     // 8 off: the second increment of 6
     expect(r.next).toEqual(['melee', 0]);       // (next to it: its fists)
-    expect(r.damage).toEqual([[1, 6], 0]);      // the arrow's (dex 11: no bonus)
+    expect(r.damage).toEqual([[2, 7], 1]);      // the arrow's, and dex 12's bonus
     expect(r.after).toEqual([1, ['arrow:1']]);
 });
 

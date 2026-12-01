@@ -194,6 +194,7 @@
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
+                case 'unequipped': text = i18n('log-unequipped', a, e.what); break;
                 default: text = e.kind;
             }
             return i18n('log-line', e.turn, text);
@@ -209,7 +210,11 @@
                 [i18n('sheet-xp'), formatXp(q.xp) + '/' + formatXp(game.xpRule('xpToLevel', q))],
                 [i18n('sheet-effects'), formatEffects(q) || i18n('sheet-effects-none')],
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
-                [i18n('sheet-equipment'), game.equipment(q).map(it => game.itemLabel(it)).join(', ') ||
+                // (What it lacks the stats for, saying so: see Items.statMisfit)
+                [i18n('sheet-equipment'), game.equipment(q).map(it => {
+                    const label = game.itemLabel(it), short = game.misfitText(q, it);
+                    return short ? i18n('sheet-equipment-misfit', label, short) : label;
+                }).join(', ') ||
                     i18n('sheet-equipment-none')],
                 [i18n('sheet-encumbrance'), (() => {
                     const shown = encumbranceShown(q), word = encumbranceWord(q),
@@ -224,8 +229,8 @@
                 [i18n('sheet-ap'), formatAp(q.ap) + '/' + formatAp(game.apMax(q))],
                 [i18n('sheet-recovery'), i18n('sheet-recovery-value', formatAp(game.apRecovery(q)))],
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
-                [i18n('sheet-accuracy'), game.statRule('meleeAccuracy', q)],
-                [i18n('sheet-defence'), game.statRule('defence', q)],
+                [i18n('sheet-accuracy'), game.accuracyOf(q)],
+                [i18n('sheet-defence'), game.defenceOf(q)],
                 [i18n('sheet-damage'), formatRange(game.damageRange(q))],
                 [i18n('sheet-penetration'), game.penetrationOf(q)],
                 [i18n('sheet-armor'), game.armorOf(q)]

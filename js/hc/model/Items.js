@@ -85,7 +85,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
+            STATS, STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -189,13 +189,35 @@
             null), penetration, armor, cost (or null), attacks}), or undefined if it isn't.
             hands: 2 for a two-handed weapon (equipping it takes the offhand's off: see
             playerEquip). */
+        /*  An equip's requires as the data has it, made usable ({stat:{min, max, hardMin,
+            hardMax}}, null for no bound: {} if none), or undefined if it isn't: for any of
+            STATS, {"min":n, "max":n, "hardMin":n, "hardMax":n}, any left out (no bound that
+            way). Outside min and max, using it is harder (see statMisfit); outside hardMin
+            and hardMax, it can't be equipped at all. */
+        parseRequires = v => {
+            if (v === undefined) return {};
+            if (!isObj(v)) return undefined;
+            const out = {},
+                bound = n => n === undefined || n === null ? null : Number.isInteger(n) ? n : undefined,
+                ordered = (a, b) => a === null || b === null || a <= b;
+            for (const [stat, r] of Object.entries(v)) {
+                if (!STATS.includes(stat) || !isObj(r)) return undefined;
+                const b = {min:bound(r.min), max:bound(r.max), hardMin:bound(r.hardMin), hardMax:bound(r.hardMax)};
+                if (Object.values(b).includes(undefined) || !ordered(b.min, b.max) || !ordered(b.hardMin, b.hardMax) ||
+                    Object.keys(r).some(k => !(k in b))) return undefined;
+                out[stat] = b;
+            }
+            return out;
+        },
+        
         parseEquip = v => {
             const equip = isObj(v) ? {
                     slot:v.slot, hands:v.hands ?? 1, damage:v.damage ?? null, penetration:v.penetration ?? 0,
-                    armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks)
+                    armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
+                    requires:parseRequires(v.requires)
                 } : null;
             return equip && EQUIP_SLOTS.includes(equip.slot) && (equip.damage === null || isRange(equip.damage)) &&
-                (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined &&
+                (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined && equip.requires !== undefined &&
                 isNatNum(equip.penetration) && isNatNum(equip.armor) &&
                 (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
                 {...equip, damage:equip.damage && [...equip.damage]} : undefined;
@@ -840,12 +862,61 @@
             } else if (toThrow && !unequip ? it.equipped && this.slotOf(it) === 'throw' : !!it.equipped !== unequip) {
                 // (What's equipped elsewhere can be equipped to throw: a spear, say)
                 retval = unequip ? 'unequipped' : 'equipped';
+            } else if (!unequip && this.statMisfit(p, it, true).length) {
+                retval = 'stats';
             } else if (!this.canAfford(p, this.equipCostOf(p, it))) {
                 retval = 'ap';
             } else {
                 retval = '';
             }
             return retval;
+        },
+        
+        /*  The stats of piece p (as they are now: see Needs.statVars) outside what item it
+            requires (its kind's equip.requires: its min and max, or with hard, its hardMin
+            and hardMax): [{stat, min, max, has, by}] (min and max: the bounds it's outside
+            of; by: how many points outside), [] if none. */
+        statMisfit: function(p, it, hard = false) {
+            const requires = this.itemKind(it).equip?.requires ?? {},
+                stats = Object.keys(requires).length ? this.statVars(p) : null,
+                out = [];
+            for (const [stat, r] of Object.entries(requires)) {
+                const has = stats[stat],
+                    min = hard ? r.hardMin : r.min, max = hard ? r.hardMax : r.max,
+                    by = min !== null && has < min ? min - has : max !== null && has > max ? has - max : 0;
+                if (by) out.push({stat, min, max, has, by});
+            }
+            return out;
+        },
+        
+        /*  How many points piece p's stats are outside what item it requires (its min and
+            max: see statMisfit), all told: what makes using it harder (see
+            Attacks.accuracyOf, Combat.defenceOf). Only for your pieces, for now. */
+        misfitOf: function(p, it) {
+            return p.owner === 'player' && it ? this.statMisfit(p, it).reduce((n, m) => n + m.by, 0) : 0;
+        },
+        
+        /*  What item requires of piece p's stats that it hasn't (with hard, to be equipped
+            at all), in words ('' if nothing): "Strength 14+ (has 12)", say. */
+        misfitText: function(p, it, hard = false) {
+            return this.statMisfit(p, it, hard).map(({stat, min, max, has}) => i18n(
+                min === null ? 'misfit-max' : max === null ? 'misfit-min' : 'misfit-range',
+                i18n('stat-' + stat), min ?? max, max, has
+            )).join(', ');
+        },
+        
+        /*  Each of your pieces unequips what its stats are now outside the hardMin and
+            hardMax of (see statMisfit), for nothing: it still carries it. */
+        unequipMisfits: function() {
+            for (const p of this.piecesOf('player')) {
+                for (const it of this.equipment(p)) {
+                    if (this.statMisfit(p, it, true).length) {
+                        this._unequip(it);
+                        this.fx(p.x, p.y, i18n('fx-unequipped', this.itemLabel(it)), '--dmg', {});
+                        this.logCombat({kind:'unequipped', a:this.whoOf(p), what:this.itemLabel(it)});
+                    }
+                }
+            }
         },
         
         /*  Piece p equips item id (in place of what's in its slot; with toThrow, in its

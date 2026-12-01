@@ -32,7 +32,13 @@
 	//                  "close":null, "ammo":["<type>"]}: shot, with ammo of those types.
 	//              Increments are 1 to 6. A weapon without attacks is melee at range 1;
 	//              one with attacks but no melee attacks next to it with the piece's own
-	//              damage. damage: a
+	//              damage. requires: the stats it takes, any of the eight, each
+	//              {"min":n, "max":n, "hardMin":n, "hardMax":n} (any left out: no bound
+	//              that way), e.g. {"str":{"min":14, "hardMin":11}}. Outside min and max,
+	//              each point takes the misfitPenalty rule's from your piece's accuracy
+	//              with it (from defence, for what isn't a weapon or thrown); outside
+	//              hardMin and hardMax, it can't be equipped, and is unequipped if its
+	//              stats slip there. damage: a
 	//              weapon's [min, max], in place of the piece's own (its species' or
 	//              profile's) while it's its weapon; penetration: a weapon's, in place of
 	//              its own (0 if not given); armor: what it adds to the piece's (0 if not
@@ -156,7 +162,7 @@
 			"description":"A long steel blade.",
 			"material":"steel",
 			"volume":300,
-			"equip":{"slot":"weapon", "damage":[2, 8], "penetration":2, "cost":0.25}
+			"equip":{"slot":"weapon", "damage":[2, 8], "penetration":2, "cost":0.25, "requires":{"str":{"min":12}}}
 		},
 		"club":{
 			"category":"weapon",
@@ -176,7 +182,7 @@
 			"volume":1500,
 			"weight":1600,
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[1, 8], "penetration":1, "cost":0.5,
+				"slot":"weapon", "hands":2, "damage":[1, 8], "penetration":1, "cost":0.5, "requires":{"str":{"min":11}},
 				"attacks":{
 					"melee":{"range":[1, 2]},
 					"thrown":{"increment":2, "close":null}
@@ -191,8 +197,8 @@
 			"volume":3500,
 			"weight":3000,
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[1, 10], "penetration":2, "cost":0.5,
-				"attacks":{"melee":{"range":[2, 3], "close":-30}}
+				"slot":"weapon", "hands":2, "damage":[1, 10], "penetration":2, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}},
+				"attacks":{"melee":{"range":[2, 3], "close":-6}}
 			}
 		},
 		"greatsword":{
@@ -203,8 +209,8 @@
 			"material":"steel",
 			"volume":400,
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":2, "cost":0.5,
-				"attacks":{"melee":{"range":[1, 2]}}
+				"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":2, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
+				"attacks":{"melee":{"range":[1, 2],  "close":-2}}
 			}
 		},
 		
@@ -229,7 +235,7 @@
 			"material":"leather",
 			"volume":60,
 			"equip":{
-				"slot":"weapon", "cost":0.25,
+				"slot":"weapon", "cost":0.25, "requires":{"dex":{"min":11}},
 				"attacks":{"ranged":{"increment":3, "ammo":["stone"]}}
 			}
 		},
@@ -241,7 +247,7 @@
 			"volume":700,
 			"weight":500,
 			"equip":{
-				"slot":"weapon", "hands":2, "cost":0.25,
+				"slot":"weapon", "hands":2, "cost":0.25, "requires":{"dex":{"min":12}},
 				"attacks":{"ranged":{"increment":6, "ammo":["arrow"]}}
 			}
 		},
@@ -274,7 +280,7 @@
 			"description":"A round oak shield.",
 			"material":"oakwood",
 			"volume":4000,
-			"equip":{"slot":"offhand", "armor":1, "cost":0.5}
+			"equip":{"slot":"offhand", "armor":2, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
 		},
 		"leather_armor":{
 			"category":"armor",
@@ -283,7 +289,7 @@
 			"description":"A jerkin of boiled leather.",
 			"material":"leather",
 			"volume":3000,
-			"equip":{"slot":"body", "armor":1, "cost":1}
+			"equip":{"slot":"body", "armor":2, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
 		},
 		"chain_shirt":{
 			"category":"armor",
@@ -291,7 +297,7 @@
 			"description":"Steel rings, heavy but sure.",
 			"material":"steel",
 			"volume":1200,
-			"equip":{"slot":"body", "armor":2, "cost":1}
+			"equip":{"slot":"body", "armor":4, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
 		},
 		"iron_helm":{
 			"category":"armor",
@@ -299,7 +305,7 @@
 			"description":"A plain iron cap.",
 			"material":"iron",
 			"volume":250,
-			"equip":{"slot":"head", "armor":1, "cost":0.25}
+			"equip":{"slot":"head", "armor":2, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
 		},
 		"leather_gloves":{
 			"category":"armor",
@@ -308,7 +314,7 @@
 			"description":"Worn but supple. No protection to speak of, yet.",
 			"material":"leather",
 			"volume":300,
-			"equip":{"slot":"hands", "cost":0.25}
+			"equip":{"slot":"hands", "armor":1, "cost":0.25}
 		},
 		"leather_boots":{
 			"category":"armor",
@@ -317,7 +323,7 @@
 			"description":"Sturdy boots. No protection to speak of, yet.",
 			"material":"leather",
 			"volume":1200,
-			"equip":{"slot":"feet", "cost":0.5}
+			"equip":{"slot":"feet", "armor":1, "cost":0.5}
 		},
 		
 		// Food and drink (see js/hc/model/Needs.js)

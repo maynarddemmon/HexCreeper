@@ -6,11 +6,13 @@ import {startGame, clearBoard, readData, T, INVENTORY_TITLE, SHEET_TITLE} from '
 test('item kinds that can be equipped: a slot, and a weapon\'s damage and penetration, armour\'s armor', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => ['long_sword', 'chain_shirt', 'leather_boots', 'corpse'].map(id => hc.items.get(id).equip));
-    // As items.json5 has them, with what isn't given at its default
-    const equip = id => ({
-        damage:null, penetration:0, armor:0, hands:1, attacks:{melee:{range:[1, 1], close:null}},
-        ...readData('items.json5').items[id].equip
-    });
+    // As items.json5 has them, with what isn't given at its default (a bound requires
+    // leaves out: null)
+    const equip = id => {
+        const e = readData('items.json5').items[id].equip,
+            requires = Object.fromEntries(Object.entries(e.requires ?? {}).map(([s, r]) => [s, {min:null, max:null, hardMin:null, hardMax:null, ...r}]));
+        return {damage:null, penetration:0, armor:0, hands:1, attacks:{melee:{range:[1, 1], close:null}}, ...e, requires};
+    };
     expect(r).toEqual([equip('long_sword'), equip('chain_shirt'), equip('leather_boots'), null]);
 });
 
@@ -26,6 +28,7 @@ test('equipping: one in each slot, from what the piece carries itself, for its c
             },
             dagger = give('dagger'), sword = give('long_sword'), shirt = give('chain_shirt'), pouch = give('belt_pouch'),
             helm = g.makeItem('iron_helm');
+        c.stats.str = 12;                           // (what the sword requires)
         hc.items.get('dagger').equip.cost = 0.25;   // (pinned: the data tunes it)
         g.addItem(pouch, helm);
         g.rules.placeCost = '0';
@@ -117,7 +120,7 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
     await clearBoard(page);
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), it = g.makeItem('chain_shirt');
-        Object.assign(hc.items.get('chain_shirt').equip, {cost:1, armor:2});   // (pinned: the data tunes them)
+        Object.assign(hc.items.get('chain_shirt').equip, {cost:1, armor:2, requires:{}});   // (pinned: the data tunes them)
         g.addItem(c, it, true);
         return it.id;
     });
