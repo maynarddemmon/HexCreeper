@@ -19,7 +19,7 @@
             isObj,
             attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -144,6 +144,10 @@
             rexpr('sleepingEffectFatigue', SLEEP_VARS),
             rexpr('sleepingEffectWeariness', SLEEP_VARS),
             rexpr('sleepingNeedsFactor', STAT_VARS),
+            // How long a piece is restless after resting, and wakeful after sleeping: of the
+            // turns it rested or slept (restTurns, sleepTurns: see Needs.startCooldowns)
+            rexpr('restCooldown', COOLDOWN_VARS),
+            rexpr('sleepCooldown', COOLDOWN_VARS),
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),

@@ -179,7 +179,14 @@
             });
             
             canvas.addEventListener('pointermove', e => {
-                const c = cellAt(...eventPos(e));
+                // Over a status effect's icon, its tooltip: what it is, and for how long (see
+                // Render's drawEffects).
+                const [px, py] = eventPos(e),
+                    hit = (V.effectHits ?? [])
+                        .find(h => px >= h.x && px < h.x + h.size && py >= h.y && py < h.y + h.size),
+                    tip = hit?.text ?? '';
+                if (canvas.title !== tip) canvas.title = tip;
+                const c = cellAt(px, py);
                 if (!sameCell(V.hover, c) || V.shift !== e.shiftKey || V.alt !== e.altKey) {
                     V.hover = c;
                     V.shift = e.shiftKey;

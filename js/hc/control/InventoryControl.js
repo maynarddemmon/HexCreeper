@@ -45,7 +45,9 @@
                     // The rows for what holder holds (and what's in each, as its rows), as
                     // Items.inventoryOrder has them; an action's problem, or null when it isn't
                     // offered.
-                    rows = (holder, carried) => game.inventoryOrder(holder).map(({item:it}) => {
+                    // (party: what another piece of yours carries, which stays its own:
+                    // nothing of it equipped or unequipped)
+                    rows = (holder, carried, party = false) => game.inventoryOrder(holder).map(({item:it}) => {
                         const kind = game.itemKind(it),
                             category = kind.category ?? '',
                             // (What p has equipped counts for less: see Items.inventoryTotals.)
@@ -60,7 +62,7 @@
                             insideVolume = limits.volume < Infinity,
                             name = game.itemLabel(it),
                             // (What's worn on a corpse has to be unequipped before it goes anywhere.)
-                            worn = it.equipped && holder !== p,
+                            worn = it.equipped && holder !== p && !party,
                             // (A fluid can't be taken or dropped: it's poured from one flask to another.)
                             // (Nor is what's equipped dropped, or transferred, below: it's unequipped
                             // first.)
@@ -78,7 +80,7 @@
                         }
                         // What it carries itself can be equipped (or unequipped), and what's worn
                         // on a corpse, unequipped.
-                        if (slot && (holder === p || worn)) {
+                        if (slot && !party && (holder === p || worn)) {
                             actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
                         }
                         if (!it.equipped) {
@@ -98,9 +100,22 @@
                                 insideVolume ? i18n('tip-inv-inside', formatVolume(game.itemVolume(it))) : '',
                             label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + slot)) : name,
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
-                            fluid:kind.fluid || !!kind.inventory?.fluids, actions, rows:rows(it, carried)
+                            fluid:kind.fluid || !!kind.inventory?.fluids, actions, rows:rows(it, carried, party)
                         };
                     }),
+                    // A row for another piece of yours next to p (top: see Items.reachHolders),
+                    // what it carries under it, its totals against its limits
+                    memberRow = ({ref, holder:q, dir}) => {
+                        const t = game.inventoryTotals(q), shown = totals(q, true),
+                            name = where(logName(game.whoOf(q), true), dir);
+                        return {
+                            id:ref, name, label:name, type:i18n('inv-party-member'), rank:categories.length + 1,
+                            weight:t.weight, volume:t.volume, eased:false, count:shown.count,
+                            weightText:shown.weight, volumeText:shown.volume, weightTip:'', volumeTip:'',
+                            container:true, expanded:q.expanded !== false, equipped:false, fluid:false, actions:{},
+                            rows:rows(q, false, true)
+                        };
+                    },
                     // What holder holds, against its limits (but the ground's), in words
                     totals = (holder, limited) => {
                         const t = game.inventoryTotals(holder),
@@ -145,18 +160,28 @@
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
-                    describe:() => [
-                        ...game.reachHolders(p).map(top => ({
-                            ref:top.ref,
-                            title:title(top),
-                            totals:top.open ?
-                                totals(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : null,
-                            open:top.open,
-                            expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
-                            rows:top.open ? rows(top.holder, top.ref === 'piece') : []
-                        })),
-                        ...game.fluidSources(p).map(sourceSection)
-                    ],
+                    describe:() => {
+                        const tops = game.reachHolders(p),
+                            party = tops.filter(top => top.ref.startsWith('party:'));
+                        return [
+                            ...tops.filter(top => !party.includes(top)).map(top => ({
+                                ref:top.ref,
+                                title:title(top),
+                                totals:top.open ?
+                                    totals(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : null,
+                                open:top.open,
+                                expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
+                                gold:top.ref === 'piece',
+                                rows:top.open ? rows(top.holder, top.ref === 'piece') : []
+                            })),
+                            // Your pieces next to it, together (each with what it carries)
+                            ...party.length ? [{
+                                ref:'party', title:i18n('inv-party'), totals:null, open:true, expanded:null,
+                                gold:true, group:true, rows:party.map(memberRow)
+                            }] : [],
+                            ...game.fluidSources(p).map(sourceSection)
+                        ];
+                    },
                     tips:{
                         take:what => i18n('tip-take', what, cost(game.takeCost(p))),
                         drop:what => i18n('tip-drop', what, cost(game.dropCost(p))),

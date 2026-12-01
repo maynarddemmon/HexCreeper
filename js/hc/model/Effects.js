@@ -62,6 +62,9 @@
                     if (settled) this.startResting(p);
                     if (noddedOff) this.startSleeping(p);
                 }
+                // (A rest or sleep run out, or ended this turn, as a rest does at its upper,
+                // which may have been all the effects the piece had: see Needs.js.)
+                this.startCooldowns(p);
             }
         }
     });

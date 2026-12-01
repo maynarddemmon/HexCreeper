@@ -1,7 +1,8 @@
 (pkg => {
     'use strict';
     
-    const V = pkg.view,
+    const {I18N:{get:i18n}} = myt,
+        V = pkg.view,
         {
             ctx, game, cam, css, worldToScreen, screenToWorld, cellCenter, 
             inView, addCellPath, strokeRegion, sameCell, draw, fillCell
@@ -715,21 +716,30 @@
         // has stat points to spend, an arrow up (in the level up colour), then an icon for
         // each of its status effects but muted and hidden ones (see Effects.js; one whose
         // icon hasn't loaded yet is skipped),
-        // left to right from the left side of its hex (half a cell from its middle).
+        // left to right from the left side of its hex (half a cell from its middle). Where
+        // each effect's icon is goes in V.effectHits, with what to say of it (see
+        // effectAt).
         drawEffects = (p, cx, cy, s) => {
             const size = Math.max(8, s * 0.2),
                 y = cy - barGap(p, s) - size,
                 icons = (p.effects ?? []).map(e => {
                     const kind = pkg.effects.get(e.id);
-                    return [kind && !kind.muted && !kind.hidden ? kind.icon : '', '--effect-icon'];
+                    return [kind && !kind.muted && !kind.hidden ? kind.icon : '', '--effect-icon', e, kind];
                 });
             if (p.owner === 'player' && p.statPoints?.available > 0) {
                 icons.unshift([STAT_POINTS_ICON, '--level-up']);
             }
             let x = cx - s / 2;
-            for (const [name, color] of icons) {
+            for (const [name, color, e, kind] of icons) {
                 const path = name ? iconPath(name) : null;
                 if (path) {
+                    if (e) {
+                        V.effectHits.push({
+                            x, y, size,
+                            text:i18n(e.countdown === 1 ? 'effect-tip-turn' : 'effect-tip-turns',
+                                kind.name, kind.description ?? '', e.countdown)
+                        });
+                    }
                     ctx.save();
                     ctx.translate(x, y);
                     ctx.scale(size / 24, size / 24);
@@ -757,6 +767,7 @@
         path, links, pieces and effects. */
     V.render = (now) => {
         V.rafPending = false;
+        V.effectHits = []; // (see drawEffects)
         const panning = V.stepPan(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
         const {W , H}= V,

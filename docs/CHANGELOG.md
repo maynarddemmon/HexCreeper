@@ -3,6 +3,9 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-11-30
+- Fixed: a rest that ended with fatigue at its upper, leaving the piece no other effects, didn't make it restless (`tickEffects` only looked for cooldowns on pieces with effects).
+- **Nearby Party**: your pieces next to the one whose Inventory it is show in one grid, each a row (Party Member) with what it carries: take from them or transfer to them (`party:id` holders), not what they have equipped. A move can't take the piece of yours that would carry it past the most it can (into its containers too). What your pieces carry is named in gold.
+- **Cooldowns**: after a rest, restless (`restCooldown`, of the turns rested); after a sleep, wakeful (`sleepCooldown`, of the turns slept). Hovering an effect's icon on the board says what it is and how long it has left. The info panel's bars draw a fill narrower than they're tall as a dot.
 - A turn doesn't end while anything on the board is still moving (so holding Space can't get the board behind the game; at once with animation off). The piece menu stays open as turns end, and keys for it don't stop the turns going by while all your pieces are down.
 - **Rules' defaults only in rules.json5**: `Settings.js`'s `RULES` declares each rule's type and range, no longer a default (the nine only it had moved to rules.json5); `setDefaultRules` warns of any rule rules.json5 hasn't.
 - Rallying and Rallied have icons (`heart-pulse`, `hourglass`) and show like any effect (no longer hidden or muted).

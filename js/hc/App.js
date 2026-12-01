@@ -475,7 +475,7 @@
                     label:() => i18n('btn-rest'),
                     tip:() => {
                         const p = sel(), problem = p ? game.restProblem(p) : '',
-                            known = ['tired', 'rested', 'resting', 'asleep'].includes(problem),
+                            known = ['tired', 'rested', 'resting', 'asleep', 'restless'].includes(problem),
                             why = known ? i18n('rest-why-' + problem) + ' ' : '';
                         return why + i18n('tip-rest', game.rules.settleTurns, game.rules.restTurns);
                     },
@@ -490,7 +490,7 @@
                     label:() => i18n('btn-sleep'),
                     tip:() => {
                         const p = sel(), problem = p ? game.sleepProblem(p) : '',
-                            known = ['asleep', 'rested'].includes(problem),
+                            known = ['asleep', 'rested', 'wakeful'].includes(problem),
                             why = known ? i18n('sleep-why-' + problem) + ' ' : '';
                         return why + i18n('tip-sleep', game.rules.sleepTurns);
                     },
@@ -740,15 +740,22 @@
                     track = self._track,
                     scale = Math.max(max, baseMax),
                     pos = v => track.width * Math.min(1, Math.max(0, scale > 0 ? v / scale : 0)),
+                    // (A part narrower than the bar is tall is no taller than it's wide, in
+                    // the middle, so its rounded corners still make it round: a dot, not a
+                    // sliver.)
                     span = (view, from, to) => {
+                        const width = Math.max(0, pos(to) - pos(from)),
+                            height = Math.min(width, HUD_BAR_HEIGHT);
                         view.setX(pos(from));
-                        view.setWidth(Math.max(0, pos(to) - pos(from)));
+                        view.setWidth(width);
+                        view.setHeight(height);
+                        view.setY((HUD_BAR_HEIGHT - height) / 2);
                     };
                 span(self._lost, max, Math.max(max, baseMax));
                 span(self._extra, baseMax, Math.max(max, baseMax));
                 span(self._bright, baseMax, Math.max(baseMax, value));
-                self._partial.setWidth(pos(value));
-                self._fill.setWidth(pos(Math.min(whole, value, baseMax)));
+                span(self._partial, 0, value);
+                span(self._fill, 0, Math.min(whole, value, baseMax));
                 self._value.setText(text);
                 self._value.setTextColor(textColor);
                 while (self._marks.length < marks.length) {

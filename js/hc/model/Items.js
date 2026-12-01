@@ -677,14 +677,15 @@
         
         /*  Shows or hides, in the Inventory dialog, what's in the holder ref names, that
             piece p can get at (see reachHolder; shut or not): a container item (expanded:
-            hidden unless it's true; a corpse's is, when it's left) or fixture (shown
-            unless it's false). Saved with it. Not an action: it costs nothing. */
+            hidden unless it's true; a corpse's is, when it's left), fixture or piece of
+            yours next to it (shown unless it's false). Saved with it. Not an action: it
+            costs nothing. */
         toggleExpanded: function(p, ref) {
             if (typeof ref === 'number') {
                 const it = this.reachItem(p, ref)?.item;
                 if (it?.inventory) it.expanded = !it.expanded;
             } else {
-                const top = this.reachHolders(p).find(t => t.ref === ref && t.ref.startsWith('fixture:'));
+                const top = this.reachHolders(p).find(t => t.ref === ref && /^(fixture|party):/.test(t.ref));
                 if (top) top.holder.expanded = top.holder.expanded === false;
             }
         },
@@ -718,8 +719,9 @@
         _equipItem: function(p, id, unequip) {
             let it = p?.owner === 'player' ? (p.inventory?.items ?? []).find(i => i.id === id) ?? null : null;
             if (!it && unequip && p?.owner === 'player') {
+                // (What's worn on a corpse: not what one of your other pieces has equipped)
                 const found = this.reachItem(p, id);
-                it = found?.item.equipped ? found.item : null;
+                it = found?.item.equipped && !found.top.ref.startsWith('party:') ? found.item : null;
             }
             return it;
         },
@@ -779,9 +781,11 @@
         /*  The holders piece p can get at, each {ref, holder, open, dir}: itself (ref
             'piece'), the ground under it ('ground': with nothing on it, one that isn't
             kept), and the fixtures you know of with an inventory on its cell or next to it
-            ('fixture:x,y'), open if they can be got at now (see fixtureOpen), and the ground
-            next to it where there's something ('near:x,y': all of it). dir: where it is, an index into hex.dirs,
-            or -1 for p's own cell. */
+            ('fixture:x,y'), open if they can be got at now (see fixtureOpen), the ground
+            next to it where there's something ('near:x,y': all of it), and your other pieces
+            next to it ('party:id': what they carry; what they have equipped stays theirs,
+            as what's worn on a corpse: see moveProblem). dir: where it is, an index into
+            hex.dirs, or -1 for p's own cell. */
         reachHolders: function(p) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
@@ -798,6 +802,13 @@
                 const g = this.groundAt(p.x + dx, p.y + dy);
                 if (g?.inventory.items.length) out.push({ref:'near:' + this.key(g.x, g.y), holder:g, open:true, dir});
             });
+            // Your pieces next to it
+            if (p.owner === 'player') {
+                pkg.hex.dirs.forEach(([dx, dy], dir) => {
+                    const q = this.pieceAt(p.x + dx, p.y + dy);
+                    if (q?.owner === 'player') out.push({ref:'party:' + q.id, holder:q, open:true, dir});
+                });
+            }
             return out;
         },
         
@@ -834,9 +845,10 @@
         /*  Why piece p can't move item id (as much of it as fits: at least one) into the
             holder ref names (see reachHolder), for cost action points: '' if it can, else
             'over', 'player' (not yours), 'missing' (p can't get at it), 'worn' (it's
-            equipped on a corpse: see _equipItem), 'nowhere' (or at that), 'there' (that's
-            where it is), 'ap' (not the points), or why it doesn't fit (see addProblem:
-            'loop' for into itself). */
+            equipped on a corpse, or on another piece of yours: see _equipItem), 'nowhere'
+            (or at that), 'there' (that's where it is), 'ap' (not the points), or why it doesn't fit (see addProblem:
+            'loop' for into itself; 'weight' too, if it would take the piece of yours that
+            would carry it past the most it can: see _carrierRoom). */
         moveProblem: function(p, id, ref, cost) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
                 to = found ? this.reachHolder(p, ref) : null;
@@ -856,18 +868,48 @@
             } else if (!this.canAfford(p, cost)) {
                 retval = 'ap';
             } else {
-                retval = this.addProblem(to, found.item, 1);
+                retval = this.addProblem(to, found.item, 1) || (this._carrierRoom(p, found, ref) < 1 ? 'weight' : '');
             }
             return retval;
+        },
+        
+        /** @private The piece of yours that would carry what goes in the holder ref names
+            (see reachHolder): p ('piece', or something it carries), one of your pieces next
+            to it ('party:id', or something that carries), or null (anywhere else). */
+        _carrierOf: function(p, ref) {
+            let retval = null;
+            if (ref === 'piece') {
+                retval = p;
+            } else if (typeof ref === 'number') {
+                const top = this.reachItem(p, ref)?.top;
+                retval = top?.ref === 'piece' || top?.ref.startsWith('party:') ? top.holder : null;
+            } else if (ref?.startsWith('party:')) {
+                retval = this.reachHolders(p).find(t => t.ref === ref)?.holder ?? null;
+            }
+            return retval;
+        },
+        
+        /** @private How many of the item found (see reachItem) the piece of yours that
+            would carry it, in the holder ref names, has the weight left for (not past its
+            most: see encumbrance), or Infinity if none would, or it carries it already (a
+            container's weight is what's in it too, so that's for what goes into one). */
+        _carrierRoom: function(p, found, ref) {
+            const carrier = this._carrierOf(p, ref),
+                from = found.top.ref === 'piece' || found.top.ref.startsWith('party:') ? found.top.holder : null;
+            if (!carrier || carrier === from) return Infinity;
+            const left = this.inventoryLimits(carrier).weight - this.inventoryTotals(carrier).weight,
+                each = this.itemWeight(found.item) / found.item.count;
+            return each > 0 ? Math.floor(left / each + 1e-9) : Infinity;
         },
         
         /** @private Piece p moves item id into the holder ref names, as much as fits, for
             cost action points (moveProblem has said it can). Returns what it moved, in
             words (see itemLabel). */
         _move: function(p, id, ref, cost) {
-            const {item, holder} = this.reachItem(p, id),
+            const found = this.reachItem(p, id),
+                {item, holder} = found,
                 to = ref === 'ground' ? this.groundAt(p.x, p.y, true) : this.reachHolder(p, ref),
-                n = this.fitCount(to, item),
+                n = Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref)),
                 label = this.itemLabel(item, n);
             delete item.equipped; // (it's no longer carried as it was)
             this.addItem(to, this.takeOut(holder, item, n), true);

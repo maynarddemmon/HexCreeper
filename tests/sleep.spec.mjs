@@ -290,3 +290,79 @@ test('the bars show what a lowered max is short of the base one, and what a rais
     expect(raised[0]).toBe(0);
     expect(raised[1]).toBeGreaterThan(0);
 });
+
+test('after a rest a piece is restless, and after a sleep wakeful, for half the turns it rested or slept', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
+        Object.assign(g.rules, {settleTurns:1, restTurns:5, restingEffectFatigue:'0', sleepTurns:4});
+        // Settling called off: nothing
+        g.playerRest(c);
+        g.breakRest(c);
+        out.push(c.effects.length);
+        // A rest of 5 turns, run out: restless for 3
+        g.playerRest(c);
+        for (let i = 0; i < 6; i++) g.playerWait();
+        out.push(g.isResting(c), g.effectOn(c, 'restless')?.countdown, g.restProblem(c));
+        // A sleep of 4 turns, cut short after 2 by being hurt: wakeful for 1
+        g.setNeed(c, 'fatigue', 25 * N);
+        g.playerSleep(c);
+        for (let i = 0; i < 3; i++) g.playerWait();
+        g.damage(c, 1);
+        out.push(g.effectOn(c, 'wakeful')?.countdown, g.sleepProblem(c));
+        g.playerWait();
+        g.playerWait();
+        out.push(g.sleepProblem(c));
+        return out;
+    });
+    expect(r).toEqual([0, false, 3, 'restless', 1, 'wakeful', '']);
+});
+
+test('hovering a status effect\'s icon says what it is, and for how many more turns', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.addEffect(c, 'exhausted', 3);
+        hc.view.draw();
+    });
+    // (Its icon is drawn once it's loaded: then it's in effectHits.)
+    const where = () => page.evaluate(() => {
+        hc.view.draw();
+        const h = hc.view.effectHits?.[0], r = hc.view.canvas.getBoundingClientRect();
+        return h ? [r.left + h.x + h.size / 2, r.top + h.y + h.size / 2] : null;
+    });
+    await expect.poll(where).not.toBeNull();
+    const hit = await where();
+    await page.mouse.move(...hit);
+    const kind = await page.evaluate(() => hc.effects.get('exhausted'));
+    await expect.poll(() => page.evaluate(() => hc.view.canvas.title))
+        .toBe(T('effect-tip-turns', kind.name, kind.description, 3));
+});
+
+test('a bar\'s fill narrower than the bar is tall is no taller than it\'s wide', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setNeed(c, 'fatigue', 50);  // half a point of a hundred
+        hc.view.draw();
+    });
+    const fill = () => page.evaluate(() => {
+        const bar = [...document.querySelectorAll('.myt-HudBar')].find(e => e.textContent.includes('Fatigue')),
+            track = [...bar.querySelectorAll('div')].find(d => d.style.backgroundColor === 'var(--grid)'),
+            {width, height} = track.children[3].getBoundingClientRect();
+        return [width, height];
+    });
+    await expect.poll(async () => (await fill())[0]).toBeGreaterThan(0);
+    const [width, height] = await fill();
+    expect(height).toBeLessThanOrEqual(width + 0.01);
+});
+
+test('a rest that ends with fatigue at its upper (nothing else on the piece) makes it restless too', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
+        Object.assign(g.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
+        g.setNeed(c, 'fatigue', 50 * N);
+        g.playerRest(c);
+        for (let i = 0; i < 6 && g.isResting(c); i++) g.playerWait();
+        return [g.isResting(c), g.needValue(c, 'fatigue') / N, g.effectOn(c, 'restless')?.countdown];
+    });
+    // 3 turns resting (50 to 75, 10 a turn): restless for 2
+    expect(r).toEqual([false, 75, 2]);
+});

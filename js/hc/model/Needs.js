@@ -78,7 +78,8 @@
         {
             NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
             STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
-            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, MODIFIER_WEARINESS
+            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
+            MODIFIER_WEARINESS, COOLDOWN_VARS
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -301,12 +302,14 @@
         isResting: function(p) {return !!(this.effectOn(p, EFFECT_SETTLING) || this.effectOn(p, EFFECT_RESTING));},
         
         /*  Why piece p can't rest: '' if it can, else 'over', 'player' (not yours, or no
-            needs), 'resting' (it is), 'tired' (its fatigue's at or below its lower: it would
-            sleep) or 'rested' (at or above its upper). */
+            needs), 'resting' (it is), 'asleep', 'restless' (after a rest: see Cooldowns),
+            'tired' (its fatigue's at or below its lower: it would sleep) or 'rested' (at or
+            above its upper). */
         restProblem: function(p) {
             const v = this.needValue(p, 'fatigue'), b = this.hasNeeds(p) ? this.needBounds(p, 'fatigue') : null;
             return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isResting(p) ? 'resting' :
-                this.isSleeping(p) ? 'asleep' : v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
+                this.isSleeping(p) ? 'asleep' : this.effectOn(p, EFFECT_RESTLESS) ? 'restless' :
+                v <= b.lower ? 'tired' : v >= b.upper ? 'rested' : '';
         },
         canRest: function(p) {return !this.restProblem(p);},
         
@@ -334,6 +337,7 @@
                 top = Math.min(upper, max),
                 v = this.needValue(p, 'fatigue'),
                 gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p));
+            p.restedTurns = (p.restedTurns ?? 0) + 1;
             this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, top - v)));
             if (this.needValue(p, 'fatigue') >= top) this.removeEffect(p, EFFECT_RESTING);
         },
@@ -344,6 +348,27 @@
             this.removeEffect(p, EFFECT_SETTLING);
             this.removeEffect(p, EFFECT_RESTING);
             this.wake(p);
+            this.startCooldowns(p);
+        },
+        
+        // ---- Cooldowns (see above) ----
+        /*  Piece p's rest or sleep has ended (or not: then nothing happens): it's restless
+            for the restCooldown rule's turns, of how many turns it rested (restTurns,
+            piece.restedTurns, counted by restTurn), or wakeful for the sleepCooldown rule's,
+            of how many it slept (sleepTurns, piece.sleptTurns: see sleepTurn). Settling
+            or nodding off called off counts for nothing. */
+        startCooldowns: function(p) {
+            const turns = rule => Math.max(0, Math.round(evaluate(this.rules[rule], COOLDOWN_VARS, {
+                level:p.level, ...p.stats, restTurns:p.restedTurns ?? 0, sleepTurns:p.sleptTurns ?? 0
+            }) || 0));
+            if (p.restedTurns && !this.effectOn(p, EFFECT_RESTING)) {
+                this.addEffect(p, EFFECT_RESTLESS, turns('restCooldown'));
+                delete p.restedTurns;
+            }
+            if (p.sleptTurns && !this.isSleeping(p)) {
+                this.addEffect(p, EFFECT_WAKEFUL, turns('sleepCooldown'));
+                delete p.sleptTurns;
+            }
         },
         
         // ---- Weariness (see above) ----
@@ -393,7 +418,7 @@
         sleepProblem: function(p) {
             const b = this.hasNeeds(p) ? this.needBounds(p, 'fatigue') : null;
             return this.over ? 'over' : p?.owner !== 'player' || !b ? 'player' : this.isAsleep(p) ? 'asleep' :
-                this.needValue(p, 'fatigue') > b.upper ? 'rested' : '';
+                this.effectOn(p, EFFECT_WAKEFUL) ? 'wakeful' : this.needValue(p, 'fatigue') > b.upper ? 'rested' : '';
         },
         canSleep: function(p) {return !this.sleepProblem(p);},
         
@@ -424,8 +449,9 @@
             far as its effective max); with no weariness left and its fatigue at its max, it
             wakes. */
         sleepTurn: function(p) {
-            const stat = p.vitals.fatigue;
-            const lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)));
+            const stat = p.vitals.fatigue,
+                lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)));
+            p.sleptTurns = (p.sleptTurns ?? 0) + 1;
             this.changeWeariness(p, -lifts);
             this.changeNeed(p, 'fatigue', Math.max(0, VITAL_UNIT * this.sleepRule('sleepingEffectFatigue', p)));
             if (!this.weariness(p) && stat.isFull()) this.wake(p);
@@ -437,6 +463,7 @@
                 this.removeEffect(p, EFFECT_NODDING_OFF);
                 this.removeEffect(p, EFFECT_SLEEPING);
                 this._sightKey = null; // (it sees again: see Sight.js)
+                this.startCooldowns(p);
             }
         },
         

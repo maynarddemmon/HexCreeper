@@ -9,7 +9,7 @@
             WideView, Btn, UnderlineBtn, IconBtn, ICON_CANCEL, ICON_SEPARATOR, wrapInStyledSpan,
             theme:{
                 padding, rowHeight,
-                colorText, colorTextMuted, colorSuccess,
+                colorText, colorTextMuted, colorSuccess, colorAccent,
                 fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
         } = pkg,
@@ -37,7 +37,7 @@
                 drop      Drop (an icon)
                 transfer  Transfer (an icon) */
         COLUMNS = [
-            {id:'type', width:76, sort:true},
+            {id:'type', width:100, sort:true},
             {id:'name', width:150, flex:1, sort:true},
             {id:'weight', width:120, sort:true},
             {id:'volume', width:120, sort:true},
@@ -274,8 +274,10 @@
                     section for each holder (ref: what names it: see Items.reachHolder;
                     totals: {count, weight, volume}, what it holds, in
                     words, against what it can; open: whether what's in it can be got at;
-                    expanded: whether what's in it shows, or null if it always does), its
-                    rows [{id, label, name, type, rank, weight, volume,
+                    expanded: whether what's in it shows, or null if it always does; gold:
+                    whether its rows' names are in your pieces' colour, what they carry;
+                    group: whether it's a group of holders, each a row (your pieces next to
+                    the piece: no Here of its own), its rows [{id, label, name, type, rank, weight, volume,
                     weightText, volumeText, weightTip, volumeTip, eased, count, container,
                     expanded, equipped, fluid, actions, rows}] (label: what to show; name:
                     what it sorts by; type: its category, in words, and rank, where that
@@ -354,7 +356,8 @@
                     return group;
                 },
                 // A row for row, depth deep in the section's holder, in grid, the index-th
-                addRow = (grid, row, depth, index) => {
+                // (gold: whether its name is in your pieces' colour, what one of them carries)
+                addRow = (grid, row, depth, index, gold) => {
                     const view = new ItemRow(grid, {bgColor:index % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)'}),
                         cell = id => view.getRef(id),
                         item = {item:row.id},
@@ -365,7 +368,8 @@
                     // (A container's count, of the most it holds, after it)
                     const label = cell('name').addText(
                         x + TOGGLE_WIDTH,
-                        '<span>' + row.label + '</span>' + (row.count != null ? ICON_SEPARATOR + mono(row.count) : '')
+                        '<span>' + row.label + '</span>' + (row.count != null ? ICON_SEPARATOR + mono(row.count) : ''),
+                        gold ? {textColor:colorAccent} : undefined
                     ).getIDE();
                     label.dataset.label = '';
                     label.title = row.label;
@@ -422,10 +426,10 @@
                 },
                 // The rows for rows, depth deep, sorted, and what's in each expanded one under it,
                 // counting them in count ({n}: for their shades)
-                addRows = (grid, rows, depth, count) => {
+                addRows = (grid, rows, depth, count, gold) => {
                     for (const row of sortRows(rows, sort)) {
-                        addRow(grid, row, depth, count.n++);
-                        if (row.container && row.expanded) addRows(grid, row.rows, depth + 1, count);
+                        addRow(grid, row, depth, count.n++, gold);
+                        if (row.container && row.expanded) addRows(grid, row.rows, depth + 1, count, gold);
                     }
                 },
                 // A section: its title (with a ▸ / ▾, if it has one), and its grid: its headings
@@ -473,14 +477,16 @@
                     }
                     if (moving) {
                         // (A stream isn't somewhere to put anything.)
-                        if (section.drink == null) here(useGroup(hdrs.use), section.ref, data);
+                        if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);
                     } else if (section.drink != null) {
                         actionBtn(
                             useGroup(hdrs.use), 'drink', tips.drinkFrom(section.title, section.ref), section.drink,
                             act('drinkFrom', null, section.ref), data, true
                         );
                     }
-                    if (section.open && section.expanded !== false) addRows(grid, section.rows, 0, {n:0});
+                    if (section.open && section.expanded !== false) {
+                        addRows(grid, section.rows, 0, {n:0}, !!section.gold);
+                    }
                     grid.setLocked(false);
                     if (!section.open) {
                         note(box, 'inv-shut');

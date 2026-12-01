@@ -174,7 +174,14 @@
 		"sleepTurns":250,
 		"sleepingEffectFatigue":"con / 6",
 		"sleepingEffectWeariness":"con / 50",
-		"sleepingNeedsFactor":"0.5"
+		"sleepingNeedsFactor":"0.5",
+		
+		// Cooldowns (see js/hc/model/Needs.js): once a rest or sleep ends (however it does,
+		// but not settling or nodding off called off), the piece is restless (can't rest)
+		// for restCooldown turns, or wakeful (can't sleep) for sleepCooldown. Of how many
+		// turns it rested or slept: restTurns, sleepTurns (not the rules of those names).
+		"restCooldown":"Math.ceil(restTurns / 2)",
+		"sleepCooldown":"sleepTurns / 2"
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
@@ -211,6 +218,16 @@
 			"name":"Nodding off",
 			"description":"Dropping off to sleep: sees nothing, can't act or be moved; fatigue doesn't build up. An enemy in sight, being hurt or being roused wakes it.",
 			"icon":"eye-closed"
+		},
+		"restless":{
+			"name":"Restless",
+			"description":"Just rested: can't rest again until this wears off.",
+			"icon":"hourglass"
+		},
+		"wakeful":{
+			"name":"Wakeful",
+			"description":"Just slept: can't sleep again until this wears off.",
+			"icon":"hourglass"
 		},
 		"sleeping":{
 			"name":"Sleeping",
