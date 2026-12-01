@@ -40,7 +40,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Grid.js').provides('hc.hex','hc.makeChunks','hc.hexDist').requires('hc.cfg');
     file(MODEL_ROOT + 'PieceTypes.js').provides('hc.PIECE_TYPES').requires('hc.hex');
     file(MODEL_ROOT + 'Movement.js').provides('hc.Movement').requires('hc.hex','hc.EFFECT_EXHAUSTED');
-    file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.ITEM_GOLD','hc.FIXTURE_LOOT','hc.FIXTURE_HEAL');
+    file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.FIXTURE_LOOT','hc.FIXTURE_HEAL');
     file(MODEL_ROOT + 'Formation.js').provides('hc.Formation').requires('hc.hexDist');
     file(MODEL_ROOT + 'Expr.js').provides('hc.expr').requires('hc');
     file(MODEL_ROOT + 'Goals.js').provides('hc.goals','hc.Goals').requires('hc.hex','hc.expr');
@@ -95,7 +95,8 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');
     file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires('hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.Attacks','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires('hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS');
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     

@@ -89,6 +89,10 @@
                         if (game.isThrowable(it) && !party && holder === p && !ready) {
                             actions.ready = why(game.equipProblem(p, it.id, false, true));
                         }
+                        // A stack it carries can be flagged to auto-collect (see Collect.js).
+                        if (carried && !party && game.canAutocollect(it)) {
+                            actions.collect = why(game.over ? 'over' : '');
+                        }
                         if (!it.equipped) {
                             actions.transfer = why(
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
@@ -106,7 +110,8 @@
                                 insideVolume ? i18n('tip-inv-inside', formatVolume(game.itemVolume(it))) : '',
                             label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + game.slotOf(it))) : name,
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
-                            fluid:kind.fluid || !!kind.inventory?.fluids, actions, rows:rows(it, carried, party)
+                            autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
+                            rows:rows(it, carried, party)
                         };
                     }),
                     // A row for another piece of yours next to p (top: see Items.reachHolders),
@@ -208,7 +213,10 @@
                         eat:(what, id) => consumeTip('tip-eat', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drinkFrom:sourceTip,
-                        fill:what => i18n('tip-fill', what, cost(game.fillCost(p)))
+                        fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
+                        collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
+                            game.findItem(p, id)?.item ?? {kind:''}
+                        ))
                     },
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
                     // (What it is, by name: "gold coins")
@@ -235,6 +243,8 @@
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
+                            // (Turned on, it collects at once, if it can: see Collect.js)
+                            action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
                             game.playerFill(p, id);
                         if (done) afterTurn();
                         afterAction();

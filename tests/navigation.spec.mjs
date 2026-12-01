@@ -265,16 +265,20 @@ test('exploring goes for a heal tile only while one of its swarm is hurt', async
     expect(await firstStep(page)).toEqual([-4, 0]);
 });
 
-test('exploring takes gold on the ground it sees, from next to it; Go to doesn\'t go for it', async ({page}) => {
+test('exploring goes for gold it sees, if it auto-collects gold, and collects it from next to it; Go to doesn\'t', async ({page}) => {
     await seeAround(page);
-    await page.evaluate(() => {
-        const g = hc.app.game;
-        g.addItem(g.groundAt(-4, 0, true), g.makeItem('gold_coin', 7), true);
-    });
-    expect(await page.evaluate(() => {
+    const goal = () => page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.exploreRoute(c)?.at(-1), g.routeTo(c, 3, 0)?.at(-1)];
-    })).toEqual([[-3, 0], [3, 0]]);       // (next to it is near enough)
+    });
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.removeKind(g.getPlayerCore(), 'gold_coin', Infinity);
+        g.addItem(g.groundAt(-4, 0, true), g.makeItem('gold_coin', 7), true);
+    });
+    expect((await goal())[0]).not.toEqual([-3, 0]);   // (no gold of its own: no stack to collect onto)
+    await page.evaluate(() => hc.app.game.addItem(hc.app.game.getPlayerCore(), hc.app.game.makeItem('gold_coin', 1)));
+    expect(await goal()).toEqual([[-3, 0], [3, 0]]);       // (next to it is near enough)
     const gold = () => page.evaluate(() => hc.app.game.goldHeld());
     const before = await gold();
     await page.keyboard.press('o');

@@ -134,12 +134,13 @@
                     } else {
                         stop = 'form-stuck';
                     }
-                } else if (nav.kind === 'explore' && game.exploreGold(p)) {
-                    // Gold on or next to its cell, exploring: it takes it (see Navigation.js),
-                    // with the points, else the turn ends to wait for them.
+                } else if (nav.kind === 'explore' && game.nextCollect(p)) {
+                    // Something on or next to its cell it auto-collects, exploring: it takes
+                    // it (see Collect.js), with the points, else the turn ends to wait for them.
                     if (!game.canAfford(p, game.takeCost(p))) {
                         endTurn();
-                    } else if (game.playerTake(p, game.exploreGold(p).id)) {
+                    } else if (game.collectOnce(p)) {
+                        game.afterPlayerAction();
                         did = 'take';
                     } else {
                         stop = 'nav-blocked';

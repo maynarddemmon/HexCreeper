@@ -118,7 +118,7 @@
                 inventory = entry.inventory === undefined ? null : parseLimits(entry.inventory) ?? undefined,
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
-                {dose = 1, consumeCost = null, fluid = false, category = null} = entry,
+                {dose = 1, consumeCost = null, fluid = false, category = null, autocollect = false} = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
@@ -127,13 +127,14 @@
                     equip !== undefined && ammo !== undefined && Object.values(effects).every(Boolean) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
-                    (category === null || isText(category)) && decay !== undefined;
+                    (category === null || isText(category)) && decay !== undefined && typeof autocollect === 'boolean';
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, ...effects, dose, consumeCost, fluid, category, decay
+                capacity, stack, inventory, equip, ammo, ...effects, dose, consumeCost, fluid, category, decay,
+                autocollect:autocollect && stack > 1
             } : null;
         },
         
@@ -229,20 +230,23 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
-            quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null, decay:null
+            quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
+            decay:null, autocollect:false
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
         howMany = (room, each) => each > 0 ? Math.floor(room / each + 1e-9) : Infinity,
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, expanded?, equipped?, decayAt?, decayLeft?, remainsOf?, inventory?}, all the way
-        // down.
+        // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?, decayAt?,
+        // decayLeft?, remainsOf?, inventory?}, all the way down.
+        isFlag = v => v === undefined || typeof v === 'boolean',
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
-            (it.equipped === undefined || typeof it.equipped === 'boolean') &&
+            [it.equipped, it.autocollect, it.left, it.searched].every(isFlag) &&
+            (it.slot === undefined || typeof it.slot === 'string') &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
@@ -296,6 +300,7 @@
         makeItem: function(kind, count = 1, like = null) {
             const it = {id:this.nextItemId++, kind, count};
             if (this.itemKind(it).inventory) it.inventory = {items:[]};
+            if (this.itemKind(it).autocollect) it.autocollect = true; // (see Collect.js)
             if (like) {
                 this.keepDecay(like, it);
             } else {
@@ -1015,7 +1020,16 @@
                 n = Math.max(1, Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
             this._unequip(item); // (it's no longer carried as it was)
-            this.addItem(to, this.takeOut(holder, item, n), true);
+            const moved = this.takeOut(holder, item, n);
+            // (Left where none of your pieces carries it, it isn't auto-collected; taken by
+            // one, it can be again: see Collect.js)
+            if (this._carrierOf(p, ref)) {
+                delete moved.left;
+            } else {
+                moved.left = true;
+                for (const i of to.inventory?.items ?? []) if (this.stacksWith(i, moved)) i.left = true;
+            }
+            this.addItem(to, moved, true);
             this.tidyAround(p);
             this.spend(p, cost);
             return label;

@@ -193,6 +193,7 @@
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
+                case 'collect': text = i18n('log-collect', a, e.what); break;
                 default: text = e.kind;
             }
             return i18n('log-line', e.turn, text);

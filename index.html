@@ -176,6 +176,8 @@
 	}
 	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:100%;}
 	.hc-Btn.underline.disabled:hover::after, .hc-Btn.underline.disabled:focus-visible::after {width:0%;}
+	.hc-Btn.underline.collecting {color:var(--core);} /* auto-collect on (see InventoryDialog.js) */
+	.hc-Btn.underline.not-collecting {opacity:0.4;}
 </style>
 <script>
 const writeScript = src => document.write('<script src="./'+src+'.js">\x3C/script>');

@@ -121,6 +121,9 @@ myt.I18N.setDictionary({
 "status-attack-ranged":"Shoot: $0% to hit, $1 damage ($2 hexes off). Alt: throw instead.",
 "slot-throw":"to throw",
 "btn-ready":"Ready",
+"btn-collect":"Auto-collect",
+"tip-collect-on":"Auto-collecting $0: more of it on or next to this piece's cell is picked up onto this stack while it has room (a take's points each time, while no enemy is in sight). Click to stop.",
+"tip-collect-off":"Auto-collect $0: pick up more of it on or next to this piece's cell onto this stack while it has room (a take's points each time, while no enemy is in sight).",
 "tip-ready":"Equip $0 to throw (in place of what's there), for $1 action points: attacking throws it, or Alt-click, and more of it you carry takes its place.",
 "cat-ammo":"Ammo",
 "status-attach":"Attach: click a ringed piece to link the selected piece to. Esc cancels.",
@@ -217,6 +220,7 @@ myt.I18N.setDictionary({
 "log-level":"$0 reaches level $1!",
 "log-multikill":"A $0× multi-kill!",
 "log-left":"$0 is overloaded: left behind.",
+"log-collect":"$0 collects $1.",
 
 // Items and inventories: $0 how many, $1 what (see Items.js)
 "item-count":"$0 $1",

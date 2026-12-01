@@ -1,0 +1,135 @@
+/*  Auto-collect (a module included in Game): a stack one of your pieces carries (anywhere:
+    in a quiver too) can be flagged (autocollect, saved; toggled in the Inventory dialog,
+    for nothing), and then more of its kind on the ground on the piece's cell or next to
+    it, loose or in a corpse (or in what's in one), goes onto it, as much as it has room
+    for, for a take's points each time (the takeCost rule's). It never starts a stack, and
+    takes nothing that's equipped (worn on a corpse). A new stack of a kind with
+    autocollect (gold) starts flagged.
+
+    It happens after each of your actions and at the start of your turn, for each of your
+    pieces with the points that isn't resting or asleep, while no enemy is in sight.
+
+    What one of your pieces leaves on the ground (drops, or transfers to where none of your
+    pieces carries it) is marked left, and isn't collected till one of your pieces takes it
+    again. A corpse is marked searched once one of your pieces has been on or next to it
+    while it could collect (so Explore detours to the corpses it hasn't looked in yet: see
+    Navigation.exploreGoal). */
+(pkg => {
+    'use strict';
+
+    pkg.Collect = new JS.Module('Collect', {
+        /*  Whether item it can be flagged to auto-collect (it stacks). */
+        canAutocollect: function(it) {return this.itemKind(it).stack > 1;},
+
+        /*  Piece p flags (or unflags) a stack it carries, item id, to auto-collect, for
+            nothing. Returns whether it did. */
+        toggleAutocollect: function(p, id) {
+            const found = p?.owner === 'player' && !this.over ? this.reachItem(p, id) : null,
+                done = found?.top.ref === 'piece' && this.canAutocollect(found.item);
+            if (done) {
+                if (found.item.autocollect) {
+                    delete found.item.autocollect;
+                } else {
+                    found.item.autocollect = true;
+                }
+            }
+            return done;
+        },
+
+        /*  The stacks piece p has flagged with room for more: [{item, holder}], in the
+            order it carries them (what's in a thing after it). */
+        collectingStacks: function(p) {
+            const out = [],
+                look = holder => {
+                    for (const it of holder.inventory?.items ?? []) {
+                        if (it.autocollect && it.count < this.itemKind(it).stack) out.push({item:it, holder});
+                        if (it.inventory) look(it);
+                    }
+                };
+            look(p);
+            return out;
+        },
+
+        /*  What's on the ground on (x, y), loose or in what's there (a corpse, or a pouch
+            in one), that isn't equipped: [{item, holder}]. */
+        _groundItems: function(x, y) {
+            const out = [],
+                look = holder => {
+                    for (const it of holder.inventory?.items ?? []) {
+                        if (!it.equipped) out.push({item:it, holder});
+                        if (it.inventory) look(it);
+                    }
+                },
+                g = this.groundAt(x, y);
+            if (g) look(g);
+            return out;
+        },
+
+        /*  What piece p would collect next (see above, but whether it can now): {stack
+            ({item, holder}: the flagged stack), from ({item, holder}: where it comes from),
+            count}, or null. */
+        nextCollect: function(p) {
+            const stacks = p?.owner === 'player' ? this.collectingStacks(p) : [];
+            if (!stacks.length) return null;
+            for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
+                for (const from of this._groundItems(p.x + dx, p.y + dy)) {
+                    if (from.item.left) continue;
+                    const stack = stacks.find(s => this.stacksWith({...s.item, equipped:false}, from.item));
+                    if (stack) {
+                        const k = this.itemKind(from.item),
+                            fits = this._fits(stack.holder, from.item),
+                            count = Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume,
+                                this._carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'));
+                        if (count >= 1) return {stack, from, count};
+                    }
+                }
+            }
+            return null;
+        },
+
+        /*  Whether piece p could collect now (see above): yours, not resting or asleep, no
+            enemy in sight, and the points for a take. */
+        canCollect: function(p) {
+            return !this.over && p?.owner === 'player' && !this.isDown(p) && this.canAfford(p, this.takeCost(p)) &&
+                !this.piecesOf('enemy').some(e => this.inSight(e.x, e.y));
+        },
+
+        /*  Piece p collects what it would next (see nextCollect), for a take's points, if
+            it can. Returns whether it did. */
+        collectOnce: function(p) {
+            const c = this.canCollect(p) ? this.nextCollect(p) : null;
+            if (c) {
+                const {stack, from, count} = c,
+                    label = this.itemLabel(from.item, count),
+                    taken = this.takeOut(from.holder, from.item, count);
+                stack.item.count += count;
+                this.soonerDecay(stack.item, taken);
+                this.tidyAround(p);
+                this.spend(p, this.takeCost(p));
+                this.fx(p.x, p.y, '+' + label, '--place-ink', {});
+                this.logCombat({kind:'collect', a:this.whoOf(p), what:label});
+            }
+            return !!c;
+        },
+
+        /*  Marks the corpses on piece p's cell or next to it searched (see above). */
+        searchAround: function(p) {
+            for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
+                for (const {item} of this._groundItems(p.x + dx, p.y + dy)) {
+                    if (item.remainsOf && item.inventory) item.searched = true;
+                }
+            }
+        },
+
+        /*  Each of your pieces collects all it can (see above), and looks in the corpses
+            round it. */
+        autoCollect: function() {
+            if (this.over || this.piecesOf('enemy').some(e => this.inSight(e.x, e.y))) return;
+            for (const p of this.piecesOf('player')) {
+                if (this.isDown(p)) continue;
+                this.searchAround(p);
+                while (this.collectOnce(p));
+            }
+        }
+    });
+})(hc);

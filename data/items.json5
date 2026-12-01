@@ -10,6 +10,9 @@
 	//              (grams a cubic centimetre)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
 	//   stack:     the most that make one stack (1 if not given: it doesn't stack)
+	//   autocollect: true if a new stack of it starts flagged to auto-collect (false if
+	//              not given; see js/hc/model/Collect.js): one of your pieces carrying one
+	//              picks up more of it on or next to its cell
 	//   inventory: if things can be put in it: {"capacity", "weight", "volume"}, the most
 	//              it can hold (each without limit if not given). One that holds things
 	//              doesn't stack. Its own volume should allow for what it holds.
@@ -74,7 +77,8 @@
 			"description":"Gold: what loot gives, and placing a piece costs.",
 			"material":"gold",
 			"volume":0.25,
-			"stack":100000
+			"stack":100000,
+			"autocollect":true
 		},
 		
 		// Remains
@@ -212,6 +216,7 @@
 			"material":"steel",
 			"volume":8,
 			"stack":20,
+			"autocollect":true,
 			"equip":{
 				"slot":"throw", "damage":[1, 3], "cost":0.25,
 				"attacks":{"thrown":{"increment":2, "close":-2}}
@@ -247,6 +252,7 @@
 			"material":"granite",
 			"volume":25,
 			"stack":20,
+			"autocollect":true,
 			"ammo":{"type":"stone", "damage":[1, 4]}
 		},
 		"arrow":{
@@ -257,6 +263,7 @@
 			"volume":20,
 			"weight":25,
 			"stack":20,
+			"autocollect":true,
 			"ammo":{"type":"arrow", "damage":[1, 6], "penetration":1}
 		},
 		

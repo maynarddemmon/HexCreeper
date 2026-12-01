@@ -28,7 +28,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Attacks, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
+            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -395,6 +395,7 @@
         afterPlayerAction: function() {
             this.awardKills();
             this.noticeEnemies();
+            this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
             // Auto-end once no piece can act and there's nothing to spend gold on.
@@ -432,6 +433,7 @@
             this.rallyHeal();
             this.tickEffects();
             this.noticeEnemies();
+            this.autoCollect();
             this.evaluateObjectives();
         },
         

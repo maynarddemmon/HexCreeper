@@ -6,13 +6,14 @@
     changes.
     
     Explore goes out of its way (see exploreGoal), up to the exploreDetour
-    rule's steps (8), for loot you know of (a loot tile, or gold on the ground, which it
-    takes from on or next to it: see exploreGold) and, while any of its swarm is hurt, a
-    heal tile; Go to doesn't (it's in haste). */
+    rule's steps (8), for loot you know of (a loot tile; on the ground, more of what it
+    auto-collects, or a corpse it hasn't looked in, while it auto-collects anything: see
+    Collect.js, which picks it up once it's next to it) and, while any of its swarm is hurt,
+    a heal tile; Go to doesn't (it's in haste). */
 (pkg => {
     'use strict';
     
-    const {cfg, AP_UNIT, EFFECT_EXHAUSTED, ITEM_GOLD, FIXTURE_LOOT, FIXTURE_HEAL} = pkg,
+    const {cfg, AP_UNIT, EFFECT_EXHAUSTED, FIXTURE_LOOT, FIXTURE_HEAL} = pkg,
         UNSEEN_COST = 3, // a step onto a cell you haven't seen counts as this many, so known ways come first
         SWARM_COST = 2,  // and onto one of the piece's swarm, which makes way (Follow), this many
         RADIUS = 120,    // the farthest a route goes, in steps (unseen ones counting as UNSEEN_COST)
@@ -120,8 +121,8 @@
         
         /*  Where piece p, exploring, heads next: {isGoal(x, y), radius}. A detour, if
             there's one within the exploreDetour rule's steps: a loot tile you know of, a cell
-            on or next to gold on the ground you've seen that it could carry (see
-            exploreGold), or, while any of its swarm (its whole tree) is hurt, a heal tile
+            on or next to ground you've seen with something it would collect (see
+            _collectOn), or, while any of its swarm (its whole tree) is hurt, a heal tile
             you know of with something left in it. Else the nearest cell you've seen that's
             next to one you haven't (where there's more to see). */
         exploreGoal: function(p) {
@@ -138,8 +139,9 @@
                         goals.add(this.key(f.x, f.y));
                     }
                 }
-                for (const g of this.ground.values()) {
-                    if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._goldFor(p, g)) {
+                const stacks = this.collectingStacks(p);
+                for (const g of stacks.length ? this.ground.values() : []) {
+                    if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
                         for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) goals.add(this.key(g.x + dx, g.y + dy));
                     }
                 }
@@ -149,21 +151,13 @@
                 {isGoal:this._isEdge(), radius:RADIUS};
         },
         
-        /*  Gold on ground g, loose, that piece p could carry (some of), or undefined. @private */
-        _goldFor: function(p, g) {
-            return g.inventory.items.find(it => it.kind === ITEM_GOLD && !this.addProblem(p, it, 1));
-        },
-        
-        /*  Gold piece p, exploring, can take now: loose on the ground on its cell or next to
-            it, as much as it could carry (some of); or null. (Whether it has the points is
-            the caller's to know.) */
-        exploreGold: function(p) {
-            for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
-                const g = this.groundAt(p.x + dx, p.y + dy),
-                    gold = g && this._goldFor(p, g);
-                if (gold) return gold;
-            }
-            return null;
+        /*  Whether on ground g there's something piece p, collecting into its stacks (see
+            Collect.collectingStacks), would go for: loose, more of one of them (not left),
+            or a corpse it hasn't looked in (what's in one, it can't know till it's next to
+            it). @private */
+        _collectOn: function(p, g, stacks) {
+            return g.inventory.items.some(it => it.remainsOf && it.inventory ? !it.searched :
+                !it.left && stacks.some(s => this.stacksWith({...s.item, equipped:false}, it)));
         },
         
         // Goals for routes, as isGoal(x, y). @private

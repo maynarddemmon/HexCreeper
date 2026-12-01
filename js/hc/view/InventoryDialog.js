@@ -38,7 +38,8 @@
                           Transfer
                 take      Take, or Equip or Unequip for what can be (icons)
                 drop      Drop (an icon)
-                transfer  Transfer (an icon) */
+                transfer  Transfer (an icon)
+                collect   Auto-collect (an icon, bright while on: see Collect.js) */
         COLUMNS = [
             {id:'type', width:100, sort:true},
             {id:'name', width:150, flex:1, sort:true},
@@ -47,12 +48,13 @@
             {id:'use', width:112},
             {id:'take', width:28},
             {id:'drop', width:28},
-            {id:'transfer', width:28}
+            {id:'transfer', width:28},
+            {id:'collect', width:28}
         ],
         // Each action's icon, for those shown as one
         ICONS = {
             take:'hand-grab', equip:'shield-plus', unequip:'shield-minus', drop:'arrow-down-to-line',
-            transfer:'arrow-right-left'
+            transfer:'arrow-right-left', collect:'magnet'
         },
         NUMERIC = new Set(['weight', 'volume']),
         NUMBER = {textAlign:'right', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono},
@@ -282,14 +284,14 @@
                     group: whether it's a group of holders, each a row (your pieces next to
                     the piece: no Here of its own), its rows [{id, label, name, type, rank, weight, volume,
                     weightText, volumeText, weightTip, volumeTip, eased, count, container,
-                    expanded, equipped, fluid, actions, rows}] (label: what to show; name:
+                    expanded, equipped, autocollect, fluid, actions, rows}] (label: what to show; name:
                     what it sorts by; type: its category, in words, and rank, where that
                     comes; weight and volume: numbers, what it counts for, and what to show
                     (for a container, what's in it against its limits), with tooltips (or
                     ''); eased: whether it's equipped, counting for less (shown green);
                     count: a container's count against its limit, in words, or null; rows:
                     what's in it, likewise; actions: {take,
-                    drop, transfer, equip, consume, fill, ready}, each why it can't be
+                    drop, transfer, equip, consume, fill, ready, collect}, each why it can't be
                     done, '' if it can, if it's offered: equip is Equip, or Unequip for
                     what's equipped; consume Eat, or Drink for a fluid), in the order to
                     show them unsorted (see Items.inventoryOrder). A section for a stream
@@ -303,7 +305,7 @@
                     loadBar), or null for none
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
-                tips        {take, drop, transfer, equip, unequip, ready, eat, drink,
+                tips        {take, drop, transfer, equip, unequip, ready, collect, eat, drink,
                     drinkFrom, fill}: each action's tooltip, of what it's for in words (and
                     its id, or for drinkFrom the source's ref)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
@@ -389,7 +391,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, ready} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, ready, collect} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -455,6 +457,12 @@
                             self._moving = {id:row.id, label:row.name, all:shiftDown()};
                             self.refresh();
                         }, item);
+                    }
+                    if (collect != null) {
+                        actionBtn(
+                            cell('collect'), 'collect', tips.collect(row.id, row.autocollect), collect,
+                            act('collect', row.id), item
+                        ).addDomClass(row.autocollect ? 'collecting' : 'not-collecting');
                     }
                 },
                 // The rows for rows, depth deep, sorted, and what's in each expanded one under it,
