@@ -714,32 +714,38 @@
         
         // Above the piece, as far out as its bars are below it: first, if it's yours and
         // has stat points to spend, an arrow up (in the level up colour), then an icon for
-        // each of its status effects but muted and hidden ones (see Effects.js; one whose
-        // icon hasn't loaded yet is skipped),
+        // its status effects but muted and hidden ones (see Effects.js; one whose icon
+        // hasn't loaded yet is skipped): one for those with the same icon (the cooldowns'
+        // hourglass, say), in the order the first of them comes,
         // left to right from the left side of its hex (half a cell from its middle). Where
-        // each effect's icon is goes in V.effectHits, with what to say of it (see
-        // effectAt).
+        // each icon is goes in V.effectHits, with what to say of it (of each effect it
+        // stands for, a line: see GameView's tooltip).
         drawEffects = (p, cx, cy, s) => {
             const size = Math.max(8, s * 0.2),
                 y = cy - barGap(p, s) - size,
-                icons = (p.effects ?? []).map(e => {
-                    const kind = pkg.effects.get(e.id);
-                    return [kind && !kind.muted && !kind.hidden ? kind.icon : '', '--effect-icon', e, kind];
-                });
+                icons = [],
+                byIcon = new Map();
+            for (const e of p.effects ?? []) {
+                const kind = pkg.effects.get(e.id);
+                if (!kind || kind.muted || kind.hidden || !kind.icon) continue;
+                const text = i18n(e.countdown === 1 ? 'effect-tip-turn' : 'effect-tip-turns',
+                    kind.name, kind.description ?? '', e.countdown);
+                if (byIcon.has(kind.icon)) {
+                    byIcon.get(kind.icon)[2].push(text);
+                } else {
+                    const icon = [kind.icon, '--effect-icon', [text]];
+                    byIcon.set(kind.icon, icon);
+                    icons.push(icon);
+                }
+            }
             if (p.owner === 'player' && p.statPoints?.available > 0) {
                 icons.unshift([STAT_POINTS_ICON, '--level-up']);
             }
             let x = cx - s / 2;
-            for (const [name, color, e, kind] of icons) {
+            for (const [name, color, texts] of icons) {
                 const path = name ? iconPath(name) : null;
                 if (path) {
-                    if (e) {
-                        V.effectHits.push({
-                            x, y, size,
-                            text:i18n(e.countdown === 1 ? 'effect-tip-turn' : 'effect-tip-turns',
-                                kind.name, kind.description ?? '', e.countdown)
-                        });
-                    }
+                    if (texts) V.effectHits.push({x, y, size, text:texts.join('\n')});
                     ctx.save();
                     ctx.translate(x, y);
                     ctx.scale(size / 24, size / 24);

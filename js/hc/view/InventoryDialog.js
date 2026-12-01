@@ -232,6 +232,10 @@
             initNode: function(parent, attrs) {
                 attrs.height = ROW_HEIGHT;
                 this.callSuper(parent, attrs);
+                // (Lighter while the pointer's over it, its buttons too: a CSS :hover, which
+                // the buttons' mouse events stopping where they are doesn't get in the way of;
+                // see index.html)
+                this.addDomClass('hc-inv-row');
                 for (const {id} of COLUMNS) this.addRef(id, new Cell(this, {height:ROW_HEIGHT}));
             }
         });
@@ -365,7 +369,8 @@
                             title:i18n('dlg-qty-' + action),
                             text:i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
                             max:q.fits,
-                            onConfirm:count => onAction(action, id, ref, count)
+                            onConfirm:count => onAction(action, id, ref, count),
+                            returnFocus:self
                         });
                         self.refresh(); // (a Transfer's over)
                     }

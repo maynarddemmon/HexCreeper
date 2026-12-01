@@ -750,3 +750,30 @@ test('taking, dropping or transferring some of a stack: how many is asked (all, 
     await page.keyboard.press('Enter');
     expect(await counts()).toEqual([95, 5]);
 });
+
+test('the Inventory dialog gets the focus back once the quantity dialog hides; a row lightens under the pointer', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const id = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.rules.dropCost = '0';
+        g.setGold(100);
+        return g.getPlayerCore().inventory.items.find(i => i.kind === 'gold_coin').id;
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    const drop = page.locator(`[data-item="${id}"][data-action="drop"]`),
+        bg = () => drop.evaluate(el => getComputedStyle(el.closest('.hc-inv-row')).backgroundColor);
+    await page.mouse.move(0, 0);
+    const before = await bg();
+    await drop.hover();
+    expect(await bg()).not.toBe(before);
+    await drop.click();
+    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(T('dlg-qty-drop'))).toBeHidden();
+    // (Esc now closes the Inventory dialog: the focus is in it)
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+});

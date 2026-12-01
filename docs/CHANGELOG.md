@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **UI**: effects with the same icon share one, its tooltip a line for each (the cooldowns' hourglass); Inventory dialog rows lighten under the pointer; the quantity dialog gives the focus back to the Inventory dialog (Esc and the rest work again after it).
 - **Vision radius of stats**: `visionRadius` is an expression of a piece's stats (`1 + Math.floor(4 * (wis / 3))`, was 12 for all), each piece seeing as far as its own (`Sight.visionOf`, at least 1); map overrides are expressions too (`"8"`). The tile generators make terrain out to each piece's own vision.
 - **Weapons past a hard limit** stay equipped (no more free unequip) but can't be used: no melee, shots or breaking solids and fixtures with them (`Items.isUnusable`); what's to throw past its limits can't be thrown. `unequipMisfits` went.
 - **Worn past a hard limit**: armour and the like whose hardMin/hardMax the piece's stats slip past now stays on and weighs `misfitWeight` (new rule, 2) times as much (`Items.carriedWeight`), instead of coming off for free; weapons and what's to throw are still unequipped.

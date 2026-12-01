@@ -366,3 +366,21 @@ test('a rest that ends with fatigue at its upper (nothing else on the piece) mak
     // 3 turns resting (50 to 75, 10 a turn): restless for 2
     expect(r).toEqual([false, 75, 2]);
 });
+
+test('effects with the same icon (the cooldowns\' hourglass) share one, its tooltip a line for each', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.addEffect(c, 'restless', 3);
+        g.addEffect(c, 'wakeful', 1);
+        hc.view.draw();
+    });
+    await expect.poll(() => page.evaluate(() => {
+        hc.view.draw();
+        return hc.view.effectHits?.length ?? 0;
+    })).toBe(1);
+    const [restless, wakeful] = await page.evaluate(() => [hc.effects.get('restless'), hc.effects.get('wakeful')]);
+    expect(await page.evaluate(() => hc.view.effectHits[0].text)).toBe(
+        T('effect-tip-turns', restless.name, restless.description, 3) + '\n' +
+        T('effect-tip-turn', wakeful.name, wakeful.description, 1)
+    );
+});

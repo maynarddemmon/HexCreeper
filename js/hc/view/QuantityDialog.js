@@ -90,10 +90,13 @@
 
 
         // Methods /////////////////////////////////////////////////////////////
-        /*  Shows it: title; text, what it's for; max, the most it can be (at least 1); and
-            onConfirm(count), called with the number chosen. */
-        show: function({title, text, max, onConfirm}) {
+        /*  Shows it: title; text, what it's for; max, the most it can be (at least 1);
+            onConfirm(count), called with the number chosen; and returnFocus, what gets the
+            focus back when it hides (the Inventory dialog: what had it, a row's button, is
+            likely gone by then, its rows made again). */
+        show: function({title, text, max, onConfirm, returnFocus}) {
             const self = this;
+            self._returnFocus = returnFocus;
             self.callSuper();
             self._max = Math.max(1, max);
             self._onConfirm = onConfirm;
@@ -106,6 +109,13 @@
             ide.select();
         },
 
+        hide: function(ignoreRestoreFocus) {
+            const returnFocus = this._returnFocus;
+            this._returnFocus = null;
+            this.callSuper(ignoreRestoreFocus || !!returnFocus);
+            if (returnFocus && !ignoreRestoreFocus) returnFocus.focus();
+        },
+        
         getDefaultBtn: function() {return this.getFooterView().confirmBtn;},
 
         /** @private Sets the count, kept from 1 to the most, and shows it. */
