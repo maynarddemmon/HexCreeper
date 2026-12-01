@@ -283,14 +283,14 @@
 			"description":"You've taken what you want by force.",
 			"playable":true,
 			"statAdj":{"str":2, "wis":-1, "cha":-1},
-			"items":["dagger"]
+			"items":["greatsword"]
 		},
 		"soldier":{
 			"name":"Soldier",
 			"description":"Drilled and hardened in a lord's army.",
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
-			"items":["short_sword", "leather_armor", {"kind":"gold_coin", "count":5}]
+			"items":["spear", "leather_armor", {"kind":"gold_coin", "count":5}]
 		},
 		"acolyte":{
 			"name":"Acolyte",
@@ -318,14 +318,17 @@
 			"description":"Lived off the land, tracking game through the wild.",
 			"playable":true,
 			"statAdj":{"wis":1, "dex":1, "int":-1, "cha":-1},
-			"items":["dagger", "leather_boots", {"kind":"centipede_jerky", "count":3}]
+			"items":[
+				"short_bow", {"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]}, "leather_boots",
+				{"kind":"centipede_jerky", "count":3}
+			]
 		},
 		"thief":{
 			"name":"Thief",
 			"description":"Made a living from locks, pockets and shadows.",
 			"playable":true,
 			"statAdj":{"agl":1, "dex":1, "wis":-1, "wil":-1},
-			"items":["dagger", "leather_gloves", {"kind":"gold_coin", "count":[3, 12]}]
+			"items":["dagger", {"kind":"dart", "count":8}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]}]
 		},
 		"artisan":{
 			"name":"Artisan",
@@ -367,7 +370,7 @@
 			"description":"Worked the fields from dawn to dusk.",
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
-			"items":["club", {"kind":"mushroom_jerky", "count":3}]
+			"items":["sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}]
 		},
 		"clan_smith":{
 			"name":"Clan Smith",

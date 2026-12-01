@@ -912,7 +912,7 @@
         } else if (V.attackMode && sel) {
             // The cells the selected piece can attack.
             fillCell(sel.x, sel.y, '--sel-bg');
-            for (const q of game.attackTargets(sel)) {
+            for (const q of game.attackTargets(sel, V.alt)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--attack-hover' : '--attack');
             }
         } else if ((V.attachMode || V.swapMode) && sel) {

@@ -83,6 +83,12 @@
                         if (slot && !party && (holder === p || worn)) {
                             actions.equip = why(game.equipProblem(p, it.id, !!it.equipped));
                         }
+                        // What it carries that can be thrown can be equipped to throw (Ready: see
+                        // Attacks.js), but what's there already.
+                        const ready = it.equipped && game.slotOf(it) === 'throw';
+                        if (game.isThrowable(it) && !party && holder === p && !ready) {
+                            actions.ready = why(game.equipProblem(p, it.id, false, true));
+                        }
                         if (!it.equipped) {
                             actions.transfer = why(
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
@@ -98,7 +104,7 @@
                                 insideWeight ? i18n('tip-inv-inside', formatWeight(game.itemWeight(it))) : '',
                             volumeTip:eased ? i18n('tip-inv-eased', formatVolume(game.itemVolume(it))) :
                                 insideVolume ? i18n('tip-inv-inside', formatVolume(game.itemVolume(it))) : '',
-                            label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + slot)) : name,
+                            label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + game.slotOf(it))) : name,
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions, rows:rows(it, carried, party)
                         };
@@ -192,6 +198,9 @@
                         equip:(what, id) => i18n(
                             'tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))
                         ),
+                        ready:(what, id) => i18n(
+                            'tip-ready', what, cost(game.equipCostOf(p, game.findItem(p, id).item))
+                        ),
                         // (What's worn on a corpse too)
                         unequip:(what, id) => i18n(
                             'tip-unequip', what, cost(game.equipCostOf(p, game.reachItem(p, id).item))
@@ -220,6 +229,7 @@
                     onAction:(action, id, ref, count) => {
                         const done = action === 'equip' || action === 'unequip' ?
                                 game.playerEquip(p, id, action === 'unequip') :
+                            action === 'ready' ? game.playerEquip(p, id, false, true) :
                             action === 'take' ? game.playerTake(p, id, count) :
                             action === 'drop' ? game.playerDrop(p, id, count) :
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :

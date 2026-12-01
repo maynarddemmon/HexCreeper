@@ -86,7 +86,8 @@
         // Items (see Items.js)
         ITEM_GOLD:'gold_coin', // gold: what loot gives, and placing a piece costs
         // Where a piece can equip things (an item kind's equip.slot: see Items.js)
-        EQUIP_SLOTS:['weapon', 'offhand', 'body', 'head', 'hands', 'feet'],
+        EQUIP_SLOTS:['weapon', 'offhand', 'body', 'head', 'hands', 'feet', 'throw'],
+        MAX_INCREMENT:6, // the most a weapon's range increment can be, in hexes (see Attacks.js)
         
         // What your pieces need (see Needs.js)
         NEEDS:['thirst', 'hunger', 'fatigue'],
@@ -115,6 +116,8 @@
         SLEEP_VARS: [VAR_LEVEL, ...STATS, 'fatigue', 'lowerFatigue', 'upperFatigue'],
         // the cooldown rules' (see Needs.startCooldowns): turns rested and slept
         COOLDOWN_VARS: [VAR_LEVEL, ...STATS, 'restTurns', 'sleepTurns'],
+        // the rangePenalty rule's (see Attacks.js): which range increment a target is in
+        RANGE_VARS: ['rangeIncrement'],
         XP_VARS: [VAR_XP, 'rank', 'parentRank', VAR_LEVEL], // the parentXPShare and childXPBonus rules'
         MULTI_KILL_VARS: [VAR_XP, 'killCount', VAR_LEVEL], // the multiKillBonusXP rule's
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's

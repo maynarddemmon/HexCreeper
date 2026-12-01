@@ -85,7 +85,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR,
+            STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -117,13 +117,15 @@
                 stack = entry.stack ?? 1,
                 inventory = entry.inventory === undefined ? null : parseLimits(entry.inventory) ?? undefined,
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
+                ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
                 {dose = 1, consumeCost = null, fluid = false, category = null} = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
-                    equip !== undefined && Object.values(effects).every(Boolean) && isIntOfAtLeast(dose, 1) &&
+                    equip !== undefined && ammo !== undefined && Object.values(effects).every(Boolean) &&
+                    isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && decay !== undefined;
             return ok ? {
@@ -131,7 +133,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ...effects, dose, consumeCost, fluid, category, decay
+                capacity, stack, inventory, equip, ammo, ...effects, dose, consumeCost, fluid, category, decay
             } : null;
         },
         
@@ -143,16 +145,68 @@
         parseBySpecies = v => v === undefined ? {} : Number.isFinite(v) ? {'*':v} :
             isObj(v) && Object.values(v).every(Number.isFinite) ? {...v} : null,
         
-        /*  An item kind's equip as the data has it, made usable ({slot, damage (or null),
-            penetration, armor, cost (or null)}), or undefined if it isn't. */
+        isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
+        
+        /*  A weapon's attacks as the data has them, made usable (see Attacks.js), or
+            undefined if they aren't: {melee:{range:[min, max], close}, thrown:{increment,
+            minRange, close}, ranged:{increment, maxIncrements, minRange, close, ammo}},
+            each if given (none: melee, at range [1, 1]). close: the accuracy it has
+            inside its least range (null: it can't attack that close); increment from 1 to
+            MAX_INCREMENT hexes; ammo, the ammo types it shoots. */
+        parseAttacks = v => {
+            if (v === undefined) return {melee:{range:[1, 1], close:null}};
+            const close = c => c === undefined || c === null ? null : isNum(Math.abs(c)) ? c : undefined,
+                inc = n => Number.isInteger(n) && n >= 1 && n <= MAX_INCREMENT,
+                out = {};
+            if (!isObj(v)) return undefined;
+            if (v.melee) {
+                const range = v.melee.range ?? [1, 1];
+                out.melee = {range:[...range], close:close(v.melee.close)};
+                if (!isRange(range) || range[0] < 1 || out.melee.close === undefined) return undefined;
+            }
+            if (v.thrown) {
+                const t = v.thrown;
+                out.thrown = {increment:t.increment, minRange:t.minRange ?? 2, close:close(t.close)};
+                if (!inc(out.thrown.increment) || !isIntOfAtLeast(out.thrown.minRange, 1) ||
+                    out.thrown.close === undefined) return undefined;
+            }
+            if (v.ranged) {
+                const r = v.ranged;
+                out.ranged = {
+                    increment:r.increment, maxIncrements:r.maxIncrements ?? 5, minRange:r.minRange ?? 2,
+                    close:close(r.close), ammo:r.ammo
+                };
+                if (!inc(r.increment) || !isIntOfAtLeast(out.ranged.maxIncrements, 1) ||
+                    !isIntOfAtLeast(out.ranged.minRange, 1) || out.ranged.close === undefined ||
+                    !Array.isArray(r.ammo) || !r.ammo.every(isText)) return undefined;
+            }
+            // (One thrown, or shot, is melee only as far as it says.)
+            return out;
+        },
+        
+        /*  An item kind's equip as the data has it, made usable ({slot, hands, damage (or
+            null), penetration, armor, cost (or null), attacks}), or undefined if it isn't.
+            hands: 2 for a two-handed weapon (equipping it takes the offhand's off: see
+            playerEquip). */
         parseEquip = v => {
-            const isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
-                equip = isObj(v) ? {
-                    slot:v.slot, damage:v.damage ?? null, penetration:v.penetration ?? 0, armor:v.armor ?? 0, cost:v.cost ?? null
+            const equip = isObj(v) ? {
+                    slot:v.slot, hands:v.hands ?? 1, damage:v.damage ?? null, penetration:v.penetration ?? 0,
+                    armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks)
                 } : null;
             return equip && EQUIP_SLOTS.includes(equip.slot) && (equip.damage === null || isRange(equip.damage)) &&
-                isNatNum(equip.penetration) && isNatNum(equip.armor) && (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
+                (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined &&
+                isNatNum(equip.penetration) && isNatNum(equip.armor) &&
+                (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
                 {...equip, damage:equip.damage && [...equip.damage]} : undefined;
+        },
+        
+        /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
+            penetration}: what it is for (see parseAttacks: ranged's ammo), and what it
+            does), or undefined if it isn't. */
+        parseAmmo = v => {
+            const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
+            return ammo && isText(ammo.type) && isRange(ammo.damage) && isNatNum(ammo.penetration) ?
+                {...ammo, damage:[...ammo.damage]} : undefined;
         },
         
         // The limits of what holds nothing
@@ -576,7 +630,7 @@
             p.inventory = {items:[]};
             if (corpse === NO_CORPSE) {
                 for (const it of had) {
-                    delete it.equipped;
+                    this._unequip(it);
                     this.addItem(ground, it, true);
                 }
             } else {
@@ -638,7 +692,7 @@
                 put(into);
             }
             for (const thing of decay.contentsPreserved ? it.inventory?.items ?? [] : []) {
-                delete thing.equipped;
+                this._unequip(thing);
                 put(thing);
             }
             if (this.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
@@ -697,16 +751,51 @@
             Combat.damageRange, penetrationOf and armorOf). */
         equipment: function(p) {return (p.inventory?.items ?? []).filter(it => it.equipped);},
         
+        /*  The slot item it goes in (or is in): its kind's, or 'throw' if it's equipped
+            to throw (item.slot, saved: see playerEquip), or undefined. */
+        slotOf: function(it) {return it.slot ?? this.itemKind(it).equip?.slot;},
+        
+        /*  Whether item it can be thrown (its kind has a thrown attack: see Attacks.js),
+            and so equipped to throw. */
+        isThrowable: function(it) {return !!this.itemKind(it).equip?.attacks.thrown;},
+        
         /*  What piece p has equipped in slot, or undefined. */
-        equippedIn: function(p, slot) {return this.equipment(p).find(it => this.itemKind(it).equip?.slot === slot);},
+        equippedIn: function(p, slot) {return this.equipment(p).find(it => this.slotOf(it) === slot);},
         
         /*  Piece p equips what it carries that it can, each in a slot with nothing in it
             yet, in order (as an enemy does what its profile gives it). */
         equipAll: function(p) {
+            // (Not both a two-handed weapon and something in the offhand)
+            const twoHanded = x => this.itemKind(x).equip?.hands === 2 && this.slotOf(x) === 'weapon';
             for (const it of p.inventory?.items ?? []) {
-                const slot = this.itemKind(it).equip?.slot;
-                if (slot && !this.equippedIn(p, slot)) it.equipped = true;
+                const slot = this.slotOf(it),
+                    clash = twoHanded(it) ? this.equippedIn(p, 'offhand') :
+                        slot === 'offhand' && this.equipment(p).find(twoHanded);
+                if (slot && !this.equippedIn(p, slot) && !clash) it.equipped = true;
             }
+        },
+        
+        /** @private Item it, which piece p carries, is equipped in slot, in place of
+            what's there: a two-handed weapon (equip.hands 2) takes what's in the offhand off
+            too, and something in the offhand a two-handed weapon. */
+        _equipIn: function(p, it, slot) {
+            const twoHanded = x => this.itemKind(x).equip?.hands === 2 && this.slotOf(x) === 'weapon',
+                off = [this.equippedIn(p, slot)];
+            if (slot === 'weapon' && this.itemKind(it).equip.hands === 2) off.push(this.equippedIn(p, 'offhand'));
+            if (slot === 'offhand') off.push(this.equipment(p).find(twoHanded));
+            for (const x of off) if (x && x !== it) this._unequip(x);
+            it.equipped = true;
+            if (slot === this.itemKind(it).equip.slot) {
+                delete it.slot;
+            } else {
+                it.slot = slot;
+            }
+        },
+        
+        /** @private Item it isn't equipped (in any slot). */
+        _unequip: function(it) {
+            delete it.equipped;
+            delete it.slot;
         },
         
         /*  What a piece wore when it died stays equipped on its corpse (see leaveRemains),
@@ -729,9 +818,10 @@
         /*  Why piece p can't equip item id (or with unequip, unequip it): '' if it can,
             else 'over', 'player' (not yours), 'missing' (it doesn't carry it, not in
             something it carries; to unequip, nor is it equipped where it can get at it),
-            'unequippable' (it can't be equipped), 'equipped' (or 'unequipped': it already
-            is), or 'ap' (not the points: see Combat.equipCostOf). */
-        equipProblem: function(p, id, unequip = false) {
+            'unequippable' (it can't be equipped; with toThrow, to throw: see
+            isThrowable), 'equipped' (or 'unequipped': it already is), or 'ap' (not the
+            points: see Combat.equipCostOf). */
+        equipProblem: function(p, id, unequip = false, toThrow = false) {
             const it = this._equipItem(p, id, unequip);
             let retval;
             if (this.over) {
@@ -740,9 +830,10 @@
                 retval = 'player';
             } else if (!it) {
                 retval = 'missing';
-            } else if (!this.itemKind(it).equip) {
+            } else if (!this.itemKind(it).equip || (toThrow && !unequip && !this.isThrowable(it))) {
                 retval = 'unequippable';
-            } else if (!!it.equipped !== unequip) {
+            } else if (toThrow && !unequip ? it.equipped && this.slotOf(it) === 'throw' : !!it.equipped !== unequip) {
+                // (What's equipped elsewhere can be equipped to throw: a spear, say)
                 retval = unequip ? 'unequipped' : 'equipped';
             } else if (!this.canAfford(p, this.equipCostOf(p, it))) {
                 retval = 'ap';
@@ -752,19 +843,18 @@
             return retval;
         },
         
-        /*  Piece p equips item id (in place of what's in its slot), or with unequip,
-            unequips it, for its kind's equip cost (see Combat.equipCostOf), if it can (see
-            equipProblem). Returns whether it did. */
-        playerEquip: function(p, id, unequip = false) {
-            const done = !this.equipProblem(p, id, unequip);
+        /*  Piece p equips item id (in place of what's in its slot; with toThrow, in its
+            throw slot: see slotOf), or with unequip, unequips it, for its kind's equip cost
+            (see Combat.equipCostOf), if it can (see equipProblem). Returns whether it
+            did. */
+        playerEquip: function(p, id, unequip = false, toThrow = false) {
+            const done = !this.equipProblem(p, id, unequip, toThrow);
             if (done) {
                 const it = this._equipItem(p, id, unequip);
                 if (unequip) {
-                    delete it.equipped;
+                    this._unequip(it);
                 } else {
-                    const was = this.equippedIn(p, this.itemKind(it).equip.slot);
-                    if (was) delete was.equipped;
-                    it.equipped = true;
+                    this._equipIn(p, it, toThrow ? 'throw' : this.itemKind(it).equip.slot);
                 }
                 this.fx(p.x, p.y, i18n(unequip ? 'fx-unequip' : 'fx-equip', this.itemLabel(it)), '--place-ink', {});
                 this.spend(p, this.equipCostOf(p, it));
@@ -924,7 +1014,7 @@
                 to = ref === 'ground' ? this.groundAt(p.x, p.y, true) : this.reachHolder(p, ref),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
-            delete item.equipped; // (it's no longer carried as it was)
+            this._unequip(item); // (it's no longer carried as it was)
             this.addItem(to, this.takeOut(holder, item, n), true);
             this.tidyAround(p);
             this.spend(p, cost);

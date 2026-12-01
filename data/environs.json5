@@ -160,6 +160,8 @@
 	//   composition, hp, coverage, floor: as for solids (DR and opacity from the material;
 	//     with hp it can be broken, when it's in the way; floor is left under it when it's
 	//     gone); coverage may be a formula.
+	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
+	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
 	//   moveCost: what a step onto it costs, times the floor's (default 1), or a formula; 0
 	//     or less and it's in the way, as a solid is.
 	//   destroyInto: the fixture it leaves when it's gone (broken, used up or run out).
@@ -253,6 +255,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":80,
+			"cover":6,
 			"moveCost":0,
 			"destroyInto":"broken_barricade",
 			"fillColor":"#7a5a3a",
@@ -380,6 +383,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":30,
+			"cover":4,
 			"moveCost":2,
 			"inventory":{"capacity":6, "volume":100000},
 			"contents":[

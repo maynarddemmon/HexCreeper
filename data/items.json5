@@ -15,7 +15,21 @@
 	//              doesn't stack. Its own volume should allow for what it holds.
 	//              "fluids":true: it holds fluids (a flask), and only them.
 	//   equip:     if a piece can equip it: {"slot", "damage", "penetration", "armor"}.
-	//              slot: "weapon", "offhand", "body", "head", "hands" or "feet"; damage: a
+	//              slot: "weapon", "offhand", "body", "head", "hands", "feet" or "throw"
+	//              (what's ready to throw: anything thrown can be equipped there, with
+	//              "Ready"); hands: 2 for a two-handed weapon (it can't be equipped with
+	//              something in the offhand); attacks: how it attacks (see
+	//              js/hc/model/Attacks.js), each it has of
+	//                "melee":{"range":[min, max], "close":n}: how far it reaches ([1, 1]
+	//                  if not given), and what's added to accuracy inside min (null: it
+	//                  can't attack that close);
+	//                "thrown":{"increment":n, "minRange":2, "close":null}: thrown (from the
+	//                  throw slot), as far as increment times the throwIncrements rule's;
+	//                "ranged":{"increment":n, "maxIncrements":5, "minRange":2,
+	//                  "close":null, "ammo":["<type>"]}: shot, with ammo of those types.
+	//              Increments are 1 to 6. A weapon without attacks is melee at range 1;
+	//              one with attacks but no melee attacks next to it with the piece's own
+	//              damage. damage: a
 	//              weapon's [min, max], in place of the piece's own (its species' or
 	//              profile's) while it's its weapon; penetration: a weapon's, in place of
 	//              its own (0 if not given); armor: what it adds to the piece's (0 if not
@@ -27,6 +41,8 @@
 	//              {"goblin":100, "hobgoblin":90, "*":5}: a species' own, else that of the
 	//              nearest species it extends (a hobgoblin would have a goblin's), else
 	//              "*"'s, else 0.
+	//   ammo:      {"type", "damage":[min, max], "penetration"}: what it's shot from (a
+	//              ranged weapon whose ammo has type), and the damage it does
 	//   dose:      how many of it a drink or a bite is (1 if not given)
 	//   consumeCost: what eating or drinking it costs (the consumeCost rule's if not given)
 	//   fluid:     true for a fluid (water): it goes only in what holds fluids, and is
@@ -48,7 +64,7 @@
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
-	"itemCategories":["weapon", "armor", "food", "drink", "container", "money", "remains"],
+	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "container", "money", "remains"],
 	
 	"items":{
 		// Money
@@ -115,7 +131,12 @@
 			"description":"A short blade for close work.",
 			"material":"steel",
 			"volume":65,
-			"equip":{"slot":"weapon", "damage":[1, 4], "penetration":1, "cost":0.25}
+			"equip":{
+				"slot":"weapon", "damage":[1, 4], "penetration":1, "cost":0.25,
+				"attacks":{
+					"thrown":{"increment":2, "close":-2}
+				}
+			}
 		},
 		"short_sword":{
 			"category":"weapon",
@@ -140,6 +161,103 @@
 			"material":"ironwood",
 			"volume":500,
 			"equip":{"slot":"weapon", "damage":[1, 6], "cost":0.25}
+		},
+		
+		// Reach: two-handed, past the piece next to it
+		"spear":{
+			"category":"weapon",
+			"name":"spear",
+			"description":"An ash shaft with a steel head: it keeps foes at bay, and it can be thrown.",
+			"material":"oakwood",
+			"volume":1500,
+			"weight":1600,
+			"equip":{
+				"slot":"weapon", "hands":2, "damage":[1, 8], "penetration":1, "cost":0.5,
+				"attacks":{
+					"melee":{"range":[1, 2]},
+					"thrown":{"increment":2, "close":null}
+				}
+			}
+		},
+		"pike":{
+			"category":"weapon",
+			"name":"pike",
+			"description":"A long spear: deadly two or three hexes off, clumsy up close.",
+			"material":"oakwood",
+			"volume":3500,
+			"weight":3000,
+			"equip":{
+				"slot":"weapon", "hands":2, "damage":[1, 10], "penetration":2, "cost":0.5,
+				"attacks":{"melee":{"range":[2, 3], "close":-30}}
+			}
+		},
+		"greatsword":{
+			"category":"weapon",
+			"name":"greatsword",
+			"plural":"greatswords",
+			"description":"A two-handed blade, long enough to reach past the foe next to you.",
+			"material":"steel",
+			"volume":400,
+			"equip":{
+				"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":2, "cost":0.5,
+				"attacks":{"melee":{"range":[1, 2]}}
+			}
+		},
+		
+		// Thrown, shot, and what's shot
+		"dart":{
+			"category":"weapon",
+			"name":"dart",
+			"description":"A weighted throwing dart.",
+			"material":"steel",
+			"volume":8,
+			"stack":20,
+			"equip":{
+				"slot":"throw", "damage":[1, 3], "cost":0.25,
+				"attacks":{"thrown":{"increment":2, "close":-2}}
+			}
+		},
+		"sling":{
+			"category":"weapon",
+			"name":"sling",
+			"description":"A leather cradle on two cords, for hurling stones.",
+			"material":"leather",
+			"volume":60,
+			"equip":{
+				"slot":"weapon", "cost":0.25,
+				"attacks":{"ranged":{"increment":3, "ammo":["stone"]}}
+			}
+		},
+		"short_bow":{
+			"category":"weapon",
+			"name":"short bow",
+			"description":"A bow of horn and wood, short enough to draw in a tunnel.",
+			"material":"oakwood",
+			"volume":700,
+			"weight":500,
+			"equip":{
+				"slot":"weapon", "hands":2, "cost":0.25,
+				"attacks":{"ranged":{"increment":6, "ammo":["arrow"]}}
+			}
+		},
+		"sling_stone":{
+			"category":"ammo",
+			"name":"sling stone",
+			"description":"A smooth, round stone, just right for a sling.",
+			"material":"granite",
+			"volume":25,
+			"stack":20,
+			"ammo":{"type":"stone", "damage":[1, 4]}
+		},
+		"arrow":{
+			"category":"ammo",
+			"name":"arrow",
+			"description":"A fletched arrow with an iron head.",
+			"material":"pinewood",
+			"volume":20,
+			"weight":25,
+			"stack":20,
+			"ammo":{"type":"arrow", "damage":[1, 6], "penetration":1}
 		},
 		
 		// Armour
@@ -280,6 +398,15 @@
 			"volume":2100,
 			"weight":250,
 			"inventory":{"capacity":1, "volume":2000, "fluids":true}
+		},
+		"quiver":{
+			"category":"container",
+			"name":"quiver",
+			"description":"A leather case for arrows: what it holds can be shot from it.",
+			"material":"leather",
+			"volume":1500,
+			"weight":300,
+			"inventory":{"capacity":2, "volume":1200}
 		},
 		"belt_pouch":{
 			"category":"container",

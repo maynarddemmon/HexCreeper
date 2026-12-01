@@ -107,7 +107,8 @@
                 }
                 if (V.attackMode) {
                     V.attackMode = false;
-                    if (game.playerAttack(game.getSelected(), c.x, c.y)) {
+                    // (With Alt, a throw: see Attacks.js)
+                    if (game.playerAttack(game.getSelected(), c.x, c.y, swap)) {
                         this.afterTurn();
                     } else {
                         draw();

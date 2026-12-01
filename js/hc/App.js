@@ -952,7 +952,13 @@
                     } else if (V.jumpMode) {
                         status = i18n('status-jump');
                     } else if (V.attackMode) {
-                        status = i18n('status-attack');
+                        // Over a target: how it would be attacked, how likely to hit, and for
+                        // how much (see Attacks.js)
+                        const sel = game.getSelected(),
+                            d = V.hover && sel && game.canAfford(sel) && game.pieceAt(V.hover.x, V.hover.y),
+                            attack = d && game.attackOption(sel, d, V.alt);
+                        status = attack ? i18n('status-attack-' + attack.kind, game.hitChance(sel, d, {attack}),
+                            formatRange(game.damageAgainst(sel, d, attack)), attack.dist) : i18n('status-attack');
                     } else if (V.useMode) {
                         status = i18n('status-use');
                     } else if (V.gotoMode) {

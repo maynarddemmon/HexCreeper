@@ -603,14 +603,15 @@
         /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
             where each would be; flank, what d's flanking would add: see flanking}), as it
             would be there (for the enemies' planning: see SquadAI.js; and accuracy and defence,
-            a's and d's own, if they're known already). */
+            a's and d's own, if they're known already; and attack, a's reach, throw or shot:
+            see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
             // (Each with what the floor it's on adds: see Solids.js, floors; and d's defence
             // with what being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 chance = Math.floor(evaluate(this.rules.hitChance, HIT_VARS, {
-                    accuracy:(at?.accuracy ?? this.statRule('meleeAccuracy', a)) +
+                    accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
                         (this.floorAt(ax, ay)?.offenseAdj ?? 0),
                     defence:(at?.defence ?? this.statRule('defence', d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
@@ -647,11 +648,12 @@
         
         /*  The damage attacker a's hit does, before armor: [min, max], neither below 0:
             its weapon's (what it has equipped as its weapon: see Items.equipment), or if it
-            has none (or one without damage), its own, with its damageBonus. */
-        damageRange: function(a) {
-            const bonus = this.statRule('damageBonus', a),
-                weapon = this.weaponOf(a);
-            return (weapon?.damage ?? a.damage).map(n => Math.max(0, n + bonus));
+            has none (or one without damage), its own, with its damageBonus; or with attack
+            (a throw or shot: see Attacks.js), what's thrown or shot, with its bonus. */
+        damageRange: function(a, attack) {
+            const [range, rule] = this.attackDamage(a, attack),
+                bonus = this.statRule(rule, a);
+            return range.map(n => Math.max(0, n + bonus));
         },
         
         /*  What piece p has equipped as its weapon (its kind's equip: {damage,
@@ -668,8 +670,8 @@
         
         /*  A roll of attacker a's damage, before armor (the damageRoll rule, of its range
             and two rolls), a whole number, not below 0. */
-        rollDamage: function(a) {
-            const [min, max] = this.damageRange(a);
+        rollDamage: function(a, attack) {
+            const [min, max] = this.damageRange(a, attack);
             return rolled(this.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
@@ -693,19 +695,18 @@
         },
         
         /*  Attacker a's penetration: its weapon's (what it has equipped as its weapon, or
-            if it has none, its own), and its penetrationBonus if more than 0. */
-        penetrationOf: function(a) {
-            const weapon = this.weaponOf(a);
-            return (weapon ? weapon.penetration : a.penetration) + Math.max(0, this.statRule('penetrationBonus', a));
-        },
+            if it has none, its own), and its penetrationBonus if more than 0; with attack,
+            that of what's thrown or shot (see Attacks.attackPenetration). */
+        penetrationOf: function(a, attack) {return this.attackPenetration(a, attack);},
         
         /*  How much of armor (damage reduction) gets through attacker a's penetration. */
-        armorAgainst: function(a, armor) {return Math.max(0, armor - this.penetrationOf(a));},
+        armorAgainst: function(a, armor, attack) {return Math.max(0, armor - this.penetrationOf(a, attack));},
         
-        /*  The damage attacker a's hit does to piece d, after its armor: [min, max]. */
-        damageAgainst: function(a, d) {
-            const armor = this.armorAgainst(a, this.armorOf(d));
-            return this.damageRange(a).map(n => Math.max(0, n - armor));
+        /*  The damage attacker a's hit (with attack, if given) does to piece d, after its
+            armor: [min, max]. */
+        damageAgainst: function(a, d, attack) {
+            const armor = this.armorAgainst(a, this.armorOf(d), attack);
+            return this.damageRange(a, attack).map(n => Math.max(0, n - armor));
         },
         
         // ---- The combat log ----
@@ -731,17 +732,20 @@
         },
         
         /*  Attacker a attacks piece d: a hit roll, then damage, less its armor (see above).
-            Returns the pieces destroyed (see damage), or [] if none. */
-        strike: function(a, d) {
+            With attack (see Attacks.attackOption), as that: reach, a throw or a shot (what's
+            thrown or shot lands by d, hit or miss: see Attacks.spendMissile). Returns the
+            pieces destroyed (see damage), or [] if none. */
+        strike: function(a, d, attack) {
             let lost = [];
             const roll = 1 + Math.floor(this.combatRoll() * 100),
-                chance = this.hitChance(a, d),
-                entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance};
+                chance = this.hitChance(a, d, attack ? {attack} : null),
+                entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance},
+                {x, y} = d;
             if (roll > chance) {
                 this.logCombat({kind:'miss', ...entry});
                 this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
             } else {
-                const dmg = Math.max(0, this.rollDamage(a) - this.armorAgainst(a, this.armorOf(d)));
+                const dmg = Math.max(0, this.rollDamage(a, attack) - this.armorAgainst(a, this.armorOf(d), attack));
                 if (dmg > 0) {
                     this.logCombat({kind:'hit', ...entry, dmg});
                     lost = this.damage(d, dmg, a);
@@ -750,6 +754,7 @@
                     this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
                 }
             }
+            if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y);
             return lost;
         },
         

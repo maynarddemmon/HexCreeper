@@ -32,7 +32,8 @@
         /*  Each section's columns, left to right: id, width (the least, for name, which
             takes what's left), and whether it sorts (sort). The rest hold buttons, with no
             heading but the section's own actions:
-                use       Eat or Drink, and Fill (something that holds fluids), from its
+                use       Eat or Drink, Fill (something that holds fluids), and Ready (to
+                          throw: what can be thrown), from its
                           left, between separators; for a stream or pool, Drink; Here, in a
                           Transfer
                 take      Take, or Equip or Unequip for what can be (icons)
@@ -288,7 +289,7 @@
                     ''); eased: whether it's equipped, counting for less (shown green);
                     count: a container's count against its limit, in words, or null; rows:
                     what's in it, likewise; actions: {take,
-                    drop, transfer, equip, consume, fill}, each why it can't be
+                    drop, transfer, equip, consume, fill, ready}, each why it can't be
                     done, '' if it can, if it's offered: equip is Equip, or Unequip for
                     what's equipped; consume Eat, or Drink for a fluid), in the order to
                     show them unsorted (see Items.inventoryOrder). A section for a stream
@@ -302,7 +303,7 @@
                     loadBar), or null for none
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
-                tips        {take, drop, transfer, equip, unequip, eat, drink,
+                tips        {take, drop, transfer, equip, unequip, ready, eat, drink,
                     drinkFrom, fill}: each action's tooltip, of what it's for in words (and
                     its id, or for drinkFrom the source's ref)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
@@ -388,7 +389,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, ready} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -430,6 +431,7 @@
                         uses.push([action, tips[action](row.label, row.id), consume, act(action, row.id)]);
                     }
                     if (fill != null) uses.push(['fill', tips.fill(row.label), fill, act('fill', row.id)]);
+                    if (ready != null) uses.push(['ready', tips.ready(row.label, row.id), ready, act('ready', row.id)]);
                     if (uses.length) {
                         const group = useGroup(cell('use'));
                         uses.forEach(([action, tip, problem, onClick], i) => {

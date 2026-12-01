@@ -19,7 +19,7 @@
             isObj,
             attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -108,6 +108,18 @@
             rexpr('damageRoll', DAMAGE_VARS),
             rexpr('damageBonus', STAT_VARS),
             rexpr('penetrationBonus', STAT_VARS),
+            // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,
+            // how many increments far a piece throws, what each increment past the first
+            // takes from accuracy (of rangeIncrement), what each piece in the way does, and
+            // how likely (%) ammo is to break
+            rexpr('thrownAccuracy', STAT_VARS),
+            rexpr('rangedAccuracy', STAT_VARS),
+            rexpr('thrownDamageBonus', STAT_VARS),
+            rexpr('rangedDamageBonus', STAT_VARS),
+            rexpr('throwIncrements', STAT_VARS),
+            rexpr('rangePenalty', RANGE_VARS),
+            rexpr('pieceInLine', STAT_VARS),
+            rexpr('ammoBreak', STAT_VARS),
             rexpr('xpToLevel', STAT_VARS),
             rexpr('xpValue', STAT_VARS),
             rexpr('statPointsPerLevel', STAT_VARS), // stat points to spend, at each level up (of the new level)

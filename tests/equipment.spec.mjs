@@ -7,7 +7,10 @@ test('item kinds that can be equipped: a slot, and a weapon\'s damage and penetr
     await startGame(page);
     const r = await page.evaluate(() => ['long_sword', 'chain_shirt', 'leather_boots', 'corpse'].map(id => hc.items.get(id).equip));
     // As items.json5 has them, with what isn't given at its default
-    const equip = id => ({damage:null, penetration:0, armor:0, ...readData('items.json5').items[id].equip});
+    const equip = id => ({
+        damage:null, penetration:0, armor:0, hands:1, attacks:{melee:{range:[1, 1], close:null}},
+        ...readData('items.json5').items[id].equip
+    });
     expect(r).toEqual([equip('long_sword'), equip('chain_shirt'), equip('leather_boots'), null]);
 });
 

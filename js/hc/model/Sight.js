@@ -72,6 +72,36 @@
             return range >= dist;
         },
         
+        // The line of fire from piece a to cell b (a shot, a throw, or a reach past the
+        // cells next to it: see Attacks.js): null if it's blocked, else {pieces, cover},
+        // the pieces in the way and the cover of the fixtures in the way (see
+        // Fixtures.js: cover). A cell blocks it if it's a solid, or nothing can be seen
+        // through it (a shut door); along an edge the better of the cells on either side
+        // counts (one not blocking, then one with less in the way). The end cells don't
+        // count.
+        lineOfFire: function(a, b) {
+            const dist = hexDist(a, b),
+                cell = ([x, y]) => {
+                    const tile = this.tiles.get(this.key(x, y)),
+                        q = this.pieceAt(x, y),
+                        f = this.fixtures.get(this.key(x, y));
+                    return tile?.kind === TILE_TYPE_SOLID || this.seeThrough(x, y) <= 0 ? null : {
+                        pieces:q && q !== a ? 1 : 0, cover:f ? Math.max(0, this.fixtureValue(f, 'cover') || 0) : 0
+                    };
+                },
+                worse = c => c ? c.pieces * 1000 + c.cover : Infinity;
+            let pieces = 0, cover = 0;
+            for (let i = 1; i < dist; i++) {
+                lineCellInto(a, b, dist, i, 1, LEFT);
+                lineCellInto(a, b, dist, i, -1, RIGHT);
+                const l = cell(LEFT), r = cell(RIGHT), c = worse(l) <= worse(r) ? l : r;
+                if (!c) return null;
+                pieces += c.pieces;
+                cover += c.cover;
+            }
+            return {pieces, cover};
+        },
+        
         // The share of sight that gets through (x, y): 1, or for a solid, 1 less its
         // opacity (Solids.js); none for a solid of an unknown subtype. A fixture there lets
         // through 1 less its opacity of that (Fixtures.fixtureOpacity).

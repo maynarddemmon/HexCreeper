@@ -63,6 +63,23 @@
 		"damageBonus":"(str - 10) / 2",
 		"penetrationBonus":"(str - 10) / 4",
 		
+		// Reach, throws and shots (see js/hc/model/Attacks.js). A throw's accuracy is
+		// thrownAccuracy, and its damage what's thrown, with thrownDamageBonus (str and dex
+		// alike); a shot's rangedAccuracy, and the ammo's damage with rangedDamageBonus.
+		// A throw goes as far as its increment times throwIncrements; a shot its weapon's
+		// increment times its maxIncrements (5). rangePenalty is what's taken from accuracy
+		// for the increment the target is in (rangeIncrement, from 1); pieceInLine for each
+		// piece in the way (a fixture in the way takes its cover). ammoBreak: the % chance
+		// a shot's ammo breaks (else it lands by the target, to be picked up).
+		"thrownAccuracy":"dex + level",
+		"rangedAccuracy":"dex + level",
+		"thrownDamageBonus":"((str - 10) + (dex - 10)) / 4",
+		"rangedDamageBonus":"(dex - 10) / 2",
+		"throwIncrements":"Math.max(1, Math.floor(str / 4))",
+		"rangePenalty":"-2 * (rangeIncrement - 1)",
+		"pieceInLine":"-2",
+		"ammoBreak":"20",
+		
 		// Action points, in points (not rounded: kept in hundredths). A pool is at least a
 		// point, and an action; an action or a jump costs at least 0.1.
 		"apPool":"1 + con / 10",           // the most a piece can have

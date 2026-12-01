@@ -28,7 +28,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
+            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Attacks, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -235,7 +235,12 @@
                             broken++;
                         }
                     } else if (this.pieces.has(h.target.id)) {
-                        const lost = this.strike(h.attacker, h.target);   // includes pieces linked below the target
+                        // (Your piece's melee, as its weapon has it: a spear next to it, say;
+                        // see Attacks.attackOption)
+                        const option = h.attack ?? (h.attacker.owner === 'player' ?
+                                this.attackOption(h.attacker, h.target) : null),
+                            attack = h.attack || option?.kind === 'melee' ? option : null,
+                            lost = this.strike(h.attacker, h.target, attack);   // includes pieces linked below the target
                         kills += lost.length;
                     }
                 }
@@ -351,17 +356,36 @@
             return hit;
         },
         
-        /*  The cells next to piece p it can attack now ({x, y}): none if it isn't yours or
-            hasn't the points. */
-        attackTargets: function(p) {
-            return p?.owner === 'player' && this.canAfford(p) ?
-                pkg.hex.dirs.map(([dx, dy]) => ({x:p.x + dx, y:p.y + dy})).filter(c => this.attackAt(p, c.x, c.y)) : [];
+        /*  The cells piece p can attack now ({x, y, attack}): next to it, an enemy (as
+            it would attack it: see Attacks.attackOption), a solid or a fixture it can
+            break; further off, an enemy it can reach, throw at or shoot (only a throw, with
+            forceThrow); none if it isn't yours or hasn't the points. */
+        attackTargets: function(p, forceThrow = false) {
+            if (p?.owner !== 'player' || !this.canAfford(p)) return [];
+            const out = [];
+            if (!forceThrow) {
+                for (const [dx, dy] of pkg.hex.dirs) {
+                    const x = p.x + dx, y = p.y + dy, hit = this.attackAt(p, x, y),
+                        attack = hit && !hit.solid && !hit.fixture ? this.attackOption(p, hit.target) : null;
+                    if (hit && (attack || hit.solid || hit.fixture)) out.push({x, y, attack});
+                }
+            }
+            for (const e of this.piecesOf('enemy')) {
+                const near = pkg.hexDist(p, e) === 1,
+                    attack = !near || forceThrow ? this.attackOption(p, e, forceThrow) : null;
+                if (attack) out.push({x:e.x, y:e.y, attack});
+            }
+            return out;
         },
         canAttack: function(p) {return this.attackTargets(p).length > 0;},
-        playerAttack: function(p, x, y) {
-            const done = this.attackTargets(p).some(c => c.x === x && c.y === y);
+        
+        /*  Piece p attacks (x, y), if it can (see attackTargets; with forceThrow, by
+            throwing), for an action. Returns whether it did. */
+        playerAttack: function(p, x, y, forceThrow = false) {
+            const target = this.attackTargets(p, forceThrow).find(c => c.x === x && c.y === y),
+                done = !!target;
             if (done) {
-                this.applyHits(p, [this.attackAt(p, x, y)]);
+                this.applyHits(p, [{...this.attackAt(p, x, y), attack:target.attack}]);
                 if (this.pieces.has(p.id)) this.spend(p);
                 this.afterPlayerAction();
             }
