@@ -248,10 +248,11 @@
             }
         },
         
-        // Whether (x, y) holds a tile of the same kind and subtype as t, if t is a solid, a
-        // hole or a floor: tiles like that run together.
+        // Whether (x, y) holds a tile of the same kind and subtype as t, if t is a solid or a
+        // hole: tiles like that run together. (Floors don't: each has its grid lines, as the
+        // base floor does, so distance can be judged across them.)
         sameTerrain = (t, x, y) => {
-            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE || t.kind === TILE_TYPE_FLOOR) && game.tiles.get(game.key(x, y));
+            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE) && game.tiles.get(game.key(x, y));
             return !!n && n.kind === t.kind && n.subtype === t.subtype;
         },
         
@@ -271,7 +272,7 @@
         },
         
         // A floor tile: its hex (and half a pixel more, so there's no seam) in its subtype's
-        // colour, so floors of a kind run together (with no grid lines between them).
+        // colour (the grid lines go over it, as on the base floor).
         drawFloor = t => {
             ctx.beginPath();
             addCellPath(t.x, t.y, -0.5);

@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **Floor tiles get grid lines** (ice, loose stone, streams): they no longer run together with their own kind (`Render.sameTerrain` is for solids and holes only), so distance can be judged across them.
 - **Range lines**: thicker (3 px), one translucent blue (`--range-line` in index.html) for every increment; the attack-mode tints keep their colours.
 - **Slots**: a piece's capacity (stacks) is now its species' `slots` (15 if not given) with its backgrounds' `slotAdj` (urchin, thief +1; farmhand, hermit −1), through the `carryCapacity` rule (now `"slots"`, was `10 + str / 2`); what's equipped takes no slot.
 - **Faster drawing**: cell outlines are closed with a line instead of `closePath` (slow in long paths), so `fillCells` fills all its cells as one path; known cells on screen are looked up once a frame into a grid; the grid lines look up a cell's tile only where needed. About 3x quicker zoomed out in the ice caverns.
