@@ -9,7 +9,7 @@
         } = V,
         
         {
-            cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT},
+            cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE},
             TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
             AP_UNIT, VITAL_UNIT, hexDist
@@ -1275,6 +1275,37 @@
             ctx.strokeText(text, sx, y);
             ctx.fillStyle = css('--attack-label');
             ctx.fillText(text, sx, y);
+        }
+        
+        // What's thrown or shot, in flight (see Animation.missileFx): from where it was
+        // thrown to where it lands, if either is in sight; a line along its flight, a dot
+        // or a cross, spinning if it spins.
+        for (const f of game.effects) {
+            const m = f.missile,
+                age = m ? (now - f.t0) / f.dur : -1;
+            if (age < 0 || age >= 1 || !(inSight(f.x, f.y) || inSight(...m.from))) continue;
+            const [ax, ay] = cellCenter(...m.from),
+                [bx, by] = cellCenter(f.x, f.y),
+                spin = m.spin ? 2 * Math.PI * MISSILE.SPIN * age * f.dur / 1000 : 0;
+            ctx.save();
+            ctx.translate(ax + (bx - ax) * age, ay + (by - ay) * age);
+            ctx.rotate(Math.atan2(by - ay, bx - ax) + spin);
+            ctx.strokeStyle = ctx.fillStyle = css(f.color);
+            ctx.lineWidth = Math.max(1, m.width * s);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (m.shape === 'dot') {
+                ctx.arc(0, 0, Math.max(1.5, m.size * s), 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const r = (m.shape === 'cross' ? m.size : m.length / 2) * s;
+                ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
+                if (m.shape === 'cross') {
+                    ctx.moveTo(0, -r); ctx.lineTo(0, r);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
         }
         
         // Floating text, death bursts and level up rings

@@ -52,6 +52,12 @@
 	//              "*"'s, else 0.
 	//   ammo:      {"type", "damage":[min, max], "penetration"}: what it's shot from (a
 	//              ranged weapon whose ammo has type), and the damage it does
+	//   missile:   what it looks like thrown or shot, when moves are animated: {"shape":
+	//              "line" (along its flight: "length", "width"), "dot" ("size", the
+	//              radius) or "cross" ("size", each arm; "width"), "spin":true to spin as it
+	//              flies}, sizes in hex sides (length 0.5, width 0.03, size 0.1 if not
+	//              given). Without one, it's a spear's line (cfg.MISSILE.line), longer or
+	//              shorter by its weight (see js/hc/model/Animation.js)
 	//   dose:      how many of it a drink or a bite is (1 if not given)
 	//   consumeCost: what eating or drinking it costs (the consumeCost rule's if not given)
 	//   fluid:     true for a fluid (water): it goes only in what holds fluids, and is
@@ -141,6 +147,7 @@
 			"description":"A short blade for close work.",
 			"material":"steel",
 			"volume":65,
+			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
 			"equip":{
 				"slot":"weapon", "damage":[1, 4], "penetration":1, "cost":0.25,
 				"attacks":{
@@ -189,6 +196,7 @@
 			"material":"oakwood",
 			"volume":1500,
 			"weight":1600,
+			"missile":{"shape":"line", "length":0.9, "width":0.07},
 			"equip":{
 				"slot":"weapon", "hands":2, "damage":[1, 8], "penetration":1, "cost":0.5, "requires":{"str":{"min":11}},
 				"attacks":{
@@ -267,7 +275,8 @@
 			"volume":25,
 			"stack":20,
 			"autocollect":true,
-			"ammo":{"type":"stone", "damage":[1, 5]}
+			"ammo":{"type":"stone", "damage":[1, 5]},
+			"missile":{"shape":"dot", "size":0.08}
 		},
 		"arrow":{
 			"category":"ammo",
@@ -278,7 +287,8 @@
 			"weight":25,
 			"stack":20,
 			"autocollect":true,
-			"ammo":{"type":"arrow", "damage":[1, 6], "penetration":1}
+			"ammo":{"type":"arrow", "damage":[1, 6], "penetration":1},
+			"missile":{"shape":"line", "length":0.5, "width":0.03}
 		},
 		
 		// Armour

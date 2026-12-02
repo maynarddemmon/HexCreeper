@@ -407,16 +407,20 @@
             lands by it (in the cell before it, on the way, for a solid). Returns whether it
             broke it. */
         strikeThing: function(a, t, solid, attack) {
-            const roll = 1 + Math.floor(this.combatRoll() * 100),
-                {x, y} = t;
-            let broken = false;
-            if (roll > this.thingHitChance(a, t, solid, attack)) {
-                this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
-            } else {
-                broken = solid ? this.damageSolid(t, a, attack) : this.damageFixture(t, a, attack);
-            }
-            if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, ...(solid ? this.cellBefore(a, t) : [x, y]));
-            return broken;
+            // (What a throw or a shot does shows once it lands: see Animation.flight)
+            const [lx, ly] = solid && attack && attack.kind !== 'melee' ? this.cellBefore(a, t) : [t.x, t.y];
+            return this.flight(a, attack, lx, ly, () => {
+                const roll = 1 + Math.floor(this.combatRoll() * 100),
+                    {x, y} = t;
+                let broken = false;
+                if (roll > this.thingHitChance(a, t, solid, attack)) {
+                    this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
+                } else {
+                    broken = solid ? this.damageSolid(t, a, attack) : this.damageFixture(t, a, attack);
+                }
+                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly);
+                return broken;
+            });
         },
         
         /*  The cell next to t on the way from piece a: next to t, a step nearer a, and not

@@ -209,6 +209,22 @@
                 BUMP_MS:250
             },
             
+            // A thrown or shot item's flight (see Animation.missileFx): HEX_MS a hex, from
+            // MIN_MS to MAX_MS (at the Animation speed preference); one that spins turns
+            // SPIN turns a second. What has no missile of its own (items.json5) is line (a
+            // spear's), its length times its weight over WEIGHT (a spear's), from MIN_SCALE
+            // to MAX_SCALE.
+            MISSILE:{
+                HEX_MS:35,
+                MIN_MS:120,
+                MAX_MS:400,
+                SPIN:2,
+                line:{shape:'line', length:0.9, width:0.07, size:0.1, spin:false},
+                WEIGHT:1600,
+                MIN_SCALE:0.3,
+                MAX_SCALE:1.5
+            },
+            
             // Look //
             PIECE_R:0.25, // piece radius as a fraction of a cell
             CORE_BORDER:0.08, // your core's thick border; the core is bigger by this much

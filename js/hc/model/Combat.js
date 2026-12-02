@@ -753,26 +753,29 @@
             thrown or shot lands by d, hit or miss: see Attacks.spendMissile). Returns the
             pieces destroyed (see damage), or [] if none. */
         strike: function(a, d, attack) {
-            let lost = [];
-            const roll = 1 + Math.floor(this.combatRoll() * 100),
-                chance = this.hitChance(a, d, attack ? {attack} : null),
-                entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance},
-                {x, y} = d;
-            if (roll > chance) {
-                this.logCombat({kind:'miss', ...entry});
-                this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
-            } else {
-                const dmg = Math.max(0, this.rollDamage(a, attack) - this.armorAgainst(a, this.armorOf(d), attack));
-                if (dmg > 0) {
-                    this.logCombat({kind:'hit', ...entry, dmg});
-                    lost = this.damage(d, dmg, a);
+            // (What a throw or a shot does shows once it lands: see Animation.flight)
+            return this.flight(a, attack, d.x, d.y, () => {
+                let lost = [];
+                const roll = 1 + Math.floor(this.combatRoll() * 100),
+                    chance = this.hitChance(a, d, attack ? {attack} : null),
+                    entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance},
+                    {x, y} = d;
+                if (roll > chance) {
+                    this.logCombat({kind:'miss', ...entry});
+                    this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
                 } else {
-                    this.logCombat({kind:'soak', ...entry});
-                    this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
+                    const dmg = Math.max(0, this.rollDamage(a, attack) - this.armorAgainst(a, this.armorOf(d), attack));
+                    if (dmg > 0) {
+                        this.logCombat({kind:'hit', ...entry, dmg});
+                        lost = this.damage(d, dmg, a);
+                    } else {
+                        this.logCombat({kind:'soak', ...entry});
+                        this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
+                    }
                 }
-            }
-            if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y);
-            return lost;
+                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y);
+                return lost;
+            });
         },
         
         // ---- Experience ----

@@ -119,13 +119,15 @@
                 inventory = entry.inventory === undefined ? null : parseLimits(entry.inventory) ?? undefined,
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
+                missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {dose = 1, consumeCost = null, fluid = false, category = null, autocollect = false} = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
-                    equip !== undefined && ammo !== undefined && Object.values(effects).every(Boolean) &&
+                    equip !== undefined && ammo !== undefined && missile !== undefined &&
+                    Object.values(effects).every(Boolean) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && decay !== undefined && typeof autocollect === 'boolean';
@@ -134,7 +136,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, ...effects, dose, consumeCost, fluid, category, decay,
+                capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category, decay,
                 autocollect:autocollect && stack > 1
             } : null;
         },
@@ -233,6 +235,17 @@
             const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
             return ammo && isText(ammo.type) && isRange(ammo.damage) && isNatNum(ammo.penetration) ?
                 {...ammo, damage:[...ammo.damage]} : undefined;
+        },
+        
+        /*  What a thrown or shot item looks like in flight, as the data has it, made
+            usable ({shape: 'line', 'dot' or 'cross'; length, width, size, in hex sides;
+            spin}), or undefined if it isn't (see Animation.missileFx). */
+        parseMissile = v => {
+            const m = isObj(v) ? {
+                shape:v.shape, length:v.length ?? 0.5, width:v.width ?? 0.03, size:v.size ?? 0.1, spin:v.spin ?? false
+            } : null;
+            return m && ['line', 'dot', 'cross'].includes(m.shape) && typeof m.spin === 'boolean' &&
+                [m.length, m.width, m.size].every(n => isNum(n) && n > 0) ? m : undefined;
         },
         
         // The limits of what holds nothing

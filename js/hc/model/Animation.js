@@ -4,14 +4,53 @@
 (pkg => {
     'use strict';
     
-    const {cfg:{ANIM}} = pkg;
+    const {cfg:{ANIM, MISSILE}, hexDist} = pkg;
     
     pkg.Animation = new JS.Module('Animation', {
         // An effect at (x, y), for the view to play. opts.follow, a piece's id, keeps it on
-        // that piece, wherever it's drawn (moving with it), while it's there.
+        // that piece, wherever it's drawn (moving with it), while it's there. While a
+        // missile flies (see flight), it waits till it lands, without a bump (the missile
+        // has that).
         fx: function(x, y, text, color, opts = {}) {
-            this.effects.push({x, y, text, color, t0:this.actionStart() + (opts.delay || 0), ...opts});
+            if (this.fxDelay && opts.bump) opts = {...opts, bump:null};
+            this.effects.push({x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay, ...opts});
             if (opts.bump && this.inSight(x, y)) this.actionTakes(pkg.animMs(ANIM.BUMP_MS));
+        },
+        
+        /*  Piece a's attack (see Attacks.attackOption), a throw or a shot, flies to (x, y)
+            (see missileFx), and what fn does (the hit, the miss, where it lands) shows once
+            it lands there. Returns what fn does. */
+        flight: function(a, attack, x, y, fn) {
+            const delay = this.missileFx(a, attack, x, y);
+            this.fxDelay += delay;
+            try {
+                return fn();
+            } finally {
+                this.fxDelay -= delay;
+            }
+        },
+        
+        /*  What's thrown or shot in piece a's attack flies from it to (x, y), white, a
+            missile effect: {from, shape, length, width, size, spin} (see missileLook), for
+            HEX_MS a hex (cfg.MISSILE). Not with animation off, or if neither end is in
+            sight, or for a melee attack. Returns how long it flies (ms), or 0. */
+        missileFx: function(a, attack, x, y) {
+            const it = attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? attack.ammo.item : null;
+            if (!it || !ANIM.on || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
+            const ms = hexDist(a, {x, y}) * MISSILE.HEX_MS,
+                dur = pkg.animMs(Math.min(MISSILE.MAX_MS, Math.max(MISSILE.MIN_MS, ms)));
+            this.fx(x, y, '', '--missile', {missile:{from:[a.x, a.y], ...this.missileLook(it)}, dur, bump:{from:a}});
+            this.actionTakes(dur + pkg.animMs(ANIM.BUMP_MS));
+            return dur;
+        },
+        
+        /*  How item it looks in flight: its kind's missile (see items.json5), or a
+            spear's line (cfg.MISSILE.line), its length scaled by its weight. */
+        missileLook: function(it) {
+            const kind = this.itemKind(it),
+                weight = this.itemWeight(it) / it.count,
+                scale = Math.min(MISSILE.MAX_SCALE, Math.max(MISSILE.MIN_SCALE, weight / MISSILE.WEIGHT));
+            return kind.missile ?? {...MISSILE.line, length:MISSILE.line.length * scale};
         },
         
         // The view animates pieces' moves (motions: {id, from:[x, y], to:[x, y], jump, t0,
@@ -26,6 +65,7 @@
             this.track = null;            // the squad (its leader's id) acting, or null for you
             this.trackEnds = new Map();   // track -> when its next action may start
             this.openAction = null;       // the track's action being made: {t0, dur}
+            this.fxDelay = 0;             // how long effects made now wait: a missile's flight (see flight)
         },
         
         // When what's being done now shows: now, or for a squad, when its action starts.

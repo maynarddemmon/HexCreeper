@@ -403,7 +403,7 @@
                 if (t.target) {
                     this.applyHits(p, [{attacker:p, target:t.target, solid:t.solid, fixture:t.fixture, attack:t.attack}]);
                 } else {
-                    this.spendMissile(p, t.attack, x, y);
+                    this.flight(p, t.attack, x, y, () => this.spendMissile(p, t.attack, x, y));
                 }
                 if (this.pieces.has(p.id)) this.spend(p);
                 this.afterPlayerAction();
