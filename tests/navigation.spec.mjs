@@ -213,6 +213,21 @@ test('Explore: O sends the piece off a step a turn; a key stops it and does noth
     expect(at).not.toEqual([0, 0]);
 });
 
+test('Explore: S recenters on your core and doesn\'t stop it', async ({page}) => {
+    const start = await page.evaluate(() => hc.app.game.turn);
+    await page.keyboard.press('o');
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn), {timeout:10000}).toBeGreaterThan(start + 1);
+    // (Off somewhere else first)
+    await page.evaluate(() => {hc.view.panTo(...hc.hex.center(40, 40), false);});
+    await page.keyboard.press('s');
+    const [turn, cam, core] = await page.evaluate(() => {
+        const c = hc.app.game.getPlayerCore();
+        return [hc.app.game.turn, hc.view.camTarget().slice(0, 2), hc.hex.center(c.x, c.y)];
+    });
+    expect(Math.hypot(cam[0] - core[0], cam[1] - core[1])).toBeLessThan(200);
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn), {timeout:10000}).toBeGreaterThan(turn + 1);
+});
+
 test('with nothing left to see, exploring says so', async ({page}) => {
     await page.evaluate(() => {hc.cfg.VISION.fog = false;});
     await page.keyboard.press('o');

@@ -32,7 +32,7 @@ test('the start is open, and its cavern has tunnels to the neighbouring caverns 
         const seen = new Set(['0,0']), todo = [[0, 0]];
         for (const [x, y] of todo) {
             for (const [dx, dy] of hc.hex.dirs) {
-                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
                 if (!seen.has(k) && Math.abs(x + dx) < 70 && Math.abs(y + dy) < 70 && (!t || t.kind === 'floor')) {
                     seen.add(k);
                     todo.push([x + dx, y + dy]);
@@ -62,7 +62,7 @@ const reachesSites = r => {
         seen = new Set(['0,0']), todo = [[0, 0]];
     for (const [x, y] of todo) {
         for (const [dx, dy] of hc.hex.dirs) {
-            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
             if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
                 seen.add(k);
                 todo.push([x + dx, y + dy]);
@@ -440,7 +440,7 @@ test('the Caverns map plays in caverns, and a saved game in it carries on the sa
         const later = [...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort();
         g.importFromObj(data);
         g.gameMap.tileGenerator.makeBlock(5, 5);
-        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.tiles.has('0,0'), JSON.stringify(later) === JSON.stringify([...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort())]);
+        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.tiles.has(hc.cellKey(0, 0)), JSON.stringify(later) === JSON.stringify([...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort())]);
     })));
     expect(r).toEqual(['caverns', true, true]);
 });
@@ -456,7 +456,7 @@ test('with a maxSize, the network is grown from the seed to that many open cells
             const seen = new Set(['0,0']), todo = [[0, 0]];
             for (const [x, y] of todo) {
                 for (const [dx, dy] of hc.hex.dirs) {
-                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
                     if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
                         seen.add(k);
                         todo.push([x + dx, y + dy]);
@@ -523,4 +523,54 @@ test('growth is how much is grown at the start; the rest grows as you explore, a
         return {atStart:atStart < 20000, grew:size > atStart, capped:size < 20000 + 1500, same:more() === explored};
     });
     expect(r).toEqual({atStart:true, grew:true, capped:true, same:true});
+});
+
+test('places: the start cavern\'s, and the first cavern past a size (nearest its centre); saved', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const warnings = [], warn = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        const places = hc.CavernsTileGenerator.parsePlaces({
+            home:{cavern:'start'},
+            deep:{cavern:'next', when:'size >= 1500', floors:['cave_floor', 'mud']},
+            bad1:{cavern:'last'},
+            bad2:{cavern:'next'},                       // needs a when
+            bad3:{cavern:'next', when:'depth > 2'},      // not a value it has
+            bad4:{cavern:'start', floors:['lava_lake']}
+        }, 'Test');
+        const none = hc.TileGenerator.parsePlaces({a:{}}, 'Test');
+        console.warn = warn;
+        // (What each site added saw: the network's size before it, and what was found)
+        const proto = hc.CavernsTileGenerator.prototype, find = proto.findPlaces, seen = [];
+        proto.findPlaces = function(i, j, size, caverns) {
+            find.call(this, i, j, size, caverns);
+            seen.push({i, j, size, junction:this.site(i, j).junction, deep:this.placesFound.has('deep')});
+        };
+        const g = hc.app.game;
+        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{maxSize:3000}, places}};
+        g.seed = 7;
+        g.reset();
+        proto.findPlaces = find;
+        const T = g.gameMap.tileGenerator,
+            deep = T.placeOf('deep'), home = T.placeOf('home'),
+            at = seen.findIndex(s => s.deep),
+            data = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.importFromObj(data);
+        return {
+            names:Object.keys(places), warnings:warnings.length, none,
+            homeNear:hc.hexDist(home, {x:0, y:0}) === 2,
+            // Found at a cavern (not a junction) with 1500 cells before it, and not before
+            found:seen[at] && {size:seen[at].size >= 1500, junction:seen[at].junction,
+                inIt:T.cavern(seen[at].i, seen[at].j).has(deep.x + ',' + deep.y),
+                earlier:seen.slice(0, at).some(s => s.size >= 1500 && !s.junction)},
+            loaded:[g.gameMap.tileGenerator.placeOf('deep'), g.gameMap.tileGenerator.placeOf('home')],
+            deep, home
+        };
+    });
+    expect(r.names).toEqual(['home', 'deep']);
+    expect(r.warnings).toBe(5);
+    expect(r.none).toEqual({});
+    expect(r.homeNear).toBe(true);
+    expect(r.found).toEqual({size:true, junction:false, inIt:true, earlier:false});
+    expect(r.loaded).toEqual([r.deep, r.home]);
 });

@@ -97,7 +97,7 @@
                     const k = this.key(x, y);
                     v = this.hasSeen(k) ? (this.isOpen(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) :
                         this.stepOpens(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
-                        unseen && Math.abs(x) <= cfg.WORLD_LIMIT && Math.abs(y) <= cfg.WORLD_LIMIT ? UNSEEN_COST * TENTHS : 0;
+                        unseen && this.mapAt(x, y) ? UNSEEN_COST * TENTHS : 0;
                     costs.set(nk, v);
                 }
                 return v;

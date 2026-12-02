@@ -48,7 +48,7 @@ test('saving with the header button, then reloading, carries on the same game', 
     // before then the cells seen may not be up to date yet.
     const before = await snapshot(page);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')).version)).toBe(SAVE_VERSION);
-
+    
     await page.reload();
     await waitForGame(page);
     expect(await snapshot(page)).toEqual(before);
@@ -122,7 +122,7 @@ test('after losing, the last save can be loaded', async ({page}) => {
     await playABit(page);
     await saveWithButton(page);
     const before = await snapshot(page); // after saving, as above
-
+    
     await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 50, 50);
         g.damage(g.getPlayerCore(), 99, e);
@@ -229,4 +229,34 @@ test('a save loaded carries its turn, so it can\'t be saved at once; saveLockout
         return out;
     });
     expect(r).toEqual([true, true, false, true, null, false, 10, true]);
+});
+
+test('a map\'s tiles and seen cells are saved small, and come back as they were, hp and all', async ({page}) => {
+    await startGame(page);
+    await playABit(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, m = g.gameMap;
+        g.cellsInSight();
+        // A solid hit (less than its whole hp), and a floor with something of its own on it
+        const wall = g.makeTile(4, -3, 'solid', 'stone_wall'), mud = g.makeTile(-4, 2, 'floor', 'mud');
+        wall.hp = Math.max(1, wall.hp - 1);
+        mud.note = {a:1};
+        m.tiles.set(g.key(4, -3), wall);
+        m.tiles.set(g.key(-4, 2), mud);
+        const data = JSON.parse(JSON.stringify(g.exportToObj())), saved = data.maps[0],
+            copy = new hc.Game();
+        copy.importFromObj(data);
+        const same = store => [...store.values()]
+                .every(t => JSON.stringify(copy.world.tiles.get(g.key(t.x, t.y))) === JSON.stringify(t)),
+            seen = [...m.seenCells].sort((a, b) => a - b);
+        return {
+            packed:[Array.isArray(saved.tiles.keys), saved.tiles.keys.length === m.tiles.size,
+                saved.tiles.hp.length >= 1, saved.tiles.more.length],
+            tiles:[copy.world.tiles.size === m.tiles.size, same(m.tiles)],
+            seen:JSON.stringify([...copy.world.seenCells].sort((a, b) => a - b)) === JSON.stringify(seen),
+            // (Smaller by far than a list of the tiles: a few bytes a tile)
+            small:JSON.stringify(saved.tiles).length < 8 * m.tiles.size
+        };
+    });
+    expect(r).toEqual({packed:[true, true, true, 1], tiles:[true, true], seen:true, small:true});
 });

@@ -519,7 +519,7 @@ test('stepping into a chest opens it (an action) and its inventory, and never br
         hc.app.centerOn(false);
     });
     const chest = () => page.evaluate(() => {
-        const g = hc.app.game, f = g.gameMap.fixtures.get('1,0'), c = g.getPlayerCore();
+        const g = hc.app.game, f = g.gameMap.fixtures.get(hc.cellKey(1, 0)), c = g.getPlayerCore();
         return [f.state.open, f.hp, c.ap, c.x, c.y];
     });
     const [, hp] = await chest();

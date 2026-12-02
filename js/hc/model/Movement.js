@@ -56,7 +56,7 @@
         /*  How far it is from cell a to cell b (each [x, y]): see Terrain.cellDist. */
         _dist: function([ax, ay], [bx, by]) {
             // (Without bridges, as quick as can be: hex distance)
-            if (!this.gameMap.bridges.byId.size) {
+            if (!this.world.bridges.byId.size) {
                 const dq = ax - bx, dr = ay - by;
                 return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
             }
@@ -373,10 +373,13 @@
             a.y = by;
             b.x = ax;
             b.y = ay;
+            // (Across a bridge to another map: each in the other's map now)
+            this.placed(a);
+            this.placed(b);
             this.gameMap.board.set(this.key(a.x, a.y), a.id);
             this.gameMap.board.set(this.key(b.x, b.y), b.id);
             const core = [a, b].find(p => p.id === this.playerCoreId);
-            if (core) this.extendCorePath(core.x, core.y);
+            if (core) this.extendCorePath(core.x, core.y, core === a ? [ax, ay] : [bx, by]);
             this.landOnFixtures([a, b]);
             if (a.owner === 'player') this.piecesMoved();
         },
@@ -518,7 +521,7 @@
                 // Needs.js, Sleep)
                 overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
                     .map(p => p.id));
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 if (p.parentId) {
                     if (!kids.has(p.parentId)) kids.set(p.parentId, []);
                     kids.get(p.parentId).push(p.id);
@@ -561,6 +564,99 @@
         },
         
         
+        // ---- Teleporters ----
+        /*  Piece p of yours steps into (x, y), if that's a teleporter next to it (see
+            Teleporters.js): it goes through, alone, its links broken (to its parent and
+            what's linked below it), to where it lands, if it has the points for the step
+            (onto the teleporter's floor) and isn't overloaded, and somewhere will do.
+            Returns null if (x, y) isn't a teleporter next to it (a step there is something
+            else), or whether it went (not if it's off: a wall). To another map, that map is
+            made first if it isn't in play yet (see Game.mapFor), and becomes the current
+            one (the piece's: see Game.Maps in play). The map is made round the destination
+            first (see Sight.lookouts), so what's there is known. Kept as teleported, for the
+            view (see takeTeleported). */
+        teleportStep: function(p, x, y) {
+            const t = p?.owner === 'player' ? this.teleporterAt(x, y) : null,
+                i = t ? this.neighbours(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
+            if (i < 0) return null;
+            const [dx, dy] = pkg.hex.dirs[i],
+                cost = this.moveCost(p, {moves:[[p.id, x, y]]});
+            if (!t.on || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            // (From its map, which may be another than p's: one bridged to it)
+            const source = this.maps.get(t.mapId) ?? this.gameMap,
+                target = t.to.map === null || t.to.map === source.id ? source : this.mapFor(t.to.map),
+                dest = target?.teleporterDest(t);
+            if (!dest) return false;
+            // What goes (see Teleporters.js, carries): the piece alone, or with everything
+            // linked below it ("tree"), each where it is from it (as it sees it: through a
+            // bridge, past it), as near there as it can land (see landing); a cell one of them
+            // is leaving is free, one another has landed on isn't. One with nowhere stays.
+            const group = t.carries === 'tree' ? this.group(p) : [p],
+                leaving = new Set(group.map(q => this.key(q.x, q.y))),
+                landed = new Map(),
+                free = (cx, cy) => {
+                    const k = this.key(cx, cy);
+                    return this.isOpen(cx, cy) && ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
+                        (!this.pieceAt(cx, cy) || leaving.has(k));
+                };
+            this.withMap(target, () => {
+                this.arrival = {...dest, piece:p};
+                this.gameMap.tileGenerator.piecesMoved();
+                this.arrival = null;
+                const at = pkg.teleporters.landing(dest, dx, dy, free);
+                if (!at) return;
+                landed.set(p, at);
+                for (const q of group.slice(1)) {
+                    const seen = this.wayTo(p, q).to,
+                        there = {x:at[0] + seen.x - p.x, y:at[1] + seen.y - p.y},
+                        spot = pkg.teleporters.landing(there, dx, dy, free);
+                    if (spot) landed.set(q, spot);
+                }
+            });
+            const to = landed.get(p);
+            if (!to) {
+                this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
+                return false;
+            }
+            // Its link above breaks, and so does every link that doesn't go with it or ends
+            // up too long (alone, all of them: see Teleporters.js)
+            const range = target.rules.linkRange,
+                cut = [...group, ...this.children(p).filter(q => !group.includes(q))].filter(q => {
+                    if (q === p) return !!q.parentId;
+                    const parent = this.pieces.get(q.parentId);
+                    return landed.has(q) !== landed.has(parent) ||
+                        (landed.has(q) && this._dist(landed.get(q), landed.get(parent)) > range);
+                });
+            for (const q of cut) q.parentId = null;
+            if (cut.length) this.recomputeRanks();
+            const from = [p.x, p.y],
+                was = this.gameMap;
+            // (Into another map: it's the current one now, the piece's: see Game.Maps in play)
+            this.gameMap = target;
+            this.applyMoves(p, [...landed].map(([q, [lx, ly]]) => [q.id, lx, ly]), 'teleport');
+            for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n('fx-teleported') : '', '--place-ink', {});
+            this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length, carried:landed.size - 1});
+            // (Into another map: its name, over it, and in the log; and the maps bridged to
+            // it are in play, see Game.makeBridged)
+            if (target !== was) {
+                this.makeBridged();
+                this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
+                this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
+            }
+            this.teleported = {id:p.id, from, to, mapId:target.id};
+            this.spend(p, cost);
+            this.afterPlayerAction();
+            return true;
+        },
+        
+        /*  The last teleport of one of your pieces (see teleportStep), {id, from, to, mapId}
+            (the map it went to), once: or null. */
+        takeTeleported: function() {
+            const t = this.teleported ?? null;
+            this.teleported = null;
+            return t;
+        },
+        
         /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
             id is cut loose from its parent, and the one left behind (overloaded, or what's
             beyond it) says so. Counted in leftBehind (see AutoPilot). */
@@ -576,22 +672,30 @@
         },
         
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with
-            jump), to be animated. Returns the pieces moved. */
+            jump; or goes through a teleporter to, with jump 'teleport'), to be animated.
+            Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
             const moved = moves.map(([gid]) => this.pieces.get(gid));
-            for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
+            for (const g of moved) {
+                if (this.gameMap.board.get(this.key(g.x, g.y)) === g.id) this.gameMap.board.delete(this.key(g.x, g.y));
+            }
+            // (Where your core was: see Game.extendCorePath)
+            const coreFrom = (c => c && [c.x, c.y])(moved.find(g => g.id === this.playerCoreId));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
-                this.motionFx(g, [g.x, g.y], [x, y], jump);
+                // (Through a teleporter (jump 'teleport'), it's just there)
+                if (jump !== 'teleport') this.motionFx(g, [g.x, g.y], [x, y], jump);
                 this._leaveCell(g, jump);
                 g.x = x;
                 g.y = y;
+                // (Through a bridge or a teleporter to another map: in that map now)
+                this.placed(g);
                 this.gameMap.board.set(this.key(x, y), g.id);
             });
             if (moved.some(g => g.id === this.playerCoreId)) {
                 const core = this.getPlayerCore();
-                this.extendCorePath(core.x, core.y);
+                this.extendCorePath(core.x, core.y, jump === 'teleport' ? null : coreFrom);
             }
             if (piece.owner === 'player') {
                 this.landOnFixtures(moved);

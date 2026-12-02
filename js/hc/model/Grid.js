@@ -97,16 +97,17 @@
         lineCellInto,
         // Numeric keys for cells, for searches that look at a lot of them: {key(x, y),
         // cell(k) -> [x, y]}. Within 16384 steps of (cx, cy) a key is a small whole number,
-        // which costs nothing to make; farther off (anywhere in the world: see
-        // WORLD_LIMIT) a bigger one.
+        // which costs nothing to make; farther off (anywhere in the world, every map's
+        // cells: see GameMap.js, World) a bigger one.
         keysNear: (cx, cy) => ({
             key: (x, y) => {
                 const dx = x - cx + 16384,
                     dy = y - cy + 16384;
-                return dx >= 0 && dx < 32768 && dy >= 0 && dy < 32768 ? dx * 32768 + dy : (x + 2097152) * 4194304 + (y + 2097152);
+                return dx >= 0 && dx < 32768 && dy >= 0 && dy < 32768 ? dx * 32768 + dy :
+                    1073741824 + (x + 16777216) * 33554432 + (y + 16777216);
             },
             cell: k => k < 1073741824 ? [mathFloor(k / 32768) - 16384 + cx, k % 32768 - 16384 + cy] :
-                [mathFloor(k / 4194304) - 2097152, k % 4194304 - 2097152]
+                [mathFloor((k - 1073741824) / 33554432) - 16777216, (k - 1073741824) % 33554432 - 16777216]
         }),
         corners: (q, r) => {
             const cx = q + r / 2,
@@ -180,6 +181,18 @@
                 return disk(cq, cr, k);
             }
         };
+    };
+    
+    /*  A cell's key: the one number for cell (x, y) in the world's stores (the tiles,
+        fixtures, ground, board and seen cells: see GameMap.js, World), in sight, and
+        wherever cells are kept by where they are; quicker to make and to look up than text,
+        and smaller. x * 2^20 + y: for every y within 2^19 of 0 (the world's cells' are
+        within WORLD_LIMIT), and any x the world has. keyCell gives the cell back, [x, y]. */
+    const KEY_SPAN = 1048576;
+    pkg.cellKey = (x, y) => x * KEY_SPAN + y;
+    pkg.keyCell = k => {
+        const x = Math.round(k / KEY_SPAN);
+        return [x, k - x * KEY_SPAN];
     };
     
     // Grid distance (steps between cells) and straight-line distance squared.

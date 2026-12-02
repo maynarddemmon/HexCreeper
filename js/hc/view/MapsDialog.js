@@ -17,8 +17,7 @@
         
         PANEL_WIDTH = 480,
         
-        /*  One map: its number and name, as a button that plays it, and its description
-            below. */
+        /*  One map: its name, as a button that plays it, and its description below. */
         MapRow = new JSClass('MapRow', WideView, {
             initNode: function(parent, attrs) {
                 const self = this,
@@ -48,14 +47,12 @@
             /*  Marks the map being played. */
             setPlaying: function(playing) {
                 const gameMap = this.gameMap;
-                this._name.setText(
-                    (gameMap.number == null ? gameMap.name : i18n('map-numbered', gameMap.number, gameMap.name)) +
-                    (playing ? ' ' + i18n('map-playing') : '')
-                );
+                this._name.setText(gameMap.name + (playing ? ' ' + i18n('map-playing') : ''));
             }
         });
     
-    /*  Lists every map in data/init.json5; pressing a map's name plays it. The list is
+    /*  Lists the maps in data/init.json5 a new game can start in (origin: every map, while
+        testing: see hc.cfg.TESTING); pressing a map's name plays it. The list is
         built the first time it's shown, once the data has loaded. onPlay(mapId) is
         called when a map's name is pressed, after the dialog closes. */
     pkg.MapsDialog = new JSClass('MapsDialog', pkg.AckDialog, {
@@ -96,7 +93,7 @@
             if (!index) {
                 new Text(container, {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', text:i18n('maps-load-failed'), textColor:colorTextMuted});
             } else {
-                for (const gameMap of index.maps) {
+                for (const gameMap of index.maps.filter(m => m.origin || pkg.cfg.TESTING)) {
                     self._rows.push(new MapRow(container, {gameMap, onPlay: id => {
                         self.hide();
                         self.onPlay?.(id);

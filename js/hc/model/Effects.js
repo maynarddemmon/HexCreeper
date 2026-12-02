@@ -54,7 +54,7 @@
             that ends so becomes resting (see Needs.startResting), and nodding off sleeping
             (Needs.startSleeping). */
         tickEffects: function() {
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 if (p.effects?.length) {
                     const settled = this.effectOn(p, EFFECT_SETTLING)?.countdown === 1,
                         noddedOff = this.effectOn(p, EFFECT_NODDING_OFF)?.countdown === 1;

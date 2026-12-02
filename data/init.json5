@@ -12,58 +12,45 @@
 	// "damage") replaces the parent's. An entry may extend one that extends another, and so
 	// on. See js/hc/model/tile/Subtypes.js.
 	
-	// Every map, in the order the Maps dialog lists them, with what a list of maps
-	// needs. Each map's own file is data/gamemap/<id>.json5. A map with no "number" is
-	// listed without one. A map's file names its "tileGenerator", "spawnGenerator" and
-	// "enemyAI", {"type":..., ...attrs}, and may give "rules", {id:value}: gameplay values in place of
-	// hc.cfg's (see js/hc/model/map/Maps.js), a "seed", so it's always laid out the same
-	// (otherwise the brief offers a random one), and "goals" and "penalties" (see
-	// docs/DESIGN.md, Maps).
+	// Every map, with what a list of maps needs. Each map's own file is
+	// data/gamemap/<id>.json5. A map with "origin":true is one a new game can start in:
+	// the Maps dialog lists those, in this order (all of them, with ?testing=true in the
+	// page's address, to try out a map that would take a while to reach). The rest are
+	// reached from others (by teleporters and level bridges). A map's file names its
+	// "tileGenerator", "spawnGenerator" and "enemyAI", {"type":..., ...attrs}, and may give
+	// "rules", {id:value}: gameplay values in place of hc.cfg's (see js/hc/model/map/Maps.js),
+	// a "seed", so it's always laid out the same (otherwise the brief offers a random one),
+	// and "goals" and "penalties" (see docs/DESIGN.md, Maps).
 	"maps":[
 		{
 			"id":"endless",
+			"origin":true,
 			"name":"Endless Play",
 			"description":"No goals and no end. Grow your swarm and see how long you last."
 		},{
 			"id":"open_ground",
-			"number":1,
+			"origin":true,
 			"name":"Open Ground",
 			"description":"Wide open country with nowhere to hide, and the enemy comes often."
 		},{
 			"id":"warrens",
-			"number":2,
+			"origin":true,
 			"name":"The Warrens",
 			"description":"Small chambers joined by narrow doors. You won't see much coming."
 		},{
 			"id":"hedge_maze",
-			"number":3,
+			"origin":true,
 			"name":"Hedge Maze",
 			"description":"A maze of hedges."
 		},{
 			"id":"caverns",
-			"number":4,
+			"origin":true,
 			"name":"Caverns",
 			"description":"Caverns deep in the rock, joined by winding tunnels."
 		},{
 			"id":"ice_caverns",
-			"number":5,
 			"name":"Ice Caverns",
 			"description":"Caverns deep in the ice, joined by twisty tunnels."
-		},{
-			"id":"empty_caverns",
-			"number":6,
-			"name":"Empty Caverns",
-			"description":"Empty Caverns deep in the rock, joined by winding tunnels."
-		},{
-			"id":"empty_ice_caverns",
-			"number":7,
-			"name":"Empty Ice Caverns",
-			"description":"Empty Caverns deep in the ice, joined by twisty tunnels."
-		},{
-			"id":"bridge_test",
-			"number":8,
-			"name":"Bridge Test",
-			"description":"A test of level bridges: step into the row of Vithrael just north of where you start, and come out by its twin, 52 hexes east."
 		}
 	],
 	

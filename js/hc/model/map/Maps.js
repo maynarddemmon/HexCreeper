@@ -14,8 +14,11 @@
             if (!Base.has(config.type)) {
                 throw new Error(where + ' has an unknown type: ' + config.type);
             }
-            const {type, ...attrs} = config;
-            return {type, attrs:Base.cleanAttrs(type, attrs, where)};
+            const {type, places, ...attrs} = config,
+                out = {type, attrs:Base.cleanAttrs(type, attrs, where)};
+            // (A tile generator's places: see TileGenerator.parsePlaces)
+            if (Base === pkg.TileGenerator) out.places = Base.types[type].parsePlaces(places, where);
+            return out;
         },
         
         // Loads a JSON5 file. Calls back with the parsed data, or null if it couldn't be
@@ -96,9 +99,10 @@
         their tables merged into one.
         
         The maps. data/init.json5 lists every map with what a list of maps needs (its
-        id, name, number and description), and names the map played when there's no saved
-        game. Each map's own file, data/gamemap/<id>.json5, holds what's needed to play it,
-        and is loaded only when it's played.
+        id, name and description, and origin: whether a new game can start in it, which the
+        Maps dialog lists), and names the map played when there's no saved game. Each map's
+        own file, data/gamemap/<id>.json5, holds what's needed to play it, and is loaded
+        only when it's played.
         
         A map's file has (see docs/DESIGN.md, Maps):
             rules: gameplay values in place of their defaults, {id:value} (see Settings.js);
@@ -110,7 +114,7 @@
             goals and penalties, and optionally a seed.
         
         A map, once loaded, is its entry in init.json5 merged with its file:
-            {id, name, number, description, seed, rules:{id:value}, tileGenerator:{type,
+            {id, name, origin, description, seed, rules:{id:value}, tileGenerator:{type,
             attrs}, spawnGenerator:{type, attrs}, enemyAI:{type, attrs}, objectives:[...]}
         where objectives are its goals and penalties (see goals.fromMap). Rules and attrs
         are only those the file gives, made usable (any that can't be are skipped with a
@@ -249,8 +253,51 @@
         },
         
         /*  Calls back with the map, or null if it isn't in init.json5 or its file couldn't
-            be loaded. Each map is loaded once. */
+            be loaded. Each map is loaded once. Its linked ({id:map}) are the maps a game in
+            it may go to, through teleporters and level bridges to other maps, and through
+            theirs, and so on (itself too, if one comes back), loaded first: a map one goes to that can't be
+            loaded is left out, with a warning (its teleporters go nowhere). linked isn't
+            enumerable, so it isn't saved or copied with the map. */
         loadMap: (id, callback) => {
+            pkg.maps.loadOne(id, gameMap => {
+                if (!gameMap) {
+                    callback(null);
+                    return;
+                }
+                const linked = {},
+                    todo = [gameMap],
+                    next = () => {
+                        const m = todo.shift();
+                        if (!m) {
+                            // (Not enumerable, so it isn't saved or copied with the map: maps
+                            // link to each other)
+                            Object.defineProperty(gameMap, 'linked', {value:linked, configurable:true, writable:true});
+                            callback(gameMap);
+                            return;
+                        }
+                        const ids = [...new Set([...m.teleporters, ...m.bridges].map(t => t.to.map)
+                            .filter(to => to && to !== m.id))];
+                        let left = ids.length;
+                        if (!left) next();
+                        for (const to of ids) {
+                            pkg.maps.loadOne(to, other => {
+                                if (!other) {
+                                    console.warn('Map', m.id, 'has teleporters to map', to,
+                                        'which couldn\'t be loaded');
+                                } else if (!linked[to]) {
+                                    linked[to] = other;
+                                    todo.push(other);
+                                }
+                                if (--left === 0) next();
+                            });
+                        }
+                    };
+                next();
+            });
+        },
+        
+        /*  Calls back with the map, without the maps it's linked to (see loadMap). */
+        loadOne: (id, callback) => {
             if (loaded.has(id)) {
                 callback(loaded.get(id));
                 return;
@@ -278,6 +325,7 @@
                             enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
                             objectives:pkg.goals.fromMap(data),
                             bridges:pkg.bridges.parse(data.bridges, where),
+                            teleporters:pkg.teleporters.parse(data.teleporters, where),
                             // (Its own background block for characters, if it has one: else the data's)
                             character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };

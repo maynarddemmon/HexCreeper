@@ -1,6 +1,12 @@
 import js from '@eslint/js';
 import globals from 'globals';
 
+// What of the game's is about cells where they are in the world (see the generators' rule,
+// below)
+const CELL_METHODS = '/^(gameMap|world|key|mapAt|pieceAt|isOpen|isHarm|isSolid|tileAt|fixtureAt|teleporterAt|' +
+    'makeTile|makeFixture|addPiece|fx|lookouts|cellsInSight|inSight|cellDist|step|neighbours|getPlayerCore|' +
+    'piecesOf|mapPieces|nearPieces|allPiecesOf)$/';
+
 export default [
     js.configs.recommended,
     {
@@ -28,6 +34,19 @@ export default [
             'no-constant-condition': ['warn', {checkLoops: false}],
             'no-useless-escape': 'off',
             'no-cond-assign': 'off'
+        }
+    },
+    {
+        // A map's generators go by its own cells, from its (0, 0): for anything about a
+        // cell they ask its MapCells (this.mapCells: see js/hc/model/MapCells.js), never the
+        // game, whose cells are where they are in the world (see GameMap.js, World).
+        files: ['js/hc/model/map/Generators.js', 'js/hc/model/map/tile/**/*.js', 'js/hc/model/map/spawn/**/*.js'],
+        rules: {
+            'no-restricted-syntax': ['error', {
+                selector: 'MemberExpression[property.name=' + CELL_METHODS + ']' +
+                    ':matches([object.name="game"], [object.property.name="game"])',
+                message: 'A generator works in its map\'s own cells: use this.mapCells (see MapCells.js), not the game.'
+            }]
         }
     },
     {

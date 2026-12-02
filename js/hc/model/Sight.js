@@ -23,14 +23,19 @@
         // Once the game is over, every cell that has been seen counts as in sight, so the
         // board you'd found can be seen at the end (and Render shows every enemy). Cells in
         // sight are added to seenCells, so what's on them stays shown after. Worked out
-        // again only when something it depends on changes: piece positions, the tiles (solid
-        // tiles only come with new quadrants, which add tiles) or how far a piece sees.
+        // again only when something it depends on changes: piece positions, which of your
+        // pieces are awake, how far each sees, or the tiles and fixtures (World.version).
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.gameMap.seenCells;
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
+            // (In the current map and those bridged to it: see Game.nearPieces)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                sightKey = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
+                // (Not the current map's: what your pieces see is the same whichever it is,
+                // and the game goes from map to map in a turn, see Game.withMap; how far each
+                // sees is in it, which its map's rules may say)
+                sightKey = [this.world.version,
+                    ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
                     // How much sight gets through each cell, worked out once.
@@ -46,10 +51,11 @@
                         return v;
                     };
                 for (const p of players) {
+                    const range = this.visionOf(p);
                     // (Straight, and through bridges: see Terrain.cellsNear)
-                    for (const c of this.cellsNear(p, this.visionOf(p))) {
+                    for (const c of this.cellsNear(p, range)) {
                         const k = this.key(c.x, c.y);
-                        if (!sight.has(k) && this.canSee(p, c, through, c.way)) sight.add(k);
+                        if (!sight.has(k) && this.canSee(p, c, through, c.way, range)) sight.add(k);
                     }
                 }
                 for (const k of sight) this.gameMap.seenCells.add(k);
@@ -59,30 +65,31 @@
             return this._sight;
         },
         
-        /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge id ->
-            the keys of the cells seen through it, on its twin's side), direct (the keys of
+        /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge -> the
+            keys of the cells seen through it, on its twin's side), direct (the keys of
             those seen straight, or null with fog of war off)}, for drawing the other side
             through a bridge (see Render.js). Worked out again only when where your pieces
             are, or what they see, changes. */
         seenThrough: function() {
-            const bridges = this.gameMap.bridges,
+            const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))]
-                    .join(';');
+                key = [this.world.version,
+                    ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
                 const via = new Map(),
                     direct = sight ? new Set() : null;
                 for (const p of players) {
-                    for (const c of this.cellsNear(p, this.visionOf(p))) {
+                    const range = this.visionOf(p);
+                    for (const c of this.cellsNear(p, range)) {
                         const k = this.key(c.x, c.y);
                         if (sight && !sight.has(k)) continue;
                         if (!c.way.bridge) {
                             direct?.add(k);
-                        } else if (this.canSee(p, c, undefined, c.way)) {
-                            if (!via.has(c.way.bridge.id)) via.set(c.way.bridge.id, new Set());
-                            via.get(c.way.bridge.id).add(k);
+                        } else if (this.canSee(p, c, undefined, c.way, range)) {
+                            if (!via.has(c.way.bridge)) via.set(c.way.bridge, new Set());
+                            via.get(c.way.bridge).add(k);
                         }
                     }
                 }
@@ -93,15 +100,17 @@
             return this._through;
         },
         
-        /*  Where your pieces look from, for making the map where they could see (see the tile
-            generators' piecesMoved): [{x, y, piece}], each of your pieces where it is, and,
-            for each joined bridge it could see, where it would be on the twin's side (moved
-            by the bridge's offset), so what it would see through the bridge is there before
-            it goes through. */
+        /*  Where your pieces look from, for making the maps where they could see (see the
+            tile generators' piecesMoved, each its own map's): [{x, y, piece}], each of your
+            pieces where it is, and, for each joined bridge it could see, where it would be
+            on the twin's side (moved by the bridge's offset: on another map, for one to
+            there), so what it would see through the bridge is there before it goes through.
+            And while one's going through a teleporter, where it's going (see
+            Movement.teleportStep: arrival, {x, y, piece}), so it's made before it lands. */
         lookouts: function() {
-            const bridges = this.gameMap.bridges,
-                out = [];
-            for (const p of this.piecesOf('player')) {
+            const bridges = this.world.bridges,
+                out = this.arrival ? [{...this.arrival}] : [];
+            for (const p of this.allPiecesOf('player')) {
                 out.push({x:p.x, y:p.y, piece:p});
                 if (!bridges.byId.size) continue;
                 const r = this.visionOf(p);
@@ -137,10 +146,12 @@
         // the clearer of the cells on either side counts. The end cells don't count, so
         // solid cells themselves can be seen. through(x, y) is seeThrough, or the same
         // remembered (see cellsInSight). way: the way from a to b (see Terrain.wayTo: through a
-        // bridge, the cells past its face are on its twin's side).
-        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b)) {
+        // bridge, the cells past its face are on its twin's side). vision: visionOf(a), given
+        // by those that ask cell after cell (working it out costs: see visionOf).
+        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b),
+            vision = this.visionOf(a)) {
             const dist = way.dist;
-            let range = this.visionOf(a);
+            let range = vision;
             for (let i = 1; i < dist && range >= dist; i++) {
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);

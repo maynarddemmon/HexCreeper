@@ -186,7 +186,7 @@ test('in follow only the lead breaks solids; the rest go round them', async ({pa
     await page.evaluate(() => {
         hc.solids.define({mud:{name:'mud', hardness:0}}, {mud_wall:{name:'Mud', composition:'mud', hp:3}});
         const g = hc.app.game;
-        g.gameMap.tiles.set('2,-1', g.makeTile(2, -1, 'solid', 'mud_wall'));    // where a would go in fixed
+        g.gameMap.tiles.set(hc.cellKey(2, -1), g.makeTile(2, -1, 'solid', 'mud_wall'));    // where a would go in fixed
     });
     expect(await step(page, 1, -1, 'fixed')).toEqual({hits:['a']});
     expect(await step(page, 1, -1, 'follow')).toEqual({core:[1, -1], a:[0, 0], b:[1, 0]});

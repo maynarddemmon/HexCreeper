@@ -9,7 +9,12 @@
     
     A component is tuned by its attrs: its class declares them, with their defaults, in
     ATTRS (see Attrs.js), and a map gives values for them. A component's attrs, all of
-    them, are in this.attrs. */
+    them, are in this.attrs.
+    
+    A component works in its map's own cells, from its cell (0, 0), so a map comes out the
+    same wherever it is in the world (see GameMap.js, World): for anything about a cell it
+    asks its map's cells (this.mapCells: see MapCells.js), not the game (see
+    eslint.config.mjs). */
 (pkg => {
     'use strict';
     
@@ -56,6 +61,7 @@
         initialize: function(game, attrs) {
             this.game = game;
             this.attrs = resolve(this.klass.ATTRS, attrs, this.klass.KIND);
+            this.mapCells = null; // its map's (see GameMap.makeComponents)
         },
         
         // Methods /////////////////////////////////////////////////////////////

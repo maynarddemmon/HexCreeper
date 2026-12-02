@@ -80,9 +80,10 @@
         },
         
         piecesMoved: function() {
-            const tg = this.game.gameMap.tileGenerator;
+            const tg = this.mapCells.map.tileGenerator;
             if (tg.regionAt) {
-                for (const p of this.game.piecesOf('player')) {
+                // (Its own map's, where they are on it: see MapCells.js)
+                for (const p of this.mapCells.players()) {
                     const region = tg.regionAt(p.x, p.y);
                     if (region && !region.start && !this.entered.has(region.id)) {
                         this.entered.add(region.id);
@@ -92,8 +93,9 @@
             }
         },
         
-        /*  Piece p has gone into region (see regionAt) for the first time: whether a band is
-            there, and what it is. Returns the pieces spawned, or null. */
+        /*  A piece of yours has gone into region (see regionAt) for the first time, at p ({x,
+            y}, its map's cell): whether a band is there, and what it is. Returns the pieces
+            spawned, or null. */
         roll: function(region, p) {
             const game = this.game,
                 a = this.attrs,
@@ -109,7 +111,7 @@
                     })),
                     id = Number.isFinite(challenge) ? pickTier(a.challengeTable, challenge, rng) : undefined;
                 if (id) {
-                    this.game.gameMap.tileGenerator.makeRegion(region);
+                    this.mapCells.map.tileGenerator.makeRegion(region);
                     pieces = this.spawnGroup(id, this.spots(region, p));
                 }
             }
@@ -118,17 +120,17 @@
             return pieces;
         },
         
-        /*  Where in region a band may go, best first: cells you can't see, farthest from
-            piece p first; then the rest, farthest from your pieces first. */
+        /*  Where in region a band may go (its map's cells: see MapCells.js), best first: cells
+            you can't see, farthest from p (the piece that went in, {x, y}) first; then the
+            rest, farthest from your pieces first. */
         spots: function(region, p) {
-            const game = this.game,
-                sight = game.cellsInSight(),
-                players = game.piecesOf('player'),
+            const mc = this.mapCells,
+                players = mc.nearPlayers(),
                 cells = [...region.cells].map(k => k.split(',').map(Number)),
                 fromP = ([x, y]) => hexDist(p, {x, y}),
                 fromAll = ([x, y]) => Math.min(...players.map(q => hexDist(q, {x, y}))),
-                hidden = sight ? cells.filter(([x, y]) => !sight.has(game.key(x, y))) : [],
-                seen = sight ? cells.filter(([x, y]) => sight.has(game.key(x, y))) : cells;
+                hidden = cells.filter(([x, y]) => !mc.inSight(x, y)),
+                seen = cells.filter(([x, y]) => mc.inSight(x, y));
             return [
                 ...hidden.sort((c1, c2) => fromP(c2) - fromP(c1)),
                 ...seen.sort((c1, c2) => fromAll(c2) - fromAll(c1))

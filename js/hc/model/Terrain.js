@@ -5,7 +5,6 @@
     'use strict';
     
     const {
-        cfg:{WORLD_LIMIT},
         TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID,
         hex:{keysNear, dirs:DIRS},
         hexDist
@@ -14,32 +13,32 @@
     pkg.Terrain = new JS.Module('Terrain', {
         // ---- Neighbours, through bridges ----
         // What's next to what, and how far apart they are, for what pieces do (steps, links,
-        // reach): through the map's level bridges (see Bridges.js), as if their rows
-        // weren't there and the places they join met. (How the map's made, and how it's
-        // drawn, go by the cells as they are.)
+        // reach): through the level bridges (see Bridges.js: every map's, in the world, see
+        // GameMap.js), as if their rows weren't there and the places they join met. (How the
+        // map's made, and how it's drawn, go by the cells as they are.)
         
         /*  The cell a step from (x, y) by (dx, dy) lands on: [x, y]. */
         step: function(x, y, dx, dy) {
-            const bridges = this.gameMap.bridges,
+            const bridges = this.world.bridges,
                 through = bridges.at.size ? pkg.bridges.cross(bridges, x, y, dx, dy) : null;
             return through ? [through.x, through.y] : [x + dx, y + dy];
         },
         
         /*  The six cells next to (x, y) (see step), in the order of hex.dirs: [[x, y], ...]. */
         neighbours: function(x, y) {
-            return this.gameMap.bridges.at.size ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) :
+            return this.world.bridges.at.size ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) :
                 DIRS.map(([dx, dy]) => [x + dx, y + dy]);
         },
         
         /*  How far it is from cell a to cell b (each {x, y}): see bridges.dist. */
         cellDist: function(a, b) {
-            return this.gameMap.bridges.byId.size ? pkg.bridges.dist(this.gameMap.bridges, a, b) : hexDist(a, b);
+            return this.world.bridges.byId.size ? pkg.bridges.dist(this.world.bridges, a, b) : hexDist(a, b);
         },
         
         /*  The best way from cell a to cell b (each {x, y}): {dist, to, bridge}, straight, or
             through a bridge if that's nearer (see bridges.bestRoute). */
         wayTo: function(a, b) {
-            return this.gameMap.bridges.byId.size ? pkg.bridges.bestRoute(this.gameMap.bridges, a, b) :
+            return this.world.bridges.byId.size ? pkg.bridges.bestRoute(this.world.bridges, a, b) :
                 {dist:hexDist(a, b), to:b, bridge:null};
         },
         
@@ -47,15 +46,14 @@
             way the way there (see wayTo). */
         cellsNear: function(a, r) {
             const out = pkg.hex.disk(a.x, a.y, r).map(c => ({...c, way:{dist:hexDist(a, c), to:c, bridge:null}}));
-            return this.gameMap.bridges.byId.size ? out.concat(pkg.bridges.cellsVia(this.gameMap.bridges, a, r)) : out;
+            return this.world.bridges.byId.size ? out.concat(pkg.bridges.cellsVia(this.world.bridges, a, r)) : out;
         },
         
         /*  The cell (x, y) is as seen from cell a: itself, or if it's behind the face of a
             level bridge in front of a, with the line from a to it through the face, the cell
             on the twin's side that a sees there: {x, y, way} (way: see wayTo). */
         seenAs: function(a, x, y) {
-            const bridges = this.gameMap.bridges;
-            for (const b of bridges.byId.size ? bridges.byId.values() : []) {
+            for (const b of this.world.bridges.byId.values()) {
                 const way = b.twin ? pkg.bridges.route(b, a, {x:x + b.move[0], y:y + b.move[1]}) : null;
                 if (way && way.to.x === x && way.to.y === y) return {x:x + b.move[0], y:y + b.move[1], way};
             }
@@ -64,32 +62,41 @@
         
         /*  Whether cells a and b (each {x, y}) are next to each other (see step). */
         adjacent: function(a, b) {
-            return this.gameMap.bridges.at.size ? this.neighbours(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
+            return this.world.bridges.at.size ? this.neighbours(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
                 hexDist(a, b) === 1;
         },
         
-        // Can a piece be on (x, y) now? Not past the edge of the world, on a solid or hole
-        // tile, or where a fixture is in the way (see Fixtures.fixtureBlocks).
+        // Can a piece be on (x, y) now? Not past the edge of a map (or where there's none:
+        // see World.mapAt), on a solid or hole tile, where a fixture is in the way (see
+        // Fixtures.fixtureBlocks), or on a teleporter (a step into one goes through it: see
+        // Movement.teleportStep).
         isOpen: function(x, y) {
-            if (Math.abs(x) > WORLD_LIMIT || Math.abs(y) > WORLD_LIMIT) return false;
+            if (!this.mapAt(x, y)) return false;
             const kind = this.gameMap.tiles.get(this.key(x, y))?.kind;
-            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE && !this.fixtureBlocks(x, y);
+            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE &&
+                !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y);
         },
+        
+        /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
+            null. */
+        teleporterAt: function(x, y) {return this.world.teleporters.get(this.key(x, y)) ?? null;},
         // Solid tiles block movement (and jumps over them); how much they block sight is
         // seeThrough's. Holes don't block sight.
         isSolid: function(x, y) { return this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },
         // Whether nothing can jump over (x, y): a solid, or a fixture in the way.
         blocksJumps: function(x, y) {return this.isSolid(x, y) || this.fixtureBlocks(x, y);},
         
-        /*  The kind of floor a cell with no tile is: the map's tile generator's baseFloor
-            (see Solids.js), or undefined if it has none (or it isn't known). */
-        baseFloor: function() {return pkg.floors.get(this.gameMap.tileGenerator?.attrs.baseFloor);},
+        /*  The kind of floor a cell with no tile is: map m's (the current one's) tile
+            generator's baseFloor (see Solids.js), or undefined if it has none (or it isn't
+            known). */
+        baseFloor: function(m = this.gameMap) {return pkg.floors.get(m?.tileGenerator?.attrs.baseFloor);},
         
-        /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile the
+        /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile its
             map's base floor; null on a solid or hole (or with no base floor). */
         floorAt: function(x, y) {
             const t = this.gameMap.tiles.get(this.key(x, y));
-            return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) : this.baseFloor()) ?? null;
+            return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) :
+                this.baseFloor(this.mapAt(x, y) ?? this.gameMap)) ?? null;
         },
         
         /*  What stepping onto (x, y) costs, as a multiple of an action: its floor's moveCost
@@ -146,7 +153,6 @@
                     } else {
                         this.gameMap.tiles.delete(this.key(tile.x, tile.y));
                     }
-                    this._sightKey = null; // it no longer blocks sight
                     this.fx(tile.x, tile.y, '', '--solid', {burst:true});
                     broken = true;
                 }
@@ -278,7 +284,7 @@
                 jumpSteps = this.jumpOffsets().flatMap(({dx, dy, over}) => [dx, dy, ...over[0], ...(over[1] ?? over[0])]),
                 // (With bridges on the map, the steps and jumps through them: see step, and
                 // Movement.jumpsFrom. Without, as quick as can be.)
-                bridged = this.gameMap.bridges.at.size > 0,
+                bridged = this.world.bridges.at.size > 0,
                 solid = k => k === SOLID || k === BARRIER;
             for (const p of sources) {
                 dist.set(numKey(p.x, p.y), 0);

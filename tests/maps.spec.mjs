@@ -10,20 +10,32 @@ test('with no save, the default map from init.json5 is played', async ({page}) =
         return [id, name, rules, tileGenerator, spawnGenerator, hc.app.game.gameMap.tileGenerator.type];
     })).toEqual(['endless', 'Endless Play', {}, {type:'proximity', attrs:{
         baseFloor:'stone_floor', floorMax:3, floorType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
-    }},
+    }, places:{}},
         {type:'proximity', attrs:{}}, 'proximity']);
 });
 
-test('the Maps dialog lists every map in init.json5 and marks the one being played', async ({page}) => {
+test('the Maps dialog lists the maps a game starts in (origin) and marks the one being played', async ({page}) => {
     await startGame(page);
     await button(page, T('btn-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
-    for (const name of ['Endless Play (playing)', '1. Open Ground', '2. The Warrens']) {
+    for (const name of ['Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze', 'Caverns']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
     }
+    // Not one reached from another
+    await expect(page.getByText('Ice Caverns', {exact:true}).filter({visible:true})).toHaveCount(0);
     // Each map's name is the button that plays it; there's no separate Play button.
-    await expect(button(page, 'Play The Warrens')).toHaveText('2. The Warrens');
+    await expect(button(page, 'Play The Warrens')).toHaveText('The Warrens');
     await expect(page.getByRole('button', {name:T('btn-play'), exact:true}).filter({visible:true})).toHaveCount(0);
+});
+
+test('testing (?testing=true): the Maps dialog lists every map', async ({page}) => {
+    await startGame(page);
+    await page.goto('/?testing=true');
+    await page.waitForFunction(() => hc.app?.game);
+    expect(await page.evaluate(() => hc.cfg.TESTING)).toBe(true);
+    await button(page, T('btn-maps')).click();
+    await expect(mapsTitle(page)).toBeVisible();
+    await expect(page.getByText('Ice Caverns', {exact:true}).filter({visible:true})).toBeVisible();
 });
 
 test('playing a map starts a new game with its values in effect, and the save keeps them', async ({page}) => {
@@ -60,7 +72,7 @@ test('the brief shows the map\'s description and a seed (no settings), and start
     await startGame(page);
     await button(page, T('btn-maps')).click();
     await button(page, 'Play Open Ground').click();
-    await expect(page.getByText('1. Open Ground', {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText('Open Ground', {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText('Wide open country with nowhere to hide, and the enemy comes often.').filter({visible:true})).toBeVisible();
     await expect(page.locator('[data-setting]').filter({visible:true})).toHaveCount(0);
     await expect(seedInput(page)).toHaveValue(/^\d+$/);

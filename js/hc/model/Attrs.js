@@ -34,6 +34,10 @@
             if (retval) {
                 known.set(text, retval);
             } else {
+                // Parsed into the same formula as JavaScript (src: each part's, in
+                // parentheses), checked as it goes; then made into a function once, which
+                // runs as quick as JavaScript does (the formulas are the game's data, made
+                // only of what's parsed here).
                 const tokens = text.match(/\d+(\.\d+)?|[A-Za-z_]\w*|<=|>=|==|!=|&&|\|\||\S/g) ?? [];
                 let i = 0;
                 const peek = () => tokens[i],
@@ -44,33 +48,24 @@
                         i++;
                     },
                     binary = (next, ops) => () => {
-                        let f = next();
+                        let src = next();
                         while (ops[peek()]) {
-                            const op = ops[tokens[i++]], a = f, b = next();
-                            f = v => op(a(v), b(v));
+                            const op = ops[tokens[i++]], a = src, b = next();
+                            src = op(a, b);
                         }
-                        return f;
+                        return src;
                     },
                     primary = () => {
                         const t = tokens[i++];
                         if (t === undefined) throw new Error('it ends too soon');
-                        if (/^\d/.test(t)) {
-                            const n = Number(t);
-                            return () => n;
-                        }
+                        if (/^\d/.test(t)) return '(' + Number(t) + ')';
                         if (t === '(') {
-                            const f = ternary();
+                            const src = ternary();
                             take(')');
-                            return f;
+                            return src;
                         }
-                        if (t === '-') {
-                            const f = power();
-                            return v => -f(v);
-                        }
-                        if (t === '!') {
-                            const f = power();
-                            return v => f(v) ? 0 : 1;
-                        }
+                        if (t === '-') return '(-' + power() + ')';
+                        if (t === '!') return '(' + power() + ' ? 0 : 1)';
                         // A name: a variable or a function (after "Math.", a function).
                         let name = /^[A-Za-z_]/.test(t) ? t : null;
                         if (t === 'Math' && peek() === '.') {
@@ -82,8 +77,7 @@
                         }
                         if (name) {
                             if (peek() === '(') {
-                                const fn = Object.hasOwn(FUNCTIONS, name) ? FUNCTIONS[name] : null;
-                                if (!fn) throw new Error('no function ' + name);
+                                if (!Object.hasOwn(FUNCTIONS, name)) throw new Error('no function ' + name);
                                 i++;
                                 const args = [ternary()];
                                 while (peek() === ',') {
@@ -91,10 +85,10 @@
                                     args.push(ternary());
                                 }
                                 take(')');
-                                return v => fn(...args.map(a => a(v)));
+                                return 'F.' + name + '(' + args.join(', ') + ')';
                             }
                             if (!names.includes(name)) throw new Error('no variable ' + name);
-                            return v => Number(v[name]);
+                            return 'Number(v.' + name + ')';
                         }
                         throw new Error('unexpected ' + t);
                     },
@@ -103,31 +97,29 @@
                         if (peek() !== '^') return a;
                         i++;
                         const b = power();
-                        return v => a(v) ** b(v);
+                        return '(' + a + ' ** ' + b + ')';
                     },
-                    product = binary(power, {'*':(a, b) => a * b, '/':(a, b) => a / b, '%':(a, b) => a % b}),
-                    sum = binary(product, {'+':(a, b) => a + b, '-':(a, b) => a - b}),
-                    truth = b => b ? 1 : 0,
-                    comparison = binary(sum, {'<':(a, b) => truth(a < b), '<=':(a, b) => truth(a <= b), '>':(a, b) => truth(a > b), '>=':(a, b) => truth(a >= b)}),
-                    equality = binary(comparison, {'==':(a, b) => truth(a === b), '!=':(a, b) => truth(a !== b)}),
-                    and = binary(equality, {'&&':(a, b) => truth(a && b)}),
-                    or = binary(and, {'||':(a, b) => truth(a || b)}),
+                    op = sym => (a, b) => '(' + a + ' ' + sym + ' ' + b + ')',
+                    truth = sym => (a, b) => '(' + a + ' ' + sym + ' ' + b + ' ? 1 : 0)',
+                    product = binary(power, {'*':op('*'), '/':op('/'), '%':op('%')}),
+                    sum = binary(product, {'+':op('+'), '-':op('-')}),
+                    comparison = binary(sum, {'<':truth('<'), '<=':truth('<='), '>':truth('>'), '>=':truth('>=')}),
+                    equality = binary(comparison, {'==':truth('==='), '!=':truth('!==')}),
+                    and = binary(equality, {'&&':truth('&&')}),
+                    or = binary(and, {'||':truth('||')}),
                     ternary = () => {
                         const c = or();
-                        let f = c;
-                        if (peek() === '?') {
-                            i++;
-                            const a = ternary();
-                            take(':');
-                            const b = ternary();
-                            f = v => c(v) ? a(v) : b(v);
-                        }
-                        return f;
+                        if (peek() !== '?') return c;
+                        i++;
+                        const a = ternary();
+                        take(':');
+                        const b = ternary();
+                        return '(' + c + ' ? ' + a + ' : ' + b + ')';
                     };
                 try {
-                    const f = ternary();
+                    const src = ternary();
                     if (i < tokens.length) throw new Error('unexpected ' + tokens[i]);
-                    retval = f;
+                    retval = new Function('F', '"use strict"; return v => ' + src + ';')(FUNCTIONS);
                 } catch (err) {
                     retval = err;
                 }

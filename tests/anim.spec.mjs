@@ -117,7 +117,7 @@ test('Animate pieces is a preference: in Settings, kept for the whole app, not s
     expect(await page.evaluate(() => [hc.settings.cleanRules({animate:true}, 'Map test'), hc.cfg.ANIM.on, hc.settings.get('animate')])).toEqual([{}, false, false]);
     await button(page, T('btn-maps')).click();
     await button(page, 'Play Open Ground').click();
-    await expect(page.getByText('1. Open Ground', {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(T('brief-seed'), {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(T('setting-animate'), {exact:true}).filter({visible:true})).toHaveCount(0);
 });
 

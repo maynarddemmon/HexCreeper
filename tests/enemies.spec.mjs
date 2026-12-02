@@ -143,7 +143,7 @@ test('a squad won\'t step into a stream to fight; on stone it does', async ({pag
         // (0, -1) is the only cell next to both the creeper and your core.
         for (const floor of ['stone_floor', 'stream']) {
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
-            g.gameMap.tiles.set('0,-1', g.makeTile(0, -1, 'floor', floor));
+            g.gameMap.tiles.set(hc.cellKey(0, -1), g.makeTile(0, -1, 'floor', floor));
             const e = g.addPiece('core', 'enemy', 0, -2);
             g.playerWait();
             out.push([e.x, e.y]);
@@ -173,7 +173,7 @@ test('a planned strike\'s odds go by where the plan has the striker, and the fla
         Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
         const here = g.hitChance(e, c),
             inStream = (() => {
-                g.gameMap.tiles.set('5,5', g.makeTile(5, 5, 'floor', 'stream'));
+                g.gameMap.tiles.set(hc.cellKey(5, 5), g.makeTile(5, 5, 'floor', 'stream'));
                 return g.hitChance(e, c, {a:[5, 5], d:[c.x, c.y], flank:0});
             })(),
             flanked = g.hitChance(e, c, {a:[e.x, e.y], d:[c.x, c.y], flank:-10});
@@ -191,7 +191,7 @@ test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door 
                 if (state) f.state = {...f.state, ...state};
                 g.gameMap.fixtures.set(g.key(x, 5), f);
             };
-        g.gameMap.tiles.set('0,5', g.makeTile(0, 5, 'solid', 'boulder'));
+        g.gameMap.tiles.set(hc.cellKey(0, 5), g.makeTile(0, 5, 'solid', 'boulder'));
         put(1, 'barricade');
         put(2, 'wooden_door', {barred:true});
         put(3, 'wooden_door');
@@ -210,13 +210,13 @@ const walledIn = (page, coreX) => page.evaluate(coreX => {
     g.gameMap.board.set(g.key(c.x, c.y), c.id);
     g.fixMaxHp(c, 100);
     for (const [dx, dy] of hc.hex.dirs) g.gameMap.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
-    g.gameMap.tiles.delete('4,0');
+    g.gameMap.tiles.delete(hc.cellKey(4, 0));
     const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');
-    g.gameMap.fixtures.set('4,0', f);
+    g.gameMap.fixtures.set(hc.cellKey(4, 0), f);
     const e = g.addPiece('core', 'enemy', 5, 0);
     e.damage = [12, 12];       // (through pine, DR 4: 8 a hit; not through iron, DR 17)
     window.e = e;
-    return g.distanceField([c], 30, true, [e]).get('5,0');
+    return g.distanceField([c], 30, true, [e]).get(hc.cellKey(5, 0));
 }, coreX);
 
 for (const [what, coreX] of [['close by, its plan', 0], ['far off, its march', -14]]) {
@@ -226,8 +226,8 @@ for (const [what, coreX] of [['close by, its plan', 0], ['far off, its march', -
         expect(d).toBe(4 - coreX + 1 + 2);
         const r = await page.evaluate(() => {
             const g = hc.app.game;
-            for (let t = 0; t < 4 && g.gameMap.fixtures.has('4,0'); t++) g.playerWait();
-            return [g.gameMap.fixtures.get('4,0')?.subtype ?? null, g.pieces.has(window.e.id)];
+            for (let t = 0; t < 4 && g.gameMap.fixtures.has(hc.cellKey(4, 0)); t++) g.playerWait();
+            return [g.gameMap.fixtures.get(hc.cellKey(4, 0))?.subtype ?? null, g.pieces.has(window.e.id)];
         });
         expect(r).toEqual(['broken_barricade', true]);
     });
@@ -238,6 +238,6 @@ test('with nothing it can damage in the way, there\'s no way through', async ({p
     expect(await page.evaluate(() => {
         const g = hc.app.game;
         window.e.damage = [3, 3];
-        return g.distanceField([g.getPlayerCore()], 30, true, [window.e]).get('5,0');
+        return g.distanceField([g.getPlayerCore()], 30, true, [window.e]).get(hc.cellKey(5, 0));
     })).toBeUndefined();
 });

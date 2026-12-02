@@ -5,7 +5,7 @@
     Game).
     
     A cell has a tile (its terrain: open floor, or a solid or a hole: see GameMap.tiles) and
-    at most one fixture over it (GameMap.fixtures, "x,y" -> fixture), only on a cell you can
+    at most one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can
     stand on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
@@ -97,6 +97,7 @@
             isNatNum, isIntOfAtLeast
         } = pkg,
         {isText, isPercent} = Subtypes,
+        {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
         
@@ -390,7 +391,6 @@
                 if (f.revealedAt != null) g.revealedAt = this.turn;
                 this.gameMap.fixtures.set(k, g);
             }
-            this._sightKey = null; // what's there may block sight differently
         },
         
         /*  The words for fixture f's state now (its kind's describe: see describe), in
@@ -447,11 +447,19 @@
         
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
             piece of yours asleep there: see Needs.canRouse), then the actions it can do to
-            the fixture there (see fixtureActions), if it has the points. */
+            the fixture there (see fixtureActions), or to a switchable teleporter there you
+            know of ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has
+            the points. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
-            const q = this.pieceAt(x, y);
-            return [...q && this.canRouse(p, q) ? ['rouse'] : [], ...this.fixtureActions(p, this.fixtureAt(x, y))];
+            const q = this.pieceAt(x, y),
+                t = this.teleporterAt(x, y),
+                known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y));
+            return [
+                ...q && this.canRouse(p, q) ? ['rouse'] : [],
+                ...this.fixtureActions(p, this.fixtureAt(x, y)),
+                ...t?.switchable && known && this.adjacent(p, t) ? [t.on ? 'teleporter-off' : 'teleporter-on'] : []
+            ];
         },
         
         /*  The cells next to piece p with something it can do with Use (see useActions). */
@@ -466,6 +474,18 @@
             there, or does it to the fixture there, for an action. Returns whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
+            if (name === 'teleporter-on' || name === 'teleporter-off') {
+                // (A switchable teleporter: on, or off)
+                const t = this.teleporterAt(x, y),
+                    ok = !this.over && p?.owner === 'player' && this.useActions(p, x, y).includes(name);
+                if (ok) {
+                    t.on = name === 'teleporter-on';
+                    this.fx(x, y, i18n('fx-' + name), '--place-ink', {});
+                    this.spend(p);
+                    this.afterPlayerAction();
+                }
+                return ok;
+            }
             const f = this.fixtureAt(x, y),
                 done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.fixtureActions(p, f).includes(name);
             if (done) {
@@ -492,7 +512,7 @@
             sets. */
         actOnFixture: function(f, name) {
             f.state = this.actedState(f, this.fixtureType(f).actions[name]);
-            this._sightKey = null; // it may block sight differently now
+            this.world.changed(); // it may block sight differently now (see World.version)
         },
         
         /*  What piece p stepping into (x, y) does to the fixture there, if it's one that's
@@ -573,7 +593,7 @@
                 {radius, shape} = type.area,
                 inArea = p => shape === 'ring' ? this.cellDist(p, t) === radius : this.cellDist(p, t) <= radius,
                 affects = p => (t.type === FIXTURE_HARM || p.owner === 'player') && inArea(p),
-                hit = [...this.pieces.values()].filter(affects)
+                hit = this.mapPieces().filter(affects)
                     .sort((a, b) => this.cellDist(a, t) - this.cellDist(b, t) || a.id - b.id),
                 {mode, n} = type.duration;
             t.revealedAt ??= this.turn;
@@ -616,10 +636,10 @@
             return used;
         },
         
-        /*  At the end of a turn: fixtures whose countdown (from when they were revealed) has
-            run out are gone. */
+        /*  At the end of a turn: the current map's fixtures whose countdown (from when they
+            were revealed) has run out are gone. */
         tickFixtures: function() {
-            for (const t of [...this.gameMap.fixtures.values()]) {
+            for (const t of [...this.gameMap.own(this.gameMap.fixtures)]) {
                 if (t.revealedAt != null) {
                     const {mode, n} = this.fixtureType(t).duration;
                     if (mode === 'countdown' && this.turn - t.revealedAt >= n) {
@@ -643,9 +663,9 @@
         is:thing => thing.subtype !== undefined && FIXTURE_TYPES.includes(thing.type),
         decayOf:function(f) {return this.fixtureType(f).decay;},
         each:function(fn) {
-            for (const f of this.gameMap.fixtures.values()) fn(f);
+            for (const f of this.world.fixtures.values()) fn(f);
         },
-        there:function(f) {return this.gameMap.fixtures.get(this.key(f.x, f.y)) === f;},
+        where:function(f) {return this.world.fixtures.get(this.key(f.x, f.y)) === f ? f : null;},
         decay:function(f, decay) {
             if (!decay.contentsPreserved) delete f.inventory;
             this.removeFixture(f, decay.into);

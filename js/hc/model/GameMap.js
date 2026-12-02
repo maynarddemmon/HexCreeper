@@ -1,90 +1,288 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
-    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges}: a map as Maps.js
-    loads it, the parts a game keeps; or null, for a game not in one: see Game.NO_MAP),
-    and what's in it now, kept with it:
+    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters}: a
+    map as Maps.js loads it, the parts a game keeps; or null, for a game not in one: see
+    Game.NO_MAP), and what's in it now, kept with it:
+        slot, origin    where it is in the world (see World, below): its cell (0, 0) is at
+                        origin, [slot * MAP_SPACING, 0], and it reaches WORLD_LIMIT from
+                        there each way along each axis. Every cell the game has is in the
+                        world, by where it is there; what a map's file and its generators
+                        say is from its own cell (0, 0) (see MapCells.js).
         rules           its rules: its file's over their defaults (see Settings.js)
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
-        tiles           "x,y" -> {x, y, kind:"solid" | "hole" | "floor", subtype, ...}: its
-                        terrain, plain floor where there's none (see Terrain.makeTile)
-        fixtures        "x,y" -> {x, y, type, subtype, ...}: what's on open floor (see
-                        Fixtures.js)
-        ground          "x,y" -> {x, y, inventory}: what's on the ground (see Items.js)
-        board           "x,y" -> the id of the piece there (the pieces themselves are the
-                        game's: see Game.pieces; each knows its map, piece.mapId)
-        seenCells       the keys of its cells that have been in sight (fog of war)
+        tiles, fixtures, ground, board, seenCells   the world's (see World): every map's
         objectives      the state of each of its goals and penalties (see Goals.js)
         corePath        the cells your core has been on in it, in order (the golden path:
                         see Game.extendCorePath)
         initiativeTurn  the turn your pieces last got initiative in it (see
                         Combat.noticeEnemies)
+        seed            what it's made from: null for the game's (the map it began in), or
+                        its own (see Game.Maps in play)
         bridges         its level bridges (see Bridges.js: index), from its file's: their
-                        cells are always the level_bridge solid (see stampBridges), which
+                        cells are always the level_bridge solid (see stampFixed), which
                         nothing else can put a tile on or take away
-    For now a game has one map in play, its current one (Game.gameMap). */
+        teleporters     its teleporters (see Teleporters.js: index), from its file's: their
+                        cells are always open floor (no solid or hole tile), with no fixture
+                        and nothing on the ground (see stampFixed)
+    A game has every map it has been to in play, and one current one (Game.gameMap: see
+    Game.js, Maps in play). */
 (pkg => {
     'use strict';
     
-    /*  A map's tiles ("x,y" -> tile): a Map that keeps the tiles on locked's keys (its
-        bridges' cells) as they are, whatever else would set or delete them there. */
-    class Tiles extends Map {
-        constructor(entries, locked) {
-            super(entries);
-            this.locked = locked;
+    /*  A Map (key -> what's there) whose fixed keys (the maps' bridges' and teleporters'
+        cells: see World.fixedCells) keep what they must have, whatever else would set or
+        delete it there: allows(k, v), whether v can go on fixed key k (nothing, if not
+        given); keep(k), whether what's on fixed key k can't be taken away. changed(), if
+        given, is called whenever what's on a cell changes (see World.version). */
+    class Fixed extends Map {
+        constructor(fixed, allows = () => false, keep = () => false, changed = null) {
+            super();
+            this.fixed = fixed;
+            this.allows = allows;
+            this.keep = keep;
+            this.changed = changed;
         }
         
-        set(k, tile) {
-            return this.locked?.has(k) && tile?.subtype !== pkg.bridges.BRIDGE_SOLID ? this : super.set(k, tile);
+        set(k, v) {
+            if (this.fixed.has(k) && !this.allows(k, v)) return this;
+            this.changed?.();
+            return super.set(k, v);
         }
         
         delete(k) {
-            return this.locked?.has(k) ? false : super.delete(k);
+            if (this.fixed.has(k) && this.keep(k)) return false;
+            const done = super.delete(k);
+            if (done) this.changed?.();
+            return done;
+        }
+        
+        clear() {
+            super.clear();
+            this.changed?.();
+        }
+        
+        /*  Puts entries ([key, value]) in, as they are: what was saved (see Saving). */
+        load(entries) {
+            for (const [k, v] of entries) super.set(k, v);
+            this.changed?.();
         }
     }
     
+    // The last world version given (see World.version): every world's are its own.
+    let versions = 0;
+    
+    /*  The world: every map in play, side by side (map in slot n has its cell (0, 0) at (n
+        * MAP_SPACING, 0)), and what's on every cell, by its key (a number: see Grid.js,
+        cellKey) wherever it is. So a level bridge between two maps is one as between two places on one map (see
+        Bridges.js), and what's across one is there to look up as what's here is.
+            maps        slot -> its map
+            tiles       key -> {x, y, kind:"solid" | "hole" | "floor", subtype, ...}: the
+                        terrain, plain floor where there's none (see Terrain.makeTile)
+            fixtures    key -> {x, y, type, subtype, ...}: what's on open floor (see
+                        Fixtures.js)
+            ground      key -> {x, y, inventory}: what's on the ground (see Items.js)
+            board       key -> the id of the piece there (the pieces themselves are the
+                        game's: see Game.pieces)
+            seenCells   the keys of the cells that have been in sight (fog of war)
+            bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
+                        (key -> {bridge, k})}, as a map's (see Bridges.index)
+            teleporters every map's placed teleporters: key -> teleporter
+            fixedCells  the keys of the bridges' and the teleporters' cells (see Fixed)
+            version     a number that changes whenever what may change what's seen does
+                        (its tiles or fixtures, set or deleted: see Fixed; a fixture's state,
+                        a bridge joined: see changed), never the same as another world's:
+                        for what's worked out from them to know when to work it out again
+                        (see Sight.cellsInSight) */
+    pkg.World = class {
+        constructor() {
+            const bridgeAt = new Map(),
+                changed = () => this.changed();
+            this.version = ++versions;
+            this.maps = [];
+            this.fixedCells = new Set();
+            this.bridges = {byId:new Map(), at:bridgeAt};
+            this.teleporters = new Map();
+            // (A bridge's cell has only the level_bridge solid, which stays; a teleporter's,
+            // only a floor tile)
+            this.tiles = new Fixed(this.fixedCells,
+                (k, tile) => bridgeAt.has(k) ? tile?.subtype === pkg.bridges.BRIDGE_SOLID :
+                    tile?.kind === pkg.TILE_TYPE_FLOOR,
+                k => bridgeAt.has(k), changed);
+            this.fixtures = new Fixed(this.fixedCells, undefined, undefined, changed);
+            this.ground = new Fixed(this.fixedCells);
+            this.board = new Map();
+            this.seenCells = new Set();
+        }
+        
+        /*  What may change what's seen has changed (see version): a fixture's state, say. */
+        changed() {this.version = ++versions;}
+        
+        /*  The slot of the maps cell (x, y) is among (see above). */
+        slotAt(x) {return Math.round(x / pkg.cfg.MAP_SPACING);}
+        
+        /*  The map cell (x, y) is in, or null: past its edge (WORLD_LIMIT from its cell (0,
+            0)), or where there's none. */
+        mapAt(x, y) {
+            const {MAP_SPACING, WORLD_LIMIT} = pkg.cfg,
+                slot = Math.round(x / MAP_SPACING),
+                m = this.maps[slot];
+            return m && Math.abs(x - slot * MAP_SPACING) <= WORLD_LIMIT && Math.abs(y) <= WORLD_LIMIT ? m : null;
+        }
+        
+        /*  What of store (one of the above: things with an x and a y) is in map m. */
+        * of(store, m) {
+            for (const v of store.values()) if (this.maps[this.slotAt(v.x)] === m) yield v;
+        }
+        
+        /*  Map m's bridge b is placed (see Bridges.index, place): it's the world's. */
+        addBridge(m, b) {
+            this.bridges.byId.set(b.uid, b);
+            b.cells.forEach((c, k) => {
+                const key = pkg.cellKey(c.x, c.y);
+                this.bridges.at.set(key, {bridge:b, k});
+                this.fixedCells.add(key);
+            });
+        }
+        
+        /*  Teleporter t is placed (see Teleporters.index, place): it's the world's. */
+        addTeleporter(t) {
+            const key = pkg.cellKey(t.x, t.y);
+            this.teleporters.set(key, t);
+            this.fixedCells.add(key);
+        }
+    };
+    
     pkg.GameMap = new JS.Class('GameMap', {
         // Life Cycle //////////////////////////////////////////////////////////
-        initialize: function(def) {
+        /*  incoming: the bridges other maps link to on it (see Bridges.incoming); world, the
+            world it's in (see World), in slot (the next free one, if not given). */
+        initialize: function(def, incoming = [], world = new pkg.World(), slot = world.maps.length) {
             this.def = def ?? null;
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
+            this.seed = null; // its own seed, or null for the game's (see Game.Maps in play)
+            this.world = world;
+            this.slot = slot;
+            this.origin = [slot * pkg.cfg.MAP_SPACING, 0];
+            world.maps[slot] = this;
             this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
-            this.bridges = pkg.bridges.index(def?.bridges ?? [], this.id, this.rules);
+            this.bridges = pkg.bridges.index([...def?.bridges ?? [], ...incoming], this.id, this.rules, this.origin);
+            this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at, this.origin);
+            for (const b of this.bridges.byId.values()) world.addBridge(this, b);
+            for (const t of this.teleporters.at.values()) world.addTeleporter(t);
             this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
-            this.setTiles([]);
-            this.fixtures = new Map();
-            this.ground = new Map();
-            this.board = new Map();
-            this.seenCells = new Set();
-            this.objectives = (def?.objectives ?? []).map(() => ({value:false, locked:false, progress:''}));
-            this.corePath = [[0, 0]];
+            this.tiles = world.tiles;
+            this.fixtures = world.fixtures;
+            this.ground = world.ground;
+            this.board = world.board;
+            this.seenCells = world.seenCells;
+            this.objectives = (def?.objectives ?? [])
+                .map(() => ({value:false, locked:false, progress:'', rewarded:false}));
+            this.corePath = [[...this.origin]];
             this.initiativeTurn = null;
         },
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  Its tiles are entries ([key, tile]): see Tiles, above. */
-        setTiles: function(entries) {
-            this.tiles = new Tiles(entries, new Set(this.bridges.at.keys()));
+        /*  Whether cell (x, y) is in it (see World.mapAt). */
+        has: function(x, y) {return this.world.mapAt(x, y) === this;},
+        
+        /*  What of the world's store (tiles, fixtures or ground) is in it (see World.of). */
+        own: function(store) {return this.world.of(store, this);},
+        
+        /*  Where its place name is (see TileGenerator.parsePlaces), in the world: {x, y}
+            (and for a bridge's, from, its first cell, [x, y], and dir), or null (not picked
+            yet, or there's no such place). */
+        placeOf: function(name) {
+            const c = this.tileGenerator?.placeOf(name);
+            if (!c) return null;
+            const [x, y] = this.mapCells.at(c.x, c.y);
+            return c.from ? {x, y, from:this.mapCells.at(...c.from), dir:c.dir} : {x, y};
+        },
+        
+        /*  Its tile generator has picked its place name (see placeOf): what's waiting for
+            it goes there (see placeWaiting). */
+        placeFound: function(game, name) {this.placeWaiting(game, name);},
+        
+        /*  Puts the bridges and teleporters waiting for their places (or the one named name's) there,
+            once they're picked (see Teleporters.place): a fixed cell, open floor, with no
+            fixture and nothing on the ground (see stampFixed). Not on a bridge's cell, or one
+            with a teleporter or a piece (with a warning). (On loading a game: see Saving.) */
+        placeWaiting: function(game, name = null) {
+            // Bridges: their rows (from, dir) where the generator made room for them (see
+            // Bridges.place), the level_bridge solid, with no fixture; then joined to their
+            // twins on maps in play (Game.joinBridges)
+            let bridged = false;
+            for (const b of [...this.bridges.waiting]) {
+                const c = name === null || b.place === name ? this.placeOf(b.place) : null;
+                if (!c?.from) continue;
+                if (!pkg.bridges.place(this.bridges, b, c.from, c.dir)) {
+                    console.warn('Map', this.id, 'bridge', b.id, 'left out: its place overlaps another bridge');
+                    continue;
+                }
+                const made = this.bridges.byId.get(b.id);
+                this.world.addBridge(this, made);
+                for (const cell of made.cells) {
+                    const k = pkg.cellKey(cell.x, cell.y);
+                    this.tiles.set(k, game.makeTile(cell.x, cell.y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
+                    this.fixtures.delete(k);
+                    this.ground.delete(k);
+                }
+                bridged = true;
+            }
+            // (Not while it's being loaded, into a world that isn't the game's yet: see Saving)
+            if (bridged && game.world === this.world) game.joinBridges?.();
+            for (const t of this.teleporters.byId.values()) {
+                const c = t.x === null && (name === null || t.place === name) ? this.placeOf(t.place) : null;
+                if (!c) continue;
+                const k = pkg.cellKey(c.x, c.y);
+                const taken = this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k);
+                if (taken || !pkg.teleporters.place(this.teleporters, t, c.x, c.y)) {
+                    console.warn('Map', this.id, 'teleporter', t.id, 'left out: its place, (' + k + '), is taken');
+                    continue;
+                }
+                this.world.addTeleporter(t);
+                if (this.tiles.get(k)?.kind !== pkg.TILE_TYPE_FLOOR) this.tiles.delete(k);
+                this.fixtures.delete(k);
+                this.ground.delete(k);
+            }
+        },
+        
+        /*  Where teleporter t sends a piece, {x, y}, or null (see Teleporters.destOf). */
+        teleporterDest: function(t) {
+            return pkg.teleporters.destOf(t, this.teleporters, this.id, name => this.placeOf(name), this.origin);
         },
         
         /*  Puts the level_bridge solid on its bridges' cells, made by game (see
-            Terrain.makeTile), with no fixture there: before its tiles are made, so nothing
-            is made there. */
-        stampBridges: function(game) {
+            Terrain.makeTile), and leaves its teleporters' cells open floor, with no fixture
+            on either: before its tiles are made, so nothing is made there. */
+        stampFixed: function(game) {
             for (const k of this.bridges.at.keys()) {
-                const [x, y] = k.split(',').map(Number);
+                const [x, y] = pkg.keyCell(k);
                 this.tiles.set(k, game.makeTile(x, y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
-                this.fixtures.delete(k);
+            }
+            for (const k of this.teleporters.at.keys()) {
+                if (this.tiles.get(k)?.kind !== pkg.TILE_TYPE_FLOOR) this.tiles.delete(k);
             }
         },
         
         /*  Its components, made for game as specs says ({tileGenerator, spawnGenerator,
             enemyAI}, each {type, attrs, state}: state, what it keeps, if any, as its
-            exportState gave it): by default, as its file says (Game.NO_MAP's, without
-            one). Throws if one can't be made. */
+            exportState gave it; and the tile generator's places, see
+            TileGenerator.parsePlaces): by default, as its file says (Game.NO_MAP's,
+            without one). Throws if one can't be made. */
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
+            // (Its cells, in its own coordinates, for them: see MapCells.js)
+            this.mapCells = new pkg.MapCells(game, this);
             const make = (Base, c) => {
                 const component = Base.make(c?.type, game, c.attrs);
+                component.mapCells = this.mapCells;
+                if (Base === pkg.TileGenerator) {
+                    component.places = c.places ?? {};
+                    // (Its places for bridges, as long as theirs and facing their way: see
+                    // TileGenerator.parsePlaces)
+                    component.bridgePlaces = Object.fromEntries(this.bridges.waiting
+                        .map(b => [b.place, {length:b.length, face:b.face}]));
+                }
                 if (c.state !== undefined) component.importState(c.state);
                 return component;
             };
@@ -97,7 +295,7 @@
         exportComponents: function() {
             const spec = c => ({type:c.type, attrs:{...c.attrs}, state:c.exportState()});
             return {
-                tileGenerator:spec(this.tileGenerator),
+                tileGenerator:{...spec(this.tileGenerator), places:structuredClone(this.tileGenerator.places ?? {})},
                 spawnGenerator:spec(this.spawnGenerator),
                 enemyAI:spec(this.enemyAI)
             };

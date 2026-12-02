@@ -1,8 +1,42 @@
 {
 	"tileGenerator":{
 		"type":"caverns", "baseFloor":"cave_floor", "streamChance":3,
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1}
+		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1},
+		"maxSize":2000,
+		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
+		// the way down is in the first cavern past half the caverns' size, and a bridge to
+		// the ice caverns off the first past 1800 cells
+		"places":{
+			"downstairs":{"cavern":"next", "when":"size >= 1000", "floors":["cave_floor"]},
+			"ice_bridge":{"cavern":"next", "when":"size >= 200"}
+		}
 	},
 	"spawnGenerator":{"type":"caverns"},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	// The way down, to the ice caverns (by their way up: see ice_caverns.json5): off until
+	// you find it and turn it on.
+	"teleporters":[
+		{
+			"id":"way_down", "at":{"place":"downstairs"}, "to":{"map":"ice_caverns", "place":"entry"},
+			"switchable":true, "on":false
+		}
+	],
+	// A level bridge to the ice caverns (see js/hc/model/Bridges.js): its twin there, facing
+	// the other way, off their start cavern
+	"bridges":[
+		{
+			"id":"ice_bridge", "at":{"place":"ice_bridge"}, "length":5, "face":"se",
+			"to":{"map":"ice_caverns", "place":"bridge_up"}
+		}
+	],
+	"goals":[
+		{
+			"name":"The Way Down",
+			"description":"Find the teleporter deep in the caverns, down to the ice caverns, and turn it on.",
+			"expression":"teleportersOn >= 1",
+			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
+			"lockOnSuccess":true,
+			"xp":25
+		}
+	]
 }

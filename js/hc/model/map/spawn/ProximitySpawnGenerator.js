@@ -79,40 +79,40 @@
         // piece floor((i-1)/2)), so a squad of 3 is rank 2, 7 is rank 3, etc.
         spawnSquad: function(size) {
             const game = this.game,
+                mc = this.mapCells,
                 root = this.spawnEnemy();
             if (!root) return null;
-            const players = game.piecesOf('player');
+            const players = mc.nearPlayers();
             const nodes = [root];
             for (let i = 1; i < size; i++) {
-                const parent = nodes[Math.floor((i - 1) / 2)];
-                const spots = pkg.hex.dirs.map(([dx, dy]) => ({ x: parent.x + dx, y: parent.y + dy }))
-                    .filter(q => game.isOpen(q.x, q.y) && !game.pieceAt(q.x, q.y) && !game.isHarm(q.x, q.y)
+                const parent = nodes[Math.floor((i - 1) / 2)],
+                    {x:px, y:py} = mc.where(parent);
+                const spots = pkg.hex.dirs.map(([dx, dy]) => ({ x: px + dx, y: py + dy }))
+                    .filter(q => mc.isOpen(q.x, q.y) && !mc.pieceAt(q.x, q.y) && !mc.isHarm(q.x, q.y)
                         && !players.some(p => hexDist(p, q) < 2));
                 if (!spots.length) break;
                 const q = spots[Math.floor(Math.random() * spots.length)];
-                nodes.push(game.addPiece('core', 'enemy', q.x, q.y, parent.id));
-                game.fx(q.x, q.y, '', '--enemy', { spawn: true });
+                nodes.push(mc.addEnemy(q.x, q.y, parent.id));
             }
             game.recomputeRanks();
             for (const n of nodes) game.setHp(n, Infinity);
             return root;
         },
         
-        // A lone enemy. rng picks where: Math.random for waves, the map's generator at the start.
+        // A lone enemy, round your core, if it's in its map. rng picks where: Math.random for
+        // waves, the map's generator at the start.
         spawnEnemy: function(rng = Math.random) {
-            const game = this.game,
-                core = game.getPlayerCore();
+            const mc = this.mapCells,
+                core = mc.core();
             if (core) {
-                const players = game.piecesOf('player');
+                const players = mc.nearPlayers();
                 for (let tries = 0; tries < 60; tries++) {
                     const {minDist, maxDist} = this.attrs,
                         d = minDist + Math.floor(rng() * (maxDist - minDist + 1)),
                         {x, y} = pkg.hex.ring(core.x, core.y, d, rng);
-                    if (!game.isOpen(x, y) || game.pieceAt(x, y) || game.isHarm(x, y)) continue;
+                    if (!mc.isOpen(x, y) || mc.pieceAt(x, y) || mc.isHarm(x, y)) continue;
                     if (players.some(p => hexDist(p, { x, y }) < SPAWN.clearance)) continue;
-                    const p = game.addPiece('core', 'enemy', x, y);
-                    game.fx(x, y, '', '--enemy', { spawn: true });
-                    return p;
+                    return mc.addEnemy(x, y);
                 }
             }
         }

@@ -176,6 +176,15 @@
             // Whether the combat log shows (a preference; K toggles it).
             COMBAT_LOG:true,
             
+            // Whether the info panel lists the goals of the maps in play the selected piece
+            // isn't on (a preference), as well as its own map's.
+            OTHER_MAPS_GOALS:false,
+            
+            // Testing levels: ?testing=true in the page's address. The Maps dialog lists every
+            // map, not only those a new game starts in (see data/init.json5: origin), so a
+            // map that takes a while to reach can be tried straight away.
+            TESTING:new URLSearchParams(globalThis.location?.search ?? '').get('testing') === 'true',
+            
             // What weights and volumes are shown in (a preference): "metric" (kilograms and
             // litres) or "imperial" (pounds and US gallons). The game keeps them in grams
             // and cubic centimetres.
@@ -225,6 +234,14 @@
                 MAX_SCALE:1.5
             },
             
+            // A teleporter that's on: its rings turn SPIN turns a second (each the other way
+            // from the next), redrawn at most every FRAME_MS while one's on screen (only with
+            // moves animated: see ANIM.on). See Render.drawTeleporter.
+            TELEPORTER:{
+                SPIN:0.12,
+                FRAME_MS:50
+            },
+            
             // Look //
             PIECE_R:0.25, // piece radius as a fraction of a cell
             CORE_BORDER:0.08, // your core's thick border; the core is bigger by this much
@@ -236,7 +253,11 @@
             },
             
             // Gameplay //
-            WORLD_LIMIT:1000000,
+            // How far a map reaches from its cell (0, 0), each way along each axis
+            WORLD_LIMIT:25000,
+            // How far apart the maps in play are in the world: map n's cell (0, 0) is at
+            // (n * MAP_SPACING, 0) (see GameMap.js, World), more than twice WORLD_LIMIT
+            MAP_SPACING:65536,
             
             // The gameplay values a map can set, its rules, have their defaults in
             // Settings.js (RULES), and the map components' tuning is in their attrs (see

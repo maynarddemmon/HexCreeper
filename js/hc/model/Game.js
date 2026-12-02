@@ -43,8 +43,14 @@
         },
         
         initialize: function() {
-            this.mapDef = null;  // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges}: the map to play, set by the App (see GameMap.js)
-            this.gameMap = null; // the map in play (see GameMap.js), made by reset
+            // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character,
+            // bridges, teleporters}: the map to play, set by the App (see GameMap.js)
+            this.mapDef = null;
+            // id -> def: the maps the game may go to (through teleporters to other maps), as
+            // Maps.js loads them, set by the App (see Maps.loadMap: linked); mapDef's own
+            // too, which it needn't have
+            this.mapDefs = {};
+            this.gameMap = null; // the current map in play (see GameMap.js, and Maps in play, below), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
             this.character = null; // your core as created, set before reset (see Combat.characterProblem), or null for the default
             this.reset();
@@ -57,7 +63,10 @@
             this.nextItemId = 1;             // for items (see Items.js)
             this.decaying = new Map();       // turn -> Set of what decays then (see Decayable.js)
             this.nextBand = 1;               // for enemies spawned together (see newBand)
-            this.pieces = new Map();         // id -> piece, in every map in play (each map has a board of its own)
+            this.pieces = new Map();         // id -> piece, in every map in play (see Maps in play, below)
+            this.world = new pkg.World();    // the maps in play, side by side, what's on their cells (GameMap.js)
+            this.maps = new Map();           // id -> map in play
+            this.mapDepth = 0;               // how many maps withMap is in
             this.over = false;
             this.outcome = null;             // once over: 'won' or 'lost'
             this.lostBy = null;              // when lost: the index of the objective that lost it, or null for the core
@@ -73,8 +82,11 @@
             this.clearAnimation();
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
-            this.gameMap = new pkg.GameMap(this.mapDef);
-            this.gameMap.stampBridges(this);
+            // (The world's first: its cell (0, 0) is the world's)
+            this.gameMap = new pkg.GameMap(this.mapDef,
+                pkg.bridges.incoming(this.allMapDefs(), this.mapDef?.id ?? null), this.world);
+            this.maps.set(this.gameMap.id, this.gameMap);
+            this.gameMap.stampFixed(this);
             this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
             const core = this.addPiece('core', 'player', 0, 0);
@@ -91,6 +103,7 @@
             this.gameMap.tileGenerator.start();
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
+            this.makeBridged();
             this.noticeEnemies();
             this.evaluateObjectives();
         },
@@ -100,10 +113,163 @@
             made in (e.g. which way the player explores). Only the map is made this way:
             enemy waves, the AI and everything else during play use Math.random. */
         rngFor: function(...parts) {
-            return pkg.makeRng(pkg.hashString(this.seed + '|' + parts.join('|')));
+            return pkg.makeRng(pkg.hashString((this.gameMap?.seed ?? this.seed) + '|' + parts.join('|')));
         },
         
-        key: function(x, y) { return x + ',' + y; },
+        // ---- Maps in play ----
+        /*  A game has the map it started in, and every map a piece has gone to since (see
+            Movement.teleportStep) or that's bridged to one (see makeBridged), each made the
+            first time (makeMap) and kept (maps). They're side by side in the world (see
+            GameMap.js, World), so every cell is where it is there, whatever map it's in:
+            what's on it is the world's (its tiles, fixtures, ground, the piece there and
+            whether it's been seen), and a level bridge to another map is one as on the same
+            map (see Bridges.js). Pieces are the game's, each in the map its cell is in
+            (piece.mapId: see placed). The current map (gameMap) is the selected piece's (the
+            one shown: see viewMap, and getSelected); while the game does something in
+            another (each live one's turn: see endPlayerTurn), that's the current one
+            (withMap): its rules and its components, its pieces' turn. Nothing's animated in
+            a map that isn't shown (offView: see shows). A map with a piece of yours in it,
+            and those bridged to it, are live (liveMaps); the rest stand still. Each map has
+            its own seed (GameMap.seed: null for the first, which has the game's; else from
+            the game's and its id), and is made from its own cell (0, 0) (see
+            MapComponent.js), so it's laid out the same for the game's seed whatever order
+            the maps are made in and wherever it is in the world. */
+        
+        /*  The map cell (x, y) is in (see World.mapAt), or null. */
+        mapAt: function(x, y) {return this.world.mapAt(x, y);},
+        
+        /*  Piece p is in the map its cell is in (piece.mapId), once it's moved or been put
+            there. */
+        placed: function(p) {
+            const m = this.mapAt(p.x, p.y);
+            if (m) p.mapId = m.id;
+        },
+        
+        /*  The pieces in map m (the current map by default). */
+        mapPieces: function(m = this.gameMap) {return [...this.pieces.values()].filter(p => p.mapId === m.id);},
+        
+        /*  Every piece of owner's, in every map. */
+        allPiecesOf: function(owner) {return [...this.pieces.values()].filter(p => p.owner === owner);},
+        
+        /*  Map m (the current one by default), and the maps its level bridges go to: what's
+            near it, that its pieces can see and reach. */
+        nearMaps: function(m = this.gameMap) {
+            const out = [m];
+            for (const b of m?.bridges.byId.values() ?? []) {
+                const there = b.twin && this.maps.get(b.twin.mapId);
+                if (there && !out.includes(there)) out.push(there);
+            }
+            return out;
+        },
+        
+        /*  The pieces in map m (the current map by default) and in the maps bridged to it (see
+            nearMaps). */
+        nearPieces: function(m = this.gameMap) {
+            const ids = new Set(this.nearMaps(m).map(n => n.id));
+            return [...this.pieces.values()].filter(p => ids.has(p.mapId));
+        },
+        
+        /*  The maps with a piece of yours in them, and those bridged to them (see
+            nearMaps): the current one first. */
+        liveMaps: function() {
+            const ids = new Set();
+            for (const id of new Set(this.allPiecesOf('player').map(p => p.mapId))) {
+                if (this.maps.has(id)) for (const m of this.nearMaps(this.maps.get(id))) ids.add(m.id);
+            }
+            return [...this.maps.values()].filter(m => ids.has(m.id))
+                .sort((a, b) => (b === this.gameMap) - (a === this.gameMap));
+        },
+        
+        /*  The map shown: the selected piece's (or your core's), or the current one. */
+        viewMap: function() {
+            const p = (this.selectedId ? this.pieces.get(this.selectedId) : null) ?? this.getPlayerCore();
+            return (p && this.maps.get(p.mapId)) ?? this.gameMap;
+        },
+        
+        /*  Whether what happens in map m is seen: it's the one shown (see viewMap), or one
+            bridged to it (see nearMaps). */
+        shows: function(m) {return this.nearMaps(this.viewMap()).includes(m);},
+        
+        /*  Does fn with map m as the current one (and with nothing animated if it isn't
+            shown: see shows), then puts the current one back. Returns what fn does. */
+        withMap: function(m, fn) {
+            if (m === this.gameMap) return fn();
+            const was = this.gameMap,
+                wasOff = this.offView;
+            this.mapDepth++;
+            this.gameMap = m;
+            this.offView = !this.shows(m);
+            try {
+                return fn();
+            } finally {
+                this.gameMap = was;
+                this.offView = wasOff;
+                this.mapDepth--;
+            }
+        },
+        
+        /*  Every map's def the game knows of (id -> def): mapDefs, the map it began in, and
+            the maps in play. */
+        allMapDefs: function() {
+            const out = {...this.mapDefs ?? {}};
+            if (this.mapDef?.id) out[this.mapDef.id] = this.mapDef;
+            for (const m of this.maps?.values() ?? []) if (m.def?.id) out[m.def.id] = m.def;
+            return out;
+        },
+        
+        /*  Joins the bridges of the maps in play to their twins on other maps in play, those
+            not joined yet (see Bridges.join): a bridge at a place's twin there is "its
+            map:its id"; one given by id, that one. */
+        joinBridges: function() {
+            for (const m of this.maps.values()) {
+                for (const b of m.bridges.byId.values()) {
+                    if (b.twin || b.to.map === null || b.to.map === m.id) continue;
+                    const other = this.maps.get(b.to.map),
+                        twin = other?.bridges.byId.get(b.to.bridge ?? m.id + ':' + b.id);
+                    if (twin && !twin.twin) pkg.bridges.join(b, twin);
+                }
+            }
+            this.world.changed(); // (what's seen through them: see World.version)
+        },
+        
+        /*  Makes the maps bridged to a live one (see liveMaps), if they aren't in play yet:
+            they're live too (what's past a bridge is there to see). */
+        makeBridged: function() {
+            for (const m of this.liveMaps()) {
+                const ids = [...m.bridges.byId.values(), ...m.bridges.waiting].map(b => b.to.map)
+                    .filter(id => id !== null && id !== m.id);
+                for (const id of new Set(ids)) this.mapFor(id);
+            }
+        },
+        
+        /*  Map id in play, made now if it hasn't been (see makeMap): or null if there's no
+            such map to make. */
+        mapFor: function(id) {return this.maps.get(id) ?? this.makeMap(id);},
+        
+        /*  Makes map id (its def from mapDefs) and puts it in play: laid out from its own
+            seed, its tiles where they start and its enemies, as a new game's first map is
+            (see reset), but with no piece of yours yet. Returns it, or null if there's no
+            def for it. */
+        makeMap: function(id) {
+            const def = this.mapDefs?.[id] ?? (this.mapDef?.id === id ? this.mapDef : null);
+            if (!def) return null;
+            // (In the next slot in the world: see GameMap.js, World)
+            const m = new pkg.GameMap(def, pkg.bridges.incoming(this.allMapDefs(), id), this.world);
+            m.seed = pkg.hashString(this.seed + '|map|' + id);
+            m.corePath = []; // (your core hasn't been in it)
+            this.maps.set(m.id, m);
+            this.withMap(m, () => {
+                m.stampFixed(this);
+                m.makeComponents(this);
+                m.tileGenerator.start();
+                this.revealFixtures();
+                m.spawnGenerator.start();
+            });
+            return m;
+        },
+        
+        /*  Cell (x, y)'s key (see Grid.js: cellKey). */
+        key: function(x, y) {return pkg.cellKey(x, y);},
         
         /*  A number for enemies spawned together, so they can be known as a band: each
             piece of theirs has it (piece.band). */
@@ -115,10 +281,11 @@
             const piece = {
                     id:this.nextId++, 
                     type, owner, x, y, parentId,
-                    mapId:this.gameMap.id,  // the map it's in (see GameMap.js)
+                    mapId:this.gameMap.id,  // the map it's in (see placed)
                     rank:this.gameMap.rules.rankBase, 
                     trail:[]    // the cells it was on, latest first (see Movement._leaveCell)
                 };
+            this.placed(piece);
             this.giveProfile(piece, profileId);
             this.pieces.set(piece.id, piece);
             this.gameMap.board.set(this.key(x, y), piece.id);
@@ -139,9 +306,19 @@
             return id ? this.pieces.get(id) : null;
         },
         
-        getSelected: function() {return this.selectedId ? this.pieces.get(this.selectedId) : null;},
+        /*  The selected piece, or null. If it's in another map than the current one (it was
+            just selected), that's now the current one (see Maps in play), unless the game is
+            doing something in a map (withMap). */
+        getSelected: function() {
+            const p = this.selectedId ? this.pieces.get(this.selectedId) ?? null : null;
+            if (p && !this.mapDepth && p.mapId !== this.gameMap?.id && this.maps.has(p.mapId)) {
+                this.gameMap = this.maps.get(p.mapId);
+            }
+            return p;
+        },
         getPlayerCore: function() {return this.pieces.get(this.playerCoreId) || null;},
-        piecesOf: function(owner) {return [...this.pieces.values()].filter(p => p.owner === owner);},
+        // (In the current map and those bridged to it: see nearPieces)
+        piecesOf: function(owner) {return this.nearPieces().filter(p => p.owner === owner);},
         parent: function(p) {return p.parentId ? this.pieces.get(p.parentId) : null;},
         children: function(p) {return [...this.pieces.values()].filter(c => c.parentId === p.id);},
         
@@ -153,12 +330,15 @@
         // Has this piece the action points to act (see Combat.js)?
         canMove: function(p) {return this.canAfford(p);},
         
-        // The core has moved to (x, y): adds it to the golden path, which keeps only the
-        // last corePathLength steps (the rule), and always where the core is, or was last
-        // (see Goals.js).
-        extendCorePath: function(x, y) {
-            const path = this.gameMap.corePath,
-                most = this.gameMap.rules.corePathLength + 1;
+        // The core has moved to (x, y): adds it to its map's golden path, which keeps only
+        // the last corePathLength steps (the rule), and always where the core is, or was
+        // last (see Goals.js). A step from another map (from, [x, y]: through a level
+        // bridge) starts there, so it's drawn through the bridge (see Render.js).
+        extendCorePath: function(x, y, from = null) {
+            const m = this.mapAt(x, y) ?? this.gameMap,
+                path = m.corePath,
+                most = m.rules.corePathLength + 1;
+            if (from && this.mapAt(...from) !== m) path.push([...from]);
             path.push([x, y]);
             if (path.length > most) path.splice(0, path.length - most);
         },
@@ -300,7 +480,9 @@
         // Your pieces have moved (or one was placed): the tiles they now need, the fixtures
         // they now find, and any enemies that come of where they've gone.
         piecesMoved: function() {
-            this.gameMap.tileGenerator.piecesMoved();
+            // (And the tiles of the maps its bridges go to, where your pieces could see into
+            // them: see Sight.lookouts)
+            for (const m of this.nearMaps()) this.withMap(m, () => m.tileGenerator.piecesMoved());
             this.revealFixtures();
             this.gameMap.spawnGenerator.piecesMoved();
         },
@@ -310,6 +492,9 @@
         // Combat.js). Only the piece you choose spends them; pieces it carries keep theirs.
         // Your piece acts (moves or attacks): in its movement mode, or the one given.
         playerAct: function(piece, x, y, mode = 'fixed') {
+            // Into a teleporter next to it: through it, if it can, and nothing else.
+            const through = this.teleportStep(piece, x, y);
+            if (through !== null) return through;
             // Into a fixture in the way that a step does something to (a door: see
             // Fixtures.stepAction): that, if it can, and nothing else.
             const step = piece?.owner === 'player' ? this.stepAction(piece, x, y) : undefined;
@@ -366,8 +551,11 @@
                 if (dist < 1 || (dist > 1 && sight && !sight.has(this.key(c.x, c.y)))) continue;
                 const thing = this.thingAt(p, c.x, c.y);
                 // (A cell with nothing to hit: for a throw or a shot, not a reach; one of your
-                // pieces is in the way, a solid would be a thing)
-                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y))) continue;
+                // pieces is in the way, a solid would be a thing; nothing lands on a
+                // teleporter: see Teleporters.js)
+                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y) || this.teleporterAt(c.x, c.y))) {
+                    continue;
+                }
                 const attack = this.attackOption(p, thing?.target ?? c, throwing, kit);
                 if (attack && (thing || attack.kind !== 'melee') && !out.some(o => o.x === c.x && o.y === c.y)) {
                     out.push({
@@ -416,10 +604,12 @@
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
-            // Auto-end once no piece can act and there's nothing to spend gold on.
-            const canAct = this.piecesOf('player').some(p => this.legalMoves(p).length || this.canDetach(p) || this.canAttach(p) || this.canSwap(p) || this.canJump(p) ||
-                this.canRally(p) || this.canAttack(p) || this.canUse(p));
-            if (!canAct && !this.canAffordPlace()) { this.endPlayerTurn(); return; }
+            // Auto-end once no piece can act and there's nothing to spend gold on (in any
+            // map with a piece of yours).
+            const canAct = this.liveMaps().some(m => this.withMap(m, () => this.piecesOf('player').some(p =>
+                this.legalMoves(p).length || this.canDetach(p) || this.canAttach(p) || this.canSwap(p) ||
+                this.canJump(p) || this.canRally(p) || this.canAttack(p) || this.canUse(p)) || this.canAffordPlace()));
+            if (!canAct) { this.endPlayerTurn(); return; }
             // The selection stays where it is, even on a piece that has acted.
         },
         
@@ -432,27 +622,37 @@
         // then housekeeping: your pieces' needs tick (and do what they do to HP), every
         // piece gets back action points, rallying pieces HP, then its status effects count
         // down (in that order, so an effect for a turn still counts at its end).
+        //  In each live map (see Maps in play), each step in turn.
         endPlayerTurn: function() {
+            const live = this.liveMaps(),
+                each = fn => {
+                    for (const m of live) {
+                        this.withMap(m, fn);
+                        if (this.over) return true;
+                    }
+                    return false;
+                };
             this.awardKills();
-            this.enemyPhase();
-            if (this.over) return;
-            this.noticeEnemies();
+            if (each(() => this.enemyPhase())) return;
+            each(() => this.noticeEnemies());
             const core = this.getPlayerCore();
             if (core && !this.getSelected()) this.selectedId = core.id;
             this.turn++;
-            this.tickFixtures();
-            if (this.over) return;
+            if (each(() => this.tickFixtures())) return;
             this.tickDecay();
-            this.gameMap.spawnGenerator.turnEnded();
-            this.tickVitals();
-            this.tickNeeds();
-            if (this.over) return;
-            this.recoverAp();
-            this.rallyHeal();
-            this.tickEffects();
-            this.noticeEnemies();
-            this.autoCollect();
-            this.evaluateObjectives();
+            if (each(() => {
+                this.gameMap.spawnGenerator.turnEnded();
+                this.tickVitals();
+                this.tickNeeds();
+            })) return;
+            each(() => {
+                this.recoverAp();
+                this.rallyHeal();
+                this.tickEffects();
+                this.noticeEnemies();
+                this.autoCollect();
+                this.evaluateObjectives();
+            });
         },
         
         // The enemies' turn, played by the enemy AI. Each squad's actions are animated one

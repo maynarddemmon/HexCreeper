@@ -100,8 +100,9 @@
             
             /*  Registers a sort of thing that decays, h: is(thing) (whether it's one), and,
                 each called on the game, decayOf(thing) (its kind's decay: see parseDecay;
-                null for none), each(fn) (calls fn with every one in the game), there(thing)
-                (whether it's still in the game) and decay(thing, decay) (it decays). */
+                null for none), each(fn) (calls fn with every one in the game), where(thing)
+                (where it is, {x, y}: itself, or what holds it at the top; or null if it's no
+                longer in the game) and decay(thing, decay) (it decays). */
             handle: h => {handlers.push(h);}
         },
         
@@ -203,6 +204,7 @@
         /*  Makes the turns things decay in again, from the things (after a game is loaded). */
         rebuildDecay: function() {
             this.decaying = new Map();
+            // (In every map in play: see GameMap.js, World)
             for (const h of handlers) {
                 h.each.call(this, thing => {
                     if (thing.decayAt != null) this.setDecayAt(thing, thing.decayAt);
@@ -215,12 +217,22 @@
             const due = this.decaying?.get(this.turn);
             if (due) {
                 this.decaying.delete(this.turn);
+                // (In the map it's in, if that's live: see Game.liveMaps; in one that stands
+                // still, it waits a turn at a time till that's live)
+                const live = this.liveMaps?.() ?? [this.gameMap];
                 for (const thing of due) {
                     const h = handlerOf(thing);
-                    if (thing.decayAt != null && thing.decayAt <= this.turn && h?.there.call(this, thing)) {
-                        delete thing.decayAt;
-                        const decay = h.decayOf.call(this, thing);
-                        if (decay) h.decay.call(this, thing, decay);
+                    if (thing.decayAt == null || thing.decayAt > this.turn || !h) continue;
+                    const at = h.where.call(this, thing),
+                        m = at && (this.mapAt?.(at.x, at.y) ?? this.gameMap);
+                    if (m && live.includes(m)) {
+                        this.withMap(m, () => {
+                            delete thing.decayAt;
+                            const decay = h.decayOf.call(this, thing);
+                            if (decay) h.decay.call(this, thing, decay);
+                        });
+                    } else if (m) {
+                        this.setDecayAt(thing, thing.decayAt);
                     }
                 }
             }

@@ -1,0 +1,204 @@
+/* global put, own */
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard} from './helpers.mjs';
+
+/*  Several maps in play (see Game.js, Maps in play): a teleporter to another map makes it
+    the first time, and a piece of yours there makes it live, with its own turn. */
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+});
+
+// Map 'a' (the one played), with a teleporter at (2, 0) to the cell (0, 0) of map 'b'; and
+// 'b', with one at (0, -3) back to a's. Your core at (1, 0), with a piece at (0, 1).
+// window.own(p): [its map's id, x, y], its cell as its map's (from its (0, 0): see
+// GameMap.js, World).
+const twoMaps = async page => {
+    await page.evaluate(() => {
+        const g = hc.app.game, base = g.mapDef;
+        g.mapDef = {...base, id:'a', name:'A', teleporters:hc.teleporters.parse([
+            {id:'go', at:[2, 0], to:{map:'b', at:[0, 0]}}
+        ], 'A')};
+        g.mapDefs = {b:{...base, id:'b', name:'B', teleporters:hc.teleporters.parse([
+            {id:'back', at:[0, -3], to:{map:'a', teleporter:'go'}}
+        ], 'B')}};
+        g.seed = 99;
+        g.reset();
+    });
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        window.put = (p, x, y) => {
+            const board = g.maps.get(p.mapId).board;
+            board.delete(g.key(p.x, p.y));
+            p.x = x;
+            p.y = y;
+            board.set(g.key(x, y), p.id);
+        };
+        window.own = p => [p.mapId, ...g.maps.get(p.mapId).origin.map((o, i) => [p.x, p.y][i] - o)];
+        window.put(c, 1, 0);
+        g.setGold(100);
+        g.playerPlace(0, 1, c);
+        c.ap = 500;
+        g.selectedId = c.id;
+    });
+};
+
+test('a teleporter to another map makes it, with its own seed, and takes the piece there, alone', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1),
+            before = [...g.maps.keys()];
+        const went = g.playerAct(c, 2, 0);
+        const b = g.maps.get('b');
+        return {
+            before, went, maps:[...g.maps.keys()], current:g.gameMap.id,
+            core:own(c), kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get(hc.cellKey(0, 1)) === kid.id],
+            boards:[g.maps.get('a').board.has(hc.cellKey(1, 0)), b.board.get(g.key(c.x, c.y)) === c.id],
+            seeds:[g.maps.get('a').seed, Number.isInteger(b.seed) && b.seed !== 99],
+            live:g.liveMaps().map(m => m.id), view:g.viewMap().id,
+            piecesHere:g.piecesOf('player').map(p => p.id), all:g.allPiecesOf('player').length,
+            teleported:g.takeTeleported()?.mapId
+        };
+    });
+    expect(r.before).toEqual(['a']);
+    expect(r.went).toBe(true);
+    expect(r.maps).toEqual(['a', 'b']);
+    expect(r.current).toBe('b');
+    // (East into it: east of b's (0, 0), which is free)
+    expect(r.core).toEqual(['b', 0, 0]);
+    expect(r.kid).toEqual(['a', null, true]);
+    expect(r.boards).toEqual([false, true]);
+    expect(r.seeds).toEqual([null, true]);
+    expect(r.live).toEqual(['b', 'a']);
+    expect(r.view).toBe('b');
+    expect(r.piecesHere).toHaveLength(1);
+    expect(r.all).toBe(2);
+    expect(r.teleported).toBe('b');
+});
+
+test('the other map is laid out the same for the game\'s seed', async ({page}) => {
+    await twoMaps(page);
+    const layout = () => page.evaluate(() => {
+        const g = hc.app.game;
+        g.playerAct(g.getPlayerCore(), 2, 0);
+        const b = g.maps.get('b'), [ox, oy] = b.origin;
+        return [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';');
+    });
+    const first = await layout();
+    expect(first.length).toBeGreaterThan(0);
+    await twoMaps(page);
+    expect(await layout()).toBe(first);
+});
+
+test('a map is laid out the same wherever it is in the world (its slot: see GameMap.js, World)', async ({page}) => {
+    await twoMaps(page);
+    const layout = slot => page.evaluate(slot => {
+        const g = hc.app.game;
+        // (Into that slot: those before it taken by stand-ins)
+        while (g.world.maps.length < slot) g.world.maps.push({});
+        g.playerAct(g.getPlayerCore(), 2, 0);
+        const b = g.maps.get('b'), [ox, oy] = b.origin;
+        return [b.slot, [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';')];
+    }, slot);
+    const [s1, first] = await layout(1);
+    await twoMaps(page);
+    const [s3, there] = await layout(3);
+    expect([s1, s3]).toEqual([1, 3]);
+    expect(there).toBe(first);
+});
+
+test('each live map has its turn: your pieces in both get their points back; selecting one shows its map', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1);
+        g.playerAct(c, 2, 0);
+        c.ap = 0;
+        kid.ap = 0;
+        const turn = g.turn;
+        g.playerWait();
+        const out = {turns:g.turn - turn, ap:[c.ap > 0, kid.ap > 0], current:g.gameMap.id};
+        // Selecting the piece in a: a is current (the view's)
+        g.selectedId = kid.id;
+        out.selected = [g.getSelected() === kid, g.gameMap.id];
+        return out;
+    });
+    expect(r.turns).toBe(1);
+    expect(r.ap).toEqual([true, true]);
+    expect(r.current).toBe('b');
+    expect(r.selected).toEqual([true, 'a']);
+});
+
+test('a teleporter back to the other map goes there; a map with none of yours stands still', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1);
+        g.playerAct(c, 2, 0);
+        // The kid goes too: now only b is live
+        g.selectedId = kid.id;
+        g.getSelected();
+        kid.ap = 500;
+        put(kid, 1, 0);
+        g.playerAct(kid, 2, 0);
+        const live = g.liveMaps().map(m => m.id);
+        // The core back to a: north-west into b's (0, -3), out by a's teleporter, (2, 0)
+        g.selectedId = c.id;
+        g.getSelected();
+        c.ap = 500;
+        const b = g.maps.get('b');
+        put(c, ...b.mapCells.at(0, -2));
+        const back = g.playerAct(c, ...b.mapCells.at(0, -3));
+        return {live, kid:own(kid), back, core:own(c), current:g.gameMap.id,
+            liveAfter:g.liveMaps().map(m => m.id).sort()};
+    });
+    expect(r.live).toEqual(['b']);
+    // (b's (0, 0) taken by your core: beside it, east first)
+    expect(r.kid).toEqual(['b', 1, 0]);
+    expect(r.back).toBe(true);
+    expect(r.core).toEqual(['a', 2, -1]);
+    expect(r.current).toBe('a');
+    expect(r.liveAfter).toEqual(['a', 'b']);
+});
+
+test('a game with two maps in play is saved and loaded as it was', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.playerAct(c, 2, 0);
+        const data = JSON.parse(JSON.stringify(g.exportToObj())),
+            copy = new hc.Game();
+        copy.importFromObj(data);
+        const cc = copy.getPlayerCore(), b = copy.maps.get('b');
+        return {
+            saved:[data.maps.map(m => m.def.id), data.startMap, Object.keys(data.mapDefs)],
+            maps:[...copy.maps.keys()], current:copy.gameMap.id, start:copy.mapDef.id,
+            core:[cc.mapId, b.board.get(copy.key(cc.x, cc.y)) === cc.id],
+            kid:copy.maps.get('a').board.has(hc.cellKey(0, 1)),
+            seeds:[copy.maps.get('a').seed, b.seed === g.maps.get('b').seed],
+            back:copy.maps.get('b').teleporters.byId.has('back')
+        };
+    });
+    expect(r.saved).toEqual([['b', 'a'], 'a', ['b']]);
+    expect(r.maps).toEqual(['b', 'a']);
+    expect(r.current).toBe('b');
+    expect(r.start).toBe('a');
+    expect(r.core).toEqual(['b', true]);
+    expect(r.kid).toBe(true);
+    expect(r.seeds).toEqual([null, true]);
+    expect(r.back).toBe(true);
+});
+
+test('Tab goes through your pieces in every map, showing each one\'s', async ({page}) => {
+    await twoMaps(page);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.playerAct(g.getPlayerCore(), 2, 0);
+    });
+    const seen = [];
+    for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(50);
+        seen.push(await page.evaluate(() => [hc.app.game.getSelected().mapId, hc.app.game.gameMap.id]));
+    }
+    expect(seen.map(s => s[0]).sort()).toEqual(['a', 'b']);
+    expect(seen.every(([a, b]) => a === b)).toBe(true);
+});

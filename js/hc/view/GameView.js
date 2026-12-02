@@ -22,7 +22,14 @@
             pans (animated) by whole hexes until it's clear of it. A core already off screen,
             e.g. after the player has dragged away, is left alone. */
         afterTurn: function() {
-            const c = game.getPlayerCore();
+            const c = game.getPlayerCore(),
+                through = game.takeTeleported(),
+                went = through && game.pieces.get(through.id);
+            // A piece of yours gone through a teleporter: the camera cuts to it.
+            if (went) {
+                V.panTo(...pkg.hex.center(went.x, went.y), false, V.camTarget()[2]);
+                V.framedOn(went);
+            }
             // The selected piece (or your core) gone through a level bridge: the camera goes
             // with it, by the bridge's offset, at once, so the board looks just as it did (you
             // see back through the bridge where you came from: see View.reframe).

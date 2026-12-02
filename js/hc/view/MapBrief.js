@@ -78,7 +78,7 @@
             self._onStart = onStart;
             self._onCancel = onCancel;
             
-            self.setTitle(gameMap.number == null ? gameMap.name : i18n('map-numbered', gameMap.number, gameMap.name));
+            self.setTitle(gameMap.name);
             self._description.setText(gameMap.description ?? '');
             self._description.setVisible(!!gameMap.description);
             self._warning.setVisible(!!underway);

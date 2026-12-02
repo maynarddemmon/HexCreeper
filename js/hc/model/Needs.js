@@ -277,7 +277,7 @@
             and hunger at the sleepingNeedsFactor rule's share), then a turn of its rest or
             sleep, then what its needs do to its HP (see changeHp). */
         tickNeeds: function() {
-            for (const p of [...this.pieces.values()]) {
+            for (const p of this.mapPieces()) {
                 if (this.hasNeeds(p) && this.pieces.has(p.id) && !this.over) {
                     if (this.effectOn(p, EFFECT_NODDING_OFF) && this.seesEnemy(p)) this.wake(p);
                     const asleep = this.isAsleep(p),
@@ -439,7 +439,6 @@
                 this.removeEffect(p, EFFECT_SETTLING);
                 this.removeEffect(p, EFFECT_RESTING);
                 this.addEffect(p, EFFECT_NODDING_OFF, this.nodOffTurns(p));
-                this._sightKey = null; // (it sees nothing now: see Sight.js)
             }
             return done;
         },
@@ -467,7 +466,6 @@
             if (this.isAsleep(p)) {
                 this.removeEffect(p, EFFECT_NODDING_OFF);
                 this.removeEffect(p, EFFECT_SLEEPING);
-                this._sightKey = null; // (it sees again: see Sight.js)
                 this.startCooldowns(p);
             }
         },

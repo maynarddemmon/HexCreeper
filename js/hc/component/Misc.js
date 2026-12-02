@@ -103,8 +103,11 @@
             if (this.inited) this.updateText();
         },
         
+        /*  Shows value v ('-' if none): only if it's changed (setting the text costs a
+            layout: see App.update, each frame). */
         update: function(v) {
-            this.setValue(v ?? '-');
+            v ??= '-';
+            if (v !== this.value) this.setValue(v);
         },
         
         updateText: function() {
