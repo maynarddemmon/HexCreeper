@@ -188,8 +188,10 @@
 		// Load, inventory and encumbrance /////////////////////////////////////////////////////////
 		
 		// What a piece can carry (see js/hc/model/Items.js): the most stacks (each item kind
-		// takes its "capacity", usually 1), grams and cubic centimetres.
-		"carryCapacity":"10 + str / 2",
+		// takes its "capacity", usually 1; what's equipped takes none), grams and cubic
+		// centimetres. carryCapacity is of slots too: its species' "slots", with its
+		// backgrounds' "slotAdj".
+		"carryCapacity":"slots + (1 + str) / 2",
 		"carryWeight":"2500 * str",
 		"carryVolume":"2000 * con",
 		

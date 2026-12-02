@@ -118,6 +118,9 @@
         COOLDOWN_VARS: [VAR_LEVEL, ...STATS, 'restTurns', 'sleepTurns'],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
+        // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its
+        // slots (its species', with its backgrounds' slotAdj: see Combat.slotsOf)
+        CAPACITY_VARS: [VAR_LEVEL, ...STATS, 'slots'],
         // the misfitPenalty rule's (see Attacks.accuracyOf): how many points a piece's
         // stats are outside what its weapon requires
         MISFIT_VARS: ['misfit'],

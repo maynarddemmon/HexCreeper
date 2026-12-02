@@ -16,7 +16,7 @@ JS.Packages(file => {
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.MODIFIER_WEARINESS',
         'hc.MOVE_MODES',
-        'hc.STAT_VARS','hc.SLEEP_VARS','hc.COOLDOWN_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
+        'hc.STAT_VARS','hc.SLEEP_VARS','hc.COOLDOWN_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.CAPACITY_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.COST_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE'
     );
@@ -86,7 +86,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.Subtypes','hc.attrs','hc.solids','hc.STATS','hc.STAT_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable'
+        'hc.Subtypes','hc.attrs','hc.solids','hc.STATS','hc.STAT_VARS','hc.CAPACITY_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable'
     );
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
     file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist');

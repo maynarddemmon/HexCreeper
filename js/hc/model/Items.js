@@ -54,8 +54,9 @@
         capacity  each stack takes its kind's capacity
         weight    each item's weight, with what's in it
         volume    each item's own volume (what's in it is inside it)
-    A piece's limits are the carryCapacity, carryWeight and carryVolume rules', of its
-    stats; a cell's, the groundCapacity, groundWeight and groundVolume rules'; an item's,
+    A piece's limits are the carryCapacity (of its slots too: see Combat.slotsOf),
+    carryWeight and carryVolume rules', of its stats, and what it has equipped takes up
+    no capacity; a cell's, the groundCapacity, groundWeight and groundVolume rules'; an item's,
     its kind's. Some things are put in whatever the limits (force): what a piece had when
     it died goes into its corpse, and the corpse onto the ground, and an enemy starts with
     what its profile gives it.
@@ -85,7 +86,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STATS, STAT_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
+            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -388,9 +389,9 @@
                 limits = this.fixtureType(holder).inventory ?? NO_ROOM;
             } else if (holder.owner !== undefined) {
                 const vars = this.statVars(holder),
-                    rule = id => Math.max(0, evaluate(this.rules[id], STAT_VARS, vars)) || 0;
+                    rule = (id, names = STAT_VARS, v = vars) => Math.max(0, evaluate(this.rules[id], names, v)) || 0;
                 limits = {
-                    capacity:Math.floor(rule('carryCapacity')),
+                    capacity:Math.floor(rule('carryCapacity', CAPACITY_VARS, {...vars, slots:this.slotsOf(holder)})),
                     weight:rule('carryWeight'),
                     volume:rule('carryVolume')
                 };
@@ -404,12 +405,13 @@
         /*  What holder holds comes to: {capacity, weight, volume} (see above). What a piece
             has equipped counts for the equippedWeight and equippedVolume rules' of its
             weight and volume (3/4 and 1/2): worn, it's easier to carry (but see
-            carriedWeight). */
+            carriedWeight); and none of its capacity. */
         inventoryTotals: function(holder) {
             const totals = {capacity:0, weight:0, volume:0},
                 worn = holder.owner !== undefined;
             for (const it of holder.inventory?.items ?? []) {
-                totals.capacity += this.itemKind(it).capacity;
+                // (What a piece has equipped takes up none of its capacity)
+                if (!(worn && it.equipped)) totals.capacity += this.itemKind(it).capacity;
                 totals.weight += worn ? this.carriedWeight(holder, it) : this.itemWeight(it);
                 totals.volume += this.itemVolume(it) * (worn && it.equipped ? this.rules.equippedVolume : 1);
             }

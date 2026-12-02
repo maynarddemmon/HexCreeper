@@ -19,7 +19,7 @@
             isObj,
             attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -168,7 +168,7 @@
             rexpr('rallyRefresh', STAT_VARS),
             // What a piece can carry (see Items.js): the most stacks (each its kind's
             // capacity), grams and cubic centimetres, of its level and stats.
-            rexpr('carryCapacity', STAT_VARS),
+            rexpr('carryCapacity', CAPACITY_VARS),
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),
             // What's equipped counts for this much of its weight and volume (see

@@ -7,7 +7,8 @@
     stat, the range it can be in and its typical value, [min, typical, max], or [min,
     max] for a typical value half way (rounded); [3, 10, 18] if not given (a species
     that goes down to 0 should say so). It has a base "damage", [min, max] ([1, 4] if
-    not given), is "playable" (true or false: false if not given) if you can choose it
+    not given), "slots", how many stacks it can carry (15 if not given: see
+    Items.inventoryLimits), is "playable" (true or false: false if not given) if you can choose it
     for a character, and may have "backgrounds", the ids of the backgrounds it can go
     with (any, if not given), and "corpse", the item kind it leaves when it dies ("corpse"
     if not given; "none" for nothing: see Items.js). Entries can extend others (a sub-species: see
@@ -17,7 +18,8 @@
     A background (`backgrounds`) is where a creature comes from: for now a name and a
     description, "playable" (false if not given) if you can choose it for a character,
     and maybe "species", the ids of the species it can go with (any, if not given),
-    "statAdj" and "items". Later it will give skills and abilities. A species and a
+    "statAdj", "slotAdj" (what it adds to its species' slots, up or down) and "items".
+    Later it will give skills and abilities. A species and a
     background fit if each allows the other (see backgroundFits).
     
     A creature has backgrounds (piece.backgrounds: [{id, picked}], in order), as a
@@ -123,13 +125,14 @@
         isFlag = v => v === undefined || typeof v === 'boolean',
         
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
-            typical:{stat:n}, damage:[min, max], playable, backgrounds:[ids] or null,
+            typical:{stat:n}, damage:[min, max], slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined}), or null if it isn't. */
         parseSpecies = entry => {
             const ranges = {},
                 typical = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE;
             let ok = isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
+                (entry.slots === undefined || isNatNum(entry.slots)) &&
                 (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse));
             for (const s of STATS) {
                 const v = entry.stats?.[s] ?? DEFAULT_STAT,
@@ -142,7 +145,7 @@
                 }
             }
             return ok ? {
-                ranges, typical, damage:[...damage], playable:entry.playable === true,
+                ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse
             } : null;
         },
@@ -160,19 +163,22 @@
             })) : null,
         
         /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, items}), or null if it isn't. */
+            null, statAdj:{stat:n}, slotAdj, items}), or null if it isn't. */
         parseBackground = entry => {
             const adj = entry.statAdj ?? {},
                 items = parseItemList(entry.items),
                 ok = isFlag(entry.playable) && isIds(entry.species) && isObj(adj) && items &&
+                    (entry.slotAdj === undefined || Number.isInteger(entry.slotAdj)) &&
                     Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)); // (below 0 too)
             return ok ? {
-                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj}, items
+                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
+                slotAdj:entry.slotAdj ?? 0, items
             } : null;
         },
         
-        DEFAULT_STAT = [3, 10, 18],          // a species' stat it doesn't give: [min, typical, max]
-        DEFAULT_DAMAGE = [1, 4],             // a species' base damage, if it doesn't give one
+        DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
+        DEFAULT_DAMAGE = [1, 4],    // a species' base damage, if it doesn't give one
+        DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
         // A species for a profile with none (only the fallback profile below)
         FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({})},
         
@@ -259,6 +265,15 @@
                     adj = adjs.reduce((n, a) => n + (a[s] ?? 0), 0);
                 return [s, Math.min(max, Math.max(min, species.typical[s] + adj))];
             }));
+        },
+        
+        /*  How many stacks piece p can carry, by its kind (the carryCapacity rule's slots:
+            see Items.inventoryLimits): its species' slots, with its backgrounds' slotAdj
+            added (not below 0). */
+        slotsOf: function(p) {
+            const species = pkg.species.get(p.species) ?? FALLBACK_SPECIES,
+                adj = (p.backgrounds ?? []).reduce((n, b) => n + (pkg.backgrounds.get(b.id)?.slotAdj ?? 0), 0);
+            return Math.max(0, species.slots + adj);
         },
         
         /*  Whether the species and background with these ids fit: each is there, and

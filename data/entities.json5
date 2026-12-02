@@ -7,7 +7,8 @@
 	// (rounded); [3, 10, 18] if not given (a species going down to 0 should say so). An
 	// entry can extend another (a sub-species), a stat's whole entry replacing the other's.
 	// "damage": its base damage, [min, max] ([1, 4] if not given), a profile's if it
-	// doesn't say. "playable": whether you can choose it for a character (false if not
+	// doesn't say. "slots": how many stacks it can carry (15 if not given; see the
+	// carryCapacity rule), which a background's "slotAdj" changes. "playable": whether you can choose it for a character (false if not
 	// given). "backgrounds": the backgrounds it can go with (any, if not given). "corpse":
 	// the item it leaves when it dies, holding all it had (see items.json5: "corpse" if not
 	// given; "none" leaves nothing but what it had).
@@ -26,7 +27,8 @@
 				"wis":[3, 10, 18], 
 				"wil":[3, 10, 18], 
 				"cha":[3, 10, 18]
-			}
+			},
+			"slots":10
 		},
 		"dwarf":{
 			"name":"Dwarf",
@@ -42,7 +44,8 @@
 				"wis":[3, 10, 18], 
 				"wil":[3, 11, 18], 
 				"cha":[3, 9,  18]
-			}
+			},
+			"slots":10
 		},
 		"mountain_dwarf":{
 			"extends":"dwarf",
@@ -53,7 +56,8 @@
 				"agl":[3, 8,  18],
 				"con":[3, 12, 18],
 				"cha":[3, 8,  18]
-			}
+			},
+			"slots":10
 		},
 		"elf":{
 			"name":"Elf",
@@ -69,7 +73,8 @@
 				"wis":[3, 10, 18], 
 				"wil":[3, 10, 18], 
 				"cha":[3, 10, 18]
-			}
+			},
+			"slots":9
 		},
 		"high_elf":{
 			"extends":"elf",
@@ -80,7 +85,8 @@
 				"con":[3, 8,  18],
 				"int":[3, 12, 18],
 				"wil":[3, 11, 18]
-			}
+			},
+			"slots":9
 		},
 		"wood_elf":{
 			"extends":"elf",
@@ -91,13 +97,14 @@
 				"int":[3, 10, 18],
 				"wis":[3, 11, 18],
 				"cha":[3, 9,  18]
-			}
+			},
+			"slots":9
 		},
 		"halfling":{
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
-			"damage":[1, 1],
 			"corpse":"small_corpse",
+			"damage":[1, 1],
 			"playable":true,
 			"stats":{
 				"str":[3, 7,  16],
@@ -108,13 +115,14 @@
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
-			}
+			},
+			"slots":7
 		},
 		"gnome":{
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
-			"damage":[1, 1],
 			"corpse":"small_corpse",
+			"damage":[1, 1],
 			"playable":true,
 			"stats":{
 				"str":[3, 7,  16],
@@ -125,7 +133,8 @@
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
-			}
+			},
+			"slots":8
 		},
 		"half_elf":{
 			"name":"Half-Elf",
@@ -141,7 +150,8 @@
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 11, 18]
-			}
+			},
+			"slots":10
 		},
 		"half_orc":{
 			"name":"Half-Orc",
@@ -157,14 +167,25 @@
 				"wis":[3, 10, 18],
 				"wil":[3, 11, 18],
 				"cha":[3, 9,  18]
-			}
+			},
+			"slots":10
 		},
 		"goblin":{
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
-			"stats":{"str":[4, 8, 14], "agl":[6, 12, 18], "con":[4, 8, 14], "dex":[4, 10, 16], "int":[3, 6, 12], "wis":[3, 8, 14], "wil":[3, 6, 12], "cha":[3, 6, 12]},
+			"corpse":"small_corpse",
 			"damage":[1, 4],
-			"corpse":"small_corpse"
+			"stats":{
+				"str":[4, 8, 14],
+				"agl":[6, 12, 18],
+				"con":[4, 8, 14],
+				"dex":[4, 10, 16],
+				"int":[3, 6, 12],
+				"wis":[3, 8, 14],
+				"wil":[3, 6, 12],
+				"cha":[3, 6, 12]
+			},
+			"slots":5
 		},
 		"hobgoblin":{
 			"extends":"goblin",
@@ -178,13 +199,14 @@
 				"int":[4, 9,  14],
 				"wil":[4, 10, 15],
 				"cha":[3, 7,  13]
-			}
+			},
+			"slots":8
 		},
 		"kobold":{
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
-			"damage":[1, 3],
 			"corpse":"small_corpse",
+			"damage":[1, 3],
 			"stats":{
 				"str":[3, 6,  12],
 				"agl":[6, 12, 18],
@@ -194,7 +216,8 @@
 				"wis":[3, 8,  14],
 				"wil":[3, 7,  13],
 				"cha":[3, 6,  12]
-			}
+			},
+			"slots":5
 		},
 		"orc":{
 			"name":"Orc",
@@ -209,13 +232,14 @@
 				"wis":[3, 9,  15],
 				"wil":[3, 10, 16],
 				"cha":[3, 7,  14]
-			}
+			},
+			"slots":10
 		},
 		"ogre":{
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
-			"damage":[2, 6],
 			"corpse":"large_corpse",
+			"damage":[2, 6],
 			"stats":{
 				"str":[10, 16, 22],
 				"agl":[3, 7,  14],
@@ -225,21 +249,28 @@
 				"wis":[3, 7,  12],
 				"wil":[3, 8,  14],
 				"cha":[3, 5,  10]
-			}
+			},
+			"slots":12
 		},
 		"creeper":{
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
-			"stats":{"str":[3, 8, 18], "agl":[3, 8, 18], "con":[3, 8, 18]},
+			"corpse":"husk",
 			"damage":[1, 4],
-			"corpse":"husk"
+			"stats":{
+				"str":[3, 8, 18],
+				"agl":[3, 8, 18],
+				"con":[3, 8, 18]
+			},
+			"slots":3
 		}
 	},
 	
 	// Backgrounds: where a creature comes from (see js/hc/model/Combat.js). A name and
 	// description; later skills and abilities. "statAdj": what it adds to its species'
 	// typical stats ({stat:n}, n below 0 to lower one), the baseline a creature of the two
-	// starts from (each kept in the species' range). "playable": whether you can choose it
+	// starts from (each kept in the species' range). "slotAdj": what it adds to its
+	// species' "slots" (how many stacks it can carry), below 0 to lower them. "playable": whether you can choose it
 	// for a character (false if not given). "species": the species it can go with (any, if
 	// not given; a species can limit its backgrounds too: a pair fits if each allows the
 	// other). Your pieces are the first playable species with the first playable background
@@ -276,6 +307,7 @@
 			"description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.",
 			"playable":true,
 			"statAdj":{"dex":1, "wil":1, "int":-1, "cha":-1},
+			"slotAdj":1,
 			"items":["dagger"]
 		},
 		"reaver":{
@@ -328,6 +360,7 @@
 			"description":"Made a living from locks, pockets and shadows.",
 			"playable":true,
 			"statAdj":{"agl":1, "dex":1, "wis":-1, "wil":-1},
+			"slotAdj":1,
 			"items":["dagger", {"kind":"dart", "count":8}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]}]
 		},
 		"artisan":{
@@ -342,6 +375,7 @@
 			"description":"Lived apart for years, alone with your thoughts.",
 			"playable":true,
 			"statAdj":{"wis":2, "cha":-2},
+			"slotAdj":-1,
 			"items":["club", {"kind":"mushroom_jerky", "count":6}]
 		},
 		"sailor":{
@@ -370,6 +404,7 @@
 			"description":"Worked the fields from dawn to dusk.",
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
+			"slotAdj":-1,
 			"items":["sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}]
 		},
 		"clan_smith":{

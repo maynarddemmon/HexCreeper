@@ -107,7 +107,7 @@
 	"rallyTurns":"5",
 	"rallyAmount":"(con / 10) * level",
 	"rallyRefresh":"Math.max(10, 150 - level)",
-	"carryCapacity":"10 + str / 2",
+	"carryCapacity":"slots",
 	"carryWeight":"2500 * str",
 	// (Encumbrance does nothing, as before there was any: its tests set what they need.)
 	"equippedWeight":0.75,
