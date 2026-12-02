@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **Faster sight checks**: each piece's vision radius is remembered till its level, stats, needs' levels or the rules change (`Sight.visionOf`), so `inSight` costs about a quarter of what it did.
 - Shots can target an empty cell too (the ammo lands there); what's thrown or shot into a hole is lost; Space in attack or throw mode ends the turn and stays in the mode.
 - **Targeting hexes**: Attack and Throw target any cell in range: an enemy, a fixture with HP, a solid (even one it can't harm), or throwing, an empty cell (it lands there). Solids and fixtures get a hit roll against a new `defence` (fixtures, a formula; solid subtypes, a number; default 0), melee too. What's thrown at a solid lands short of it. F and T are always available for your piece. `Attacks.attackKit` and a sight lookup once per scan keep attack mode quick.
 - **Throw** is always offered for your piece: with nothing in range it still shows the range; with nothing to throw it says so. Range lines are fainter and dashed, the attack-mode tint fainter. **Fix**: auto-collect passes over a flagged stack with no room (in a full quiver, say) to the next flagged one.

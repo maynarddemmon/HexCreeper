@@ -90,7 +90,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
     file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist');
-    file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist');
+    file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist','hc.COST_VARS','hc.attrs');
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');

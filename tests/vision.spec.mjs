@@ -238,3 +238,21 @@ test('how far a piece sees is the visionRadius rule\'s, of its stats (at least 1
     });
     expect(r).toEqual([14, 6, true, false, true, false, 1]);
 });
+
+test('a piece\'s vision radius is remembered till its level, stats, needs or the rule change', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.rules.visionRadius = '1 + Math.floor(4 * (wis / 3))';
+        c.stats.wis = 10;
+        out.push(g.visionOf(c));
+        c.stats.wis = 4;
+        out.push(g.visionOf(c));
+        c.level = 3;
+        g.rules.visionRadius = '2 + level';
+        out.push(g.visionOf(c));
+        return out;
+    });
+    expect(r).toEqual([14, 6, 5]);
+});

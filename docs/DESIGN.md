@@ -234,7 +234,7 @@ The "squad" enemy AI (`model/map/enemy_ai/SquadAI.js`); its numbers are its attr
 - **Enemies** (and their links and effects) show only on cells in sight. **Tiles** show once they've been in sight, and after that always show their current state.
 - Cells out of sight are dimmed.
 - Only you are limited: the enemy AI still sees everything.
-- Sight is worked out again only when your pieces' positions, the tiles or a piece's vision radius change.
+- Sight is worked out again only when your pieces' positions, the tiles or a piece's vision radius change. Each piece's vision radius is remembered (`Sight.visionOf`, `_visionCache`, by piece) till its level, its stats, its needs' levels (min, low, mid, high) or the rules change, since `cellsInSight` checks every piece's radius each time it's asked, and `inSight` asks it, so a loop over cells would otherwise work out their needs' stats and the rule each time (about 6µs a call, now 1.5µs). A loop over many cells should still take the set once (`cellsInSight()`) rather than call `inSight` for each, as `attackTargets` and `Render.drawRange` do.
 - Possible next steps: markers where enemies were last seen, remembered tiles shown as last seen, denser solid clumps.
 
 ## Enemy pathing and spawning
