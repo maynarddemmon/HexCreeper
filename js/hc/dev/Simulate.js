@@ -20,6 +20,9 @@
                    sling and stones)
         stats      stats to change from its baseline (its species' typical ones with its
                    backgrounds' adjustments), {stat:value}
+        items      what it carries in place of what its backgrounds give it, item kind ids
+                   ("dart:8" for 8), what can be equipped equipped in order (e.g.
+                   ["long_sword", "leather_armor", "iron_helm"]): gear for its level
         tiers      challenges to pick a group for each fight from, in the map's
                    challengeTable (e.g. [0, 3, 5]); or
         groups     enemy or group ids to fight (e.g. ["goblin", "goblin_pair"]); if
@@ -53,7 +56,7 @@
         
         DEFAULTS = {
             map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1,
-            rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}
+            rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null
         },
         
         // Mixed terrain's floors, each with its share of the arena's cells (the rest plain)
@@ -172,6 +175,15 @@
             game.makeCharacter(hero, {
                 name:'Hero', description:'', ...ch, stats:{...game.baselineStats(opts.species, ids), ...opts.stats}
             });
+            if (opts.items) {
+                hero.inventory = {items:[]};
+                for (const entry of opts.items) {
+                    const [kind, count = '1'] = entry.split(':');
+                    if (!pkg.items.get(kind)) throw new Error('Simulation: unknown item ' + kind);
+                    game.addItem(hero, game.makeItem(kind, Number(count)), true);
+                }
+                game.equipAll(hero);
+            }
         },
         
         /*  What the hero is: "human adventurer hunter: short bow, leather boots". */

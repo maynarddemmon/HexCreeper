@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **Starting gear, from the simulator** (level 3, tier 5, a dagger hero at 71%, a soldier at 91.5%, a scholar at 47%): new **quarterstaff** (2–6, two-handed) for the scholar (was a dagger) and acolyte (was a club); merchant a short sword (was a dagger); entertainer three daggers (to throw); urchin 3 darts too; soldier no leather armour. Goblins and hobgoblins are no longer urchins (who now throw darts): half the goblins carry a dagger instead. The damage penalty below 10 str stays (DESIGN.md said it didn't exist). The simulator takes `--items`, gear in place of the background's.
 - **Simulator**: the hero can be any species and background (`--species`, `--background`, `--stat`), so it can be an archer, a spearman or a thrower; the bot reaches, shoots and throws (not its weapon) when nothing's next to it, by expected damage; rows count attacks from range both ways (`shots`, `their shots`) and say what the hero has.
 - **No shots from the dark**: enemies reach, throw and shoot only from cells in your sight (`Attacks.attackOption`), so archers step into view to shoot.
 - **Sleep lifts weariness twice as fast once fatigue is above its upper**: `sleepingEffectWeariness` is now `(con / 50) * (fatigue > upperFatigue ? 2 : 1)` (was `con / 50`).

@@ -179,6 +179,14 @@
 			"volume":500,
 			"equip":{"slot":"weapon", "damage":[1, 6], "cost":0.25}
 		},
+		"quarterstaff":{
+			"category":"weapon",
+			"name":"quarterstaff",
+			"description":"A stout oak staff, shod with iron: a walking stick that hits back.",
+			"material":"oakwood",
+			"volume":1800,
+			"equip":{"slot":"weapon", "hands":2, "damage":[2, 6], "cost":0.25}
+		},
 		"great_club":{
 			"category":"weapon",
 			"name":"great club",

@@ -3,6 +3,7 @@
 // table. Usage:
 //     npm run sim -- [--map caverns] [--level 1] [--tiers 0,3,5 | --groups goblin,goblin_pair]
 //                    [--species human] [--background hunter] [--stat dex=12 ...]
+//                    [--items long_sword,leather_armor,dart:8]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
 //                    [--rule name=formula ...] [--ai name=value ...] [--swarm n]
 //                    [--terrain open|mixed] [--json]
@@ -46,6 +47,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 case '--swarm': opts.swarm = Number(next()); break;
                 case '--species': opts.species = next(); break;
                 case '--background': opts.background = next(); break;
+                case '--items': opts.items = list(next()); break;
                 case '--stat': {
                     const [id, value] = next().split('=');
                     (opts.stats ??= {})[id.trim()] = Number(value);

@@ -52,4 +52,7 @@ test('the simulator\'s hero can have any background: a hunter shoots, a thief th
     expect(thief[0].shots).toBeGreaterThan(0);
     expect(thief[0].theirShots).toBeGreaterThan(0);
     await expect(run({groups:['goblin'], fights:1, background:'clan_smith'})).rejects.toThrow(/clan_smith/);
+    // Gear for its level, in place of its background's
+    const geared = await run({groups:['goblin'], fights:1, level:5, items:['long_sword', 'leather_armor', 'dart:4']});
+    expect(geared[0].hero).toMatch(/: long sword, leather armou?r$/);
 });
