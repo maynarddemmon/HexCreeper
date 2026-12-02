@@ -648,10 +648,9 @@
         },
         
         // ---- The selected piece's attack range (see Attacks.rangeBands) ----
-        RANGE_LINE_WIDTH = 1.5,
-        RANGE_LINE_ALPHA = 0.35,
-        RANGE_LINE_DASH = [5, 4],
-        RANGE_TINT_ALPHA = 0.12,
+        RANGE_LINE_WIDTH = 3,        // (its colour, see-through: --range-line)
+        RANGE_LINE_DASH = [5, 5],
+        RANGE_TINT_ALPHA = 0.15,
         
         // A #rgb or #rrggbb colour as [r, g, b], or null.
         rgbOf = c => {
@@ -687,10 +686,11 @@
         },
         
         // The selected piece p's attack range (see Attacks.rangeBands; with throwing, an
-        // item it's throwing, that throw's): a line round each range increment (and round the distances inside its
-        // least range: pink where it's harder, purple where it can't), in its colour, near
-        // green to far red; and with tint (in attack mode), each cell in it filled faintly
-        // with that colour too, if it's in sight and in the line of fire.
+        // item it's throwing, that throw's): a thick, see-through dashed line round each
+        // range increment, and round the distances inside its least range (--range-line);
+        // and with tint (in attack mode), each cell in it filled faintly in its band's
+        // colour, near green to far red (pink inside its least range, where it's harder,
+        // purple where it can't), if it's in sight and in the line of fire.
         drawRange = (p, throwing, tint) => {
             const range = game.rangeBands(p, throwing);
             if (!range) return;
@@ -712,11 +712,13 @@
                     }
                 }
             }
-            ctx.globalAlpha = RANGE_LINE_ALPHA;
+            // (The lines all one colour, one path: the tints say which is which)
+            ctx.globalAlpha = 1;
             ctx.lineWidth = RANGE_LINE_WIDTH;
             ctx.setLineDash(RANGE_LINE_DASH);
-            for (const [{to}, color] of rings) {
-                ctx.beginPath();
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            for (const [{to}] of rings) {
                 for (const [dx, dy, a, b] of outerEdges(to)) {
                     const x = p.x + dx, y = p.y + dy;
                     if (!inView(x, y)) continue;
@@ -724,9 +726,9 @@
                     ctx.moveTo(ax, ay);
                     ctx.lineTo(bx, by);
                 }
-                ctx.strokeStyle = color;
-                ctx.stroke();
             }
+            ctx.strokeStyle = css('--range-line');
+            ctx.stroke();
             ctx.setLineDash([]);
             ctx.globalAlpha = 1;
         },

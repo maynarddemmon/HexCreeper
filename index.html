@@ -40,9 +40,12 @@
 		
 		--link:       #fa86; /* Link between unselected player pieces */
 		--range:      #fa86; /* Dashed Line around a piece's parent that shows allowed link distances */
-		/* The selected piece's attack range (see Render.drawRange): its range increments,
-		   near to far (more than three blend between these), and inside its least range,
-		   where it's harder or it can't attack (#rrggbb: they're blended) */
+		/* The selected piece's attack range (see Render.drawRange): the line round each
+		   range increment (and round the cells inside its least range); and the tints, in
+		   attack mode: its range increments, near to far (more than three blend between
+		   these), and inside its least range, where it's harder or it can't attack (#rgb or
+		   #rrggbb: they're blended) */
+		--range-line:   #fb46;
 		--range-near:   #5c5;
 		--range-mid:    #ec4;
 		--range-far:    #e54;
