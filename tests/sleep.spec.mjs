@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, T, readData} from './helpers.mjs';
 
 /*  Weariness and sleep (see Needs.js). Rules pinned: fatigue 0, 25, 75, 100 points (con 10),
     a tick of 1 a turn (thirst too, hunger none) and 0.5 an action point, weariness a tenth of
@@ -383,4 +383,17 @@ test('effects with the same icon (the cooldowns\' hourglass) share one, its tool
         T('effect-tip-turns', restless.name, restless.description, 3) + '\n' +
         T('effect-tip-turn', wakeful.name, wakeful.description, 1)
     );
+});
+
+test('the data: weariness lifts twice as fast in sleep once fatigue is above its upper', async ({page}) => {
+    const rule = readData('rules.json5', {real:true}).rules.sleepingEffectWeariness,
+        r = await page.evaluate(rule => {
+            const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
+            g.rules.sleepingEffectWeariness = rule;
+            return [50, 75, 76].map(f => {
+                g.setNeed(c, 'fatigue', f * N);
+                return g.sleepRule('sleepingEffectWeariness', c);
+            });
+        }, rule);
+    expect(r).toEqual([0.2, 0.2, 0.4]);
 });

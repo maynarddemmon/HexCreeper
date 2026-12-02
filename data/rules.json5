@@ -307,7 +307,8 @@
 		// nodding off for nodOffTurns turns (at least 1; the sleep rules also see fatigue,
 		// lowerFatigue and upperFatigue, in points), its fatigue holding, then sleeping for
 		// sleepTurns, its fatigue coming up sleepingEffectFatigue points a turn (to its
-		// effective max) and its weariness going down sleepingEffectWeariness. Asleep, it
+		// effective max) and its weariness going down sleepingEffectWeariness (twice as fast
+		// once its fatigue is above its upper). Asleep, it
 		// sees nothing, and thirst and hunger tick at sleepingNeedsFactor of their rate;
 		// sleeping, it can't act or be moved, and gets back HP at hungerHighHp a turn (as if
 		// its hunger were high). Being hurt wakes it, as does having no weariness left with
@@ -315,7 +316,7 @@
 		"nodOffTurns":"25 * (fatigue - lowerFatigue) / (1 + upperFatigue - lowerFatigue)",
 		"sleepTurns":250,
 		"sleepingEffectFatigue":"con / 6",
-		"sleepingEffectWeariness":"con / 50",
+		"sleepingEffectWeariness":"(con / 50) * (fatigue > upperFatigue ? 2 : 1)",
 		"sleepingNeedsFactor":"0.5",
 		
 		// Cooldowns (see js/hc/model/Needs.js): once a rest or sleep ends (however it does,
