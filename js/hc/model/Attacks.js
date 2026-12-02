@@ -19,8 +19,9 @@
 
     Past the cells next to it, an attack needs a line of fire (Sight.lineOfFire: no solid
     in the way, nothing that can't be seen through), and loses the pieceInLine rule's
-    accuracy (-2) for each piece in the way, and each fixture's cover. For your pieces,
-    the target has to be one you can see (the enemies see everything).
+    accuracy (-2) for each piece in the way, and each fixture's cover. The enemy's end of
+    it has to be in your sight: your piece's target, or the enemy attacking (the enemies
+    see everything, but don't strike from out of your sight: you see who strikes you).
 
     Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy (dex), ranged's
     rangedAccuracy (dex). Damage: melee's the weapon's (or the piece's own) with
@@ -89,8 +90,10 @@
             or null if it can't. With throwing (an item it has to throw: see throwables),
             only a throw of that. kit: see attackKit. */
         attackOption: function(p, d, throwing = null, kit = this.attackKit(p, throwing)) {
-            const dist = hexDist(p, d);
-            if (dist < 1 || d.owner === p.owner || (dist > 1 && !(kit.sight?.has(this.key(d.x, d.y)) ?? true))) return null;
+            const dist = hexDist(p, d),
+                // (Past the cells next to it, the enemy's end in your sight)
+                end = p.owner === 'player' ? d : p;
+            if (dist < 1 || d.owner === p.owner || (dist > 1 && !(kit.sight?.has(this.key(end.x, end.y)) ?? true))) return null;
             // (Inside its least range, its close accuracy, if it has one)
             const within = (min, close) => dist >= min ? 0 : close,
                 ranged = (increment, max, min, close) => {
@@ -120,7 +123,7 @@
         },
         
         /*  What piece p attacks with (throwing, an item it has to throw), for attackOption:
-            {sight (what's in sight, for your piece: see Sight.cellsInSight), melee (its
+            {sight (what's in your sight: see Sight.cellsInSight), melee (its
             weapon's reach, or its own: none if it can't use its weapon, or
             throwing), shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
@@ -134,7 +137,7 @@
                 armed = !throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
                 item = throwing && this.throwables(p).includes(throwing) ? throwing : null;
             return {
-                sight:p.owner === 'player' ? this.cellsInSight() : null, // (null with fog of war off)
+                sight:this.cellsInSight(), // (null with fog of war off)
                 melee:armed ? melee ?? {range:[1, 1], close:null} : null,
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
@@ -237,8 +240,9 @@
         },
         
         // ---- Enemy attacks ----
-        // An enemy attacks as your pieces do (see above), but it sees everything, and stat
-        // requirements are only for your pieces (see Items.statMisfit). The enemy AI picks
+        // An enemy attacks as your pieces do (see above), but it sees everything (it strikes
+        // past the cells next to it only from where you can see it), and stat requirements
+        // are only for your pieces (see Items.statMisfit). The enemy AI picks
         // its attacks from its kits (see enemyKits: see SquadAI.js). What it has to throw or
         // shoot it remembers (missiles: the kinds it started with), and picks them up off the
         // ground on its cell or next to it (see enemyPickUp).

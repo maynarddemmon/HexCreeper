@@ -35,3 +35,21 @@ test('the simulator can give you a swarm, mixed terrain and other AI attrs, and 
     expect(rows[0].fights).toBe(3);
     expect(rows[0].aiMs).toBeGreaterThan(0);
 });
+
+test('the simulator\'s hero can have any background: a hunter shoots, a thief throws, and so do enemies', async ({page}) => {
+    await startGame(page);
+    await page.goto('/index.html?dev');
+    await waitForGame(page);
+    await page.waitForFunction(() => typeof hc.simulate === 'function');
+    const run = opts => page.evaluate(opts => new Promise(done => hc.simulate(opts, done)), opts),
+        hunter = await run({groups:['goblin'], fights:3, level:3, background:'hunter', distance:6}),
+        thief = await run({
+            groups:['goblin_slinger'], fights:3, level:3, background:'thief', stats:{dex:14}, distance:6
+        });
+    expect(hunter[0].hero).toMatch(/^human .*hunter: .*short bow/);
+    expect(hunter[0].shots).toBeGreaterThan(0);
+    expect(thief[0].hero).toMatch(/^human .*thief: .*dagger/);
+    expect(thief[0].shots).toBeGreaterThan(0);
+    expect(thief[0].theirShots).toBeGreaterThan(0);
+    await expect(run({groups:['goblin'], fights:1, background:'clan_smith'})).rejects.toThrow(/clan_smith/);
+});

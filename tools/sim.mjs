@@ -2,6 +2,7 @@
 // Chromium (with ?dev, which loads js/hc/dev/Simulate.js), runs hc.simulate and prints a
 // table. Usage:
 //     npm run sim -- [--map caverns] [--level 1] [--tiers 0,3,5 | --groups goblin,goblin_pair]
+//                    [--species human] [--background hunter] [--stat dex=12 ...]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
 //                    [--rule name=formula ...] [--ai name=value ...] [--swarm n]
 //                    [--terrain open|mixed] [--json]
@@ -43,6 +44,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                     break;
                 }
                 case '--swarm': opts.swarm = Number(next()); break;
+                case '--species': opts.species = next(); break;
+                case '--background': opts.background = next(); break;
+                case '--stat': {
+                    const [id, value] = next().split('=');
+                    (opts.stats ??= {})[id.trim()] = Number(value);
+                    break;
+                }
                 case '--terrain': opts.terrain = next(); break;
                 case '--json': json = true; break;
                 default: throw new Error('Unknown argument ' + arg);
@@ -57,6 +65,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 ['', r => r.name], ['fights', r => r.fights], ['win %', r => r.winRate], ['lost', r => r.losses],
                 ['timeout', r => r.timeouts], ['turns', r => r.turns], ['HP left', r => r.hpLeft + ' (' + r.hpLeftPct + '%)'],
                 ['dealt', r => r.dealt], ['taken', r => r.taken], ['hit %', r => r.hits], ['their hit %', r => r.theirHits],
+                ['shots', r => r.shots], ['their shots', r => r.theirShots],
                 ['AI ms', r => r.aiMs],
                 ['groups', r => Object.entries(r.groups).map(([id, n]) => id + ' ' + n).join(', ')]
             ],
@@ -86,6 +95,7 @@ try {
         'Map ' + map + ', hero level ' + level + (Object.keys(opts.rules).length ? ', rules ' + JSON.stringify(opts.rules) : '') +
         (Object.keys(opts.ai).length ? ', AI ' + JSON.stringify(opts.ai) : '') +
         (opts.swarm ? ', swarm ' + opts.swarm : '') + (opts.terrain ? ', terrain ' + opts.terrain : '') +
+        (rows[0] ? ', hero ' + rows[0].hero : '') +
         ' (a simple bot plays the hero: see js/hc/dev/Simulate.js)\n\n' + table(rows));
 } finally {
     await browser.close();

@@ -62,6 +62,21 @@ test('an archer shoots from where it is, from past the plan range too, and its a
     ]);
 });
 
+test('an archer out of your sight doesn\'t shoot: it comes into sight to', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, e = enemy('goblin_archer', 10, 0), out = [];
+        g.rules.visionRadius = '8';
+        out.push(g.inSight(e.x, e.y));
+        for (let t = 0; t < 6 && !hits(); t++) {
+            const seen = g.inSight(e.x, e.y);
+            g.playerWait();
+            if (hits()) out.push(seen || g.inSight(e.x, e.y), hc.hexDist(e, g.getPlayerCore()) <= 8);
+        }
+        return out;
+    });
+    expect(r).toEqual([false, true, true]);
+});
+
 test('an archer with no line of fire steps to get one, and shoots; one in a wall\'s shadow closes in', async ({page}) => {
     await putTile(page, 3, 0, 'solid', 'stone_wall');
     const r = await page.evaluate(() => {

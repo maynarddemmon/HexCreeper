@@ -67,14 +67,15 @@ And so that they're quick, `startGame`:
 
 ### Combat simulator
 
-`npm run sim` plays fights between a hero and enemy groups with the real game code (rules, profiles, action points, squad AI) in headless Chromium, and prints win rate, turns, HP left, damage and hit rates for each challenge tier of a map, or each group you name:
+`npm run sim` plays fights between a hero and enemy groups with the real game code (rules, profiles, action points, squad AI) in headless Chromium, and prints win rate, turns, HP left, damage, hit rates and attacks from range (shots, theirs) for each challenge tier of a map, or each group you name:
 
 ```
 npm run sim -- --level 2 --tiers 0,3,5,7 --fights 300
 npm run sim -- --groups goblin,goblin_pair --rule "hitChance=50 + 4 * (accuracy - defence)"
+npm run sim -- --level 3 --background hunter --stat dex=13 --groups goblin_skirmishers,orc_band
 ```
 
-Options: `--map` (caverns), `--level` (1), `--tiers` or `--groups`, `--fights` (200), `--distance` (4), `--max-turns` (100), `--seed` (1), `--rule name=formula` (repeatable), `--json`. In the browser, open `index.html?dev` and call `hc.simulate({...}, rows => console.table(rows))`. A simple bot plays the hero (it attacks the weakest enemy next to it, else steps toward the nearest), so the numbers are on the hard side; see `js/hc/dev/Simulate.js`.
+Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (the hero's gear: hunter a bow, soldier a spear, thief darts, farmhand a sling; urchin if not given), `--stat name=value` (repeatable, over its baseline), `--tiers` or `--groups`, `--swarm n`, `--terrain open|mixed`, `--ai name=value`, `--fights` (200), `--distance` (4), `--max-turns` (100), `--seed` (1), `--rule name=formula` (repeatable), `--json`. In the browser, open `index.html?dev` and call `hc.simulate({...}, rows => console.table(rows))`. A simple bot plays the hero (it attacks the weakest enemy next to it, else makes its best reach, shot or throw, else steps toward the nearest; it doesn't throw its weapon, pick anything up or keep its distance), so the numbers are on the hard side; see `js/hc/dev/Simulate.js`.
 
 `npm run setup-hooks` turns on a pre-commit hook that runs the linter and the startup tests. `npx playwright test --headed` shows the browser while they run, and `npx playwright test combat` runs a single file.
 
