@@ -731,15 +731,13 @@
             ctx.globalAlpha = 1;
         },
         
-        // Fills each cell on its own. (One path holding many closed cells is far slower to
-        // fill: hundreds of ms for a screenful.)
+        // Fills the cells, as one path (quicker than a fill for each, now that a cell's
+        // outline isn't closed with closePath: see View.addCellPath).
         fillCells = (cells, color) => {
             ctx.fillStyle = dataColor(color);
-            for (const c of cells) {
-                ctx.beginPath();
-                addCellPath(c.x, c.y, 0);
-                ctx.fill();
-            }
+            ctx.beginPath();
+            for (const c of cells) addCellPath(c.x, c.y, 0);
+            ctx.fill();
         },
         
         // How far from the middle of piece p's cell its bars start (below it) and its status
@@ -885,8 +883,27 @@
             // that have been seen ("known"); the ones out of sight now are dimmed after.
             sight = game.cellsInSight(),
             inSight = (x, y) => !sight || sight.has(game.key(x, y)),
-            isKnown = (x, y) => !sight || game.seenCells.has(game.key(x, y)),
-            known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible;
+            // (Whether each cell on screen is known, worked out once into a grid by its
+            // coordinates: making a cell's key to look it up, for every cell and its
+            // neighbours, as the grid lines ask, took a lot of the frame zoomed out.)
+            vx = visible.length ? visible.reduce((m, c) => Math.min(m, c.x), Infinity) : 0,
+            vy = visible.length ? visible[0].y : 0,
+            vw = visible.length ? visible.reduce((m, c) => Math.max(m, c.x), -Infinity) - vx + 1 : 0,
+            vh = visible.length ? visible[visible.length - 1].y - vy + 1 : 0,
+            knownGrid = sight ? new Uint8Array(vw * vh) : null,
+            isKnown = (x, y) => {
+                if (!sight) return true;
+                // (1 known, 2 not; 0, off screen: looked up)
+                const i = x - vx, j = y - vy,
+                    v = i >= 0 && i < vw && j >= 0 && j < vh ? knownGrid[j * vw + i] : 0;
+                return v ? v === 1 : game.seenCells.has(game.key(x, y));
+            };
+        if (knownGrid) {
+            for (const c of visible) {
+                knownGrid[(c.y - vy) * vw + c.x - vx] = game.seenCells.has(game.key(c.x, c.y)) ? 1 : 2;
+            }
+        }
+        const known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible;
         
         // Each piece's moves still to play (Game.motionFx), in order.
         game.motions = game.motions.filter(m => now < m.t0 + m.dur);
@@ -975,12 +992,14 @@
         // Path2D made every frame holds native memory until a GC, which comes rarely.
         ctx.beginPath();
         for (const c of visible) {
-            const cKnown = isKnown(c.x, c.y),
-                tile = game.tiles.get(game.key(c.x, c.y));
-            let cs = null;
+            const cKnown = isKnown(c.x, c.y);
+            // (Its tile looked up only for an edge that touches a known cell)
+            let cs = null, tile;
             for (let e = 0; e < 3; e++) {
                 const [dx, dy, a, b] = pkg.hex.edges[e];
-                if ((cKnown || isKnown(c.x + dx, c.y + dy)) && !(tile && sameTerrain(tile, c.x + dx, c.y + dy))) {
+                if (!cKnown && !isKnown(c.x + dx, c.y + dy)) continue;
+                if (tile === undefined) tile = game.tiles.get(game.key(c.x, c.y)) ?? null;
+                if (!(tile && sameTerrain(tile, c.x + dx, c.y + dy))) {
                     cs ??= pkg.hex.corners(c.x, c.y);
                     const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
                     ctx.moveTo(ax, ay);

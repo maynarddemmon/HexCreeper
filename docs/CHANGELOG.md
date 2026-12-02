@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **Faster drawing**: cell outlines are closed with a line instead of `closePath` (slow in long paths), so `fillCells` fills all its cells as one path; known cells on screen are looked up once a frame into a grid; the grid lines look up a cell's tile only where needed. About 3x quicker zoomed out in the ice caverns.
 - **F and T toggle**: F again leaves attack mode, T again leaves throwing; T in attack mode throws, F throwing attacks. **Faster shadows**: the fog is painted back over unknown cells by a solid instead of clipping to every known cell, and none are drawn zoomed out past `shadow.minSize` (12 px a hex).
 - **Faster sight checks**: each piece's vision radius is remembered till its level, stats, needs' levels or the rules change (`Sight.visionOf`), so `inSight` costs about a quarter of what it did.
 - Shots can target an empty cell too (the ammo lands there); what's thrown or shot into a hole is lost; Space in attack or throw mode ends the turn and stays in the mode.

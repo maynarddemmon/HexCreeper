@@ -102,7 +102,11 @@
         },
         
         // Append a cell's outline to the current path, shrunk toward its center by
-        // `insetPx` pixels (or scaled by `scale` if given).
+        // `insetPx` pixels (or scaled by `scale` if given). Closed by a line back to its
+        // first corner, not closePath: in a path of many cells (to fill at once), each
+        // closePath costs more the longer the path is, which made filling a screenful of
+        // cells take most of a frame. (For a fill it's the same; for a stroke, the first
+        // corner isn't joined, which at these widths doesn't show.)
         addCellPath = (x, y, insetPx = 0, scale = null) => {
             const [cx, cy] = cellCenter(x, y),
                 pts = pkg.hex.corners(x, y).map(([wx, wy]) => worldToScreen(wx, wy)),
@@ -117,7 +121,8 @@
                     ctx.lineTo(X, Y);
                 }
             });
-            ctx.closePath();
+            const [px, py] = pts[0];
+            ctx.lineTo(cx + (px - cx) * f, cy + (py - cy) * f);
         },
         
         V = pkg.view = {
@@ -222,6 +227,7 @@
             strokeCell: (x, y, color, width, insetPx=2, dash=null) => {
                 ctx.beginPath();
                 addCellPath(x, y, insetPx);
+                ctx.closePath(); // (one cell: its first corner joined)
                 ctx.strokeStyle = typeof color === 'string' && color.startsWith('--') ? css(color) : color;
                 ctx.lineWidth = width;
                 if (dash) ctx.setLineDash(dash);
