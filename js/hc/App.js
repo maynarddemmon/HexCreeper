@@ -689,6 +689,8 @@
         centerOn = (animate = true) => {
             const p = game.getPlayerCore() ?? {x:0, y:0};
             V.panTo(...pkg.hex.center(p.x, p.y), animate !== false);
+            // (Your core's side of any level bridges, for now: see View.reframe)
+            V.framedOn(game.getPlayerCore());
         },
         
         INFO_WIDTH = 300,
@@ -1264,7 +1266,7 @@
             pieceMenu.setVisible(V.menuOpen);
             if (V.menuOpen) {
                 pieceMenu.refresh();
-                pieceMenu.placeNear(...V.cellCenter(sel.x, sel.y), V.cam.size);
+                pieceMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
             }
             // What to do to a fixture, beside it, while that's being chosen (see Use): a menu
             // made for each choice, of the actions the selected piece can do to it then.
@@ -1279,7 +1281,7 @@
             }
             if (actionMenu) {
                 actionMenu.refresh();
-                actionMenu.placeNear(...V.cellCenter(V.useChoice.x, V.useChoice.y), V.cam.size);
+                actionMenu.placeNear(...V.shownAt(V.useChoice.x, V.useChoice.y), V.cam.size);
                 actionMenu.setVisible(true);
             }
             // What to throw, beside the selected piece, while that's being chosen (see Throw)
@@ -1291,7 +1293,7 @@
             if (V.throwChoice && !throwMenu) throwMenu = makeThrowMenu(sel);
             if (throwMenu) {
                 throwMenu.refresh();
-                throwMenu.placeNear(...V.cellCenter(sel.x, sel.y), V.cam.size);
+                throwMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
                 throwMenu.setVisible(true);
             }
             // Throwing what's run out (the last of it gone): attack mode ends

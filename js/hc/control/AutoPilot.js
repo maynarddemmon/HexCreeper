@@ -201,7 +201,11 @@
                     // Stopped by enemies coming into view: the view frames the piece and them.
                     if (stop === 'nav-enemy' || stop === 'rest-enemy') {
                         const seen = nav.seen.map(id => game.pieces.get(id)).filter(e => e);
-                        V.frame([p, ...seen].map(q => [q.x, q.y]));
+                        // (Each where it's seen from the piece: through a level bridge, there)
+                        V.frame([p, ...seen].map(q => {
+                            const s = q === p ? q : game.wayTo(p, q).to;
+                            return [s.x, s.y];
+                        }));
                     }
                     stopNav(stop === 'nav-over' ? '' : stop);
                 } else {

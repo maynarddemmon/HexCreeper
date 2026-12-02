@@ -302,14 +302,15 @@
             }
         },
         
-        // Makes the blocks within reach of your pieces: every cell they could see.
+        // Makes the blocks within reach of your pieces: every cell they could see, through
+        // level bridges too (from where each would be over there: see Sight.lookouts).
         piecesMoved: function() {
             const k = BLOCK_RADIUS;
-            for (const p of this.game.piecesOf('player')) {
+            for (const {x, y, piece} of this.game.lookouts()) {
                 // (Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart; how
                 // far it sees: see Sight.visionOf)
-                const reach = ceil(2 * (this.game.visionOf(p) + 2 * k) / (3 * k + 2)),
-                    [bi, bj] = this.blocks.of(p.x, p.y);
+                const reach = ceil(2 * (this.game.visionOf(piece) + 2 * k) / (3 * k + 2)),
+                    [bi, bj] = this.blocks.of(x, y);
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }
         },

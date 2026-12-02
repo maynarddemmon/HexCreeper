@@ -376,10 +376,7 @@
             this.gameMap.board.set(this.key(a.x, a.y), a.id);
             this.gameMap.board.set(this.key(b.x, b.y), b.id);
             const core = [a, b].find(p => p.id === this.playerCoreId);
-            if (core) {
-                this.extendCorePath(core.x, core.y);
-                this._noteCrossing(...(core === a ? [ax, ay] : [bx, by]), core);
-            }
+            if (core) this.extendCorePath(core.x, core.y);
             this.landOnFixtures([a, b]);
             if (a.owner === 'player') this.piecesMoved();
         },
@@ -563,22 +560,6 @@
             g.trail = jump ? [] : [[g.x, g.y], ...g.trail].slice(0, this.gameMap.rules.linkRange);
         },
         
-        /*  Your core has moved from (x, y) to where it is: if that was through a level
-            bridge, the bridge (from where it was: its offset is how far the move took it)
-            is kept as coreCrossed, for the view to take (see takeCoreCrossing). @private */
-        _noteCrossing: function(x, y, core) {
-            if (this.gameMap.bridges.byId.size && pkg.hexDist({x, y}, core) > 2) {
-                const way = this.wayTo({x, y}, core);
-                if (way.bridge && way.dist <= 2) this.coreCrossed = way.bridge;
-            }
-        },
-        
-        /*  The bridge your core last went through (see _noteCrossing), once: or null. */
-        takeCoreCrossing: function() {
-            const b = this.coreCrossed ?? null;
-            this.coreCrossed = null;
-            return b;
-        },
         
         /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
             id is cut loose from its parent, and the one left behind (overloaded, or what's
@@ -597,8 +578,7 @@
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with
             jump), to be animated. Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
-            const moved = moves.map(([gid]) => this.pieces.get(gid)),
-                from = new Map(moved.map(g => [g.id, [g.x, g.y]]));
+            const moved = moves.map(([gid]) => this.pieces.get(gid));
             for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
@@ -610,10 +590,8 @@
                 this.gameMap.board.set(this.key(x, y), g.id);
             });
             if (moved.some(g => g.id === this.playerCoreId)) {
-                const core = this.getPlayerCore(),
-                    [fx, fy] = from.get(core.id);
+                const core = this.getPlayerCore();
                 this.extendCorePath(core.x, core.y);
-                this._noteCrossing(fx, fy, core);
             }
             if (piece.owner === 'player') {
                 this.landOnFixtures(moved);

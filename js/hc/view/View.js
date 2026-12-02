@@ -29,6 +29,9 @@
             }
         },
         
+        // The piece the camera's on, where it was (see reframe): at, {id, x, y}, or null
+        framed = {at:null},
+        
         /*  An animated pan (and zoom) of the camera, or null:
             {fromX, fromY, fromSize, toX, toY, toSize, t0, ms}. */
         pan = {current:null},
@@ -184,6 +187,48 @@
                 return p ? [p.toX, p.toY, p.toSize] : [cam.x, cam.y, cam.size];
             },
             
+            /*  Keeps the camera on the side of the level bridges of the piece it's on: the
+                selected piece, or your core. When that's a new piece, or it's moved, and it's
+                nearer where the last one was through a bridge than straight (so it's drawn
+                through the bridge), the camera, and any pan under way, moves by the bridge's
+                offset, at once: the board looks just as it did, but the piece is drawn where
+                it is, and what's drawn through bridges is what's seen from its side. Returns
+                whether it moved. (Each frame, and after each move: see Render and
+                GameView.afterTurn.) Not if it's on the screen where it is, and not under
+                the other side of a bridge drawn over it (you've panned over there, and it's
+                that one you clicked): it's drawn where it is already. */
+            reframe: () => {
+                const game = V.game,
+                    p = game.getSelected() ?? game.getPlayerCore(),
+                    last = framed.at;
+                framed.at = p ? {id:p.id, x:p.x, y:p.y} : null;
+                const same = last && last.id === p?.id && last.x === p.x && last.y === p.y;
+                if (!p || !last || same || !game.gameMap.bridges.byId.size) return false;
+                const [cx, cy] = cellCenter(p.x, p.y);
+                if (cx >= 0 && cx <= V.W && cy >= 0 && cy <= V.H && !V.portalCells?.has(p.x + ',' + p.y)) return false;
+                const way = game.wayTo(last, p);
+                if (!way.bridge) return false;
+                const [px, py] = pkg.hex.center(p.x, p.y),
+                    [sx, sy] = pkg.hex.center(way.to.x, way.to.y),
+                    ox = px - sx,
+                    oy = py - sy,
+                    q = pan.current;
+                cam.x += ox;
+                cam.y += oy;
+                if (q) {
+                    q.fromX += ox;
+                    q.fromY += oy;
+                    q.toX += ox;
+                    q.toY += oy;
+                }
+                draw();
+                return true;
+            },
+            
+            /*  The camera's just been put on piece p (a new game, centred on your core): it's
+                the piece the camera's on (see reframe), for now. */
+            framedOn: p => {framed.at = p ? {id:p.id, x:p.x, y:p.y} : null;},
+            
             /*  Stops a pan where it is, e.g. when the player drags or zooms. */
             stopPan: () => {pan.current = null;},
             worldToScreen,
@@ -195,6 +240,17 @@
             inView: (x, y, margin = cam.size) => {
                 const [sx, sy] = cellCenter(x, y);
                 return sx > -margin && sx < V.W + margin && sy > -margin && sy < V.H + margin;
+            },
+            
+            // Where cell (x, y) shows on the screen (its centre): where it is, or if that's off
+            // the screen, or has the other side of a bridge drawn over it, where it's drawn
+            // through a bridge, if it is (see Render.drawWindows: V.portalFrom).
+            shownAt: (x, y) => {
+                const k = x + ',' + y,
+                    through = V.portalFrom?.get(k),
+                    [sx, sy] = cellCenter(x, y),
+                    off = sx < 0 || sx > V.W || sy < 0 || sy > V.H;
+                return through && (off || V.portalCells?.has(k)) ? cellCenter(...through) : [sx, sy];
             },
             
             // The cell at (sx, sy) on the screen: where the other side of a bridge is drawn
@@ -239,23 +295,34 @@
                 if (dash) ctx.setLineDash([]);
             },
             
-            // Outline the region of cells within `range` steps of `c` (link range).
-            strokeRegion: (c, range, color) => {
-                const inR = new Set(), cells = [], q = [[c.x, c.y, 0]];
-                inR.add(c.x + ',' + c.y);
+            // The keys of the cells within `range` steps of `c` (through level bridges too: see
+            // Terrain.step), a Set.
+            regionCells: (c, range) => {
+                const inR = new Set([c.x + ',' + c.y]), q = [[c.x, c.y, 0]];
                 for (let i = 0; i < q.length; i++) {
-                    const [x, y, d] = q[i]; cells.push([x, y]);
+                    const [x, y, d] = q[i];
                     if (d >= range) continue;
-                    for (const [dx, dy] of pkg.hex.dirs) {
-                        const k = (x + dx) + ',' + (y + dy);
-                        if (!inR.has(k)) { inR.add(k); q.push([x + dx, y + dy, d + 1]); }
+                    for (const [nx, ny] of V.game.neighbours(x, y)) {
+                        const k = nx + ',' + ny;
+                        if (!inR.has(k)) { inR.add(k); q.push([nx, ny, d + 1]); }
                     }
                 }
+                return inR;
+            },
+            
+            // Outline the region of cells within `range` steps of `c` (link range, a fixture's
+            // area): steps through level bridges too (Terrain.step), each cell where it is, so
+            // the part over there is drawn there, and through the bridge (see drawWindows),
+            // with no edge along the face.
+            strokeRegion: (c, range, color) => {
+                const game = V.game, inR = V.regionCells(c, range);
                 ctx.beginPath();
-                for (const [x, y] of cells) {
+                for (const k of inR) {
+                    const [x, y] = k.split(',').map(Number);
                     const cs = pkg.hex.corners(x, y);
                     for (const [dx, dy, a, b] of pkg.hex.edges) {
-                        if (inR.has((x + dx) + ',' + (y + dy))) continue;
+                        const [nx, ny] = game.step(x, y, dx, dy);
+                        if (inR.has(nx + ',' + ny)) continue;
                         const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
                         ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
                     }

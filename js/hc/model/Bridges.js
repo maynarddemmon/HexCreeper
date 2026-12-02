@@ -113,8 +113,9 @@
             twin, through b's face, if there is one (the line between them crosses the face
             within the row): {dist, to (where t is, as seen from a's side: {x, y}), bridge
             (b)}; else null. Along it, the cells at or behind b's row (as seen from a's side)
-            are the twin's side's, moved by b.move (see lineCell). */
-        route = (b, a, t) => {
+            are the twin's side's, moved by b.move (see lineCell). One way only: see route.
+            @private */
+        routeOneWay = (b, a, t) => {
             const [mx, my] = b.move,
                 ax = a.x + mx,
                 ay = a.y + my,
@@ -128,11 +129,21 @@
                     [qx, qy] = center(t.x, t.y),
                     f = (0.5 - acrossA) / (acrossT - acrossA),
                     along = alongOf(b.twin, px + f * (qx - px), py + f * (qy - py));
-                if (along >= -0.5 && along <= b.twin.cells.length - 0.5) {
+                // (Not one that only grazes the end of the face, at its corner)
+                if (along > -0.5 && along < b.twin.cells.length - 0.5) {
                     out = {dist:hexDist({x:ax, y:ay}, t), to:{x:t.x - mx, y:t.y - my}, bridge:b};
                 }
             }
             return out;
+        },
+        
+        /*  routeOneWay, if the way back from t to a, through b's twin, goes through too: the
+            faces are staggered half a cell (see offset), so near a face's ends a line may
+            cross it within the row one way but not the other. Both, so a way through, and
+            how far it is, is the same either way (a link's length, sight, a shot). */
+        route = (b, a, t) => {
+            const out = routeOneWay(b, a, t);
+            return out && routeOneWay(b.twin, t, a) ? out : null;
         },
         distVia = (b, a, t) => route(b, a, t)?.dist ?? Infinity,
         
@@ -182,6 +193,7 @@
         shape,
         offset,
         route,
+        acrossOf,
         
         /*  The best way from cell a to cell b on a map whose bridges are bridges (see
             index): {dist, to, bridge}, straight (to: b; bridge: null), or through a joined
@@ -261,9 +273,10 @@
         },
         
         /*  How far it is from cell a to cell b (each {x, y}) on a map whose bridges are
-            bridges (see index), at the most: straight, or through a joined bridge's face,
-            whichever is nearer. (Through a face, the straight way through it, if there is
-            one: near its ends it may be a cell or so more, going round, than this says.) */
+            bridges (see index): straight, or through a joined bridge's face, whichever is
+            nearer. (Through a face, only the straight way through it both ways (see route):
+            a few steps through near its ends and round the twin's end don't count, so it's
+            the same either way, and a link's in range only if there's a line along it.) */
         dist: (bridges, a, b) => {
             let d = hexDist(a, b);
             for (const x of bridges?.byId.values() ?? []) {

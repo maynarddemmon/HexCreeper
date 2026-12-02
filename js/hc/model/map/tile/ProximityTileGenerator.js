@@ -97,15 +97,16 @@
         
         // Visits the quadrants holding your pieces. Solid and hole tiles are placed in every
         // quadrant within reach of them: enough quadrants out to cover each one's vision radius (at
-        // least 1), so they exist wherever you could see. This doesn't depend on whether fog
+        // least 1), so they exist wherever you could see, through level bridges too (from where
+        // each would be over there: see Sight.lookouts). This doesn't depend on whether fog
         // of war is on, so turning it off and on doesn't change the world. Heal, harm and
         // loot tiles are placed only 1 quadrant out.
         piecesMoved: function() {
-            for (const p of this.game.piecesOf('player')) {
+            for (const {x, y, piece} of this.game.lookouts()) {
                 // (How far it sees: see Sight.visionOf)
-                const reach = Math.max(1, Math.ceil(this.game.visionOf(p) / (3 * this.quads.radius + 2))),
-                    [qx, qy] = this.quads.of(p.x, p.y);
-                this.visitedQuads.add(qx + ',' + qy);
+                const reach = Math.max(1, Math.ceil(this.game.visionOf(piece) / (3 * this.quads.radius + 2))),
+                    [qx, qy] = this.quads.of(x, y);
+                if (x === piece.x && y === piece.y) this.visitedQuads.add(qx + ',' + qy);
                 for (const q of pkg.hex.disk(qx, qy, reach)) this.generateTerrain(q.x, q.y);
                 for (const q of pkg.hex.disk(qx, qy, 1)) this.generateTiles(q.x, q.y);
             }

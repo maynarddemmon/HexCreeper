@@ -368,10 +368,193 @@ test('your core stepping through a bridge takes the camera with it, and its move
     await page.keyboard.press('q');
     const after = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        return {at:[c.x, c.y], cam:hc.view.camTarget(), from:g.motions.find(m => m.id === c.id)?.from};
+        const m = g.motions.find(q => q.id === c.id);
+        return {at:[c.x, c.y], cam:hc.view.camTarget(), from:m?.from, cross:m?.cross};
     });
     expect(after.at).toEqual([62, -4]);
     expect(after.cam[0] - r.cam[0]).toBeCloseTo(r.move[0]);
     expect(after.cam[1] - r.cam[1]).toBeCloseTo(r.move[1]);
     expect(after.from).toEqual([62, -3]);
+    // (Drawn over what's drawn through the bridge, from the cell it left: see drawCrossings)
+    expect(after.cross).toEqual([1, -2]);
+});
+
+test('a cell behind a bridge\'s face, as your piece sees it, is the cell over there (for its range)', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), seen = (x, y) => {
+            const s = g.seenAs(c, x, y);
+            return [s.x, s.y, s.way.dist, s.way.bridge?.id ?? null];
+        };
+        put(c, 1, -2);
+        // Behind its face: its row, and on; in front, and off past its end: themselves
+        return [seen(1, -3), seen(1, -5), seen(1, 0), seen(-10, -4)];
+    });
+    expect(r).toEqual([[62, -4, 1, 'a'], [62, -6, 3, 'a'], [1, 0, 2, null], [-10, -4, 13, null]]);
+});
+
+test('bars and effect icons by a bridge\'s face aren\'t hidden by what\'s drawn through it', async ({page}) => {
+    await bridged(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        put(c, 1, -2);
+        g.addEffect(c, 'exhausted', 3);
+        g.addEffect(g.addPiece('core', 'enemy', 63, -5), 'exhausted', 3);
+        g._sightKey = null;
+        hc.view.panTo(...hc.hex.center(1, -3), false, 70);
+        hc.view.render(performance.now());
+    });
+    // (Once the icon's loaded)
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+        const V = hc.view;
+        V.render(performance.now());
+        // Each icon above its piece: your core's, and the enemy's, drawn through the bridge
+        // at (2, -4)
+        const near = (x, y) => V.effectHits.some(h => {
+            const [sx, sy] = V.cellCenter(x, y);
+            return Math.abs(h.x - sx) < 70 && h.y < sy && sy - h.y < 70;
+        });
+        return [V.effectHits.length, near(1, -2), near(2, -4)];
+    });
+    expect(r).toEqual([2, true, true]);
+});
+
+test('a piece seen through a bridge: its menu opens where it\'s drawn, and placing by it links to it there', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
+        put(c, 1, -2);
+        g.setGold(100);
+        g.playerPlace(1, -1, c);
+        const p = g.pieceAt(1, -1);
+        put(p, 62, -4);
+        g._sightKey = null;
+        V.panTo(...hc.hex.center(1, -2), false, 50);
+        V.render(performance.now());
+        g.selectedId = p.id;
+        V.draw();
+        // (62, -4) is drawn on the bridge's row at (1, -3); (1, -2) is just where it is
+        return {shown:V.shownAt(62, -4), at:V.cellCenter(1, -3), core:[V.shownAt(1, -2), V.cellCenter(1, -2)]};
+    });
+    expect(r.shown).toEqual(r.at);
+    expect(r.core[0]).toEqual(r.core[1]);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    const box = await page.getByText('Character (H)').boundingBox();
+    expect(Math.abs(box.y + box.height / 2 - r.at[1])).toBeLessThan(300);
+    expect(Math.abs(box.x - r.at[0])).toBeLessThan(120);
+});
+
+test('the map is made where your pieces could see through a bridge before they go through it', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), tg = g.gameMap.tileGenerator,
+            made = (x, y) => tg.terrainQuads.has(tg.quads.of(x, y).join(','));
+        // (From where your core would be over there; the quadrants visited are only where
+        // it is)
+        return {made:made(62, -12), from:g.lookouts().map(l => [l.x, l.y]), at:[c.x, c.y],
+            visited:tg.visitedQuads.has(tg.quads.of(61, -1).join(','))};
+    });
+    expect(r).toEqual({made:true, from:[[0, 0], [61, -1]], at:[0, 0], visited:false});
+});
+
+test('the link range round a piece by a bridge goes through it, each cell where it is', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const cells = hc.view.regionCells({x:1, y:-1}, 2);
+        // (Two steps on, through the face, is (62, -4) over there, not the row's (1, -3); one
+        // more, (62, -5), is too far; nor is (1, -4) behind the row in it)
+        return ['1,0', '1,-2', '62,-4', '62,-5', '1,-3', '1,-4'].map(k => cells.has(k));
+    });
+    expect(r).toEqual([true, true, true, false, false, false]);
+});
+
+test('the way through a bridge is the same both ways, so a link across one stays in range or drags', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        // (The faces are staggered half a cell: near their ends, a line could cross one within
+        // its row one way and not the other)
+        let asym = 0;
+        for (let x = -3; x <= 6; x++) for (let y = -2; y <= 1; y++) {
+            for (let u = 58; u <= 66; u++) for (let v = -7; v <= -4; v++) {
+                if (g.cellDist({x, y}, {x:u, y:v}) !== g.cellDist({x:u, y:v}, {x, y})) asym++;
+            }
+        }
+        put(c, 2, -1);
+        g.setGold(100);
+        g.playerPlace(2, -2, c);
+        const k = g.pieceAt(2, -2), range = g.gameMap.rules.linkRange,
+            linkLen = () => g.cellDist(c, k);
+        k.ap = c.ap = 500;
+        // Your piece through the face, then east round the twin's end, where there's no way
+        // back to your core in range: your core follows it (it's dragged); then your core
+        // east, away from the face's end, dragging your piece. The link's always in range.
+        const moves = [];
+        for (const [p, dx, dy] of [[k, 0, -1], [k, 1, 0], [c, 1, 0], [c, 1, 0], [c, 1, 0]]) {
+            moves.push([g.playerAct(p, ...g.step(p.x, p.y, dx, dy)), linkLen() <= range]);
+        }
+        return {asym, moves, core:[c.x, c.y]};
+    });
+    // (Before, one way through it was 2, the other 62: it went there and left your core behind)
+    expect(r.asym).toBe(0);
+    expect(r.moves).toEqual([[true, true], [true, true], [true, true], [true, true], [true, true]]);
+    expect(r.core).not.toEqual([2, -1]);
+});
+
+test('selecting a piece seen through a bridge takes the camera to its side; your core, back', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
+        put(c, 1, -2);
+        g.setGold(100);
+        g.playerPlace(1, -1, c);
+        const p = g.pieceAt(1, -1);
+        put(p, 62, -4);
+        g._sightKey = null;
+        V.panTo(...hc.hex.center(1, -2), false, 50);
+        V.render(performance.now());
+        const cam = () => V.camTarget().slice(0, 2),
+            before = cam(),
+            shownBefore = V.shownAt(62, -4);
+        g.selectedId = p.id;
+        V.render(performance.now());
+        // (Drawn where it was, but where it is: the camera moved by the bridge's offset)
+        const there = cam(), shown = V.shownAt(62, -4), at = V.cellCenter(62, -4);
+        g.selectedId = c.id;
+        V.render(performance.now());
+        return {move:hc.hex.center(61, -1), before, there, back:cam(), shownBefore, shown, at};
+    });
+    expect(r.there[0] - r.before[0]).toBeCloseTo(r.move[0]);
+    expect(r.there[1] - r.before[1]).toBeCloseTo(r.move[1]);
+    expect(r.shown).toEqual(r.at);
+    expect(r.shown[0]).toBeCloseTo(r.shownBefore[0]);
+    expect(r.shown[1]).toBeCloseTo(r.shownBefore[1]);
+    expect(r.back[0]).toBeCloseTo(r.before[0]);
+    expect(r.back[1]).toBeCloseTo(r.before[1]);
+});
+
+test('selecting a piece where it is, panned over to it, doesn\'t move the camera', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
+        put(c, 1, -2);
+        g.setGold(100);
+        g.playerPlace(1, -1, c);
+        const p = g.pieceAt(1, -1);
+        put(p, 62, -4);
+        g._sightKey = null;
+        g.selectedId = p.id;
+        V.panTo(...hc.hex.center(62, -4), false, 50);
+        V.render(performance.now());
+        // Panned to your core, where it is, over there (from your piece), and it's clicked
+        V.panTo(...hc.hex.center(1, -2), false, 50);
+        V.render(performance.now());
+        const before = V.camTarget();
+        g.selectedId = c.id;
+        V.render(performance.now());
+        return [before, V.camTarget()];
+    });
+    expect(r[1]).toEqual(r[0]);
 });

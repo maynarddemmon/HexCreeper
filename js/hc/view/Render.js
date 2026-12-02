@@ -691,8 +691,11 @@
         // range increment, and round the distances inside its least range (--range-line);
         // and with tint (in attack mode), each cell in it filled faintly in its band's
         // colour, near green to far red (pink inside its least range, where it's harder,
-        // purple where it can't), if it's in sight and in the line of fire.
-        drawRange = (p, throwing, tint) => {
+        // purple where it can't), if it's in sight and in the line of fire. Through a level
+        // bridge in front of it (see Terrain.seenAs), the cells behind its face are those on
+        // its twin's side; drawing the other side through a bridge (see drawWindows), shift
+        // is its offset, and the range is drawn moved by it, so it shows there (else [0, 0]).
+        drawRange = (p, throwing, tint, [sx, sy] = [0, 0]) => {
             const range = game.rangeBands(p, throwing);
             if (!range) return;
             const rings = range.bands.map((b, i) => [b, bandColor(i, range.bands.length)]);
@@ -702,13 +705,16 @@
                 ctx.globalAlpha = RANGE_TINT_ALPHA;
                 for (const [{from, to}, color] of rings) {
                     ctx.fillStyle = color;
-                    for (const c of pkg.hex.disk(p.x, p.y, to)) {
-                        const d = hexDist(c, p);
-                        if (d < from || !inView(c.x, c.y) || (sight && !sight.has(game.key(c.x, c.y))) ||
+                    for (const f of pkg.hex.disk(p.x, p.y, to)) {
+                        const d = hexDist(f, p),
+                            x = f.x + sx,
+                            y = f.y + sy,
+                            c = d >= from && inView(x, y) ? game.seenAs(p, f.x, f.y) : null;
+                        if (!c || (sight && !sight.has(game.key(c.x, c.y))) ||
                             game.gameMap.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
-                            (d > 1 && !game.lineOfFire(p, c))) continue;
+                            (d > 1 && !game.lineOfFire(p, c, c.way))) continue;
                         ctx.beginPath();
-                        addCellPath(c.x, c.y, 0);
+                        addCellPath(x, y, 0);
                         ctx.fill();
                     }
                 }
@@ -721,7 +727,7 @@
             ctx.beginPath();
             for (const [{to}] of rings) {
                 for (const [dx, dy, a, b] of outerEdges(to)) {
-                    const x = p.x + dx, y = p.y + dy;
+                    const x = p.x + dx + sx, y = p.y + dy + sy;
                     if (!inView(x, y)) continue;
                     const cs = pkg.hex.corners(x, y), [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
                     ctx.moveTo(ax, ay);
@@ -872,10 +878,16 @@
     V.render = (now) => {
         V.rafPending = false;
         V.effectHits = []; // (see drawEffects)
+        // The camera on the selected piece's side of the level bridges (see reframe)
+        V.reframe();
         const panning = V.stepPan(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+        crossings.clear();
+        overlays.length = 0;
         drawBoard(now);
         drawWindows(now);
+        drawCrossings();
+        drawOverlays();
         drawIndicators();
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
@@ -886,8 +898,10 @@
     };
     
     /*  Draws the board as the camera sees it: floor and fog, quadrant tint, tiles, grid
-        lines, highlights, the golden path, links, pieces and effects. */
-    const drawBoard = now => {
+        lines, highlights, the golden path, links, pieces and effects. shift: drawing the
+        other side through a bridge (through), its offset (see drawWindows; the selected
+        piece's range is drawn moved by it, if it's in front of it: see drawRange). */
+    const drawBoard = (now, shift = [0, 0], through = null) => {
         const {W , H}= V,
             s = cam.size,
             [x0, y0] = screenToWorld(0, 0),
@@ -936,9 +950,16 @@
                 let place = places.get(p.id);
                 if (!place) {
                     const seenAt = (x, y) => p.owner === 'player' || game.over || inSight(x, y),
-                        m = (motionsOf.get(p.id) ?? []).find(m => inSight(...m.from) || inSight(...m.to));
+                        m = (motionsOf.get(p.id) ?? []).find(m => inSight(...(m.cross ?? m.from)) || inSight(...m.to));
                     if (!m) {
                         place = {x:p.x, y:p.y, scale:1, seen:seenAt(p.x, p.y)};
+                    } else if (m.cross) {
+                        // Through a bridge: drawn over everything, from where its cell is drawn
+                        // to where the next is (see drawCrossings)
+                        const t = Math.max(0, Math.min(1, (now - m.t0) / m.dur));
+                        place = {
+                            x:m.to[0], y:m.to[1], scale:1, seen:true, cross:{from:m.cross, to:m.to, e:t * t * (3 - 2 * t)}
+                        };
                     } else if (now < m.t0) {
                         place = {x:m.from[0], y:m.from[1], scale:1, seen:seenAt(...m.from)};
                     } else {
@@ -1031,7 +1052,9 @@
         ctx.strokeStyle = css('--grid');
         ctx.stroke();
         
-        const sel = game.getSelected();
+        const sel = game.getSelected(),
+            // (Its range: drawing through a bridge, only if it's in front of it)
+            ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
         let selGroupIds = new Set(),
             ghost = null,
             linkTargets = new Set();
@@ -1058,7 +1081,7 @@
             // Its range, tinted, and the cells the selected piece can attack (throwing, what
             // it's throwing: see App: Throw).
             fillCell(sel.x, sel.y, '--sel-bg');
-            if (sel.owner === 'player') drawRange(sel, V.throwing(), true);
+            if (sel.owner === 'player' && ranged) drawRange(sel, V.throwing(), true, shift);
             // (A cell with nothing to hit, that a throw can land in, or a solid it couldn't
             // harm, only under the pointer: the range's tint shows where they are)
             for (const q of game.attackTargets(sel, V.throwing())) {
@@ -1126,7 +1149,7 @@
         }
         
         // The selected piece's range lines (out of attack mode: there, with the tint)
-        if (sel?.owner === 'player' && !V.attackMode) drawRange(sel, null, false);
+        if (sel?.owner === 'player' && !V.attackMode && ranged) drawRange(sel, null, false, shift);
         
         // Origin marker
         {
@@ -1148,25 +1171,39 @@
         // faint and small since it's only a reminder of where you've been. Each step starts
         // at the centre of its cell and stops a gap short of the next one, where the next
         // step starts, so steps don't overlap; the last step goes all the way to the core.
-        // Each step is filled on its own, so retraced steps stack up and look darker.
+        // Each step is filled on its own, so retraced steps stack up and look darker. A step
+        // through a level bridge is drawn from each end, to where the other end is as seen
+        // from it, so its dots are the same either side and meet at the face (see drawWindows).
         const path = game.gameMap.corePath,
-            dot = Math.max(0.7, s * 0.025);
+            dot = Math.max(0.7, s * 0.025),
+            pathStep = (a, b, whole) => {
+                if (!inView(a.x, a.y) && !inView(b.x, b.y)) return;
+                const [sx, sy] = cellCenter(a.x, a.y), [ex, ey] = cellCenter(b.x, b.y),
+                    len = Math.hypot(ex - sx, ey - sy);
+                if (!len) return;
+                const n = Math.max(1, Math.round(len / Math.max(8, s * 0.22)));
+                ctx.beginPath();
+                for (let k = 0, last = whole ? n : n - 1; k <= last; k++) {
+                    const t = k / n, px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
+                    ctx.moveTo(px + dot, py);
+                    ctx.arc(px, py, dot, 0, 2 * Math.PI);
+                }
+                ctx.fill();
+            };
         ctx.fillStyle = css('--path');
         for (let i = 1; i < path.length; i++) {
-            const [ax, ay] = path[i - 1], [bx, by] = path[i];
-            // (Not a step through a level bridge, which would run across the map)
-            if ((!inView(ax, ay) && !inView(bx, by)) || hexDist({x:ax, y:ay}, {x:bx, y:by}) > 2) continue;
-            const [sx, sy] = cellCenter(ax, ay), [ex, ey] = cellCenter(bx, by),
-                len = Math.hypot(ex - sx, ey - sy);
-            if (!len) continue;
-            const n = Math.max(1, Math.round(len / Math.max(8, s * 0.22)));
-            ctx.beginPath();
-            for (let k = 0, last = i === path.length - 1 ? n : n - 1; k <= last; k++) {
-                const t = k / n, px = sx + (ex - sx) * t, py = sy + (ey - sy) * t;
-                ctx.moveTo(px + dot, py);
-                ctx.arc(px, py, dot, 0, 2 * Math.PI);
+            const a = {x:path[i - 1][0], y:path[i - 1][1]}, b = {x:path[i][0], y:path[i][1]},
+                whole = i === path.length - 1;
+            if (hexDist(a, b) <= 2) {
+                pathStep(a, b, whole);
+            } else {
+                // (Through a level bridge: from each end. Otherwise, it would run across the map.)
+                const way = game.wayTo(a, b);
+                if (way.bridge && way.dist <= 2) {
+                    pathStep(a, way.to, whole);
+                    pathStep(game.wayTo(b, a).to, b, whole);
+                }
             }
-            ctx.fill();
         }
         
         // Known cells out of sight are dimmed
@@ -1220,9 +1257,14 @@
                 }
             }
         }
-        // The link a piece placed on the hovered cell would have
+        // The link a piece placed on the hovered cell would have (across a bridge, from each
+        // end through it, as a piece's link: see placeFrom)
         if (V.placeMode && sel && V.hover && game.placeCells(sel).some(q => sameCell(q, V.hover))) {
-            drawLink(V.hover, sel, '--place-ink', 1, null, linkEndOf(null), linkEndOf(sel));
+            const way = bridged ? game.wayTo(V.hover, sel) : null,
+                rFrom = linkEndOf(null),
+                rTo = linkEndOf(sel);
+            drawLink(V.hover, way?.bridge ? way.to : sel, '--place-ink', 1, null, rFrom, rTo);
+            if (way?.bridge) drawLink(game.wayTo(sel, V.hover).to, sel, '--place-ink', 1, null, rFrom, rTo);
         }
         
         // Effects state per cell (flash)
@@ -1251,9 +1293,20 @@
             }
         }
         
-        // Pieces, where placeOf says.
+        // Pieces, where placeOf says. (One going through a bridge, over everything after: see
+        // drawCrossings.)
         for (const p of game.pieces.values()) {
             const place = placeOf(p);
+            if (place.cross) {
+                if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{
+                    selected: !V.placeMode && p.id === game.selectedId,
+                    hl: !V.placeMode && selGroupIds.has(p.id),
+                    root: p.id === game.playerCoreId,
+                    linkTarget: linkTargets.has(p.id),
+                    spent: p.owner === 'player' && !game.canMove(p)
+                }});
+                continue;
+            }
             if (!inView(place.x, place.y) || !place.seen) continue;
             let [sx, sy] = cellCenter(place.x, place.y);
             const sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
@@ -1285,10 +1338,9 @@
                 ctx.beginPath(); ctx.arc(sx, sy, s * (PIECE_R + (p.id === game.playerCoreId ? CORE_BORDER : 0)), 0, Math.PI * 2); ctx.fill();
                 ctx.globalAlpha = 1;
             }
-            if (s >= 22) {
-                drawBars(p, sx, sy, s);
-                drawEffects(p, sx, sy, s);
-            }
+            // (Its bars and effect icons, which reach out of its cell, after what's drawn
+            // through bridges, so that doesn't clip them: see drawOverlays)
+            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null});
         }
         
         // In attack mode, above the selected piece (over its effect icons): what it's
@@ -1417,7 +1469,7 @@
                 cam.x += ox;
                 cam.y += oy;
                 try {
-                    drawBoard(now);
+                    drawBoard(now, b.move, b);
                 } finally {
                     cam.x -= ox;
                     cam.y -= oy;
@@ -1426,6 +1478,52 @@
             }
         }
         V.portalCells = portal;
+        V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
+    };
+    
+    /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->
+        {p, place (see placeOf: cross), opts (how it's drawn: see PIECE_TYPES)}, from the
+        board as the camera sees it (see drawBoard). */
+    const crossings = new Map();
+    
+    /*  Each piece going through a bridge, over the board and what's drawn through bridges
+        (see drawWindows), so neither hides it: from where the cell it's leaving is drawn
+        (through a bridge, if it's seen through one: V.portalFrom) to where the one it's
+        going to is, eased. */
+    const drawCrossings = () => {
+        const s = cam.size,
+            shownAt = ([x, y]) => cellCenter(...(V.portalFrom?.get(game.key(x, y)) ?? [x, y]));
+        for (const {p, place:{cross:{from, to, e}}, opts} of crossings.values()) {
+            const [ax, ay] = shownAt(from), [bx, by] = shownAt(to),
+                sx = ax + (bx - ax) * e,
+                sy = ay + (by - ay) * e;
+            PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p, opts);
+            if (s >= 22) {
+                drawBars(p, sx, sy, s);
+                drawEffects(p, sx, sy, s);
+            }
+        }
+    };
+    
+    /*  The pieces' bars and effect icons, from each time the board was drawn this frame
+        (see drawBoard): [{p, sx, sy (where it's drawn on the screen), through (the id of
+        the bridge it was drawn through, or null)}]. */
+    const overlays = [];
+    
+    /*  Each piece's bars and effect icons (see overlays), over the board and what's drawn
+        through bridges (see drawWindows), so neither clips them: where the piece shows, as
+        drawn on the board (not on a cell the other side of a bridge is drawn over) or
+        through a bridge (on a cell drawn there). */
+    const drawOverlays = () => {
+        const s = cam.size;
+        for (const {p, sx, sy, through} of overlays) {
+            const k = game.key(p.x, p.y),
+                shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
+            if (shows) {
+                drawBars(p, sx, sy, s);
+                drawEffects(p, sx, sy, s);
+            }
+        }
     };
     
     /*  The off-screen indicators (see below). */

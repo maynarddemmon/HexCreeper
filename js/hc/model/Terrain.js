@@ -50,6 +50,18 @@
             return this.gameMap.bridges.byId.size ? out.concat(pkg.bridges.cellsVia(this.gameMap.bridges, a, r)) : out;
         },
         
+        /*  The cell (x, y) is as seen from cell a: itself, or if it's behind the face of a
+            level bridge in front of a, with the line from a to it through the face, the cell
+            on the twin's side that a sees there: {x, y, way} (way: see wayTo). */
+        seenAs: function(a, x, y) {
+            const bridges = this.gameMap.bridges;
+            for (const b of bridges.byId.size ? bridges.byId.values() : []) {
+                const way = b.twin ? pkg.bridges.route(b, a, {x:x + b.move[0], y:y + b.move[1]}) : null;
+                if (way && way.to.x === x && way.to.y === y) return {x:x + b.move[0], y:y + b.move[1], way};
+            }
+            return {x, y, way:{dist:hexDist(a, {x, y}), to:{x, y}, bridge:null}};
+        },
+        
         /*  Whether cells a and b (each {x, y}) are next to each other (see step). */
         adjacent: function(a, b) {
             return this.gameMap.bridges.at.size ? this.neighbours(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :

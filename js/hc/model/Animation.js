@@ -108,7 +108,10 @@
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
             if (ANIM.on && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
-                this.motions.push({id:p.id, from:start, to, jump, t0:this.actionStart(), dur});
+                // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
+                this.motions.push({
+                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur, ...(way?.bridge ? {cross:from} : {})
+                });
                 this.actionTakes(dur);
             }
         },

@@ -23,15 +23,10 @@
             e.g. after the player has dragged away, is left alone. */
         afterTurn: function() {
             const c = game.getPlayerCore();
-            // Your core gone through a level bridge: the camera goes with it, by the bridge's
-            // offset, at once, so the board looks just as it did (you see back through the
-            // bridge where you came from).
-            const crossed = game.takeCoreCrossing();
-            if (crossed) {
-                const [ox, oy] = pkg.hex.center(...crossed.move),
-                    [tx, ty, size] = V.camTarget();
-                V.panTo(tx + ox, ty + oy, false, size);
-            }
+            // The selected piece (or your core) gone through a level bridge: the camera goes
+            // with it, by the bridge's offset, at once, so the board looks just as it did (you
+            // see back through the bridge where you came from: see View.reframe).
+            V.reframe();
             if (c) {
                 const [tx, ty, size] = V.camTarget(),
                     // Where the core will be on screen once any pan under way ends.

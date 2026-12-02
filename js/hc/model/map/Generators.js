@@ -70,7 +70,7 @@
                     const used = new Set(),
                         out = [],
                         free = (cx, cy) => game.isOpen(cx, cy) && !game.pieceAt(cx, cy) && !game.isHarm(cx, cy) &&
-                            !used.has(game.key(cx, cy)) && !players.some(p => hexDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
+                            !used.has(game.key(cx, cy)) && !players.some(p => game.cellDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
                         put = (node, cx, cy, parent) => {
                             used.add(game.key(cx, cy));
                             out.push([node, cx, cy, parent]);

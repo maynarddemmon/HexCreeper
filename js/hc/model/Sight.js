@@ -6,7 +6,7 @@
     const {
         cfg:{VISION},
         TILE_TYPE_SOLID, STATS, NEEDS,
-        hex:{keysNear, lineCellInto}
+        hex:{keysNear, lineCellInto, dist:hexDist}
     } = pkg,
         
         // The i-th cell along way from a (see Terrain.wayTo), into out: straight, or through
@@ -91,6 +91,27 @@
                 this._throughSight = sight;
             }
             return this._through;
+        },
+        
+        /*  Where your pieces look from, for making the map where they could see (see the tile
+            generators' piecesMoved): [{x, y, piece}], each of your pieces where it is, and,
+            for each joined bridge it could see, where it would be on the twin's side (moved
+            by the bridge's offset), so what it would see through the bridge is there before
+            it goes through. */
+        lookouts: function() {
+            const bridges = this.gameMap.bridges,
+                out = [];
+            for (const p of this.piecesOf('player')) {
+                out.push({x:p.x, y:p.y, piece:p});
+                if (!bridges.byId.size) continue;
+                const r = this.visionOf(p);
+                for (const b of bridges.byId.values()) {
+                    if (b.twin && b.cells.some(c => hexDist(p, c) <= r)) {
+                        out.push({x:p.x + b.move[0], y:p.y + b.move[1], piece:p});
+                    }
+                }
+            }
+            return out;
         },
         
         /*  How far piece p sees: the visionRadius rule's (of its stats as they are now: see
