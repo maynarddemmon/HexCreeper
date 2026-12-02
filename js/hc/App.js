@@ -650,7 +650,7 @@
         stepSelected = d => {
             const sel = game.getSelected();
             let retval = false;
-            if (sel && stepInto(sel, sel.x + d[0], sel.y + d[1])) {
+            if (sel && stepInto(sel, ...game.step(sel.x, sel.y, d[0], d[1]))) {
                 gameView.afterTurn();
                 retval = true;
             }
@@ -1451,8 +1451,8 @@
         /*  Begins a new game in the map gameMap (with its rules and components), with the
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
-            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character} = gameMap;
-            game.mapDef = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character};
+            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges} = gameMap;
+            game.mapDef = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges};
             game.seed = seed;
             game.character = ch;
             appView.newGame();

@@ -59,6 +59,11 @@
 			"number":7,
 			"name":"Empty Ice Caverns",
 			"description":"Empty Caverns deep in the ice, joined by twisty tunnels."
+		},{
+			"id":"bridge_test",
+			"number":8,
+			"name":"Bridge Test",
+			"description":"A test of level bridges: step into the row of Vithrael just north of where you start, and come out by its twin, 52 hexes east."
 		}
 	],
 	

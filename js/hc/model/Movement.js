@@ -33,13 +33,15 @@
     the piece cut loose from its parent, left the one left behind; see breakLinks).
     
     resolveStep works on a view of the board, so the enemy planner can use it on positions
-    it's trying out as well as on the board itself. */
+    it's trying out as well as on the board itself.
+    
+    Steps, links and jumps go through level bridges (see Terrain.step and cellDist): a
+    swarm can be part on each side of one, linked across it. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {hexDist, EFFECT_EXHAUSTED} = pkg,
-        dist = ([ax, ay], [bx, by]) => hexDist({x:ax, y:ay}, {x:bx, y:by}),
+ {EFFECT_EXHAUSTED} = pkg,
         
         // Whether key a comes before key b, comparing their entries in turn.
         before = (a, b) => {
@@ -51,6 +53,20 @@
     const FOLLOW_TRIES = 3000;
     
     pkg.Movement = new JS.Module('Movement', {
+        /*  How far it is from cell a to cell b (each [x, y]): see Terrain.cellDist. */
+        _dist: function([ax, ay], [bx, by]) {
+            // (Without bridges, as quick as can be: hex distance)
+            if (!this.gameMap.bridges.byId.size) {
+                const dq = ax - bx, dr = ay - by;
+                return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+            }
+            return this.cellDist({x:ax, y:ay}, {x:bx, y:by});
+        },
+        
+        /*  Where a step from (x, y) by (dx, dy) lands on view (its step, if it has one: see
+            Terrain.step). @private */
+        _stepOn: function(view, x, y, dx, dy) {return view.step ? view.step(x, y, dx, dy) : this.step(x, y, dx, dy);},
+        
         /*  The result of stepping piece id by (dx, dy) in mode, on view:
                 posOf(id) -> [x, y]
                 kidsOf(id) -> ids linked below it
@@ -90,8 +106,10 @@
         _resolveStep: function(view, id, dx, dy, mode, breaking = false) {
             const {posOf, kidsOf, parentOf, open, target} = view,
                 pinned = view.pinned ?? (() => false),
-                range = this.gameMap.rules.linkRange,
-                [px, py] = posOf(id);
+ range = this.gameMap.rules.linkRange,
+                dist = (a, b) => this._dist(a, b),
+                [px, py] = posOf(id),
+                [tx, ty] = this._stepOn(view, px, py, dx, dy);
             
             // The pieces that may move: the piece and what's below it, or in follow, its
             // whole tree, from the top.
@@ -103,14 +121,14 @@
             for (let i = 0; i < pieces.length; i++) pieces.push(...kidsOf(pieces[i]));
             
             // The piece itself must be able to go there, or hit what's there.
-            const own = target(id, px + dx, py + dy);
-            if (!own && !(view.passable ?? open)(px + dx, py + dy)) return null;
+            const own = target(id, tx, ty);
+            if (!own && !(view.passable ?? open)(tx, ty)) return null;
             
             // Attacks
             const hits = [];
             for (const gid of mode === 'fixed' ? pieces : [id]) {
                 const [gx, gy] = posOf(gid),
-                    hit = target(gid, gx + dx, gy + dy);
+                    hit = target(gid, ...this._stepOn(view, gx, gy, dx, dy));
                 if (hit) hits.push(hit);
             }
             if (hits.length) return {attack:true, hits};
@@ -134,7 +152,7 @@
             // Where each piece ends up
             const dest = gid => {
                     const [gx, gy] = posOf(gid);
-                    return [gx + dx, gy + dy];
+                    return this._stepOn(view, gx, gy, dx, dy);
                 },
                 linkOk = (from, to, fromAfter, toAfter) => {
                     const d = dist(fromAfter, toAfter);
@@ -173,6 +191,7 @@
         _shift: function(view, subtree, dest, mode, stays = new Set()) {
             const {posOf, kidsOf, occupant, open} = view,
                 range = this.gameMap.rules.linkRange,
+                dist = (a, b) => this._dist(a, b),
                 moving = new Set(mode === 'free' ? [subtree[0]] : subtree);
             if (mode === 'free') {
                 for (const gid of subtree) {
@@ -215,6 +234,7 @@
                 harm = view.harm ?? (() => false),
                 trailOf = view.trailOf ?? (() => []),
                 range = this.gameMap.rules.linkRange,
+                dist = (a, b) => this._dist(a, b),
                 inTree = new Set(pieces),
                 keyOf = ([x, y]) => x + ',' + y,
                 same = (a, b) => a[0] === b[0] && a[1] === b[1],
@@ -263,7 +283,7 @@
                         latest = cells[0] ?? gto,
                         out = [];
                     [[0, 0], ...pkg.hex.dirs].forEach(([dx, dy], i) => {
-                        const c = [here[0] + dx, here[1] + dy],
+                        const c = i ? this._stepOn(view, here[0], here[1], dx, dy) : here,
                             o = occupant(...c);
                         if (open(...c) && (i === 0 || !harm(...c)) && (o === undefined || inTree.has(o)) && !same(c, to)) {
                             const step = stepOf(c);
@@ -327,10 +347,11 @@
         swapOk: function(view, a, b) {
             const {posOf, kidsOf, parentOf} = view,
                 range = this.gameMap.rules.linkRange,
+                dist = (p, q) => this._dist(p, q),
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move.)
-            if (dist(pa, pb) !== 1 || view.pinned?.(a) || view.pinned?.(b)) return false;
+            if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
                 for (const other of [...kidsOf(id), ...(par != null ? [par] : [])]) {
@@ -355,7 +376,10 @@
             this.gameMap.board.set(this.key(a.x, a.y), a.id);
             this.gameMap.board.set(this.key(b.x, b.y), b.id);
             const core = [a, b].find(p => p.id === this.playerCoreId);
-            if (core) this.extendCorePath(core.x, core.y);
+            if (core) {
+                this.extendCorePath(core.x, core.y);
+                this._noteCrossing(...(core === a ? [ax, ay] : [bx, by]), core);
+            }
             this.landOnFixtures([a, b]);
             if (a.owner === 'player') this.piecesMoved();
         },
@@ -398,6 +422,7 @@
         jumpCells: function(view, id, overGaps = false) {
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 range = this.gameMap.rules.linkRange,
+                dist = (a, b) => this._dist(a, b),
                 [px, py] = posOf(id),
                 // (Not from a floor that says so: mud, water. See Solids.js, floors. Nor an
                 // overloaded piece.)
@@ -405,10 +430,8 @@
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
-            for (const {dx, dy, over} of stuck ? [] : this.jumpOffsets()) {
-                const x = px + dx,
-                    y = py + dy;
-                if (this.canJumpOver(px, py, over) && !(overGaps && over.some(([ox, oy]) => open(px + ox, py + oy))) &&
+            for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
+                if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
                     linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
@@ -430,9 +453,31 @@
             });
         },
         
-        /*  Whether a jump from (x, y) can pass over the cells at the offsets `over`: not
-            over a solid, so one of them mustn't be solid. */
-        canJumpOver: function(x, y, over) {return over.some(([ox, oy]) => !this.blocksJumps(x + ox, y + oy));},
+        /*  The jumps from (x, y), [{x, y, over}]: where each lands, and the cells ([[x, y],
+            ...]) it passes over (see jumpOffsets), each a step on from the last (see
+            Terrain.step: through a bridge too). A jump between two cells goes over both,
+            and is one only if it lands on the same cell by either (near the end of a
+            bridge's face, it might not). */
+        jumpsFrom: function(x, y) {
+            const out = [];
+            for (const {over} of this.jumpOffsets()) {
+                const [[ax, ay], [bx, by] = [ax, ay]] = over,
+                    a = this.step(x, y, ax, ay),
+                    [lx, ly] = this.step(...a, bx, by);
+                if (over.length === 1) {
+                    out.push({x:lx, y:ly, over:[a]});
+                } else {
+                    const b = this.step(x, y, bx, by),
+                        [mx, my] = this.step(...b, ax, ay);
+                    if (lx === mx && ly === my) out.push({x:lx, y:ly, over:[a, b]});
+                }
+            }
+            return out;
+        },
+        
+        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over a solid, so
+            one of them mustn't be solid. */
+        canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
         
         /*  Jumps piece p to (x, y), if it can (jumpCells; an enemy won't land on harm). It
             lands on the tiles there, and is exhausted for the jumpExhaustion rule's turns
@@ -518,6 +563,23 @@
             g.trail = jump ? [] : [[g.x, g.y], ...g.trail].slice(0, this.gameMap.rules.linkRange);
         },
         
+        /*  Your core has moved from (x, y) to where it is: if that was through a level
+            bridge, the bridge (from where it was: its offset is how far the move took it)
+            is kept as coreCrossed, for the view to take (see takeCoreCrossing). @private */
+        _noteCrossing: function(x, y, core) {
+            if (this.gameMap.bridges.byId.size && pkg.hexDist({x, y}, core) > 2) {
+                const way = this.wayTo({x, y}, core);
+                if (way.bridge && way.dist <= 2) this.coreCrossed = way.bridge;
+            }
+        },
+        
+        /*  The bridge your core last went through (see _noteCrossing), once: or null. */
+        takeCoreCrossing: function() {
+            const b = this.coreCrossed ?? null;
+            this.coreCrossed = null;
+            return b;
+        },
+        
         /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
             id is cut loose from its parent, and the one left behind (overloaded, or what's
             beyond it) says so. Counted in leftBehind (see AutoPilot). */
@@ -535,7 +597,8 @@
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with
             jump), to be animated. Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
-            const moved = moves.map(([gid]) => this.pieces.get(gid));
+            const moved = moves.map(([gid]) => this.pieces.get(gid)),
+                from = new Map(moved.map(g => [g.id, [g.x, g.y]]));
             for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
@@ -547,8 +610,10 @@
                 this.gameMap.board.set(this.key(x, y), g.id);
             });
             if (moved.some(g => g.id === this.playerCoreId)) {
-                const core = this.getPlayerCore();
+                const core = this.getPlayerCore(),
+                    [fx, fy] = from.get(core.id);
                 this.extendCorePath(core.x, core.y);
+                this._noteCrossing(fx, fy, core);
             }
             if (piece.owner === 'player') {
                 this.landOnFixtures(moved);

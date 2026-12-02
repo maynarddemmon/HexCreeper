@@ -39,7 +39,7 @@
     
     const {
         attrs:{num},
-        hexDist, euclid2, PIECE_TYPES
+        euclid2, PIECE_TYPES
     } = pkg,
         
         // The movement modes squads plan with near the player (see expand, in planSquad).
@@ -121,7 +121,7 @@
                                     pc = this.game.pieces.get(a.id),
                                     planned = a.swap || a.jump || a.open || a.break || a.ranged || a.pick,
                                     m = pc && !planned ?
-                                        this.game.findMove(pc, pc.x + a.dx, pc.y + a.dy, a.mode) : null,
+                                        this.game.findMove(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy), a.mode) : null,
                                     // (a strike past the cells next to it, with its target gone)
                                     gone = a.ranged && this.game.pieceAt(a.x, a.y)?.owner !== 'player';
                                 if ((m && !m.attack !== !a.attack) || gone) {
@@ -169,16 +169,16 @@
                 done = this.game.canAfford(pc) && this.game.jumpPiece(pc, ...a.jump);
                 if (done) this.game.spend(pc);
             } else if (a.open) {
-                done = !!pc && this.game.enemyStepAction(pc, pc.x + a.dx, pc.y + a.dy);
+                done = !!pc && this.game.enemyStepAction(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy));
             } else if (a.break) {
-                done = !!pc && this.game.enemyBreak(pc, pc.x + a.dx, pc.y + a.dy);
+                done = !!pc && this.game.enemyBreak(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy));
             } else if (a.ranged) {
                 done = !!pc && this.game.enemyAttack(pc, a.x, a.y, a.item ?? null);
             } else if (a.pick) {
                 done = !!pc && this.game.enemyPickUp(pc) > 0;
             } else if (m) {
                 const cost = this.game.moveCost(pc, m);
-                done = this.game.canAfford(pc, cost) && this.game.act(pc, pc.x + a.dx, pc.y + a.dy, a.mode);
+                done = this.game.canAfford(pc, cost) && this.game.act(pc, m.x, m.y, a.mode);
                 if (done && this.game.pieces.has(pc.id)) this.game.spend(pc, cost);
             }
             return !!done;
@@ -189,7 +189,8 @@
         canShoot: function(squad, players) {
             const g = this.game;
             return squad.some(p => g.canAfford(p) && g.enemyKits(p).some(k => !k.weaponThrow && k.count > 0 &&
-                players.some(t => hexDist(p, t) <= k.reach && g.attackOption(p, t, k.item ?? null, k.kit)?.dist > 1)));
+                players.some(t => g.cellDist(p, t) <= k.reach &&
+                    g.attackOption(p, t, k.item ?? null, k.kit)?.dist > 1)));
         },
         
         /*  Whether a piece of squad has run out of missiles (see Attacks.noteMissiles), and
@@ -197,7 +198,7 @@
         scavenging: function(squad) {
             const g = this.game;
             return squad.some(p => p.missiles?.length && !g.enemyKits(p).some(k => k.src !== null) &&
-                [...g.gameMap.ground.values()].some(c => hexDist(p, c) <= this.attrs.scavenge &&
+                [...g.gameMap.ground.values()].some(c => g.cellDist(p, c) <= this.attrs.scavenge &&
                     c.inventory.items.some(it => p.missiles.includes(it.kind))));
         },
         
@@ -210,13 +211,14 @@
         // can follow the first over. Only with the action points for it: a leader without
         // them doesn't step, but the others may jump.
         marchSquad: function(root, field) {
-            const players = this.game.piecesOf('player'),
+            const game = this.game,
+                players = game.piecesOf('player'),
                 fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
                 members = this.game.group(root),
                 cur = Math.min(...members.map(fd)),
-                t = players.reduce((b, q) => hexDist(root, q) < hexDist(root, b) ? q : b);
+                t = players.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b);
             let best = null,
-                bestKey = [cur, hexDist(root, t) * 1000 + euclid2(root, t)];
+                bestKey = [cur, game.cellDist(root, t) * 1000 + euclid2(root, t)];
             for (const mode of this.game.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
                 for (const m of this.game.legalMoves(root, mode)) {
                     if (!m.attack && this.game.canStep(root, m.dx, m.dy, true, mode) && this.game.canAfford(root, this.game.moveCost(root, m))) {
@@ -226,7 +228,7 @@
                                     const [x, y] = moved.get(g.id) ?? [g.x, g.y];
                                     return field.get(this.game.key(x, y)) ?? Infinity;
                                 })),
-                                hexDist(m, t) * 1000 + euclid2(m, t)
+                                game.cellDist(m, t) * 1000 + euclid2(m, t)
                             ],
                             better = cur !== Infinity
                                 ? (k[0] < bestKey[0] || (k[0] === bestKey[0] && best && k[1] < bestKey[1]))
@@ -243,9 +245,9 @@
             let opened = false;
             if (!(best && bestKey[0] < cur) && cur !== Infinity) {
                 for (const g of members) {
-                    for (const [dx, dy] of pkg.hex.dirs) {
-                        const d = field.get(this.game.key(g.x + dx, g.y + dy));
-                        if (!opened && d !== undefined && d < fd(g) && this.game.fixtureBlocks(g.x + dx, g.y + dy) && this.game.enemyStepAction(g, g.x + dx, g.y + dy)) {
+                    for (const [x, y] of this.game.neighbours(g.x, g.y)) {
+                        const d = field.get(this.game.key(x, y));
+                        if (!opened && d !== undefined && d < fd(g) && this.game.fixtureBlocks(x, y) && this.game.enemyStepAction(g, x, y)) {
                             opened = true;
                             best = null;
                         }
@@ -257,9 +259,9 @@
             let broke = false;
             const breakOnWay = () => {
                 for (const g of members) {
-                    for (const [dx, dy] of pkg.hex.dirs) {
-                        const d = field.get(this.game.key(g.x + dx, g.y + dy));
-                        if (!broke && d !== undefined && d < fd(g)) broke = this.game.enemyBreak(g, g.x + dx, g.y + dy);
+                    for (const [x, y] of this.game.neighbours(g.x, g.y)) {
+                        const d = field.get(this.game.key(x, y));
+                        if (!broke && d !== undefined && d < fd(g)) broke = this.game.enemyBreak(g, x, y);
                     }
                 }
             };
@@ -342,6 +344,14 @@
             const players = this.game.piecesOf('player'),
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
+                // The cells next to (x, y) (see Terrain.neighbours: through bridges too), once each
+                around = new Map(),
+                neighboursOf = (x, y) => {
+                    const k = nk(x, y);
+                    let n = around.get(k);
+                    if (!n) around.set(k, n = this.game.neighbours(x, y));
+                    return n;
+                },
                 pAt = new Map(players.map(p => [nk(p.x, p.y), p])),
                 pLine = new Map(players.map(p => {
                     const line = [];
@@ -352,7 +362,7 @@
                     const d = field.get(this.game.key(x, y));
                     if (d !== undefined) return d;
                     let m = Infinity;
-                    for (const p of players) m = Math.min(m, hexDist(p, { x, y }));
+                    for (const p of players) m = Math.min(m, this.game.cellDist(p, {x, y}));
                     return m;
                 },
                 initial = {
@@ -502,7 +512,7 @@
                 options = new Map(),
                 shots = new Map(),
                 shotWith = (id, kit, x, y, t, flank) => {
-                    if (hexDist({x, y}, t) > kit.reach) return null;
+                    if (this.game.cellDist({x, y}, t) > kit.reach) return null;
                     const ok = id + ':' + kit.src + '@' + x + ',' + y + '>' + t.id;
                     let attack = options.get(ok);
                     if (attack === undefined) {
@@ -542,7 +552,7 @@
                     let b = 0;
                     if (r > 1) {
                         for (const t of players) {
-                            const c = there(st, t.id), dist = hexDist({x, y}, t);
+                            const c = there(st, t.id), dist = this.game.cellDist({x, y}, t);
                             if (c > 1e-9 && dist > 1 && dist <= r) {
                                 const s = shotOn(st, id, x, y, t);
                                 if (s && !s.kit.weaponThrow) b = Math.max(b, c * s.chance * s.mean);
@@ -560,13 +570,13 @@
                     if (kinds.length) {
                         for (const g of this.game.gameMap.ground.values()) {
                             const has = g.inventory.items.some(it => kinds.includes(it.kind));
-                            if (has && hexDist(p, g) <= A.scavenge) cells.push(g);
+                            if (has && this.game.cellDist(p, g) <= A.scavenge) cells.push(g);
                         }
                     }
                     return [p.id, cells];
                 })),
                 stashDist = (id, x, y) => stashes.get(id)
-                    .reduce((m, g) => Math.min(m, Math.max(0, hexDist({x, y}, g) - 1)), Infinity),
+                    .reduce((m, g) => Math.min(m, Math.max(0, this.game.cellDist({x, y}, g) - 1)), Infinity),
                 // How many missiles piece id would pick up at (x, y) (see Attacks.missilesNear)
                 pickups = new Map(),
                 pickupAt = (id, x, y) => {
@@ -606,8 +616,8 @@
                         const [x, y] = st.pos.get(id),
                             near = [];
                         let shot;
-                        for (const [dx, dy] of pkg.hex.dirs) {
-                            const p = livePlayerAt(st, x + dx, y + dy);
+                        for (const [nx, ny] of neighboursOf(x, y)) {
+                            const p = livePlayerAt(st, nx, ny);
                             if (p) near.push(p);
                         }
                         if (near.length) {
@@ -743,8 +753,7 @@
                         // player than the piece is), which counts as a step of approach.
                         const [px, py] = st.pos.get(id);
                         for (const [dx, dy] of pkg.hex.dirs) {
-                            const tx = px + dx,
-                                ty = py + dy,
+                            const [tx, ty] = this.game.step(px, py, dx, dy),
                                 k = tx + ',' + ty;
                             if (!st.opened.has(k) && can(st, id) && fdist(tx, ty) < fdist(px, py) && this.game.stepAction({owner:pc.owner, x:px, y:py}, tx, ty)) {
                                 out.push({
@@ -782,7 +791,7 @@
                         // piece, where the points are better spent striking and pulling
                         // back: it's for getting to the player, over holes, say.
                         const [x0, y0] = st.pos.get(id),
-                            near = players.some(p => there(st, p.id) > 1e-9 && hexDist(p, {x:x0, y:y0}) <= A.jumpClose);
+                            near = players.some(p => there(st, p.id) > 1e-9 && this.game.cellDist(p, {x:x0, y:y0}) <= A.jumpClose);
                         for (const {x, y} of near ? [] : this.game.jumpCells(view, id, true)) {
                             const pos = new Map(st.pos);
                             pos.set(id, [x, y]);
@@ -800,7 +809,7 @@
                         // Striking a player piece past the cells next to it (see shotOn): worth
                         // what a strike is (above), less throwWeapon for throwing its weapon.
                         for (const t of players) {
-                            const dist = hexDist({x:x0, y:y0}, t),
+                            const dist = this.game.cellDist({x:x0, y:y0}, t),
                                 s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t) : null;
                             if (s) {
                                 const src = s.kit.src,
@@ -849,8 +858,8 @@
                             if (can(st, id)) {
                                 const [x, y] = st.pos.get(id);
                                 let b = bestShot(st, id, x, y);
-                                for (const [dx, dy] of pkg.hex.dirs) {
-                                    const t = livePlayerAt(st, x + dx, y + dy);
+                                for (const [nx, ny] of neighboursOf(x, y)) {
+                                    const t = livePlayerAt(st, nx, ny);
                                     if (t) {
                                         const s = strikeOn(st, id, t);
                                         b = Math.max(b, s.chance * s.mean);

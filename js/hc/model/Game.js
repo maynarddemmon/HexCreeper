@@ -43,7 +43,7 @@
         },
         
         initialize: function() {
-            this.mapDef = null;  // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character}: the map to play, set by the App (see GameMap.js)
+            this.mapDef = null;  // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges}: the map to play, set by the App (see GameMap.js)
             this.gameMap = null; // the map in play (see GameMap.js), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
             this.character = null; // your core as created, set before reset (see Combat.characterProblem), or null for the default
@@ -74,6 +74,7 @@
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
             this.gameMap = new pkg.GameMap(this.mapDef);
+            this.gameMap.stampBridges(this);
             this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
             const core = this.addPiece('core', 'player', 0, 0);
@@ -176,7 +177,8 @@
             for (const [dx, dy] of PIECE_TYPES[piece.type].steps(piece)) {
                 const r = this.resolveStep(view, piece.id, dx, dy, mode);
                 if (r && !(mine && !this.canAfford(piece, this.moveCost(piece, r)))) {
-                    out.push({x:piece.x + dx, y:piece.y + dy, dx, dy, mode, ...r});
+                    const [x, y] = this.step(piece.x, piece.y, dx, dy);
+                    out.push({x, y, dx, dy, mode, ...r});
                 }
             }
             return out;
@@ -358,15 +360,20 @@
                 kit = this.attackKit(p, throwing),
                 // (What's in sight, once: see Sight.cellsInSight, which inSight asks each time)
                 sight = this.cellsInSight();
-            for (const c of pkg.hex.disk(p.x, p.y, reach)) {
-                const dist = pkg.hexDist(p, c);
+            // (Straight, and through bridges: see Terrain.cellsNear)
+            for (const c of this.cellsNear(p, reach)) {
+                const dist = c.way.dist;
                 if (dist < 1 || (dist > 1 && sight && !sight.has(this.key(c.x, c.y)))) continue;
                 const thing = this.thingAt(p, c.x, c.y);
                 // (A cell with nothing to hit: for a throw or a shot, not a reach; one of your
                 // pieces is in the way, a solid would be a thing)
                 if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y))) continue;
                 const attack = this.attackOption(p, thing?.target ?? c, throwing, kit);
-                if (attack && (thing || attack.kind !== 'melee')) out.push({x:c.x, y:c.y, attack, target:thing?.target ?? null, solid:!!thing?.solid, fixture:!!thing?.fixture});
+                if (attack && (thing || attack.kind !== 'melee') && !out.some(o => o.x === c.x && o.y === c.y)) {
+                    out.push({
+                        x:c.x, y:c.y, attack, target:thing?.target ?? null, solid:!!thing?.solid, fixture:!!thing?.fixture
+                    });
+                }
             }
             return out;
         },
@@ -378,8 +385,8 @@
         canAttack: function(p) {
             return p?.owner === 'player' && this.canAfford(p) &&
                 (this.piecesOf('enemy').some(e => this.attackOption(p, e)) ||
-                    pkg.hex.dirs.some(([dx, dy]) => {
-                        const hit = this.attackAt(p, p.x + dx, p.y + dy);
+                    this.neighbours(p.x, p.y).some(([x, y]) => {
+                        const hit = this.attackAt(p, x, y);
                         return hit && (hit.solid || hit.fixture);
                     }));
         },

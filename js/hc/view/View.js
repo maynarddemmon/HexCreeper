@@ -197,9 +197,13 @@
                 return sx > -margin && sx < V.W + margin && sy > -margin && sy < V.H + margin;
             },
             
+            // The cell at (sx, sy) on the screen: where the other side of a bridge is drawn
+            // (see Render.drawWindows), the cell over there.
             cellAt: (sx, sy) => {
-                const [wx, wy] = screenToWorld(sx, sy);
-                return pkg.hex.cellAtWorld(wx, wy);
+                const [wx, wy] = screenToWorld(sx, sy),
+                    c = pkg.hex.cellAtWorld(wx, wy),
+                    there = V.portalCells?.get(c.x + ',' + c.y);
+                return there ? {x:there[0], y:there[1]} : c;
             },
             
             // A pointer event's position on the canvas.

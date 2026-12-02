@@ -6,9 +6,13 @@
     const {
         cfg:{VISION},
         TILE_TYPE_SOLID, STATS, NEEDS,
-        hex:{keysNear, lineCellInto},
-        hexDist
+        hex:{keysNear, lineCellInto}
     } = pkg,
+        
+        // The i-th cell along way from a (see Terrain.wayTo), into out: straight, or through
+        // a bridge (see bridges.lineCell).
+        lineCell = (way, a, i, nudge, out) => way.bridge ? pkg.bridges.lineCell(way, a, i, nudge, out) :
+            lineCellInto(a, way.to, way.dist, i, nudge, out),
         
         // Cells along the two sides of a line of sight (see canSee), filled in each time.
         LEFT = [0, 0],
@@ -42,9 +46,10 @@
                         return v;
                     };
                 for (const p of players) {
-                    for (const c of pkg.hex.disk(p.x, p.y, this.visionOf(p))) {
+                    // (Straight, and through bridges: see Terrain.cellsNear)
+                    for (const c of this.cellsNear(p, this.visionOf(p))) {
                         const k = this.key(c.x, c.y);
-                        if (!sight.has(k) && this.canSee(p, c, through)) sight.add(k);
+                        if (!sight.has(k) && this.canSee(p, c, through, c.way)) sight.add(k);
                     }
                 }
                 for (const k of sight) this.gameMap.seenCells.add(k);
@@ -52,6 +57,40 @@
                 this._sightKey = sightKey;
             }
             return this._sight;
+        },
+        
+        /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge id ->
+            the keys of the cells seen through it, on its twin's side), direct (the keys of
+            those seen straight, or null with fog of war off)}, for drawing the other side
+            through a bridge (see Render.js). Worked out again only when where your pieces
+            are, or what they see, changes. */
+        seenThrough: function() {
+            const bridges = this.gameMap.bridges,
+                sight = this.cellsInSight(),
+                players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
+                key = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))]
+                    .join(';');
+            if (!bridges.byId.size) return {via:new Map(), direct:sight};
+            if (key !== this._throughKey || sight !== this._throughSight) {
+                const via = new Map(),
+                    direct = sight ? new Set() : null;
+                for (const p of players) {
+                    for (const c of this.cellsNear(p, this.visionOf(p))) {
+                        const k = this.key(c.x, c.y);
+                        if (sight && !sight.has(k)) continue;
+                        if (!c.way.bridge) {
+                            direct?.add(k);
+                        } else if (this.canSee(p, c, undefined, c.way)) {
+                            if (!via.has(c.way.bridge.id)) via.set(c.way.bridge.id, new Set());
+                            via.get(c.way.bridge.id).add(k);
+                        }
+                    }
+                }
+                this._through = {via, direct};
+                this._throughKey = key;
+                this._throughSight = sight;
+            }
+            return this._through;
         },
         
         /*  How far piece p sees: the visionRadius rule's (of its stats as they are now: see
@@ -76,13 +115,14 @@
         // So an opaque solid blocks it; one 50% opaque halves what's left. Along an edge
         // the clearer of the cells on either side counts. The end cells don't count, so
         // solid cells themselves can be seen. through(x, y) is seeThrough, or the same
-        // remembered (see cellsInSight).
-        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y)) {
-            const dist = hexDist(a, b);
+        // remembered (see cellsInSight). way: the way from a to b (see Terrain.wayTo: through a
+        // bridge, the cells past its face are on its twin's side).
+        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b)) {
+            const dist = way.dist;
             let range = this.visionOf(a);
             for (let i = 1; i < dist && range >= dist; i++) {
-                lineCellInto(a, b, dist, i, 1, LEFT);
-                lineCellInto(a, b, dist, i, -1, RIGHT);
+                lineCell(way, a, i, 1, LEFT);
+                lineCell(way, a, i, -1, RIGHT);
                 range = i + (range - i) * Math.max(through(LEFT[0], LEFT[1]), through(RIGHT[0], RIGHT[1]));
             }
             return range >= dist;
@@ -94,9 +134,9 @@
         // Fixtures.js: cover). A cell blocks it if it's a solid, or nothing can be seen
         // through it (a shut door); along an edge the better of the cells on either side
         // counts (one not blocking, then one with less in the way). The end cells don't
-        // count.
-        lineOfFire: function(a, b) {
-            const dist = hexDist(a, b),
+        // count. way: as canSee's.
+        lineOfFire: function(a, b, way = this.wayTo(a, b)) {
+            const dist = way.dist,
                 cell = ([x, y]) => {
                     const tile = this.gameMap.tiles.get(this.key(x, y)),
                         q = this.pieceAt(x, y),
@@ -108,8 +148,8 @@
                 worse = c => c ? c.pieces * 1000 + c.cover : Infinity;
             let pieces = 0, cover = 0;
             for (let i = 1; i < dist; i++) {
-                lineCellInto(a, b, dist, i, 1, LEFT);
-                lineCellInto(a, b, dist, i, -1, RIGHT);
+                lineCell(way, a, i, 1, LEFT);
+                lineCell(way, a, i, -1, RIGHT);
                 const l = cell(LEFT), r = cell(RIGHT), c = worse(l) <= worse(r) ? l : r;
                 if (!c) return null;
                 pieces += c.pieces;

@@ -92,7 +92,7 @@
     'use strict';
     
     const {
-            Subtypes, hexDist, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
+            Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, TILE_TYPE_FLOOR, ITEM_GOLD,
             isNatNum, isIntOfAtLeast
         } = pkg,
@@ -407,7 +407,7 @@
             orientable), "any" for one that isn't orientable, or null if it isn't next to
             it. */
         fixtureSide: function(f, x, y) {
-            const dir = pkg.hex.dirs.findIndex(([dx, dy]) => f.x + dx === x && f.y + dy === y);
+            const dir = this.neighbours(f.x, f.y).findIndex(([nx, ny]) => nx === x && ny === y);
             let side = null;
             if (dir >= 0) {
                 side = this.fixtureType(f).orientable ? ['front', 'front', 'side', 'back', 'back', 'side'][(dir - f.facing + 6) % 6] : 'any';
@@ -457,7 +457,7 @@
         /*  The cells next to piece p with something it can do with Use (see useActions). */
         useTargets: function(p) {
             return p?.owner === 'player' && this.canAfford(p) ?
-                pkg.hex.dirs.map(([dx, dy]) => ({x:p.x + dx, y:p.y + dy}))
+                this.neighbours(p.x, p.y).map(([x, y]) => ({x, y}))
                     .filter(c => this.useActions(p, c.x, c.y).length) : [];
         },
         canUse: function(p) {return this.useTargets(p).length > 0;},
@@ -518,7 +518,7 @@
             App.stepInto), or undefined if there's no such container there (it's a step as
             usual). */
         containerStep: function(p, x, y) {
-            const f = p?.owner === 'player' && !this.over && hexDist(p, {x, y}) === 1 ? this.fixtureAt(x, y) : null;
+            const f = p?.owner === 'player' && !this.over && this.adjacent(p, {x, y}) ? this.fixtureAt(x, y) : null;
             let retval;
             if (f?.inventory && this.fixtureBlocks(x, y)) {
                 retval = this.fixtureOpen(f);
@@ -539,7 +539,7 @@
                 players = this.piecesOf('player'),
                 finds = (f, {mode, range}) => mode === 'instant'
                     ? !sight || sight.has(this.key(f.x, f.y))
-                    : mode === 'proximity' && players.some(p => hexDist(p, f) <= range);
+                    : mode === 'proximity' && players.some(p => this.cellDist(p, f) <= range);
             for (const f of this.gameMap.fixtures.values()) {
                 const kind = this.fixtureType(f),
                     // One in the way shows once it's in sight, whatever its kind says.
@@ -571,9 +571,10 @@
         useFixture: function(t, by) {
             const type = this.fixtureType(t),
                 {radius, shape} = type.area,
-                inArea = p => shape === 'ring' ? hexDist(p, t) === radius : hexDist(p, t) <= radius,
+                inArea = p => shape === 'ring' ? this.cellDist(p, t) === radius : this.cellDist(p, t) <= radius,
                 affects = p => (t.type === FIXTURE_HARM || p.owner === 'player') && inArea(p),
-                hit = [...this.pieces.values()].filter(affects).sort((a, b) => hexDist(a, t) - hexDist(b, t) || a.id - b.id),
+                hit = [...this.pieces.values()].filter(affects)
+                    .sort((a, b) => this.cellDist(a, t) - this.cellDist(b, t) || a.id - b.id),
                 {mode, n} = type.duration;
             t.revealedAt ??= this.turn;
             t.shown = true;
@@ -581,7 +582,7 @@
             for (const p of hit) {
                 if (this.pieces.has(p.id) && t.pool !== 0 && !this.over) {
                     const full = t.magnitude ?? t.pool,
-                        share = shape === 'fade' ? (radius + 1 - hexDist(p, t)) / (radius + 1) : 1,
+                        share = shape === 'fade' ? (radius + 1 - this.cellDist(p, t)) / (radius + 1) : 1,
                         amount = Math.min(Math.round(full * share), t.pool ?? Infinity);
                     if (amount > 0) {
                         const n = this.fixtureEffect(t, p, amount, by);

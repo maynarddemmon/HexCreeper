@@ -82,7 +82,7 @@
                 throw new Error('Malformed game data: ' + err.message, {cause:err});
             }
             m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
-            m.tiles = new Map(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
+            m.setTiles(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
             m.fixtures = new Map(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
             m.ground = new Map(o.ground.filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));

@@ -874,6 +874,20 @@
         V.effectHits = []; // (see drawEffects)
         const panning = V.stepPan(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+        drawBoard(now);
+        drawWindows(now);
+        drawIndicators();
+        
+        game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
+        if (game.effects.length || game.motions.length || panning) draw();
+        
+        // Update HUD
+        pkg.app?.update();
+    };
+    
+    /*  Draws the board as the camera sees it: floor and fog, quadrant tint, tiles, grid
+        lines, highlights, the golden path, links, pieces and effects. */
+    const drawBoard = now => {
         const {W , H}= V,
             s = cam.size,
             [x0, y0] = screenToWorld(0, 0),
@@ -966,7 +980,11 @@
         for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
         const shadows = SHADOW.on && s >= SHADOW.minSize;
-        if (shadows) drawSolidShadows(tilesShown, sight ? isKnown : null);
+        // (A level bridge's row casts none: from in front, what's seen through it is drawn
+        // there: see drawWindows)
+        if (shadows) {
+            drawSolidShadows(tilesShown.filter(t => t.subtype !== pkg.bridges.BRIDGE_SOLID), sight ? isKnown : null);
+        }
         fillSeeThroughSolids(tilesShown);
         for (const t of tilesShown) if (t.kind !== TILE_TYPE_FLOOR) drawTile(t);
         if (shadows) drawHoleShadows(tilesShown);
@@ -1136,7 +1154,8 @@
         ctx.fillStyle = css('--path');
         for (let i = 1; i < path.length; i++) {
             const [ax, ay] = path[i - 1], [bx, by] = path[i];
-            if (!inView(ax, ay) && !inView(bx, by)) continue;
+            // (Not a step through a level bridge, which would run across the map)
+            if ((!inView(ax, ay) && !inView(bx, by)) || hexDist({x:ax, y:ay}, {x:bx, y:by}) > 2) continue;
             const [sx, sy] = cellCenter(ax, ay), [ex, ey] = cellCenter(bx, by),
                 len = Math.hypot(ex - sx, ey - sy);
             if (!len) continue;
@@ -1163,23 +1182,42 @@
                 chains.set(a.id, n);
             }
         }
-        const chain = p => chains.get(p.id) ?? 1;
+        const chain = p => chains.get(p.id) ?? 1,
+            // Where piece q is drawn, as seen from piece p: through a level bridge, where it
+            // is as seen from p's side (so a link across one runs through it)
+            bridged = game.gameMap.bridges.byId.size > 0,
+            placeFrom = (p, q) => {
+                const place = placeOf(q),
+                    way = bridged ? game.wayTo(p, q) : null;
+                return way?.bridge ? {...place, x:place.x + way.to.x - q.x, y:place.y + way.to.y - q.y} : place;
+            };
         // Between where the pieces are drawn (placeOf). An enemy's link to a piece out of
         // sight shows as a stub fading into the fog.
         for (const p of game.piecesOf('enemy')) {
             const par = game.parent(p);
             if (par) {
                 const a = placeOf(p),
-                    b = placeOf(par);
+                    b = placeFrom(p, par);
                 if (a.seen || b.seen) {
                     drawLink(a, b, '--enemy-link', chain(p), a.seen ? (b.seen ? null : 'to') : 'from', linkEndOf(p), linkEndOf(par));
+                    // (Across a bridge, from the other end too, through the bridge: each end's
+                    // half shows where that end is drawn: see drawWindows)
+                    if (b !== placeOf(par)) {
+                        drawLink(placeFrom(par, p), placeOf(par), '--enemy-link', chain(p), null,
+                            linkEndOf(p), linkEndOf(par));
+                    }
                 }
             }
         }
         for (const p of game.piecesOf('player')) {
             const par = game.parent(p);
             if (par) {
-                drawLink(placeOf(p), placeOf(par), selGroupIds.has(p.id) && p.id !== game.selectedId ? '--sel-link' : '--link', chain(p), null, linkEndOf(p), linkEndOf(par));
+                const color = selGroupIds.has(p.id) && p.id !== game.selectedId ? '--sel-link' : '--link',
+                    b = placeFrom(p, par);
+                drawLink(placeOf(p), b, color, chain(p), null, linkEndOf(p), linkEndOf(par));
+                if (b !== placeOf(par)) {
+                    drawLink(placeFrom(par, p), placeOf(par), color, chain(p), null, linkEndOf(p), linkEndOf(par));
+                }
             }
         }
         // The link a piece placed on the hovered cell would have
@@ -1342,6 +1380,57 @@
             ctx.globalAlpha = 1;
         }
         
+    };
+    
+    /*  Through each level bridge your pieces see through (see Sight.seenThrough), the
+        board on its twin's side is drawn where its row and what's behind it are on the
+        screen: drawn again, with the camera moved by the bridge's offset, inside the cells
+        whose other side is seen through it, its row's cells and those not seen straight
+        (behind a bridge you've dug round to, what's seen straight is drawn). So you see
+        through it as if the places met. V.portalCells: the key of each such cell on the
+        screen -> [x, y], the cell over there that's drawn in it, for the pointer (see
+        View.cellAt). */
+    const drawWindows = now => {
+        const portal = new Map(),
+            {via, direct} = game.seenThrough();
+        for (const [id, seen] of via) {
+            const b = game.gameMap.bridges.byId.get(id),
+                [mx, my] = b.move,
+                row = new Set(b.cells.map(c => game.key(c.x, c.y))),
+                cells = [];
+            for (const k of seen) {
+                const [tx, ty] = k.split(',').map(Number),
+                    x = tx - mx,
+                    y = ty - my,
+                    here = game.key(x, y);
+                if (inView(x, y) && !portal.has(here) && !(direct?.has(here) && !row.has(here))) {
+                    portal.set(here, [tx, ty]);
+                    cells.push([x, y]);
+                }
+            }
+            if (cells.length) {
+                const [ox, oy] = pkg.hex.center(mx, my);
+                ctx.save();
+                ctx.beginPath();
+                for (const [x, y] of cells) addCellPath(x, y, -0.5);
+                ctx.clip();
+                cam.x += ox;
+                cam.y += oy;
+                try {
+                    drawBoard(now);
+                } finally {
+                    cam.x -= ox;
+                    cam.y -= oy;
+                    ctx.restore();
+                }
+            }
+        }
+        V.portalCells = portal;
+    };
+    
+    /*  The off-screen indicators (see below). */
+    const drawIndicators = () => {
+        const {W, H} = V;
         // Off-screen indicators: an arrow at the edge of the board (as you see it, between
         // the header and footer: see BOARD_INSET_TOP...), pointing (from its middle) at
         // what's off it, with how far it is in hexes from the board (from the nearest cell
@@ -1391,10 +1480,5 @@
             if (offBoard(sx, sy)) edgeArrow(core, sx, sy, '--core', 1);
         }
         
-        game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
-        if (game.effects.length || game.motions.length || panning) draw();
-        
-        // Update HUD
-        pkg.app?.update();
     };
 })(hc);

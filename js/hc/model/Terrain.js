@@ -7,11 +7,55 @@
     const {
         cfg:{WORLD_LIMIT},
         TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID,
-        hex:{keysNear},
+        hex:{keysNear, dirs:DIRS},
         hexDist
     } = pkg;
     
     pkg.Terrain = new JS.Module('Terrain', {
+        // ---- Neighbours, through bridges ----
+        // What's next to what, and how far apart they are, for what pieces do (steps, links,
+        // reach): through the map's level bridges (see Bridges.js), as if their rows
+        // weren't there and the places they join met. (How the map's made, and how it's
+        // drawn, go by the cells as they are.)
+        
+        /*  The cell a step from (x, y) by (dx, dy) lands on: [x, y]. */
+        step: function(x, y, dx, dy) {
+            const bridges = this.gameMap.bridges,
+                through = bridges.at.size ? pkg.bridges.cross(bridges, x, y, dx, dy) : null;
+            return through ? [through.x, through.y] : [x + dx, y + dy];
+        },
+        
+        /*  The six cells next to (x, y) (see step), in the order of hex.dirs: [[x, y], ...]. */
+        neighbours: function(x, y) {
+            return this.gameMap.bridges.at.size ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) :
+                DIRS.map(([dx, dy]) => [x + dx, y + dy]);
+        },
+        
+        /*  How far it is from cell a to cell b (each {x, y}): see bridges.dist. */
+        cellDist: function(a, b) {
+            return this.gameMap.bridges.byId.size ? pkg.bridges.dist(this.gameMap.bridges, a, b) : hexDist(a, b);
+        },
+        
+        /*  The best way from cell a to cell b (each {x, y}): {dist, to, bridge}, straight, or
+            through a bridge if that's nearer (see bridges.bestRoute). */
+        wayTo: function(a, b) {
+            return this.gameMap.bridges.byId.size ? pkg.bridges.bestRoute(this.gameMap.bridges, a, b) :
+                {dist:hexDist(a, b), to:b, bridge:null};
+        },
+        
+        /*  The cells within r of cell a ({x, y}), straight or through bridges: [{x, y, way}],
+            way the way there (see wayTo). */
+        cellsNear: function(a, r) {
+            const out = pkg.hex.disk(a.x, a.y, r).map(c => ({...c, way:{dist:hexDist(a, c), to:c, bridge:null}}));
+            return this.gameMap.bridges.byId.size ? out.concat(pkg.bridges.cellsVia(this.gameMap.bridges, a, r)) : out;
+        },
+        
+        /*  Whether cells a and b (each {x, y}) are next to each other (see step). */
+        adjacent: function(a, b) {
+            return this.gameMap.bridges.at.size ? this.neighbours(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
+                hexDist(a, b) === 1;
+        },
+        
         // Can a piece be on (x, y) now? Not past the edge of the world, on a solid or hole
         // tile, or where a fixture is in the way (see Fixtures.fixtureBlocks).
         isOpen: function(x, y) {
@@ -134,7 +178,7 @@
             damage). */
         canBreakBarrier: function(p, x, y) {
             const b = this.barrierAt(x, y);
-            return !!b && p.owner !== 'player' && hexDist(p, {x, y}) === 1 && this.meanDamageThrough(p, b.dr) > 0;
+            return !!b && p.owner !== 'player' && this.adjacent(p, {x, y}) && this.meanDamageThrough(p, b.dr) > 0;
         },
         
         /*  Enemy piece p strikes the barrier at (x, y), for an action, if it can (see
@@ -219,7 +263,11 @@
                 // The steps, as [dx, dy, ...], and the jumps, as [dx, dy, ox1, oy1, ox2, oy2,
                 // ...] (the second cell jumped over the same as the first for a straight jump).
                 steps = pkg.hex.dirs.flat(),
-                jumpSteps = this.jumpOffsets().flatMap(({dx, dy, over}) => [dx, dy, ...over[0], ...(over[1] ?? over[0])]);
+                jumpSteps = this.jumpOffsets().flatMap(({dx, dy, over}) => [dx, dy, ...over[0], ...(over[1] ?? over[0])]),
+                // (With bridges on the map, the steps and jumps through them: see step, and
+                // Movement.jumpsFrom. Without, as quick as can be.)
+                bridged = this.gameMap.bridges.at.size > 0,
+                solid = k => k === SOLID || k === BARRIER;
             for (const p of sources) {
                 dist.set(numKey(p.x, p.y), 0);
                 (buckets[0] ??= []).push(p.x, p.y);
@@ -233,17 +281,25 @@
                     // (Out from your pieces: a piece at the next cell would step onto this one.)
                     if (dist.get(numKey(x, y)) === d && d < far) {
                         const step = costAt(x, y);
-                        for (let s = 0; s < steps.length; s += 2) {
-                            reach(x + steps[s], y + steps[s + 1], d + step);
-                        }
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
-                        for (let j = 0; j < jumpSteps.length; j += 6) {
-                            const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
-                                kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
-                            const solid = k => k === SOLID || k === BARRIER;
-                            if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
-                                reach(x + jumpSteps[j], y + jumpSteps[j + 1], d + 2 * TENTHS);
+                        if (bridged) {
+                            for (const [nx, ny] of this.neighbours(x, y)) reach(nx, ny, d + step);
+                            for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
+                                const ka = kindAt(...over[0]),
+                                    kb = kindAt(...(over[1] ?? over[0]));
+                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) reach(jx, jy, d + 2 * TENTHS);
+                            }
+                        } else {
+                            for (let s = 0; s < steps.length; s += 2) {
+                                reach(x + steps[s], y + steps[s + 1], d + step);
+                            }
+                            for (let j = 0; j < jumpSteps.length; j += 6) {
+                                const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
+                                    kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
+                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
+                                    reach(x + jumpSteps[j], y + jumpSteps[j + 1], d + 2 * TENTHS);
+                                }
                             }
                         }
                     }

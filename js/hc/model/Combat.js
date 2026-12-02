@@ -656,7 +656,8 @@
                     const q = this.pieceAt(hx, hy);
                     return !!q && q.owner !== d.owner;
                 }),
-                at = dirs.map(([dx, dy], i) => hostileAt(x + dx, y + dy) ? i : -1).filter(i => i >= 0),
+                // (Next to it through a bridge too: see Terrain.step)
+                at = this.neighbours(x, y).map(([hx, hy], i) => hostileAt(hx, hy) ? i : -1).filter(i => i >= 0),
                 count = at.length;
             let gap = 0;
             for (const i of at) {

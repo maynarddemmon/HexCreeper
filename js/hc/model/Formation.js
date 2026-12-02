@@ -15,8 +15,6 @@
 (pkg => {
     'use strict';
     
-    const {hexDist} = pkg;
-    
     pkg.Formation = new JS.Module('Formation', {
         /*  The next action toward getting the pieces with the ids in `ids` (a swarm, with
             the piece root at its top and lead leading it; ids may name pieces since lost)
@@ -43,10 +41,10 @@
                 // t; or null if it can't get there.
                 toward = (g, t) => {
                     let action = null;
-                    if (hexDist(g, t) === 1) {
+                    if (this.adjacent(g, t)) {
                         action = {kind:'attach', id:g.id, target:t.id};
                     } else {
-                        const route = this.searchRoute(g, (x, y) => hexDist({x, y}, t) === 1 && !this.gameMap.board.has(this.key(x, y)), false),
+                        const route = this.searchRoute(g, (x, y) => this.adjacent({x, y}, t) && !this.gameMap.board.has(this.key(x, y)), false),
                             [x, y] = route?.[0] ?? [],
                             move = route && this.resolveStep(this.boardView(), g.id, x - g.x, y - g.y, 'follow');
                         if (move && !move.attack) action = {kind:'step', id:g.id, x, y};
@@ -54,7 +52,7 @@
                     return action;
                 },
                 bring = (g, t) => todo.push([toward(g, t), g]),
-                nearest = (cands, p) => cands.reduce((b, c) => !b || hexDist(c, p) < hexDist(b, p) ? c : b, null);
+                nearest = (cands, p) => cands.reduce((b, c) => !b || this.cellDist(c, p) < this.cellDist(b, p) ? c : b, null);
             if (!top) return 'stuck';
             
             if (shape === 'snake') {
@@ -101,7 +99,7 @@
                 if (loose.length) {
                     // To the shallowest place free it can get to, the nearest first
                     const g = loose[0],
-                        spots = free.sort((a, b) => depth.get(a.id) - depth.get(b.id) || hexDist(a, g) - hexDist(b, g));
+                        spots = free.sort((a, b) => depth.get(a.id) - depth.get(b.id) || this.cellDist(a, g) - this.cellDist(b, g));
                     todo.push([spots.map(t => toward(g, t)).find(Boolean) ?? null, g]);
                 } else {
                     const leaves = main.filter(p => p !== top && !kidsOf(p).length),
@@ -109,7 +107,7 @@
                     if (deepest - shallowest >= 2) {
                         const spots = free.filter(p => depth.get(p.id) === shallowest);
                         detach(leaves.filter(p => depth.get(p.id) === deepest).reduce((b, p) =>
-                            !b || hexDist(p, nearest(spots, p)) < hexDist(b, nearest(spots, b)) ? p : b, null));
+                            !b || this.cellDist(p, nearest(spots, p)) < this.cellDist(b, nearest(spots, b)) ? p : b, null));
                     }
                 }
             }

@@ -4,7 +4,7 @@
 (pkg => {
     'use strict';
     
-    const {cfg:{ANIM, MISSILE}, hexDist} = pkg;
+    const {cfg:{ANIM, MISSILE}} = pkg;
     
     pkg.Animation = new JS.Module('Animation', {
         // An effect at (x, y), for the view to play. opts.follow, a piece's id, keeps it on
@@ -37,9 +37,13 @@
         missileFx: function(a, attack, x, y) {
             const it = attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? attack.ammo.item : null;
             if (!it || !ANIM.on || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
-            const ms = hexDist(a, {x, y}) * MISSILE.HEX_MS,
+            // (Through a bridge, it comes out of the twin's face: from where a is, as seen
+            // from there)
+            const way = this.wayTo(a, {x, y}),
+                from = way.bridge ? [a.x + way.bridge.move[0], a.y + way.bridge.move[1]] : [a.x, a.y],
+                ms = way.dist * MISSILE.HEX_MS,
                 dur = pkg.animMs(Math.min(MISSILE.MAX_MS, Math.max(MISSILE.MIN_MS, ms)));
-            this.fx(x, y, '', '--missile', {missile:{from:[a.x, a.y], ...this.missileLook(it)}, dur, bump:{from:a}});
+            this.fx(x, y, '', '--missile', {missile:{from, ...this.missileLook(it)}, dur, bump:{from:a}});
             this.actionTakes(dur + pkg.animMs(ANIM.BUMP_MS));
             return dur;
         },
@@ -95,12 +99,16 @@
         
         // Piece p moved from one cell to another (by a jump, or a step). Nothing to animate
         // with animation off, or for an enemy that's out of your sight before and after.
+        // Through a bridge, it moves out of the twin's face: from where it was, as seen
+        // from where it goes.
         motionFx: function(p, from, to, jump = false) {
             const now = performance.now(),
-                dur = pkg.animMs(jump ? ANIM.JUMP_MS : ANIM.MOVE_MS);
+                dur = pkg.animMs(jump ? ANIM.JUMP_MS : ANIM.MOVE_MS),
+                way = this.gameMap.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
+                start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
             if (ANIM.on && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
-                this.motions.push({id:p.id, from, to, jump, t0:this.actionStart(), dur});
+                this.motions.push({id:p.id, from:start, to, jump, t0:this.actionStart(), dur});
                 this.actionTakes(dur);
             }
         },

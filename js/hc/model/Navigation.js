@@ -55,10 +55,8 @@
                             return route;
                         }
                         if (d < radius * TENTHS) {
-                            for (const [dx, dy] of pkg.hex.dirs) {
-                                const nx = x + dx,
-                                    ny = y + dy,
-                                    nk = key(nx, ny),
+                            for (const [nx, ny] of this.neighbours(x, y)) {
+                                const nk = key(nx, ny),
                                     step = costOf(nx, ny, nk),
                                     next = d + step;
                                 if (step && next <= radius * TENTHS && !(cost.get(nk) <= next)) {
@@ -142,7 +140,7 @@
                 const stacks = this.collectingStacks(p);
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
-                        for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) goals.add(this.key(g.x + dx, g.y + dy));
+                        for (const [x, y] of [[g.x, g.y], ...this.neighbours(g.x, g.y)]) goals.add(this.key(x, y));
                     }
                 }
             }
@@ -162,7 +160,7 @@
         
         // Goals for routes, as isGoal(x, y). @private
         _isAt: (x, y) => (gx, gy) => gx === x && gy === y,
-        _isEdge: function() {return (x, y) => pkg.hex.dirs.some(([dx, dy]) => !this.hasSeen(this.key(x + dx, y + dy)));},
+        _isEdge: function() {return (x, y) => this.neighbours(x, y).some(([nx, ny]) => !this.hasSeen(this.key(nx, ny)));},
         
         // ---- Untangling ----
         
@@ -182,8 +180,8 @@
                         for (let i = 0; i < cells.length; i += 2) {
                             const x = cells[i], y = cells[i + 1];
                             if (cost.get(key(x, y)) === d && onCell(x, y, d)) {
-                                for (const [dx, dy] of pkg.hex.dirs) {
-                                    const nx = x + dx, ny = y + dy, nk = key(nx, ny),
+                                for (const [nx, ny] of this.neighbours(x, y)) {
+                                    const nk = key(nx, ny),
                                         // out: the step onto the cell; back: onto this one
                                         step = back ? (reached.has(nk) || (nx === p.x && ny === p.y) ? costOf(x, y, key(x, y)) || UNSEEN_COST * TENTHS : 0) : costOf(nx, ny, nk),
                                         next = d + step;
@@ -239,7 +237,7 @@
                 keyOf = pos => tree.map(id => pos.get(id).join(',')).join(';'),
                 tension = pos => links.reduce((t, [a, b]) => {
                     const [ax, ay] = pos.get(a), [bx, by] = pos.get(b);
-                    return t + Math.max(0, pkg.hexDist({x:ax, y:ay}, {x:bx, y:by}) - 1) / range;
+                    return t + Math.max(0, this.cellDist({x:ax, y:ay}, {x:bx, y:by}) - 1) / range;
                 }, 0),
                 score = st => st.cost + LEAD_WEIGHT * far(...st.pos.get(p.id)) + tension(st.pos),
                 viewOf = pos => {
@@ -322,7 +320,7 @@
                         for (const mode of id === p.id ? ['follow', 'free'] : ['free']) {
                             for (const [dx, dy] of pkg.hex.dirs) {
                                 const r = this.resolveStep(view, id, dx, dy, mode);
-                                if (r && !r.attack) next(id, mode, r.moves, x + dx, y + dy);
+                                if (r && !r.attack) next(id, mode, r.moves, ...this.step(x, y, dx, dy));
                             }
                         }
                         for (const other of tree) {

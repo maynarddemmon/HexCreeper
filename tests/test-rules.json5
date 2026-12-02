@@ -126,6 +126,7 @@
 	"decayStackFactor":2,
 	"placeCost":"4 + ceil(levels / 2)",
 	"corePathLength":250,
+	"bridgeMinSeparation":40,
 	"exploreDetour":8,
 	"saveLockout":250
 }

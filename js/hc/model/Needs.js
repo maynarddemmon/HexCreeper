@@ -476,14 +476,14 @@
             Sight.canSee). */
         seesEnemy: function(p) {
             const r = this.visionOf(p);
-            return this.piecesOf('enemy').some(e => pkg.hex.dist(p, e) <= r && this.canSee(p, e));
+            return this.piecesOf('enemy').some(e => this.cellDist(p, e) <= r && this.canSee(p, e));
         },
         
         /*  Whether piece p of yours can rouse piece q: q's yours and asleep, next to it, and
             p has the points. */
         canRouse: function(p, q) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
-                pkg.hex.dist(p, q) === 1 && this.canAfford(p);
+                this.adjacent(p, q) && this.canAfford(p);
         },
         
         /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it

@@ -199,6 +199,8 @@
             // Costs (see Game.costRule): formulas of your levels (COST_VARS), rounded down.
             rexpr('placeCost', COST_VARS),   // to place a piece
             rnum('corePathLength', 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
+            // how far apart (hexes) a level bridge and its twin on the same map must be (see Bridges.js)
+            rnum('bridgeMinSeparation', 1, 1000),
             // how far out of its way (steps) Explore goes for loot and heals (see Navigation.js)
             rnum('exploreDetour', 0, 50),
             // turns till the game can be saved again (see Game.canSave; 0: no wait)

@@ -31,6 +31,14 @@
 		"corePathLength":250,
 		
 		
+		// Maps ////////////////////////////////////////////////////////////////////////////////////
+		
+		// How far apart (hexes) a level bridge and its twin on the same map must be, at least
+		// (see js/hc/model/Bridges.js): more than anyone can see, so nobody sees or reaches
+		// themselves through it.
+		"bridgeMinSeparation":40,
+		
+		
 		// Swarms //////////////////////////////////////////////////////////////////////////////////
 		
 		// How far a linked piece can get from its parent while maintaining the link. Can be 

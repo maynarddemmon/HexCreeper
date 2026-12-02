@@ -35,7 +35,7 @@
     'use strict';
     
     const {
-            attrs:{evaluate}, hexDist,
+            attrs:{evaluate},
             STAT_VARS, RANGE_VARS, MISFIT_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE
         } = pkg,
         {I18N:{get:i18n}} = myt,
@@ -90,7 +90,9 @@
             or null if it can't. With throwing (an item it has to throw: see throwables),
             only a throw of that. kit: see attackKit. */
         attackOption: function(p, d, throwing = null, kit = this.attackKit(p, throwing)) {
-            const dist = hexDist(p, d),
+            // (Straight, or through a bridge if that's nearer: see Terrain.wayTo)
+            const way = this.wayTo(p, d),
+                dist = way.dist,
                 // (Past the cells next to it, the enemy's end in your sight)
                 end = p.owner === 'player' ? d : p;
             if (dist < 1 || d.owner === p.owner || (dist > 1 && !(kit.sight?.has(this.key(end.x, end.y)) ?? true))) return null;
@@ -116,7 +118,7 @@
             }
             // (Past the cells next to it, the line of fire: last, as it's the most work)
             const option = options[0] ?? null,
-                line = option && dist > 1 ? this.lineOfFire(p, d) : {pieces:0, cover:0};
+                line = option && dist > 1 ? this.lineOfFire(p, d, way) : {pieces:0, cover:0};
             if (!line) return null;
             if (option && dist > 1) option.adj += kit.pieceInLine * line.pieces - line.cover;
             return option;
@@ -314,8 +316,8 @@
             const out = [],
                 kinds = p.missiles ?? [];
             if (kinds.length) {
-                for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
-                    const g = this.groundAt(x + dx, y + dy);
+                for (const [cx, cy] of [[x, y], ...this.neighbours(x, y)]) {
+                    const g = this.groundAt(cx, cy);
                     for (const it of g?.inventory.items ?? []) {
                         if (kinds.includes(it.kind)) out.push({holder:g, item:it});
                     }
@@ -428,12 +430,13 @@
             });
         },
         
-        /*  The cell next to t on the way from piece a: next to t, a step nearer a, and not
-            a solid (a's own, if there's none). */
+        /*  The cell next to t on the way from piece a: next to t (through a bridge too), a
+            step nearer a, and not a solid (a's own, if there's none). */
         cellBefore: function(a, t) {
-            const dist = hexDist(a, t),
-                near = pkg.hex.dirs.map(([dx, dy]) => ({x:t.x + dx, y:t.y + dy}))
-                    .find(c => hexDist(a, c) === dist - 1 && this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
+            const dist = this.cellDist(a, t),
+                near = this.neighbours(t.x, t.y).map(([x, y]) => ({x, y}))
+                    .find(c => this.cellDist(a, c) === dist - 1 &&
+                        this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
             return near ? [near.x, near.y] : [a.x, a.y];
         },
         

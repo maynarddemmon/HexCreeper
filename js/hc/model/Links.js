@@ -5,7 +5,6 @@
     'use strict';
     
     const {
-        hexDist,
         COST_VARS,
         attrs:{evaluate}
     } = pkg;
@@ -58,10 +57,8 @@
             const seen = new Set(),
                 out = [];
             for (const p of from ? [from] : this.piecesOf('player')) {
-                for (const [dx, dy] of pkg.hex.dirs) {
-                    const x = p.x + dx,
-                        y = p.y + dy,
-                        k = this.key(x, y);
+                for (const [x, y] of this.neighbours(p.x, p.y)) {
+                    const k = this.key(x, y);
                     if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) || this.isHarm(x, y)) {
                         continue;
                     }
@@ -76,7 +73,7 @@
         
         playerPlace: function(x, y, parent) {
             if (this.over || !this.canAffordPlace()) return false;
-            if (!this.isOpen(x, y) || this.pieceAt(x, y) || !parent || parent.owner !== 'player' || hexDist(parent, { x, y }) !== 1) {
+            if (!this.isOpen(x, y) || this.pieceAt(x, y) || !parent || parent.owner !== 'player' || !this.adjacent(parent, {x, y})) {
                 return false;
             }
             const cost = this.placeCost();
@@ -168,7 +165,7 @@
             let targets = [];
             if (!this.over && p?.owner === 'player' && p.id !== this.playerCoreId && !p.parentId && this.canMove(p)) {
                 const below = new Set(this.group(p).map(g => g.id));
-                targets = this.piecesOf('player').filter(t => !below.has(t.id) && hexDist(t, p) === 1);
+                targets = this.piecesOf('player').filter(t => !below.has(t.id) && this.adjacent(t, p));
             }
             return targets;
         },

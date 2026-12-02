@@ -277,6 +277,7 @@
                             spawnGenerator:componentOf(pkg.SpawnGenerator, data.spawnGenerator, where + ' spawn generator'),
                             enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
                             objectives:pkg.goals.fromMap(data),
+                            bridges:pkg.bridges.parse(data.bridges, where),
                             // (Its own background block for characters, if it has one: else the data's)
                             character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };

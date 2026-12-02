@@ -6,5 +6,5 @@
 		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1}
 	},
 	"spawnGenerator":{"type":"proximity"},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
 }

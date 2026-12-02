@@ -669,7 +669,7 @@
             (after it's taken something from there). */
         tidyAround: function(p) {
             this.tidyGround(p.x, p.y);
-            for (const [dx, dy] of pkg.hex.dirs) this.tidyGround(p.x + dx, p.y + dy);
+            for (const [x, y] of this.neighbours(p.x, p.y)) this.tidyGround(x, y);
         },
         
         /*  The ground at (x, y) is let go of if there's nothing on it. */
@@ -976,21 +976,22 @@
                 {ref:'piece', holder:p, open:true, dir:-1},
                 {ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}}}
             ];
-            for (const [dir, [dx, dy]] of [[-1, [0, 0]], ...pkg.hex.dirs.map((d, i) => [i, d])]) {
-                const f = this.fixtureAt(p.x + dx, p.y + dy);
+            const around = this.neighbours(p.x, p.y);
+            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...around.map((c, i) => [i, c])]) {
+                const f = this.fixtureAt(x, y);
                 if (f?.inventory) {
                     out.push({ref:'fixture:' + this.key(f.x, f.y), holder:f, open:this.fixtureOpen(f), dir});
                 }
             }
             // What's on the ground next to it
-            pkg.hex.dirs.forEach(([dx, dy], dir) => {
-                const g = this.groundAt(p.x + dx, p.y + dy);
+            around.forEach(([x, y], dir) => {
+                const g = this.groundAt(x, y);
                 if (g?.inventory.items.length) out.push({ref:'near:' + this.key(g.x, g.y), holder:g, open:true, dir});
             });
             // Your pieces next to it
             if (p.owner === 'player') {
-                pkg.hex.dirs.forEach(([dx, dy], dir) => {
-                    const q = this.pieceAt(p.x + dx, p.y + dy);
+                around.forEach(([x, y], dir) => {
+                    const q = this.pieceAt(x, y);
                     if (q?.owner === 'player') out.push({ref:'party:' + q.id, holder:q, open:true, dir});
                 });
             }
@@ -1218,8 +1219,8 @@
             ('source:x,y'), x, y, dir (as reachHolders'), floor, fluid}. */
         fluidSources: function(p) {
             const out = [];
-            for (const [dir, [dx, dy]] of [[-1, [0, 0]], ...pkg.hex.dirs.map((d, i) => [i, d])]) {
-                const x = p.x + dx, y = p.y + dy, at = this.fluidAt(x, y);
+            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbours(p.x, p.y).map((c, i) => [i, c])]) {
+                const at = this.fluidAt(x, y);
                 if (at) out.push({ref:'source:' + this.key(x, y), x, y, dir, ...at});
             }
             return out;

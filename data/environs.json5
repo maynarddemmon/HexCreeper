@@ -60,6 +60,9 @@
 		"crystal":{"name":"crystal", "hardness":9, "density":2.65, "opacity":15, "description":""},
 		"plastic":{"name":"plastic", "hardness":3, "density":1.2,  "opacity":30, "description":""},
 		
+		// What a level bridge is made of (see js/hc/model/Bridges.js): nothing breaks it.
+		"vithrael":{"name":"vithrael", "hardness":1000000, "density":20, "description":""},
+		
 		// Fibre
 		"rope":{"name":"rope", "hardness":1, "density":0.9, "description":""}
 	},
@@ -79,6 +82,9 @@
 	// CavernsTileGenerator.js).
 	"solids":{
 		"stone_wall":      {"name":"Granite wall",     "composition":"granite",   "hp":30, "floor":"loose_stone"},
+		// A level bridge's row (see js/hc/model/Bridges.js): it can't be broken, and is opaque but
+		// for its portal face, which opens onto another place.
+		"level_bridge":    {"name":"Vithrael",         "composition":"vithrael",  "hp":1000000, "fillColor":"#2a2238", "borderColor":"#8a6fd0"},
 		"boulder":         {"name":"Boulder",          "composition":"basalt",    "hp":12, "floor":"loose_stone"},
 		"wall_of_stone":   {"name":"Stone wall",       "composition":"basalt",    "hp":12, "floor":"loose_stone"},
 		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "floor":"loose_stone"},
