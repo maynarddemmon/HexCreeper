@@ -107,6 +107,7 @@
             
             const hero = game.getPlayerCore();
             makeHero(game, hero, opts);
+            const heroIs = heroText(game, hero); // (as it starts: once it's dead, its gear is on its corpse)
             hero.level = opts.level;
             game.updateMaxHp(hero);
             game.setHp(hero, Infinity);
@@ -152,7 +153,7 @@
             return {
                 outcome:game.over ? 'lost' : game.piecesOf('enemy').length ? 'timeout' : 'won',
                 turns:game.turn, hp:game.hpShown(hero), maxHp:game.maxHpShown(hero), tally, aiMs, aiTurns,
-                hero:heroText(game, hero)
+                hero:heroIs
             };
         },
         
