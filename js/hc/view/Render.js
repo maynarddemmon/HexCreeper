@@ -9,7 +9,7 @@
         } = V,
         
         {
-            cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE},
+            cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE, TELEPORTER},
             TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
             AP_UNIT, VITAL_UNIT, hexDist
@@ -454,6 +454,32 @@
         
         // A fixture (Fixtures.js): heal, harm, loot or a feature, once it's revealed. Over
         // its tile.
+        // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
+        // each smaller; on, they turn (at the time now), each the other way from the next,
+        // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
+        // render); off, it's dim and they're still.
+        drawTeleporter = (t, now) => {
+            const s = cam.size,
+                [cx, cy] = cellCenter(t.x, t.y),
+                spin = t.on && ANIM.on ? now / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
+            if (spin) turning.on = true;
+            ctx.save();
+            if (!t.on) ctx.globalAlpha = 0.4;
+            ctx.beginPath();
+            addCellPath(t.x, t.y, 1);
+            ctx.fillStyle = css('--teleporter-bg');
+            ctx.fill();
+            ctx.strokeStyle = css('--teleporter');
+            ctx.lineWidth = Math.max(1, s * 0.035);
+            for (let i = 0; i < 3; i++) {
+                const r = s * (0.36 - i * 0.1), a = i * 2.1 + (i % 2 ? -spin : spin);
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, a, a + Math.PI * 1.5);
+                ctx.stroke();
+            }
+            ctx.restore();
+        },
+        
         drawFixture = t => {
             if (t.revealedAt != null && t.type === FIXTURE_FEATURE) {
                 drawFeature(t);
@@ -875,8 +901,12 @@
     
     /*  Draws a frame: floor and fog, quadrant tint, tiles, grid lines, highlights, the golden
         path, links, pieces and effects. */
+    // Whether a teleporter's turning in this frame (see drawTeleporter), and the timer to
+    // draw the next, if one's set
+    const turning = {on:false, timer:null};
     V.render = (now) => {
         V.rafPending = false;
+        turning.on = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe)
         V.reframe();
@@ -891,7 +921,15 @@
         drawIndicators();
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
-        if (game.effects.length || game.motions.length || panning) draw();
+        if (game.effects.length || game.motions.length || panning) {
+            draw();
+        } else if (turning.on && !turning.timer) {
+            // (Turning teleporters on screen: drawn again, but no oftener than FRAME_MS)
+            turning.timer = setTimeout(() => {
+                turning.timer = null;
+                draw();
+            }, TELEPORTER.FRAME_MS);
+        }
         
         // Update HUD
         pkg.app?.update();
@@ -1015,6 +1053,11 @@
             if (inView(f.x, f.y) && isKnown(f.x, f.y)) drawFixture(f);
         }
         
+        // Teleporters, on cells you know
+        for (const t of game.gameMap.teleporters.at.values()) {
+            if (inView(t.x, t.y) && isKnown(t.x, t.y)) drawTeleporter(t, now);
+        }
+        
         // What's on the ground, on cells you know
         for (const g of game.gameMap.ground.values()) {
             if (inView(g.x, g.y) && isKnown(g.x, g.y)) drawGround(g);
@@ -1120,6 +1163,15 @@
                     if (group.length > 1) ghost = m.moves; // where each piece that moves would go
                 }
                 if (isHover && m.attack) hoverHits = m.hits;
+            }
+            // A teleporter next to it that's on, with the points to step into it (a click
+            // goes through: see Movement.teleportStep)
+            if (sel.owner === 'player' && game.gameMap.teleporters.at.size && game.canAfford(sel)) {
+                for (const [x, y] of game.neighbours(sel.x, sel.y)) {
+                    if (game.teleporterAt(x, y)?.on) {
+                        fillCell(x, y, sameCell(V.hover, {x, y}) ? '--move-hover' : '--move');
+                    }
+                }
             }
             // With Alt held, the pieces it can swap with (an Alt-click swaps), and over one,
             // the two as ghosts in each other's cells.

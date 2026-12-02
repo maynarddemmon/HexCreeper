@@ -561,6 +561,53 @@
         },
         
         
+        // ---- Teleporters ----
+        /*  Piece p of yours steps into (x, y), if that's a teleporter next to it (see
+            Teleporters.js): it goes through, alone, its links broken (to its parent and
+            what's linked below it), to where it lands, if it has the points for the step
+            (onto the teleporter's floor) and isn't overloaded, and somewhere will do.
+            Returns null if (x, y) isn't a teleporter next to it (a step there is something
+            else), or whether it went (not if it's off: a wall). The map is made round the destination first (see
+            Sight.lookouts), so what's there is known. Kept as teleported, for the view (see
+            takeTeleported). */
+        teleportStep: function(p, x, y) {
+            const t = p?.owner === 'player' ? this.teleporterAt(x, y) : null,
+                i = t ? this.neighbours(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
+            if (i < 0) return null;
+            const [dx, dy] = pkg.hex.dirs[i],
+                cost = this.moveCost(p, {moves:[[p.id, x, y]]});
+            if (!t.on || !t.dest || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            this.arrival = {...t.dest, piece:p};
+            this.gameMap.tileGenerator.piecesMoved();
+            this.arrival = null;
+            const free = (cx, cy) => this.isOpen(cx, cy) && !this.pieceAt(cx, cy),
+                to = pkg.teleporters.landing(t.dest, dx, dy, free);
+            if (!to) {
+                this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
+                return false;
+            }
+            // (Alone: see Teleporters.js)
+            const cut = [p, ...this.children(p)].filter(q => q === p ? q.parentId : true);
+            for (const q of cut) q.parentId = null;
+            if (cut.length) this.recomputeRanks();
+            const from = [p.x, p.y];
+            this.applyMoves(p, [[p.id, ...to]], 'teleport');
+            this.fx(p.x, p.y, i18n('fx-teleported'), '--place-ink', {});
+            this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length});
+            this.teleported = {id:p.id, from, to};
+            this.spend(p, cost);
+            this.afterPlayerAction();
+            return true;
+        },
+        
+        /*  The last teleport of one of your pieces (see teleportStep), {id, from, to}, once:
+            or null. */
+        takeTeleported: function() {
+            const t = this.teleported ?? null;
+            this.teleported = null;
+            return t;
+        },
+        
         /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
             id is cut loose from its parent, and the one left behind (overloaded, or what's
             beyond it) says so. Counted in leftBehind (see AutoPilot). */
@@ -576,14 +623,16 @@
         },
         
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with
-            jump), to be animated. Returns the pieces moved. */
+            jump; or goes through a teleporter to, with jump 'teleport'), to be animated.
+            Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
             const moved = moves.map(([gid]) => this.pieces.get(gid));
             for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
-                this.motionFx(g, [g.x, g.y], [x, y], jump);
+                // (Through a teleporter (jump 'teleport'), it's just there)
+                if (jump !== 'teleport') this.motionFx(g, [g.x, g.y], [x, y], jump);
                 this._leaveCell(g, jump);
                 g.x = x;
                 g.y = y;

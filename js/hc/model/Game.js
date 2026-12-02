@@ -43,7 +43,9 @@
         },
         
         initialize: function() {
-            this.mapDef = null;  // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges}: the map to play, set by the App (see GameMap.js)
+            // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character,
+            // bridges, teleporters}: the map to play, set by the App (see GameMap.js)
+            this.mapDef = null;
             this.gameMap = null; // the map in play (see GameMap.js), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
             this.character = null; // your core as created, set before reset (see Combat.characterProblem), or null for the default
@@ -74,7 +76,7 @@
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
             this.gameMap = new pkg.GameMap(this.mapDef);
-            this.gameMap.stampBridges(this);
+            this.gameMap.stampFixed(this);
             this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
             const core = this.addPiece('core', 'player', 0, 0);
@@ -310,6 +312,9 @@
         // Combat.js). Only the piece you choose spends them; pieces it carries keep theirs.
         // Your piece acts (moves or attacks): in its movement mode, or the one given.
         playerAct: function(piece, x, y, mode = 'fixed') {
+            // Into a teleporter next to it: through it, if it can, and nothing else.
+            const through = this.teleportStep(piece, x, y);
+            if (through !== null) return through;
             // Into a fixture in the way that a step does something to (a door: see
             // Fixtures.stepAction): that, if it can, and nothing else.
             const step = piece?.owner === 'player' ? this.stepAction(piece, x, y) : undefined;
@@ -366,8 +371,11 @@
                 if (dist < 1 || (dist > 1 && sight && !sight.has(this.key(c.x, c.y)))) continue;
                 const thing = this.thingAt(p, c.x, c.y);
                 // (A cell with nothing to hit: for a throw or a shot, not a reach; one of your
-                // pieces is in the way, a solid would be a thing)
-                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y))) continue;
+                // pieces is in the way, a solid would be a thing; nothing lands on a
+                // teleporter: see Teleporters.js)
+                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y) || this.teleporterAt(c.x, c.y))) {
+                    continue;
+                }
                 const attack = this.attackOption(p, thing?.target ?? c, throwing, kit);
                 if (attack && (thing || attack.kind !== 'melee') && !out.some(o => o.x === c.x && o.y === c.y)) {
                     out.push({

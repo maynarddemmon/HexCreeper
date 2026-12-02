@@ -97,6 +97,7 @@
             isNatNum, isIntOfAtLeast
         } = pkg,
         {isText, isPercent} = Subtypes,
+        {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
         
@@ -447,11 +448,19 @@
         
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
             piece of yours asleep there: see Needs.canRouse), then the actions it can do to
-            the fixture there (see fixtureActions), if it has the points. */
+            the fixture there (see fixtureActions), or to a switchable teleporter there you
+            know of ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has
+            the points. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
-            const q = this.pieceAt(x, y);
-            return [...q && this.canRouse(p, q) ? ['rouse'] : [], ...this.fixtureActions(p, this.fixtureAt(x, y))];
+            const q = this.pieceAt(x, y),
+                t = this.teleporterAt(x, y),
+                known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y));
+            return [
+                ...q && this.canRouse(p, q) ? ['rouse'] : [],
+                ...this.fixtureActions(p, this.fixtureAt(x, y)),
+                ...t?.switchable && known && this.adjacent(p, t) ? [t.on ? 'teleporter-off' : 'teleporter-on'] : []
+            ];
         },
         
         /*  The cells next to piece p with something it can do with Use (see useActions). */
@@ -466,6 +475,18 @@
             there, or does it to the fixture there, for an action. Returns whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
+            if (name === 'teleporter-on' || name === 'teleporter-off') {
+                // (A switchable teleporter: on, or off)
+                const t = this.teleporterAt(x, y),
+                    ok = !this.over && p?.owner === 'player' && this.useActions(p, x, y).includes(name);
+                if (ok) {
+                    t.on = name === 'teleporter-on';
+                    this.fx(x, y, i18n('fx-' + name), '--place-ink', {});
+                    this.spend(p);
+                    this.afterPlayerAction();
+                }
+                return ok;
+            }
             const f = this.fixtureAt(x, y),
                 done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.fixtureActions(p, f).includes(name);
             if (done) {

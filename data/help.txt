@@ -50,6 +50,7 @@ When something is off the board, an arrow at the edge points to it, with how man
 - Grey hexes are solid: nothing can move onto them or see past them. Point at one to see what it's made of. A piece whose damage can be more than a solid's DR can attack it, doing its damage less the DR, and break through.
 - Black hexes are holes: nothing can move onto them, but you can see across them.
 - Doors open when a piece steps into them, unless they're barred. Barricades are in the way until they're broken.
+- Purple hexes with rings are teleporters. Step one of your pieces into one to go through it, for a step's points: it comes out somewhere else, where the teleporter goes, or as near there as it can, going the way it went in. It goes alone: its links break, so link it up again where it lands. Nothing can stand on a teleporter, and enemies don't use them. Some can be turned on and off with Use (pointing at one says so); one that's off is dim, and its rings don't turn.
 - The trail of gold dots is the path your core has taken; it's darker where you've gone that way more than once. Dashed cells with a number are tiles counting down to appear. Quadrants you've visited are tinted blue.
 - You only see enemies within sight of your pieces: each sees further the wiser it is (14 steps at wisdom 10), with solids blocking the view. Cells out of sight are dimmed, and tiles stay on the map once you've seen them. Fog of war can be turned off in Settings.
 

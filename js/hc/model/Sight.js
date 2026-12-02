@@ -97,10 +97,11 @@
             generators' piecesMoved): [{x, y, piece}], each of your pieces where it is, and,
             for each joined bridge it could see, where it would be on the twin's side (moved
             by the bridge's offset), so what it would see through the bridge is there before
-            it goes through. */
+            it goes through. And while one's going through a teleporter, where it's going (see
+            Movement.teleportStep: arrival, {x, y, piece}), so it's made before it lands. */
         lookouts: function() {
             const bridges = this.gameMap.bridges,
-                out = [];
+                out = this.arrival ? [{...this.arrival}] : [];
             for (const p of this.piecesOf('player')) {
                 out.push({x:p.x, y:p.y, piece:p});
                 if (!bridges.byId.size) continue;

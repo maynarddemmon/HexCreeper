@@ -194,6 +194,7 @@
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
+                case 'teleport': text = i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
@@ -608,11 +609,15 @@
         makeActionMenu = (p, {x, y}) => {
             const f = game.fixtureAt(x, y),
                 kind = f ? game.fixtureType(f) : null,
-                rouse = name => name === 'rouse';
+                rouse = name => name === 'rouse',
+                // (A switchable teleporter's: see Fixtures.useActions)
+                switching = name => name.startsWith('teleporter-');
             return new pkg.PieceMenu(gameView, {
                 items:game.useActions(p, x, y).map(name => ({
-                    label:() => rouse(name) ? i18n('btn-rouse') : kind.actions[name].label,
+                    label:() => rouse(name) ? i18n('btn-rouse') : switching(name) ? i18n('btn-' + name) :
+                        kind.actions[name].label,
                     tip:() => rouse(name) ? i18n('tip-rouse', game.pieceAt(x, y)?.name ?? '') :
+                        switching(name) ? i18n('tip-' + name) :
                         i18n('tip-use-action', kind.actions[name].label, kind.name),
                     enabled:() => game.useActions(p, x, y).includes(name),
                     run:() => {
@@ -1076,6 +1081,16 @@
                                 }
                             } else if (other) {
                                 status = other.description ? i18n('status-tile', other.name, other.description) : other.name;
+                            } else if (game.teleporterAt(V.hover.x, V.hover.y)) {
+                                // (Not where it goes: see Teleporters.js; whether it's on, and
+                                // can be turned on and off)
+                                const t = game.teleporterAt(V.hover.x, V.hover.y),
+                                    name = t.on ? i18n('status-teleporter') :
+                                        i18n('status-tile', i18n('status-teleporter'), i18n('status-teleporter-off'));
+                                status = i18n('status-tile', name, i18n('status-teleporter-about'));
+                                if (t.switchable) {
+                                    status = i18n('status-tile', status, i18n('status-teleporter-switchable'));
+                                }
                             }
                             // A fixture's state, in words (a door's "shut, barred": see
                             // Fixtures.fixtureDescription).
@@ -1453,8 +1468,12 @@
         /*  Begins a new game in the map gameMap (with its rules and components), with the
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
-            const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges} = gameMap;
-            game.mapDef = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges};
+            const {
+                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
+            } = gameMap;
+            game.mapDef = {
+                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
+            };
             game.seed = seed;
             game.character = ch;
             appView.newGame();

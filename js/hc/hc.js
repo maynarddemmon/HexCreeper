@@ -225,6 +225,14 @@
                 MAX_SCALE:1.5
             },
             
+            // A teleporter that's on: its rings turn SPIN turns a second (each the other way
+            // from the next), redrawn at most every FRAME_MS while one's on screen (only with
+            // moves animated: see ANIM.on). See Render.drawTeleporter.
+            TELEPORTER:{
+                SPIN:0.12,
+                FRAME_MS:50
+            },
+            
             // Look //
             PIECE_R:0.25, // piece radius as a fraction of a cell
             CORE_BORDER:0.08, // your core's thick border; the core is bigger by this much

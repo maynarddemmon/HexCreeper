@@ -48,7 +48,10 @@
                 seenCells:[...m.seenCells],
                 objectives:m.objectives.map(s => ({...s})),
                 corePath:m.corePath.map(c => [...c]),
-                initiativeTurn:m.initiativeTurn
+                initiativeTurn:m.initiativeTurn,
+                // (Whether each switchable teleporter is on: the rest is its file's)
+                teleportersOn:Object.fromEntries([...m.teleporters.byId.values()].filter(t => t.switchable)
+                    .map(t => [t.id, t.on]))
             };
         },
         
@@ -83,8 +86,8 @@
             }
             m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
             m.setTiles(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
-            m.fixtures = new Map(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
-            m.ground = new Map(o.ground.filter(g => g.inventory.items.length)
+            m.setFixtures(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
+            m.setGround(o.ground.filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
             m.seenCells = new Set(o.seenCells);
             m.objectives = defs.map((obj, i) => {
@@ -92,6 +95,10 @@
                 return {value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : ''};
             });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            for (const [id, on] of Object.entries(pkg.isObj(o.teleportersOn) ? o.teleportersOn : {})) {
+                const t = m.teleporters.byId.get(id);
+                if (t?.switchable) t.on = !!on;
+            }
             return m;
         },
         

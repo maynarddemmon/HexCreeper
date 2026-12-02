@@ -88,8 +88,9 @@
     'hit' (a, d, roll, chance, dmg), 'soak' and 'miss' (a, d, roll, chance), 'harm' (d,
     dmg: from a harm tile), 'destroyed' (d, linked: how many linked below it went too),
     'xp' (a, xp: in hundredths), 'level' (a, level), 'left' (d: overloaded, left behind:
-    see Movement.breakLinks) and 'multikill' (count: the kills of
-    one action, when more than one).
+    see Movement.breakLinks), 'teleport' (a, links: how many links broke; see
+    Movement.teleportStep) and 'multikill' (count: the kills of one action, when more than
+    one).
     a and d (attacker, defender) are who they were (see whoOf), so an entry still reads
     the same once the piece is gone.
     

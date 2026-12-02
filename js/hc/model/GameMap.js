@@ -1,5 +1,5 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
-    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges}: a map as Maps.js
+    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters}: a map as Maps.js
     loads it, the parts a game keeps; or null, for a game not in one: see Game.NO_MAP),
     and what's in it now, kept with it:
         rules           its rules: its file's over their defaults (see Settings.js)
@@ -19,26 +19,33 @@
         initiativeTurn  the turn your pieces last got initiative in it (see
                         Combat.noticeEnemies)
         bridges         its level bridges (see Bridges.js: index), from its file's: their
-                        cells are always the level_bridge solid (see stampBridges), which
+                        cells are always the level_bridge solid (see stampFixed), which
                         nothing else can put a tile on or take away
+        teleporters     its teleporters (see Teleporters.js: index), from its file's: their
+                        cells are always open floor (no solid or hole tile), with no fixture
+                        and nothing on the ground (see stampFixed)
     For now a game has one map in play, its current one (Game.gameMap). */
 (pkg => {
     'use strict';
     
-    /*  A map's tiles ("x,y" -> tile): a Map that keeps the tiles on locked's keys (its
-        bridges' cells) as they are, whatever else would set or delete them there. */
-    class Tiles extends Map {
-        constructor(entries, locked) {
+    /*  A Map ("x,y" -> what's there) whose fixed keys (a map's bridges' and teleporters'
+        cells: see fixedCells) keep what they must have, whatever else would set or delete
+        it there: allows(k, v), whether v can go on fixed key k (nothing, if not given);
+        keep(k), whether what's on fixed key k can't be taken away. */
+    class Fixed extends Map {
+        constructor(entries, fixed, allows = () => false, keep = () => false) {
             super(entries);
-            this.locked = locked;
+            this.fixed = fixed;
+            this.allows = allows;
+            this.keep = keep;
         }
         
-        set(k, tile) {
-            return this.locked?.has(k) && tile?.subtype !== pkg.bridges.BRIDGE_SOLID ? this : super.set(k, tile);
+        set(k, v) {
+            return this.fixed?.has(k) && !this.allows(k, v) ? this : super.set(k, v);
         }
         
         delete(k) {
-            return this.locked?.has(k) ? false : super.delete(k);
+            return this.fixed?.has(k) && this.keep(k) ? false : super.delete(k);
         }
     }
     
@@ -50,10 +57,12 @@
             this.name = def?.name ?? null;
             this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
             this.bridges = pkg.bridges.index(def?.bridges ?? [], this.id, this.rules);
+            this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at);
+            this.fixedCells = new Set([...this.bridges.at.keys(), ...this.teleporters.at.keys()]);
             this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
             this.setTiles([]);
-            this.fixtures = new Map();
-            this.ground = new Map();
+            this.setFixtures([]);
+            this.setGround([]);
             this.board = new Map();
             this.seenCells = new Set();
             this.objectives = (def?.objectives ?? []).map(() => ({value:false, locked:false, progress:''}));
@@ -62,19 +71,36 @@
         },
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  Its tiles are entries ([key, tile]): see Tiles, above. */
+        /*  Its tiles are entries ([key, tile]): see Fixed, above (a bridge's cell has only
+            the level_bridge solid, which stays; a teleporter's, only a floor tile). */
         setTiles: function(entries) {
-            this.tiles = new Tiles(entries, new Set(this.bridges.at.keys()));
+            const bridges = this.bridges.at;
+            this.tiles = new Fixed(entries, this.fixedCells,
+                (k, tile) => bridges.has(k) ? tile?.subtype === pkg.bridges.BRIDGE_SOLID :
+                    tile?.kind === pkg.TILE_TYPE_FLOOR,
+                k => bridges.has(k));
+        },
+        
+        /*  Its fixtures are entries ([key, fixture]): none on its fixed cells (see Fixed). */
+        setFixtures: function(entries) {
+            this.fixtures = new Fixed(entries, this.fixedCells);
+        },
+        
+        /*  What's on its ground is entries ([key, holder]): nothing on its fixed cells. */
+        setGround: function(entries) {
+            this.ground = new Fixed(entries, this.fixedCells);
         },
         
         /*  Puts the level_bridge solid on its bridges' cells, made by game (see
-            Terrain.makeTile), with no fixture there: before its tiles are made, so nothing
-            is made there. */
-        stampBridges: function(game) {
+            Terrain.makeTile), and leaves its teleporters' cells open floor, with no fixture
+            on either: before its tiles are made, so nothing is made there. */
+        stampFixed: function(game) {
             for (const k of this.bridges.at.keys()) {
                 const [x, y] = k.split(',').map(Number);
                 this.tiles.set(k, game.makeTile(x, y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
-                this.fixtures.delete(k);
+            }
+            for (const k of this.teleporters.at.keys()) {
+                if (this.tiles.get(k)?.kind !== pkg.TILE_TYPE_FLOOR) this.tiles.delete(k);
             }
         },
         

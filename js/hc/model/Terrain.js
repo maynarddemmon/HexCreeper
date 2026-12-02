@@ -69,12 +69,18 @@
         },
         
         // Can a piece be on (x, y) now? Not past the edge of the world, on a solid or hole
-        // tile, or where a fixture is in the way (see Fixtures.fixtureBlocks).
+        // tile, where a fixture is in the way (see Fixtures.fixtureBlocks), or on a
+        // teleporter (a step into one goes through it: see Movement.teleportStep).
         isOpen: function(x, y) {
             if (Math.abs(x) > WORLD_LIMIT || Math.abs(y) > WORLD_LIMIT) return false;
-            const kind = this.gameMap.tiles.get(this.key(x, y))?.kind;
-            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE && !this.fixtureBlocks(x, y);
+            const k = this.key(x, y),
+                kind = this.gameMap.tiles.get(k)?.kind;
+            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE && !this.gameMap.teleporters.at.has(k) &&
+                !this.fixtureBlocks(x, y);
         },
+        
+        /*  The teleporter on (x, y) (see Teleporters.js: index), or null. */
+        teleporterAt: function(x, y) {return this.gameMap.teleporters.at.get(this.key(x, y)) ?? null;},
         // Solid tiles block movement (and jumps over them); how much they block sight is
         // seeThrough's. Holes don't block sight.
         isSolid: function(x, y) { return this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },

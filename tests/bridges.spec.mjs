@@ -184,7 +184,7 @@ const bridged = async page => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.gameMap.stampBridges(g);
+        g.gameMap.stampFixed(g);
         // (Puts piece p at (x, y))
         window.put = (p, x, y) => {
             g.gameMap.board.delete(g.key(p.x, p.y));
