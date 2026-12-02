@@ -37,7 +37,7 @@ const go = (page, dx, dy, mode, who = 'core') => page.evaluate(([dx, dy, mode, w
 
 const solid = (page, x, y) => page.evaluate(([x, y]) => {
     const g = hc.app.game;
-    g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.tileGenerator.attrs.clumpSolid));
+    g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
 }, [x, y]);
 
 test('fixed moves the whole subtree, so one blocked piece stops the move', async ({page}) => {
@@ -63,10 +63,10 @@ test('a trail is as long as the link range; a jump starts it afresh', async ({pa
     await setUp(page);
     const trail = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore();
-        g.rules.linkRange = 2;
+        g.gameMap.rules.linkRange = 2;
         for (let i = 0; i < 3; i++) g.act(core, core.x, core.y - 1, 'follow');
         const walked = core.trail.map(c => [...c]);
-        g.rules.linkRange = 3;  // so the jump keeps its link to a in range
+        g.gameMap.rules.linkRange = 3;  // so the jump keeps its link to a in range
         return [walked, g.jumpPiece(core, core.x, core.y - 2), core.trail];
     });
     expect(trail).toEqual([[[0, -2], [0, -1]], true, []]);
@@ -77,7 +77,7 @@ test('a step that can\'t be done in follow is tried in fixed (then free)', async
     // With links of 1, a can only follow to the core's old cell, but it won't go onto
     // the harm there; in fixed it does.
     await putFixture(page, 0, 0, 'harm');
-    await page.evaluate(() => {hc.app.game.rules.linkRange = 1;});
+    await page.evaluate(() => {hc.app.game.gameMap.rules.linkRange = 1;});
     expect(await step(page, -1, 0, 'follow')).toEqual({core:[-1, 0], a:[0, 0], b:[1, 0]});
 });
 
@@ -88,7 +88,7 @@ test('in follow, turning back onto your own swarm swaps with the piece you step 
         const g = hc.app.game;
         for (let x = -3; x <= 6; x++) {
             for (let y = -3; y <= 3; y++) {
-                if (y !== 0 || x < 0 || x > 3) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', g.tileGenerator.attrs.clumpSolid));
+                if (y !== 0 || x < 0 || x > 3) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', g.gameMap.tileGenerator.attrs.clumpSolid));
             }
         }
     });
@@ -105,7 +105,7 @@ test('in follow the swarm sorts itself out where a piece is behind its own child
         // children d and e, as far from the lead as a link goes.
         for (let x = -8; x <= 5; x++) {
             for (let y = -2; y <= 2; y++) {
-                if (y !== 0 || x < -6 || x > 3) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+                if (y !== 0 || x < -6 || x > 3) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
             }
         }
         g.removePiece(g.getPlayerCore());
@@ -165,7 +165,7 @@ test('free moves only the piece, dragging along any that would be out of range',
     await setUp(page);
     expect(await step(page, 1, -1, 'free')).toEqual({core:[1, -1], a:[1, 0], b:[2, 0]});
     expect(await step(page, 1, 0, 'free')).toBe(null);      // a is in the way, and isn't dragged
-    await page.evaluate(() => {hc.app.game.rules.linkRange = 1;});
+    await page.evaluate(() => {hc.app.game.gameMap.rules.linkRange = 1;});
     expect(await step(page, -1, 0, 'free')).toEqual({core:[-1, 0], a:[0, 0], b:[1, 0]}); // both dragged
     expect(await step(page, 1, -1, 'free')).toEqual({core:[1, -1], a:[1, 0], b:[2, 0]}); // a still in range
     expect(await step(page, 0, -1, 'free')).toEqual({core:[0, -1], a:[1, -1], b:[2, -1]}); // a, then b, dragged
@@ -186,7 +186,7 @@ test('in follow only the lead breaks solids; the rest go round them', async ({pa
     await page.evaluate(() => {
         hc.solids.define({mud:{name:'mud', hardness:0}}, {mud_wall:{name:'Mud', composition:'mud', hp:3}});
         const g = hc.app.game;
-        g.tiles.set('2,-1', g.makeTile(2, -1, 'solid', 'mud_wall'));    // where a would go in fixed
+        g.gameMap.tiles.set('2,-1', g.makeTile(2, -1, 'solid', 'mud_wall'));    // where a would go in fixed
     });
     expect(await step(page, 1, -1, 'fixed')).toEqual({hits:['a']});
     expect(await step(page, 1, -1, 'follow')).toEqual({core:[1, -1], a:[0, 0], b:[1, 0]});
@@ -230,11 +230,11 @@ test('a squad far off that can\'t get through keeping its shape squeezes through
         for (const [dx, dy] of hc.hex.dirs) {
             for (const p of [root, kid]) {
                 const x = p.x + dx, y = p.y + dy;
-                if (!g.pieceAt(x, y) && !(x === 19 && y === 0)) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.tileGenerator.attrs.clumpSolid));
+                if (!g.pieceAt(x, y) && !(x === 19 && y === 0)) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
             }
         }
         const fixed = g.legalMoves(root, 'fixed').filter(m => !m.attack).length;
-        g.enemyAI.marchSquad(root, g.distanceField(g.piecesOf('player')));
+        g.gameMap.enemyAI.marchSquad(root, g.distanceField(g.piecesOf('player')));
         return [fixed, [root.x, root.y], [kid.x, kid.y]];
     });
     expect(r).toEqual([0, [19, 0], [20, 0]]); // the follower steps into the leader's place

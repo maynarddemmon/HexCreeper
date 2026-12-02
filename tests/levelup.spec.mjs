@@ -6,9 +6,9 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.statPointsPerLevel = '2';
-        g.rules.xpToLevel = '20 * level';
-        g.rules.maxHp = '10 + con / 2';
+        g.gameMap.rules.statPointsPerLevel = '2';
+        g.gameMap.rules.xpToLevel = '20 * level';
+        g.gameMap.rules.maxHp = '10 + con / 2';
         g.selectedId = g.playerCoreId;
         hc.view.draw();
     });
@@ -23,7 +23,7 @@ const levelUp = page => page.evaluate(() => {
 test('a level up gives the statPointsPerLevel rule\'s stat points, of the new level', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [{...c.statPoints}];
-        g.rules.statPointsPerLevel = 'level';
+        g.gameMap.rules.statPointsPerLevel = 'level';
         g.gainXp(c, 2000);    // to level 2
         out.push({...c.statPoints});
         g.gainXp(c, 4000);    // to level 3
@@ -157,7 +157,7 @@ test('a level up plays rings out from the piece, which stay on it (with its text
 });
 
 test('the sheet: level, XP and status across it, then stats beside combat (HP and action points in it); Close is red, as Cancel is', async ({page}) => {
-    await page.evaluate(() => Object.assign(hc.app.game.rules, {apPool:'1 + con / 10', apRecovery:'0.5 + agl / 40', apInitiative:'(wis + agl) / 40'}));
+    await page.evaluate(() => Object.assign(hc.app.game.gameMap.rules, {apPool:'1 + con / 10', apRecovery:'0.5 + agl / 40', apInitiative:'(wis + agl) / 40'}));
     await levelUp(page);
     await page.keyboard.press('h');
     await page.getByRole('button', {name:T('sheet-raise', T('stat-con'))}).click();

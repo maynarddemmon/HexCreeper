@@ -197,7 +197,7 @@
         decayStacks: function(a, b) {
             const left = [this.decayTurnsLeft(a), this.decayTurnsLeft(b)];
             return left.includes(null) ? left[0] === left[1] :
-                Math.max(...left) <= Math.min(...left) * this.rules.decayStackFactor;
+                Math.max(...left) <= Math.min(...left) * this.gameMap.rules.decayStackFactor;
         },
         
         /*  Makes the turns things decay in again, from the things (after a game is loaded). */

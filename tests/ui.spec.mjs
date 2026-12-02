@@ -150,7 +150,7 @@ test('clicking a cell the selected piece can jump to jumps it there', async ({pa
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.apPool = '2';
+        g.gameMap.rules.apPool = '2';
         g.getPlayerCore().ap = 200;
         g.selectedId = g.playerCoreId;
         hc.app.centerOn(false);
@@ -225,7 +225,7 @@ test('W and X go up and down, zigzagging, and to the other side when the next is
     // Up-left is next, but blocked, so up-right.
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.tiles.set(g.key(0, -1), g.makeTile(0, -1, 'solid', 'boulder'));
+        g.gameMap.tiles.set(g.key(0, -1), g.makeTile(0, -1, 'solid', 'boulder'));
     });
     await press('w');
     expect(await core()).toEqual([1, -1]);
@@ -374,16 +374,16 @@ test('the info panel: a need\'s value is green while it does the piece good, red
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), b = n => g.needBounds(c, n);
-        g.rules.thirstHighRecovery = '0.1';
-        g.rules.hungerLowHp = '-0.25';
-        g.rules.fatigueLowStats = '0';
-        g.rules.fatigueLowRecovery = '0';
-        g.rules.fatigueLowHp = '0';
+        g.gameMap.rules.thirstHighRecovery = '0.1';
+        g.gameMap.rules.hungerLowHp = '-0.25';
+        g.gameMap.rules.fatigueLowStats = '0';
+        g.gameMap.rules.fatigueLowRecovery = '0';
+        g.gameMap.rules.fatigueLowHp = '0';
         g.setNeed(c, 'thirst', b('thirst').max);
         g.setNeed(c, 'hunger', b('hunger').min);
         g.setNeed(c, 'fatigue', b('fatigue').min);    // low, but it does nothing
         c.ap = 150;
-        g.rules.apPool = '2';
+        g.gameMap.rules.apPool = '2';
         hc.view.draw();
     });
     const color = async label => (await bar(label).locator('.myt-PlainText').last().evaluate(e => e.style.color));

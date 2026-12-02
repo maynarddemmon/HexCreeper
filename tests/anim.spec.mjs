@@ -14,7 +14,7 @@ test('moves are recorded to animate: a group step together, a jump as a jump', a
         g.playerWait();
         g.motions = [];
         g.playerAct(c, 0, 1);
-        g.rules.apPool = g.rules.apRecovery = '2';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
         // Together: within a few ms (each reads the clock).
         const step = g.motions.map(m => [m.from, m.to, m.jump, Math.abs(m.t0 - g.motions[0].t0) < 5]);
         g.playerWait();
@@ -32,10 +32,10 @@ test('in the enemies\' turn a squad\'s actions play one after another, and squad
         const a = g.addPiece('core', 'enemy', -6, -6), a2 = g.addPiece('core', 'enemy', -5, -6, a.id),
             b = g.addPiece('core', 'enemy', 6, -6);
         g.recomputeRanks();
-        g.enemyAI.planSquad = squad => squad[0] === a
+        g.gameMap.enemyAI.planSquad = squad => squad[0] === a
             ? [{id:a2.id, dx:1, dy:0, mode:'fixed'}, {id:a.id, dx:1, dy:0, mode:'free'}]
             : [{id:b.id, dx:-1, dy:0, mode:'fixed'}];
-        g.enemyAI.attrs.planRange = 100;
+        g.gameMap.enemyAI.attrs.planRange = 100;
         g.motions = [];
         g.enemyPhase();
         const t = id => g.motions.filter(m => m.id === id).map(m => m.t0);
@@ -72,8 +72,8 @@ test('a piece destroyed in a squad\'s later action stays drawn until then', asyn
         // The squad steps its leader, then strikes your piece with the other.
         const e = g.addPiece('core', 'enemy', 2, -3), e2 = g.addPiece('core', 'enemy', 1, -2, e.id);
         g.recomputeRanks();
-        g.enemyAI.planSquad = () => [{id:e.id, dx:0, dy:1, mode:'free'}, {id:e2.id, dx:-1, dy:1, mode:'free', attack:true}];
-        g.enemyAI.attrs.planRange = 100;
+        g.gameMap.enemyAI.planSquad = () => [{id:e.id, dx:0, dy:1, mode:'free'}, {id:e2.id, dx:-1, dy:1, mode:'free', attack:true}];
+        g.gameMap.enemyAI.attrs.planRange = 100;
         g.effects = [];
         const now = performance.now();
         g.enemyPhase();
@@ -96,8 +96,8 @@ test('with Animate pieces off, nothing is animated, and the enemies\' turn shows
         g.setHp(kid, 1);
         const e = g.addPiece('core', 'enemy', 3, -3), e2 = g.addPiece('core', 'enemy', 2, -2, e.id);
         g.recomputeRanks();
-        g.enemyAI.planSquad = () => [{id:e.id, dx:0, dy:1, mode:'free'}, {id:e2.id, dx:-1, dy:1, mode:'free', attack:true}];
-        g.enemyAI.attrs.planRange = 100;
+        g.gameMap.enemyAI.planSquad = () => [{id:e.id, dx:0, dy:1, mode:'free'}, {id:e2.id, dx:-1, dy:1, mode:'free', attack:true}];
+        g.gameMap.enemyAI.attrs.planRange = 100;
         g.effects = [];
         g.enemyPhase();
         // At once: nothing is put off till after the enemies' turn is over.
@@ -127,14 +127,14 @@ test('an enemy\'s move out of your sight takes no time; one into sight does', as
         // The first cell north that's out of sight, and the one past it.
         let k = 1;
         while (g.inSight(0, -k)) k++;
-        g.rules.apPool = '2';   // (two actions)
+        g.gameMap.rules.apPool = '2';   // (two actions)
         const hidden = g.addPiece('core', 'enemy', 0, -k - 1),
             edge = g.addPiece('core', 'enemy', 3, -k - 3);
         g.recomputeRanks();
-        g.enemyAI.planSquad = squad => squad[0] === hidden
+        g.gameMap.enemyAI.planSquad = squad => squad[0] === hidden
             ? [{id:hidden.id, dx:0, dy:1, mode:'free'}, {id:hidden.id, dx:0, dy:1, mode:'free'}]
             : [];
-        g.enemyAI.attrs.planRange = 1000;
+        g.gameMap.enemyAI.attrs.planRange = 1000;
         g.motions = [];
         const t0 = performance.now();
         g.enemyPhase();

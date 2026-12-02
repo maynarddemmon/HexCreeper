@@ -7,7 +7,7 @@
         
         // Goes up whenever what's saved changes: saves of any other version aren't loaded
         // (nothing is kept just for them).
-        SAVE_FORMAT_VERSION = 18,
+        SAVE_FORMAT_VERSION = 19,
         DEFAULT_STORAGE_KEY = 'hc.save',
         
         readStorage = key => {

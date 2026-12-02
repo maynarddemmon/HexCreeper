@@ -60,13 +60,13 @@ test('an inventory\'s limits: capacity (a stack each), weight and volume; nothin
         out.push(g.fitCount(box, g.makeItem('pebble', 10)));          // only the second stack's room
         out.push(g.addItem(box, box), g.addItem(inner, g.makeItem('pebble')), g.addItem(box, inner));
         // The weight it holds counts against what holds it; the box's limits are its kind's.
-        g.rules.carryWeight = '100';
+        g.gameMap.rules.carryWeight = '100';
         out.push(g.addProblem(c, box), g.inventoryTotals({inventory:{items:[box]}}).weight, g.itemWeight(box));
-        g.rules.carryWeight = '1000000';
-        g.rules.carryVolume = '1999';
+        g.gameMap.rules.carryWeight = '1000000';
+        g.gameMap.rules.carryVolume = '1999';
         out.push(g.addProblem(c, box));
-        g.rules.carryVolume = '1000000';
-        g.rules.carryCapacity = '0';
+        g.gameMap.rules.carryVolume = '1000000';
+        g.gameMap.rules.carryCapacity = '0';
         out.push(g.addProblem(c, box));
         return out;
     });
@@ -136,7 +136,7 @@ test('loot gives gold coins to the piece that takes it; what it can\'t carry fal
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             coin = hc.items.get('gold_coin').weight;
-        g.rules.carryWeight = String(coin * 20.5);   // 20 coins
+        g.gameMap.rules.carryWeight = String(coin * 20.5);   // 20 coins
         g.playerAct(c, 1, 0);
         return [g.countOf(c, 'gold_coin'), g.goldHeld(), g.lootTaken, g.countOf(g.groundAt(1, 0), 'gold_coin')];
     });
@@ -171,18 +171,18 @@ test('your piece takes from the ground under it, and drops there, for the takeCo
         g.addItem(ground, brick);
         const out = [];
         // (So the turn doesn't end once no piece has the points: there's always placing.)
-        g.rules.placeCost = '0';
+        g.gameMap.rules.placeCost = '0';
         // Out of the box on the ground: as much as it can carry (2 g: 2 of the 3).
-        g.rules.carryWeight = '2';
+        g.gameMap.rules.carryWeight = '2';
         out.push(g.takeProblem(c, brick.id), g.playerTake(c, pebbles.id), g.countOf(c, 'pebble'), g.countOf(box, 'pebble'), c.ap);
         c.ap = 20;
         out.push(g.takeProblem(c, pebbles.id));   // not the points: it costs 0.25
-        g.rules.carryWeight = '1000000';
+        g.gameMap.rules.carryWeight = '1000000';
         c.ap = g.apMax(c);
         out.push(g.playerTake(c, box.id), g.groundAt(c.x, c.y).inventory.items.map(it => it.kind));
         c.ap = g.apMax(c);
         // Dropping what's in something it carries (for what the rule says)
-        g.rules.dropCost = '0.5';
+        g.gameMap.rules.dropCost = '0.5';
         out.push(g.playerDrop(c, pebbles.id), g.countOf(c, 'pebble'), g.countOf(g.groundAt(c.x, c.y), 'pebble'), c.ap);
         c.ap = g.apMax(c);
         out.push(g.dropProblem(c, 999), g.playerDrop(c, c.inventory.items[0].id));
@@ -212,7 +212,7 @@ test('inventories and what\'s on the ground are saved', async ({page}) => {
         g.importFromObj(saved);
         const again = g.groundAt(3, 3).inventory.items[0];
         // Not shared with the save
-        saved.ground[0].inventory.items.length = 0;
+        saved.maps[0].ground[0].inventory.items.length = 0;
         return [g.goldHeld(), again.kind, again.inventory.items[0].kind, g.nextItemId === saved.nextItemId,
             g.groundAt(3, 3).inventory.items.length];
     });
@@ -315,7 +315,7 @@ const putContainers = (page, shut = false) => page.evaluate(shut => {
         put = (x, y, subtype) => {
             const f = g.makeFixture(x, y, subtype, () => 0, 'feature');   // (0: no contents)
             f.revealedAt = g.turn;
-            g.fixtures.set(g.key(x, y), f);
+            g.gameMap.fixtures.set(g.key(x, y), f);
             return f;
         },
         chest = put(1, 0, 'chest'),
@@ -367,15 +367,15 @@ test('transfer puts a thing in any holder the piece can get at, for the transfer
     const ids = await putContainers(page);
     const r = await page.evaluate(ids => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         // From the chest into the pouch on the table, then the pouch (with them) into the chest
         out.push(g.playerTransfer(c, ids.coins, ids.pouch), g.countOf(g.fixtureAt(0, 0), 'gold_coin'), c.ap);
         out.push(g.transferProblem(c, ids.pouch, ids.pouch), g.transferProblem(c, ids.coins, ids.pouch));
         out.push(g.playerTransfer(c, ids.pouch, 'fixture:1,0'), g.countOf(g.fixtureAt(1, 0), 'gold_coin'));
         // The rule
-        g.rules.transferCost = '2';
+        g.gameMap.rules.transferCost = '2';
         out.push(g.playerTransfer(c, ids.dagger, 'ground'), c.ap);
         c.ap = 100;
         out.push(g.transferProblem(c, ids.dagger, 'piece'));
@@ -390,7 +390,7 @@ test('take all takes what\'s in a holder, a thing at a time, while the points la
     const ids = await putContainers(page);
     const r = await page.evaluate(ids => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
+        g.gameMap.rules.placeCost = '0';
         c.ap = 40;      // one take (0.25)
         out.push(g.playerTakeAll(c, 'fixture:1,0'), g.countOf(c, 'dagger'), g.countOf(c, 'gold_coin'), c.ap);
         c.ap = 100;
@@ -410,8 +410,8 @@ test('containers and what\'s in them are saved', async ({page}) => {
             saved = JSON.parse(JSON.stringify(g.exportToObj()));
         g.reset();
         g.importFromObj(saved);
-        const chest = g.fixtures.get(g.key(1, 0));
-        saved.fixtures.find(f => f.subtype === 'chest').inventory.items.length = 0;
+        const chest = g.gameMap.fixtures.get(g.key(1, 0));
+        saved.maps[0].fixtures.find(f => f.subtype === 'chest').inventory.items.length = 0;
         return [chest.state.open, chest.inventory.items.map(it => g.itemLabel(it))];
     });
     expect(r).toEqual([true, ['dagger', '5 gold coins']]);
@@ -459,8 +459,8 @@ test('what\'s on the ground next to a piece can be got at, all of it, and things
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         c.inventory.items.length = 0;
         const corpse = g.makeItem('corpse'), dagger = g.makeItem('dagger'), loose = g.makeItem('club'), far = g.makeItem('corpse');
@@ -485,7 +485,7 @@ test('a flask can be drunk from as it is', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.placeCost = '0';
+        g.gameMap.rules.placeCost = '0';
         c.inventory.items.length = 0;
         const flask = g.makeItem('flask'), dry = g.makeItem('flask');
         g.addItem(c, flask);
@@ -513,13 +513,13 @@ test('stepping into a chest opens it (an action) and its inventory, and never br
     await putContainers(page, true);
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.apPool = '3';
+        g.gameMap.rules.apPool = '3';
         g.getPlayerCore().ap = 300;
         g.selectedId = g.playerCoreId;
         hc.app.centerOn(false);
     });
     const chest = () => page.evaluate(() => {
-        const g = hc.app.game, f = g.fixtures.get('1,0'), c = g.getPlayerCore();
+        const g = hc.app.game, f = g.gameMap.fixtures.get('1,0'), c = g.getPlayerCore();
         return [f.state.open, f.hp, c.ap, c.x, c.y];
     });
     const [, hp] = await chest();
@@ -610,7 +610,7 @@ test('the Inventory dialog\'s headings sort every section, what\'s equipped firs
             shirt = c.inventory.items.find(it => it.kind === 'chain_shirt');
         return {
             count:'1/' + g.inventoryLimits(pouch).capacity,
-            eased:formatWeight(g.itemWeight(shirt) * g.rules.equippedWeight),
+            eased:formatWeight(g.itemWeight(shirt) * g.gameMap.rules.equippedWeight),
             full:formatWeight(g.itemWeight(shirt)), shirt:shirt.id
         };
     });
@@ -643,7 +643,7 @@ test('the Inventory dialog keeps its scroll after an action', async ({page}) => 
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), ground = g.groundAt(c.x, c.y, true);
-        g.rules.apPool = '9';
+        g.gameMap.rules.apPool = '9';
         c.ap = 900;
         for (let i = 0; i < 40; i++) g.addItem(ground, g.makeItem('dagger'), true);   // (a row each)
     });
@@ -705,7 +705,7 @@ test('taking, dropping or transferring some of a stack: how many is asked (all, 
     await clearBoard(page);
     const id = await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.dropCost = g.rules.takeCost = g.rules.transferCost = '0';
+        g.gameMap.rules.dropCost = g.gameMap.rules.takeCost = g.gameMap.rules.transferCost = '0';
         g.setGold(100);
         return g.getPlayerCore().inventory.items.find(i => i.kind === 'gold_coin').id;
     });
@@ -756,7 +756,7 @@ test('the Inventory dialog gets the focus back once the quantity dialog hides; a
     await clearBoard(page);
     const id = await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.dropCost = '0';
+        g.gameMap.rules.dropCost = '0';
         g.setGold(100);
         return g.getPlayerCore().inventory.items.find(i => i.kind === 'gold_coin').id;
     });

@@ -43,7 +43,8 @@
         },
         
         initialize: function() {
-            this.gameMap = null; // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives}: the map being played, set by the App
+            this.mapDef = null;  // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character}: the map to play, set by the App (see GameMap.js)
+            this.gameMap = null; // the map in play (see GameMap.js), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
             this.character = null; // your core as created, set before reset (see Combat.characterProblem), or null for the default
             this.reset();
@@ -56,8 +57,7 @@
             this.nextItemId = 1;             // for items (see Items.js)
             this.decaying = new Map();       // turn -> Set of what decays then (see Decayable.js)
             this.nextBand = 1;               // for enemies spawned together (see newBand)
-            this.pieces = new Map();         // id -> piece
-            this.board = new Map();          // "x,y" -> id
+            this.pieces = new Map();         // id -> piece, in every map in play (each map has a board of its own)
             this.over = false;
             this.outcome = null;             // once over: 'won' or 'lost'
             this.lostBy = null;              // when lost: the index of the objective that lost it, or null for the core
@@ -68,21 +68,13 @@
             this.piecesPlaced = 0;
             this.lootOpened = 0;             // loot fixtures emptied
             this.lootTaken = 0;              // gold taken from loot, spent or not
-            this.ground = new Map();         // "x,y" -> {x, y, inventory}: what's on the ground (see Items.js)
-            this.objectives = this.getMapObjectives().map(() => ({value:false, locked:false, progress:''})); // state of each of the map's goals and penalties
             this.effects = [];               // transient visuals (floating text, flashes)
             this.pendingKills = [];          // kills of this action, their xp not given yet (see Combat.awardKills)
             this.clearAnimation();
-            this.rules = pkg.settings.resolveRules(this.gameMap?.rules, 'Game'); // the map's rules, the rest at their defaults (see Settings.js)
-            // The map's components (see MapComponent.js), with its attrs for them.
-            const {tileGenerator:tiles, spawnGenerator:spawns, enemyAI:ai} = this.gameMap ?? pkg.Game.NO_MAP;
-            this.tileGenerator = pkg.TileGenerator.make(tiles.type, this, tiles.attrs);   // places the map's tiles
-            this.spawnGenerator = pkg.SpawnGenerator.make(spawns.type, this, spawns.attrs); // and its enemies
-            this.enemyAI = pkg.EnemyAI.make(ai.type, this, ai.attrs);                       // which it plays
-            this.tiles = new Map();          // "x,y" -> {x, y, kind:"solid" | "hole" | "floor", subtype, ...}: the terrain, plain floor where there's none (see makeTile)
-            this.fixtures = new Map();       // "x,y" -> {x, y, type:"heal" | "harm" | "loot", subtype, ...}: what's on open floor (see Fixtures.js)
-            this.seenCells = new Set();      // keys of cells that have been in sight (fog of war)
-            this.initiativeTurn = null;      // the turn your pieces last got initiative (see noticeEnemies)
+            // The map in play: its rules, then its components (see MapComponent.js), with
+            // its attrs for them, which may look at the game, so once it's the game's.
+            this.gameMap = new pkg.GameMap(this.mapDef);
+            this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
             const core = this.addPiece('core', 'player', 0, 0);
             this.playerCoreId = core.id;
@@ -95,10 +87,9 @@
             this.setHp(core, Infinity);
             core.ap = this.actionCost(core); // so it can act on the first turn
             this.selectedId = core.id;
-            this.corePath = [[0, 0]];       // the cells the core has been on, in order (the golden path: see extendCorePath)
-            this.tileGenerator.start();
+            this.gameMap.tileGenerator.start();
             this.revealFixtures();
-            this.spawnGenerator.start();
+            this.gameMap.spawnGenerator.start();
             this.noticeEnemies();
             this.evaluateObjectives();
         },
@@ -123,26 +114,27 @@
             const piece = {
                     id:this.nextId++, 
                     type, owner, x, y, parentId,
-                    rank:this.rules.rankBase, 
+                    mapId:this.gameMap.id,  // the map it's in (see GameMap.js)
+                    rank:this.gameMap.rules.rankBase, 
                     trail:[]    // the cells it was on, latest first (see Movement._leaveCell)
                 };
             this.giveProfile(piece, profileId);
             this.pieces.set(piece.id, piece);
-            this.board.set(this.key(x, y), piece.id);
+            this.gameMap.board.set(this.key(x, y), piece.id);
             return piece;
         },
         
         // Remove a single piece from the board.
         removePiece: function(piece) {
             this.pieces.delete(piece.id);
-            this.board.delete(this.key(piece.x, piece.y));
+            this.gameMap.board.delete(this.key(piece.x, piece.y));
             if (this.selectedId === piece.id) {
                 this.selectedId = this.pieces.has(this.playerCoreId) ? this.playerCoreId : null;
             }
         },
         
         pieceAt: function(x, y) {
-            const id = this.board.get(this.key(x, y));
+            const id = this.gameMap.board.get(this.key(x, y));
             return id ? this.pieces.get(id) : null;
         },
         
@@ -164,8 +156,8 @@
         // last corePathLength steps (the rule), and always where the core is, or was last
         // (see Goals.js).
         extendCorePath: function(x, y) {
-            const path = this.corePath,
-                most = this.rules.corePathLength + 1;
+            const path = this.gameMap.corePath,
+                most = this.gameMap.rules.corePathLength + 1;
             path.push([x, y]);
             if (path.length > most) path.splice(0, path.length - most);
         },
@@ -228,8 +220,8 @@
                 if (this.pieces.has(h.attacker.id)) {
                     if (h.solid || h.fixture) {
                         // (A hit roll first, as at a piece: see Attacks.strikeThing)
-                        const still = h.solid ? this.tiles.get(this.key(h.target.x, h.target.y)) === h.target :
-                            this.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
+                        const still = h.solid ? this.gameMap.tiles.get(this.key(h.target.x, h.target.y)) === h.target :
+                            this.gameMap.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
                         if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
                     } else if (this.pieces.has(h.target.id)) {
                         // (Melee, as its weapon has it: a pike next to it, say; see
@@ -306,9 +298,9 @@
         // Your pieces have moved (or one was placed): the tiles they now need, the fixtures
         // they now find, and any enemies that come of where they've gone.
         piecesMoved: function() {
-            this.tileGenerator.piecesMoved();
+            this.gameMap.tileGenerator.piecesMoved();
             this.revealFixtures();
-            this.spawnGenerator.piecesMoved();
+            this.gameMap.spawnGenerator.piecesMoved();
         },
         
         // ---- Turn flow ----
@@ -339,7 +331,7 @@
             there's nothing there it can attack. */
         attackAt: function(p, x, y) {
             const t = this.pieceAt(x, y),
-                tile = this.tiles.get(this.key(x, y)),
+                tile = this.gameMap.tiles.get(this.key(x, y)),
                 f = this.fixtureAt(x, y);
             let hit = null;
             if (t && t.owner !== p.owner) {
@@ -444,7 +436,7 @@
             this.tickFixtures();
             if (this.over) return;
             this.tickDecay();
-            this.spawnGenerator.turnEnded();
+            this.gameMap.spawnGenerator.turnEnded();
             this.tickVitals();
             this.tickNeeds();
             if (this.over) return;
@@ -465,7 +457,7 @@
                 if (end < now) this.trackEnds.delete(track);
             }
             try {
-                this.enemyAI.takeTurn();
+                this.gameMap.enemyAI.takeTurn();
             } finally {
                 this.endAction();
                 this.track = null;

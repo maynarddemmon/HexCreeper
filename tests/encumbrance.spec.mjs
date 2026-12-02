@@ -12,7 +12,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        Object.assign(g.rules, {
+        Object.assign(g.gameMap.rules, {
             carryWeight:'1000', carryVolume:'1000', carryCapacity:'10', equippedWeight:0.75, equippedVolume:0.5,
             lowerEncumbrance:25, upperEncumbrance:75,
             unencumberedRecovery:1.1, unencumberedMaxRecovery:1.25, encumberedCost:1.1, encumberedMaxCost:1.25,
@@ -23,7 +23,7 @@ test.beforeEach(async ({page}) => {
         Object.assign(hc.items.get('dagger'), {weight:400, volume:200});
         c.inventory = {items:[]};
         c.ap = 1000;
-        g.tileGenerator.piecesMoved = () => {};
+        g.gameMap.tileGenerator.piecesMoved = () => {};
         g.selectedId = c.id;
     });
 });

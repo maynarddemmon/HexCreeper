@@ -39,9 +39,9 @@ test('no swap that would leave a link out of range, with a piece not next to it,
     await setUp(page);
     const r = await page.evaluate(`(() => {
         const g = hc.app.game, out = [];
-        hc.app.game.rules.linkRange = 1;
+        hc.app.game.gameMap.rules.linkRange = 1;
         out.push(g.swapTargets(${P('core')}).some(t => t.id === window.ids.a)); // a and core: b would be 2 from a
-        hc.app.game.rules.linkRange = 3;
+        hc.app.game.gameMap.rules.linkRange = 3;
         out.push(g.swapTargets(${P('b')}).length);                           // only a is next to b
         g.addPiece('core', 'enemy', 2, -1);
         out.push(g.swapTargets(${P('b')}).some(t => t.owner === 'enemy'));
@@ -70,8 +70,8 @@ test('enemies can swap: a planned swap is carried out in their turn', async ({pa
     const r = await page.evaluate(() => {
         const g = hc.app.game, lead = g.addPiece('core', 'enemy', 0, -3), kid = g.addPiece('core', 'enemy', 1, -3, lead.id);
         g.recomputeRanks();
-        g.enemyAI.planSquad = () => [{id:lead.id, swap:kid.id}];
-        g.enemyAI.marchSquad = () => {};
+        g.gameMap.enemyAI.planSquad = () => [{id:lead.id, swap:kid.id}];
+        g.gameMap.enemyAI.marchSquad = () => {};
         g.enemyPhase();
         return [[lead.x, lead.y], [kid.x, kid.y], kid.parentId === lead.id];
     });

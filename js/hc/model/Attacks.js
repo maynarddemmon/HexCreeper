@@ -142,10 +142,11 @@
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
                 throwIncrements:item ? this.throwIncrements(p) : 0,
-                pieceInLine:evaluate(this.rules.pieceInLine, STAT_VARS, this.statVars(p)) || 0,
+                pieceInLine:evaluate(this.gameMap.rules.pieceInLine, STAT_VARS, this.statVars(p)) || 0,
                 rangePenalty:n => {
                     if (!penalties.has(n)) {
-                        penalties.set(n, evaluate(this.rules.rangePenalty, RANGE_VARS, {rangeIncrement:n}) || 0);
+                        const rule = this.gameMap.rules.rangePenalty;
+                        penalties.set(n, evaluate(rule, RANGE_VARS, {rangeIncrement:n}) || 0);
                     }
                     return penalties.get(n);
                 }
@@ -173,7 +174,7 @@
         
         /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
         misfitAdj: function(misfit) {
-            return misfit ? evaluate(this.rules.misfitPenalty, MISFIT_VARS, {misfit}) || 0 : 0;
+            return misfit ? evaluate(this.gameMap.rules.misfitPenalty, MISFIT_VARS, {misfit}) || 0 : 0;
         },
         
         /*  The item piece p attacks with in attack (see attackOption; melee if none): what's
@@ -374,7 +375,7 @@
         thingAt: function(p, x, y) {
             const q = this.pieceAt(x, y),
                 f = this.fixtureAt(x, y),
-                tile = this.tiles.get(this.key(x, y));
+                tile = this.gameMap.tiles.get(this.key(x, y));
             return q ? (q.owner !== p.owner ? {target:q} : null) :
                 f && f.hp != null ? {target:f, fixture:true} :
                 tile?.kind === TILE_TYPE_SOLID && pkg.solids.get(tile.subtype) ? {target:tile, solid:true} : null;
@@ -432,7 +433,7 @@
         cellBefore: function(a, t) {
             const dist = hexDist(a, t),
                 near = pkg.hex.dirs.map(([dx, dy]) => ({x:t.x + dx, y:t.y + dy}))
-                    .find(c => hexDist(a, c) === dist - 1 && this.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
+                    .find(c => hexDist(a, c) === dist - 1 && this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
             return near ? [near.x, near.y] : [a.x, a.y];
         },
         
@@ -446,12 +447,12 @@
                 this._unequip(one);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
-                    odds = evaluate(this.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0;
+                    odds = evaluate(this.gameMap.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0;
                 one = this.takeOut(holder, item, 1);
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
             }
             // (Into a hole, it's lost: for now, gone)
-            if (one && this.tiles.get(this.key(x, y))?.kind === TILE_TYPE_HOLE) {
+            if (one && this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_HOLE) {
                 this.fx(x, y, i18n('fx-lost', this.itemLabel(one)), '--miss', {});
             } else if (one) {
                 this.addItem(this.groundAt(x, y, true), one, true);

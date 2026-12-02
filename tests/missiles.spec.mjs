@@ -26,8 +26,8 @@ test('how each looks: its missile, or a spear\'s line scaled by its weight, with
 test('a shot flies to its target, and the hit shows when it lands; not with animation off', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.apPool = '100';
-        g.rules.ammoBreak = '0';
+        g.gameMap.rules.apPool = '100';
+        g.gameMap.rules.ammoBreak = '0';
         const bow = g.makeItem('short_bow');
         g.addItem(c, bow, true);
         g._equipIn(c, bow, 'weapon');

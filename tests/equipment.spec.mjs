@@ -31,8 +31,8 @@ test('equipping: one in each slot, from what the piece carries itself, for its c
         c.stats.str = 12;                           // (what the sword requires)
         hc.items.get('dagger').equip.cost = 0.25;   // (pinned: the data tunes it)
         g.addItem(pouch, helm);
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         out.push(g.equipProblem(c, pouch.id), g.equipProblem(c, helm.id), g.equipProblem(c, dagger.id, true));
         out.push(g.playerEquip(c, dagger.id), c.ap, g.equipProblem(c, dagger.id));
@@ -43,7 +43,7 @@ test('equipping: one in each slot, from what the piece carries itself, for its c
         out.push(g.playerEquip(c, shirt.id, true), g.equipment(c).map(it => it.kind));
         // A kind without a cost: the equipCost rule's
         delete hc.items.get('chain_shirt').equip.cost;
-        g.rules.equipCost = '20';
+        g.gameMap.rules.equipCost = '20';
         out.push(g.equipProblem(c, shirt.id));
         hc.items.get('chain_shirt').equip.cost = 1;
         return out;
@@ -89,11 +89,11 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
         // Worn: it can't be taken, moved or taken with the rest, till it's unequipped, for
         // its equip cost.
         const sword = corpse.inventory.items.find(it => it.kind === 'long_sword');
-        g.rules.apPool = '9';
+        g.gameMap.rules.apPool = '9';
         c.ap = 900;
         c.x = 1;
-        g.board.delete('0,0');
-        g.board.set('1,0', c.id);
+        g.gameMap.board.delete('0,0');
+        g.gameMap.board.set('1,0', c.id);
         out.push(g.takeProblem(c, sword.id), g.transferProblem(c, sword.id, 'ground'), g.equipProblem(c, sword.id));
         g.playerTakeAll(c, corpse.id);
         out.push(corpse.inventory.items.map(it => it.kind), g.takeAllProblem(c, corpse.id));

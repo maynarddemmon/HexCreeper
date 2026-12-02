@@ -84,7 +84,7 @@ test('stacks merge only within decayStackFactor of each other; the sooner counts
         g.addItem(c, cakes(21), true);      // over twice 10: a stack of its own
         // (Carried, they're paused: what counts is the turns they have left.)
         const left = () => c.inventory.items.map(it => [it.count, g.decayTurnsLeft(it)]), out = [left()];
-        g.rules.decayStackFactor = 3;
+        g.gameMap.rules.decayStackFactor = 3;
         g.addItem(c, cakes(30), true);      // three times 10
         out.push(left());
         // Part of a stack decays when it did.
@@ -105,12 +105,12 @@ test('a fixture decays into its decay\'s into, keeping what was in it on the gro
         for (const [x, subtype] of [[2, 'rotting_chest'], [-2, 'vanishing_chest']]) {
             const f = g.makeFixture(x, 0, subtype, () => 0, 'feature');
             g.addItem(f, g.makeItem('dagger'), true);
-            g.fixtures.set(g.key(x, 0), f);
+            g.gameMap.fixtures.set(g.key(x, 0), f);
         }
         g.playerWait();
         for (const x of [2, -2]) {
             out.push(
-                g.fixtures.get(g.key(x, 0))?.subtype ?? null, g.groundAt(x, 0)?.inventory.items.map(it => it.kind) ?? []
+                g.gameMap.fixtures.get(g.key(x, 0))?.subtype ?? null, g.groundAt(x, 0)?.inventory.items.map(it => it.kind) ?? []
             );
         }
         return out;

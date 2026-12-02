@@ -5,7 +5,7 @@ import {startGame} from './helpers.mjs';
 // and no enemies.
 const inCaverns = (page, attrs = {}, seed = 7) => page.evaluate(([attrs, seed]) => {
     const g = hc.app.game;
-    g.gameMap = {...g.gameMap, tileGenerator:{type:'caverns', attrs}};
+    g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs}};
     g.seed = seed;
     g.reset();
     for (const e of g.piecesOf('enemy')) g.removePiece(e);
@@ -15,7 +15,7 @@ const inCaverns = (page, attrs = {}, seed = 7) => page.evaluate(([attrs, seed]) 
 // between them, and whether each has a stream next to it, whether every tunnel with one is a
 // tunnel, between two sites with one, and whether the start cell and its neighbours are dry.
 const streamsCheck = (page, r) => page.evaluate(r => {
-    const g = hc.app.game, T = g.tileGenerator, CTG = hc.CavernsTileGenerator,
+    const g = hc.app.game, T = g.gameMap.tileGenerator, CTG = hc.CavernsTileGenerator,
         wet = T.streamsAround(0, 0, r),
         sites = hc.hex.disk(0, 0, r).map(q => [q.x, q.y]).filter(q => wet.sites.has(q.join())),
         edges = [...wet.edges].map(tk => tk.split('|').map(k => k.split(',').map(Number)));
@@ -25,7 +25,7 @@ const streamsCheck = (page, r) => page.evaluate(r => {
         edges:edges.length,
         joined:sites.every(q => hc.hex.dirs.some(([di, dj]) => wet.edges.has(CTG.tunnelKey(q.join(), [q[0] + di, q[1] + dj].join())))),
         tunnels:edges.every(([a, b]) => T.hasTunnel(a, b) && wet.sites.has(a.join()) && wet.sites.has(b.join())),
-        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.tiles.get(q.x + ',' + q.y)?.subtype))
+        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.gameMap.tiles.get(q.x + ',' + q.y)?.subtype))
     };
 }, r);
 
@@ -33,9 +33,9 @@ test('streams are off by default', async ({page}) => {
     await startGame(page);
     await inCaverns(page, {floorFrequency:0});
     expect(await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator, wet = T.streamsAround(0, 0, 5);
+        const g = hc.app.game, T = g.gameMap.tileGenerator, wet = T.streamsAround(0, 0, 5);
         for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
-        return [wet.sites.size, [...g.tiles.values()].filter(t => t.subtype === 'stream' || t.subtype === 'pool').length];
+        return [wet.sites.size, [...g.gameMap.tiles.values()].filter(t => t.subtype === 'stream' || t.subtype === 'pool').length];
     })).toEqual([0, 0]);
 });
 
@@ -53,10 +53,10 @@ test('its channel runs down the middle of the tunnels it takes, and pools are in
     await startGame(page);
     await inCaverns(page, {streamChance:100, streamWidth:50, poolChance:100, poolSizeMin:20, poolSizeMax:20, poolTerminusChance:0, tunnelWidthMin:4, tunnelWidthMax:4});
     const r = await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator, CTG = hc.CavernsTileGenerator,
+        const g = hc.app.game, T = g.gameMap.tileGenerator, CTG = hc.CavernsTileGenerator,
             wet = T.streamsAround(0, 0, 1);
         for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
-        const at = k => g.tiles.get(k)?.subtype ?? 'open',
+        const at = k => g.gameMap.tiles.get(k)?.subtype ?? 'open',
             // A tunnel with a stream from the start's, outside the caverns: its spine is
             // water, and some of its cells on either side are dry.
             q = hc.hex.dirs.map(([di, dj]) => [di, dj]).find(n => wet.edges.has(CTG.tunnelKey('0,0', n.join()))),
@@ -83,7 +83,7 @@ test('each branch runs through at most streamLength sites, and a pool may end it
     // the one or two caverns it goes on to.
     await inCaverns(page, {streamChance:30, junctionChance:0, poolChance:100, poolTerminusChance:100});
     const ended = await page.evaluate(() => {
-        const T = hc.app.game.tileGenerator,
+        const T = hc.app.game.gameMap.tileGenerator,
             springs = hc.hex.disk(0, 0, 6).map(q => T.spring(q.x, q.y)).filter(Boolean);
         return springs.length > 3 && springs.every(s => s.sites.size >= 2 && s.sites.size <= 3);
     });
@@ -91,7 +91,7 @@ test('each branch runs through at most streamLength sites, and a pool may end it
     // Without pools, and no branching: a spring's stream reaches at most streamLength sites.
     await inCaverns(page, {streamChance:30, streamLength:3, streamBranchChance:0, poolChance:0});
     const short = await page.evaluate(() => {
-        const T = hc.app.game.tileGenerator,
+        const T = hc.app.game.gameMap.tileGenerator,
             springs = hc.hex.disk(0, 0, 6).map(q => T.spring(q.x, q.y)).filter(Boolean);
         return springs.length > 3 && springs.every(s => s.sites.size >= 2 && s.sites.size <= 3) && springs.some(s => s.sites.size === 3);
     });
@@ -102,7 +102,7 @@ test('a tunnel with a stream never collapses', async ({page}) => {
     await startGame(page);
     await inCaverns(page, {streamChance:20, collapseChance:100});
     const r = await page.evaluate(() => {
-        const T = hc.app.game.tileGenerator, CTG = hc.CavernsTileGenerator,
+        const T = hc.app.game.gameMap.tileGenerator, CTG = hc.CavernsTileGenerator,
             out = {wet:0, wetPlugged:0, dry:0, dryPlugged:0};
         for (const q of hc.hex.disk(0, 0, 4)) {
             for (const [di, dj] of hc.hex.dirs) {
@@ -127,11 +127,11 @@ test('a stream fills the shape at the end of a dead end it runs into', async ({p
     await startGame(page);
     await inCaverns(page, {streamChance:100, junctionChance:100, tunnelDeadEndFactor:100, deadEndTable:{lasso:1}});
     const r = await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator,
+        const g = hc.app.game, T = g.gameMap.tileGenerator,
             wet = T.streamsAround(0, 0, 3),
             ends = hc.hex.disk(0, 0, 3).filter(q => wet.sites.has(q.x + ',' + q.y) && T.deadEndShape(q.x, q.y));
         for (const b of hc.hex.disk(0, 0, 12)) T.makeBlock(b.x, b.y);
-        return ends.length > 0 && ends.every(q => [...T.waterOf(T.deadEndShape(q.x, q.y))].some(k => g.tiles.get(k)?.subtype === 'stream'));
+        return ends.length > 0 && ends.every(q => [...T.waterOf(T.deadEndShape(q.x, q.y))].some(k => g.gameMap.tiles.get(k)?.subtype === 'stream'));
     });
     expect(r).toBe(true);
 });
@@ -142,11 +142,11 @@ test('with streams, a cell comes out the same whatever order the blocks are made
         await inCaverns(page, {streamChance:10});
         return page.evaluate(order => {
             const g = hc.app.game, blocks = hc.hex.disk(0, 0, 5);
-            g.tiles.clear();
-            g.fixtures.clear();
-            g.tileGenerator.madeBlocks.clear();
-            for (const b of order === 'out' ? blocks : blocks.reverse()) g.tileGenerator.makeBlock(b.x, b.y);
-            return [...g.tiles.values()].filter(t => t.kind === 'floor').map(t => JSON.stringify([t.x, t.y, t.subtype])).sort();
+            g.gameMap.tiles.clear();
+            g.gameMap.fixtures.clear();
+            g.gameMap.tileGenerator.madeBlocks.clear();
+            for (const b of order === 'out' ? blocks : blocks.reverse()) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
+            return [...g.gameMap.tiles.values()].filter(t => t.kind === 'floor').map(t => JSON.stringify([t.x, t.y, t.subtype])).sort();
         }, order);
     };
     const out = await made('out');
@@ -158,12 +158,12 @@ test('in a network, a stream carries on as it grows, a new tunnel to a dry site 
     await startGame(page);
     await inCaverns(page, {maxSize:20000, growth:30, streamChance:15});
     const r = await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator, n = T.network, CTG = hc.CavernsTileGenerator,
+        const g = hc.app.game, T = g.gameMap.tileGenerator, n = T.network, CTG = hc.CavernsTileGenerator,
             data = JSON.parse(JSON.stringify(g.exportToObj())),
             // (The generator is a new one after loading.)
             more = () => {
-                for (const b of hc.hex.disk(0, 0, 10)) g.tileGenerator.makeBlock(b.x, b.y);
-                return [...g.tiles.values()].map(t => JSON.stringify(t)).sort().join();
+                for (const b of hc.hex.disk(0, 0, 10)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
+                return [...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort().join();
             },
             explored = more(),
             wetSites = n.order.filter(k => n.sites.get(k).stream !== null),

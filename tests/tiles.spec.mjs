@@ -9,13 +9,13 @@ test('solids and holes go out to the vision radius; heals and harms only 1 quadr
     await setComponentAttrs(page, {tile:{quadRadius:3, lootChance:0, featureFrequency:0, doorChance:0}});
     const r = await page.evaluate(() => {
         hc.app.game.reset();
-        const g = hc.app.game, n = 7, tiles = [...g.fixtures.values()],
+        const g = hc.app.game, n = 7, tiles = [...g.gameMap.fixtures.values()],
             inReach = tiles.every(t => {
-                const [i, j] = hc.app.game.tileGenerator.quads.of(t.x, t.y);
+                const [i, j] = hc.app.game.gameMap.tileGenerator.quads.of(t.x, t.y);
                 return hc.hex.dist({x:i, y:j}, {x:0, y:0}) <= 1; // quadrants are laid out like cells
             });
-        return {terrainQuads:g.tileGenerator.terrainQuads.size, tiledQuads:g.tileGenerator.tiledQuads.size, heal:tiles.filter(t => t.type === 'heal').length === n,
-            harm:tiles.filter(t => t.type === 'harm').length === n, inReach, subtypes:tiles.every(t => t.subtype === g.tileGenerator.attrs[t.type + 'Type'])};
+        return {terrainQuads:g.gameMap.tileGenerator.terrainQuads.size, tiledQuads:g.gameMap.tileGenerator.tiledQuads.size, heal:tiles.filter(t => t.type === 'heal').length === n,
+            harm:tiles.filter(t => t.type === 'harm').length === n, inReach, subtypes:tiles.every(t => t.subtype === g.gameMap.tileGenerator.attrs[t.type + 'Type'])};
     });
     expect(r).toEqual({terrainQuads:19, tiledQuads:7, heal:true, harm:true, inReach:true, subtypes:true});
 });
@@ -25,20 +25,20 @@ for (const [kind, max, other] of [['solid', 5, 'hole'], ['hole', 3, 'solid']]) {
     test(`each quadrant gets one connected clump of 0-${max} ${kind} tiles, there at once`, async ({page}) => {
         await startGame(page);
         const r = await page.evaluate(([kind, max, other]) => {
-            const g = hc.app.game, G = hc.hex, Q = g.tileGenerator.quads, sizes = new Set();
-            hc.app.game.tileGenerator.attrs[other + 'Max'] = hc.app.game.tileGenerator.attrs.floorMax = 0;
+            const g = hc.app.game, G = hc.hex, Q = g.gameMap.tileGenerator.quads, sizes = new Set();
+            hc.app.game.gameMap.tileGenerator.attrs[other + 'Max'] = hc.app.game.gameMap.tileGenerator.attrs.floorMax = 0;
             let ok = true;
-            hc.app.game.tileGenerator.attrs.wallChance = 0;
+            hc.app.game.gameMap.tileGenerator.attrs.wallChance = 0;
             for (let i = 0; i < 40; i++) {
                 g.seed = i; // a different map each time
-                g.tiles.clear();
-                g.tileGenerator.borders.clear();
-                g.tileGenerator.terrainQuads.delete('0,0');
-                g.tileGenerator.generateTerrain(0, 0);
-                const clump = [...g.tiles.values()].filter(t => t.kind === kind),
+                g.gameMap.tiles.clear();
+                g.gameMap.tileGenerator.borders.clear();
+                g.gameMap.tileGenerator.terrainQuads.delete('0,0');
+                g.gameMap.tileGenerator.generateTerrain(0, 0);
+                const clump = [...g.gameMap.tiles.values()].filter(t => t.kind === kind),
                     keys = new Set(clump.map(t => g.key(t.x, t.y)));
                 sizes.add(clump.length);
-                if (clump.length > max || g.tiles.size !== clump.length || clump.some(t => Q.of(t.x, t.y).join() !== '0,0')) ok = false;
+                if (clump.length > max || g.gameMap.tiles.size !== clump.length || clump.some(t => Q.of(t.x, t.y).join() !== '0,0')) ok = false;
                 // Connected: everything is reachable from the first one.
                 const seen = new Set(), todo = clump.slice(0, 1);
                 for (const t of todo) {
@@ -59,7 +59,7 @@ for (const [kind, max, other] of [['solid', 5, 'hole'], ['hole', 3, 'solid']]) {
 // clumps, no core), with every border a wall. A wall sits on the side of the quadrant whose
 // key comes first in the border's key. Helpers go on window.walls.
 const wallsOnly = page => page.evaluate(() => {
-    const g = hc.app.game, G = hc.hex, Q = g.tileGenerator.quads, T = hc.app.game.tileGenerator.attrs,
+    const g = hc.app.game, G = hc.hex, Q = g.gameMap.tileGenerator.quads, T = hc.app.game.gameMap.tileGenerator.attrs,
         quads = [[0, 0], ...Q.neighbours(0, 0)],
         touching = (side, other) => Q.cells(...side.split(',').map(Number))
             .filter(c => G.dirs.some(([dx, dy]) => Q.key(c.x + dx, c.y + dy) === other));
@@ -70,11 +70,11 @@ const wallsOnly = page => page.evaluate(() => {
     window.walls = {
         // Makes the seven quadrants again, in the given order of quadrant indexes.
         regenerate: (order = [0, 1, 2, 3, 4, 5, 6]) => {
-            g.tiles.clear();
-            g.fixtures.clear();
-            g.tileGenerator.terrainQuads.clear();
-            g.tileGenerator.borders.clear();
-            for (const n of order) g.tileGenerator.generateTerrain(...quads[n]);
+            g.gameMap.tiles.clear();
+            g.gameMap.fixtures.clear();
+            g.gameMap.tileGenerator.terrainQuads.clear();
+            g.gameMap.tileGenerator.borders.clear();
+            for (const n of order) g.gameMap.tileGenerator.generateTerrain(...quads[n]);
         },
         // (0,0)'s borders, each with the cells of its wall less the two corners, which
         // other walls share.
@@ -85,7 +85,7 @@ const wallsOnly = page => page.evaluate(() => {
                 return k === side || k === other;
             }))};
         }),
-        solid: c => g.tiles.get(g.key(c.x, c.y))?.kind === 'solid'
+        solid: c => g.gameMap.tiles.get(g.key(c.x, c.y))?.kind === 'solid'
     };
 });
 
@@ -110,8 +110,8 @@ test('the walls come out the same whatever order the quadrants are made in', asy
     await wallsOnly(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, {regenerate} = window.walls,
-            tiles = () => JSON.stringify([...g.tiles.keys()].sort());
-        hc.app.game.tileGenerator.attrs.doorMin = 0; // so the "never walled in" rule comes into it too
+            tiles = () => JSON.stringify([...g.gameMap.tiles.keys()].sort());
+        hc.app.game.gameMap.tileGenerator.attrs.doorMin = 0; // so the "never walled in" rule comes into it too
         regenerate([0, 1, 2, 3, 4, 5, 6]);
         const forwards = tiles();
         regenerate([6, 5, 4, 3, 2, 1, 0]);
@@ -124,7 +124,7 @@ test('door widths come from the settings; walls with no door never close a quadr
     await startGame(page);
     await wallsOnly(page);
     const r = await page.evaluate(() => {
-        const {regenerate, borders, solid} = window.walls, T = hc.app.game.tileGenerator.attrs,
+        const {regenerate, borders, solid} = window.walls, T = hc.app.game.gameMap.tileGenerator.attrs,
             openPerBorder = () => borders().map(({bk, inner}) => [bk, inner.filter(c => !solid(c)).length]);
         T.doorMin = T.doorMax = 3;
         regenerate();
@@ -144,9 +144,9 @@ test('a share of walls are holes', async ({page}) => {
     await wallsOnly(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game;
-        hc.app.game.tileGenerator.attrs.wallHoleChance = 100;
+        hc.app.game.gameMap.tileGenerator.attrs.wallHoleChance = 100;
         window.walls.regenerate();
-        return [...new Set([...g.tiles.values()].map(t => t.kind))];
+        return [...new Set([...g.gameMap.tiles.values()].map(t => t.kind))];
     });
     expect(r).toEqual(['hole']);
 });
@@ -155,9 +155,9 @@ test('no walls at a 0% chance', async ({page}) => {
     await startGame(page);
     await wallsOnly(page);
     const r = await page.evaluate(() => {
-        hc.app.game.tileGenerator.attrs.wallChance = 0;
+        hc.app.game.gameMap.tileGenerator.attrs.wallChance = 0;
         window.walls.regenerate();
-        return hc.app.game.tiles.size;
+        return hc.app.game.gameMap.tiles.size;
     });
     expect(r).toBe(0);
 });
@@ -165,16 +165,16 @@ test('no walls at a 0% chance', async ({page}) => {
 test('holes are placed after solid tiles and may replace them', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, T = hc.app.game.tileGenerator.attrs, free = hc.app.game.tileGenerator.quads.cells(0, 0).length - 1; // less the core's
+        const g = hc.app.game, T = hc.app.game.gameMap.tileGenerator.attrs, free = hc.app.game.gameMap.tileGenerator.quads.cells(0, 0).length - 1; // less the core's
         T.wallChance = 0;
         T.solidMin = T.solidMax = 1000; // every free cell of the quadrant
         T.holeMin = T.holeMax = 3;
-        g.tiles.clear();
-        g.fixtures.clear();
-        g.tileGenerator.borders.clear();
-        g.tileGenerator.terrainQuads.delete('0,0');
-        g.tileGenerator.generateTerrain(0, 0);
-        const kinds = [...g.tiles.values()].map(t => t.kind);
+        g.gameMap.tiles.clear();
+        g.gameMap.fixtures.clear();
+        g.gameMap.tileGenerator.borders.clear();
+        g.gameMap.tileGenerator.terrainQuads.delete('0,0');
+        g.gameMap.tileGenerator.generateTerrain(0, 0);
+        const kinds = [...g.gameMap.tiles.values()].map(t => t.kind);
         return {holes:kinds.filter(k => k === 'hole').length, solids:kinds.filter(k => k === 'solid').length === free - 3};
     });
     expect(r).toEqual({holes:3, solids:true});
@@ -193,7 +193,7 @@ test.describe('rules', () => {
             const g = hc.app.game, c = g.getPlayerCore(), d = hc.hex.dirs[0];
             const hp = g.hpOf(c);
             g.playerAct(c, d[0], d[1]);
-            return {lost:hp - g.hpOf(c), gone:!g.fixtures.has(g.key(d[0], d[1]))};
+            return {lost:hp - g.hpOf(c), gone:!g.gameMap.fixtures.has(g.key(d[0], d[1]))};
         });
         expect(r).toEqual({lost:1, gone:true});
     });
@@ -201,7 +201,7 @@ test.describe('rules', () => {
     for (const kind of ['solid', 'hole']) test(`nothing can move onto or be placed on a ${kind} tile`, async ({page}) => {
         const r = await page.evaluate(kind => {
             const g = hc.app.game, c = g.getPlayerCore(), [a, b] = hc.hex.dirs,
-                block = (x, y) => g.tiles.set(g.key(x, y), {x, y, kind, timer:0});
+                block = (x, y) => g.gameMap.tiles.set(g.key(x, y), {x, y, kind, timer:0});
             g.setGold(100);
             block(a[0], a[1]);
             const out = {
@@ -211,7 +211,7 @@ test.describe('rules', () => {
             
             // A group can't move in Fixed if any member would land on one. (A step of yours
             // that can't then tries Follow.)
-            g.tiles.clear();
+            g.gameMap.tiles.clear();
             g.playerPlace(a[0], a[1], c);
             block(a[0] + b[0], a[1] + b[1]);
             out.groupMove = !!g._resolveStep(g.boardView(), c.id, b[0], b[1], 'fixed');
@@ -226,7 +226,7 @@ test.describe('rules', () => {
         await putFixture(page, d[0], d[1], 'harm');
         const r = await page.evaluate(() => {
             const g = hc.app.game, d = hc.hex.dirs[0];
-            for (const [i, j] of hc.app.game.tileGenerator.quads.neighbours(0, 0)) g.tileGenerator.visitedQuads.add(i + ',' + j);
+            for (const [i, j] of hc.app.game.gameMap.tileGenerator.quads.neighbours(0, 0)) g.gameMap.tileGenerator.visitedQuads.add(i + ',' + j);
             g.piecesMoved();
             return g.isHarm(d[0], d[1]);
         });
@@ -264,11 +264,11 @@ test.describe('rules', () => {
             g.playerWait();
             const a = g.pieceAt(D[0][0], D[0][1]), m = D[2];
             for (const p of [c, a]) {
-                g.fixtures.set(g.key(p.x + m[0], p.y + m[1]), {...g.makeFixture(p.x + m[0], p.y + m[1], 'heal'), pool:1, revealedAt:0});
+                g.gameMap.fixtures.set(g.key(p.x + m[0], p.y + m[1]), {...g.makeFixture(p.x + m[0], p.y + m[1], 'heal'), pool:1, revealedAt:0});
                 g.setHp(p, g.maxHpOf(p) - 1);
             }
             g.playerAct(c, c.x + m[0], c.y + m[1]);
-            return [g.hpOf(c) === g.maxHpOf(c), g.hpOf(a) === g.maxHpOf(a), g.fixtures.size];
+            return [g.hpOf(c) === g.maxHpOf(c), g.hpOf(a) === g.maxHpOf(a), g.gameMap.fixtures.size];
         });
         expect(r).toEqual([true, true, 0]);
     });
@@ -276,8 +276,8 @@ test.describe('rules', () => {
     test('a heal gives only what\'s needed and keeps the rest; one nobody needs isn\'t used, and gives no gold', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game, c = g.getPlayerCore(), [d] = hc.hex.dirs, out = [];
-            g.fixtures.set(g.key(d[0], d[1]), {...g.makeFixture(d[0], d[1], 'heal'), pool:4, revealedAt:0});
-            const heal = g.fixtures.get(g.key(d[0], d[1])), gold = g.goldHeld();
+            g.gameMap.fixtures.set(g.key(d[0], d[1]), {...g.makeFixture(d[0], d[1], 'heal'), pool:4, revealedAt:0});
+            const heal = g.gameMap.fixtures.get(g.key(d[0], d[1])), gold = g.goldHeld();
             g.setHp(c, g.maxHpOf(c) - 1);
             g.playerAct(c, d[0], d[1]);
             out.push(g.hpOf(c) === g.maxHpOf(c), heal.pool, heal.uses);
@@ -285,7 +285,7 @@ test.describe('rules', () => {
             g.playerAct(c, 0, 0);
             g.playerWait();
             g.playerAct(c, d[0], d[1]);
-            out.push(heal.pool, heal.uses, g.fixtures.has(g.key(d[0], d[1])), g.goldHeld() - gold);
+            out.push(heal.pool, heal.uses, g.gameMap.fixtures.has(g.key(d[0], d[1])), g.goldHeld() - gold);
             return out;
         });
         expect(r).toEqual([true, 3, 1, 3, 1, true, 0]);

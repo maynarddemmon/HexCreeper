@@ -25,7 +25,7 @@ test('the piece menu stays open as turns go by (while all your pieces are down),
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.sleepTurns = 200;
+        g.gameMap.rules.sleepTurns = 200;
         g.setNeed(c, 'fatigue', g.needBounds(c, 'fatigue').lower);
     });
     await page.keyboard.press('Shift+S');

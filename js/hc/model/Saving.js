@@ -1,6 +1,8 @@
 /*  Saving a game (a module included in Game): the whole game as plain data, to be
     saved or exported (exportToObj), and back (importFromObj); and the save lockout, against
-    save scumming (canSave). Storing it, in localStorage or a file, is Persistence.js's. */
+    save scumming (canSave). Storing it, in localStorage or a file, is Persistence.js's.
+    The game's own state, its pieces (each with the id of its map), and each map in play
+    with its state (see GameMap.js), the current one first. */
 (pkg => {
     'use strict';
     
@@ -24,25 +26,73 @@
                 piecesPlaced:this.piecesPlaced,
                 lootOpened:this.lootOpened,
                 lootTaken:this.lootTaken,
-                objectives:this.objectives.map(s => ({...s})),
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), vitals:this.vitalsToData(p)
                 })),
-                ground:[...this.ground.values()].map(g => structuredClone(g)),
-                tiles:[...this.tiles.values()].map(t => ({...t})),
-                fixtures:[...this.fixtures.values()].map(f => structuredClone(f)),
-                tileGenerator:{type:this.tileGenerator.type, attrs:{...this.tileGenerator.attrs}, state:this.tileGenerator.exportState()},
-                spawnGenerator:{type:this.spawnGenerator.type, attrs:{...this.spawnGenerator.attrs}, state:this.spawnGenerator.exportState()},
-                enemyAI:{type:this.enemyAI.type, attrs:{...this.enemyAI.attrs}, state:this.enemyAI.exportState()},
-                seenCells:[...this.seenCells],
-                initiativeTurn:this.initiativeTurn,
                 lastSaveTurn:this.lastSaveTurn,
                 playerCoreId:this.playerCoreId,
                 selectedId:this.selectedId,
-                corePath:this.corePath.map(c => [...c]),
-                rules:{...this.rules},
-                gameMap:this.gameMap
+                maps:[this.mapToObj(this.gameMap)]
             };
+        },
+        
+        /*  Map in play m (see GameMap.js) as plain data, for exportToObj. */
+        mapToObj: function(m) {
+            return {
+                def:m.def,
+                rules:{...m.rules},
+                ...m.exportComponents(),
+                tiles:[...m.tiles.values()].map(t => ({...t})),
+                fixtures:[...m.fixtures.values()].map(f => structuredClone(f)),
+                ground:[...m.ground.values()].map(g => structuredClone(g)),
+                seenCells:[...m.seenCells],
+                objectives:m.objectives.map(s => ({...s})),
+                corePath:m.corePath.map(c => [...c]),
+                initiativeTurn:m.initiativeTurn
+            };
+        },
+        
+        /*  A map in play (see GameMap.js) from mapToObj's data o; throws if it's malformed.
+            Its board is the game's to fill in. */
+        mapFromObj: function(o) {
+            const isNum = v => Number.isFinite(v),
+                isArr = Array.isArray,
+                {isInventory} = pkg.Items;
+            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) ||
+                ![o.tiles, o.seenCells, o.corePath].every(isArr) ||
+                !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
+                !o.tiles.every(t => isNum(t?.x) && isNum(t.y) && typeof t.kind === 'string') ||
+                !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
+                    (f.inventory === undefined || isInventory(f.inventory)))
+            ) throw new Error('Malformed game data');
+            const defs = o.def?.objectives ?? [];
+            try {
+                for (const obj of defs) {
+                    pkg.goals.compile(obj.expression);
+                    pkg.goals.compileTemplate(obj.progress ?? '');
+                }
+            } catch (err) {
+                throw new Error('Malformed goal: ' + err.message, {cause:err});
+            }
+            const m = new pkg.GameMap(o.def);
+            // (Its components, with what they keep)
+            try {
+                m.makeComponents(this, o);
+            } catch (err) {
+                throw new Error('Malformed game data: ' + err.message, {cause:err});
+            }
+            m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
+            m.tiles = new Map(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
+            m.fixtures = new Map(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
+            m.ground = new Map(o.ground.filter(g => g.inventory.items.length)
+                .map(g => [this.key(g.x, g.y), structuredClone(g)]));
+            m.seenCells = new Set(o.seenCells);
+            m.objectives = defs.map((obj, i) => {
+                const s = o.objectives?.[i];
+                return {value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : ''};
+            });
+            m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            return m;
         },
         
         // Replaces this game with one from exportToObj(). Throws, leaving this game as it
@@ -54,41 +104,19 @@
                 {isVitals} = pkg.Vitals;
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
                 !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.lootOpened) || !isNum(o.lootTaken) ||
-                !pkg.isObj(o.rules) ||
-                ![o.pieces, o.tiles, o.seenCells, o.corePath].every(isArr) ||
+                !isArr(o.maps) || o.maps.length !== 1 || !isArr(o.pieces) ||
                 !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && typeof p.species === 'string' &&
                     isArr(p.backgrounds) &&
                     p.backgrounds.every(b => typeof b?.id === 'string' && typeof b.picked === 'boolean') &&
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
-                    isInventory(p.inventory) && isVitals(p.vitals)) ||
-                !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
-                !o.tiles.every(t => isNum(t?.x) && isNum(t.y) && typeof t.kind === 'string') ||
-                !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
-                    (f.inventory === undefined || isInventory(f.inventory)))
+                    isInventory(p.inventory) && isVitals(p.vitals))
             ) throw new Error('Malformed game data');
-            const rules = pkg.settings.resolveRules(o.rules, 'Saved game'),
-                objectives = o.gameMap?.objectives ?? [];
-            try {
-                for (const obj of objectives) {
-                    pkg.goals.compile(obj.expression);
-                    pkg.goals.compileTemplate(obj.progress ?? '');
-                }
-            } catch (err) {
-                throw new Error('Malformed goal: ' + err.message, {cause:err});
-            }
-            // The map's components, with what they keep (made before anything here changes).
-            let tileGenerator, spawnGenerator, enemyAI;
-            try {
-                const make = (Base, c) => {
-                    const component = Base.make(c?.type, this, c.attrs);
-                    component.importState(c.state);
-                    return component;
-                };
-                tileGenerator = make(pkg.TileGenerator, o.tileGenerator);
-                spawnGenerator = make(pkg.SpawnGenerator, o.spawnGenerator);
-                enemyAI = make(pkg.EnemyAI, o.enemyAI);
-            } catch (err) {
-                throw new Error('Malformed game data: ' + err.message, {cause:err});
+            // The maps in play (made before anything here changes), the current one first:
+            // each piece in one of them
+            const maps = o.maps.map(m => this.mapFromObj(m)),
+                byId = new Map(maps.map(m => [m.id, m]));
+            if (byId.size !== maps.length || !o.pieces.every(p => byId.has(p.mapId ?? null))) {
+                throw new Error('Malformed game data');
             }
             
             this.turn = o.turn;
@@ -105,15 +133,10 @@
             this.piecesPlaced = o.piecesPlaced;
             this.lootOpened = o.lootOpened;
             this.lootTaken = o.lootTaken;
-            this.objectives = objectives.map((obj, i) => {
-                const s = o.objectives?.[i];
-                return {value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : ''};
-            });
             this.effects = [];
             this.pendingKills = [];
             this.clearAnimation();
             this.pieces = new Map();
-            this.board = new Map();
             for (const p of o.pieces) {
                 const trail = isArr(p.trail) && p.trail.every(c => isArr(c) && c.length === 2 && c.every(Number.isInteger)) ? p.trail : [],
                     piece = {
@@ -129,28 +152,23 @@
                 } else {
                     delete piece.missiles;
                 }
+                piece.mapId ??= null;
                 this.pieces.set(p.id, piece);
-                this.board.set(this.key(p.x, p.y), p.id);
+                byId.get(piece.mapId).board.set(this.key(p.x, p.y), p.id);
             }
             this.nextBand = 1 + Math.max(0, ...[...this.pieces.values()].map(p => p.band ?? 0));
-            this.tiles = new Map(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
-            this.ground = new Map(o.ground.filter(g => g.inventory.items.length)
-                .map(g => [this.key(g.x, g.y), structuredClone(g)]));
-            this.fixtures = new Map(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
-            this.tileGenerator = tileGenerator;
-            this.spawnGenerator = spawnGenerator;
-            this.enemyAI = enemyAI;
-            this.seenCells = new Set(o.seenCells);
-            this.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            this.gameMap = maps[0];
+            this.mapDef = this.gameMap.def;
             this.lastSaveTurn = Number.isInteger(o.lastSaveTurn) ? o.lastSaveTurn : null;
             this.playerCoreId = o.playerCoreId;
             this.selectedId = o.selectedId;
-            this.rules = rules;
             // (Their vitals' bounds are the rules', so once they're in.)
             for (const p of o.pieces) this.vitalsFromData(this.pieces.get(p.id), p.vitals);
-            this.corePath = [];
-            for (const [x, y] of o.corePath) this.extendCorePath(x, y);
-            this.gameMap = o.gameMap ?? null;
+            // (The golden path, as long as its map's rules keep it: see extendCorePath)
+            for (const [i, m] of maps.entries()) {
+                m.corePath = o.maps[i].corePath.filter(c => isArr(c) && c.length === 2 && c.every(Number.isInteger))
+                    .map(c => [...c]).slice(-(m.rules.corePathLength + 1));
+            }
             this._sightKey = null;
             this.rebuildDecay();
         },
@@ -162,7 +180,7 @@
         
         /*  How many more turns till the game can be saved again: 0 if it can now. */
         saveTurnsLeft: function() {
-            const lockout = this.rules.saveLockout ?? 0;
+            const lockout = this.gameMap.rules.saveLockout ?? 0;
             return this.lastSaveTurn == null ? 0 : Math.max(0, this.lastSaveTurn + lockout - this.turn);
         },
         canSave: function() {return !this.over && this.saveTurnsLeft() === 0;},

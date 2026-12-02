@@ -46,7 +46,7 @@
                     if (hexDist(g, t) === 1) {
                         action = {kind:'attach', id:g.id, target:t.id};
                     } else {
-                        const route = this.searchRoute(g, (x, y) => hexDist({x, y}, t) === 1 && !this.board.has(this.key(x, y)), false),
+                        const route = this.searchRoute(g, (x, y) => hexDist({x, y}, t) === 1 && !this.gameMap.board.has(this.key(x, y)), false),
                             [x, y] = route?.[0] ?? [],
                             move = route && this.resolveStep(this.boardView(), g.id, x - g.x, y - g.y, 'follow');
                         if (move && !move.attack) action = {kind:'step', id:g.id, x, y};

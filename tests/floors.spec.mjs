@@ -14,7 +14,7 @@ const mudCosts2 = page => page.evaluate(() => {
 // Floor tiles of kind subtype at the cells given, [[x, y], ...]
 const putFloors = (page, subtype, cells) => page.evaluate(([subtype, cells]) => {
     const g = hc.app.game;
-    for (const [x, y] of cells) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
+    for (const [x, y] of cells) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
 }, [subtype, cells]);
 
 test('floor kinds come from init.json5, with a moveCost; bad ones are refused', async ({page}) => {
@@ -48,7 +48,7 @@ test('a step onto dear going costs its moveCost times an action; a group pays fo
     await putFloors(page, 'mud', [[1, 0], [1, -1]]);
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.apPool = '4';
+        g.gameMap.rules.apPool = '4';
         g.setGold(100);
         c.ap = 400;
         g.playerAct(c, 1, 0);                    // onto mud: 2
@@ -72,8 +72,8 @@ test('dear going never costs more than a piece\'s whole pool, but needs all of i
     await putFloors(page, 'mud', [[1, 0]]);
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.apPool = '1.5';
-        g.rules.apRecovery = '0';   // (so the turn ending, once it's spent, gives nothing back)
+        g.gameMap.rules.apPool = '1.5';
+        g.gameMap.rules.apRecovery = '0';   // (so the turn ending, once it's spent, gives nothing back)
         c.ap = 140;
         out.push(g.findMove(c, 1, 0), g.moveCost(c, g.findMove(c, 1, 0, 'fixed', false)));
         c.ap = 150;
@@ -88,9 +88,9 @@ test('enemies count dear going on their way to you', async ({page}) => {
     expect(await page.evaluate(() => {
         const g = hc.app.game;
         for (const {x, y} of hc.hex.disk(0, 0, 4)) {
-            if (y !== 0) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
+            if (y !== 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
         }
-        g.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'mud'));
+        g.gameMap.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'mud'));
         const field = g.distanceField(g.piecesOf('player'));
         // (1, 0) steps onto your core's plain cell: 1; (2, 0) onto the mud first: 2 more.
         return [field.get('1,0'), field.get('2,0'), field.get('3,0')];
@@ -125,7 +125,7 @@ test('a cell with no tile is the map\'s base floor, and costs what it does', asy
     await mudCosts2(page);
     expect(await page.evaluate(() => {
         const g = hc.app.game, out = [g.baseFloor().id, g.moveCostAt(5, 5)];
-        g.tileGenerator.attrs.baseFloor = 'mud';
+        g.gameMap.tileGenerator.attrs.baseFloor = 'mud';
         out.push(g.baseFloor().id, g.moveCostAt(5, 5));
         return out;
     })).toEqual(['stone_floor', 1, 'mud', 2]);
@@ -133,15 +133,15 @@ test('a cell with no tile is the map\'s base floor, and costs what it does', asy
 
 test('the proximity generator puts a clump of floor in each quadrant, which solids and holes may land on', async ({page}) => {
     expect(await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator.attrs, out = [];
+        const g = hc.app.game, T = g.gameMap.tileGenerator.attrs, out = [];
         Object.assign(T, {wallChance:0, floorMin:6, floorMax:6, floorType:'ice', solidMin:0, solidMax:0, holeMin:0, holeMax:0});
         const make = () => {
-            g.tiles.clear();
-            g.fixtures.clear();
-            g.tileGenerator.borders.clear();
-            g.tileGenerator.terrainQuads.delete('0,0');
-            g.tileGenerator.generateTerrain(0, 0);
-            return [...g.tiles.values()];
+            g.gameMap.tiles.clear();
+            g.gameMap.fixtures.clear();
+            g.gameMap.tileGenerator.borders.clear();
+            g.gameMap.tileGenerator.terrainQuads.delete('0,0');
+            g.gameMap.tileGenerator.generateTerrain(0, 0);
+            return [...g.gameMap.tiles.values()];
         };
         const floors = make();
         out.push(floors.length, floors.every(t => t.kind === 'floor' && t.subtype === 'ice'));
@@ -155,18 +155,18 @@ test('the proximity generator puts a clump of floor in each quadrant, which soli
 test('the caverns generator puts patches of floor on open cells, from its floorTable, under heals and the like', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game;
-        g.gameMap = {...g.gameMap, tileGenerator:{type:'caverns', attrs:{floorFrequency:40, floorTable:{mud:1}, healFrequency:60}}};
+        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{floorFrequency:40, floorTable:{mud:1}, healFrequency:60}}};
         g.seed = 3;
         g.reset();
-        for (const b of hc.hex.disk(0, 0, 3)) g.tileGenerator.makeBlock(b.x, b.y);
-        const floors = [...g.tiles.values()].filter(t => t.kind === 'floor');
+        for (const b of hc.hex.disk(0, 0, 3)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
+        const floors = [...g.gameMap.tiles.values()].filter(t => t.kind === 'floor');
         return {
             base:g.baseFloor().id,
             some:floors.length > 20,
             kinds:[...new Set(floors.map(t => t.subtype))],
-            onFloors:[...g.fixtures.values()].some(f => g.tiles.get(g.key(f.x, f.y))?.kind === 'floor'),
+            onFloors:[...g.gameMap.fixtures.values()].some(f => g.gameMap.tiles.get(g.key(f.x, f.y))?.kind === 'floor'),
             // (On open floor: what's under it, since a fixture may be in the way itself.)
-            fixturesOpen:[...g.fixtures.values()].every(f => ['floor', undefined].includes(g.tiles.get(g.key(f.x, f.y))?.kind))
+            fixturesOpen:[...g.gameMap.fixtures.values()].every(f => ['floor', undefined].includes(g.gameMap.tiles.get(g.key(f.x, f.y))?.kind))
         };
     });
     expect(r).toEqual({base:'cave_floor', some:true, kinds:['mud'], onFloors:true, fixturesOpen:true});

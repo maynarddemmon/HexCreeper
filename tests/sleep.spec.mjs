@@ -10,7 +10,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
-        Object.assign(g.rules, {
+        Object.assign(g.gameMap.rules, {
             fatigueTurnTick:'-1', thirstTurnTick:'-1', hungerTurnTick:'0', fatigueApTick:'-0.5', thirstApTick:'0',
             hungerApTick:'0', minFatigue:'0', lowerFatigue:'25', upperFatigue:'75', maxFatigue:'100',
             fatigueWeariness:'0.1', sleepTurns:20, sleepingEffectFatigue:'4', sleepingEffectWeariness:'1',
@@ -43,7 +43,7 @@ test('fatigue ticking down at or below its upper builds up weariness (a tenth of
 test('rest stops at the effective max, if weariness has brought that below the upper', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
-        Object.assign(g.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
+        Object.assign(g.gameMap.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
         g.changeWeariness(c, 30 * N);           // max 70: below the upper, 75
         g.playerRest(c);
         for (let i = 0; i < 6 && g.isResting(c); i++) g.playerWait();
@@ -148,7 +148,7 @@ test('nodding off can be called off: acting, being moved or resting wakes it', a
 test('sleeping, HP comes back as if hunger were high (no more if it is)', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
-        g.rules.hungerHighHp = '0.5';
+        g.gameMap.rules.hungerHighHp = '0.5';
         g.fixMaxHp(c, 10, 5);
         g.setNeed(c, 'fatigue', 25 * N);
         const hunger = g.needBounds(c, 'hunger');
@@ -294,7 +294,7 @@ test('the bars show what a lowered max is short of the base one, and what a rais
 test('after a rest a piece is restless, and after a sleep wakeful, for half the turns it rested or slept', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT, out = [];
-        Object.assign(g.rules, {settleTurns:1, restTurns:5, restingEffectFatigue:'0', sleepTurns:4});
+        Object.assign(g.gameMap.rules, {settleTurns:1, restTurns:5, restingEffectFatigue:'0', sleepTurns:4});
         // Settling called off: nothing
         g.playerRest(c);
         g.breakRest(c);
@@ -357,7 +357,7 @@ test('a bar\'s fill narrower than the bar is tall is no taller than it\'s wide',
 test('a rest that ends with fatigue at its upper (nothing else on the piece) makes it restless too', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
-        Object.assign(g.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
+        Object.assign(g.gameMap.rules, {settleTurns:1, restTurns:50, restingEffectFatigue:'10'});
         g.setNeed(c, 'fatigue', 50 * N);
         g.playerRest(c);
         for (let i = 0; i < 6 && g.isResting(c); i++) g.playerWait();
@@ -389,7 +389,7 @@ test('the data: weariness lifts twice as fast in sleep once fatigue is above its
     const rule = readData('rules.json5', {real:true}).rules.sleepingEffectWeariness,
         r = await page.evaluate(rule => {
             const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
-            g.rules.sleepingEffectWeariness = rule;
+            g.gameMap.rules.sleepingEffectWeariness = rule;
             return [50, 75, 76].map(f => {
                 g.setNeed(c, 'fatigue', f * N);
                 return g.sleepRule('sleepingEffectWeariness', c);

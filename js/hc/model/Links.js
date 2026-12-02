@@ -25,7 +25,7 @@
                 rankOf = p => {
                     if (memo.has(p.id)) return memo.get(p.id);
                     const rs = kids.get(p.id).map(rankOf).sort((a, b) => b - a);
-                    const r = Math.max(this.rules.rankBase, 1 + Math.min(rs[0] || 0, rs[1] || 0));
+                    const r = Math.max(this.gameMap.rules.rankBase, 1 + Math.min(rs[0] || 0, rs[1] || 0));
                     memo.set(p.id, r);
                     return r;
                 };
@@ -48,7 +48,7 @@
         /*  A cost rule's formula (placeCost: see Settings.js), of your
             core's level, your highest and your pieces' levels together, rounded down. */
         costRule: function(rule) {
-            return Math.floor(evaluate(this.rules[rule], COST_VARS,
+            return Math.floor(evaluate(this.gameMap.rules[rule], COST_VARS,
                 {coreLevel:this.coreLevel(), maxLevel:this.maxLevel(), levels:this.totalLevels()})) || 0;
         },
         // Empty cells adjacent to at least one player piece.

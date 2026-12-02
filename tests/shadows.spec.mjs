@@ -43,10 +43,10 @@ test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known'
         // known and the other not
         hc.cfg.VISION.fog = true;
         for (const x of [40, 44]) {
-            g.tiles.set(g.key(x, 0), g.makeTile(x, 0, 'solid', 'stone_wall'));
-            g.seenCells.add(g.key(x, 0));
+            g.gameMap.tiles.set(g.key(x, 0), g.makeTile(x, 0, 'solid', 'stone_wall'));
+            g.gameMap.seenCells.add(g.key(x, 0));
         }
-        for (const c of hc.hex.disk(40, 0, 1)) g.seenCells.add(g.key(c.x, c.y));
+        for (const c of hc.hex.disk(40, 0, 1)) g.gameMap.seenCells.add(g.key(c.x, c.y));
         hc.view.panTo(...hc.hex.center(42, 0), false);
     });
     const seen = await brightness(page, 40, 0, 1.15), unseen = await brightness(page, 44, 0, 1.15);
@@ -62,8 +62,8 @@ test('with the light above, a solid casts a shadow on the floor below it, and a 
         const g = hc.app.game;
         // A light straight above (whatever init.json5 has)
         Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', blur:2, length:0.5});
-        g.tiles.set(g.key(2, 0), g.makeTile(2, 0, 'solid', 'stone_wall'));
-        g.tiles.set(g.key(-2, 0), g.makeTile(-2, 0, 'hole', 'pit'));
+        g.gameMap.tiles.set(g.key(2, 0), g.makeTile(2, 0, 'solid', 'stone_wall'));
+        g.gameMap.tiles.set(g.key(-2, 0), g.makeTile(-2, 0, 'hole', 'pit'));
         hc.app.centerOn(false);
     });
     // Just below the solid: darker with shadows; just above it: the same.

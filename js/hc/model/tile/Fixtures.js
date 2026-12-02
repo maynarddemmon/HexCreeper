@@ -4,8 +4,8 @@
     Subtypes.js), and how a game makes, reveals, uses and breaks them (a module included in
     Game).
     
-    A cell has a tile (its terrain: open floor, or a solid or a hole: see Game.tiles) and
-    at most one fixture over it (Game.fixtures, "x,y" -> fixture), only on a cell you can
+    A cell has a tile (its terrain: open floor, or a solid or a hole: see GameMap.tiles) and
+    at most one fixture over it (GameMap.fixtures, "x,y" -> fixture), only on a cell you can
     stand on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
@@ -262,7 +262,7 @@
         
         // The fixture at (x, y) you know of (revealed), optionally of a given type, or null.
         fixtureAt: function(x, y, type) {
-            const f = this.fixtures.get(this.key(x, y));
+            const f = this.gameMap.fixtures.get(this.key(x, y));
             return f && f.revealedAt != null && (!type || f.type === type) ? f : null;
         },
         
@@ -305,7 +305,7 @@
         /*  Whether there's a fixture at (x, y) that's in the way: its moveCost is 0 or
             less (whether you know of it or not). */
         fixtureBlocks: function(x, y) {
-            const f = this.fixtures.get(this.key(x, y));
+            const f = this.gameMap.fixtures.get(this.key(x, y));
             return !!f && !(this.fixtureValue(f, 'moveCost') > 0);
         },
         
@@ -313,7 +313,7 @@
             its moveCost, or 1 (also for one in the way: what's in the way is the
             caller's to know, and a door opened costs what its floor does). */
         fixtureMoveCost: function(x, y) {
-            const f = this.fixtures.get(this.key(x, y)),
+            const f = this.gameMap.fixtures.get(this.key(x, y)),
                 v = f ? this.fixtureValue(f, 'moveCost') : 1;
             return v > 0 ? v : 1;
         },
@@ -324,7 +324,7 @@
             enemies' paths) count such a cell as one they can go on, an action dearer, for
             the step that opens it. */
         stepOpens: function(x, y) {
-            const f = this.fixtures.get(this.key(x, y));
+            const f = this.gameMap.fixtures.get(this.key(x, y));
             let retval = false;
             if (f && this.fixtureBlocks(x, y)) {
                 const kind = this.fixtureType(f),
@@ -378,17 +378,17 @@
         removeFixture: function(f, into = this.fixtureType(f).destroyInto) {
             const kind = this.fixtureType(f),
                 k = this.key(f.x, f.y);
-            this.fixtures.delete(k);
+            this.gameMap.fixtures.delete(k);
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
             if (pkg.floors.get(kind.floor)) {
-                this.tiles.set(k, this.makeTile(f.x, f.y, TILE_TYPE_FLOOR, kind.floor));
+                this.gameMap.tiles.set(k, this.makeTile(f.x, f.y, TILE_TYPE_FLOOR, kind.floor));
             }
             if (pkg.fixtures.get(into)) {
                 const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
                 if (f.revealedAt != null) g.revealedAt = this.turn;
-                this.fixtures.set(k, g);
+                this.gameMap.fixtures.set(k, g);
             }
             this._sightKey = null; // what's there may block sight differently
         },
@@ -482,7 +482,7 @@
             const step = this.canAfford(p) ? this.stepAction(p, x, y) : null,
                 done = !!step;
             if (done) {
-                this.actOnFixture(this.fixtures.get(this.key(x, y)), step.action);
+                this.actOnFixture(this.gameMap.fixtures.get(this.key(x, y)), step.action);
                 this.spend(p);
             }
             return done;
@@ -501,7 +501,7 @@
             null if it can't do any (it doesn't step, or attack, either: a barred door, say);
             undefined if there's no such fixture there. */
         stepAction: function(p, x, y) {
-            const f = p.owner === 'player' ? this.fixtureAt(x, y) : this.fixtures.get(this.key(x, y)),
+            const f = p.owner === 'player' ? this.fixtureAt(x, y) : this.gameMap.fixtures.get(this.key(x, y)),
                 onStep = f && this.fixtureBlocks(x, y) ? Object.entries(this.fixtureType(f).actions).filter(([, a]) => a.onStep).map(([name]) => name) : [];
             let retval;
             if (onStep.length) {
@@ -540,7 +540,7 @@
                 finds = (f, {mode, range}) => mode === 'instant'
                     ? !sight || sight.has(this.key(f.x, f.y))
                     : mode === 'proximity' && players.some(p => hexDist(p, f) <= range);
-            for (const f of this.fixtures.values()) {
+            for (const f of this.gameMap.fixtures.values()) {
                 const kind = this.fixtureType(f),
                     // One in the way shows once it's in sight, whatever its kind says.
                     reveal = this.fixtureBlocks(f.x, f.y) ? {mode:'instant', range:0} : kind.reveal;
@@ -556,7 +556,7 @@
         landOnFixtures: function(pieces) {
             for (const type of [FIXTURE_HARM, FIXTURE_HEAL, FIXTURE_LOOT]) {
                 for (const g of pieces) {
-                    const f = g.owner === 'player' && this.pieces.has(g.id) ? this.fixtures.get(this.key(g.x, g.y)) : null;
+                    const f = g.owner === 'player' && this.pieces.has(g.id) ? this.gameMap.fixtures.get(this.key(g.x, g.y)) : null;
                     if (f?.type === type && !this.over) this.useFixture(f, g);
                 }
             }
@@ -618,7 +618,7 @@
         /*  At the end of a turn: fixtures whose countdown (from when they were revealed) has
             run out are gone. */
         tickFixtures: function() {
-            for (const t of [...this.fixtures.values()]) {
+            for (const t of [...this.gameMap.fixtures.values()]) {
                 if (t.revealedAt != null) {
                     const {mode, n} = this.fixtureType(t).duration;
                     if (mode === 'countdown' && this.turn - t.revealedAt >= n) {
@@ -642,9 +642,9 @@
         is:thing => thing.subtype !== undefined && FIXTURE_TYPES.includes(thing.type),
         decayOf:function(f) {return this.fixtureType(f).decay;},
         each:function(fn) {
-            for (const f of this.fixtures.values()) fn(f);
+            for (const f of this.gameMap.fixtures.values()) fn(f);
         },
-        there:function(f) {return this.fixtures.get(this.key(f.x, f.y)) === f;},
+        there:function(f) {return this.gameMap.fixtures.get(this.key(f.x, f.y)) === f;},
         decay:function(f, decay) {
             if (!decay.contentsPreserved) delete f.inventory;
             this.removeFixture(f, decay.into);

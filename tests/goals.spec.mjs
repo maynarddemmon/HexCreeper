@@ -16,7 +16,7 @@ const evaluate = (page, src, values = {}) => page.evaluate(([src, values]) => {
     an empty board so nothing gets in the way. */
 const playWith = (page, goals, penalties = []) => page.evaluate(([goals, penalties]) => {
     const g = hc.app.game;
-    g.gameMap = {...g.gameMap, objectives:hc.goals.fromMap({goals, penalties})};
+    g.mapDef = {...g.mapDef, objectives:hc.goals.fromMap({goals, penalties})};
     hc.app.newGame();
     for (const p of g.piecesOf('enemy')) g.removePiece(p);
 }, [goals, penalties]);
@@ -28,7 +28,7 @@ const wait = page => page.evaluate(() => {
 
 const state = page => page.evaluate(() => {
     const g = hc.app.game;
-    return {over:g.over, outcome:g.outcome, lostBy:g.lostBy, objectives:g.objectives.map(({value, locked}) => ({value, locked}))};
+    return {over:g.over, outcome:g.outcome, lostBy:g.lostBy, objectives:g.gameMap.objectives.map(({value, locked}) => ({value, locked}))};
 });
 
 const goal = (expression, more = {}) => ({name:expression, expression, ...more});
@@ -88,8 +88,8 @@ test('every value an expression can use is a number, at the start of a game', as
     expect((await state(page)).objectives.every(s => s.value)).toBe(true);
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        return [hc.goals.compile('turn + coreHp + coreDist + quadsVisited')({value:n => ({turn:g.turn, coreHp:g.hpOf(g.getPlayerCore()), coreDist:0, quadsVisited:g.tileGenerator.visitedQuads.size})[n]})];
-    })).toEqual([await page.evaluate(() => 1 + hc.app.game.hpOf(hc.app.game.getPlayerCore()) + hc.app.game.tileGenerator.visitedQuads.size)]);
+        return [hc.goals.compile('turn + coreHp + coreDist + quadsVisited')({value:n => ({turn:g.turn, coreHp:g.hpOf(g.getPlayerCore()), coreDist:0, quadsVisited:g.gameMap.tileGenerator.visitedQuads.size})[n]})];
+    })).toEqual([await page.evaluate(() => 1 + hc.app.game.hpOf(hc.app.game.getPlayerCore()) + hc.app.game.gameMap.tileGenerator.visitedQuads.size)]);
 });
 
 test('kills, pieces lost and placed, and the core\'s distance are counted', async ({page}) => {
@@ -115,7 +115,7 @@ test('progress text fills in its expressions as play goes on, and stops once loc
         goal('kills > 0', {progress:'{max(kills, 7)} {kills > 0 ? 1 : 0}', required:false}),
         goal('turn > 50', {progress:'no braces'})
     ]);
-    const progress = () => page.evaluate(() => hc.app.game.objectives.map(s => s.progress));
+    const progress = () => page.evaluate(() => hc.app.game.gameMap.objectives.map(s => s.progress));
     expect(await progress()).toEqual(['Turn 1 of 3 (33.3%)', '7 0', 'no braces']);
     await wait(page);
     await wait(page);
@@ -126,7 +126,7 @@ test('progress text fills in its expressions as play goes on, and stops once loc
     const kept = await page.evaluate(() => {
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(hc.app.game.exportToObj())));
-        return copy.objectives.map(s => s.progress);
+        return copy.gameMap.objectives.map(s => s.progress);
     });
     expect(kept).toEqual(['Turn 3 of 3 (100%)', '7 0', 'no braces']);
 });
@@ -199,13 +199,13 @@ test('goals, their state and the outcome are saved with the game', async ({page}
     const kept = await page.evaluate(() => {
         const g = hc.app.game, data = JSON.parse(JSON.stringify(g.exportToObj())), copy = new hc.Game();
         copy.importFromObj(data);
-        return [copy.getMapObjectives().map(o => o.expression), copy.objectives, copy.outcome];
+        return [copy.getMapObjectives().map(o => o.expression), copy.gameMap.objectives, copy.outcome];
     });
     expect(kept).toEqual([['turn == 2', 'turn > 50'], [{value:true, locked:true, progress:''}, {value:false, locked:false, progress:''}], null]);
     
     const refused = await page.evaluate(() => {
         const data = hc.app.game.exportToObj();
-        data.gameMap = {...data.gameMap, objectives:[{kind:'goal', name:'x', expression:'alert(1)'}]};
+        data.maps[0].def = {...data.maps[0].def, objectives:[{kind:'goal', name:'x', expression:'alert(1)'}]};
         try {
             new hc.Game().importFromObj(data);
             return null;

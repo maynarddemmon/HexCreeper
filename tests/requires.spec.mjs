@@ -9,8 +9,8 @@ const setUp = async page => {
     await clearBoard(page);
     await page.evaluate(rules => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = '100';
-        g.rules.misfitPenalty = rules.misfitPenalty;
+        g.gameMap.rules.apPool = '100';
+        g.gameMap.rules.misfitPenalty = rules.misfitPenalty;
         for (const s of hc.STATS) c.stats[s] = 10;
         c.ap = g.apMax(c);
         window.give = kind => {
@@ -106,7 +106,7 @@ test('armour its stats slip past the hardMin of stays on, weighing twice as much
         const worn = g.inventoryTotals(c).weight;
         c.stats.con = 9;
         g.afterPlayerAction();
-        return [!!shirt.equipped, g.inventoryTotals(c).weight - worn, g.itemWeight(shirt) * g.rules.equippedWeight,
+        return [!!shirt.equipped, g.inventoryTotals(c).weight - worn, g.itemWeight(shirt) * g.gameMap.rules.equippedWeight,
             g.isWornMisfit(c, shirt)];
     });
     expect(r[0]).toBe(true);

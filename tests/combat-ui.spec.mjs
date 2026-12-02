@@ -11,12 +11,12 @@ test.beforeEach(async ({page}) => {
 test('attacks, kills, xp and harm go into the combat log, which shows its last lines', async ({page}) => {
     const log = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = '3';               // (so the turn doesn't end in between)
+        g.gameMap.rules.apPool = '3';               // (so the turn doesn't end in between)
         c.ap = 300;
         g.addPiece('core', 'enemy', 1, 0);
-        g.rules.hitMax = 0;                 // a miss
+        g.gameMap.rules.hitMax = 0;                 // a miss
         g.playerAct(c, 1, 0);
-        g.rules.hitMax = 100;               // then a kill
+        g.gameMap.rules.hitMax = 100;               // then a kill
         g.playerAct(c, 1, 0);
         return g.combatLog.map(({turn, ...e}) => [turn === g.turn, e]);
     });

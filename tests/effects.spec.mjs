@@ -14,11 +14,11 @@ const define = (page, type, data) => page.evaluate(([type, data]) => {
 // A fixture of the kind at (x, y), made as the game makes them but not yet revealed.
 const putHidden = (page, x, y, subtype) => page.evaluate(([x, y, subtype]) => {
     const g = hc.app.game;
-    g.fixtures.set(g.key(x, y), g.makeFixture(x, y, subtype));
+    g.gameMap.fixtures.set(g.key(x, y), g.makeFixture(x, y, subtype));
 }, [x, y, subtype]);
 
 // The fixture at (x, y), or null.
-const fixtureAt = (page, x, y) => page.evaluate(([x, y]) => hc.app.game.fixtures.get(hc.app.game.key(x, y)) ?? null, [x, y]);
+const fixtureAt = (page, x, y) => page.evaluate(([x, y]) => hc.app.game.gameMap.fixtures.get(hc.app.game.key(x, y)) ?? null, [x, y]);
 
 // Moves the core by (dx, dy) as its move, and the turn ends (by itself, once there's
 // nothing left to do, or else here).
@@ -142,7 +142,7 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     });
     await page.evaluate(() => {
         hc.cfg.VISION.fog = true;
-        hc.app.game.rules.visionRadius = '6';
+        hc.app.game.gameMap.rules.visionRadius = '6';
     });
     await putHidden(page, 0, -3, 'instant');   // in sight
     await putHidden(page, 0, -9, 'instant');   // out of sight
@@ -156,7 +156,7 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     const revealed = () => page.evaluate(() => {
         const g = hc.app.game;
         g.revealFixtures();
-        return Object.fromEntries(['0,-3', '0,-9', '1,0', '-3,0', '0,2'].map(k => [k, g.fixtures.get(k)?.revealedAt != null]));
+        return Object.fromEntries(['0,-3', '0,-9', '1,0', '-3,0', '0,2'].map(k => [k, g.gameMap.fixtures.get(k)?.revealedAt != null]));
     });
     expect(await revealed()).toEqual({'0,-3':true, '0,-9':false, '1,0':false, '-3,0':false, '0,2':true});
     expect(await page.evaluate(() => hc.app.game.canSee(hc.app.game.getPlayerCore(), {x:0, y:2}))).toBe(false);
@@ -169,7 +169,7 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     });
     await step(page, 1, 0);                             // onto the hidden one: found, and used
     expect(await revealed()).toMatchObject({'0,-9':false});
-    expect(await page.evaluate(() => hc.app.game.fixtures.has('1,0'))).toBe(false);
+    expect(await page.evaluate(() => hc.app.game.gameMap.fixtures.has('1,0'))).toBe(false);
 });
 
 test('a magnitude shows as showMagnitude says; the pool shows with showPool', async ({page}) => {
@@ -182,22 +182,22 @@ test('a magnitude shows as showMagnitude says; the pool shows with showPool', as
     const shown = () => page.evaluate(() => {
         const g = hc.app.game;
         g.revealFixtures();
-        return ['3,0', '0,3'].map(k => [g.fixtures.get(k).revealedAt != null, g.fixtures.get(k).shown]);
+        return ['3,0', '0,3'].map(k => [g.gameMap.fixtures.get(k).revealedAt != null, g.gameMap.fixtures.get(k).shown]);
     });
     expect(await shown()).toEqual([[true, false], [true, false]]);
     await step(page, 1, 0);
     await step(page, 1, 0);                              // next to "near"
     expect(await shown()).toEqual([[true, true], [true, false]]);
-    expect(await page.evaluate(() => hc.app.game.fixtureType(hc.app.game.fixtures.get('3,0')).showPool)).toBe(true);
+    expect(await page.evaluate(() => hc.app.game.fixtureType(hc.app.game.gameMap.fixtures.get('3,0')).showPool)).toBe(true);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.board.delete(g.key(c.x, c.y));
+        g.gameMap.board.delete(g.key(c.x, c.y));
         c.x = 0;
         c.y = 2;
-        g.board.set(g.key(0, 2), c.id);
+        g.gameMap.board.set(g.key(0, 2), c.id);
     });
     await step(page, 0, 1);                              // onto "secret": used, so shown
-    expect(await page.evaluate(() => hc.app.game.fixtures.get('0,3').shown)).toBe(true);
+    expect(await page.evaluate(() => hc.app.game.gameMap.fixtures.get('0,3').shown)).toBe(true);
 });
 
 test('a countdown runs from when the fixture is revealed', async ({page}) => {
@@ -212,7 +212,7 @@ test('a countdown runs from when the fixture is revealed', async ({page}) => {
     expect(await page.evaluate(at => {
         const g = hc.app.game, out = [];
         while (g.turn - at < 3) {
-            out.push([g.turn - at, g.fixtures.has('3,0')]);
+            out.push([g.turn - at, g.gameMap.fixtures.has('3,0')]);
             g.playerWait();
         }
         return out;

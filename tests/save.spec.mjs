@@ -19,15 +19,15 @@ const playABit = page => page.evaluate(() => {
 const snapshot = page => page.evaluate(() => {
     hc.app.game.cellsInSight();
     const g = hc.app.game,
-        T = g.tileGenerator,
+        T = g.gameMap.tileGenerator,
         sorted = a => [...a].sort();
     return {
-        turn:g.turn, gold:g.goldHeld(), lootTaken:g.lootTaken, over:g.over, quadRadius:hc.app.game.tileGenerator.quads.radius,
+        turn:g.turn, gold:g.goldHeld(), lootTaken:g.lootTaken, over:g.over, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius,
         pieces:[...g.pieces.values()].map(p => JSON.stringify(p)).sort(),
-        tiles:[...g.tiles.values()].map(t => JSON.stringify(t)).sort(),
-        components:[T.type, g.spawnGenerator.type, g.enemyAI.type, JSON.stringify(g.enemyAI.attrs)], rules:JSON.stringify(g.rules),
+        tiles:[...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort(),
+        components:[T.type, g.gameMap.spawnGenerator.type, g.gameMap.enemyAI.type, JSON.stringify(g.gameMap.enemyAI.attrs)], rules:JSON.stringify(g.gameMap.rules),
         terrainQuads:sorted(T.terrainQuads), tiledQuads:sorted(T.tiledQuads), visitedQuads:sorted(T.visitedQuads),
-        seenCells:sorted(g.seenCells), borders:[...T.borders].map(String).sort(), corePath:g.corePath,
+        seenCells:sorted(g.gameMap.seenCells), borders:[...T.borders].map(String).sort(), corePath:g.gameMap.corePath,
         coreAt:hc.app.game.pieceAt(g.getPlayerCore().x, g.getPlayerCore().y)?.id === g.playerCoreId,
         selectedId:g.selectedId
     };
@@ -58,12 +58,12 @@ test('a game\'s rules are saved with it, whatever its map now says', async ({pag
     await startGame(page);
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.placeCost = '9 * coreLevel';
+        g.gameMap.rules.placeCost = '9 * coreLevel';
         const data = JSON.parse(JSON.stringify(g.exportToObj()));
         g.reset();
-        const before = g.rules.placeCost;
+        const before = g.gameMap.rules.placeCost;
         g.importFromObj(data);
-        return [before, g.rules.placeCost];
+        return [before, g.gameMap.rules.placeCost];
     })).toEqual(['4 + ceil(levels / 2)', '9 * coreLevel']);
 });
 
@@ -190,7 +190,7 @@ for (const [what, contents, msg] of [
 test('once saved, the game can\'t be saved (or exported) again till saveLockout turns have gone by', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await page.evaluate(() => {hc.app.game.rules.saveLockout = 3;});
+    await page.evaluate(() => {hc.app.game.gameMap.rules.saveLockout = 3;});
     const save = button(page, T('lbl-save')), exp = button(page, T('lbl-export'));
     await expect(save).not.toHaveClass(/disabled/);
     await saveWithButton(page);
@@ -207,7 +207,7 @@ test('once saved, the game can\'t be saved (or exported) again till saveLockout 
     await page.evaluate(() => {hc.app.game.playerWait(); hc.view.draw();});
     await expect(save).not.toHaveClass(/disabled/);
     // An export counts as a save.
-    await page.evaluate(() => {hc.app.game.rules.saveLockout = 3;});
+    await page.evaluate(() => {hc.app.game.gameMap.rules.saveLockout = 3;});
     const download = page.waitForEvent('download');
     await exp.click();
     await download;
@@ -218,12 +218,12 @@ test('a save loaded carries its turn, so it can\'t be saved at once; saveLockout
     await startGame(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, pm = new hc.PersistenceManager(g, 'hc.test-save'), out = [];
-        g.rules.saveLockout = 10;
+        g.gameMap.rules.saveLockout = 10;
         g.playerWait();
         out.push(g.canSave(), pm.save(), g.canSave());
         g.lastSaveTurn = null;
         out.push(g.canSave(), pm.restore(), g.canSave(), g.saveTurnsLeft());
-        g.rules.saveLockout = 0;
+        g.gameMap.rules.saveLockout = 0;
         out.push(g.canSave());
         pm.clear();
         return out;

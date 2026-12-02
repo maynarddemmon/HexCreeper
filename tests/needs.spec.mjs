@@ -6,7 +6,7 @@ import {startGame, clearBoard, T} from './helpers.mjs';
     and water), whatever the data's tuning. */
 
 const pinNeeds = page => page.evaluate(() => {
-    const g = hc.app.game, r = g.rules,
+    const g = hc.app.game, r = g.gameMap.rules,
         set = (need, v) => Object.entries(v).forEach(([k, f]) => r[need + k] = f);
     for (const n of ['Thirst', 'Hunger', 'Fatigue']) {
         Object.assign(r, {['min' + n]:'0', ['lower' + n]:'25 * (con / 10)', ['upper' + n]:'75 * (con / 10)', ['max' + n]:'100 * (con / 10)'});
@@ -45,7 +45,7 @@ test('needs go down each turn, and for each action point spent, kept within thei
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
             needsOf = (g, p) => Object.fromEntries(['thirst', 'hunger', 'fatigue'].map(n => [n, g.needValue(p, n)]));
-        g.rules.placeCost = '0';
+        g.gameMap.rules.placeCost = '0';
         g.playerWait();
         out.push(needsOf(g, c));                // a turn: -0.25, -0.25, -0.1
         g.spend(c, 200);                        // 2 points: -0.1, -0.1, -0.3
@@ -81,8 +81,8 @@ test('hunger: low, HP lost each turn (in hundredths, and it can kill); high, HP 
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.hungerTurnTick = '0';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.hungerTurnTick = '0';
         g.fixMaxHp(c, 10);
         g.setNeed(c, 'hunger', 2000);                  // low: -0.25 a turn
         for (let i = 0; i < 4; i++) g.playerWait();
@@ -108,7 +108,7 @@ test('needs can change stats (fatigue\'s rules, 0 for now)', async ({page}) => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [g.statVars(c).str];
         g.setNeed(c, 'fatigue', 1000);
         out.push(g.statVars(c).str);
-        g.rules.fatigueLowStats = '-2';
+        g.gameMap.rules.fatigueLowStats = '-2';
         out.push(g.statVars(c).str, g.statRule('defence', c));
         return out;
     });
@@ -121,8 +121,8 @@ test('eating and drinking: a dose (what\'s left, if less, does less), for the co
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.inventory.items.length = 0;
         const jerky = g.makeItem('centipede_jerky', 2), flask = g.makeItem('flask');
         g.addItem(c, jerky);
@@ -149,15 +149,15 @@ test('fluids go only in what holds fluids; flasks fill from a stream or pool, an
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         const flask = g.makeItem('flask'), pouch = g.makeItem('belt_pouch'), water = g.makeItem('water', 10);
         g.addItem(c, flask);
         g.addItem(c, pouch);
         out.push(g.addProblem(c, water), g.addProblem(pouch, water), g.addProblem(flask, g.makeItem('dagger')), g.addProblem(flask, water));
         out.push(g.fillProblem(c, flask.id), g.fillProblem(c, pouch.id));
-        g.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'pool'});
+        g.gameMap.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'pool'});
         out.push(g.fluidSources(c).map(s => s.ref + '@' + s.dir));
         out.push(g.playerFill(c, flask.id), g.countOf(flask, 'water'), g.itemLabel(flask.inventory.items[0]));
         g.setNeed(c, 'thirst', 1000);
@@ -199,7 +199,7 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
         g.addItem(c, flask);
         g.addItem(c, jerky);
         flask.expanded = true;
-        g.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'stream'});
+        g.gameMap.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'stream'});
         g.setNeed(c, 'thirst', 2000);
         return {flask:flask.id, jerky:jerky.id};
     });
@@ -247,8 +247,8 @@ test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.placeCost = '0';
-        g.rules.apPool = '10';
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         g.fixMaxHp(c, 10, 1);   // (fixed, as its max HP is worked out again: see syncMaxHp)
         const stalk = hc.items.get('crawler_stalk');
@@ -294,10 +294,10 @@ test('a need\'s Stats: per stat ({stat:formula}) or one formula for all; max HP 
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), b = g.needBounds(c, 'fatigue'), out = [];
-        g.rules.maxHp = '10 + con';
+        g.gameMap.rules.maxHp = '10 + con';
         delete c.fixedHp;   // (the test core's)
-        g.rules.fatigueLowStats = {str:'-1', con:'-2'};
-        g.rules.thirstLowStats = '-1';
+        g.gameMap.rules.fatigueLowStats = {str:'-1', con:'-2'};
+        g.gameMap.rules.thirstLowStats = '-1';
         c.stats.str = c.stats.con = c.stats.cha = 10;
         g.syncVitals(c);    // (its stats and rules changed)
         g.setHp(c, Infinity);
@@ -326,7 +326,7 @@ test('a need\'s Stats: per stat ({stat:formula}) or one formula for all; max HP 
 
 test('the data: fatigue, low, takes 1 from str, agl, dex, con and wil', async ({page}) => {
     await startGame(page);
-    expect(await page.evaluate(() => hc.app.game.rules.fatigueLowStats))
+    expect(await page.evaluate(() => hc.app.game.gameMap.rules.fatigueLowStats))
         .toEqual({str:'-1', agl:'-1', dex:'-1', con:'-1', wil:'-1'});
 });
 
@@ -344,7 +344,7 @@ test('the character sheet shows a stat its needs change as it is now, in red, it
     await startGame(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.fatigueLowStats = {str:'-1'};
+        g.gameMap.rules.fatigueLowStats = {str:'-1'};
         c.stats.str = 10;
         g.changeNeed(c, 'fatigue', g.needBounds(c, 'fatigue').lower - g.needValue(c, 'fatigue'));
         g.selectedId = c.id;
@@ -386,7 +386,7 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
             // No needs: as it is
             none:g.consumedGain({}, 'thirst', 500)
         };
-        g.rules.consumeEmptyFactor = 3;
+        g.gameMap.rules.consumeEmptyFactor = 3;
         out.three = per(0, 1);
         return out;
     });

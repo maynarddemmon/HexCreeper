@@ -8,7 +8,7 @@ const fixturesWith = async (page, attrs) => {
         const g = hc.app.game;
         g.seed = 99;
         g.reset();
-        return [...g.fixtures.values()].map(f => ({...f}));
+        return [...g.gameMap.fixtures.values()].map(f => ({...f}));
     });
 };
 
@@ -45,7 +45,7 @@ test('a player piece landing on loot takes it: its gold is yours and the loot is
     const r = await page.evaluate(() => {
         const g = hc.app.game, before = [g.goldHeld(), g.lootTaken];
         g.playerAct(g.getPlayerCore(), 1, 0);
-        return [before, [g.goldHeld(), g.lootTaken], g.fixtures.has('1,0')];
+        return [before, [g.goldHeld(), g.lootTaken], g.gameMap.fixtures.has('1,0')];
     });
     expect(r[1]).toEqual([r[0][0] + 25, r[0][1] + 25]);
     expect(r[2]).toBe(false);
@@ -59,7 +59,7 @@ test('placing a piece on loot takes it too', async ({page}) => {
         const g = hc.app.game;
         g.setGold(100);
         g.playerPlace(1, 0, g.getPlayerCore());
-        return [g.goldHeld(), g.fixtures.has('1,0')];
+        return [g.goldHeld(), g.gameMap.fixtures.has('1,0')];
     });
     expect(r).toEqual([100 - 5 + 12, false]);
 });
@@ -72,7 +72,7 @@ test('enemies leave loot where it is', async ({page}) => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 5, 0), gold = g.goldHeld();
         g.moveGroup(e, 1, 0);
         g.landOnFixtures([e]);
-        return [e.x, g.fixtures.get('6,0')?.type, g.goldHeld() === gold];
+        return [e.x, g.gameMap.fixtures.get('6,0')?.type, g.goldHeld() === gold];
     });
     expect(r).toEqual([6, 'loot', true]);
 });
@@ -84,7 +84,7 @@ test('loot is saved as it is', async ({page}) => {
     const kept = await page.evaluate(() => {
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(hc.app.game.exportToObj())));
-        return copy.fixtures.get('2,0');
+        return copy.gameMap.fixtures.get('2,0');
     });
     expect(kept).toEqual(loot);
     expect(kept.pool).toBe(17);
@@ -97,15 +97,15 @@ test('opening loot counts toward goals, and the count is saved', async ({page}) 
     await putLoot(page, 2, 0, 5);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore();
-        g.gameMap = {...g.gameMap, objectives:hc.goals.fromMap({goals:[{name:'Looter', expression:'lootOpened >= 2', progress:'{lootOpened}/2'}]})};
-        g.objectives = [{value:false, locked:false, progress:''}];
+        g.gameMap.def = {...g.gameMap.def, objectives:hc.goals.fromMap({goals:[{name:'Looter', expression:'lootOpened >= 2', progress:'{lootOpened}/2'}]})};
+        g.gameMap.objectives = [{value:false, locked:false, progress:''}];
         g.playerAct(core, 1, 0);
-        const after1 = [g.lootOpened, g.objectives[0].progress, g.outcome];
+        const after1 = [g.lootOpened, g.gameMap.objectives[0].progress, g.outcome];
         g.playerWait();
         g.playerAct(core, 2, 0);
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        return [after1, [g.lootOpened, g.objectives[0].progress, g.outcome], copy.lootOpened, [g.lootTaken, copy.lootTaken]];
+        return [after1, [g.lootOpened, g.gameMap.objectives[0].progress, g.outcome], copy.lootOpened, [g.lootTaken, copy.lootTaken]];
     });
     expect(r).toEqual([[1, '1/2', null], [2, '2/2', 'won'], 2, [10, 10]]);
 });

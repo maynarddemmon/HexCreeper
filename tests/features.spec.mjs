@@ -32,7 +32,7 @@ test.beforeEach(async ({page}) => {
             F.byId.set(id, {id, name:entry.name, description:'', ...F.parse(entry, id)});
         }
         hc.floors.get('mud').moveCost = 2;
-        hc.app.game.rules.apPool = hc.app.game.rules.apRecovery = '3';
+        hc.app.game.gameMap.rules.apPool = hc.app.game.gameMap.rules.apRecovery = '3';
         hc.app.game.getPlayerCore().ap = 300;
     }, KINDS);
 });
@@ -69,7 +69,7 @@ test('a step onto a fixture costs its moveCost times the floor\'s', async ({page
     await putFixture(page, 0, 1, 'rubbish');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [g.moveCostAt(1, 0), g.moveCostAt(0, 1)];
-        g.rules.apRecovery = '0';   // (so the turn ending when it's spent gives nothing back)
+        g.gameMap.rules.apRecovery = '0';   // (so the turn ending when it's spent gives nothing back)
         g.playerAct(c, 1, 0);
         out.push(c.ap);
         return out;
@@ -85,7 +85,7 @@ test('a fixture whose moveCost is 0 or less is in the way, as a solid is', async
         const shut = () => [g.isOpen(1, 0), g.legalMoves(c).some(m => m.x === 1 && m.y === 0), g.placeCells(c).some(q => q.x === 1 && q.y === 0),
             g.jumpTargets(c).some(q => q.x === 2 && q.y === 0)];
         out.shut = shut();
-        g.fixtures.get('1,0').state.open = true;
+        g.gameMap.fixtures.get('1,0').state.open = true;
         out.open = shut();
         return out;
     });
@@ -98,7 +98,7 @@ test('a fixture blocks as much sight as its material\'s opacity times its covera
     await putFixture(page, 0, 1, 'wall');
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = [g.seeThrough(1, 0), g.seeThrough(0, 1)];
-        g.fixtures.get('1,0').state.open = true;
+        g.gameMap.fixtures.get('1,0').state.open = true;
         out.push(g.seeThrough(1, 0));
         // Behind the wall, out of sight.
         g._sightKey = null;
@@ -118,12 +118,12 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
         // attacked (in attack mode), but it can't be harmed.
         const hard = g.attackTargets(c).find(m => m.x === 0 && m.y === 1);
         out.push(!!hard && !g.couldHarm(c, hard));
-        out.push(g.legalMoves(c).some(m => m.x === 1 && m.y === 0), g.playerAct(c, 1, 0), g.fixtures.get('1,0').hp);
+        out.push(g.legalMoves(c).some(m => m.x === 1 && m.y === 0), g.playerAct(c, 1, 0), g.gameMap.fixtures.get('1,0').hp);
         g.playerAttack(c, 1, 0);
-        out.push(g.fixtures.get('1,0').hp);
+        out.push(g.gameMap.fixtures.get('1,0').hp);
         g.playerAttack(c, 1, 0);
-        const f = g.fixtures.get('1,0');
-        out.push(f.subtype, f.revealedAt === g.turn, g.tiles.get('1,0')?.subtype, g.isOpen(1, 0), [c.x, c.y]);
+        const f = g.gameMap.fixtures.get('1,0');
+        out.push(f.subtype, f.revealedAt === g.turn, g.gameMap.tiles.get('1,0')?.subtype, g.isOpen(1, 0), [c.x, c.y]);
         return out;
     });
     expect(r).toEqual([true, false, false, 2, 1, 'rubbish', true, 'mud', true, [0, 0]]);
@@ -134,7 +134,7 @@ test('a fixture used up or run out leaves its destroyInto too', async ({page}) =
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.playerAct(c, 1, 0);
-        return [g.fixtures.get('1,0')?.subtype, g.goldHeld() > 0];
+        return [g.gameMap.fixtures.get('1,0')?.subtype, g.goldHeld() > 0];
     });
     expect(r).toEqual(['rubbish', true]);
 });
@@ -144,8 +144,8 @@ test('a fixture in the way shows once it\'s in sight, whatever its kind\'s revea
         const g = hc.app.game, F = hc.fixtures;
         F.byId.set('hidden_wall', {...F.get('wall'), id:'hidden_wall', reveal:{mode:'hidden', range:0}});
         F.byId.set('hidden_rubbish', {...F.get('rubbish'), id:'hidden_rubbish', reveal:{mode:'hidden', range:0}});
-        g.fixtures.set('2,0', g.makeFixture(2, 0, 'hidden_wall'));
-        g.fixtures.set('0,2', g.makeFixture(0, 2, 'hidden_rubbish'));
+        g.gameMap.fixtures.set('2,0', g.makeFixture(2, 0, 'hidden_wall'));
+        g.gameMap.fixtures.set('0,2', g.makeFixture(0, 2, 'hidden_rubbish'));
         g.revealFixtures();
         return [g.fixtureAt(2, 0)?.subtype ?? null, g.fixtureAt(0, 2)];
     });
@@ -157,11 +157,11 @@ test('a fixture\'s HP and state are saved with it', async ({page}) => {
     await putFixture(page, 0, 1, 'wall', {hp:1});
     const r = await page.evaluate(() => {
         const g = hc.app.game;
-        g.fixtures.get('1,0').state.open = true;
+        g.gameMap.fixtures.get('1,0').state.open = true;
         const data = JSON.parse(JSON.stringify(g.exportToObj()));
-        g.fixtures.get('1,0').state.open = false;
+        g.gameMap.fixtures.get('1,0').state.open = false;
         g.importFromObj(data);
-        return [g.fixtures.get('1,0').state, g.fixtures.get('0,1').hp, g.isOpen(1, 0)];
+        return [g.gameMap.fixtures.get('1,0').state, g.gameMap.fixtures.get('0,1').hp, g.isOpen(1, 0)];
     });
     expect(r).toEqual([{open:true}, 1, true]);
 });
@@ -177,16 +177,16 @@ test('pointing at a fixture that can be broken says how tough it is', async ({pa
 // around the start: where its fixtures are, {x,y: [type, subtype]}.
 const generated = (page, type, attrs, r) => page.evaluate(([type, attrs, r]) => {
     const g = hc.app.game;
-    g.gameMap = {...g.gameMap, tileGenerator:{type, attrs}};
+    g.mapDef = {...g.mapDef, tileGenerator:{type, attrs}};
     g.seed = 7;
     g.reset();
-    const T = g.tileGenerator;
+    const T = g.gameMap.tileGenerator;
     if (type === 'caverns') {
         for (const b of hc.hex.disk(0, 0, r)) T.makeBlock(b.x, b.y);
     } else {
         for (const q of hc.hex.disk(0, 0, r)) T.generateTiles(q.x, q.y);
     }
-    return Object.fromEntries([...g.fixtures.values()].map(f => [f.x + ',' + f.y, [f.type, f.subtype]]));
+    return Object.fromEntries([...g.gameMap.fixtures.values()].map(f => [f.x + ',' + f.y, [f.type, f.subtype]]));
 }, [type, attrs, r]);
 
 test('the caverns put features (featureTable) on cavern floor, off the tunnels\' paths; the rest are where they were', async ({page}) => {
@@ -197,7 +197,7 @@ test('the caverns put features (featureTable) on cavern floor, off the tunnels\'
     expect(features.every(k => some[k][1] === 'wall')).toBe(true);
     expect(Object.fromEntries(Object.entries(some).filter(([, f]) => f[0] !== 'feature'))).toEqual(none);
     expect(await page.evaluate(keys => {
-        const T = hc.app.game.tileGenerator;
+        const T = hc.app.game.gameMap.tileGenerator;
         return keys.every(k => {
             const [x, y] = k.split(',').map(Number);
             return T.isCavernFloor(x, y, T.near(...T.blocks.of(x, y)));
@@ -233,12 +233,12 @@ test('Attack hits a cell next to the piece, for an action, without stepping: a f
         // The bush (passable, HP), the enemy and the hard one (its DR is too much, but it
         // can still be attacked); not the rubbish (no HP).
         out.targets = g.attackTargets(c).map(q => q.x + ',' + q.y).sort();
-        out.hit = [g.playerAttack(c, 1, 0), g.fixtures.get('1,0').hp, c.ap, [c.x, c.y]];
+        out.hit = [g.playerAttack(c, 1, 0), g.gameMap.fixtures.get('1,0').hp, c.ap, [c.x, c.y]];
         g.playerAttack(c, 1, 0);
-        out.broken = g.fixtures.get('1,0').subtype;
+        out.broken = g.gameMap.fixtures.get('1,0').subtype;
         out.enemy = [g.playerAttack(c, -1, 0), g.pieces.has(e.id)];
-        const hp = g.fixtures.get('0,1').hp;
-        out.hard = [g.playerAttack(c, 0, 1), g.fixtures.get('0,1').hp === hp];
+        const hp = g.gameMap.fixtures.get('0,1').hp;
+        out.hard = [g.playerAttack(c, 0, 1), g.gameMap.fixtures.get('0,1').hp === hp];
         out.not = g.playerAttack(c, -1, 1);
         return out;
     });
@@ -256,7 +256,7 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
     await page.keyboard.press('f');
     await expect(page.getByText(T('status-attack'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
-    expect(await page.evaluate(() => [hc.app.game.fixtures.get('1,0').hp, hc.view.attackMode])).toEqual([1, false]);
+    expect(await page.evaluate(() => [hc.app.game.gameMap.fixtures.get('1,0').hp, hc.view.attackMode])).toEqual([1, false]);
 });
 
 test('a damaged feature shows its HP bar', async ({page}) => {
@@ -286,12 +286,12 @@ test('an orientable fixture faces a way: the cells round it are its front, sides
     await putDoor(page);
     await putFixture(page, 0, 1, 'wall');
     const r = await page.evaluate(() => {
-        const g = hc.app.game, door = g.fixtures.get('1,0'), D = hc.hex.dirs;
+        const g = hc.app.game, door = g.gameMap.fixtures.get('1,0'), D = hc.hex.dirs;
         return {
             door:D.map(([dx, dy]) => g.fixtureSide(door, 1 + dx, dy)),
             far:g.fixtureSide(door, 5, 5),
             // Not orientable: any side.
-            wall:g.fixtureSide(g.fixtures.get('0,1'), 0, 0),
+            wall:g.fixtureSide(g.gameMap.fixtures.get('0,1'), 0, 0),
             // A new one gets a facing, 0 to 5.
             made:[0, 1, 2, 3].map(() => g.makeFixture(0, 0, 'door').facing).every(f => Number.isInteger(f) && f >= 0 && f < 6)
         };
@@ -302,13 +302,13 @@ test('an orientable fixture faces a way: the cells round it are its front, sides
 test('a fixture\'s actions: what a piece of yours next to it can do, from the sides each allows, when its state allows', async ({page}) => {
     await putDoor(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs, door = g.fixtures.get('1,0'), out = {};
-        g.rules.apRecovery = '3';
+        const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs, door = g.gameMap.fixtures.get('1,0'), out = {};
+        g.gameMap.rules.apRecovery = '3';
         const at = dir => {
-            g.board.delete(g.key(c.x, c.y));
+            g.gameMap.board.delete(g.key(c.x, c.y));
             c.x = 1 + D[dir][0];
             c.y = D[dir][1];
-            g.board.set(g.key(c.x, c.y), c.id);
+            g.gameMap.board.set(g.key(c.x, c.y), c.id);
             return g.fixtureActions(c, door);
         };
         // From the back: open or bar; from the front, only open.
@@ -337,8 +337,8 @@ test('a fixture\'s actions: what a piece of yours next to it can do, from the si
 test('a step into a shut door opens it (and stays put); into a barred one, nothing; a door won\'t shut on a piece', async ({page}) => {
     await putDoor(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), door = g.fixtures.get('1,0'), out = {};
-        g.rules.apRecovery = '3';
+        const g = hc.app.game, c = g.getPlayerCore(), door = g.gameMap.fixtures.get('1,0'), out = {};
+        g.gameMap.rules.apRecovery = '3';
         door.state.barred = true;
         out.barred = [g.playerAct(c, 1, 0), door.hp, [c.x, c.y], c.ap];
         door.state.barred = false;
@@ -355,7 +355,7 @@ test('opening a door lets sight through it at once, and paths', async ({page}) =
     await putDoor(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        for (const [x, y] of [[1, -1], [2, -1], [0, 1], [1, 1]]) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+        for (const [x, y] of [[1, -1], [2, -1], [0, 1], [1, 1]]) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
         out.push(g.cellsInSight().has('4,0'), g.isOpen(1, 0));
         g.playerUse(c, 1, 0, 'open');
         out.push(g.cellsInSight().has('4,0'), g.isOpen(1, 0));
@@ -369,7 +369,7 @@ test('a fixture\'s facing is saved with it', async ({page}) => {
     expect(await page.evaluate(() => {
         const g = hc.app.game;
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        return g.fixtures.get('1,0').facing;
+        return g.gameMap.fixtures.get('1,0').facing;
     })).toBe(4);
 });
 
@@ -378,10 +378,10 @@ test('Use (U, or the menu) highlights what the piece can do something to; a clic
     // The core in front of it (2, 0 is direction 0 round from it).
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apRecovery = '3';
-        g.board.delete('0,0');
+        g.gameMap.rules.apRecovery = '3';
+        g.gameMap.board.delete('0,0');
         c.x = 2;
-        g.board.set('2,0', c.id);
+        g.gameMap.board.set('2,0', c.id);
         g.selectedId = g.playerCoreId;
         hc.app.centerOn(false);
     });
@@ -389,21 +389,21 @@ test('Use (U, or the menu) highlights what the piece can do something to; a clic
     await page.keyboard.press('u');
     await expect(page.getByText(T('status-use'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
-    expect(await page.evaluate(() => hc.app.game.fixtures.get('1,0').state.open)).toBe(true);
+    expect(await page.evaluate(() => hc.app.game.gameMap.fixtures.get('1,0').state.open)).toBe(true);
     // Shut again, from the back (0, 0 is direction 3 round from it): Open or Bar it.
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.fixtures.get('1,0').state.open = false;
-        g.board.delete('2,0');
+        g.gameMap.fixtures.get('1,0').state.open = false;
+        g.gameMap.board.delete('2,0');
         c.x = 0;
-        g.board.set('0,0', c.id);
+        g.gameMap.board.set('0,0', c.id);
         hc.view.draw();
     });
     await page.keyboard.press('u');
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     await expect(menuItem(page, 'Open')).toBeVisible();
     await menuItem(page, 'Bar it').click();
-    expect(await page.evaluate(() => [hc.app.game.fixtures.get('1,0').state, hc.view.useChoice])).toEqual([{open:false, barred:true}, null]);
+    expect(await page.evaluate(() => [hc.app.game.gameMap.fixtures.get('1,0').state, hc.view.useChoice])).toEqual([{open:false, barred:true}, null]);
     await expect(menuItem(page, 'Open')).toHaveCount(0);
 });
 
@@ -412,11 +412,11 @@ test('Use (U, or the menu) highlights what the piece can do something to; a clic
 // on each is open}.
 const doorsMade = page => page.evaluate(() => {
     const g = hc.app.game, D = hc.hex.dirs,
-        open = (x, y) => g.isOpen(x, y) || !!g.fixtures.get(g.key(x, y)),
+        open = (x, y) => g.isOpen(x, y) || !!g.gameMap.fixtures.get(g.key(x, y)),
         at = (f, d) => [f.x + D[(f.facing + d) % 6][0], f.y + D[(f.facing + d) % 6][1]];
-    return [...g.fixtures.values()].filter(f => f.subtype === 'door').map(f => ({
+    return [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'door').map(f => ({
         x:f.x, y:f.y, facing:f.facing,
-        sides:[2, 5].every(d => !g.isOpen(...at(f, d)) && !g.fixtures.get(g.key(...at(f, d))) || g.fixtures.get(g.key(...at(f, d)))?.subtype === 'door'),
+        sides:[2, 5].every(d => !g.isOpen(...at(f, d)) && !g.gameMap.fixtures.get(g.key(...at(f, d))) || g.gameMap.fixtures.get(g.key(...at(f, d)))?.subtype === 'door'),
         front:[0, 1].some(d => open(...at(f, d))),
         back:[3, 4].some(d => open(...at(f, d)))
     }));
@@ -437,11 +437,11 @@ test('the proximity generator puts doors (doorTable) in the gaps of solid walls,
 // The cells reached from the start, over cells with no solid or hole tile (doors are
 // fixtures, so this goes through them), in the blocks made.
 const reachedFromStart = page => page.evaluate(() => {
-    const g = hc.app.game, T = g.tileGenerator,
+    const g = hc.app.game, T = g.gameMap.tileGenerator,
         seen = new Set(['0,0']), todo = [[0, 0]];
     for (const [x, y] of todo) {
         for (const [dx, dy] of hc.hex.dirs) {
-            const k = (x + dx) + ',' + (y + dy), t = g.tiles.get(k);
+            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
             if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
                 seen.add(k);
                 todo.push([x + dx, y + dy]);
@@ -465,8 +465,8 @@ test('the caverns put doorways where tunnels leave caverns: a wall across the tu
     expect(without.length).toBeGreaterThan(5);
     expect(await reachedFromStart(page)).toEqual(without);
     expect(await page.evaluate(() => {
-        const g = hc.app.game, T = g.tileGenerator, D = hc.hex.dirs,
-            doors = [...g.fixtures.values()].filter(f => f.subtype === 'door');
+        const g = hc.app.game, T = g.gameMap.tileGenerator, D = hc.hex.dirs,
+            doors = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'door');
         // Its back is toward a cavern: the cavern next to it on the lattice nearest its
         // back is nearer its back than its front.
         const backToCavern = doors.every(f => {
@@ -489,7 +489,7 @@ test('pointing at a fixture says its state in its kind\'s words (describe)', asy
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(/^Door \(pine\) · HP 5\/5 · DR \d+ · closed, barred, wooden/)).toBeVisible();
     await page.evaluate(() => {
-        hc.app.game.fixtures.get('2,0').state = {open:true, barred:false};
+        hc.app.game.gameMap.fixtures.get('2,0').state = {open:true, barred:false};
         hc.view.draw();
     });
     await page.mouse.move(...await cellOnPage(page, 2, 1));
@@ -502,9 +502,9 @@ test('pointing at a fixture says its state in its kind\'s words (describe)', asy
 const doorInWall = (page, barred = false) => page.evaluate(barred => {
     const g = hc.app.game, c = g.getPlayerCore();
     for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
-    for (let y = -20; y <= 20; y++) if (y !== 0) g.tiles.set(g.key(2, y), g.makeTile(2, y, 'solid', 'boulder'));
-    g.fixtures.set('2,0', {...g.makeFixture(2, 0, 'door'), facing:0, revealedAt:g.turn, shown:true, state:{open:false, barred}});
-    g.tileGenerator.piecesMoved = () => {};
+    for (let y = -20; y <= 20; y++) if (y !== 0) g.gameMap.tiles.set(g.key(2, y), g.makeTile(2, y, 'solid', 'boulder'));
+    g.gameMap.fixtures.set('2,0', {...g.makeFixture(2, 0, 'door'), facing:0, revealedAt:g.turn, shown:true, state:{open:false, barred}});
+    g.gameMap.tileGenerator.piecesMoved = () => {};
     hc.cfg.VISION.fog = false;
     g._sightKey = null;
 }, barred);
@@ -514,7 +514,7 @@ test('a route goes through a shut door it can open, for an action more; not a ba
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), through = route => !!route?.some(([x, y]) => x === 2 && y === 0),
             shut = g.routeTo(c, 4, 0);
-        g.fixtures.get('2,0').state.barred = true;
+        g.gameMap.fixtures.get('2,0').state.barred = true;
         const barred = g.routeTo(c, 4, 0);
         return {shut:[through(shut), shut?.length], barred:through(barred)};
     });
@@ -534,7 +534,7 @@ test('Go to opens a shut door on the way, then goes through', async ({page}) => 
     await expect(page.getByText(T('nav-arrived'), {exact:true}).filter({visible:true})).toBeVisible({timeout:15000});
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        return [c.x, c.y, g.fixtures.get('2,0').state.open];
+        return [c.x, c.y, g.gameMap.fixtures.get('2,0').state.open];
     })).toEqual([4, 0, true]);
 });
 
@@ -547,7 +547,7 @@ const creeperAtDoor = page => page.evaluate(() => {
         g.playerWait();
         t++;
     }
-    return {open:g.fixtures.get('2,0').state.open, through:e.x <= 2};
+    return {open:g.gameMap.fixtures.get('2,0').state.open, through:e.x <= 2};
 });
 
 test('an enemy opens a shut door on its way and comes through', async ({page}) => {

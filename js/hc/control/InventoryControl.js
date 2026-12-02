@@ -56,8 +56,8 @@
                             // (What p has equipped counts for less: see Items.inventoryTotals.)
                             eased = carried && !!it.equipped,
                             weight = carried && !party ? game.carriedWeight(p, it) :
-                                game.itemWeight(it) * (eased ? game.rules.equippedWeight : 1),
-                            volume = game.itemVolume(it) * (eased ? game.rules.equippedVolume : 1),
+                                game.itemWeight(it) * (eased ? game.gameMap.rules.equippedWeight : 1),
+                            volume = game.itemVolume(it) * (eased ? game.gameMap.rules.equippedVolume : 1),
                             // (What's in a container, against its limits; where it has no limit,
                             // its own weight or volume, with what's in it)
                             inside = it.inventory ? totals(it, true) : null,
@@ -104,7 +104,7 @@
                             // past its hard limits, worn, weighing more, or a weapon, of no use: see
                             // Items.isHardMisfit)
                             misfit:carried && !party && game.isWornMisfit(p, it) ?
-                                i18n('tip-misfit-hard', game.misfitText(p, it, true), game.rules.misfitWeight) :
+                                i18n('tip-misfit-hard', game.misfitText(p, it, true), game.gameMap.rules.misfitWeight) :
                                 carried && !party && game.isUnusable(p, it) ?
                                 i18n('tip-misfit-unusable', game.misfitText(p, it, true)) :
                                 carried && !party && game.statMisfit(p, it).length ? i18n('tip-misfit', misfit(it)) : null,

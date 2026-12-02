@@ -9,7 +9,7 @@ test.beforeEach(async ({page}) => {
 
 const floor = (page, x, y, subtype) => page.evaluate(([x, y, subtype]) => {
     const g = hc.app.game;
-    g.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
+    g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
 }, [x, y, subtype]);
 
 test('the data: mud and water can\'t be jumped from; bad footing takes from accuracy and defence', async ({page}) => {
@@ -27,10 +27,10 @@ test('a piece on a noJump floor can\'t jump', async ({page}) => {
     await floor(page, 0, 0, 'mud');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = '2';
+        g.gameMap.rules.apPool = '2';
         c.ap = 200;
         const stuck = g.jumpTargets(c).length;
-        g.tiles.delete('0,0');
+        g.gameMap.tiles.delete('0,0');
         return [stuck, g.jumpTargets(c).length > 0];
     });
     expect(r).toEqual([0, true]);
@@ -39,13 +39,13 @@ test('a piece on a noJump floor can\'t jump', async ({page}) => {
 test('the floor a piece stands on adds its offenseAdj to its accuracy and its defenseAdj to its defence', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 1, 0), out = [];
-        g.rules.hitChance = '50 + 3 * (accuracy - defence)';
-        g.rules.hitMin = 0;
-        g.rules.hitMax = 100;
+        g.gameMap.rules.hitChance = '50 + 3 * (accuracy - defence)';
+        g.gameMap.rules.hitMin = 0;
+        g.gameMap.rules.hitMax = 100;
         const base = [g.hitChance(c, e), g.hitChance(e, c)];
-        g.tiles.set('0,0', g.makeTile(0, 0, 'floor', 'mud'));            // c: -3 both
+        g.gameMap.tiles.set('0,0', g.makeTile(0, 0, 'floor', 'mud'));            // c: -3 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
-        g.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'stream'));         // e: -8 both
+        g.gameMap.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'stream'));         // e: -8 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
         return out;
     });

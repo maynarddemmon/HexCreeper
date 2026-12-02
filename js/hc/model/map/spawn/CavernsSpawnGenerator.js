@@ -80,7 +80,7 @@
         },
         
         piecesMoved: function() {
-            const tg = this.game.tileGenerator;
+            const tg = this.game.gameMap.tileGenerator;
             if (tg.regionAt) {
                 for (const p of this.game.piecesOf('player')) {
                     const region = tg.regionAt(p.x, p.y);
@@ -109,7 +109,7 @@
                     })),
                     id = Number.isFinite(challenge) ? pickTier(a.challengeTable, challenge, rng) : undefined;
                 if (id) {
-                    this.game.tileGenerator.makeRegion(region);
+                    this.game.gameMap.tileGenerator.makeRegion(region);
                     pieces = this.spawnGroup(id, this.spots(region, p));
                 }
             }

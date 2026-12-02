@@ -36,7 +36,7 @@ test('its own side next to it doesn\'t count; the rules set what each takes', as
         g.addPiece('core', 'enemy', D[0][0], D[0][1]);
         const out = [g.flanking(c).adj];
         g.addPiece('core', 'enemy', D[1][0], D[1][1]);
-        g.rules.flankAdjacent = 2.5;
+        g.gameMap.rules.flankAdjacent = 2.5;
         out.push(g.flanking(c).adj);
         return out;
     });
@@ -46,7 +46,7 @@ test('its own side next to it doesn\'t count; the rules set what each takes', as
 test('being flanked lowers the defence the hit chance goes by', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs;
-        Object.assign(g.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
+        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
         const a = g.addPiece('core', 'enemy', D[0][0], D[0][1]), alone = g.hitChance(a, c);
         g.addPiece('core', 'enemy', D[3][0], D[3][1]);
         return g.hitChance(a, c) - alone;

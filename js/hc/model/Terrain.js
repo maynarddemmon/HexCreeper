@@ -16,23 +16,23 @@
         // tile, or where a fixture is in the way (see Fixtures.fixtureBlocks).
         isOpen: function(x, y) {
             if (Math.abs(x) > WORLD_LIMIT || Math.abs(y) > WORLD_LIMIT) return false;
-            const kind = this.tiles.get(this.key(x, y))?.kind;
+            const kind = this.gameMap.tiles.get(this.key(x, y))?.kind;
             return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE && !this.fixtureBlocks(x, y);
         },
         // Solid tiles block movement (and jumps over them); how much they block sight is
         // seeThrough's. Holes don't block sight.
-        isSolid: function(x, y) { return this.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },
+        isSolid: function(x, y) { return this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },
         // Whether nothing can jump over (x, y): a solid, or a fixture in the way.
         blocksJumps: function(x, y) {return this.isSolid(x, y) || this.fixtureBlocks(x, y);},
         
         /*  The kind of floor a cell with no tile is: the map's tile generator's baseFloor
             (see Solids.js), or undefined if it has none (or it isn't known). */
-        baseFloor: function() {return pkg.floors.get(this.tileGenerator?.attrs.baseFloor);},
+        baseFloor: function() {return pkg.floors.get(this.gameMap.tileGenerator?.attrs.baseFloor);},
         
         /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile the
             map's base floor; null on a solid or hole (or with no base floor). */
         floorAt: function(x, y) {
-            const t = this.tiles.get(this.key(x, y));
+            const t = this.gameMap.tiles.get(this.key(x, y));
             return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) : this.baseFloor()) ?? null;
         },
         
@@ -41,7 +41,7 @@
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
             what its floor does once it's open). */
         moveCostAt: function(x, y) {
-            const t = this.tiles.get(this.key(x, y));
+            const t = this.gameMap.tiles.get(this.key(x, y));
             return ((t ? t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype)?.moveCost : 1 : this.baseFloor()?.moveCost) ?? 1) * this.fixtureMoveCost(x, y);
         },
         
@@ -55,7 +55,7 @@
         
         // The tile at (x, y), optionally of a given kind, or null.
         tileAt: function(x, y, kind) {
-            const t = this.tiles.get(this.key(x, y));
+            const t = this.gameMap.tiles.get(this.key(x, y));
             return t && (!kind || t.kind === kind) ? t : null;
         },
         
@@ -85,9 +85,10 @@
                     // What's left: the floor its kind names (if there is one), else the base floor.
                     const floor = pkg.solids.get(tile.subtype)?.floor;
                     if (pkg.floors.get(floor)) {
-                        this.tiles.set(this.key(tile.x, tile.y), this.makeTile(tile.x, tile.y, TILE_TYPE_FLOOR, floor));
+                        this.gameMap.tiles.set(this.key(tile.x, tile.y),
+                            this.makeTile(tile.x, tile.y, TILE_TYPE_FLOOR, floor));
                     } else {
-                        this.tiles.delete(this.key(tile.x, tile.y));
+                        this.gameMap.tiles.delete(this.key(tile.x, tile.y));
                     }
                     this._sightKey = null; // it no longer blocks sight
                     this.fx(tile.x, tile.y, '', '--solid', {burst:true});
@@ -108,8 +109,8 @@
             tile or fixture), solid (whether it's a tile), hp, dr}, or null. */
         barrierAt: function(x, y) {
             const k = this.key(x, y),
-                tile = this.tiles.get(k),
-                f = this.fixtures.get(k);
+                tile = this.gameMap.tiles.get(k),
+                f = this.gameMap.fixtures.get(k);
             let retval = null;
             if (tile?.kind === TILE_TYPE_SOLID) {
                 const kind = pkg.solids.get(tile.subtype);

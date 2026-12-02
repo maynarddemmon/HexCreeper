@@ -4,7 +4,7 @@ import {startGame, clearBoard, button, TEST_CHARACTER, T, SHEET_TITLE} from './h
 // Creation as the code has it: 2 points, 2 below and 3 above a species' typical value.
 const pinRules = page => page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
     hc.settings.setDefaultRules({...data.rules, creationPoints:2, creationNegAdj:2, creationPosAdj:3});
-    Object.assign(hc.app.game.rules, {creationPoints:2, creationNegAdj:2, creationPosAdj:3});
+    Object.assign(hc.app.game.gameMap.rules, {creationPoints:2, creationNegAdj:2, creationPosAdj:3});
     done();
 })));
 

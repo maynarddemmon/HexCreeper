@@ -9,7 +9,7 @@ const setUp = async page => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = '100';
+        g.gameMap.rules.apPool = '100';
         c.ap = g.apMax(c);
         g.removeKind(c, 'gold_coin', Infinity);
         // (Gives the core n of kind, into holder if given, flagged only if gold; returns it)
@@ -117,8 +117,8 @@ test('Explore heads for a corpse it hasn\'t looked in, while it auto-collects an
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         hc.cfg.VISION.fog = true;
-        g.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
-        g.cellsInSight = () => g.seenCells;
+        g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
+        g.cellsInSight = () => g.gameMap.seenCells;
         const corpse = corpseAt(-4, 0),
             goal = () => g.exploreRoute(c)?.at(-1);
         const none = goal();

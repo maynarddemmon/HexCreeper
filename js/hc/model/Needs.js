@@ -102,7 +102,7 @@
         /*  What a need rule's formula (or a vital's: see Vitals.js) comes to for piece p, in
             points: of its level and its own stats. */
         needRule: function(rule, p) {
-            return evaluate(this.rules[rule], STAT_VARS, {level:p.level, ...p.stats}) || 0;
+            return evaluate(this.gameMap.rules[rule], STAT_VARS, {level:p.level, ...p.stats}) || 0;
         },
         
         /*  Need's bounds for piece p by its rules, in hundredths: {min, lower, upper, max},
@@ -195,7 +195,7 @@
                 rule = level === 'high' ? 'HighStats' : level === 'low' || level === 'min' ? 'LowStats' : null,
                 times = level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1,
                 vars = {level:p.level, ...p.stats},
-                table = rule ? evaluateTable(this.rules[need + rule], STATS, STAT_VARS, vars) : {};
+                table = rule ? evaluateTable(this.gameMap.rules[need + rule], STATS, STAT_VARS, vars) : {};
             return Object.fromEntries(STATS.map(s => [s, (table[s] || 0) * times]));
         },
         
@@ -233,7 +233,7 @@
             if (!this.hasNeeds(p) || !(gain > 0)) return gain;
             const {min, max} = this.needBounds(p, need),
                 v = this.needValue(p, need),
-                k = Math.max(0, this.rules.consumeEmptyFactor) || 0;
+                k = Math.max(0, this.gameMap.rules.consumeEmptyFactor) || 0;
             return max > min ? (max - v) * (1 - Math.exp(-k * gain / (max - min))) : 0;
         },
         
@@ -319,14 +319,14 @@
             const done = this.canRest(p);
             if (done) {
                 this.wake(p);
-                this.addEffect(p, EFFECT_SETTLING, Math.max(1, Math.floor(this.rules.settleTurns)));
+                this.addEffect(p, EFFECT_SETTLING, Math.max(1, Math.floor(this.gameMap.rules.settleTurns)));
             }
             return done;
         },
         
         /*  Piece p has settled: it's resting. */
         startResting: function(p) {
-            this.addEffect(p, EFFECT_RESTING, Math.max(1, Math.floor(this.rules.restTurns)));
+            this.addEffect(p, EFFECT_RESTING, Math.max(1, Math.floor(this.gameMap.rules.restTurns)));
         },
         
         /*  A turn of piece p's rest: its fatigue comes up by the restingEffectFatigue rule's
@@ -359,7 +359,7 @@
             or nodding off called off counts for nothing. Its rally ended (piece.rallied:
             see Combat.playerRally), it's rallied for the rallyRefresh rule's turns. */
         startCooldowns: function(p) {
-            const turns = rule => Math.max(0, Math.round(evaluate(this.rules[rule], COOLDOWN_VARS, {
+            const turns = rule => Math.max(0, Math.round(evaluate(this.gameMap.rules[rule], COOLDOWN_VARS, {
                 level:p.level, ...p.stats, restTurns:p.restedTurns ?? 0, sleepTurns:p.sleptTurns ?? 0
             }) || 0));
             if (p.restedTurns && !this.effectOn(p, EFFECT_RESTING)) {
@@ -412,7 +412,7 @@
             stats, and its fatigue (fatigue, lowerFatigue and upperFatigue, in points). */
         sleepRule: function(rule, p) {
             const b = this.needBounds(p, 'fatigue');
-            return evaluate(this.rules[rule], SLEEP_VARS, {
+            return evaluate(this.gameMap.rules[rule], SLEEP_VARS, {
                 level:p.level, ...p.stats, fatigue:this.needValue(p, 'fatigue') / VITAL_UNIT,
                 lowerFatigue:b.lower / VITAL_UNIT, upperFatigue:b.upper / VITAL_UNIT
             }) || 0;
@@ -446,7 +446,7 @@
         
         /*  Piece p has nodded off: it's sleeping. */
         startSleeping: function(p) {
-            this.addEffect(p, EFFECT_SLEEPING, Math.max(1, Math.floor(this.rules.sleepTurns)));
+            this.addEffect(p, EFFECT_SLEEPING, Math.max(1, Math.floor(this.gameMap.rules.sleepTurns)));
         },
         
         /*  A turn of piece p's sleep: its weariness goes down by the sleepingEffectWeariness

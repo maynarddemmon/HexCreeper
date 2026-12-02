@@ -12,11 +12,11 @@ const setUp = async page => {
         const g = hc.app.game;
         for (const id of ['thrownAccuracy', 'rangedAccuracy', 'meleeAccuracy', 'thrownDamageBonus', 'rangedDamageBonus',
             'throwIncrements', 'rangePenalty', 'pieceInLine', 'ammoBreak']) {
-            g.rules[id] = rules[id];
+            g.gameMap.rules[id] = rules[id];
         }
-        g.rules.hitMin = '0';
-        g.rules.hitMax = '100';
-        g.rules.apPool = '100';
+        g.gameMap.rules.hitMin = '0';
+        g.gameMap.rules.hitMax = '100';
+        g.gameMap.rules.apPool = '100';
         const c = g.getPlayerCore();
         c.ap = g.apMax(c);
         // (Enough to equip a spear and a bow: see Items.statMisfit)
@@ -131,9 +131,9 @@ test('shooting: ammo from anywhere it carries, its own damage, landing by the ta
         out.some = opt(e);
         out.next = opt(foe(1));
         out.damage = [g.damageRange(c, g.attackOption(c, e)), g.statRule('rangedDamageBonus', c)];
-        g.rules.ammoBreak = '0';
+        g.gameMap.rules.ammoBreak = '0';
         g.playerAttack(c, 8, 0);
-        g.rules.ammoBreak = '100';
+        g.gameMap.rules.ammoBreak = '100';
         g.playerAttack(c, 8, 0);
         out.after = [arrows.count, g.groundAt(8, 0)?.inventory.items.map(it => it.kind + ':' + it.count)];
         return out;
@@ -179,7 +179,7 @@ test('T: a menu of what it can throw (none for one thing), then a click throws',
         hc.app.centerOn(false);
         const e = foe(3);
         g.fixMaxHp(e, 1000);
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
         return {spear:give('spear').id, darts:give('dart', 2).id};
     });
     const mode = () => page.evaluate(() => [hc.view.attackMode, hc.view.throwingId, hc.view.throwChoice]);
@@ -255,7 +255,7 @@ test('T with nothing to throw says so; with nothing in range, it still shows the
     await page.evaluate(() => {
         const g = hc.app.game;
         g.selectedId = g.playerCoreId;
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
     });
     await page.keyboard.press('t');
     await expect(page.getByText(T('throw-nothing'))).toBeVisible();
@@ -298,8 +298,8 @@ test('solids and fixtures: a target anywhere in range, a hit roll against their 
         out.empty = g.countOf(g.groundAt(2, -2), 'dart');
         // A miss, next to it, with its fists: melee rolls to hit too
         g.combatRoll = () => 0.99;
-        g.rules.hitMax = '50';
-        const f = g.fixtures.get(g.key(-1, 0)), before = f.hp;
+        g.gameMap.rules.hitMax = '50';
+        const f = g.gameMap.fixtures.get(g.key(-1, 0)), before = f.hp;
         out.miss = [g.playerAttack(c, -1, 0), f.hp === before];
         return out;
     });
@@ -321,7 +321,7 @@ test('shooting at nothing lands the ammo there; what lands in a hole is lost', a
             at = (x, y, throwing) => g.attackTargets(c, throwing).find(t => t.x === x && t.y === y) ?? null;
         give('short_bow', 1, 'weapon');
         const arrows = give('arrow', 3), darts = give('dart', 2), out = {};
-        g.rules.ammoBreak = '0';
+        g.gameMap.rules.ammoBreak = '0';
         out.empty = [at(3, -3)?.attack.kind, at(1, 0)];    // (next to it, a bow can't: nothing to reach)
         g.playerAttack(c, 3, -3);
         out.shot = [arrows.count, g.countOf(g.groundAt(3, -3), 'arrow')];
@@ -338,7 +338,7 @@ test('Space in attack mode (or throwing) ends the turn and stays in it', async (
     const id = await page.evaluate(() => {
         const g = hc.app.game;
         g.selectedId = g.playerCoreId;
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
         return give('dart', 2).id;
     });
     const state = () => page.evaluate(() => [hc.app.game.turn, hc.view.attackMode, hc.view.throwingId]);

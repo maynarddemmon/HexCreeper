@@ -52,8 +52,8 @@ test('a group spawns at the first spot it fits at, as one band, and keeps its id
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         // No room at (20, 0): walled round.
-        for (const {x, y} of hc.hex.disk(20, 0, 2)) if (x !== 20 || y !== 0) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
-        const pieces = g.spawnGenerator.spawnGroup('goblin_pack', [[20, 0], [-20, 0]]),
+        for (const {x, y} of hc.hex.disk(20, 0, 2)) if (x !== 20 || y !== 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+        const pieces = g.gameMap.spawnGenerator.spawnGroup('goblin_pack', [[20, 0], [-20, 0]]),
             leader = pieces[0],
             copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
@@ -66,7 +66,7 @@ test('a group spawns at the first spot it fits at, as one band, and keeps its id
             bands:[...new Set(pieces.map(p => p.band))].length,
             saved:[copy.pieces.get(leader.id).enemyId, copy.pieces.get(leader.id).band === leader.band],
             nextBand:copy.newBand() > leader.band,
-            nowhere:g.spawnGenerator.spawnGroup('goblin_pack', [[20, 0]])
+            nowhere:g.gameMap.spawnGenerator.spawnGroup('goblin_pack', [[20, 0]])
         };
     });
     expect(r).toEqual({count:10, at:[-20, 0], leaderKids:3, rank:3, ids:['goblin_reaver', 'goblin'], bands:1, saved:['goblin_reaver', true], nextBand:true, nowhere:null});
@@ -75,7 +75,7 @@ test('a group spawns at the first spot it fits at, as one band, and keeps its id
 test('hovering over a named enemy you can see says what it is', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.spawnGenerator.spawnGroup('goblin', [[2, 0]]);
+        g.gameMap.spawnGenerator.spawnGroup('goblin', [[2, 0]]);
         hc.app.centerOn(false);
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));

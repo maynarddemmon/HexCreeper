@@ -12,11 +12,11 @@ test.describe('waves', () => {
     test('wave size and squad size follow the highest player level, not the turn', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game, out = [];
-            out.push([g.spawnGenerator.waveSize(), g.spawnGenerator.squadCap()]);
+            out.push([g.gameMap.spawnGenerator.waveSize(), g.gameMap.spawnGenerator.squadCap()]);
             g.turn = 300;
-            out.push([g.spawnGenerator.waveSize(), g.spawnGenerator.squadCap()]);
+            out.push([g.gameMap.spawnGenerator.waveSize(), g.gameMap.spawnGenerator.squadCap()]);
             g.getPlayerCore().level = 2;
-            out.push([g.spawnGenerator.waveSize(), g.spawnGenerator.squadCap()]);
+            out.push([g.gameMap.spawnGenerator.waveSize(), g.gameMap.spawnGenerator.squadCap()]);
             return out;
         });
         expect(r).toEqual([[1, 2], [1, 2], [3, 3]]);
@@ -25,7 +25,7 @@ test.describe('waves', () => {
     test('squads spawn as binary link trees, of creepers', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game;
-            const sizes = [3, 7].map(n => { const root = g.spawnGenerator.spawnSquad(n); return [g.group(root).length, root.rank, g.hpOf(root)]; });
+            const sizes = [3, 7].map(n => { const root = g.gameMap.spawnGenerator.spawnSquad(n); return [g.group(root).length, root.rank, g.hpOf(root)]; });
             return sizes;
         });
         expect(r).toEqual([[3, 2, 1], [7, 3, 1]]); // (a creeper has 1 HP, with clearBoard)
@@ -37,7 +37,7 @@ for (const kind of ['harm', 'solid', 'hole']) {
         const r = await page.evaluate(kind => {
             const g = hc.app.game;
             // (A harm is a fixture; solids and holes are tiles.)
-            const layer = kind === 'harm' ? g.fixtures : g.tiles,
+            const layer = kind === 'harm' ? g.gameMap.fixtures : g.gameMap.tiles,
                 make = x => kind === 'harm' ? g.makeFixture(x, -2, 'harm') : g.makeTile(x, -2, kind);
             for (let x = -4; x <= 4; x++) layer.set(g.key(x, -2), {...make(x), revealedAt:g.turn});
             const e = g.addPiece('core', 'enemy', 1, -6);
@@ -56,7 +56,7 @@ for (const kind of ['harm', 'solid', 'hole']) {
 test('a squad facing a wall strikes and pulls back out of reach', async ({page}) => {
     const r = await page.evaluate(adjSrc => {
         const adj = eval(adjSrc), g = hc.app.game, c = g.getPlayerCore();
-        hc.app.game.rules.hpPer = 25;   // a sturdy wall, so the test is about the AI, not survival
+        hc.app.game.gameMap.rules.hpPer = 25;   // a sturdy wall, so the test is about the AI, not survival
         g.setGold(1000);
         let L = c, R = c;
         for (let k = 1; k <= 3; k++) { g.playerPlace(-k, 0, L); L = g.pieceAt(-k, 0); g.playerPlace(k, 0, R); R = g.pieceAt(k, 0); }
@@ -87,7 +87,7 @@ for (const [chance, strikes] of [[100, true], [5, false]]) {
     test(`a squad strikes by its odds: at ${chance}% a creeper ${strikes ? 'steps in to strike' : 'keeps its distance'}`, async ({page}) => {
         const r = await page.evaluate(chance => {
             const g = hc.app.game, c = g.getPlayerCore();
-            g.rules.apPool = g.rules.apRecovery = '2';
+            g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
             g.hitChance = a => a.owner === 'enemy' ? chance : 100;
             hc.enemies.byId.set('creeper', {...hc.enemies.get('creeper'), hp:3});
             g.addPiece('core', 'enemy', c.x, c.y - 2);
@@ -124,7 +124,7 @@ test('a plan gone stale is made again: once a strike kills a piece, the next one
 test('patience: a squad that can only wait commits within a few turns', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        hc.app.game.rules.hpPer = 25; g.recomputeRanks(); g.setHp(c, Infinity);
+        hc.app.game.gameMap.rules.hpPer = 25; g.recomputeRanks(); g.setHp(c, Infinity);
         const lead = g.addPiece('core', 'enemy', 0, -4);
         g.addPiece('core', 'enemy', -1, -4, lead.id); g.addPiece('core', 'enemy', 1, -4, lead.id);
         g.recomputeRanks();
@@ -139,11 +139,11 @@ test('patience: a squad that can only wait commits within a few turns', async ({
 test('a squad won\'t step into a stream to fight; on stone it does', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = [];
-        g.rules.apPool = g.rules.apRecovery = '2';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
         // (0, -1) is the only cell next to both the creeper and your core.
         for (const floor of ['stone_floor', 'stream']) {
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
-            g.tiles.set('0,-1', g.makeTile(0, -1, 'floor', floor));
+            g.gameMap.tiles.set('0,-1', g.makeTile(0, -1, 'floor', floor));
             const e = g.addPiece('core', 'enemy', 0, -2);
             g.playerWait();
             out.push([e.x, e.y]);
@@ -157,7 +157,7 @@ test('a squad won\'t step into a stream to fight; on stone it does', async ({pag
 test('two squads close in on opposite sides, flanking your piece', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = g.rules.apRecovery = '2';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
         g.fixMaxHp(c, 50);     // (it won't die of it)
         g.addPiece('core', 'enemy', -2, 0);
         g.addPiece('core', 'enemy', 2, -1);
@@ -170,10 +170,10 @@ test('two squads close in on opposite sides, flanking your piece', async ({page}
 test('a planned strike\'s odds go by where the plan has the striker, and the flank then', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 0, -1);
-        Object.assign(g.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
+        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
         const here = g.hitChance(e, c),
             inStream = (() => {
-                g.tiles.set('5,5', g.makeTile(5, 5, 'floor', 'stream'));
+                g.gameMap.tiles.set('5,5', g.makeTile(5, 5, 'floor', 'stream'));
                 return g.hitChance(e, c, {a:[5, 5], d:[c.x, c.y], flank:0});
             })(),
             flanked = g.hitChance(e, c, {a:[e.x, e.y], d:[c.x, c.y], flank:-10});
@@ -189,9 +189,9 @@ test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door 
             put = (x, subtype, state) => {
                 const f = g.makeFixture(x, 5, subtype, () => 0, 'feature');
                 if (state) f.state = {...f.state, ...state};
-                g.fixtures.set(g.key(x, 5), f);
+                g.gameMap.fixtures.set(g.key(x, 5), f);
             };
-        g.tiles.set('0,5', g.makeTile(0, 5, 'solid', 'boulder'));
+        g.gameMap.tiles.set('0,5', g.makeTile(0, 5, 'solid', 'boulder'));
         put(1, 'barricade');
         put(2, 'wooden_door', {barred:true});
         put(3, 'wooden_door');
@@ -205,14 +205,14 @@ test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door 
     at (4, 0), and your core at (0, 0), or further off for a march. */
 const walledIn = (page, coreX) => page.evaluate(coreX => {
     const g = hc.app.game, c = g.getPlayerCore();
-    g.board.delete(g.key(c.x, c.y));
+    g.gameMap.board.delete(g.key(c.x, c.y));
     c.x = coreX;
-    g.board.set(g.key(c.x, c.y), c.id);
+    g.gameMap.board.set(g.key(c.x, c.y), c.id);
     g.fixMaxHp(c, 100);
-    for (const [dx, dy] of hc.hex.dirs) g.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
-    g.tiles.delete('4,0');
+    for (const [dx, dy] of hc.hex.dirs) g.gameMap.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
+    g.gameMap.tiles.delete('4,0');
     const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');
-    g.fixtures.set('4,0', f);
+    g.gameMap.fixtures.set('4,0', f);
     const e = g.addPiece('core', 'enemy', 5, 0);
     e.damage = [12, 12];       // (through pine, DR 4: 8 a hit; not through iron, DR 17)
     window.e = e;
@@ -226,8 +226,8 @@ for (const [what, coreX] of [['close by, its plan', 0], ['far off, its march', -
         expect(d).toBe(4 - coreX + 1 + 2);
         const r = await page.evaluate(() => {
             const g = hc.app.game;
-            for (let t = 0; t < 4 && g.fixtures.has('4,0'); t++) g.playerWait();
-            return [g.fixtures.get('4,0')?.subtype ?? null, g.pieces.has(window.e.id)];
+            for (let t = 0; t < 4 && g.gameMap.fixtures.has('4,0'); t++) g.playerWait();
+            return [g.gameMap.fixtures.get('4,0')?.subtype ?? null, g.pieces.has(window.e.id)];
         });
         expect(r).toEqual(['broken_barricade', true]);
     });

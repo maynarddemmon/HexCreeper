@@ -321,9 +321,9 @@
             return out;
         },
         
-        /*  The background block characters have in the map gameMap (the one being played,
-            if not given): its own "character", or the data's. */
-        characterBlock: function(gameMap = this.gameMap) {return gameMap?.character ?? pkg.character;},
+        /*  The background block characters have in the map whose file says def (the one
+            in play's, if not given: see GameMap.js): its own "character", or the data's. */
+        characterBlock: function(def = this.gameMap?.def) {return def?.character ?? pkg.character;},
         
         /*  The background slots of a character of the species with this id, in block
             (characterBlock, if not given): see backgroundSlots. */
@@ -381,7 +381,7 @@
         },
         
         /*  The stat points to spend creating a character. */
-        creationPoints: function() {return Math.max(0, Math.round(this.rules.creationPoints)) || 0;},
+        creationPoints: function() {return Math.max(0, Math.round(this.gameMap.rules.creationPoints)) || 0;},
         
         /*  The range a created character of the species and backgrounds with these ids
             can have stat in: [min, max], its baseline value less creationNegAdj to it plus
@@ -390,7 +390,8 @@
             const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
                 base = this.baselineStats(speciesId, backgroundIds)[stat],
                 [min, max] = species.ranges[stat];
-            return [Math.max(min, base - this.rules.creationNegAdj), Math.min(max, base + this.rules.creationPosAdj)];
+            const {creationNegAdj, creationPosAdj} = this.gameMap.rules;
+            return [Math.max(min, base - creationNegAdj), Math.min(max, base + creationPosAdj)];
         },
         
         /*  Makes piece p (yours) character ch (see characterProblem) in block
@@ -420,7 +421,9 @@
         /*  A piece of yours as character ch would be in block (characterBlock, if not
             given), not on the board: for the character sheet to show. */
         characterPiece: function(ch, block = this.characterBlock()) {
-            const p = {type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.rules.rankBase, trail:[]};
+            const p = {
+                type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase, trail:[]
+            };
             this.makeCharacter(p, {name:'', description:'', ...ch}, block);
             return p;
         },
@@ -474,7 +477,8 @@
         // A rule's formula (of a piece's level and stats) for piece p, in hundredths of a
         // point, rounded, and not below 0.
         apRule: function(rule, p) {
-            return Math.max(0, Math.round(AP_UNIT * evaluate(this.rules[rule], STAT_VARS, this.statVars(p)))) || 0;
+            const ap = evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p));
+            return Math.max(0, Math.round(AP_UNIT * ap)) || 0;
         },
         
         /*  The most action points piece p can have (its pool: at least a point, so it can
@@ -596,7 +600,7 @@
         
         /*  Enemies coming into your sight for the first time (piece.noticed): each gets its
             initiative's points, and if any did, your pieces get theirs, once a turn
-            (Game.initiativeTurn). */
+            (GameMap.initiativeTurn). */
         noticeEnemies: function() {
             const sight = this.cellsInSight(),
                 seen = this.piecesOf('enemy').filter(e => !e.noticed && (!sight || sight.has(this.key(e.x, e.y))));
@@ -604,8 +608,8 @@
                 e.noticed = true;
                 this.giveAp(e, this.apRule('apInitiative', e));
             }
-            if (seen.length && this.initiativeTurn !== this.turn) {
-                this.initiativeTurn = this.turn;
+            if (seen.length && this.gameMap.initiativeTurn !== this.turn) {
+                this.gameMap.initiativeTurn = this.turn;
                 for (const p of this.piecesOf('player')) {
                     this.giveAp(p, this.apRule('apInitiative', p));
                 }
@@ -614,7 +618,7 @@
         
         // A rule's formula (of a piece's level and stats) for piece p, rounded down.
         statRule: function(rule, p) {
-            return Math.floor(evaluate(this.rules[rule], STAT_VARS, this.statVars(p))) || 0;
+            return Math.floor(evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p))) || 0;
         },
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
@@ -627,13 +631,13 @@
             // with what being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
-                chance = Math.floor(evaluate(this.rules.hitChance, HIT_VARS, {
+                chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
                         (this.floorAt(ax, ay)?.offenseAdj ?? 0),
                     defence:(at?.defence ?? this.defenceOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
-            return Math.min(this.rules.hitMax, Math.max(this.rules.hitMin, chance));
+            return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
         },
         
         /*  Flanking: piece d with two or more hostile pieces next to it is
@@ -658,7 +662,7 @@
             for (const i of at) {
                 for (const j of at) gap = Math.max(gap, Math.min(Math.abs(i - j), dirs.length - Math.abs(i - j)));
             }
-            const {flankOpposite, flankSplit, flankAdjacent} = this.rules,
+            const {flankOpposite, flankSplit, flankAdjacent} = this.gameMap.rules,
                 per = count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
             return {count, per, adj:per ? -per * count : 0};
         },
@@ -689,7 +693,7 @@
             and two rolls), a whole number, not below 0. */
         rollDamage: function(a, attack) {
             const [min, max] = this.damageRange(a, attack);
-            return rolled(this.rules, min, max, this.combatRoll(), this.combatRoll());
+            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
         /*  How likely each amount of damage is when attacker a hits piece d (with attack,
@@ -704,7 +708,7 @@
                 odds = [];
             for (let i = 0; i < ODDS_STEPS; i++) {
                 for (let j = 0; j < ODDS_STEPS; j++) {
-                    const k = Math.max(0, rolled(this.rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS) - armor);
+                    const k = Math.max(0, rolled(this.gameMap.rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS) - armor);
                     odds[k] = (odds[k] ?? 0) + each;
                 }
             }
@@ -782,14 +786,15 @@
         // A rule's formula (of a piece's level and stats) for piece p, in hundredths of an
         // xp point, rounded, and not below 0.
         xpRule: function(rule, p) {
-            return Math.max(0, Math.round(XP_UNIT * evaluate(this.rules[rule], STAT_VARS, this.statVars(p)))) || 0;
+            const xp = evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p));
+            return Math.max(0, Math.round(XP_UNIT * xp)) || 0;
         },
         
         /*  The parentXPShare or childXPBonus rule's formula for xp (hundredths) that piece p
             gets, whose parent is parent: in hundredths, rounded, not below 0. Its
             variables: xp (in points), rank (p's), parentRank and level (p's). */
         xpShareRule: function(rule, xp, p, parent) {
-            return Math.max(0, Math.round(XP_UNIT * evaluate(this.rules[rule], XP_VARS,
+            return Math.max(0, Math.round(XP_UNIT * evaluate(this.gameMap.rules[rule], XP_VARS,
                 {xp:xp / XP_UNIT, rank:p.rank, parentRank:parent.rank, level:p.level}))) || 0;
         },
         
@@ -815,7 +820,7 @@
                 for (const p of killers) {
                     if (!this.over) {
                         const xp = xpBy.get(p.id),
-                            bonus = Math.round(XP_UNIT * evaluate(this.rules.multiKillBonusXP, MULTI_KILL_VARS, {xp:xp / XP_UNIT, killCount, level:p.level}));
+                            bonus = Math.round(XP_UNIT * evaluate(this.gameMap.rules.multiKillBonusXP, MULTI_KILL_VARS, {xp:xp / XP_UNIT, killCount, level:p.level}));
                         this.awardXp(p, Math.max(0, bonus) || 0);
                     }
                 }

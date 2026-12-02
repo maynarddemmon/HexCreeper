@@ -73,13 +73,13 @@
             distance off. Returns {outcome:'won'|'lost'|'timeout', turns, hp, maxHp, tally}. */
         fight = (gameMap, id, opts, seed) => {
             const game = new pkg.Game();
-            game.gameMap = gameMap;
+            game.mapDef = gameMap;
             game.seed = seed;
             game.reset();
-            game.rules = {...game.rules, ...pkg.settings.cleanRules(opts.rules, 'Simulation')};
+            game.gameMap.rules = {...game.gameMap.rules, ...pkg.settings.cleanRules(opts.rules, 'Simulation')};
             // An empty arena: no tiles, nothing spawning, nothing new revealed.
-            game.tiles.clear();
-            game.fixtures.clear();
+            game.gameMap.tiles.clear();
+            game.gameMap.fixtures.clear();
             for (const e of game.piecesOf('enemy')) game.removePiece(e);
             const rng = pkg.makeRng(seed);
             if (opts.terrain === 'mixed') {
@@ -87,13 +87,13 @@
                     let r = rng();
                     for (const [floor, share] of MIXED) {
                         if (r >= 0 && r < share && hexDist({x, y}, {x:0, y:0}) > 0) {
-                            game.tiles.set(game.key(x, y), game.makeTile(x, y, 'floor', floor));
+                            game.gameMap.tiles.set(game.key(x, y), game.makeTile(x, y, 'floor', floor));
                         }
                         r -= share;
                     }
                 }
             }
-            const tiles = game.tileGenerator, spawns = game.spawnGenerator;
+            const tiles = game.gameMap.tileGenerator, spawns = game.gameMap.spawnGenerator;
             tiles.piecesMoved = spawns.piecesMoved = spawns.turnEnded = () => {};
             game.revealFixtures = () => {};
             // The combat log, tallied rather than kept
@@ -141,7 +141,7 @@
                 throw new Error('Simulation: cannot spawn ' + id);
             }
             game.recomputeRanks();
-            game.initiativeTurn = null;   // (the start's enemies, removed, may have had it)
+            game.gameMap.initiativeTurn = null;   // (the start's enemies, removed, may have had it)
             game.noticeEnemies();
             
             while (!game.over && game.piecesOf('enemy').length && game.turn <= opts.maxTurns) {

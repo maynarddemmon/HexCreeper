@@ -216,7 +216,7 @@
                     for (const [dx, dy, a, b] of pkg.hex.edges) {
                         const [ax, ay] = pts[a], [bx, by] = pts[b];
                         // Facing the light: its outward side is towards where the light comes from.
-                        if (game.tiles.get(game.key(t.x + dx, t.y + dy))?.kind !== TILE_TYPE_HOLE &&
+                        if (game.gameMap.tiles.get(game.key(t.x + dx, t.y + dy))?.kind !== TILE_TYPE_HOLE &&
                             ((ax + bx) / 2 - cx) * ux + ((ay + by) / 2 - cy) * uy < 0) {
                             rims.push([ax, ay, bx, by, len]);
                         }
@@ -252,7 +252,7 @@
         // hole: tiles like that run together. (Floors don't: each has its grid lines, as the
         // base floor does, so distance can be judged across them.)
         sameTerrain = (t, x, y) => {
-            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE) && game.tiles.get(game.key(x, y));
+            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE) && game.gameMap.tiles.get(game.key(x, y));
             return !!n && n.kind === t.kind && n.subtype === t.subtype;
         },
         
@@ -705,7 +705,7 @@
                     for (const c of pkg.hex.disk(p.x, p.y, to)) {
                         const d = hexDist(c, p);
                         if (d < from || !inView(c.x, c.y) || (sight && !sight.has(game.key(c.x, c.y))) ||
-                            game.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
+                            game.gameMap.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
                             (d > 1 && !game.lineOfFire(p, c))) continue;
                         ctx.beginPath();
                         addCellPath(c.x, c.y, 0);
@@ -899,11 +899,11 @@
                 // (1 known, 2 not; 0, off screen: looked up)
                 const i = x - vx, j = y - vy,
                     v = i >= 0 && i < vw && j >= 0 && j < vh ? knownGrid[j * vw + i] : 0;
-                return v ? v === 1 : game.seenCells.has(game.key(x, y));
+                return v ? v === 1 : game.gameMap.seenCells.has(game.key(x, y));
             };
         if (knownGrid) {
             for (const c of visible) {
-                knownGrid[(c.y - vy) * vw + c.x - vx] = game.seenCells.has(game.key(c.x, c.y)) ? 1 : 2;
+                knownGrid[(c.y - vy) * vw + c.x - vx] = game.gameMap.seenCells.has(game.key(c.x, c.y)) ? 1 : 2;
             }
         }
         const known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible;
@@ -958,11 +958,11 @@
         }
         
         // Visited quadrants, with a tile generator that has them
-        const {visitedQuads:visited, quads} = game.tileGenerator;
+        const {visitedQuads:visited, quads} = game.gameMap.tileGenerator;
         if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x, c.y))), '--visited');
         
         // Tiles: floors first (shadows fall on them), then solids and holes
-        const tilesShown = [...game.tiles.values()].filter(t => inView(t.x, t.y) && isKnown(t.x, t.y));
+        const tilesShown = [...game.gameMap.tiles.values()].filter(t => inView(t.x, t.y) && isKnown(t.x, t.y));
         for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
         const shadows = SHADOW.on && s >= SHADOW.minSize;
@@ -972,12 +972,12 @@
         if (shadows) drawHoleShadows(tilesShown);
         
         // Heals, harms, loot and features (fixtures), over their tiles
-        for (const f of game.fixtures.values()) {
+        for (const f of game.gameMap.fixtures.values()) {
             if (inView(f.x, f.y) && isKnown(f.x, f.y)) drawFixture(f);
         }
         
         // What's on the ground, on cells you know
-        for (const g of game.ground.values()) {
+        for (const g of game.gameMap.ground.values()) {
             if (inView(g.x, g.y) && isKnown(g.x, g.y)) drawGround(g);
         }
         
@@ -1001,7 +1001,7 @@
             for (let e = 0; e < 3; e++) {
                 const [dx, dy, a, b] = pkg.hex.edges[e];
                 if (!cKnown && !isKnown(c.x + dx, c.y + dy)) continue;
-                if (tile === undefined) tile = game.tiles.get(game.key(c.x, c.y)) ?? null;
+                if (tile === undefined) tile = game.gameMap.tiles.get(game.key(c.x, c.y)) ?? null;
                 if (!(tile && sameTerrain(tile, c.x + dx, c.y + dy))) {
                     cs ??= pkg.hex.corners(c.x, c.y);
                     const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
@@ -1061,7 +1061,7 @@
         } else if (sel) {
             // Link-range box around the selected piece's parent
             const par = game.parent(sel);
-            if (par) strokeRegion(par, game.rules.linkRange, '--range');
+            if (par) strokeRegion(par, game.gameMap.rules.linkRange, '--range');
             
             // Fill the hex around selected (and descendant of selected) player pieces.
             const group = game.group(sel);
@@ -1131,7 +1131,7 @@
         // at the centre of its cell and stops a gap short of the next one, where the next
         // step starts, so steps don't overlap; the last step goes all the way to the core.
         // Each step is filled on its own, so retraced steps stack up and look darker.
-        const path = game.corePath,
+        const path = game.gameMap.corePath,
             dot = Math.max(0.7, s * 0.025);
         ctx.fillStyle = css('--path');
         for (let i = 1; i < path.length; i++) {

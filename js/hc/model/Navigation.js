@@ -24,7 +24,7 @@
     
     pkg.Navigation = new JS.Module('Navigation', {
         // Whether you've seen the cell with key k (always, without fog of war).
-        hasSeen: function(k) {return !cfg.VISION.fog || this.seenCells.has(k);},
+        hasSeen: function(k) {return !cfg.VISION.fog || this.gameMap.seenCells.has(k);},
         
         /*  Searches outward from piece p a step at a time (no jumps), over the cells it could
             go on: cells you've seen that are open, with no harm tile you know of and no
@@ -88,7 +88,7 @@
                 },
                 top = topOf(p),
                 pieceCost = (k, x, y) => {
-                    const id = this.board.get(k),
+                    const id = this.gameMap.board.get(k),
                         step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y)));
                     return id === undefined ? step : topOf(this.pieces.get(id)) === top ? swarmCost * step : 0;
                 },
@@ -126,21 +126,21 @@
             you know of with something left in it. Else the nearest cell you've seen that's
             next to one you haven't (where there's more to see). */
         exploreGoal: function(p) {
-            const reach = this.rules.exploreDetour ?? 0,
+            const reach = this.gameMap.rules.exploreDetour ?? 0,
                 goals = new Set();
             if (reach > 0) {
                 let top = p;
                 while (this.parent(top)) top = this.parent(top);
                 const hurt = this.group(top).some(q => this.isHurt(q)),
                     near = c => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= reach + 1;
-                for (const f of this.fixtures.values()) {
+                for (const f of this.gameMap.fixtures.values()) {
                     const wanted = f.type === FIXTURE_LOOT || (hurt && f.type === FIXTURE_HEAL);
                     if (wanted && near(f) && this.fixtureAt(f.x, f.y) === f && (f.pool == null || f.pool > 0)) {
                         goals.add(this.key(f.x, f.y));
                     }
                 }
                 const stacks = this.collectingStacks(p);
-                for (const g of stacks.length ? this.ground.values() : []) {
+                for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
                         for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) goals.add(this.key(g.x + dx, g.y + dy));
                     }
@@ -228,7 +228,7 @@
                 topOf = q => this.parent(q) ? topOf(this.parent(q)) : q;
             for (const q of this.piecesOf(p.owner)) if (topOf(q) === topOf(p)) tree.push(q.id);
             const inTree = new Set(tree),
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 // what an action costs each piece (see Combat.js), and the turns a jump
                 // exhausts it for (see Effects.js)
                 costs = new Map(tree.map(id => [id, this.actionCost(this.pieces.get(id))])),
@@ -248,14 +248,15 @@
                         posOf: id => pos.get(id) ?? [this.pieces.get(id).x, this.pieces.get(id).y],
                         kidsOf: id => tree.filter(k => this.pieces.get(k).parentId === id),
                         parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
-                        occupant: (x, y) => at.get(x + ',' + y) ?? (inTree.has(this.board.get(this.key(x, y))) ? undefined : this.board.get(this.key(x, y))),
+                        occupant: (x, y) => at.get(x + ',' + y) ?? (inTree.has(this.gameMap.board.get(this.key(x, y))) ? undefined : this.gameMap.board.get(this.key(x, y))),
                         open: (x, y) => this.isOpen(x, y) && !this.isHarm(x, y),
                         harm: (x, y) => this.isHarm(x, y),
                         trailOf: id => this.pieces.get(id).trail,
                         target: (id, x, y) => {
                             const o = this.pieceAt(x, y);
-                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.tiles.get(this.key(x, y))) ||
-                                this.fixtureBlocks(x, y) && this.canBreakFixture(this.pieces.get(id), this.fixtures.get(this.key(x, y))) ? {} : null;
+                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.gameMap.tiles.get(this.key(x, y))) ||
+                                this.fixtureBlocks(x, y) &&
+                                    this.canBreakFixture(this.pieces.get(id), this.gameMap.fixtures.get(this.key(x, y))) ? {} : null;
                         }
                     };
                 },

@@ -8,8 +8,8 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.transferCost = '0';
-        g.rules.takeCost = '0';
+        g.gameMap.rules.transferCost = '0';
+        g.gameMap.rules.takeCost = '0';
         g.setGold(100);
         g.playerPlace(1, 0, c);
         g.selectedId = c.id;

@@ -53,10 +53,10 @@ const caverns = (page, attrs) => page.evaluate(attrs => new Promise(done => hc.m
     const g = hc.app.game;
     hc.cfg.ANIM.on = false;
     m.spawnGenerator.attrs = {...m.spawnGenerator.attrs, ...attrs};
-    g.gameMap = m;
+    g.mapDef = m;
     g.seed = 7;
     g.reset();
-    const tg = g.tileGenerator, found = {},
+    const tg = g.gameMap.tileGenerator, found = {},
         cells = hc.hex.disk(0, 0, 40).sort((a, b) => hc.hexDist(a, {x:0, y:0}) - hc.hexDist(b, {x:0, y:0}));
     for (const {x, y} of cells) {
         if (found.cavern && found.tunnel) break;
@@ -69,10 +69,10 @@ const caverns = (page, attrs) => page.evaluate(attrs => new Promise(done => hc.m
 // Puts your core on cell (x, y), as if it had moved there.
 const moveCore = (page, x, y) => page.evaluate(([x, y]) => {
     const g = hc.app.game, c = g.getPlayerCore();
-    g.board.delete(g.key(c.x, c.y));
+    g.gameMap.board.delete(g.key(c.x, c.y));
     c.x = x;
     c.y = y;
-    g.board.set(g.key(x, y), c.id);
+    g.gameMap.board.set(g.key(x, y), c.id);
     g.piecesMoved();
     return g.piecesOf('enemy').map(e => [e.enemyId, e.band]);
 }, [x, y]);
@@ -81,7 +81,7 @@ test('the caverns map knows which cavern or tunnel a cell is in', async ({page})
     const found = await caverns(page, {});
     expect(Object.keys(found).sort()).toEqual(['cavern', 'tunnel']);
     expect(await page.evaluate(() => {
-        const r = hc.app.game.tileGenerator.regionAt(0, 0);
+        const r = hc.app.game.gameMap.tileGenerator.regionAt(0, 0);
         return [r.kind, r.start, r.size === r.cells.size, r.size > 10];
     })).toEqual(['cavern', true, true, true]);
 });
@@ -95,8 +95,8 @@ test('going into a cavern or tunnel for the first time may spawn a band, by the 
     expect(spawned.length).toBe(3);
     expect(new Set(spawned.map(([, band]) => band)).size).toBe(1); // a trio, one band
     const r = await page.evaluate(found => {
-        const g = hc.app.game, s = g.spawnGenerator, sight = g.cellsInSight(),
-            region = g.tileGenerator.regionAt(...found),
+        const g = hc.app.game, s = g.gameMap.spawnGenerator, sight = g.cellsInSight(),
+            region = g.gameMap.tileGenerator.regionAt(...found),
             enemies = g.piecesOf('enemy'),
             copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
@@ -104,7 +104,7 @@ test('going into a cavern or tunnel for the first time may spawn a band, by the 
             inside:enemies.every(e => region.cells.has(e.x + ',' + e.y)),
             unseen:!sight || enemies.every(e => !sight.has(g.key(e.x, e.y))),
             chance:{...s.chance},
-            saved:[copy.spawnGenerator.chance.cavern, copy.spawnGenerator.entered.has(region.id)]
+            saved:[copy.gameMap.spawnGenerator.chance.cavern, copy.gameMap.spawnGenerator.entered.has(region.id)]
         };
     }, found.cavern);
     expect(r).toEqual({inside:true, unseen:true, chance:{cavern:0, tunnel:5}, saved:[0, true]});
@@ -118,13 +118,13 @@ test('the challenge comes from the enemyChallenge formula', async ({page}) => {
     const found = await caverns(page, {cavernSpawnChance:100, cavernSpawnChanceModifierOnFailure:-30, enemyChallenge:'level - 1',
         challengeTable:[{min:1, table:{goblin:1}}]});
     expect(await moveCore(page, ...found.cavern)).toEqual([]);
-    expect(await page.evaluate(() => hc.app.game.spawnGenerator.chance.cavern)).toBe(70);
+    expect(await page.evaluate(() => hc.app.game.gameMap.spawnGenerator.chance.cavern)).toBe(70);
 });
 
 test('a cell is always in the same cavern or tunnel (so going back in spawns nothing)', async ({page}) => {
     await caverns(page, {});
     const r = await page.evaluate(() => {
-        const tg = hc.app.game.tileGenerator, seen = new Map();
+        const tg = hc.app.game.gameMap.tileGenerator, seen = new Map();
         let mismatches = 0, overlaps = 0;
         for (const {x, y} of hc.hex.disk(0, 0, 50)) {
             const region = tg.regionAt(x, y);

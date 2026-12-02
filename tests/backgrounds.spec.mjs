@@ -175,7 +175,7 @@ test('a new character has what its block gives, the picked first; each one\'s it
         });
         const g = hc.app.game, ch = {...g.character, backgrounds:['fencer']};
         const block = hc.parseCharacter({backgrounds:[[1, 'kit'], [1, ['fencer', 'urchin']]]}, 'Test');
-        g.gameMap = {...g.gameMap, character:block};
+        g.mapDef = g.gameMap.def = {...g.gameMap.def, character:block};
         g.character = {...ch, stats:g.baselineStats(ch.species, ['kit', 'fencer'])};
         g.character.stats.int += g.creationPoints();
         const problem = g.characterProblem(g.character);
@@ -199,9 +199,9 @@ test('a map\'s own character block takes the place of the data\'s', async ({page
     })}));
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('warrens', m => {
         const g = hc.app.game;
-        g.gameMap = {...g.gameMap, character:m.character};
+        g.gameMap.def = {...g.gameMap.def, character:m.character};
         const ids = g.characterBackgrounds({species:'human', backgrounds:[]}).map(b => b.id);
-        g.gameMap = {...g.gameMap, character:undefined};
+        g.gameMap.def = {...g.gameMap.def, character:undefined};
         done([m.character, ids, g.characterBackgrounds({species:'human', backgrounds:['urchin']}).map(b => b.id)]);
     })));
     expect(r).toEqual([{backgrounds:[{count:1, ids:['soldier'], fixed:true}]}, ['soldier'], ['urchin']]);

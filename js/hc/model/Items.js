@@ -48,7 +48,7 @@
     from pieces'.
     
     An inventory is {items:[...]}. A holder is what has one: a piece (what it carries), a
-    cell's ground (what's on the ground there: Game.ground, "x,y" -> {x, y, inventory}) or
+    cell's ground (what's on the ground there: GameMap.ground, "x,y" -> {x, y, inventory}) or
     an item (what's in it: so inventories nest, a corpse holding a sack holding coins). What
     a holder holds can't come to more than its limits:
         capacity  each stack takes its kind's capacity
@@ -402,14 +402,15 @@
                 limits = this.fixtureType(holder).inventory ?? NO_ROOM;
             } else if (holder.owner !== undefined) {
                 const vars = this.statVars(holder),
-                    rule = (id, names = STAT_VARS, v = vars) => Math.max(0, evaluate(this.rules[id], names, v)) || 0;
+                    rule = (id, names = STAT_VARS, v = vars) =>
+                        Math.max(0, evaluate(this.gameMap.rules[id], names, v)) || 0;
                 limits = {
                     capacity:Math.floor(rule('carryCapacity', CAPACITY_VARS, {...vars, slots:this.slotsOf(holder)})),
                     weight:rule('carryWeight'),
                     volume:rule('carryVolume')
                 };
             } else {
-                const rules = this.rules;
+                const rules = this.gameMap.rules;
                 limits = {capacity:rules.groundCapacity, weight:rules.groundWeight, volume:rules.groundVolume};
             }
             return limits;
@@ -426,7 +427,7 @@
                 // (What a piece has equipped takes up none of its capacity)
                 if (!(worn && it.equipped)) totals.capacity += this.itemKind(it).capacity;
                 totals.weight += worn ? this.carriedWeight(holder, it) : this.itemWeight(it);
-                totals.volume += this.itemVolume(it) * (worn && it.equipped ? this.rules.equippedVolume : 1);
+                totals.volume += this.itemVolume(it) * (worn && it.equipped ? this.gameMap.rules.equippedVolume : 1);
             }
             return totals;
         },
@@ -439,7 +440,8 @@
         carriedWeight: function(p, it) {
             const weight = this.itemWeight(it);
             return !it.equipped ? weight :
-                weight * this.rules.equippedWeight * (this.isWornMisfit(p, it) ? this.rules.misfitWeight : 1);
+                weight * this.gameMap.rules.equippedWeight *
+                    (this.isWornMisfit(p, it) ? this.gameMap.rules.misfitWeight : 1);
         },
         
         /*  Whether piece p (yours) has item it equipped with its stats outside its hardMin
@@ -485,16 +487,17 @@
         /*  Piece p's encumbrance, in a word: 'over' (overloaded), 'high' (from
             upperEncumbrance), 'low' (up to lowerEncumbrance), 'mid', or null (not yours). */
         encumbranceLevel: function(p) {
-            const e = this.encumbrance(p);
-            return e === null ? null : this.isOverloaded(p) ? 'over' : e >= this.rules.upperEncumbrance / 100 ? 'high' :
-                e <= this.rules.lowerEncumbrance / 100 ? 'low' : 'mid';
+            const e = this.encumbrance(p),
+                upper = this.gameMap.rules.upperEncumbrance / 100;
+            return e === null ? null : this.isOverloaded(p) ? 'over' : e >= upper ? 'high' :
+                e <= this.gameMap.rules.lowerEncumbrance / 100 ? 'low' : 'mid';
         },
         
         /*  What piece p's action point costs are times, for its encumbrance: 1 below the
             upperEncumbrance rule's %, from there encumberedCost rising in a line to
             encumberedMaxCost at all it can carry (and more). */
         encumberedCostFactor: function(p) {
-            const e = this.encumbrance(p), {upperEncumbrance, encumberedCost, encumberedMaxCost} = this.rules,
+            const e = this.encumbrance(p), {upperEncumbrance, encumberedCost, encumberedMaxCost} = this.gameMap.rules,
                 upper = upperEncumbrance / 100;
             if (e === null || e < upper) return 1;
             const t = upper < 1 ? Math.min(1, (e - upper) / (1 - upper)) : 1;
@@ -506,7 +509,7 @@
             unencumberedMaxRecovery with nothing. */
         unencumberedRecoveryFactor: function(p) {
             const e = this.encumbrance(p),
-                {lowerEncumbrance, unencumberedRecovery, unencumberedMaxRecovery} = this.rules,
+                {lowerEncumbrance, unencumberedRecovery, unencumberedMaxRecovery} = this.gameMap.rules,
                 lower = lowerEncumbrance / 100;
             if (e === null || e > lower) return 1;
             const t = lower > 0 ? e / lower : 1;
@@ -657,8 +660,8 @@
             there's nothing; with make, one with nothing in it, kept. */
         groundAt: function(x, y, make = false) {
             const k = this.key(x, y);
-            let g = this.ground.get(k);
-            if (!g && make) this.ground.set(k, g = {x, y, inventory:{items:[]}});
+            let g = this.gameMap.ground.get(k);
+            if (!g && make) this.gameMap.ground.set(k, g = {x, y, inventory:{items:[]}});
             return g;
         },
         
@@ -671,7 +674,7 @@
         
         /*  The ground at (x, y) is let go of if there's nothing on it. */
         tidyGround: function(x, y) {
-            if (!this.groundAt(x, y)?.inventory.items.length) this.ground.delete(this.key(x, y));
+            if (!this.groundAt(x, y)?.inventory.items.length) this.gameMap.ground.delete(this.key(x, y));
         },
         
         /*  Puts item it in piece p's inventory, as much of it as fits: the rest falls on the
@@ -719,7 +722,7 @@
             things. */
         itemTops: function() {
             return [
-                ...this.pieces.values(), ...this.ground.values(), ...[...this.fixtures.values()].filter(f => f.inventory)
+                ...this.pieces.values(), ...this.gameMap.ground.values(), ...[...this.gameMap.fixtures.values()].filter(f => f.inventory)
             ];
         },
         
@@ -763,7 +766,7 @@
                 this._unequip(thing);
                 put(thing);
             }
-            if (this.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
+            if (this.gameMap.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
             if (this.inSight(top.x, top.y)) {
                 const text = into ? i18n('fx-decay-into', label, this.itemLabel(into)) : i18n('fx-decay', label);
                 this.fx(top.x, top.y, text, '--place-ink', {});
@@ -1206,7 +1209,7 @@
         /*  The fluid on the floor at (x, y) (a stream's, a pool's: see Solids.js): {floor,
             fluid (its item kind's id)}, or null. */
         fluidAt: function(x, y) {
-            const t = this.tiles.get(this.key(x, y)),
+            const t = this.gameMap.tiles.get(this.key(x, y)),
                 floor = t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) : this.baseFloor();
             return floor?.fluid ? {floor, fluid:floor.fluid} : null;
         },

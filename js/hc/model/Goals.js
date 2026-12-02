@@ -25,7 +25,7 @@
             lootTaken:g => g.lootTaken,
             enemies:g => g.piecesOf('enemy').length,
             kills:g => g.kills,
-            quadsVisited:g => g.tileGenerator.visitedQuads?.size ?? 0 // with a generator that has quadrants
+            quadsVisited:g => g.gameMap.tileGenerator.visitedQuads?.size ?? 0 // with a generator that has quadrants
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),
@@ -40,7 +40,7 @@
         corePos = g => {
             const core = g.getPlayerCore();
             if (core) return core;
-            const [x, y] = g.corePath.at(-1) ?? [0, 0];
+            const [x, y] = g.gameMap.corePath.at(-1) ?? [0, 0];
             return {x, y};
         },
         
@@ -152,7 +152,7 @@
     
     pkg.Goals = new JS.Module('Goals', {
         // The map's objectives (see goals.fromMap).
-        getMapObjectives: function() { return this.gameMap?.objectives ?? []; },
+        getMapObjectives: function() { return this.gameMap?.def?.objectives ?? []; },
         
         /*  Evaluates the objectives that aren't locked, and their progress text (so a locked
             one's stays as it was when it locked), locking any that lock, then ends the
@@ -167,14 +167,14 @@
                     call:(name, args) => FUNCTIONS[name](this, ...args)
                 };
             list.forEach((o, i) => {
-                const state = this.objectives[i];
+                const state = this.gameMap.objectives[i];
                 if (state.locked) return;
                 state.value = !!compile(o.expression)(scope);
                 state.progress = compileTemplate(o.progress ?? '').map(part => typeof part === 'string' ? part : formatValue(part(scope))).join('');
                 if (state.value ? o.lockOnSuccess : o.lockOnFailure) state.locked = true;
             });
             
-            const required = list.map((o, i) => [o, this.objectives[i]]).filter(([o]) => o.required),
+            const required = list.map((o, i) => [o, this.gameMap.objectives[i]]).filter(([o]) => o.required),
                 lostBy = required.findIndex(([o, s]) => s.locked && !pkg.goals.isGood(o, s));
             if (lostBy >= 0) {
                 this.endGame('lost', list.indexOf(required[lostBy][0]));

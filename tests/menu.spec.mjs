@@ -16,7 +16,7 @@ const setUp = async page => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore();
-        g.rules.apPool = g.rules.apRecovery = '2';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
         g.setGold(1000);
         g.playerPlace(1, 0, core);
         g.playerWait();
@@ -94,7 +94,7 @@ test('Rally in the menu (or R) rallies the selected piece, if it\'s hurt', async
     const rallying = () => page.evaluate(() => [...hc.app.game.pieces.values()].map(p => !!hc.app.game.effectOn(p, 'rallying')));
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.rallyCost = '0.5';
+        g.gameMap.rules.rallyCost = '0.5';
         g.fixMaxHp(g.pieceAt(1, 0), 3, 1);
     });
     await openMenu(page);

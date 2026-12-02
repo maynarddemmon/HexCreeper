@@ -7,7 +7,7 @@
     Map rules are gameplay values, declared here (RULES: each's type and range) with their
     defaults in rules.json5's "rules" (only there: it must have every one), that a map can
     set: its file's "rules", {id:value}. A game has all of them, its map's over the
-    defaults, in game.rules. They're never shown to the player. (They're tuned in code, or by a map for
+    defaults, in game.gameMap.rules. They're never shown to the player. (They're tuned in code, or by a map for
     some special effect of its own.) What a map's tiles and enemies are like is up to its
     components' attrs instead (see MapComponent.js). */
 (pkg => {

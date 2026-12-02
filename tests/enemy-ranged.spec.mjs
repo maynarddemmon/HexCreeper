@@ -10,7 +10,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.ammoBreak = '0';
+        g.gameMap.rules.ammoBreak = '0';
         g.fixMaxHp(c, 200);
         g.setHp(c, Infinity);
         // (An enemy of profile id at (x, y), its items as they're rolled; hits on your core)
@@ -46,7 +46,7 @@ test('an archer shoots from where it is, from past the plan range too, and its a
         const g = hc.app.game, out = [];
         for (const x of [5, 10]) {
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
-            g.ground.clear();
+            g.gameMap.ground.clear();
             const e = enemy('goblin_archer', x, 0), before = g.ammoCount(e, ['arrow']), h = hits();
             g.playerWait();
             out.push({
@@ -65,7 +65,7 @@ test('an archer shoots from where it is, from past the plan range too, and its a
 test('an archer out of your sight doesn\'t shoot: it comes into sight to', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = enemy('goblin_archer', 10, 0), out = [];
-        g.rules.visionRadius = '8';
+        g.gameMap.rules.visionRadius = '8';
         out.push(g.inSight(e.x, e.y));
         for (let t = 0; t < 6 && !hits(); t++) {
             const seen = g.inSight(e.x, e.y);
@@ -81,13 +81,13 @@ test('an archer with no line of fire steps to get one, and shoots; one in a wall
     await putTile(page, 3, 0, 'solid', 'stone_wall');
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = enemy('goblin_archer', 5, 0), c = g.getPlayerCore(), out = [];
-        g.rules.apPool = g.rules.apRecovery = '2';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
         e.ap = g.apMax(e);
         out.push(g.lineOfFire(e, c));
         g.playerWait();
         out.push(hits(), hc.hexDist(e, c) >= 4);
         // (Behind a longer wall, no cell it could step to has a line of fire)
-        for (const [x, y] of [[3, -1], [2, 1]]) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
+        for (const [x, y] of [[3, -1], [2, 1]]) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
         g.removePiece(e);
         const f = enemy('goblin_archer', 5, 0), h = hits();
         f.ap = g.apMax(f);

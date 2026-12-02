@@ -1371,17 +1371,18 @@
                     near = this.near(bi, bj);
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = game.key(x, y);
-                    if (!game.tiles.has(k) && !game.fixtures.has(k) && !game.pieceAt(x, y)) {
+                    if (!game.gameMap.tiles.has(k) && !game.gameMap.fixtures.has(k) && !game.pieceAt(x, y)) {
                         const [kind, subtype] = this.tileOf(x, y, near) ?? [];
-                        if (kind) game.tiles.set(k, game.makeTile(x, y, kind, subtype));
+                        if (kind) game.gameMap.tiles.set(k, game.makeTile(x, y, kind, subtype));
                         const door = near.doors.get(k);
                         if (door) {
                             // A doorway's door (see doorway)
-                            game.fixtures.set(k, {...game.makeFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE), facing:door.facing});
+                            game.gameMap.fixtures.set(k, {...game.makeFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE), facing:door.facing});
                         } else if (game.isOpen(x, y)) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [];
                             if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
-                                game.fixtures.set(k, game.makeFixture(x, y, fixture, game.rngFor('rolls', k), type));
+                                const made = game.makeFixture(x, y, fixture, game.rngFor('rolls', k), type);
+                                game.gameMap.fixtures.set(k, made);
                             }
                         }
                     }

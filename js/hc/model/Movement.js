@@ -90,7 +90,7 @@
         _resolveStep: function(view, id, dx, dy, mode, breaking = false) {
             const {posOf, kidsOf, parentOf, open, target} = view,
                 pinned = view.pinned ?? (() => false),
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 [px, py] = posOf(id);
             
             // The pieces that may move: the piece and what's below it, or in follow, its
@@ -172,7 +172,7 @@
             piece that moves can't land. @private */
         _shift: function(view, subtree, dest, mode, stays = new Set()) {
             const {posOf, kidsOf, occupant, open} = view,
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 moving = new Set(mode === 'free' ? [subtree[0]] : subtree);
             if (mode === 'free') {
                 for (const gid of subtree) {
@@ -214,7 +214,7 @@
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 harm = view.harm ?? (() => false),
                 trailOf = view.trailOf ?? (() => []),
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 inTree = new Set(pieces),
                 keyOf = ([x, y]) => x + ',' + y,
                 same = (a, b) => a[0] === b[0] && a[1] === b[1],
@@ -326,7 +326,7 @@
             linked to them stays where it is. */
         swapOk: function(view, a, b) {
             const {posOf, kidsOf, parentOf} = view,
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move.)
@@ -352,8 +352,8 @@
             a.y = by;
             b.x = ax;
             b.y = ay;
-            this.board.set(this.key(a.x, a.y), a.id);
-            this.board.set(this.key(b.x, b.y), b.id);
+            this.gameMap.board.set(this.key(a.x, a.y), a.id);
+            this.gameMap.board.set(this.key(b.x, b.y), b.id);
             const core = [a, b].find(p => p.id === this.playerCoreId);
             if (core) this.extendCorePath(core.x, core.y);
             this.landOnFixtures([a, b]);
@@ -397,7 +397,7 @@
             open ground a jump is no quicker and leaves the piece sitting out a turn. */
         jumpCells: function(view, id, overGaps = false) {
             const {posOf, kidsOf, parentOf, occupant, open} = view,
-                range = this.rules.linkRange,
+                range = this.gameMap.rules.linkRange,
                 [px, py] = posOf(id),
                 // (Not from a floor that says so: mud, water. See Solids.js, floors. Nor an
                 // overloaded piece.)
@@ -491,14 +491,14 @@
                 pinned: id => overloaded.has(id),
                 trailOf: id => this.pieces.get(id).trail,
                 parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
-                occupant: (x, y) => this.board.get(this.key(x, y)),
+                occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
                 open: (x, y) => this.isOpen(x, y) && !(avoidHarm && this.isHarm(x, y)),
                 harm: (x, y) => this.isHarm(x, y),
                 target: (id, x, y) => {
                     // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture.)
                     const g = this.pieces.get(id),
                         t = this.pieceAt(x, y),
-                        tile = this.tiles.get(this.key(x, y));
+                        tile = this.gameMap.tiles.get(this.key(x, y));
                     let hit = null;
                     if (t && t.owner !== g.owner) {
                         hit = {attacker:g, target:t};
@@ -515,7 +515,7 @@
             the cells aren't next to each other. A new array, so a copy of the piece
             (exportToObj) doesn't change with it. @private */
         _leaveCell: function(g, jump=false) {
-            g.trail = jump ? [] : [[g.x, g.y], ...g.trail].slice(0, this.rules.linkRange);
+            g.trail = jump ? [] : [[g.x, g.y], ...g.trail].slice(0, this.gameMap.rules.linkRange);
         },
         
         /*  Breaks the links resolveStep says must break (breaks: [{id, left}]): each piece
@@ -536,7 +536,7 @@
             jump), to be animated. Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
             const moved = moves.map(([gid]) => this.pieces.get(gid));
-            for (const g of moved) this.board.delete(this.key(g.x, g.y));
+            for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
@@ -544,7 +544,7 @@
                 this._leaveCell(g, jump);
                 g.x = x;
                 g.y = y;
-                this.board.set(this.key(x, y), g.id);
+                this.gameMap.board.set(this.key(x, y), g.id);
             });
             if (moved.some(g => g.id === this.playerCoreId)) {
                 const core = this.getPlayerCore();

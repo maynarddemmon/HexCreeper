@@ -8,7 +8,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, rules = hc.settings.resolveRules({});
-        for (const id of ['apPool', 'apRecovery', 'apInitiative']) g.rules[id] = rules[id];
+        for (const id of ['apPool', 'apRecovery', 'apInitiative']) g.gameMap.rules[id] = rules[id];
         delete g.addPiece;
     });
 });
@@ -34,9 +34,9 @@ test('a piece\'s pool and recovery come from its stats; a new piece starts with 
 test('every pool is at least a point, whatever the rule gives', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.apPool = 'con / 20';
+        g.gameMap.rules.apPool = 'con / 20';
         const out = [g.apMax(c)];
-        g.rules.apPool = '0';
+        g.gameMap.rules.apPool = '0';
         c.ap = 0;
         g.recoverAp();
         out.push(g.apMax(c), c.ap);
@@ -61,7 +61,7 @@ test('an enemy coming into sight gets its initiative, once, and your pieces thei
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         c.ap = 0;
-        g.initiativeTurn = null;    // (not had this turn: the enemies cleared away may have been seen)
+        g.gameMap.initiativeTurn = null;    // (not had this turn: the enemies cleared away may have been seen)
         const gob = g.addPiece('core', 'enemy', 2, 0, null, 'goblin');
         out.push(gob.ap);
         g.noticeEnemies();
@@ -80,10 +80,10 @@ test('action points are saved, and the turn initiative was last given', async ({
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         c.ap = 125;
-        g.initiativeTurn = g.turn;
+        g.gameMap.initiativeTurn = g.turn;
         const data = JSON.parse(JSON.stringify(g.exportToObj()));
         g.importFromObj(data);
-        return [g.getPlayerCore().ap, g.initiativeTurn === g.turn];
+        return [g.getPlayerCore().ap, g.gameMap.initiativeTurn === g.turn];
     });
     expect(r).toEqual([125, true]);
 });

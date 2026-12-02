@@ -6,8 +6,8 @@ const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filt
 test('with no save, the default map from init.json5 is played', async ({page}) => {
     await startGame(page);
     expect(await page.evaluate(() => {
-        const {id, name, rules, tileGenerator, spawnGenerator} = hc.app.game.gameMap;
-        return [id, name, rules, tileGenerator, spawnGenerator, hc.app.game.tileGenerator.type];
+        const {id, name, rules, tileGenerator, spawnGenerator} = hc.app.game.gameMap.def;
+        return [id, name, rules, tileGenerator, spawnGenerator, hc.app.game.gameMap.tileGenerator.type];
     })).toEqual(['endless', 'Endless Play', {}, {type:'proximity', attrs:{
         baseFloor:'stone_floor', floorMax:3, floorType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
     }},
@@ -35,7 +35,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
     const seed = await page.evaluate(() => hc.app.game.seed);
     const inWarrens = () => page.evaluate(() => ({
         gameMap:hc.app.game.gameMap.id, turn:hc.app.game.turn, seed:hc.app.game.seed,
-        wallChance:hc.app.game.tileGenerator.attrs.wallChance, quadRadius:hc.app.game.tileGenerator.quads.radius, vision:hc.app.game.rules.visionRadius
+        wallChance:hc.app.game.gameMap.tileGenerator.attrs.wallChance, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius, vision:hc.app.game.gameMap.rules.visionRadius
     }));
     expect(await inWarrens()).toEqual({gameMap:'warrens', turn:1, seed, wallChance:90, quadRadius:4, vision:'8'});
     
@@ -53,7 +53,7 @@ const seedInput = page => page.getByRole('textbox', {name:T('brief-seed'), exact
     // The map as made so far: tiles, and where the enemies are.
     mapOf = page => page.evaluate(() => {
         const g = hc.app.game;
-        return {tiles:[...g.tiles].sort(), enemies:g.piecesOf('enemy').map(e => e.x + ',' + e.y).sort()};
+        return {tiles:[...g.gameMap.tiles].sort(), enemies:g.piecesOf('enemy').map(e => e.x + ',' + e.y).sort()};
     });
 
 test('the brief shows the map\'s description and a seed (no settings), and starts with them', async ({page}) => {
@@ -68,7 +68,7 @@ test('the brief shows the map\'s description and a seed (no settings), and start
     await seedInput(page).fill('1234');
     await pressStart(page);
     await page.waitForFunction(() => hc.app.game.gameMap?.id === 'open_ground');
-    expect(await page.evaluate(() => [hc.app.game.seed, hc.app.game.spawnGenerator.attrs.spawnEvery])).toEqual([1234, 2]);
+    expect(await page.evaluate(() => [hc.app.game.seed, hc.app.game.gameMap.spawnGenerator.attrs.spawnEvery])).toEqual([1234, 2]);
     await expect(page.getByText('Open Ground · seed 1234', {exact:true}).filter({visible:true})).toBeVisible(); // the info panel
 });
 
@@ -99,7 +99,7 @@ test('a map\'s own seed fills in the brief', async ({page}) => {
 test('cancelling the brief keeps the game, and its map\'s values', async ({page}) => {
     await startGame(page);
     await page.evaluate(() => {hc.app.game.playerWait();});
-    const now = () => page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.seed, hc.app.game.turn, hc.app.game.tileGenerator.attrs.wallChance, hc.app.game.rules.visionRadius]),
+    const now = () => page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.seed, hc.app.game.turn, hc.app.game.gameMap.tileGenerator.attrs.wallChance, hc.app.game.gameMap.rules.visionRadius]),
         before = await now();
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
@@ -122,7 +122,7 @@ test('switching maps mid-game warns in the brief; values the new map doesn\'t se
     await expect(page.getByText(T('brief-abandons'))).toBeVisible();
     await pressStart(page);
     await page.waitForFunction(() => hc.app.game.gameMap?.id === 'open_ground');
-    expect(await page.evaluate(() => [hc.app.game.tileGenerator.attrs.wallChance, hc.app.game.spawnGenerator.attrs.spawnEvery, hc.app.game.rules.visionRadius, hc.app.game.turn])).toEqual([0, 2, '12', 1]);
+    expect(await page.evaluate(() => [hc.app.game.gameMap.tileGenerator.attrs.wallChance, hc.app.game.gameMap.spawnGenerator.attrs.spawnEvery, hc.app.game.gameMap.rules.visionRadius, hc.app.game.turn])).toEqual([0, 2, '12', 1]);
 });
 
 test('a map file that can\'t be loaded says so and the game carries on', async ({page}) => {

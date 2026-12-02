@@ -10,7 +10,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.tileGenerator.piecesMoved = () => {};
+        g.gameMap.tileGenerator.piecesMoved = () => {};
         g.selectedId = g.playerCoreId;
         hc.app.centerOn(false);
     });
@@ -18,12 +18,12 @@ test.beforeEach(async ({page}) => {
 
 test('a route keeps off solids and harms you know of, and may go through cells you haven\'t seen', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, core = g.getPlayerCore(), put = (x, y, kind, subtype) => g.tiles.set(g.key(x, y), g.makeTile(x, y, kind, subtype));
+        const g = hc.app.game, core = g.getPlayerCore(), put = (x, y, kind, subtype) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, kind, subtype));
         // A wall across the way east, with a gap at (2, -2) on a harm and one at (2, 2).
         for (let y = -2; y <= 2; y++) put(2, y, 'solid', 'boulder');
-        g.tiles.delete(g.key(2, -2));
-        g.fixtures.set(g.key(2, -2), {...g.makeFixture(2, -2, 'harm'), revealedAt:1}); // known
-        g.tiles.delete(g.key(2, 2));
+        g.gameMap.tiles.delete(g.key(2, -2));
+        g.gameMap.fixtures.set(g.key(2, -2), {...g.makeFixture(2, -2, 'harm'), revealedAt:1}); // known
+        g.gameMap.tiles.delete(g.key(2, 2));
         hc.cfg.VISION.fog = false;
         const around = g.routeTo(core, 4, 0),
             walled = (() => {
@@ -54,7 +54,7 @@ test('a route goes through the piece\'s own swarm, which makes way, but not othe
         // A tunnel east from the core, with a piece of its swarm in it.
         for (let x = -2; x <= 6; x++) {
             for (let y = -2; y <= 2; y++) {
-                if (y !== 0 || x < 0) g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+                if (y !== 0 || x < 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
             }
         }
         g.playerPlace(1, 0, core);
@@ -76,8 +76,8 @@ test('exploring heads for the nearest cell you\'ve seen next to one you haven\'t
         g.cellsInSight();
         const route = g.exploreRoute(core), [x, y] = route.at(-1);
         return {
-            seen:g.seenCells.has(g.key(x, y)),
-            edge:hc.hex.dirs.some(([dx, dy]) => !g.seenCells.has(g.key(x + dx, y + dy))),
+            seen:g.gameMap.seenCells.has(g.key(x, y)),
+            edge:hc.hex.dirs.some(([dx, dy]) => !g.gameMap.seenCells.has(g.key(x + dx, y + dy))),
             steps:route.length === hc.hexDist({x, y}, core)
         };
     });
@@ -115,9 +115,9 @@ const tangle = page => page.evaluate(() => {
     for (let y = -3; y < 12; y++) {
         for (let x = -6; x <= 8; x++) {
             const ch = rows[y]?.[x + (y - (y & 1)) / 2] ?? (y < 3 ? 'S' : 'O');
-            if (ch === 'S') g.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+            if (ch === 'S') g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
             else if (ch !== 'O') at[ch] = [x, y];
-            if (y < 6) g.seenCells.add(g.key(x, y));
+            if (y < 6) g.gameMap.seenCells.add(g.key(x, y));
         }
     }
     g.removePiece(g.getPlayerCore());
@@ -127,7 +127,7 @@ const tangle = page => page.evaluate(() => {
     g.addPiece('core', 'player', ...at.D, C.id);
     g.playerCoreId = A.id;
     g.selectedId = A.id;
-    g.tileGenerator.piecesMoved = () => {};
+    g.gameMap.tileGenerator.piecesMoved = () => {};
     hc.app.centerOn(false);
     window.A = A;
 });
@@ -158,7 +158,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     await page.evaluate(() => {
         const g = hc.app.game, R = g.visionOf(g.getPlayerCore());
         g.addPiece('core', 'enemy', R + 1, 0);
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
         hc.view.draw();
     });
     await go();
@@ -176,7 +176,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     await page.evaluate(() => {
         const g = hc.app.game;
         for (const e of g.piecesOf('enemy')) g.removePiece(e);
-        g.fixtures.set(g.key(2, 0), g.makeFixture(2, 0, 'trap'));
+        g.gameMap.fixtures.set(g.key(2, 0), g.makeFixture(2, 0, 'trap'));
         g.fixMaxHp(g.getPlayerCore(), 10);
         hc.view.draw();
     });
@@ -191,7 +191,7 @@ test('an enemy stopping a piece other than the core frames that piece with it', 
     const R = await page.evaluate(() => {
         const g = hc.app.game, p = g.addPiece('core', 'player', -30, 0), R = g.visionOf(p);
         g.addPiece('core', 'enemy', -30 + R + 1, 0);
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
         g.selectedId = p.id;
         return R;
     });
@@ -239,8 +239,8 @@ test('while going (or exploring), pointing at a cell says what\'s there, as ever
 const seeAround = page => page.evaluate(() => {
     const g = hc.app.game;
     hc.cfg.VISION.fog = true;
-    g.seenCells = new Set(hc.hex.disk(0, 0, 5).map(c => g.key(c.x, c.y)));
-    g.cellsInSight = () => g.seenCells;
+    g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(c => g.key(c.x, c.y)));
+    g.cellsInSight = () => g.gameMap.seenCells;
 });
 const firstStep = page => page.evaluate(() => hc.app.game.exploreRoute(hc.app.game.getPlayerCore())?.at(-1));
 
@@ -248,7 +248,7 @@ test('exploring goes out of its way for loot you know of, within exploreDetour s
     await seeAround(page);
     await putFixture(page, -4, 0, 'loot');
     expect(await firstStep(page)).toEqual([-4, 0]);
-    await page.evaluate(() => {hc.app.game.rules.exploreDetour = 3;});
+    await page.evaluate(() => {hc.app.game.gameMap.rules.exploreDetour = 3;});
     expect(await firstStep(page)).not.toEqual([-4, 0]);     // too far: the edge
 });
 

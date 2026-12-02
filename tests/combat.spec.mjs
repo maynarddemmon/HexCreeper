@@ -56,7 +56,7 @@ test('after a kill the attacker advances, unless that would land on harm', async
         g.playerWait();
         const tx = c.x + d[0], ty = c.y + d[1];
         g.addPiece('core', 'enemy', tx, ty);
-        g.fixtures.set(g.key(tx, ty), {...g.makeFixture(tx, ty, 'harm'), revealedAt:g.turn});
+        g.gameMap.fixtures.set(g.key(tx, ty), {...g.makeFixture(tx, ty, 'harm'), revealedAt:g.turn});
         const hp = g.hpOf(c);
         g.playerAct(c, tx, ty);
         return {advanced, stayed:c.x === d[0] && c.y === d[1], hp:g.hpOf(c) === hp};
@@ -97,7 +97,7 @@ test('a linked piece must stay within link range of its parent', async ({page}) 
             if (!g.playerAct(a, a.x + d[0], a.y + d[1], 'free')) break;  // (as usual, the swarm would follow it)
             steps++;
         }
-        return {dist:hc.hexDist(a, c), steps, range:hc.app.game.rules.linkRange};
+        return {dist:hc.hexDist(a, c), steps, range:hc.app.game.gameMap.rules.linkRange};
     });
     // It starts 1 step away, so it can take (range - 1) steps outward and no more.
     expect(r).toEqual({dist:r.range, steps:r.range - 1, range:3});
@@ -108,7 +108,7 @@ test('gold looted is kept as a total; spending only lowers what you have', async
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), [a, b] = hc.hex.dirs;
-        g.fixtures.set(g.key(a[0], a[1]), {...g.makeFixture(a[0], a[1], 'loot'), pool:11});
+        g.gameMap.fixtures.set(g.key(a[0], a[1]), {...g.makeFixture(a[0], a[1], 'loot'), pool:11});
         g.playerAct(c, a[0], a[1]);
         const afterLoot = [g.goldHeld(), g.lootTaken];
         g.playerWait();
@@ -126,7 +126,7 @@ const realCombat = page => page.evaluate(() => new Promise(done => hc.maps.loadI
     const g = hc.app.game;
     delete g.giveProfile;    // (clearBoard's, which makes yours sure)
     hc.defineEnemies(data.enemies, data.enemyGroups);
-    for (const id of ['hitMin', 'hitMax', 'damageBonus', 'penetrationBonus']) g.rules[id] = hc.settings.resolveRules({})[id];
+    for (const id of ['hitMin', 'hitMax', 'damageBonus', 'penetrationBonus']) g.gameMap.rules[id] = hc.settings.resolveRules({})[id];
     for (const p of g.piecesOf('player')) g.giveProfile(p);
     done();
 })));
@@ -148,9 +148,9 @@ test('the hit chance comes from accuracy against defence, kept from hitMin to hi
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
             out = [g.hitChance(c, gob), g.hitChance(gob, c)]; // str 10 + 1 vs agl 12 + 1; str 8 + 1 vs agl 10 + 1
-        g.rules.hitChance = '200';
+        g.gameMap.rules.hitChance = '200';
         out.push(g.hitChance(c, gob));
-        g.rules.hitChance = '-50';
+        g.gameMap.rules.hitChance = '-50';
         out.push(g.hitChance(c, gob));
         return out;
     });
@@ -167,7 +167,7 @@ test('damage: the weapon\'s plus the str bonus, less armor after penetration; ar
         c.stats.str = 18;                                    // +4 damage, +2 penetration
         out.push(g.damageRange(c), g.armorAgainst(c, 5), g.armorAgainst(c, 1));
         // A hit that always lands on armor it can't get through does nothing.
-        g.rules.hitMin = g.rules.hitMax = 100;
+        g.gameMap.rules.hitMin = g.gameMap.rules.hitMax = 100;
         gob.armor = 100;
         for (let i = 0; i < 20; i++) g.strike(c, gob);
         out.push(g.hpOf(gob));
@@ -180,12 +180,12 @@ test('damage odds: the chance of each amount a hit does, after armor, from the d
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 3, 0),
             sixths = odds => odds.map(o => Math.round(o * 6 * 1000) / 1000);
-        g.rules.damageRoll = 'min + floor(roll * (max - min + 1))';
+        g.gameMap.rules.damageRoll = 'min + floor(roll * (max - min + 1))';
         c.damage = [1, 6];
         e.armor = 2;
         const one = sixths(g.damageOdds(c, e));
         // Two d6: 2 to 12, 7 (5 after armor) the likeliest.
-        g.rules.damageRoll = 'min + floor(roll * 6) + floor(roll2 * 6)';
+        g.gameMap.rules.damageRoll = 'min + floor(roll * 6) + floor(roll2 * 6)';
         c.damage = [2, 12];
         const two = g.damageOdds(c, e);
         return {one, total:two.reduce((a, o) => a + o, 0), likeliest:two.indexOf(Math.max(...two))};
@@ -229,8 +229,8 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
     await realCombat(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.hitMin = g.rules.hitMax = 100;
-        g.rules.xpToLevel = '20 * level';   // (pinned: the data tunes it)
+        g.gameMap.rules.hitMin = g.gameMap.rules.hitMax = 100;
+        g.gameMap.rules.xpToLevel = '20 * level';   // (pinned: the data tunes it)
         c.damage = [99, 99];
         g.setHp(c, 10);
         // Goblins (5 xp each) next to the core, killed one at a time (with Attack, so the
@@ -253,7 +253,7 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
 // xp, with no levelling up.
 const chainKill = (page, ranks, rules = {}) => page.evaluate(([ranks, rules]) => {
     const g = hc.app.game, c = g.getPlayerCore();
-    Object.assign(g.rules, {xpToLevel:'1000'}, rules);
+    Object.assign(g.gameMap.rules, {xpToLevel:'1000'}, rules);
     for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
     const a = g.addPiece('core', 'player', 1, 0, c.id),
         b = g.addPiece('core', 'player', 2, 0, a.id),
@@ -301,7 +301,7 @@ test('a multi-kill: the kills of one action give each killer the multiKillBonusX
     const fwd = await setupRow(page);
     const r = await page.evaluate(fwd => {
         const g = hc.app.game, c = g.getPlayerCore(), mine = g.piecesOf('player');
-        Object.assign(g.rules, {xpToLevel:'1000', childXPBonus:'0', parentXPShare:'0'}); // (no sharing)
+        Object.assign(g.gameMap.rules, {xpToLevel:'1000', childXPBonus:'0', parentXPShare:'0'}); // (no sharing)
         // Your three pieces in a row, each with an enemy in front, worth 5 xp; the middle
         // one's has two more linked below it, out of the way.
         for (const p of mine) g.addPiece('core', 'enemy', p.x + fwd[0], p.y + fwd[1]).xpValue = 500;
@@ -323,7 +323,7 @@ test('a multi-kill: the kills of one action give each killer the multiKillBonusX
 test('a single kill gets its xp as it is, and the multi-kill bonus is a rule', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.rules.xpToLevel = '1000';
+        g.gameMap.rules.xpToLevel = '1000';
         const kill = () => {
             const e = g.addPiece('core', 'enemy', 1, 0);
             e.xpValue = 500;
@@ -332,7 +332,7 @@ test('a single kill gets its xp as it is, and the multi-kill bonus is a rule', a
             return c.xp;
         };
         const one = kill();
-        g.rules.multiKillBonusXP = 'xp * killCount * 2';
+        g.gameMap.rules.multiKillBonusXP = 'xp * killCount * 2';
         return [one, kill() - one];
     });
     expect(r).toEqual([500, 1000]);

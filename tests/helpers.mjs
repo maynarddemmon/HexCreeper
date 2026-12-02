@@ -243,14 +243,14 @@ export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
         sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:[1, 1], penetration:0, armor:0, hp});
     for (const e of g.piecesOf('enemy')) g.removePiece(e);
-    g.tiles.clear();
-    g.fixtures.clear();
-    g.ground.clear();
-    g.spawnGenerator.spawnWave = () => {};
-    g.rules.hitMin = g.rules.hitMax = 100;
-    g.rules.damageBonus = g.rules.penetrationBonus = '0';
-    g.rules.apPool = g.rules.apRecovery = '1';
-    g.rules.apInitiative = '0';
+    g.gameMap.tiles.clear();
+    g.gameMap.fixtures.clear();
+    g.gameMap.ground.clear();
+    g.gameMap.spawnGenerator.spawnWave = () => {};
+    g.gameMap.rules.hitMin = g.gameMap.rules.hitMax = 100;
+    g.gameMap.rules.damageBonus = g.gameMap.rules.penetrationBonus = '0';
+    g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '1';
+    g.gameMap.rules.apInitiative = '0';
     sure(hc.enemies, 'creeper', 1);
     // (Yours have no profile of their own to make sure: see Combat.giveProfile.)
     const giveProfile = g.giveProfile;
@@ -278,12 +278,12 @@ export const clearBoard = page => page.evaluate(() => {
     reset) has them, and gives the game's components them now. */
 export const setComponentAttrs = (page, {tile = {}, spawn = {}, ai = {}}) => page.evaluate(([tile, spawn, ai]) => {
     const g = hc.app.game,
-        m = g.gameMap ?? hc.Game.NO_MAP,
+        m = g.mapDef ?? hc.Game.NO_MAP,
         add = (config, attrs) => ({type:config.type, attrs:{...config.attrs, ...attrs}});
-    g.gameMap = {...m, tileGenerator:add(m.tileGenerator, tile), spawnGenerator:add(m.spawnGenerator, spawn), enemyAI:add(m.enemyAI, ai)};
-    Object.assign(g.tileGenerator.attrs, tile);
-    Object.assign(g.spawnGenerator.attrs, spawn);
-    Object.assign(g.enemyAI.attrs, ai);
+    g.mapDef = {...m, tileGenerator:add(m.tileGenerator, tile), spawnGenerator:add(m.spawnGenerator, spawn), enemyAI:add(m.enemyAI, ai)};
+    Object.assign(g.gameMap.tileGenerator.attrs, tile);
+    Object.assign(g.gameMap.spawnGenerator.attrs, spawn);
+    Object.assign(g.gameMap.enemyAI.attrs, ai);
 }, [tile, spawn, ai]);
 
 /*  Puts a tile (a solid or hole) at (x, y), made as the game makes them (Game.makeTile),
@@ -291,7 +291,7 @@ export const setComponentAttrs = (page, {tile = {}, spawn = {}, ai = {}}) => pag
 export const putTile = (page, x, y, kind, subtype, props = {}) => page.evaluate(([x, y, kind, subtype, props]) => {
     const g = hc.app.game,
         t = {...g.makeTile(x, y, kind, subtype), ...props};
-    g.tiles.set(g.key(x, y), t);
+    g.gameMap.tiles.set(g.key(x, y), t);
     return t;
 }, [x, y, kind, subtype, props]);
 
@@ -301,7 +301,7 @@ export const putTile = (page, x, y, kind, subtype, props = {}) => page.evaluate(
 export const putFixture = (page, x, y, subtype, props = {}) => page.evaluate(([x, y, subtype, props]) => {
     const g = hc.app.game,
         f = {...g.makeFixture(x, y, subtype), revealedAt:g.turn, shown:true, ...props};
-    g.fixtures.set(g.key(x, y), f);
+    g.gameMap.fixtures.set(g.key(x, y), f);
     return f;
 }, [x, y, subtype, props]);
 

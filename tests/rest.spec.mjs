@@ -9,7 +9,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), N = hc.VITAL_UNIT;
-        Object.assign(g.rules, {
+        Object.assign(g.gameMap.rules, {
             settleTurns:3, restTurns:5, restingEffectFatigue:'2',
             fatigueTurnTick:'-1', thirstTurnTick:'-1', hungerTurnTick:'0', fatigueApTick:'0',
             lowerFatigue:'25', upperFatigue:'75', maxFatigue:'100'
@@ -105,7 +105,7 @@ test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.setHp(c, g.hpOf(c) - 1);
-        g.rules.rallyTurns = '1';
+        g.gameMap.rules.rallyTurns = '1';
     });
     await page.keyboard.press('r');
     expect(await page.evaluate(() => {
@@ -138,7 +138,7 @@ test('enemies coming into view frame the view on the piece and them, zooming in 
     // Two at once, in sight but not too near (so the zoom can fit them, this side of its most)
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.enemyAI.takeTurn = () => {};
+        g.gameMap.enemyAI.takeTurn = () => {};
         g.addPiece('core', 'enemy', 4, 0);
         g.addPiece('core', 'enemy', -4, 4);
     });

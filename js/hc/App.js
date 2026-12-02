@@ -142,7 +142,7 @@
         encumbranceShown = p => {
             const e = game.encumbrance(p);
             if (e === null) return null;
-            const level = game.encumbranceLevel(p), {lowerEncumbrance, upperEncumbrance} = game.rules;
+            const level = game.encumbranceLevel(p), {lowerEncumbrance, upperEncumbrance} = game.gameMap.rules;
             return {
                 value:game.inventoryTotals(p).weight, max:game.inventoryLimits(p).weight,
                 text:i18n('encumbrance-value', Math.round(100 * e)),
@@ -293,12 +293,12 @@
             // limits, HP and the rest), rather than the game being played's.
             const rules = pkg.settings.resolveRules(gameMap?.rules ?? {}, 'Creation'),
                 inRules = fn => {
-                    const saved = game.rules;
-                    game.rules = rules;
+                    const saved = game.gameMap.rules;
+                    game.gameMap.rules = rules;
                     try {
                         return fn();
                     } finally {
-                        game.rules = saved;
+                        game.gameMap.rules = saved;
                     }
                 },
                 playable = table => table.list().filter(e => e.playable).map(({id, name}) => ({id, name})),
@@ -497,7 +497,7 @@
                         const p = sel(), problem = p ? game.restProblem(p) : '',
                             known = ['tired', 'rested', 'resting', 'asleep', 'restless'].includes(problem),
                             why = known ? i18n('rest-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-rest', game.rules.settleTurns, game.rules.restTurns);
+                        return why + i18n('tip-rest', game.gameMap.rules.settleTurns, game.gameMap.rules.restTurns);
                     },
                     enabled:() => game.canRest(sel()),
                     run:() => {
@@ -512,7 +512,7 @@
                         const p = sel(), problem = p ? game.sleepProblem(p) : '',
                             known = ['asleep', 'rested', 'wakeful'].includes(problem),
                             why = known ? i18n('sleep-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-sleep', game.rules.sleepTurns);
+                        return why + i18n('tip-sleep', game.gameMap.rules.sleepTurns);
                     },
                     enabled:() => game.canSleep(sel()),
                     run:() => {
@@ -858,7 +858,7 @@
                 const self = this,
                     sel = game.getSelected(),
                     bars = self.bars;
-                self.mapInfo.update(game.gameMap ? i18n('info-map-value', game.gameMap.name, game.seed ?? i18n('info-none')) : i18n('info-none'));
+                self.mapInfo.update(game.gameMap.def ? i18n('info-map-value', game.gameMap.name, game.seed ?? i18n('info-none')) : i18n('info-none'));
                 for (const bar of Object.values(bars)) bar.setVisible(false);
                 if (sel) {
                     // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
@@ -925,7 +925,7 @@
                     }));
                 }
                 list.forEach((o, i) => {
-                    const state = game.objectives[i],
+                    const state = game.gameMap.objectives[i],
                         [text, color] = objectiveLine(o, state),
                         row = self.goalRows[i];
                     row.name.setText(text);
@@ -1041,7 +1041,7 @@
                             solid = tile?.kind === TILE_TYPE_SOLID ? pkg.solids.get(tile.subtype) : null,
                             fixture = game.fixtureAt(V.hover.x, V.hover.y),
                             other = fixture ? game.fixtureType(fixture) : tile?.kind === TILE_TYPE_HOLE ? pkg.holes.get(tile.subtype) : null,
-                            known = !game.cellsInSight() || game.seenCells.has(game.key(V.hover.x, V.hover.y));
+                            known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(V.hover.x, V.hover.y));
                         if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(V.hover.x, V.hover.y)))) {
                             // With one of your pieces selected, then how it and the enemy
                             // would do against each other.
@@ -1452,7 +1452,7 @@
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
             const {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character} = gameMap;
-            game.gameMap = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character};
+            game.mapDef = {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character};
             game.seed = seed;
             game.character = ch;
             appView.newGame();
@@ -1461,7 +1461,7 @@
         /*  The brief for the map being played, or a new game straight away when there are
             no maps. */
         briefNewGame: () => {
-            if (game.gameMap) {
+            if (game.gameMap.def) {
                 appView.briefMap(game.gameMap.id);
             } else {
                 appView.newGame();

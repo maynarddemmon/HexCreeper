@@ -8,11 +8,11 @@ test.beforeEach(async ({page}) => {
     // 3 turns and gives back 2 HP a turn, and a piece can rally again once it's over.
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.rules.apPool = g.rules.apRecovery = '2';
-        g.rules.rallyCost = '0.5';
-        g.rules.rallyTurns = '3';
-        g.rules.rallyAmount = '2';
-        g.rules.rallyRefresh = '0';
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
+        g.gameMap.rules.rallyCost = '0.5';
+        g.gameMap.rules.rallyTurns = '3';
+        g.gameMap.rules.rallyAmount = '2';
+        g.gameMap.rules.rallyRefresh = '0';
         g.getPlayerCore().ap = 200;
     });
 });
@@ -47,7 +47,7 @@ test('rallying stops at max HP, takes at least a turn, and needs the points', as
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.fixMaxHp(c, 10, 9);
-        g.rules.rallyTurns = '0';
+        g.gameMap.rules.rallyTurns = '0';
         g.playerRally(c);
         out.push(c.effects.map(e => e.countdown));
         g.playerWait();
@@ -63,8 +63,8 @@ test('rallying stops at max HP, takes at least a turn, and needs the points', as
 test('after rallying, a piece can\'t rally again for the rallyRefresh rule\'s turns, counting from when it\'s over', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.rules.rallyRefresh = 'Math.max(5, 7 - level)';
-        g.rules.rallyAmount = '1';
+        g.gameMap.rules.rallyRefresh = 'Math.max(5, 7 - level)';
+        g.gameMap.rules.rallyAmount = '1';
         g.fixMaxHp(c, 100, 10);
         c.level = 1;
         g.playerRally(c);

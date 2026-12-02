@@ -5,8 +5,8 @@ import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
     exhausting a piece for a turn. */
 const twoPoints = page => page.evaluate(() => {
     const g = hc.app.game;
-    g.rules.apPool = g.rules.apRecovery = '2';
-    g.rules.jumpExhaustion = '1';
+    g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
+    g.gameMap.rules.jumpExhaustion = '1';
 });
 
 /*  Every jump made, as [id, x, y], on window.jumps. */
@@ -41,9 +41,9 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
         const g = hc.app.game,
             core = g.getPlayerCore(),
             cells = () => g.jumpTargets(core).map(c => c.x + ',' + c.y),
-            put = (x, y, kind) => g.tiles.set(g.key(x, y), g.makeTile(x, y, kind, kind === 'solid' ? hc.app.game.tileGenerator.attrs.clumpSolid : hc.app.game.tileGenerator.attrs.clumpHole)),
+            put = (x, y, kind) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, kind, kind === 'solid' ? hc.app.game.gameMap.tileGenerator.attrs.clumpSolid : hc.app.game.gameMap.tileGenerator.attrs.clumpHole)),
             out = {};
-        hc.app.game.rules.linkRange = 3;
+        hc.app.game.gameMap.rules.linkRange = 3;
         out.all = cells().length;
         // Over a piece of yours (a, at (1, 0)) and an enemy, and over a hole.
         g.addPiece('core', 'enemy', -1, 0);
@@ -70,9 +70,9 @@ test('a jump that would leave a link out of range is not allowed', async ({page}
     const r = await page.evaluate(() => {
         const g = hc.app.game, a = g.pieces.get(window.ids.a),
             cells = () => g.jumpTargets(a).map(c => c.x + ',' + c.y);
-        hc.app.game.rules.linkRange = 2;
+        hc.app.game.gameMap.rules.linkRange = 2;
         const out = [cells().includes('3,0'), cells().includes('2,-2'), cells().includes('-1,0')];
-        hc.app.game.rules.linkRange = 3;
+        hc.app.game.gameMap.rules.linkRange = 3;
         return out;
     });
     // (3, 0) is 3 from the core; (2, -2) and (-1, 0) are within 2.
@@ -138,19 +138,19 @@ test('enemies jump: a planned jump is carried out, for an action, and exhausts t
     const r = await page.evaluate(() => {
         const g = hc.app.game,
             lead = g.addPiece('core', 'enemy', 0, -4),
-            planSquad = g.enemyAI.planSquad;
+            planSquad = g.gameMap.enemyAI.planSquad;
         g.recomputeRanks();
-        g.enemyAI.planSquad = () => [{id:lead.id, jump:[0, -6]}];
-        g.enemyAI.marchSquad = () => {};
+        g.gameMap.enemyAI.planSquad = () => [{id:lead.id, jump:[0, -6]}];
+        g.gameMap.enemyAI.marchSquad = () => {};
         g.enemyPhase();
         const out = {at:[lead.x, lead.y], ap:lead.ap, effects:lead.effects.map(e => ({...e}))};
         // Without points, the planner has nothing for it to do, and it doesn't march.
-        g.enemyAI.planSquad = planSquad;
+        g.gameMap.enemyAI.planSquad = planSquad;
         lead.ap = 0;
         const field = g.distanceField(g.piecesOf('player'));
-        out.planned = g.enemyAI.planSquad([lead], 1, field).length;
-        delete g.enemyAI.marchSquad;
-        g.enemyAI.marchSquad(lead, field);
+        out.planned = g.gameMap.enemyAI.planSquad([lead], 1, field).length;
+        delete g.gameMap.enemyAI.marchSquad;
+        g.gameMap.enemyAI.marchSquad(lead, field);
         out.marched = lead.x !== 0 || lead.y !== -6;
         // Exhausted: nothing back at the end of this turn, its points at the next.
         g.recoverAp();
@@ -166,7 +166,7 @@ test('enemies jump: a planned jump is carried out, for an action, and exhausts t
 // A line of holes across the board at y = -2, from x = -w to w.
 const holeLine = (page, w) => page.evaluate(w => {
     const g = hc.app.game;
-    for (let x = -w; x <= w; x++) g.tiles.set(g.key(x, -2), g.makeTile(x, -2, 'hole', hc.app.game.tileGenerator.attrs.clumpHole));
+    for (let x = -w; x <= w; x++) g.gameMap.tiles.set(g.key(x, -2), g.makeTile(x, -2, 'hole', hc.app.game.gameMap.tileGenerator.attrs.clumpHole));
 }, w);
 
 test('an enemy near you, kept from you by a long line of holes, jumps it rather than going round', async ({page}) => {
@@ -202,7 +202,7 @@ test('a far squad marches over a long line of holes, one piece after another', a
             kid = g.addPiece('core', 'enemy', 1, -12, lead.id);
         g.recomputeRanks();
         // It marches all the way (rather than stopping to strike your core once one's over).
-        g.enemyAI.attrs.planRange = 0;
+        g.gameMap.enemyAI.attrs.planRange = 0;
         let turns = 0;
         while ((lead.y < -2 || kid.y < -2) && turns < 30) {
             g.enemyPhase();

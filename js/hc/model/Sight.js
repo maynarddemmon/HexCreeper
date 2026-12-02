@@ -23,10 +23,10 @@
         // tiles only come with new quadrants, which add tiles) or how far a piece sees.
         cellsInSight: function() {
             if (!VISION.fog) return null;
-            if (this.over) return this.seenCells;
+            if (this.over) return this.gameMap.seenCells;
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                sightKey = [this.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
+                sightKey = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
                     // How much sight gets through each cell, worked out once.
@@ -47,7 +47,7 @@
                         if (!sight.has(k) && this.canSee(p, c, through)) sight.add(k);
                     }
                 }
-                for (const k of sight) this.seenCells.add(k);
+                for (const k of sight) this.gameMap.seenCells.add(k);
                 this._sight = sight;
                 this._sightKey = sightKey;
             }
@@ -60,7 +60,7 @@
             (its needs' stats, the rule) costs, and cellsInSight (so inSight, which loops
             ask cell by cell) asks it of each of your pieces every time. */
         visionOf: function(p) {
-            const rules = this.rules,
+            const rules = this.gameMap.rules,
                 sig = [p.level, ...STATS.map(s => p.stats?.[s]), ...NEEDS.map(n => this.needLevel(p, n))].join(),
                 cache = this._visionCache ??= new Map(),
                 was = cache.get(p.id);
@@ -98,9 +98,9 @@
         lineOfFire: function(a, b) {
             const dist = hexDist(a, b),
                 cell = ([x, y]) => {
-                    const tile = this.tiles.get(this.key(x, y)),
+                    const tile = this.gameMap.tiles.get(this.key(x, y)),
                         q = this.pieceAt(x, y),
-                        f = this.fixtures.get(this.key(x, y));
+                        f = this.gameMap.fixtures.get(this.key(x, y));
                     return tile?.kind === TILE_TYPE_SOLID || this.seeThrough(x, y) <= 0 ? null : {
                         pieces:q && q.id !== a.id ? 1 : 0, cover:f ? Math.max(0, this.fixtureValue(f, 'cover') || 0) : 0
                     };
@@ -122,8 +122,8 @@
         // opacity (Solids.js); none for a solid of an unknown subtype. A fixture there lets
         // through 1 less its opacity of that (Fixtures.fixtureOpacity).
         seeThrough: function(x, y) {
-            const tile = this.tiles.get(this.key(x, y)),
-                f = this.fixtures.get(this.key(x, y));
+            const tile = this.gameMap.tiles.get(this.key(x, y)),
+                f = this.gameMap.fixtures.get(this.key(x, y));
             return (tile?.kind === TILE_TYPE_SOLID ? 1 - (pkg.solids.get(tile.subtype)?.opacity ?? 100) / 100 : 1) *
                 (f ? 1 - this.fixtureOpacity(f) / 100 : 1);
         },

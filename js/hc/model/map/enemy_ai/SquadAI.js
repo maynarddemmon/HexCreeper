@@ -197,7 +197,7 @@
         scavenging: function(squad) {
             const g = this.game;
             return squad.some(p => p.missiles?.length && !g.enemyKits(p).some(k => k.src !== null) &&
-                [...g.ground.values()].some(c => hexDist(p, c) <= this.attrs.scavenge &&
+                [...g.gameMap.ground.values()].some(c => hexDist(p, c) <= this.attrs.scavenge &&
                     c.inventory.items.some(it => p.missiles.includes(it.kind))));
         },
         
@@ -558,7 +558,7 @@
                     const kinds = p.missiles ?? [],
                         cells = [];
                     if (kinds.length) {
-                        for (const g of this.game.ground.values()) {
+                        for (const g of this.game.gameMap.ground.values()) {
                             const has = g.inventory.items.some(it => kinds.includes(it.kind));
                             if (has && hexDist(p, g) <= A.scavenge) cells.push(g);
                         }
