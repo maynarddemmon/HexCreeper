@@ -167,7 +167,7 @@
             FOLLOW_MARGIN:30,
             PAN_MS:250,
             FRAME_MS:500,
-            ZOOM_MIN:12,
+            ZOOM_MIN:8,
             ZOOM_MAX:140,
             
             // Whether the combat log shows (a preference; K toggles it).
@@ -182,9 +182,11 @@
             // clockwise from pointing right, so 90 is straight down), color, blur (px) and
             // length (in hexes, unless a solid or hole subtype says: its shadowLength).
             // data/environs.json5's "shadow" goes over these. on: whether they're drawn (a
-            // preference).
+            // preference); minSize: zoomed out past this (a hex this many px across), they
+            // aren't (they'd hardly show, and with many solids they're slow).
             SHADOW:{
                 on:true,
+                minSize:12,
                 angle:90,
                 color:'#0003',
                 blur:2,

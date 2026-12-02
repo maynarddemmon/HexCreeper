@@ -85,12 +85,13 @@
         ? {fillColor:h.fillColor || null, shadowLength:h.shadowLength ?? null}
         : null);
     
-    /*  Sets the light shadows come from (cfg.SHADOW: angle, color, blur, length) from
+    /*  Sets the light shadows come from (cfg.SHADOW: angle, color, blur, length, minSize) from
         environs.json5's "shadow", {id:value}: those given that are usable, with a warning for
         any that aren't. */
     pkg.defineShadow = data => {
         const shadow = pkg.cfg.SHADOW,
-            ok = {angle:isNum, color:v => typeof v === 'string' && v !== '', blur:v => isNum(v) && v >= 0, length:v => isNum(v) && v >= 0};
+            ok = {angle:isNum, color:v => typeof v === 'string' && v !== '', blur:v => isNum(v) && v >= 0, length:v => isNum(v) && v >= 0,
+                minSize:v => isNum(v) && v >= 0};
         for (const [id, value] of Object.entries(data ?? {})) {
             if (ok[id]?.(value)) {
                 shadow[id] = value;

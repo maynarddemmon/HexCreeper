@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-01
+- **F and T toggle**: F again leaves attack mode, T again leaves throwing; T in attack mode throws, F throwing attacks. **Faster shadows**: the fog is painted back over unknown cells by a solid instead of clipping to every known cell, and none are drawn zoomed out past `shadow.minSize` (12 px a hex).
 - **Faster sight checks**: each piece's vision radius is remembered till its level, stats, needs' levels or the rules change (`Sight.visionOf`), so `inSight` costs about a quarter of what it did.
 - Shots can target an empty cell too (the ammo lands there); what's thrown or shot into a hole is lost; Space in attack or throw mode ends the turn and stays in the mode.
 - **Targeting hexes**: Attack and Throw target any cell in range: an enemy, a fixture with HP, a solid (even one it can't harm), or throwing, an empty cell (it lands there). Solids and fixtures get a hit roll against a new `defence` (fixtures, a formula; solid subtypes, a number; default 0), melee too. What's thrown at a solid lands short of it. F and T are always available for your piece. `Attacks.attackKit` and a sight lookup once per scan keep attack mode quick.

@@ -1,8 +1,9 @@
 {
 	// The light that solids and holes cast shadows from (see js/hc/model/tile/Solids.js):
 	// "angle" (degrees clockwise from pointing right: 90 is straight down), "color", "blur"
-	// (px) and "length" (in hexes: a solid or hole subtype's "shadowLength" goes over it).
-	"shadow":{"angle":120, "color":"#0002", "blur":0, "length":0.35},
+	// (px) and "length" (in hexes: a solid or hole subtype's "shadowLength" goes over it);
+	// "minSize": zoomed out past this (a hex this many px across), none are drawn.
+	"shadow":{"angle":120, "color":"#0002", "blur":0, "length":0.35, "minSize":12},
 	
 	// What the maps are made of: materials, solids, the light, holes, floors, fixtures, and
 	// status effects. Included by init.json5.

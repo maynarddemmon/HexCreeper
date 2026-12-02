@@ -148,10 +148,14 @@
         // The blur's passes: [inset in px, how dark of the shadow's colour]
         blurPasses = () => SHADOW.blur > 0 ? [[SHADOW.blur / 2, 1 / 3], [0, 1 / 3], [-SHADOW.blur / 2, 1 / 3]] : [[0, 1]],
         
-        /*  The shadows of the solids among tiles, on the floor (only where it's known:
-            known, a list of cells, or all of it if null). */
+        /*  The shadows of the solids among tiles, on the floor (only where it's known, with
+            known, whether a cell is: else all of it). Kept off what isn't known by painting
+            the fog back over the cells that aren't, near enough a solid for its shadow to
+            reach: far fewer than all the known cells, which as a clip took most of the time
+            zoomed out. (A cell not known is only the background and the fog: see render.) */
         drawSolidShadows = (tiles, known) => {
-            const groups = new Map(); // "length,darkness" -> {len, alpha, tiles}
+            const groups = new Map(), // "length,darkness" -> {len, alpha, tiles}
+                unknown = new Map(); // key -> [x, y]: cells not known, within a shadow's reach
             for (const t of tiles) {
                 if (t.kind === TILE_TYPE_SOLID) {
                     const solid = pkg.solids.get(t.subtype),
@@ -161,17 +165,18 @@
                     if (len > 0 && alpha > 0) {
                         if (!groups.has(key)) groups.set(key, {len, alpha, tiles:[]});
                         groups.get(key).tiles.push(t);
+                        if (known) {
+                            for (const c of pkg.hex.disk(t.x, t.y, Math.ceil(len / cam.size))) {
+                                const k = game.key(c.x, c.y);
+                                if (!unknown.has(k) && !known(c.x, c.y)) unknown.set(k, [c.x, c.y]);
+                            }
+                        }
                     }
                 }
             }
             if (groups.size) {
                 const [ux, uy] = shadowDir();
                 ctx.save();
-                if (known) {
-                    ctx.beginPath();
-                    for (const c of known) addCellPath(c.x, c.y, -0.5);
-                    ctx.clip();
-                }
                 ctx.fillStyle = SHADOW.color;
                 for (const {len, alpha, tiles:group} of groups.values()) {
                     ctx.save();
@@ -185,6 +190,14 @@
                     ctx.restore();
                 }
                 ctx.restore();
+                if (unknown.size) {
+                    ctx.beginPath();
+                    for (const [x, y] of unknown.values()) addCellPath(x, y, 0);
+                    ctx.fillStyle = css('--bg');
+                    ctx.fill();
+                    ctx.fillStyle = css('--fog');
+                    ctx.fill();
+                }
             }
         },
         
@@ -931,10 +944,12 @@
         // Tiles: floors first (shadows fall on them), then solids and holes
         const tilesShown = [...game.tiles.values()].filter(t => inView(t.x, t.y) && isKnown(t.x, t.y));
         for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
-        if (SHADOW.on) drawSolidShadows(tilesShown, sight ? known : null);
+        // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
+        const shadows = SHADOW.on && s >= SHADOW.minSize;
+        if (shadows) drawSolidShadows(tilesShown, sight ? isKnown : null);
         fillSeeThroughSolids(tilesShown);
         for (const t of tilesShown) if (t.kind !== TILE_TYPE_FLOOR) drawTile(t);
-        if (SHADOW.on) drawHoleShadows(tilesShown);
+        if (shadows) drawHoleShadows(tilesShown);
         
         // Heals, harms, loot and features (fixtures), over their tiles
         for (const f of game.fixtures.values()) {

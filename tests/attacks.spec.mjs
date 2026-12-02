@@ -351,3 +351,25 @@ test('Space in attack mode (or throwing) ends the turn and stays in it', async (
     await page.keyboard.press(' ');
     await expect.poll(state).toEqual([turn + 2, true, null]);
 });
+
+test('F in attack mode and T throwing leave it, as Esc does; T in attack mode throws, F throwing attacks', async ({page}) => {
+    await setUp(page);
+    const id = await page.evaluate(() => {
+        hc.app.game.selectedId = hc.app.game.playerCoreId;
+        return give('dart', 2).id;
+    });
+    const mode = () => page.evaluate(() => [hc.view.attackMode, hc.view.throwingId]);
+    await page.keyboard.press('f');
+    expect(await mode()).toEqual([true, null]);
+    await page.keyboard.press('f');
+    expect(await mode()).toEqual([false, null]);
+    await page.keyboard.press('t');
+    expect(await mode()).toEqual([true, id]);
+    await page.keyboard.press('t');
+    expect(await mode()).toEqual([false, null]);
+    await page.keyboard.press('f');
+    await page.keyboard.press('t');
+    expect(await mode()).toEqual([true, id]);
+    await page.keyboard.press('f');
+    expect(await mode()).toEqual([true, null]);
+});

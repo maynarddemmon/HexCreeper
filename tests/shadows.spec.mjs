@@ -32,7 +32,29 @@ test('the light comes from init.json5\'s "shadow", and a subtype may have its ow
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         const {on, ...light} = hc.cfg.SHADOW;
         done([on, Object.keys(light).sort(), Object.keys(light).every(k => light[k] === data.shadow[k]), hc.solids.get('stone_wall').shadowLength]);
-    })))).toEqual([true, ['angle', 'blur', 'color', 'length'], true, null]);
+    })))).toEqual([true, ['angle', 'blur', 'color', 'length', 'minSize'], true, null]);
+});
+
+test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', blur:2, length:0.5, minSize:12});
+        // Fog of war, and two solids far out of sight, known, one with what's below it
+        // known and the other not
+        hc.cfg.VISION.fog = true;
+        for (const x of [40, 44]) {
+            g.tiles.set(g.key(x, 0), g.makeTile(x, 0, 'solid', 'stone_wall'));
+            g.seenCells.add(g.key(x, 0));
+        }
+        for (const c of hc.hex.disk(40, 0, 1)) g.seenCells.add(g.key(c.x, c.y));
+        hc.view.panTo(...hc.hex.center(42, 0), false);
+    });
+    const seen = await brightness(page, 40, 0, 1.15), unseen = await brightness(page, 44, 0, 1.15);
+    expect(seen.on).toBeLessThan(seen.off);
+    expect(unseen.on).toBe(unseen.off);
+    await page.evaluate(() => {hc.view.cam.size = 10;});
+    const zoomedOut = await brightness(page, 40, 0, 1.15);
+    expect(zoomedOut.on).toBe(zoomedOut.off);
 });
 
 test('with the light above, a solid casts a shadow on the floor below it, and a hole one into it from its top rim', async ({page}) => {

@@ -1521,6 +1521,14 @@
                 toggleLog();
             } else if (!game.over) {
                 if (k === 'Escape') {cancelModes(); return;}
+                // F in attack mode, or T throwing (or choosing what to), leaves it, as Esc
+                // does; T in attack mode, or F throwing, goes to the other (their menu items).
+                const throwing = V.throwingId !== null || V.throwChoice;
+                if ((k === 'f' && V.attackMode && !throwing) || (k === 't' && throwing)) {
+                    handled();
+                    cancelModes();
+                    return;
+                }
                 // The selected piece's menu items, by key.
                 const item = MENU_KEYS[k] && menuItems().find(it => it.id === MENU_KEYS[k]);
                 if (item) {
