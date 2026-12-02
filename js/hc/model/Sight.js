@@ -102,7 +102,7 @@
                         q = this.pieceAt(x, y),
                         f = this.fixtures.get(this.key(x, y));
                     return tile?.kind === TILE_TYPE_SOLID || this.seeThrough(x, y) <= 0 ? null : {
-                        pieces:q && q !== a ? 1 : 0, cover:f ? Math.max(0, this.fixtureValue(f, 'cover') || 0) : 0
+                        pieces:q && q.id !== a.id ? 1 : 0, cover:f ? Math.max(0, this.fixtureValue(f, 'cover') || 0) : 0
                     };
                 },
                 worse = c => c ? c.pieces * 1000 + c.cover : Infinity;

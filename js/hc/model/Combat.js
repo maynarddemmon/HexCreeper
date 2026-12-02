@@ -464,6 +464,7 @@
                 this.rollItems(p, profile.items, this.rngFor('items', p.id));
                 this.equipAll(p);
                 this.giveBackgroundItems(p);
+                this.noteMissiles(p); // (see Attacks.js)
             } else {
                 this.giveNeeds(p);
             }
@@ -691,14 +692,14 @@
             return rolled(this.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
-        /*  How likely each amount of damage is when attacker a hits piece d, after its
-            armor: an array, [k] the chance (0 to 1) that a hit does k. Worked out from the
-            damageRoll rule over an even grid of ODDS_STEPS by ODDS_STEPS rolls, so it's
-            exact for one roll over a range whose size divides ODDS_STEPS, and close
-            otherwise. */
-        damageOdds: function(a, d) {
-            const [min, max] = this.damageRange(a),
-                armor = this.armorAgainst(a, this.armorOf(d)),
+        /*  How likely each amount of damage is when attacker a hits piece d (with attack,
+            if given: see Attacks.js), after its armor: an array, [k] the chance (0 to 1)
+            that a hit does k. Worked out from the damageRoll rule over an even grid of
+            ODDS_STEPS by ODDS_STEPS rolls, so it's exact for one roll over a range whose
+            size divides ODDS_STEPS, and close otherwise. */
+        damageOdds: function(a, d, attack) {
+            const [min, max] = this.damageRange(a, attack),
+                armor = this.armorAgainst(a, this.armorOf(d), attack),
                 each = 1 / (ODDS_STEPS * ODDS_STEPS),
                 odds = [];
             for (let i = 0; i < ODDS_STEPS; i++) {

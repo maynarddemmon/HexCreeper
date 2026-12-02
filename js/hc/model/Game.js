@@ -232,10 +232,9 @@
                             this.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
                         if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
                     } else if (this.pieces.has(h.target.id)) {
-                        // (Your piece's melee, as its weapon has it: a spear next to it, say;
-                        // see Attacks.attackOption)
-                        const option = h.attack ?? (h.attacker.owner === 'player' ?
-                                this.attackOption(h.attacker, h.target) : null),
+                        // (Melee, as its weapon has it: a pike next to it, say; see
+                        // Attacks.attackOption)
+                        const option = h.attack ?? this.attackOption(h.attacker, h.target),
                             attack = h.attack || option?.kind === 'melee' ? option : null,
                             lost = this.strike(h.attacker, h.target, attack);   // includes pieces linked below the target
                         kills += lost.length;

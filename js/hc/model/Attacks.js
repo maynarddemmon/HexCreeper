@@ -1,5 +1,5 @@
 /*  Attacks past the cells next to a piece (a module included in Game): reach, throws and
-    shots, for your pieces (enemies attack only the cells next to them, for now).
+    shots, for your pieces and the enemies' (see Enemy attacks, below).
 
     A weapon's attacks (its kind's equip.attacks: see Items.js) are melee, thrown and
     ranged, each if it has it; one without any is melee at range 1, as a piece without a
@@ -19,8 +19,8 @@
 
     Past the cells next to it, an attack needs a line of fire (Sight.lineOfFire: no solid
     in the way, nothing that can't be seen through), and loses the pieceInLine rule's
-    accuracy (-2) for each piece in the way, and each fixture's cover. The target has to
-    be an enemy you can see.
+    accuracy (-2) for each piece in the way, and each fixture's cover. For your pieces,
+    the target has to be one you can see (the enemies see everything).
 
     Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy (dex), ranged's
     rangedAccuracy (dex). Damage: melee's the weapon's (or the piece's own) with
@@ -50,9 +50,11 @@
         
         /*  What piece p has to throw: what it carries itself (not in something it
             carries) that can be thrown (see Items.isThrowable; its weapon too, a spear),
-            and that its stats aren't past the hard limits of (see Items.statMisfit). */
+            and, for your piece, that its stats aren't past the hard limits of (see
+            Items.statMisfit). */
         throwables: function(p) {
-            return (p.inventory?.items ?? []).filter(it => this.isThrowable(it) && !this.statMisfit(p, it, true).length);
+            return (p.inventory?.items ?? []).filter(it => this.isThrowable(it) &&
+                (p.owner !== 'player' || !this.statMisfit(p, it, true).length));
         },
         
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
@@ -72,6 +74,13 @@
                 return null;
             };
             return look(p);
+        },
+        
+        /*  How many of the ammo of one of types piece p carries, all told (see findAmmo). */
+        ammoCount: function(p, types) {
+            const count = holder => (holder.inventory?.items ?? []).reduce((n, it) =>
+                n + (types.includes(this.itemKind(it).ammo?.type) ? it.count : 0) + (it.inventory ? count(it) : 0), 0);
+            return count(p);
         },
         
         /*  How piece p would attack d (an enemy, a solid or a fixture, or a cell: where it
@@ -111,7 +120,8 @@
         },
         
         /*  What piece p attacks with (throwing, an item it has to throw), for attackOption:
-            {sight (what's in sight: see Sight.cellsInSight), melee (its weapon's reach, or its own: none if it can't use its weapon, or
+            {sight (what's in sight, for your piece: see Sight.cellsInSight), melee (its
+            weapon's reach, or its own: none if it can't use its weapon, or
             throwing), shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
             (the rule's, for range increment n)}. Worked out once for many targets (see
@@ -124,7 +134,7 @@
                 armed = !throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
                 item = throwing && this.throwables(p).includes(throwing) ? throwing : null;
             return {
-                sight:this.cellsInSight(), // (null with fog of war off)
+                sight:p.owner === 'player' ? this.cellsInSight() : null, // (null with fog of war off)
                 melee:armed ? melee ?? {range:[1, 1], close:null} : null,
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
@@ -224,6 +234,127 @@
                 return {kind:'melee', close:close(melee.range[0], melee.close), bands:[{from:melee.range[0], to:melee.range[1]}]};
             }
             return null;
+        },
+        
+        // ---- Enemy attacks ----
+        // An enemy attacks as your pieces do (see above), but it sees everything, and stat
+        // requirements are only for your pieces (see Items.statMisfit). The enemy AI picks
+        // its attacks from its kits (see enemyKits: see SquadAI.js). What it has to throw or
+        // shoot it remembers (missiles: the kinds it started with), and picks them up off the
+        // ground on its cell or next to it (see enemyPickUp).
+        
+        /*  The ways enemy p can attack past the cells next to it, in the order it would use
+            them: [{kit (see attackKit), src (what it uses up: 'ammo', a thrown item's id,
+            'weapon', or null for a reach), count (how many it has: Infinity for a reach),
+            item (what's thrown), weaponThrow (it's its weapon), reach (the most hexes
+            off)}]: its weapon's shot (with the ammo for it) or reach, what it has to throw,
+            then its weapon thrown (a spear), last. */
+        enemyKits: function(p) {
+            const out = [],
+                kit = this.attackKit(p),
+                weapon = this.equippedIn(p, 'weapon');
+            if (kit.ammo) {
+                out.push({
+                    kit, src:'ammo', count:this.ammoCount(p, kit.shot.ammo),
+                    reach:kit.shot.increment * kit.shot.maxIncrements
+                });
+            }
+            if (kit.melee && kit.melee.range[1] > 1) {
+                out.push({kit:{...kit, ammo:null}, src:null, count:Infinity, reach:kit.melee.range[1]});
+            }
+            for (const it of this.throwables(p)) {
+                const t = this.attackKit(p, it),
+                    weaponThrow = it === weapon;
+                out.push({
+                    kit:t, src:weaponThrow ? 'weapon' : it.id, count:weaponThrow ? 1 : it.count, item:it, weaponThrow,
+                    reach:t.thrown.increment * t.throwIncrements
+                });
+            }
+            return out.sort((a, b) => a.weaponThrow - b.weaponThrow);
+        },
+        
+        /*  Enemy p attacks your piece at (x, y) past the cells next to it, for an action:
+            with its weapon (a reach or a shot), or by throwing item itemId, if it can (see
+            attackOption). Returns whether it did. */
+        enemyAttack: function(p, x, y, itemId = null) {
+            const d = this.pieceAt(x, y),
+                throwing = itemId != null ? (p.inventory?.items ?? []).find(it => it.id === itemId) ?? null : null,
+                can = d && (itemId == null || throwing) && this.canAfford(p),
+                attack = can ? this.attackOption(p, d, throwing) : null,
+                done = !!attack && attack.dist > 1;
+            if (done) {
+                this.applyHits(p, [{attacker:p, target:d, attack}]);
+                if (this.pieces.has(p.id)) this.spend(p);
+            }
+            return done;
+        },
+        
+        /*  The kinds of what enemy p has to throw or shoot (see enemyKits), remembered (as
+            missiles) so it picks them up again once it has used them. */
+        noteMissiles: function(p) {
+            const kinds = new Set(this.throwables(p).map(it => it.kind)),
+                look = holder => {
+                    for (const it of holder.inventory?.items ?? []) {
+                        if (this.itemKind(it).ammo) kinds.add(it.kind);
+                        if (it.inventory) look(it);
+                    }
+                };
+            look(p);
+            p.missiles = [...kinds];
+        },
+        
+        /*  What enemy p would pick up off the ground at (x, y) or next to it: the
+            missiles it uses (see noteMissiles), loose (not in a corpse): [{holder, item}]. */
+        missilesNear: function(p, x = p.x, y = p.y) {
+            const out = [],
+                kinds = p.missiles ?? [];
+            if (kinds.length) {
+                for (const [dx, dy] of [[0, 0], ...pkg.hex.dirs]) {
+                    const g = this.groundAt(x + dx, y + dy);
+                    for (const it of g?.inventory.items ?? []) {
+                        if (kinds.includes(it.kind)) out.push({holder:g, item:it});
+                    }
+                }
+            }
+            return out;
+        },
+        
+        /*  Enemy p picks up the missiles it uses on its cell and next to it (see
+            missilesNear), as many as it has room for (in what it carries first: a quiver),
+            for a take's points (the takeCost rule's), if it has them; a weapon, with none,
+            it equips. Returns how many it took. */
+        enemyPickUp: function(p) {
+            let took = 0;
+            const cost = this.takeCost(p);
+            if (p.owner === 'enemy' && this.canAfford(p, cost)) {
+                const into = [...(p.inventory?.items ?? []).filter(it => it.inventory), p];
+                for (const {holder, item} of this.missilesNear(p)) {
+                    // (A part of the stack taken leaves the rest there, item: so its count is
+                    // what's left)
+                    const all = item.count;
+                    let left = all;
+                    for (const h of into) {
+                        const n = left ? this.fitCount(h, item) : 0;
+                        if (n > 0) {
+                            this.addItem(h, this.takeOut(holder, item, n), true);
+                            left -= n;
+                        }
+                    }
+                    const got = all - left;
+                    if (got) {
+                        const label = this.itemLabel(item, got);
+                        this.fx(p.x, p.y, '+' + label, '--place-ink', {});
+                        this.logCombat({kind:'pickup', a:this.whoOf(p), what:label});
+                        took += got;
+                    }
+                }
+                if (took) {
+                    this.equipAll(p);
+                    this.tidyAround(p);
+                    this.spend(p, cost);
+                }
+            }
+            return took;
         },
         
         // ---- Solids and fixtures ----

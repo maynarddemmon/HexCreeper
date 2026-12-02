@@ -36,13 +36,23 @@
                 num('tunnelSpawnChanceModifierOnFailure', 15, -100, 100),
                 expr('enemyChallenge', 'level + floor(levels / 5) + floor(distance / 300) + floor(size / 100)', CHALLENGE_VARS),
                 tiers('challengeTable', [
-                    {min:0,  max:2,  table:{goblin:80, goblin_reaver:20}},
-                    {min:3,  max:4,  table:{goblin:30, goblin_reaver:20, goblin_pair:50}},
-                    {min:5,  max:6,  table:{goblin_reaver:10, hobgoblin:10, goblin_pair:80}},
-                    {min:7,  max:8,  table:{goblin_reaver:10, hobgoblin:10, goblin_pair:30, goblin_trio:50}},
-                    {min:9,  max:12, table:{hobgoblin_reaver:10, goblin_trio:40, goblin_pack:50}},
-                    {min:13, max:16, table:{goblin_trio:10, goblin_pack:40, goblin_horde:50}},
-                    {min:17,         table:{goblin_pack:10, goblin_horde:90}}
+                    {min:0,  max:2,  table:{goblin:70, goblin_reaver:20, goblin_slinger:10}},
+                    {min:3,  max:4,  table:{
+                        goblin:25, goblin_reaver:15, goblin_slinger:10, goblin_pair:40, goblin_skirmishers:10
+                    }},
+                    {min:5,  max:6,  table:{
+                        goblin_reaver:10, hobgoblin:10, hobgoblin_spearman:10, goblin_pair:50, goblin_skirmishers:20
+                    }},
+                    {min:7,  max:8,  table:{
+                        goblin_reaver:10, hobgoblin_spearman:10, goblin_pair:20, goblin_trio:30, goblin_skirmishers:20,
+                        hobgoblin_line:10
+                    }},
+                    {min:9,  max:12, table:{
+                        hobgoblin_reaver:10, goblin_trio:20, goblin_pack:30, hobgoblin_line:20, orc:10, orc_archer:10
+                    }},
+                    {min:13, max:16, table:{goblin_pack:25, goblin_horde:25, hobgoblin_line:15, orc_band:25, ogre:10}},
+                    {min:17, max:20, table:{goblin_horde:40, orc_band:30, ogre_band:20, orc_warband:10}},
+                    {min:21,         table:{goblin_horde:30, orc_warband:40, ogre_band:30}}
                 ], enemyOptions)
             ]
         },

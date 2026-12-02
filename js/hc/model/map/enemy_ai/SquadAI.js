@@ -20,9 +20,20 @@
     below it (expose); and it's worth having player pieces flanked at the end
     (flankSetup), and poor footing within 2 steps of one costs (footing).
     
+    Pieces that can attack past the cells next to them (a reach, a throw or a shot: see
+    Attacks.enemyKits) plan those strikes too, valued the same way, from where the plan has
+    them, with what they have left to throw or shoot; a weapon is thrown only once there's
+    nothing else to throw or shoot (it costs throwWeapon). Such a piece ending out of reach
+    of your pieces is worth a share (standoff) of the best of those strikes it could make
+    from there next turn, and its approach counts only the steps past its reach, so archers
+    keep their distance. Picking up what it throws or shoots, off the ground on its cell
+    or next to it, is an action they plan (pickup for each, and rearm more for a piece that
+    has run out), and a piece that has run out goes after the nearest within scavenge.
+    
     A plan that goes stale as it's carried out (a strike kills its target, so the next
     attack there would be a step) is made again from there. Far-away squads just march as
-    a block. */
+    a block, unless one of their pieces could shoot (or throw at) one of your pieces, or
+    one that has run out has missiles to go after. */
 (pkg => {
     'use strict';
     
@@ -57,7 +68,14 @@
                 num('poise', 1, 0, 10, 0.1),       // bonus for a piece ending exactly 2 steps away (can strike next turn, can't be hit)
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
-                num('jumpClose', 1, 0, 10)         // pieces this close (steps) to a player piece don't jump when planning
+                num('jumpClose', 1, 0, 10),        // pieces this close (steps) to a player piece don't jump
+                // a share of the best strike past the cells next to it that a piece out of
+                // reach could make next turn, from where it ends
+                num('standoff', 0.5, 0, 5, 0.1),
+                num('throwWeapon', 20, 0, 200),    // the cost of throwing its weapon (a spear)
+                num('pickup', 1, 0, 50, 0.1),      // value of each missile picked up (up to 5)
+                num('rearm', 10, 0, 100),          // more for a pick-up by a piece that has run out
+                num('scavenge', 8, 0, 30)          // how far (hexes) a piece that has run out goes after missiles
             ]
         },
         
@@ -85,7 +103,9 @@
                         const squad = this.game.group(root),
                             budget = budgetOf(squad);
                         if (!budget) continue;
-                        if (front(squad) <= this.attrs.planRange) {
+                        const near = front(squad) <= this.attrs.planRange || this.canShoot(squad, players) ||
+                            this.scavenging(squad);
+                        if (near) {
                             // Patience: the longer a nearby squad goes without landing a hit, the
                             // less it cares about exposure, so it can't hang back forever.
                             const idle = root.idle || 0,
@@ -99,10 +119,12 @@
                             while (ok && next < plan.length && !this.game.over) {
                                 const a = plan[next++],
                                     pc = this.game.pieces.get(a.id),
-                                    planned = a.swap || a.jump || a.open || a.break,
+                                    planned = a.swap || a.jump || a.open || a.break || a.ranged || a.pick,
                                     m = pc && !planned ?
-                                        this.game.findMove(pc, pc.x + a.dx, pc.y + a.dy, a.mode) : null;
-                                if (m && !m.attack !== !a.attack) {
+                                        this.game.findMove(pc, pc.x + a.dx, pc.y + a.dy, a.mode) : null,
+                                    // (a strike past the cells next to it, with its target gone)
+                                    gone = a.ranged && this.game.pieceAt(a.x, a.y)?.owner !== 'player';
+                                if ((m && !m.attack !== !a.attack) || gone) {
                                     // Stale: plan the rest of the turn again, from here (unless
                                     // the plan was only just made, which would go round again).
                                     ok = !fresh && this.game.pieces.has(root.id);
@@ -150,12 +172,33 @@
                 done = !!pc && this.game.enemyStepAction(pc, pc.x + a.dx, pc.y + a.dy);
             } else if (a.break) {
                 done = !!pc && this.game.enemyBreak(pc, pc.x + a.dx, pc.y + a.dy);
+            } else if (a.ranged) {
+                done = !!pc && this.game.enemyAttack(pc, a.x, a.y, a.item ?? null);
+            } else if (a.pick) {
+                done = !!pc && this.game.enemyPickUp(pc) > 0;
             } else if (m) {
                 const cost = this.game.moveCost(pc, m);
                 done = this.game.canAfford(pc, cost) && this.game.act(pc, pc.x + a.dx, pc.y + a.dy, a.mode);
                 if (done && this.game.pieces.has(pc.id)) this.game.spend(pc, cost);
             }
             return !!done;
+        },
+        
+        /*  Whether a piece of squad could strike one of players past the cells next to it
+            now, with what it has (see Attacks.enemyKits; not by throwing its weapon). */
+        canShoot: function(squad, players) {
+            const g = this.game;
+            return squad.some(p => g.canAfford(p) && g.enemyKits(p).some(k => !k.weaponThrow && k.count > 0 &&
+                players.some(t => hexDist(p, t) <= k.reach && g.attackOption(p, t, k.item ?? null, k.kit)?.dist > 1)));
+        },
+        
+        /*  Whether a piece of squad has run out of missiles (see Attacks.noteMissiles), and
+            there are some of its on the ground within scavenge of it. */
+        scavenging: function(squad) {
+            const g = this.game;
+            return squad.some(p => p.missiles?.length && !g.enemyKits(p).some(k => k.src !== null) &&
+                [...g.ground.values()].some(c => hexDist(p, c) <= this.attrs.scavenge &&
+                    c.inventory.items.some(it => p.missiles.includes(it.kind))));
         },
         
         // Far from the player: step the squad one cell along the shortest path (see
@@ -260,7 +303,10 @@
         // Plan a squad's turn. Returns the actions to carry out in order: {id, dx, dy, mode}
         // to step ({id, dx, dy, mode, attack:true} to attack), {id, dx, dy, open:true} to
         // open the door there (see Fixtures.stepAction; the plan's steps after go through
-        // it), {id, swap} to swap with another squad piece, or {id, jump:[x, y]}. Each spends the piece's action points
+        // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, x, y,
+        // ranged:true, item} to strike the player piece at (x, y) past the cells next to it
+        // (throwing item, an item id, if given: see Attacks.enemyAttack), or {id,
+        // pick:true} to pick up missiles (see Attacks.enemyPickUp). Each spends the piece's action points
         // (both pieces', for a swap: see Combat.js), so a piece acts only with the points
         // for it, and may act more than once.
         //
@@ -314,6 +360,8 @@
                     ap:new Map(squad.map(p => [p.id, p.ap])),
                     hp:new Map(),
                     opened:new Set(), // the keys of the doors the plan has opened
+                    used:new Map(),   // id + ':' + src -> how many of each piece's kits it has used (see kitsOf)
+                    picked:new Set(), // the ids of the pieces that have picked up missiles
                     gain:0,
                     actions:[]
                 },
@@ -355,15 +403,22 @@
                     if (!stat.has(k)) stat.set(k, this.game.statRule(rule, p));
                     return stat.get(k);
                 },
+                // (adj: what's added to a's accuracy, a pike's next to it, say)
                 chanceOf = (a, d, at) => {
-                    const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank;
+                    const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank + ':' + (at.adj ?? 0);
                     if (!chances.has(k)) {
                         chances.set(k, this.game.hitChance(a, d, {
-                            ...at, accuracy:statOf(a, 'meleeAccuracy'), defence:statOf(d, 'defence')
+                            ...at, accuracy:statOf(a, 'meleeAccuracy') + (at.adj ?? 0), defence:statOf(d, 'defence')
                         }) / 100);
                     }
                     return chances.get(k);
                 },
+                // What its weapon adds to a squad piece's accuracy next to its target: a
+                // reach's close accuracy (see Attacks.js), if it has one past 1
+                meleeAdj = new Map(squad.map(p => {
+                    const m = this.game.weaponAttacks(p).melee;
+                    return [p.id, m && m.range[0] > 1 ? m.close ?? 0 : 0];
+                })),
                 // whether piece id has the points for an action costing cost in state st
                 costs = new Map(squad.map(p => [p.id, this.game.actionCost(p)])),
                 can = (st, id, cost=costs.get(id)) => st.ap.get(id) >= cost,
@@ -401,10 +456,13 @@
                 // flanking then): {chance (0 to 1), odds (Combat.damageOdds), mean (damage a
                 // hit does)}
                 odds = new Map(),
-                oddsOf = (a, d) => {
-                    const k = a.id + '>' + d.id;
+                // (with attack, a reach, throw or shot: see Attacks.js)
+                oddsOf = (a, d, attack) => {
+                    const kind = attack?.kind ?? '',
+                        what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : '',
+                        k = a.id + '>' + d.id + ':' + kind + what;
                     if (!odds.has(k)) {
-                        const o = this.game.damageOdds(a, d);
+                        const o = this.game.damageOdds(a, d, attack);
                         odds.set(k, {odds:o, mean:o.reduce((s, c, n) => s + c * n, 0)});
                     }
                     return odds.get(k);
@@ -414,11 +472,112 @@
                     const a = st.pos.get(id), flank = flankOf(st, t),
                         k = id + ',' + t.id + ',' + a + ',' + flank;
                     if (!strikes.has(k)) {
-                        const chance = chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank});
+                        const chance = chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank, adj:meleeAdj.get(id)});
                         strikes.set(k, {chance, ...oddsOf(byId.get(id), t)});
                     }
                     return strikes.get(k);
                 },
+                
+                // ---- Past the cells next to it: reaches, throws and shots ----
+                // Each piece's kits (see Attacks.enemyKits), how many of one it has left in
+                // state st, and those it would use: all it has left, but its weapon thrown only
+                // once it has nothing else to throw or shoot.
+                kitsOf = new Map(squad.map(p => [p.id, this.game.enemyKits(p)])),
+                usedOf = (st, id, src) => st.used.get(id + ':' + src) ?? 0,
+                leftOf = (st, id, kit) => kit.src === null ? Infinity : kit.count - usedOf(st, id, kit.src),
+                usable = (st, id) => {
+                    const has = kitsOf.get(id).filter(kit => leftOf(st, id, kit) > 0);
+                    return has.some(kit => kit.src !== null && !kit.weaponThrow) ?
+                        has.filter(kit => !kit.weaponThrow) : has;
+                },
+                // Whether piece id has run out in st: it had missiles (see
+                // Attacks.noteMissiles), and has none left to throw or shoot, nor has it
+                // picked up any.
+                outOf = (st, id) => !!byId.get(id).missiles?.length && !st.picked.has(id) &&
+                    !kitsOf.get(id).some(kit => kit.src !== null && leftOf(st, id, kit) > 0),
+                // How piece id would strike player piece t from (x, y), and how likely it is
+                // to hit, with t's flanking flank: {kit, attack (see Attacks.attackOption),
+                // chance, odds, mean}, or null if it can't with kit. (The line of fire is
+                // the board's: the squad's moves in the plan don't change it.)
+                options = new Map(),
+                shots = new Map(),
+                shotWith = (id, kit, x, y, t, flank) => {
+                    if (hexDist({x, y}, t) > kit.reach) return null;
+                    const ok = id + ':' + kit.src + '@' + x + ',' + y + '>' + t.id;
+                    let attack = options.get(ok);
+                    if (attack === undefined) {
+                        attack = this.game.attackOption({...byId.get(id), x, y}, t, kit.item ?? null, kit.kit);
+                        if (attack && attack.dist < 2) attack = null;
+                        options.set(ok, attack);
+                    }
+                    if (!attack) return null;
+                    const k = ok + ':' + flank;
+                    if (!shots.has(k)) {
+                        const chance = this.game.hitChance(byId.get(id), t, {
+                            a:[x, y], d:[t.x, t.y], flank, attack, defence:statOf(t, 'defence')
+                        }) / 100;
+                        shots.set(k, {kit, attack, chance, ...oddsOf(byId.get(id), t, attack)});
+                    }
+                    return shots.get(k);
+                },
+                // piece id's strike on player piece t past the cells next to it, from (x, y) in
+                // st: with the first kit it would use that can (see usable), or null.
+                shotOn = (st, id, x, y, t) => {
+                    const flank = flankOf(st, t);
+                    for (const kit of usable(st, id)) {
+                        const s = shotWith(id, kit, x, y, t, flank);
+                        if (s) return s;
+                    }
+                    return null;
+                },
+                // The most hexes off piece id could strike from in st (not throwing its
+                // weapon), 1 if none past the cells next to it.
+                reachIn = (st, id) => usable(st, id)
+                    .reduce((r, kit) => (kit.weaponThrow ? r : Math.max(r, kit.reach)), 1),
+                // The best expected damage (chance times mean) of piece id's strikes past the
+                // cells next to it from (x, y) in st, on player pieces as likely as they're
+                // still there (not throwing its weapon).
+                bestShot = (st, id, x, y) => {
+                    const r = reachIn(st, id);
+                    let b = 0;
+                    if (r > 1) {
+                        for (const t of players) {
+                            const c = there(st, t.id), dist = hexDist({x, y}, t);
+                            if (c > 1e-9 && dist > 1 && dist <= r) {
+                                const s = shotOn(st, id, x, y, t);
+                                if (s && !s.kit.weaponThrow) b = Math.max(b, c * s.chance * s.mean);
+                            }
+                        }
+                    }
+                    return b;
+                },
+                // The ground cells with missiles each piece uses on them (see
+                // Attacks.missilesNear), within scavenge of it, and how far it is from (x,
+                // y) to where it could pick some up (next to them): Infinity if none.
+                stashes = new Map(squad.map(p => {
+                    const kinds = p.missiles ?? [],
+                        cells = [];
+                    if (kinds.length) {
+                        for (const g of this.game.ground.values()) {
+                            const has = g.inventory.items.some(it => kinds.includes(it.kind));
+                            if (has && hexDist(p, g) <= A.scavenge) cells.push(g);
+                        }
+                    }
+                    return [p.id, cells];
+                })),
+                stashDist = (id, x, y) => stashes.get(id)
+                    .reduce((m, g) => Math.min(m, Math.max(0, hexDist({x, y}, g) - 1)), Infinity),
+                // How many missiles piece id would pick up at (x, y) (see Attacks.missilesNear)
+                pickups = new Map(),
+                pickupAt = (id, x, y) => {
+                    const k = id + '@' + x + ',' + y;
+                    if (!pickups.has(k)) {
+                        const near = this.game.missilesNear(byId.get(id), x, y);
+                        pickups.set(k, near.reduce((n, m) => n + m.item.count, 0));
+                    }
+                    return pickups.get(k);
+                },
+                takeCosts = new Map(squad.map(p => [p.id, this.game.takeCost(p)])),
                 // The damage the player pieces next to squad piece id at (x, y) in state st
                 // could be expected to do to it next turn (each once, as likely as it's still
                 // there), with its footing and their flanking of it there
@@ -446,6 +605,7 @@
                     for (const id of ids) {
                         const [x, y] = st.pos.get(id),
                             near = [];
+                        let shot;
                         for (const [dx, dy] of pkg.hex.dirs) {
                             const p = livePlayerAt(st, x + dx, y + dy);
                             if (p) near.push(p);
@@ -460,9 +620,21 @@
                             );
                         } else {
                             const d = fdist(x, y),
-                                footing = d <= 2 ? Math.max(0, -(this.game.floorAt(x, y)?.defenseAdj ?? 0)) : 0;
-                            v += (d === 2 ? caution * A.poise : 0) - A.approach * Math.min(d, 30) -
-                                caution * A.footing * footing;
+                                footing = d <= 2 ? Math.max(0, -(this.game.floorAt(x, y)?.defenseAdj ?? 0)) : 0,
+                                r = reachIn(st, id),
+                                stash = outOf(st, id) ? stashDist(id, x, y) : Infinity;
+                            if (stash < Infinity) {
+                                // Run out: after the nearest missiles it could pick up.
+                                v -= A.approach * stash;
+                            } else if (r > 1 && (shot = bestShot(st, id, x, y))) {
+                                // A reach, a throw or a shot: what it could strike from here
+                                // next turn, and only the steps past its reach to go. (With
+                                // nothing to strike from here, it closes in, as any piece.)
+                                v += A.standoff * A.hit * shot - A.approach * Math.min(Math.max(0, d - r), 30);
+                            } else {
+                                v += (d === 2 ? caution * A.poise : 0) - A.approach * Math.min(d, 30);
+                            }
+                            v -= caution * A.footing * footing;
                         }
                     }
                     // Player pieces left flanked, for the strikes to come
@@ -512,6 +684,8 @@
                                     ap:spent(st, id, costs.get(id), other),
                                     hp:st.hp,
                                     opened:st.opened,
+                                    used:st.used,
+                                    picked:st.picked,
                                     gain:st.gain,
                                     actions:[...st.actions, {id, swap:other}]
                                 });
@@ -534,6 +708,8 @@
                                             ap:spent(st, id),
                                             hp:new Map(st.hp),
                                             opened:st.opened,
+                                            used:st.used,
+                                            picked:st.picked,
                                             gain:st.gain - killValue(st),
                                             actions:[...st.actions, {...action, attack:true}]
                                         };
@@ -553,6 +729,8 @@
                                             ap:spent(st, id, this.game.moveCost(pc, r)),
                                             hp:st.hp,
                                             opened:st.opened,
+                                            used:st.used,
+                                            picked:st.picked,
                                             gain:st.gain,
                                             actions:[...st.actions, action]
                                         });
@@ -574,6 +752,8 @@
                                     ap:spent(st, id),
                                     hp:st.hp,
                                     opened:new Set(st.opened).add(k),
+                                    used:st.used,
+                                    picked:st.picked,
                                     gain:st.gain + A.approach,
                                     actions:[...st.actions, {id, dx, dy, open:true}]
                                 });
@@ -588,6 +768,8 @@
                                     ap:spent(st, id),
                                     hp:st.hp,
                                     opened:st.opened,
+                                    used:st.used,
+                                    picked:st.picked,
                                     gain:st.gain + A.approach,
                                     actions:[...st.actions, {id, dx, dy, break:true}]
                                 });
@@ -609,8 +791,46 @@
                                 ap:spent(st, id),
                                 hp:st.hp,
                                 opened:st.opened,
+                                used:st.used,
+                                picked:st.picked,
                                 gain:st.gain - A.jump,
                                 actions:[...st.actions, {id, jump:[x, y]}]
+                            });
+                        }
+                        // Striking a player piece past the cells next to it (see shotOn): worth
+                        // what a strike is (above), less throwWeapon for throwing its weapon.
+                        for (const t of players) {
+                            const dist = hexDist({x:x0, y:y0}, t),
+                                s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t) : null;
+                            if (s) {
+                                const src = s.kit.src,
+                                    n = {
+                                        ...st,
+                                        ap:spent(st, id),
+                                        hp:new Map(st.hp),
+                                        used:src === null ? st.used :
+                                            new Map(st.used).set(id + ':' + src, usedOf(st, id, src) + 1),
+                                        gain:st.gain - killValue(st) - (s.kit.weaponThrow ? A.throwWeapon : 0),
+                                        actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:s.kit.item?.id}]
+                                    },
+                                    h = hpOdds(n, t.id),
+                                    after = struck(h, s);
+                                n.hp.set(t.id, after);
+                                n.gain += killValue(n) + (meanOf(h) - meanOf(after)) *
+                                    (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0));
+                                out.push(n);
+                            }
+                        }
+                        // Picking up its missiles on its cell and next to it, once: pickup
+                        // for each (up to 5), and rearm more if it has run out.
+                        const count = st.picked.has(id) ? 0 : pickupAt(id, x0, y0);
+                        if (count && can(st, id, takeCosts.get(id))) {
+                            out.push({
+                                ...st,
+                                ap:spent(st, id, takeCosts.get(id)),
+                                picked:new Set(st.picked).add(id),
+                                gain:st.gain + A.pickup * Math.min(count, 5) + (outOf(st, id) ? A.rearm : 0),
+                                actions:[...st.actions, {id, pick:true}]
                             });
                         }
                     }
@@ -628,7 +848,7 @@
                         for (const id of ids) {
                             if (can(st, id)) {
                                 const [x, y] = st.pos.get(id);
-                                let b = 0;
+                                let b = bestShot(st, id, x, y);
                                 for (const [dx, dy] of pkg.hex.dirs) {
                                     const t = livePlayerAt(st, x + dx, y + dy);
                                     if (t) {

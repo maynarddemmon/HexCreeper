@@ -230,6 +230,7 @@ myt.I18N.setDictionary({
 "log-multikill":"A $0× multi-kill!",
 "log-left":"$0 is overloaded: left behind.",
 "log-collect":"$0 collects $1.",
+"log-pickup":"$0 picks up $1.",
 
 // Items and inventories: $0 how many, $1 what (see Items.js)
 "item-count":"$0 $1",

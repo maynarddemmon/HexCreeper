@@ -172,6 +172,14 @@
 			"volume":500,
 			"equip":{"slot":"weapon", "damage":[1, 6], "cost":0.25}
 		},
+		"great_club":{
+			"category":"weapon",
+			"name":"great club",
+			"description":"A knotted tree trunk, as long as a man is tall.",
+			"material":"ironwood",
+			"volume":2000,
+			"equip":{"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":1, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
+		},
 		
 		// Reach: two-handed, past the piece next to it
 		"spear":{

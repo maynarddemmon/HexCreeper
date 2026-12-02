@@ -20,6 +20,10 @@
 		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4},
 		"goblin":{"name":"Goblin","description":"A small humanoid with green skin, big eyes and sharp teeth.","species":"goblin","backgrounds":[[1,["urchin","denizen"]]],"hp":5,"xp":5,"items":[{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]},{"kind":"gold_coin","count":[0,5]}]},
 		"goblin_reaver":{"extends":"goblin","name":"Goblin Reaver","backgrounds":[[1,"reaver"]],"description":"A goblin with a cruel blade.","stats":{"str":12,"con":12},"hp":8,"xp":10,"items":["short_sword",{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]}]},
+		"goblin_archer":{"extends":"goblin","name":"Goblin Archer","description":"A goblin with a short bow, keeping its distance.","backgrounds":[[1,"denizen"]],"stats":{"dex":12},"hp":5,"xp":8,"items":["short_bow",{"kind":"quiver","contents":[{"kind":"arrow","count":20}]}]},
+		"goblin_slinger":{"extends":"goblin","name":"Goblin Slinger","description":"A goblin with a sling and a pouch of stones.","backgrounds":[[1,"denizen"]],"hp":5,"xp":7,"items":["sling",{"kind":"sling_stone","count":12}]},
+		"hobgoblin_spearman":{"name":"Hobgoblin Spearman","description":"A drilled hobgoblin with a spear and a few darts.","species":"hobgoblin","backgrounds":[[1,"denizen"]],"hp":8,"xp":10,"items":["spear",{"kind":"dart","count":3}]},
+		"hobgoblin_pikeman":{"name":"Hobgoblin Pikeman","description":"A hobgoblin with a long pike, striking from behind the line.","species":"hobgoblin","backgrounds":[[1,"denizen"]],"stats":{"str":13},"hp":8,"xp":10,"items":["pike"]},
 		"hobgoblin_reaver":{"name":"Hobgoblin Reaver","description":"A big goblin with a cruel blade.","species":"hobgoblin","backgrounds":[[1,"reaver"]],"hp":13,"xp":15,"items":["long_sword","belt_pouch",{"kind":"mushroom_jerky","count":1},{"kind":"centipede_jerky","count":[0,1]}]}
 	},
 	"floors":{

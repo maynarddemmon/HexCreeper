@@ -510,6 +510,113 @@
 				{"kind":"water_skin", "contents":[{"kind":"water", "count":[0, 500]}]}
 			]
 		},
+		
+		// Enemies that strike from further off (see js/hc/model/map/enemy_ai/SquadAI.js)
+		"goblin_slinger":{
+			"extends":"goblin",
+			"name":"Goblin Slinger",
+			"description":"A goblin with a sling and a pouch of stones.",
+			"backgrounds":[[1, "farmhand"]],
+			"hp":5,
+			"xp":7
+		},
+		"goblin_archer":{
+			"extends":"goblin",
+			"name":"Goblin Archer",
+			"description":"A goblin with a short bow, keeping its distance.",
+			"backgrounds":[[1, "hunter"]],
+			"stats":{"dex":12},
+			"hp":5,
+			"xp":8
+		},
+		"hobgoblin_spearman":{
+			"extends":"hobgoblin",
+			"name":"Hobgoblin Spearman",
+			"description":"A drilled hobgoblin with a spear and a few darts.",
+			"backgrounds":[[1, "soldier"]],
+			"items":[
+				{"kind":"dart", "count":[2, 4]},
+				{"kind":"mold_cake", "count":[0, 2]}
+			]
+		},
+		"hobgoblin_pikeman":{
+			"extends":"hobgoblin",
+			"name":"Hobgoblin Pikeman",
+			"description":"A hobgoblin with a long pike, striking from behind the line.",
+			"backgrounds":[[1, "denizen"]],
+			"stats":{"str":13},
+			"items":[
+				"pike",
+				{"kind":"mold_cake", "count":[0, 2]}
+			]
+		},
+		
+		// Higher challenges
+		"orc":{
+			"name":"Orc",
+			"description":"A big, brutal raider in leather, with a short sword.",
+			"species":"orc",
+			"hp":15,
+			"xp":20,
+			"items":[
+				"short_sword",
+				"leather_armor",
+				{"kind":"centipede_jerky", "count":[0, 2]},
+				{"kind":"gold_coin", "count":[0, 10]}
+			]
+		},
+		"orc_reaver":{
+			"extends":"orc",
+			"name":"Orc Reaver",
+			"description":"An orc with a greatsword and a taste for blood.",
+			"backgrounds":[[1, "reaver"]],
+			"stats":{"str":15},
+			"hp":20,
+			"xp":30,
+			"items":[
+				"leather_armor",
+				{"kind":"centipede_jerky", "count":[0, 2]},
+				{"kind":"gold_coin", "count":[5, 20]}
+			]
+		},
+		"orc_archer":{
+			"extends":"orc",
+			"name":"Orc Archer",
+			"description":"An orc with a short bow.",
+			"backgrounds":[[1, "hunter"]],
+			"stats":{"dex":12},
+			"hp":13,
+			"xp":20,
+			"items":[
+				"leather_armor",
+				{"kind":"gold_coin", "count":[0, 10]}
+			]
+		},
+		"orc_spearman":{
+			"extends":"orc",
+			"name":"Orc Spearman",
+			"description":"An orc with a spear and a fistful of darts.",
+			"backgrounds":[[1, "soldier"]],
+			"hp":15,
+			"xp":20,
+			"items":[
+				{"kind":"dart", "count":[3, 6]},
+				{"kind":"gold_coin", "count":[0, 10]}
+			]
+		},
+		"ogre":{
+			"name":"Ogre",
+			"description":"A huge, hungry brute with a club the size of a tree.",
+			"species":"ogre",
+			"armor":1,
+			"hp":30,
+			"xp":45,
+			"items":[
+				"great_club",
+				{"kind":"centipede_jerky", "count":[1, 3]},
+				{"kind":"gold_coin", "count":[0, 25]}
+			]
+		}
 	},
 	
 	// Enemies as they come, linked into trees ("name", "description", "members"). members
@@ -532,6 +639,31 @@
 			"name":"Goblin Pack",
 			"description":"A pack of goblins: a leader and three trios.",
 			"members":[{"goblin_reaver":["goblin_trio", "goblin_trio", "goblin_trio"]}]
+		},
+		"goblin_skirmishers":{
+			"name":"Goblin Skirmishers",
+			"description":"A goblin reaver with a slinger and an archer.",
+			"members":[{"goblin_reaver":["goblin_slinger", "goblin_archer"]}]
+		},
+		"hobgoblin_line":{
+			"name":"Hobgoblin Line",
+			"description":"A hobgoblin reaver with a spearman and a pikeman.",
+			"members":[{"hobgoblin_reaver":["hobgoblin_spearman", "hobgoblin_pikeman"]}]
+		},
+		"orc_band":{
+			"name":"Orc Band",
+			"description":"An orc with a spearman and an archer.",
+			"members":[{"orc":["orc_spearman", "orc_archer"]}]
+		},
+		"orc_warband":{
+			"name":"Orc Warband",
+			"description":"An orc reaver leading two bands and an archer.",
+			"members":[{"orc_reaver":["orc_band", "orc_band", "orc_archer"]}]
+		},
+		"ogre_band":{
+			"name":"Ogre Band",
+			"description":"An ogre with two goblin slingers.",
+			"members":[{"ogre":["goblin_slinger", "goblin_slinger"]}]
 		},
 		"goblin_horde":{
 			"name":"Goblin Horde",
