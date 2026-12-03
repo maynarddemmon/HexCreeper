@@ -30,7 +30,9 @@
             if (this.over) return this.gameMap.seenCells;
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                sightKey = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
+                // (Its map's too: see Game.withMap)
+                sightKey = [this.gameMap.id, this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' +
+                    this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
                     // How much sight gets through each cell, worked out once.
@@ -68,8 +70,8 @@
             const bridges = this.gameMap.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))]
-                    .join(';');
+                key = [this.gameMap.id, this.gameMap.tiles.size,
+                    ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
                 const via = new Map(),

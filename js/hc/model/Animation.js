@@ -12,8 +12,14 @@
         // missile flies (see flight), it waits till it lands, without a bump (the missile
         // has that).
         fx: function(x, y, text, color, opts = {}) {
+            // (Not in a map that isn't shown, or on a piece in one: see Game.withMap)
+            if (this.offView) return;
+            if (opts.follow != null && this.pieces.get(opts.follow)?.mapId !== this.gameMap.id) return;
             if (this.fxDelay && opts.bump) opts = {...opts, bump:null};
-            this.effects.push({x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay, ...opts});
+            this.effects.push({
+                x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay, mapId:this.gameMap.id,
+                ...opts
+            });
             if (opts.bump && this.inSight(x, y)) this.actionTakes(pkg.animMs(ANIM.BUMP_MS));
         },
         
@@ -36,7 +42,7 @@
             sight, or for a melee attack. Returns how long it flies (ms), or 0. */
         missileFx: function(a, attack, x, y) {
             const it = attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? attack.ammo.item : null;
-            if (!it || !ANIM.on || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
+            if (!it || !ANIM.on || this.offView || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
             // (Through a bridge, it comes out of the twin's face: from where a is, as seen
             // from there)
             const way = this.wayTo(a, {x, y}),
@@ -107,10 +113,11 @@
                 way = this.gameMap.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
-            if (ANIM.on && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
+            if (ANIM.on && !this.offView && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
                 // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
                 this.motions.push({
-                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur, ...(way?.bridge ? {cross:from} : {})
+                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur, mapId:this.gameMap.id,
+                    ...(way?.bridge ? {cross:from} : {})
                 });
                 this.actionTakes(dur);
             }

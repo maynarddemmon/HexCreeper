@@ -2,7 +2,8 @@
     saved or exported (exportToObj), and back (importFromObj); and the save lockout, against
     save scumming (canSave). Storing it, in localStorage or a file, is Persistence.js's.
     The game's own state, its pieces (each with the id of its map), and each map in play
-    with its state (see GameMap.js), the current one first. */
+    with its state (see GameMap.js), the current one first; the map it began in; and the
+    defs of those it may go to (Game.mapDefs). */
 (pkg => {
     'use strict';
     
@@ -32,7 +33,12 @@
                 lastSaveTurn:this.lastSaveTurn,
                 playerCoreId:this.playerCoreId,
                 selectedId:this.selectedId,
-                maps:[this.mapToObj(this.gameMap)]
+                // Every map in play, the current one first; the map the game began in; and
+                // the maps it may yet go to (see Game.mapDefs)
+                maps:[this.gameMap, ...[...this.maps.values()].filter(m => m !== this.gameMap)]
+                    .map(m => this.mapToObj(m)),
+                startMap:this.mapDef?.id ?? null,
+                mapDefs:structuredClone(this.mapDefs ?? {})
             };
         },
         
@@ -40,6 +46,7 @@
         mapToObj: function(m) {
             return {
                 def:m.def,
+                seed:m.seed,
                 rules:{...m.rules},
                 ...m.exportComponents(),
                 tiles:[...m.tiles.values()].map(t => ({...t})),
@@ -78,6 +85,7 @@
                 throw new Error('Malformed goal: ' + err.message, {cause:err});
             }
             const m = new pkg.GameMap(o.def);
+            m.seed = Number.isInteger(o.seed) ? o.seed : null;
             // (Its components, with what they keep)
             try {
                 m.makeComponents(this, o);
@@ -116,7 +124,8 @@
                 {isVitals} = pkg.Vitals;
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
                 !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.lootOpened) || !isNum(o.lootTaken) ||
-                !isArr(o.maps) || o.maps.length !== 1 || !isArr(o.pieces) ||
+                !isArr(o.maps) || !o.maps.length || !isArr(o.pieces) ||
+                !(o.mapDefs === undefined || pkg.isObj(o.mapDefs)) ||
                 !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && typeof p.species === 'string' &&
                     isArr(p.backgrounds) &&
                     p.backgrounds.every(b => typeof b?.id === 'string' && typeof b.picked === 'boolean') &&
@@ -170,7 +179,11 @@
             }
             this.nextBand = 1 + Math.max(0, ...[...this.pieces.values()].map(p => p.band ?? 0));
             this.gameMap = maps[0];
-            this.mapDef = this.gameMap.def;
+            this.maps = byId;
+            this.mapDepth = 0;
+            this.offView = false;
+            this.mapDefs = structuredClone(o.mapDefs ?? {});
+            this.mapDef = byId.get(o.startMap ?? this.gameMap.id)?.def ?? this.mapDefs[o.startMap] ?? this.gameMap.def;
             this.lastSaveTurn = Number.isInteger(o.lastSaveTurn) ? o.lastSaveTurn : null;
             this.playerCoreId = o.playerCoreId;
             this.selectedId = o.selectedId;

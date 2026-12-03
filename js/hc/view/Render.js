@@ -908,8 +908,12 @@
         V.rafPending = false;
         turning.on = false;
         V.effectHits = []; // (see drawEffects)
-        // The camera on the selected piece's side of the level bridges (see reframe)
+        // The camera on the selected piece's side of the level bridges (see reframe), in its
+        // map (see Game.getSelected); what's animating in another map, gone
         V.reframe();
+        const shown = game.gameMap.id;
+        if (game.effects.some(f => f.mapId !== shown)) game.effects = game.effects.filter(f => f.mapId === shown);
+        if (game.motions.some(m => m.mapId !== shown)) game.motions = game.motions.filter(m => m.mapId === shown);
         const panning = V.stepPan(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
         crossings.clear();
@@ -1264,7 +1268,7 @@
         // Link lines: from each child to its parent. A piece's chain is the longest chain of
         // pieces from it down to a leaf, counting itself.
         const chains = new Map();
-        for (const p of game.pieces.values()) {
+        for (const p of game.mapPieces()) {
             let n = 1;
             for (let a = game.parent(p); a; a = game.parent(a)) {
                 if ((chains.get(a.id) ?? 0) >= ++n) break; // already set from a longer chain
@@ -1347,7 +1351,7 @@
         
         // Pieces, where placeOf says. (One going through a bridge, over everything after: see
         // drawCrossings.)
-        for (const p of game.pieces.values()) {
+        for (const p of game.mapPieces()) {
             const place = placeOf(p);
             if (place.cross) {
                 if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{

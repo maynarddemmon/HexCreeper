@@ -594,7 +594,7 @@
                 {radius, shape} = type.area,
                 inArea = p => shape === 'ring' ? this.cellDist(p, t) === radius : this.cellDist(p, t) <= radius,
                 affects = p => (t.type === FIXTURE_HARM || p.owner === 'player') && inArea(p),
-                hit = [...this.pieces.values()].filter(affects)
+                hit = this.mapPieces().filter(affects)
                     .sort((a, b) => this.cellDist(a, t) - this.cellDist(b, t) || a.id - b.id),
                 {mode, n} = type.duration;
             t.revealedAt ??= this.turn;

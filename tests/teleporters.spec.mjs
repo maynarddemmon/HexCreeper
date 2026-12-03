@@ -142,7 +142,7 @@ test('a step into a teleporter lands beyond the other, the way it went; or on a 
         out.kept = [m.tiles.has('2,0'), m.tiles.has('-2,0'), m.fixtures.has('2,0'), g.isOpen(2, 0), g.isOpen(3, 0)];
         return out;
     });
-    expect(r.east).toEqual([true, -29, 20, true, {id:1, from:[1, 0], to:[-29, 20]}]);
+    expect(r.east).toEqual([true, -29, 20, true, {id:1, from:[1, 0], to:[-29, 20], mapId:'endless'}]);
     expect(r.back).toEqual([true, 1, 0]);
     expect(r.cell).toEqual([true, 0, 15]);
     expect(r.kept).toEqual([false, false, false, false, true]);

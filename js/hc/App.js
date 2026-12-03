@@ -1474,6 +1474,9 @@
             game.mapDef = {
                 id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
             };
+            // (The maps it may go to: see Maps.loadMap)
+            game.mapDefs = Object.fromEntries(Object.entries(gameMap.linked ?? {})
+                .map(([k, {linked:_linked, ...def}]) => [k, def]));
             game.seed = seed;
             game.character = ch;
             appView.newGame();
@@ -1482,8 +1485,9 @@
         /*  The brief for the map being played, or a new game straight away when there are
             no maps. */
         briefNewGame: () => {
-            if (game.gameMap.def) {
-                appView.briefMap(game.gameMap.id);
+            // (The map it began in: see Game.mapDef)
+            if (game.mapDef) {
+                appView.briefMap(game.mapDef.id);
             } else {
                 appView.newGame();
             }
@@ -1498,7 +1502,7 @@
         // Opening Dialogs /////////////////////////////////////////////////////
         openMaps: () => {
             mapsDialog ??= new pkg.MapsDialog(appView, {onPlay:id => {appView.briefMap(id);}});
-            mapsDialog.show(game.gameMap?.id);
+            mapsDialog.show(game.mapDef?.id);
             return mapsDialog;
         },
         
@@ -1572,7 +1576,9 @@
                 }
                 if (k === 'Tab') {
                     e.preventDefault();
-                    const mine = game.piecesOf('player');
+                    // (Yours in every map: one in another map takes the view there, see
+                    // Game.getSelected)
+                    const mine = game.allPiecesOf('player');
                     if (!mine.length) return;
                     const i = mine.findIndex(p => p.id === game.selectedId);
                     game.selectedId = mine[(i + (e.shiftKey ? mine.length - 1 : 1)) % mine.length].id;

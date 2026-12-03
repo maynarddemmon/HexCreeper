@@ -201,7 +201,14 @@
                 const game = V.game,
                     p = game.getSelected() ?? game.getPlayerCore(),
                     last = framed.at;
-                framed.at = p ? {id:p.id, x:p.x, y:p.y} : null;
+                framed.at = p ? {id:p.id, x:p.x, y:p.y, mapId:p.mapId} : null;
+                // (In another map, as a piece there's selected or goes there: the camera
+                // cuts to it, see Game.getSelected)
+                if (p && last && last.mapId !== p.mapId) {
+                    const [, , size] = V.camTarget();
+                    V.panTo(...pkg.hex.center(p.x, p.y), false, size);
+                    return true;
+                }
                 const same = last && last.id === p?.id && last.x === p.x && last.y === p.y;
                 if (!p || !last || same || !game.gameMap.bridges.byId.size) return false;
                 const [cx, cy] = cellCenter(p.x, p.y);
@@ -227,7 +234,7 @@
             
             /*  The camera's just been put on piece p (a new game, centred on your core): it's
                 the piece the camera's on (see reframe), for now. */
-            framedOn: p => {framed.at = p ? {id:p.id, x:p.x, y:p.y} : null;},
+            framedOn: p => {framed.at = p ? {id:p.id, x:p.x, y:p.y, mapId:p.mapId} : null;},
             
             /*  Stops a pan where it is, e.g. when the player drags or zooms. */
             stopPan: () => {pan.current = null;},

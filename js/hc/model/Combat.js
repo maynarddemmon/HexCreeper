@@ -536,7 +536,7 @@
         /*  The end of a turn: every piece but an exhausted one gets back its recovery, up
             to its pool. */
         recoverAp: function() {
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 if (!this.effectOn(p, EFFECT_EXHAUSTED)) this.giveAp(p, this.apRecovery(p));
             }
         },
@@ -591,7 +591,7 @@
         
         /*  Housekeeping: every rallying piece gets back its rallyAmount in HP, up to its max. */
         rallyHeal: function() {
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 if (this.effectOn(p, EFFECT_RALLYING)) {
                     const n = this.heal(p, Math.max(0, this.statRule('rallyAmount', p)));
                     if (n > 0) this.fx(p.x, p.y, `+${n} HP`, '--heal', {});

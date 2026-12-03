@@ -18,13 +18,16 @@
                         see Game.extendCorePath)
         initiativeTurn  the turn your pieces last got initiative in it (see
                         Combat.noticeEnemies)
+        seed            what it's made from: null for the game's (the map it began in), or
+                        its own (see Game.Maps in play)
         bridges         its level bridges (see Bridges.js: index), from its file's: their
                         cells are always the level_bridge solid (see stampFixed), which
                         nothing else can put a tile on or take away
         teleporters     its teleporters (see Teleporters.js: index), from its file's: their
                         cells are always open floor (no solid or hole tile), with no fixture
                         and nothing on the ground (see stampFixed)
-    For now a game has one map in play, its current one (Game.gameMap). */
+    A game has every map it has been to in play, and one current one (Game.gameMap: see
+    Game.js, Maps in play). */
 (pkg => {
     'use strict';
     
@@ -55,6 +58,7 @@
             this.def = def ?? null;
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
+            this.seed = null; // its own seed, or null for the game's (see Game.Maps in play)
             this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
             this.bridges = pkg.bridges.index(def?.bridges ?? [], this.id, this.rules);
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at);

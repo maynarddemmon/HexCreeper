@@ -133,7 +133,7 @@
         // ---- Over time ----
         /*  Housekeeping: every piece's vitals' modifiers tick (see NumericStat.tick). */
         tickVitals: function() {
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 for (const stat of Object.values(p.vitals)) stat.tick();
             }
         }

@@ -518,7 +518,7 @@
                 // Needs.js, Sleep)
                 overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
                     .map(p => p.id));
-            for (const p of this.pieces.values()) {
+            for (const p of this.mapPieces()) {
                 if (p.parentId) {
                     if (!kids.has(p.parentId)) kids.set(p.parentId, []);
                     kids.get(p.parentId).push(p.id);
@@ -567,22 +567,28 @@
             what's linked below it), to where it lands, if it has the points for the step
             (onto the teleporter's floor) and isn't overloaded, and somewhere will do.
             Returns null if (x, y) isn't a teleporter next to it (a step there is something
-            else), or whether it went (not if it's off: a wall). The map is made round the destination first (see
-            Sight.lookouts), so what's there is known. Kept as teleported, for the view (see
-            takeTeleported). */
+            else), or whether it went (not if it's off: a wall). To another map, that map is
+            made first if it isn't in play yet (see Game.mapFor), and becomes the current
+            one (the piece's: see Game.Maps in play). The map is made round the destination
+            first (see Sight.lookouts), so what's there is known. Kept as teleported, for the
+            view (see takeTeleported). */
         teleportStep: function(p, x, y) {
             const t = p?.owner === 'player' ? this.teleporterAt(x, y) : null,
                 i = t ? this.neighbours(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
             if (i < 0) return null;
             const [dx, dy] = pkg.hex.dirs[i],
                 cost = this.moveCost(p, {moves:[[p.id, x, y]]});
-            const dest = this.gameMap.teleporterDest(t);
-            if (!t.on || !dest || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
-            this.arrival = {...dest, piece:p};
-            this.gameMap.tileGenerator.piecesMoved();
-            this.arrival = null;
-            const free = (cx, cy) => this.isOpen(cx, cy) && !this.pieceAt(cx, cy),
-                to = pkg.teleporters.landing(dest, dx, dy, free);
+            if (!t.on || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            const source = this.gameMap,
+                target = t.to.map === null || t.to.map === source.id ? source : this.mapFor(t.to.map),
+                dest = target?.teleporterDest(t);
+            if (!dest) return false;
+            const to = this.withMap(target, () => {
+                this.arrival = {...dest, piece:p};
+                this.gameMap.tileGenerator.piecesMoved();
+                this.arrival = null;
+                return pkg.teleporters.landing(dest, dx, dy, (cx, cy) => this.isOpen(cx, cy) && !this.pieceAt(cx, cy));
+            });
             if (!to) {
                 this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
                 return false;
@@ -592,17 +598,23 @@
             for (const q of cut) q.parentId = null;
             if (cut.length) this.recomputeRanks();
             const from = [p.x, p.y];
+            if (target !== source) {
+                // (Into the other map: it's the current one now)
+                source.board.delete(this.key(p.x, p.y));
+                p.mapId = target.id;
+                this.gameMap = target;
+            }
             this.applyMoves(p, [[p.id, ...to]], 'teleport');
             this.fx(p.x, p.y, i18n('fx-teleported'), '--place-ink', {});
             this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length});
-            this.teleported = {id:p.id, from, to};
+            this.teleported = {id:p.id, from, to, mapId:target.id};
             this.spend(p, cost);
             this.afterPlayerAction();
             return true;
         },
         
-        /*  The last teleport of one of your pieces (see teleportStep), {id, from, to}, once:
-            or null. */
+        /*  The last teleport of one of your pieces (see teleportStep), {id, from, to, mapId}
+            (the map it went to), once: or null. */
         takeTeleported: function() {
             const t = this.teleported ?? null;
             this.teleported = null;
@@ -628,7 +640,10 @@
             Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
             const moved = moves.map(([gid]) => this.pieces.get(gid));
-            for (const g of moved) this.gameMap.board.delete(this.key(g.x, g.y));
+            // (Not if it isn't there: through a teleporter into another map, see teleportStep)
+            for (const g of moved) {
+                if (this.gameMap.board.get(this.key(g.x, g.y)) === g.id) this.gameMap.board.delete(this.key(g.x, g.y));
+            }
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
