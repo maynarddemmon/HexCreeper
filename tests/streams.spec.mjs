@@ -25,7 +25,7 @@ const streamsCheck = (page, r) => page.evaluate(r => {
         edges:edges.length,
         joined:sites.every(q => hc.hex.dirs.some(([di, dj]) => wet.edges.has(CTG.tunnelKey(q.join(), [q[0] + di, q[1] + dj].join())))),
         tunnels:edges.every(([a, b]) => T.hasTunnel(a, b) && wet.sites.has(a.join()) && wet.sites.has(b.join())),
-        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.gameMap.tiles.get(q.x + ',' + q.y)?.subtype))
+        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.gameMap.tiles.get(hc.cellKey(q.x, q.y))?.subtype))
     };
 }, r);
 
@@ -56,7 +56,7 @@ test('its channel runs down the middle of the tunnels it takes, and pools are in
         const g = hc.app.game, T = g.gameMap.tileGenerator, CTG = hc.CavernsTileGenerator,
             wet = T.streamsAround(0, 0, 1);
         for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
-        const at = k => g.gameMap.tiles.get(k)?.subtype ?? 'open',
+        const at = k => g.gameMap.tiles.get(hc.cellKey(...k.split(',').map(Number)))?.subtype ?? 'open',
             // A tunnel with a stream from the start's, outside the caverns: its spine is
             // water, and some of its cells on either side are dry.
             q = hc.hex.dirs.map(([di, dj]) => [di, dj]).find(n => wet.edges.has(CTG.tunnelKey('0,0', n.join()))),
@@ -131,7 +131,8 @@ test('a stream fills the shape at the end of a dead end it runs into', async ({p
             wet = T.streamsAround(0, 0, 3),
             ends = hc.hex.disk(0, 0, 3).filter(q => wet.sites.has(q.x + ',' + q.y) && T.deadEndShape(q.x, q.y));
         for (const b of hc.hex.disk(0, 0, 12)) T.makeBlock(b.x, b.y);
-        return ends.length > 0 && ends.every(q => [...T.waterOf(T.deadEndShape(q.x, q.y))].some(k => g.gameMap.tiles.get(k)?.subtype === 'stream'));
+        return ends.length > 0 && ends.every(q => [...T.waterOf(T.deadEndShape(q.x, q.y))]
+            .some(k => g.gameMap.tiles.get(hc.cellKey(...k.split(',').map(Number)))?.subtype === 'stream'));
     });
     expect(r).toBe(true);
 });

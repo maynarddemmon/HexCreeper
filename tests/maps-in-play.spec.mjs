@@ -52,8 +52,8 @@ test('a teleporter to another map makes it, with its own seed, and takes the pie
         const b = g.maps.get('b');
         return {
             before, went, maps:[...g.maps.keys()], current:g.gameMap.id,
-            core:own(c), kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get('0,1') === kid.id],
-            boards:[g.maps.get('a').board.has('1,0'), b.board.get(g.key(c.x, c.y)) === c.id],
+            core:own(c), kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get(hc.cellKey(0, 1)) === kid.id],
+            boards:[g.maps.get('a').board.has(hc.cellKey(1, 0)), b.board.get(g.key(c.x, c.y)) === c.id],
             seeds:[g.maps.get('a').seed, Number.isInteger(b.seed) && b.seed !== 99],
             live:g.liveMaps().map(m => m.id), view:g.viewMap().id,
             piecesHere:g.piecesOf('player').map(p => p.id), all:g.allPiecesOf('player').length,
@@ -172,7 +172,7 @@ test('a game with two maps in play is saved and loaded as it was', async ({page}
             saved:[data.maps.map(m => m.def.id), data.startMap, Object.keys(data.mapDefs)],
             maps:[...copy.maps.keys()], current:copy.gameMap.id, start:copy.mapDef.id,
             core:[cc.mapId, b.board.get(copy.key(cc.x, cc.y)) === cc.id],
-            kid:copy.maps.get('a').board.has('0,1'),
+            kid:copy.maps.get('a').board.has(hc.cellKey(0, 1)),
             seeds:[copy.maps.get('a').seed, b.seed === g.maps.get('b').seed],
             back:copy.maps.get('b').teleporters.byId.has('back')
         };

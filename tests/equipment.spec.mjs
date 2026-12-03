@@ -92,8 +92,8 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
         g.gameMap.rules.apPool = '9';
         c.ap = 900;
         c.x = 1;
-        g.gameMap.board.delete('0,0');
-        g.gameMap.board.set('1,0', c.id);
+        g.gameMap.board.delete(hc.cellKey(0, 0));
+        g.gameMap.board.set(hc.cellKey(1, 0), c.id);
         out.push(g.takeProblem(c, sword.id), g.transferProblem(c, sword.id, 'ground'), g.equipProblem(c, sword.id));
         g.playerTakeAll(c, corpse.id);
         out.push(corpse.inventory.items.map(it => it.kind), g.takeAllProblem(c, corpse.id));

@@ -229,7 +229,7 @@
                     if (twin && !twin.twin) pkg.bridges.join(b, twin);
                 }
             }
-            this._sightKey = this._throughKey = null;
+            this.world.changed(); // (what's seen through them: see World.version)
         },
         
         /*  Makes the maps bridged to a live one (see liveMaps), if they aren't in play yet:
@@ -268,7 +268,8 @@
             return m;
         },
         
-        key: function(x, y) { return x + ',' + y; },
+        /*  Cell (x, y)'s key (see Grid.js: cellKey). */
+        key: function(x, y) {return pkg.cellKey(x, y);},
         
         /*  A number for enemies spawned together, so they can be known as a band: each
             piece of theirs has it (piece.band). */

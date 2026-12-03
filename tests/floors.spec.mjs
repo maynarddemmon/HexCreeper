@@ -90,10 +90,10 @@ test('enemies count dear going on their way to you', async ({page}) => {
         for (const {x, y} of hc.hex.disk(0, 0, 4)) {
             if (y !== 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
         }
-        g.gameMap.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'mud'));
+        g.gameMap.tiles.set(hc.cellKey(1, 0), g.makeTile(1, 0, 'floor', 'mud'));
         const field = g.distanceField(g.piecesOf('player'));
         // (1, 0) steps onto your core's plain cell: 1; (2, 0) onto the mud first: 2 more.
-        return [field.get('1,0'), field.get('2,0'), field.get('3,0')];
+        return [field.get(hc.cellKey(1, 0)), field.get(hc.cellKey(2, 0)), field.get(hc.cellKey(3, 0))];
     })).toEqual([1, 3, 4]);
 });
 

@@ -92,7 +92,7 @@ test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR
         const g = hc.app.game, core = g.getPlayerCore(), move = g.legalMoves(core).find(m => m.x === 1 && m.y === 0);
         g.playerAct(core, 1, 0);
         core.ap = 100;
-        return [move?.attack, g.gameMap.tiles.get('1,0')?.hp ?? null, core.x];
+        return [move?.attack, g.gameMap.tiles.get(hc.cellKey(1, 0))?.hp ?? null, core.x];
     });
     expect(await hit()).toEqual([true, 2, 0]);
     expect(await hit()).toEqual([true, 1, 0]);
@@ -103,7 +103,7 @@ test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR
     expect((await page.evaluate(() => {
         const g = hc.app.game;
         g.playerAct(g.getPlayerCore(), 2, 0);
-        return g.gameMap.tiles.get('2,0').hp;
+        return g.gameMap.tiles.get(hc.cellKey(2, 0)).hp;
     }))).toBe(3);
 });
 
@@ -133,7 +133,8 @@ test('enemies can\'t attack solids', async ({page}) => {
     await putSolid(page, 6, 0, 'fungus');
     expect(await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 5, 0);
-        return [g.canBreak(e, g.gameMap.tiles.get('6,0')), g.legalMoves(e).some(m => m.x === 6 && m.y === 0)];
+        return [g.canBreak(e, g.gameMap.tiles.get(hc.cellKey(6, 0))),
+            g.legalMoves(e).some(m => m.x === 6 && m.y === 0)];
     })).toEqual([false, false]);
 });
 
@@ -147,7 +148,7 @@ test('a damaged solid keeps its HP through a save', async ({page}) => {
         g.playerAct(g.getPlayerCore(), 1, 0);
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        return copy.gameMap.tiles.get('1,0');
+        return copy.gameMap.tiles.get(hc.cellKey(1, 0));
     });
     expect(kept).toMatchObject({kind:'solid', subtype:'fungus', hp:2});
 });

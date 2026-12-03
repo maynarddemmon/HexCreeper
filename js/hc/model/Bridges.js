@@ -42,7 +42,7 @@
         
         isInt = Number.isInteger,
         isText = v => typeof v === 'string' && v !== '',
-        key = (x, y) => x + ',' + y,
+        key = (x, y) => pkg.cellKey(x, y),
         
         // A bridge's id in the world: its map's and its own (see index)
         uidOf = (mapId, id) => (mapId ?? '') + '/' + id,
@@ -312,7 +312,7 @@
             world: {mapId, byId (id -> bridge, as shape makes them, its cells where they are
             in the world, with twin, the twin if it's on this map and they make a pair, and
             move, the offset to its side: see offset; mapId; and uid, "map/id", its id in
-            the world: see World.bridges), at ("x,y" -> {bridge, k}: its cells), waiting
+            the world: see World.bridges), at (key -> {bridge, k}: its cells), waiting
             (those at places, till they're picked: see place)}. A bridge on a cell another
             has is left out, and so is a pair on this map that doesn't make one (see
             pairProblem), with a warning. A bridge whose twin is on another map is joined to

@@ -135,7 +135,7 @@ test('what your pieces see through the face is seen on the other map, and made t
         const g = hc.app.game, c = g.getPlayerCore(), {b, ab} = br;
         g.playerAct(c, c.x, c.y - 1);
         const seen = g.seenThrough().via.get(ab) ?? new Set(),
-            cells = [...seen].map(k => k.split(',').map(Number)),
+            cells = [...seen].map(k => hc.keyCell(k)),
             // (Its blocks, as b's cells: see MapCells.js)
             tg = b.tileGenerator;
         return {
@@ -219,11 +219,11 @@ test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not 
             bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.tiles.has(g.key(bx, by)),
             onScreen = q => q[3] === 255,
             {via, direct} = g.seenThrough(),
-            through = [...via.get(ab) ?? []].map(k => k.split(',').map(Number))
+            through = [...via.get(ab) ?? []].map(k => hc.keyCell(k))
                 .filter(([tx, ty]) => bare(tx, ty) && V.portalFrom.has(g.key(tx, ty)))
                 .map(([tx, ty]) => colour(V.cellCenter(...V.portalFrom.get(g.key(tx, ty))))).filter(onScreen),
             // (And on this side, the Caverns' own: brown)
-            here = [...direct].map(k => k.split(',').map(Number))
+            here = [...direct].map(k => hc.keyCell(k))
                 .filter(([hx, hy]) => bare(hx, hy) && !V.portalCells.has(g.key(hx, hy)) && hexDist(c, hx, hy) > 1)
                 .map(([hx, hy]) => colour(V.cellCenter(hx, hy))).filter(onScreen);
         done({
@@ -242,7 +242,7 @@ test('throws and shots reach across: a solid on the other map a target, what lan
     const r = await page.evaluate(() => {
         const g = hc.app.game, {a, b, ab} = br, c = g.getPlayerCore(), out = {},
             // (Seen through the face: in b, two cells apart, open, within 4)
-            across = [...g.seenThrough().via.get(ab)].map(k => k.split(',').map(Number))
+            across = [...g.seenThrough().via.get(ab)].map(k => hc.keyCell(k))
                 .filter(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && g.cellDist(c, {x, y}) <= 4),
             [wx, wy] = across.find(([x, y]) => across.some(([ox, oy]) => g.cellDist({x, y}, {x:ox, y:oy}) === 2 &&
                 g.cellDist(c, {x:ox, y:oy}) < g.cellDist(c, {x, y}))),

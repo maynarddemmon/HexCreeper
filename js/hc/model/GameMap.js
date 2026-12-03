@@ -29,52 +29,75 @@
 (pkg => {
     'use strict';
     
-    /*  A Map ("x,y" -> what's there) whose fixed keys (the maps' bridges' and teleporters'
+    /*  A Map (key -> what's there) whose fixed keys (the maps' bridges' and teleporters'
         cells: see World.fixedCells) keep what they must have, whatever else would set or
         delete it there: allows(k, v), whether v can go on fixed key k (nothing, if not
-        given); keep(k), whether what's on fixed key k can't be taken away. */
+        given); keep(k), whether what's on fixed key k can't be taken away. changed(), if
+        given, is called whenever what's on a cell changes (see World.version). */
     class Fixed extends Map {
-        constructor(fixed, allows = () => false, keep = () => false) {
+        constructor(fixed, allows = () => false, keep = () => false, changed = null) {
             super();
             this.fixed = fixed;
             this.allows = allows;
             this.keep = keep;
+            this.changed = changed;
         }
         
         set(k, v) {
-            return this.fixed.has(k) && !this.allows(k, v) ? this : super.set(k, v);
+            if (this.fixed.has(k) && !this.allows(k, v)) return this;
+            this.changed?.();
+            return super.set(k, v);
         }
         
         delete(k) {
-            return this.fixed.has(k) && this.keep(k) ? false : super.delete(k);
+            if (this.fixed.has(k) && this.keep(k)) return false;
+            const done = super.delete(k);
+            if (done) this.changed?.();
+            return done;
+        }
+        
+        clear() {
+            super.clear();
+            this.changed?.();
         }
         
         /*  Puts entries ([key, value]) in, as they are: what was saved (see Saving). */
         load(entries) {
             for (const [k, v] of entries) super.set(k, v);
+            this.changed?.();
         }
     }
     
+    // The last world version given (see World.version): every world's are its own.
+    let versions = 0;
+    
     /*  The world: every map in play, side by side (map in slot n has its cell (0, 0) at (n
-        * MAP_SPACING, 0)), and what's on every cell, one "x,y" key for a cell wherever it
-        is. So a level bridge between two maps is one as between two places on one map (see
+        * MAP_SPACING, 0)), and what's on every cell, by its key (a number: see Grid.js,
+        cellKey) wherever it is. So a level bridge between two maps is one as between two places on one map (see
         Bridges.js), and what's across one is there to look up as what's here is.
             maps        slot -> its map
-            tiles       "x,y" -> {x, y, kind:"solid" | "hole" | "floor", subtype, ...}: the
+            tiles       key -> {x, y, kind:"solid" | "hole" | "floor", subtype, ...}: the
                         terrain, plain floor where there's none (see Terrain.makeTile)
-            fixtures    "x,y" -> {x, y, type, subtype, ...}: what's on open floor (see
+            fixtures    key -> {x, y, type, subtype, ...}: what's on open floor (see
                         Fixtures.js)
-            ground      "x,y" -> {x, y, inventory}: what's on the ground (see Items.js)
-            board       "x,y" -> the id of the piece there (the pieces themselves are the
+            ground      key -> {x, y, inventory}: what's on the ground (see Items.js)
+            board       key -> the id of the piece there (the pieces themselves are the
                         game's: see Game.pieces)
             seenCells   the keys of the cells that have been in sight (fog of war)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
-                        ("x,y" -> {bridge, k})}, as a map's (see Bridges.index)
-            teleporters every map's placed teleporters: "x,y" -> teleporter
-            fixedCells  the keys of the bridges' and the teleporters' cells (see Fixed) */
+                        (key -> {bridge, k})}, as a map's (see Bridges.index)
+            teleporters every map's placed teleporters: key -> teleporter
+            fixedCells  the keys of the bridges' and the teleporters' cells (see Fixed)
+            version     a number that changes whenever what may change what's seen does
+                        (its tiles or fixtures, set or deleted: see Fixed; a fixture's state,
+                        a bridge joined: see changed), never the same as another world's:
+                        for what's worked out from them to know when to work it out again
+                        (see Sight.cellsInSight) */
     pkg.World = class {
         constructor() {
-            const bridgeAt = new Map();
+            const bridgeAt = new Map(),
+                changed = () => this.changed();
+            this.version = ++versions;
             this.maps = [];
             this.fixedCells = new Set();
             this.bridges = {byId:new Map(), at:bridgeAt};
@@ -84,12 +107,15 @@
             this.tiles = new Fixed(this.fixedCells,
                 (k, tile) => bridgeAt.has(k) ? tile?.subtype === pkg.bridges.BRIDGE_SOLID :
                     tile?.kind === pkg.TILE_TYPE_FLOOR,
-                k => bridgeAt.has(k));
-            this.fixtures = new Fixed(this.fixedCells);
+                k => bridgeAt.has(k), changed);
+            this.fixtures = new Fixed(this.fixedCells, undefined, undefined, changed);
             this.ground = new Fixed(this.fixedCells);
             this.board = new Map();
             this.seenCells = new Set();
         }
+        
+        /*  What may change what's seen has changed (see version): a fixture's state, say. */
+        changed() {this.version = ++versions;}
         
         /*  The slot of the maps cell (x, y) is among (see above). */
         slotAt(x) {return Math.round(x / pkg.cfg.MAP_SPACING);}
@@ -112,7 +138,7 @@
         addBridge(m, b) {
             this.bridges.byId.set(b.uid, b);
             b.cells.forEach((c, k) => {
-                const key = c.x + ',' + c.y;
+                const key = pkg.cellKey(c.x, c.y);
                 this.bridges.at.set(key, {bridge:b, k});
                 this.fixedCells.add(key);
             });
@@ -120,7 +146,7 @@
         
         /*  Teleporter t is placed (see Teleporters.index, place): it's the world's. */
         addTeleporter(t) {
-            const key = t.x + ',' + t.y;
+            const key = pkg.cellKey(t.x, t.y);
             this.teleporters.set(key, t);
             this.fixedCells.add(key);
         }
@@ -196,7 +222,7 @@
                 const made = this.bridges.byId.get(b.id);
                 this.world.addBridge(this, made);
                 for (const cell of made.cells) {
-                    const k = cell.x + ',' + cell.y;
+                    const k = pkg.cellKey(cell.x, cell.y);
                     this.tiles.set(k, game.makeTile(cell.x, cell.y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
                     this.fixtures.delete(k);
                     this.ground.delete(k);
@@ -208,7 +234,7 @@
             for (const t of this.teleporters.byId.values()) {
                 const c = t.x === null && (name === null || t.place === name) ? this.placeOf(t.place) : null;
                 if (!c) continue;
-                const k = c.x + ',' + c.y;
+                const k = pkg.cellKey(c.x, c.y);
                 const taken = this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k);
                 if (taken || !pkg.teleporters.place(this.teleporters, t, c.x, c.y)) {
                     console.warn('Map', this.id, 'teleporter', t.id, 'left out: its place, (' + k + '), is taken');
@@ -231,7 +257,7 @@
             on either: before its tiles are made, so nothing is made there. */
         stampFixed: function(game) {
             for (const k of this.bridges.at.keys()) {
-                const [x, y] = k.split(',').map(Number);
+                const [x, y] = pkg.keyCell(k);
                 this.tiles.set(k, game.makeTile(x, y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
             }
             for (const k of this.teleporters.at.keys()) {

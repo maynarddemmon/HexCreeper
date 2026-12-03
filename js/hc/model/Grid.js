@@ -183,6 +183,18 @@
         };
     };
     
+    /*  A cell's key: the one number for cell (x, y) in the world's stores (the tiles,
+        fixtures, ground, board and seen cells: see GameMap.js, World), in sight, and
+        wherever cells are kept by where they are; quicker to make and to look up than text,
+        and smaller. x * 2^20 + y: for every y within 2^19 of 0 (the world's cells' are
+        within WORLD_LIMIT), and any x the world has. keyCell gives the cell back, [x, y]. */
+    const KEY_SPAN = 1048576;
+    pkg.cellKey = (x, y) => x * KEY_SPAN + y;
+    pkg.keyCell = k => {
+        const x = Math.round(k / KEY_SPAN);
+        return [x, k - x * KEY_SPAN];
+    };
+    
     // Grid distance (steps between cells) and straight-line distance squared.
     pkg.hexDist = (a, b) => hexDist(a.x - b.x, a.y - b.y);
     pkg.euclid2 = (a, b) => {

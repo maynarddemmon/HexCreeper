@@ -153,7 +153,6 @@
                     } else {
                         this.gameMap.tiles.delete(this.key(tile.x, tile.y));
                     }
-                    this._sightKey = null; // it no longer blocks sight
                     this.fx(tile.x, tile.y, '', '--solid', {burst:true});
                     broken = true;
                 }

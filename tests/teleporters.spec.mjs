@@ -33,7 +33,7 @@ test('a map file\'s teleporters: each needs an id, a cell or place, and somewher
         // Indexed: each to a cell (b to a's); on a bridge's cell, left out; at a place, not
         // there (and l going nowhere) till the place is picked
         const onBridge = hc.teleporters.parse([{id:'h', at:[0, 0], to:{at:[1, 1]}}], 'T'),
-            index = hc.teleporters.index([...parsed, ...onBridge], 'm', new Map([['0,0', {}]])),
+            index = hc.teleporters.index([...parsed, ...onBridge], 'm', new Map([[hc.cellKey(0, 0), {}]])),
             places = {},
             dests = () => [...index.byId.values()].map(t => [t.id, t.x, t.y,
                 hc.teleporters.destOf(t, index, 'm', name => places[name] ?? null)]);
@@ -136,10 +136,11 @@ test('a step into a teleporter lands beyond the other, the way it went; or on a 
         out.cell = [g.playerAct(c, -2, 0), c.x, c.y];
         // Nothing stands on a teleporter, or makes a solid, hole or fixture there
         const m = g.gameMap;
-        m.tiles.set('2,0', g.makeTile(2, 0, hc.TILE_TYPE_SOLID, 'granite'));
-        m.tiles.set('-2,0', g.makeTile(-2, 0, hc.TILE_TYPE_HOLE, 'pit'));
-        m.fixtures.set('2,0', {x:2, y:0, type:'feature', subtype:'chest'});
-        out.kept = [m.tiles.has('2,0'), m.tiles.has('-2,0'), m.fixtures.has('2,0'), g.isOpen(2, 0), g.isOpen(3, 0)];
+        m.tiles.set(hc.cellKey(2, 0), g.makeTile(2, 0, hc.TILE_TYPE_SOLID, 'granite'));
+        m.tiles.set(hc.cellKey(-2, 0), g.makeTile(-2, 0, hc.TILE_TYPE_HOLE, 'pit'));
+        m.fixtures.set(hc.cellKey(2, 0), {x:2, y:0, type:'feature', subtype:'chest'});
+        out.kept = [m.tiles.has(hc.cellKey(2, 0)), m.tiles.has(hc.cellKey(-2, 0)), m.fixtures.has(hc.cellKey(2,
+            0)), g.isOpen(2, 0), g.isOpen(3, 0)];
         return out;
     });
     expect(r.east).toEqual([true, -29, 20, true, {id:1, from:[1, 0], to:[-29, 20], mapId:'endless'}]);
@@ -164,7 +165,7 @@ test('a piece goes alone, its links broken; somewhere taken, it lands beside; no
             g.playerAct(kid, 2, 0), kid.x, kid.y, kid.parentId, grandkid.parentId, [c.x, c.y], [grandkid.x, grandkid.y]
         ];
         // The core into c, going west, but (0, 15) is taken (a solid): it lands beside it, west
-        g.gameMap.tiles.set('0,15', g.makeTile(0, 15, hc.TILE_TYPE_SOLID, 'granite'));
+        g.gameMap.tiles.set(hc.cellKey(0, 15), g.makeTile(0, 15, hc.TILE_TYPE_SOLID, 'granite'));
         put(c, -1, 0);
         out.beside = [g.playerAct(c, -2, 0), c.x, c.y];
         // Everything round (0, 15) three rings out taken: it can't go, and it's had nothing

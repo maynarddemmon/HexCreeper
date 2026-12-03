@@ -86,7 +86,7 @@ for (const [dir, face, twinFace] of [['e', 'ne', 'se'], ['e', 'sw', 'nw'], ['se'
         const r = await page.evaluate(pair => {
             const {dirs} = hc.hex,
                 bridges = hc.bridges.index(hc.bridges.parse(pair, 'T'), 'm', {bridgeMinSeparation:40}),
-                key = (x, y) => x + ',' + y,
+                key = (x, y) => hc.cellKey(x, y),
                 inRow = (b, x, y) => b.cells.some(c => c.x === x && c.y === y),
                 out = {through:{a:0, b:0}, back:0, inFront:0, wall:0, adjacent:0, pairs:0};
             // Every cell next to a row (not in one), every direction into the row
@@ -145,18 +145,18 @@ test('a map\'s bridges are the level_bridge solid, which nothing makes anything 
         const g = hc.app.game;
         g.mapDef = {...g.mapDef, bridges:hc.bridges.parse(pair, 'T')};
         g.reset();
-        const m = g.gameMap, tile = () => m.tiles.get('1,-10')?.subtype ?? null, out = {};
-        out.made = [tile(), m.tiles.get('61,-10')?.subtype, g.isOpen(1, -10)];
+        const m = g.gameMap, tile = () => m.tiles.get(hc.cellKey(1, -10))?.subtype ?? null, out = {};
+        out.made = [tile(), m.tiles.get(hc.cellKey(61, -10))?.subtype, g.isOpen(1, -10)];
         // Generators and breaking can't change them
-        m.tiles.set('1,-10', g.makeTile(1, -10, 'floor', 'mud'));
-        m.tiles.delete('1,-10');
+        m.tiles.set(hc.cellKey(1, -10), g.makeTile(1, -10, 'floor', 'mud'));
+        m.tiles.delete(hc.cellKey(1, -10));
         out.kept = tile();
         const c = g.getPlayerCore();
-        out.breakable = g.canBreak(c, m.tiles.get('1,-10'));
+        out.breakable = g.canBreak(c, m.tiles.get(hc.cellKey(1, -10)));
         // Saved and loaded, still locked
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        g.gameMap.tiles.delete('1,-10');
-        out.saved = [g.gameMap.tiles.get('1,-10')?.subtype, !!g.gameMap.bridges.byId.get('a').twin];
+        g.gameMap.tiles.delete(hc.cellKey(1, -10));
+        out.saved = [g.gameMap.tiles.get(hc.cellKey(1, -10))?.subtype, !!g.gameMap.bridges.byId.get('a').twin];
         return out;
     }, [
         {id:'a', from:[0, -10], dir:'e', length:3, face:'ne', to:{bridge:'b'}},
@@ -278,7 +278,7 @@ test('sight and the line of fire go through a bridge; a solid past its face bloc
         out.seen = [g.inSight(62, -6), g.inSight(62, -8), g.inSight(62, -2)];
         out.way = (({dist, bridge}) => [dist, bridge?.id])(g.wayTo(c, {x:62, y:-8}));
         out.fire = !!g.lineOfFire(c, {x:62, y:-8});
-        g.gameMap.tiles.set('62,-6', g.makeTile(62, -6, 'solid', 'stone_wall'));
+        g.gameMap.tiles.set(hc.cellKey(62, -6), g.makeTile(62, -6, 'solid', 'stone_wall'));
         g._sightKey = null;
         out.blocked = [g.lineOfFire(c, {x:62, y:-8}), g.inSight(62, -8)];
         return out;
@@ -323,7 +323,7 @@ test('the Bridge Test map: a pair north of where you start and 52 hexes east, jo
         g.reset();
         done({
             joined:[...g.gameMap.bridges.byId.values()].map(b => [b.id, !!b.twin]),
-            row:g.gameMap.tiles.get('0,-4')?.subtype,
+            row:g.gameMap.tiles.get(hc.cellKey(0, -4))?.subtype,
             across:g.step(0, -3, 0, -1)
         });
     })));
@@ -347,7 +347,7 @@ test('drawn through a bridge: what\'s seen through it shows behind its face, and
             return [c2.x, c2.y];
         };
         return {
-            via:[through('a')?.has('62,-6'), through('b')?.size ?? 0], direct:direct.has('62,-6'),
+            via:[through('a')?.has(hc.cellKey(62, -6)), through('b')?.size ?? 0], direct:direct.has(hc.cellKey(62, -6)),
             row:at(1, -3), beyond:at(1, -5), here:at(1, -1)
         };
     });
@@ -467,7 +467,7 @@ test('the link range round a piece by a bridge goes through it, each cell where 
         const cells = hc.view.regionCells({x:1, y:-1}, 2);
         // (Two steps on, through the face, is (62, -4) over there, not the row's (1, -3); one
         // more, (62, -5), is too far; nor is (1, -4) behind the row in it)
-        return ['1,0', '1,-2', '62,-4', '62,-5', '1,-3', '1,-4'].map(k => cells.has(k));
+        return [[1, 0], [1, -2], [62, -4], [62, -5], [1, -3], [1, -4]].map(([x, y]) => cells.has(hc.cellKey(x, y)));
     });
     expect(r).toEqual([true, true, true, false, false, false]);
 });

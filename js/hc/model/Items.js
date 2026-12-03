@@ -48,7 +48,7 @@
     from pieces'.
     
     An inventory is {items:[...]}. A holder is what has one: a piece (what it carries), a
-    cell's ground (what's on the ground there: GameMap.ground, "x,y" -> {x, y, inventory}) or
+    cell's ground (what's on the ground there: GameMap.ground, key -> {x, y, inventory}) or
     an item (what's in it: so inventories nest, a corpse holding a sack holding coins). What
     a holder holds can't come to more than its limits:
         capacity  each stack takes its kind's capacity
@@ -982,13 +982,13 @@
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...around.map((c, i) => [i, c])]) {
                 const f = this.fixtureAt(x, y);
                 if (f?.inventory) {
-                    out.push({ref:'fixture:' + this.key(f.x, f.y), holder:f, open:this.fixtureOpen(f), dir});
+                    out.push({ref:'fixture:' + f.x + ',' + f.y, holder:f, open:this.fixtureOpen(f), dir});
                 }
             }
             // What's on the ground next to it
             around.forEach(([x, y], dir) => {
                 const g = this.groundAt(x, y);
-                if (g?.inventory.items.length) out.push({ref:'near:' + this.key(g.x, g.y), holder:g, open:true, dir});
+                if (g?.inventory.items.length) out.push({ref:'near:' + g.x + ',' + g.y, holder:g, open:true, dir});
             });
             // Your pieces next to it
             if (p.owner === 'player') {
@@ -1223,7 +1223,7 @@
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbours(p.x, p.y).map((c, i) => [i, c])]) {
                 const at = this.fluidAt(x, y);
-                if (at) out.push({ref:'source:' + this.key(x, y), x, y, dir, ...at});
+                if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
             }
             return out;
         },

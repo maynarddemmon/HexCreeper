@@ -36,7 +36,7 @@
         isInt = Number.isInteger,
         isText = v => typeof v === 'string' && v !== '',
         isCell = c => Array.isArray(c) && c.length === 2 && c.every(isInt),
-        key = (x, y) => x + ',' + y,
+        key = (x, y) => pkg.cellKey(x, y),
         
         isPlace = v => isObj(v) && isText(v.place),
         
@@ -99,7 +99,7 @@
         
         /*  A map's teleporters (as parse gives them; on the map of id mapId, its cell (0, 0)
             at origin in the world, whose level bridges' cells are taken: see Bridges.index's
-            at), for looking up: {byId, at}, each "x,y" -> a teleporter, {id, x, y, mapId,
+            at), for looking up: {byId, at}, each key -> a teleporter, {id, x, y, mapId,
             place, carries, switchable, on, to}: x and y where it is in the world (see
             GameMap.js, World), null, and not in at, while it waits for its place (see place);
             on, whether it's on now (a map in play keeps it: see Saving.mapToObj). One on a

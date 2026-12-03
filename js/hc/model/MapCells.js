@@ -26,7 +26,7 @@
         at(x, y) {return [x + this.ox, y + this.oy];}
         
         /*  Its cell (x, y)'s key in the world (see Game.key). @private */
-        key(x, y) {return (x + this.ox) + ',' + (y + this.oy);}
+        key(x, y) {return pkg.cellKey(x + this.ox, y + this.oy);}
         
         /*  Where piece p is on it: {x, y} (far off, for one on another map). */
         where(p) {return {x:p.x - this.ox, y:p.y - this.oy};}
@@ -46,7 +46,7 @@
         /*  Puts a tile of kind and subtype on its cell (x, y) (see Terrain.makeTile). */
         setTile(x, y, kind, subtype) {
             const [wx, wy] = this.at(x, y);
-            this.map.tiles.set(wx + ',' + wy, this.game.makeTile(wx, wy, kind, subtype));
+            this.map.tiles.set(pkg.cellKey(wx, wy), this.game.makeTile(wx, wy, kind, subtype));
         }
         deleteTile(x, y) {this.map.tiles.delete(this.key(x, y));}
         
@@ -64,7 +64,7 @@
             const [wx, wy] = this.at(x, y),
                 f = this.game.makeFixture(wx, wy, subtype, rng, type);
             if (extra) Object.assign(f, extra);
-            this.map.fixtures.set(wx + ',' + wy, f);
+            this.map.fixtures.set(pkg.cellKey(wx, wy), f);
             return f;
         }
         

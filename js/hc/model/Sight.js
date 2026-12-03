@@ -23,8 +23,8 @@
         // Once the game is over, every cell that has been seen counts as in sight, so the
         // board you'd found can be seen at the end (and Render shows every enemy). Cells in
         // sight are added to seenCells, so what's on them stays shown after. Worked out
-        // again only when something it depends on changes: piece positions, the tiles (solid
-        // tiles only come with new quadrants, which add tiles) or how far a piece sees.
+        // again only when something it depends on changes: piece positions, which of your
+        // pieces are awake, how far each sees, or the tiles and fixtures (World.version).
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.gameMap.seenCells;
@@ -34,7 +34,7 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say)
-                sightKey = [this.gameMap.tiles.size,
+                sightKey = [this.world.version,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
@@ -74,7 +74,7 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.gameMap.tiles.size,
+                key = [this.world.version,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {

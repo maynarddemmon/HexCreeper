@@ -30,7 +30,7 @@ test('a piece on a noJump floor can\'t jump', async ({page}) => {
         g.gameMap.rules.apPool = '2';
         c.ap = 200;
         const stuck = g.jumpTargets(c).length;
-        g.gameMap.tiles.delete('0,0');
+        g.gameMap.tiles.delete(hc.cellKey(0, 0));
         return [stuck, g.jumpTargets(c).length > 0];
     });
     expect(r).toEqual([0, true]);
@@ -43,9 +43,9 @@ test('the floor a piece stands on adds its offenseAdj to its accuracy and its de
         g.gameMap.rules.hitMin = 0;
         g.gameMap.rules.hitMax = 100;
         const base = [g.hitChance(c, e), g.hitChance(e, c)];
-        g.gameMap.tiles.set('0,0', g.makeTile(0, 0, 'floor', 'mud'));            // c: -3 both
+        g.gameMap.tiles.set(hc.cellKey(0, 0), g.makeTile(0, 0, 'floor', 'mud'));            // c: -3 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
-        g.gameMap.tiles.set('1,0', g.makeTile(1, 0, 'floor', 'stream'));         // e: -8 both
+        g.gameMap.tiles.set(hc.cellKey(1, 0), g.makeTile(1, 0, 'floor', 'stream'));         // e: -8 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
         return out;
     });

@@ -1515,7 +1515,7 @@
                 row = new Set(b.cells.map(c => game.key(c.x, c.y))),
                 cells = [];
             for (const k of seen) {
-                const [tx, ty] = k.split(',').map(Number),
+                const [tx, ty] = pkg.keyCell(k),
                     x = tx - mx,
                     y = ty - my,
                     here = game.key(x, y);
@@ -1542,7 +1542,7 @@
             }
         }
         V.portalCells = portal;
-        V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
+        V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), pkg.keyCell(here)]));
     };
     
     /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->

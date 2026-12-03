@@ -8,7 +8,55 @@
 (pkg => {
     'use strict';
     
-    const {FIXTURE_TYPES, PIECE_TYPES} = pkg;
+    const {FIXTURE_TYPES, PIECE_TYPES, cellKey, keyCell} = pkg,
+        
+        isArr = Array.isArray,
+        
+        /*  Cell keys (see Grid.js: cellKey), kept small: in order, each the difference from
+            the one before (mostly 1, for the next cell in a column), and back. */
+        packKeys = keys => {
+            const sorted = [...keys].sort((a, b) => a - b);
+            return sorted.map((k, i) => i ? k - sorted[i - 1] : k);
+        },
+        unpackKeys = deltas => {
+            let k = 0;
+            return deltas.map((d, i) => k = i ? k + d : d);
+        },
+        
+        /*  Tiles (see Terrain.makeTile), kept small: {types ([kind, subtype], each once),
+            keys (their cells', packed: see packKeys), of (for each, its type's index),
+            hp ([i, hp] for each whose hp isn't its solid's whole: see Solids.js), more ([i,
+            {...}] for anything else one has)}, and back (made by makeTile: see game), or
+            null if it's malformed. */
+        packTiles = tiles => {
+            const types = [], index = new Map(), sorted = [...tiles].map(t => [cellKey(t.x, t.y), t])
+                    .sort((a, b) => a[0] - b[0]),
+                of = [], hp = [], more = [];
+            sorted.forEach(([, t], i) => {
+                const type = t.kind + '|' + t.subtype;
+                if (!index.has(type)) {
+                    index.set(type, types.length);
+                    types.push([t.kind, t.subtype]);
+                }
+                of.push(index.get(type));
+                const {x:_x, y:_y, kind:_k, subtype:_s, hp:h, ...rest} = t;
+                if (h !== undefined && h !== (pkg.solids.get(t.subtype)?.hp ?? 1)) hp.push([i, h]);
+                if (Object.keys(rest).length) more.push([i, structuredClone(rest)]);
+            });
+            return {types, keys:packKeys(sorted.map(([k]) => k)), of, hp, more};
+        },
+        unpackTiles = (o, game) => {
+            const isInt = Number.isInteger;
+            if (!pkg.isObj(o) || ![o.types, o.keys, o.of, o.hp, o.more].every(isArr) || o.keys.length !== o.of.length ||
+                !o.types.every(t => isArr(t) && typeof t[0] === 'string') || !o.keys.every(isInt) ||
+                !o.of.every(i => isInt(i) && o.types[i]) ||
+                !o.hp.every(e => isArr(e) && isInt(e[0]) && Number.isFinite(e[1])) ||
+                !o.more.every(e => isArr(e) && isInt(e[0]) && pkg.isObj(e[1]))) return null;
+            const tiles = unpackKeys(o.keys).map((k, i) => game.makeTile(...keyCell(k), ...o.types[o.of[i]]));
+            for (const [i, h] of o.hp) if (tiles[i]) tiles[i].hp = h;
+            for (const [i, rest] of o.more) if (tiles[i]) Object.assign(tiles[i], structuredClone(rest));
+            return tiles;
+        };
     
     pkg.Saving = new JS.Module('Saving', {
         // Everything needed to carry on with this game later, as plain data for JSON.
@@ -51,10 +99,11 @@
                 seed:m.seed,
                 rules:{...m.rules},
                 ...m.exportComponents(),
-                tiles:[...m.own(m.tiles)].map(t => ({...t})),
+                // (Kept small: they're most of what's saved)
+                tiles:packTiles(m.own(m.tiles)),
                 fixtures:[...m.own(m.fixtures)].map(f => structuredClone(f)),
                 ground:[...m.own(m.ground)].map(g => structuredClone(g)),
-                seenCells:[...m.seenCells].filter(k => m.has(...k.split(',').map(Number))),
+                seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
                 objectives:m.objectives.map(s => ({...s})),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
@@ -69,13 +118,12 @@
             fill in. */
         mapFromObj: function(o, allDefs = {}, world = new pkg.World()) {
             const isNum = v => Number.isFinite(v),
-                isArr = Array.isArray,
-                {isInventory} = pkg.Items;
-            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) ||
-                ![o.tiles, o.seenCells, o.corePath].every(isArr) ||
+                {isInventory} = pkg.Items,
+                tiles = unpackTiles(o?.tiles, this);
+            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !tiles ||
+                ![o.seenCells, o.corePath].every(isArr) || !o.seenCells.every(Number.isInteger) ||
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
-                !o.tiles.every(t => isNum(t?.x) && isNum(t.y) && typeof t.kind === 'string') ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
                     (f.inventory === undefined || isInventory(f.inventory)))
             ) throw new Error('Malformed game data');
@@ -99,11 +147,11 @@
             m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
             // (Each on a cell of its own: see World)
             const mine = list => list.filter(v => m.has(v.x, v.y));
-            world.tiles.load(mine(o.tiles).map(t => [this.key(t.x, t.y), {...t}]));
+            world.tiles.load(mine(tiles).map(t => [this.key(t.x, t.y), t]));
             world.fixtures.load(mine(o.fixtures).map(f => [this.key(f.x, f.y), structuredClone(f)]));
             world.ground.load(mine(o.ground).filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
-            for (const k of o.seenCells) if (typeof k === 'string') world.seenCells.add(k);
+            for (const k of unpackKeys(o.seenCells)) world.seenCells.add(k);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];
                 return {
@@ -206,7 +254,6 @@
                 m.corePath = o.maps[i].corePath.filter(c => isArr(c) && c.length === 2 && c.every(Number.isInteger))
                     .map(c => [...c]).slice(-(m.rules.corePathLength + 1));
             }
-            this._sightKey = null;
             this.joinBridges();
             this.rebuildDecay();
         },

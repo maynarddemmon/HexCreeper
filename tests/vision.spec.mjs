@@ -10,7 +10,8 @@ test.describe('fog of war', () => {
     test('cells within the vision radius are in sight', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game, sight = g.cellsInSight(), R = g.visionOf(g.getPlayerCore());
-            return {edge:sight.has(R + ',0'), beyond:sight.has((R + 1) + ',0'), count:sight.size === 3*R*R + 3*R + 1};
+            return {edge:sight.has(hc.cellKey(R, 0)), beyond:sight.has(hc.cellKey(R + 1, 0)),
+                count:sight.size === 3*R*R + 3*R + 1};
         });
         expect(r).toEqual({edge:true, beyond:false, count:true});
     });
@@ -20,7 +21,8 @@ test.describe('fog of war', () => {
             const g = hc.app.game, solid = (x, y) => g.gameMap.tiles.set(g.key(x, y), {x, y, kind:'solid', timer:0});
             for (let y = -3; y <= 3; y++) solid(2, y);
             const sight = g.cellsInSight();
-            return {wall:sight.has('2,0'), behind:sight.has('3,0'), farBehind:sight.has('6,0'), beside:sight.has('0,3')};
+            return {wall:sight.has(hc.cellKey(2, 0)), behind:sight.has(hc.cellKey(3, 0)),
+                farBehind:sight.has(hc.cellKey(6, 0)), beside:sight.has(hc.cellKey(0, 3))};
         });
         expect(r).toEqual({wall:true, behind:false, farBehind:false, beside:true});
     });
@@ -30,7 +32,8 @@ test.describe('fog of war', () => {
             const g = hc.app.game;
             for (let y = -3; y <= 3; y++) g.gameMap.tiles.set(g.key(2, y), {x:2, y, kind:'hole', timer:0});
             const sight = g.cellsInSight();
-            return {hole:sight.has('2,0'), behind:sight.has('3,0'), farBehind:sight.has('6,0')};
+            return {hole:sight.has(hc.cellKey(2, 0)), behind:sight.has(hc.cellKey(3, 0)),
+                farBehind:sight.has(hc.cellKey(6, 0))};
         });
         expect(r).toEqual({hole:true, behind:true, farBehind:true});
     });
@@ -52,7 +55,8 @@ test.describe('fog of war', () => {
             const g = hc.app.game;
             g.cellsInSight();
             hc.app.game.gameMap.rules.visionRadius = '1';
-            return {inSight:g.cellsInSight().has('3,0'), seen:g.gameMap.seenCells.has('3,0'), neverSeen:g.gameMap.seenCells.has('13,0')};
+            return {inSight:g.cellsInSight().has(hc.cellKey(3, 0)), seen:g.gameMap.seenCells.has(hc.cellKey(3,
+                0)), neverSeen:g.gameMap.seenCells.has(hc.cellKey(13, 0))};
         });
         expect(r).toEqual({inSight:false, seen:true, neverSeen:false});
     });
@@ -153,14 +157,14 @@ test('once the game is over, every cell seen is in sight, and every enemy shows'
     const before = await page.evaluate(() => {
         const g = hc.app.game, sight = g.cellsInSight();
         g.addPiece('core', 'enemy', 30, 0);
-        g.gameMap.seenCells.add('40,0');
-        return [sight.has('40,0'), sight.has('30,0'), g.gameMap.seenCells.has('30,0')];
+        g.gameMap.seenCells.add(hc.cellKey(40, 0));
+        return [sight.has(hc.cellKey(40, 0)), sight.has(hc.cellKey(30, 0)), g.gameMap.seenCells.has(hc.cellKey(30, 0))];
     });
     expect(before).toEqual([false, false, false]);
     await page.evaluate(() => {hc.app.game.damage(hc.app.game.getPlayerCore(), 999, null);});
     expect(await page.evaluate(() => {
         const sight = hc.app.game.cellsInSight();
-        return [sight.has('40,0'), sight.has('30,0')];
+        return [sight.has(hc.cellKey(40, 0)), sight.has(hc.cellKey(30, 0))];
     })).toEqual([true, false]);
 });
 
@@ -169,7 +173,7 @@ test('a map sets the vision radius; fog of war can be turned off in hc.cfg', asy
     await clearBoard(page); // so no random solid tile blocks the cells checked below
     expect(await page.evaluate(() => {
         hc.app.game.gameMap.rules.visionRadius = '5';
-        return hc.app.game.cellsInSight().has('5,0') && !hc.app.game.cellsInSight().has('6,0');
+        return hc.app.game.cellsInSight().has(hc.cellKey(5, 0)) && !hc.app.game.cellsInSight().has(hc.cellKey(6, 0));
     })).toBe(true);
     expect(await page.evaluate(() => {
         hc.cfg.VISION.fog = false;
@@ -231,7 +235,8 @@ test('how far a piece sees is the visionRadius rule\'s, of its stats (at least 1
         p.stats.wis = 4;
         const out = [g.visionOf(c), g.visionOf(p)],
             sight = g.cellsInSight();
-        out.push(sight.has('14,0'), sight.has('15,0'), sight.has('-34,0'), sight.has('-33,0'));
+        out.push(sight.has(hc.cellKey(14, 0)), sight.has(hc.cellKey(15, 0)), sight.has(hc.cellKey(-34, 0)),
+            sight.has(hc.cellKey(-33, 0)));
         g.gameMap.rules.visionRadius = '0';
         out.push(g.visionOf(c));
         return out;

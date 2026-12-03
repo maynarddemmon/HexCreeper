@@ -32,7 +32,7 @@ test('the start is open, and its cavern has tunnels to the neighbouring caverns 
         const seen = new Set(['0,0']), todo = [[0, 0]];
         for (const [x, y] of todo) {
             for (const [dx, dy] of hc.hex.dirs) {
-                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
                 if (!seen.has(k) && Math.abs(x + dx) < 70 && Math.abs(y + dy) < 70 && (!t || t.kind === 'floor')) {
                     seen.add(k);
                     todo.push([x + dx, y + dy]);
@@ -62,7 +62,7 @@ const reachesSites = r => {
         seen = new Set(['0,0']), todo = [[0, 0]];
     for (const [x, y] of todo) {
         for (const [dx, dy] of hc.hex.dirs) {
-            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
             if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
                 seen.add(k);
                 todo.push([x + dx, y + dy]);
@@ -440,7 +440,7 @@ test('the Caverns map plays in caverns, and a saved game in it carries on the sa
         const later = [...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort();
         g.importFromObj(data);
         g.gameMap.tileGenerator.makeBlock(5, 5);
-        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.tiles.has('0,0'), JSON.stringify(later) === JSON.stringify([...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort())]);
+        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.tiles.has(hc.cellKey(0, 0)), JSON.stringify(later) === JSON.stringify([...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort())]);
     })));
     expect(r).toEqual(['caverns', true, true]);
 });
@@ -456,7 +456,7 @@ test('with a maxSize, the network is grown from the seed to that many open cells
             const seen = new Set(['0,0']), todo = [[0, 0]];
             for (const [x, y] of todo) {
                 for (const [dx, dy] of hc.hex.dirs) {
-                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(k);
+                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
                     if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
                         seen.add(k);
                         todo.push([x + dx, y + dy]);

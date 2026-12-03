@@ -112,6 +112,21 @@
         toggleLog = () => {pkg.settings.set('combatLog', !pkg.cfg.COMBAT_LOG);},
         
         // A damage range, [min, max], as "1–6", or "3" if there's only the one
+        // Sets view's text (or its colour), if it's changed: setting it costs a layout, and
+        // the info panel's are set each frame (see InfoPanel.update).
+        setText = (view, text) => {
+            if (view._textSet !== text) {
+                view._textSet = text;
+                view.setText(text);
+            }
+        },
+        setTextColor = (view, color) => {
+            if (view._colorSet !== color) {
+                view._colorSet = color;
+                view.setTextColor(color);
+            }
+        },
+        
         formatRange = ([min, max]) => min === max ? String(min) : min + '–' + max,
         
         // n with its sign: "+2", "−3" (a minus sign), "0"
@@ -749,7 +764,9 @@
                 });
             },
             
-            update: function(text) {this._value.setText(text);}
+            // (Only if it's changed: setting the text costs a layout, and it's asked each
+            // frame: see InfoPanel.update)
+            update: function(text) {setText(this._value, text);}
         }),
         
         /*  A line of the info panel for one of the selected piece's numbers: its label, a
@@ -801,7 +818,12 @@
                 brighter one (filled as far as value goes, and fainter past that). */
             show: function(value, max, text, marks = [], {whole = value, textColor = colorText, baseMax = max} = {}) {
                 const self = this,
-                    track = self._track,
+                    // (Nothing to do if it's as it was: it's asked each frame, see InfoPanel)
+                    shown = [value, max, text, whole, textColor, baseMax, ...marks].join('|');
+                if (!self.visible) self.setVisible(true);
+                if (shown === self._shown) return;
+                self._shown = shown;
+                const track = self._track,
                     scale = Math.max(max, baseMax),
                     pos = v => track.width * Math.min(1, Math.max(0, scale > 0 ? v / scale : 0)),
                     // (A part narrower than the bar is tall is no taller than it's wide, in
@@ -829,7 +851,6 @@
                     m.setVisible(i < marks.length);
                     if (i < marks.length) m.setX(Math.round(track.width * marks[i]) - 0.5);
                 });
-                self.setVisible(true);
             }
         }),
         
@@ -871,7 +892,12 @@
                 const shownSeed = game.gameMap.seed ?? game.seed ?? i18n('info-none');
                 self.mapInfo.update(game.gameMap.def ? i18n('info-map-value', game.gameMap.name, shownSeed) :
                     i18n('info-none'));
-                for (const bar of Object.values(bars)) bar.setVisible(false);
+                // (Each bar not shown now hidden: see HudBar.show)
+                const showing = new Set(),
+                    show = (bar, ...args) => {
+                        showing.add(bar);
+                        bar.show(...args);
+                    };
                 if (sel) {
                     // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
                     const name = sel.id === game.playerCoreId || sel.name ? logName(game.whoOf(sel), true) :
@@ -881,11 +907,11 @@
                     const pool = game.apMax(sel),
                         dashes = [];
                     for (let k = AP_UNIT; k < pool; k += AP_UNIT) dashes.push(k / pool);
-                    bars.ap.show(
+                    show(bars.ap,
                         sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes, {whole:Math.floor(sel.ap / AP_UNIT) * AP_UNIT}
                     );
                     const hp = sel.vitals.hp;
-                    bars.hp.show(hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel), [], {
+                    show(bars.hp, hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel), [], {
                         baseMax:hp.baseMax
                     });
                     // Each need, with marks at its lower and upper (see Needs.js)
@@ -897,7 +923,7 @@
                             // Its value green while it does the piece good, red while it does it harm
                             const effect = ['Recovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
                                 text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(max / VITAL_UNIT);
-                            bars[n].show(v, max, text, [lower / scale, upper / scale], {
+                            show(bars[n], v, max, text, [lower / scale, upper / scale], {
                                 textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText, baseMax
                             });
                         }
@@ -905,13 +931,14 @@
                     // What it carries, of the most it can (see Items.js: encumbrance)
                     const load = encumbranceShown(sel);
                     if (load) {
-                        bars.encumbrance.show(load.value, load.max, load.text, load.marks, {textColor:load.textColor});
+                        show(bars.encumbrance, load.value, load.max, load.text, load.marks, {textColor:load.textColor});
                     }
                     const toLevel = game.xpRule('xpToLevel', sel);
-                    bars.xp.show(sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
+                    show(bars.xp, sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
                 } else {
                     self.selected.update(i18n('info-none'));
                 }
+                for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
                 // For each of the map's objectives, its name and state, then in small text
                 // its description and progress; then those of the other maps in play, each
@@ -946,10 +973,10 @@
                     const [text, color] = objectiveLine(o, state),
                         here = m === game.gameMap,
                         row = self.goalRows[i];
-                    row.name.setText(here ? text : i18n('info-goal-elsewhere', m.name ?? '', text));
-                    row.name.setTextColor(here ? color : colorTextMuted);
-                    row.progress.setText(state.progress);
-                    row.progress.setTextColor(here ? colorText : colorTextMuted);
+                    setText(row.name, here ? text : i18n('info-goal-elsewhere', m.name ?? '', text));
+                    setTextColor(row.name, here ? color : colorTextMuted);
+                    setText(row.progress, state.progress);
+                    setTextColor(row.progress, here ? colorText : colorTextMuted);
                 });
             }
         });

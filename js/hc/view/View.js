@@ -223,7 +223,8 @@
                     // teleporter, or a piece selected there), the camera cuts to it)
                     away = last.mapId !== p.mapId,
                     way = game.world.bridges.byId.size ? game.wayTo(last, p) : null;
-                if (!away && cx >= 0 && cx <= V.W && cy >= 0 && cy <= V.H && !V.portalCells?.has(p.x + ',' + p.y)) {
+                const onScreen = cx >= 0 && cx <= V.W && cy >= 0 && cy <= V.H;
+                if (!away && onScreen && !V.portalCells?.has(pkg.cellKey(p.x, p.y))) {
                     return false;
                 }
                 if (way?.bridge) {
@@ -260,7 +261,7 @@
             // the screen, or has the other side of a bridge drawn over it, where it's drawn
             // through a bridge, if it is (see Render.drawWindows: V.portalFrom).
             shownAt: (x, y) => {
-                const k = x + ',' + y,
+                const k = pkg.cellKey(x, y),
                     through = V.portalFrom?.get(k),
                     [sx, sy] = cellCenter(x, y),
                     off = sx < 0 || sx > V.W || sy < 0 || sy > V.H;
@@ -272,7 +273,7 @@
             cellAt: (sx, sy) => {
                 const [wx, wy] = screenToWorld(sx, sy),
                     c = pkg.hex.cellAtWorld(wx, wy),
-                    there = V.portalCells?.get(c.x + ',' + c.y);
+                    there = V.portalCells?.get(pkg.cellKey(c.x, c.y));
                 return there ? {x:there[0], y:there[1]} : c;
             },
             
@@ -312,12 +313,12 @@
             // The keys of the cells within `range` steps of `c` (through level bridges too: see
             // Terrain.step), a Set.
             regionCells: (c, range) => {
-                const inR = new Set([c.x + ',' + c.y]), q = [[c.x, c.y, 0]];
+                const inR = new Set([pkg.cellKey(c.x, c.y)]), q = [[c.x, c.y, 0]];
                 for (let i = 0; i < q.length; i++) {
                     const [x, y, d] = q[i];
                     if (d >= range) continue;
                     for (const [nx, ny] of V.game.neighbours(x, y)) {
-                        const k = nx + ',' + ny;
+                        const k = pkg.cellKey(nx, ny);
                         if (!inR.has(k)) { inR.add(k); q.push([nx, ny, d + 1]); }
                     }
                 }
@@ -332,11 +333,11 @@
                 const game = V.game, inR = V.regionCells(c, range);
                 ctx.beginPath();
                 for (const k of inR) {
-                    const [x, y] = k.split(',').map(Number);
+                    const [x, y] = pkg.keyCell(k);
                     const cs = pkg.hex.corners(x, y);
                     for (const [dx, dy, a, b] of pkg.hex.edges) {
                         const [nx, ny] = game.step(x, y, dx, dy);
-                        if (inR.has(nx + ',' + ny)) continue;
+                        if (inR.has(pkg.cellKey(nx, ny))) continue;
                         const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
                         ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
                     }

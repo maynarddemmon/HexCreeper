@@ -5,7 +5,7 @@
     Game).
     
     A cell has a tile (its terrain: open floor, or a solid or a hole: see GameMap.tiles) and
-    at most one fixture over it (GameMap.fixtures, "x,y" -> fixture), only on a cell you can
+    at most one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can
     stand on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
@@ -391,7 +391,6 @@
                 if (f.revealedAt != null) g.revealedAt = this.turn;
                 this.gameMap.fixtures.set(k, g);
             }
-            this._sightKey = null; // what's there may block sight differently
         },
         
         /*  The words for fixture f's state now (its kind's describe: see describe), in
@@ -513,7 +512,7 @@
             sets. */
         actOnFixture: function(f, name) {
             f.state = this.actedState(f, this.fixtureType(f).actions[name]);
-            this._sightKey = null; // it may block sight differently now
+            this.world.changed(); // it may block sight differently now (see World.version)
         },
         
         /*  What piece p stepping into (x, y) does to the fixture there, if it's one that's
