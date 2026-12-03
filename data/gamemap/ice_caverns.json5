@@ -39,6 +39,11 @@
 		
 		"holeTable":{"chasm":1},
 		
+		// Where the way in from the caverns comes out: in the start's cavern
+		"places":{
+			"entry":{"cavern":"start", "floors":["frozen_floor", "ice", "loose_stone"]}
+		},
+		
 		"rockSolid":"ice_wall",
 		"stalagmiteSolid":"icicle",
 		"stalactiteSolid":"icicle",
@@ -62,5 +67,10 @@
 			{"min":20,           "table":{"goblin_horde":30, "orc_warband":40, "ogre_band":30}}
 		]
 	},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	// The way back up to the caverns, by their way down (see caverns.json5): you come out
+	// beside it.
+	"teleporters":[
+		{"id":"way_up", "at":{"place":"entry"}, "to":{"map":"caverns", "teleporter":"way_down"}}
+	]
 }

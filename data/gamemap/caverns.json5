@@ -6,21 +6,23 @@
 		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
 		// the way down is in the first cavern past half the caverns' size
 		"places":{
-			"start":{"cavern":"start"},
 			"downstairs":{"cavern":"next", "when":"size >= 1000", "floors":["cave_floor"]}
 		}
 	},
 	"spawnGenerator":{"type":"caverns"},
 	"enemyAI":{"type":"squad"},
-	// The way down: off until you find it and turn it on. (To the start, for now: to the ice
-	// caverns once several maps are in play.)
+	// The way down, to the ice caverns (by their way up: see ice_caverns.json5): off until
+	// you find it and turn it on.
 	"teleporters":[
-		{"id":"way_down", "at":{"place":"downstairs"}, "to":{"place":"start"}, "switchable":true, "on":false}
+		{
+			"id":"way_down", "at":{"place":"downstairs"}, "to":{"map":"ice_caverns", "place":"entry"},
+			"switchable":true, "on":false
+		}
 	],
 	"goals":[
 		{
 			"name":"The Way Down",
-			"description":"Find the teleporter deep in the caverns, and turn it on.",
+			"description":"Find the teleporter deep in the caverns, down to the ice caverns, and turn it on.",
 			"expression":"teleportersOn >= 1",
 			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
 			"lockOnSuccess":true,

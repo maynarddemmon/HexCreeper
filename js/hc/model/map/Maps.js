@@ -255,7 +255,8 @@
             be loaded. Each map is loaded once. Its linked ({id:map}) are the maps a game in
             it may go to, through teleporters to other maps, and through theirs, and so on
             (itself too, if one comes back), loaded first: a map one goes to that can't be
-            loaded is left out, with a warning (its teleporters go nowhere). */
+            loaded is left out, with a warning (its teleporters go nowhere). linked isn't
+            enumerable, so it isn't saved or copied with the map. */
         loadMap: (id, callback) => {
             pkg.maps.loadOne(id, gameMap => {
                 if (!gameMap) {
@@ -267,7 +268,9 @@
                     next = () => {
                         const m = todo.shift();
                         if (!m) {
-                            gameMap.linked = linked;
+                            // (Not enumerable, so it isn't saved or copied with the map: maps
+                            // link to each other)
+                            Object.defineProperty(gameMap, 'linked', {value:linked, configurable:true, writable:true});
                             callback(gameMap);
                             return;
                         }

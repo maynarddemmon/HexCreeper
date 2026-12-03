@@ -1475,8 +1475,7 @@
                 id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
             };
             // (The maps it may go to: see Maps.loadMap)
-            game.mapDefs = Object.fromEntries(Object.entries(gameMap.linked ?? {})
-                .map(([k, {linked:_linked, ...def}]) => [k, def]));
+            game.mapDefs = {...gameMap.linked ?? {}};
             game.seed = seed;
             game.character = ch;
             appView.newGame();

@@ -270,7 +270,7 @@ test('a switchable teleporter: Use turns it on and off, for an action; off, it\'
     expect(r.offAgain).toEqual([true, false]);
 });
 
-test('the Caverns map\'s way down: at a place deep in the caverns, off, to the start; a goal', async ({page}) => {
+test('the Caverns map\'s way down: at a place deep in the caverns, off, to the ice caverns; a goal', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
         const g = hc.app.game;
         g.mapDef = m;
@@ -278,9 +278,8 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the s
         const tg = g.gameMap.tileGenerator, t = g.gameMap.teleporters.byId.get('way_down'),
             k = g.key(t.x, t.y);
         done({
-            places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on],
-            dest:g.gameMap.teleporterDest(t),
-            start:tg.placeOf('start'),
+            places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on], to:t.to,
+            linked:Object.keys(m.linked).sort(),
             // (On base floor, open; picked once the network had 1000 open cells)
             open:g.isOpen(t.x, t.y) === false && !g.gameMap.tiles.has(k) && !g.gameMap.fixtures.has(k),
             far:hc.hexDist(t, {x:0, y:0}) > 10,
@@ -293,11 +292,54 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the s
             })()
         });
     })));
-    expect(r.places).toEqual(['start', 'downstairs']);
+    expect(r.places).toEqual(['downstairs']);
     expect(r.t).toEqual([r.at.x, r.at.y, false]);
-    expect(r.dest).toEqual(r.start);
+    expect(r.to).toEqual({map:'ice_caverns', place:'entry'});
+    // (The maps it may go to, loaded with it: the ice caverns, and back)
+    expect(r.linked).toEqual(['caverns', 'ice_caverns']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
     expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
     expect(r.loaded).toEqual([r.at.x, r.at.y, true]);
+});
+
+test('down from the caverns to the ice caverns and back, by their teleporters', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game;
+        hc.app.startMap(m, 5, null);
+        const c = g.getPlayerCore(), down = g.gameMap.teleporters.byId.get('way_down'),
+            put = (x, y) => {
+                g.gameMap.board.delete(g.key(c.x, c.y));
+                c.x = x;
+                c.y = y;
+                g.gameMap.board.set(g.key(x, y), c.id);
+            },
+            // (Next to it, open, and the way into it from there)
+            beside = t => g.neighbours(t.x, t.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y)),
+            out = {defs:Object.keys(g.mapDefs).sort()};
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        put(...beside(down));
+        c.ap = 900;
+        out.off = g.playerAct(c, down.x, down.y);
+        g.playerUse(c, down.x, down.y, 'teleporter-on');
+        out.goal = g.gameMap.objectives[0].value;
+        out.down = g.playerAct(c, down.x, down.y);
+        const ice = g.maps.get('ice_caverns'), up = ice?.teleporters.byId.get('way_up');
+        out.ice = [g.gameMap.id, c.mapId, !!up && up.x !== null,
+            !!up && hc.hexDist(c, up) === 1, ice?.tileGenerator.placeOf('entry')?.x === up?.x];
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        c.ap = 900;
+        const [bx, by] = beside(up);
+        put(bx, by);
+        out.up = g.playerAct(c, up.x, up.y);
+        out.back = [g.gameMap.id, c.mapId, hc.hexDist(c, down) === 1, [...g.maps.keys()].sort()];
+        done(out);
+    })));
+    expect(r.defs).toEqual(['caverns', 'ice_caverns']);
+    expect(r.off).toBe(false);
+    expect(r.goal).toBe(true);
+    expect(r.down).toBe(true);
+    expect(r.ice).toEqual(['ice_caverns', 'ice_caverns', true, true, true]);
+    expect(r.up).toBe(true);
+    expect(r.back).toEqual(['caverns', 'caverns', true, ['caverns', 'ice_caverns']]);
 });
