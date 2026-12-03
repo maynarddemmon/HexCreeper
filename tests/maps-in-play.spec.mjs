@@ -145,8 +145,8 @@ test('a teleporter back to the other map goes there; a map with none of yours st
         g.getSelected();
         c.ap = 500;
         const b = g.maps.get('b');
-        put(c, ...b.at(0, -2));
-        const back = g.playerAct(c, ...b.at(0, -3));
+        put(c, ...b.mapCells.at(0, -2));
+        const back = g.playerAct(c, ...b.mapCells.at(0, -3));
         return {live, kid:own(kid), back, core:own(c), current:g.gameMap.id,
             liveAfter:g.liveMaps().map(m => m.id).sort()};
     });

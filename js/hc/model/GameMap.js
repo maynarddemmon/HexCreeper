@@ -6,7 +6,7 @@
                         origin, [slot * MAP_SPACING, 0], and it reaches WORLD_LIMIT from
                         there each way along each axis. Every cell the game has is in the
                         world, by where it is there; what a map's file and its generators
-                        say is from its own cell (0, 0) (see MapComponent.at).
+                        say is from its own cell (0, 0) (see MapCells.js).
         rules           its rules: its file's over their defaults (see Settings.js)
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
@@ -160,10 +160,6 @@
         /*  Whether cell (x, y) is in it (see World.mapAt). */
         has: function(x, y) {return this.world.mapAt(x, y) === this;},
         
-        /*  Cell (x, y) of its own (from its cell (0, 0), as its file and its generators
-            have them: see MapComponent.at), where it is in the world: [x, y]. */
-        at: function(x, y) {return [x + this.origin[0], y + this.origin[1]];},
-        
         /*  What of the world's store (tiles, fixtures or ground) is in it (see World.of). */
         own: function(store) {return this.world.of(store, this);},
         
@@ -173,8 +169,8 @@
         placeOf: function(name) {
             const c = this.tileGenerator?.placeOf(name);
             if (!c) return null;
-            const [x, y] = this.at(c.x, c.y);
-            return c.from ? {x, y, from:this.at(...c.from), dir:c.dir} : {x, y};
+            const [x, y] = this.mapCells.at(c.x, c.y);
+            return c.from ? {x, y, from:this.mapCells.at(...c.from), dir:c.dir} : {x, y};
         },
         
         /*  Its tile generator has picked its place name (see placeOf): what's waiting for
@@ -249,10 +245,11 @@
             TileGenerator.parsePlaces): by default, as its file says (Game.NO_MAP's,
             without one). Throws if one can't be made. */
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
+            // (Its cells, in its own coordinates, for them: see MapCells.js)
+            this.mapCells = new pkg.MapCells(game, this);
             const make = (Base, c) => {
                 const component = Base.make(c?.type, game, c.attrs);
-                // (Where its cell (0, 0) is: see MapComponent.at)
-                component.origin = this.origin;
+                component.mapCells = this.mapCells;
                 if (Base === pkg.TileGenerator) {
                     component.places = c.places ?? {};
                     // (Its places for bridges, as long as theirs and facing their way: see

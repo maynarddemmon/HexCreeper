@@ -66,27 +66,30 @@
         /*  Your pieces have moved (or one was placed), and the tiles they need are made. */
         piecesMoved: NOOP, // function() {}
         
-        /*  Spawns enemy or group id (see Enemies.js) at the first of spots ([[x, y], ...],
-            tried in turn) it fits at: its first tree's top piece there, each piece below on
-            a free cell next to the one it's linked to, and each other tree's top piece on
-            the nearest free cell within GROUP_SPREAD of the first. A free cell is open,
-            empty, without a harm tile, and at least SPAWN_CLEAR from your pieces. Its pieces
+        /*  Spawns enemy or group id (see Enemies.js) at the first of spots ([[x, y], ...], its
+            map's cells: see MapCells.js; tried in turn) it fits at: its first tree's top
+            piece there, each piece below on a free cell next to the one it's linked to, and
+            each other tree's top piece on the nearest free cell within GROUP_SPREAD of the
+            first. A free cell is open, empty, without a harm tile, and at least SPAWN_CLEAR
+            from your pieces. Its pieces
             carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
             Game.newBand). Returns them, or null if it fits at none of the spots. */
         spawnGroup: function(id, spots) {
             const game = this.game,
+                cells = this.mapCells,
                 trees = pkg.enemyTrees(id);
             if (!trees) return null;
-            const players = game.piecesOf('player'),
+            const players = cells.nearPlayers(),
                 // Where each piece would go, [[node, x, y, parent's index or -1], ...], with
                 // the first top piece at (x, y); or null if it doesn't fit.
                 layOut = (x, y) => {
                     const used = new Set(),
                         out = [],
-                        free = (cx, cy) => game.isOpen(cx, cy) && !game.pieceAt(cx, cy) && !game.isHarm(cx, cy) &&
-                            !used.has(game.key(cx, cy)) && !players.some(p => game.cellDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
+                        free = (cx, cy) => cells.isOpen(cx, cy) && !cells.pieceAt(cx, cy) && !cells.isHarm(cx, cy) &&
+                            !used.has(cx + ',' + cy) &&
+                            !players.some(p => cells.cellDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
                         put = (node, cx, cy, parent) => {
-                            used.add(game.key(cx, cy));
+                            used.add(cx + ',' + cy);
                             out.push([node, cx, cy, parent]);
                             const me = out.length - 1;
                             return node.below.every(kid => {
@@ -110,11 +113,10 @@
                     const band = game.newBand(),
                         pieces = [];
                     for (const [node, px, py, parent] of layout) {
-                        const p = game.addPiece('core', 'enemy', px, py, parent < 0 ? null : pieces[parent].id, node.enemyId);
+                        const p = cells.addEnemy(px, py, parent < 0 ? null : pieces[parent].id, node.enemyId);
                         p.enemyId = node.enemyId;
                         p.band = band;
                         pieces.push(p);
-                        game.fx(px, py, '', '--enemy', {spawn:true});
                     }
                     game.recomputeRanks();
                     return pieces;

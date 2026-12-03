@@ -102,14 +102,11 @@
         // of war is on, so turning it off and on doesn't change the world. Heal, harm and
         // loot tiles are placed only 1 quadrant out.
         piecesMoved: function() {
-            for (const {x:wx, y:wy, piece} of this.game.lookouts()) {
-                // (In its map, as its map's cell: see MapComponent.at)
-                if (!this.isMine(wx, wy)) continue;
-                const [x, y] = this.local(wx, wy),
-                    // (How far it sees: see Sight.visionOf)
-                    reach = Math.max(1, Math.ceil(this.game.visionOf(piece) / (3 * this.quads.radius + 2))),
+            for (const {x, y, piece, own} of this.mapCells.lookouts()) {
+                // (How far it sees: see Sight.visionOf)
+                const reach = Math.max(1, Math.ceil(this.game.visionOf(piece) / (3 * this.quads.radius + 2))),
                     [qx, qy] = this.quads.of(x, y);
-                if (wx === piece.x && wy === piece.y) this.visitedQuads.add(qx + ',' + qy);
+                if (own) this.visitedQuads.add(qx + ',' + qy);
                 for (const q of pkg.hex.disk(qx, qy, reach)) this.generateTerrain(q.x, q.y);
                 for (const q of pkg.hex.disk(qx, qy, 1)) this.generateTiles(q.x, q.y);
             }
@@ -121,6 +118,7 @@
         // per 1000, but not the start cell or next to it.
         generateTiles: function(qx, qy) {
             const game = this.game,
+                mc = this.mapCells,
                 k = qx + ',' + qy;
             if (this.tiledQuads.has(k)) return;
             this.tiledQuads.add(k);
@@ -135,13 +133,9 @@
                     const loot = type === FIXTURE_HEAL && lootRng() * 100 < this.attrs.lootChance,
                         made = loot ? FIXTURE_LOOT : type;
                     for (let tries = 0; tries < 50; tries++) {
-                        const c = cells[Math.floor(rng() * cells.length)],
-                            [x, y] = this.at(c.x, c.y),
-                            kk = game.key(x, y);
-                        if (!game.isOpen(x, y) || game.gameMap.fixtures.has(kk) || game.pieceAt(x, y)) {
-                            continue;
-                        }
-                        game.gameMap.fixtures.set(kk, game.makeFixture(x, y, this.attrs[made + 'Type'], rollRng, made));
+                        const {x, y} = cells[Math.floor(rng() * cells.length)];
+                        if (!mc.isOpen(x, y) || mc.hasFixture(x, y) || mc.pieceAt(x, y)) continue;
+                        mc.setFixture(x, y, this.attrs[made + 'Type'], rollRng, made);
                         return;
                     }
                 };
@@ -150,14 +144,12 @@
             // (Features have their own generator, so the rest come out as they would
             // without them.)
             const featureRng = game.rngFor('features', k);
-            for (const c of cells) {
+            for (const {x, y} of cells) {
                 if (featureRng() * 1000 < this.attrs.featureFrequency) {
-                    const subtype = pick(this.attrs.featureTable, featureRng),
-                        [x, y] = this.at(c.x, c.y),
-                        kk = game.key(x, y);
-                    if (subtype !== undefined && game.isOpen(x, y) && !game.gameMap.fixtures.has(kk) &&
-                        !game.pieceAt(x, y) && hexDist(c, {x:0, y:0}) > 1) {
-                        game.gameMap.fixtures.set(kk, game.makeFixture(x, y, subtype, rollRng, FIXTURE_FEATURE));
+                    const subtype = pick(this.attrs.featureTable, featureRng);
+                    if (subtype !== undefined && mc.isOpen(x, y) && !mc.hasFixture(x, y) && !mc.pieceAt(x, y) &&
+                        hexDist({x, y}, {x:0, y:0}) > 1) {
+                        mc.setFixture(x, y, subtype, rollRng, FIXTURE_FEATURE);
                     }
                 }
             }
@@ -233,6 +225,7 @@
         // of its cells, its sides along the wall, facing either way at random.
         placeWall: function(cells, i, j, wall) {
             const game = this.game,
+                mc = this.mapCells,
                 G = pkg.hex,
                 Q = this.quads,
                 middle = cs => {
@@ -253,12 +246,8 @@
                 door = new Set(inner.slice(start, start + width)),
                 kind = wall.hole ? TILE_TYPE_HOLE : TILE_TYPE_SOLID;
             for (const c of border) {
-                const [x, y] = this.at(c.x, c.y),
-                    k = game.key(x, y);
-                const free = !game.gameMap.tiles.has(k) && !game.gameMap.fixtures.has(k) && !game.pieceAt(x, y);
-                if (!door.has(c) && free) {
-                    game.gameMap.tiles.set(k,
-                        game.makeTile(x, y, kind, wall.hole ? this.attrs.wallHole : this.attrs.wallSolid));
+                if (!door.has(c) && !mc.hasTile(c.x, c.y) && !mc.hasFixture(c.x, c.y) && !mc.pieceAt(c.x, c.y)) {
+                    mc.setTile(c.x, c.y, kind, wall.hole ? this.attrs.wallHole : this.attrs.wallSolid);
                 }
             }
             // (Doors have their own generator, so the rest come out as they would without
@@ -266,17 +255,14 @@
             const rng = game.rngFor('door', Q.key(cells[0].x, cells[0].y) + '|' + i + ',' + j);
             if (!wall.hole && rng() * 100 < this.attrs.doorChance) {
                 for (const c of door) {
-                    const [x, y] = this.at(c.x, c.y),
-                        k = game.key(x, y),
-                        subtype = pick(this.attrs.doorTable, rng),
+                    const subtype = pick(this.attrs.doorTable, rng),
                         // The wall runs this way from it (to the next cell along the border).
                         along = G.dirs.findIndex(([dx, dy]) => border.some(b => b !== c && b.x === c.x + dx && b.y === c.y + dy));
-                    if (subtype !== undefined && along >= 0 && !game.gameMap.tiles.has(k) &&
-                        !game.gameMap.fixtures.has(k) && !game.pieceAt(x, y)) {
-                        const f = game.makeFixture(x, y, subtype, rng, FIXTURE_FEATURE);
+                    if (subtype !== undefined && along >= 0 && !mc.hasTile(c.x, c.y) && !mc.hasFixture(c.x, c.y) &&
+                        !mc.pieceAt(c.x, c.y)) {
+                        const f = mc.setFixture(c.x, c.y, subtype, rng, FIXTURE_FEATURE);
                         // Its sides (facing + 2 and + 5) along the wall.
                         f.facing = rng() < 0.5 ? (along + 4) % 6 : (along + 1) % 6;
-                        game.gameMap.fixtures.set(k, f);
                     }
                 }
             }
@@ -287,21 +273,20 @@
         // cell is free if no piece is on it and it has no tile, or a tile of a kind in
         // `replaces`. rng picks the cells.
         placeClump: function(cells, kind, min, max, replaces, rng) {
-            // (Its map's cells, x, y; where they are in the world, k: see MapComponent.at)
-            const game = this.game,
+            const mc = this.mapCells,
                 inQuad = new Set(cells.map(c => c.x + ',' + c.y)),
                 free = (x, y) => {
-                    const k = this.wkey(x, y), t = game.gameMap.tiles.get(k);
-                    return inQuad.has(x + ',' + y) && (!t || replaces.includes(t.kind)) &&
-                        !game.gameMap.fixtures.has(k) && !game.pieceAt(...this.at(x, y));
+                    const t = mc.tile(x, y);
+                    return inQuad.has(x + ',' + y) && (!t || replaces.includes(t.kind)) && !mc.hasFixture(x, y) &&
+                        !mc.pieceAt(x, y);
                 },
                 count = min + Math.floor(rng() * (max - min + 1));
             const edge = new Map(); // free cells touching the clump, by key
             let options = cells.filter(c => free(c.x, c.y));
             for (let i = 0; i < count && options.length; i++) {
                 const {x, y} = options[Math.floor(rng() * options.length)];
-                game.gameMap.tiles.set(this.wkey(x, y), game.makeTile(...this.at(x, y), kind,
-                    kind === TILE_TYPE_HOLE ? this.attrs.clumpHole : kind === TILE_TYPE_FLOOR ? this.attrs.floorType : this.attrs.clumpSolid));
+                mc.setTile(x, y, kind, kind === TILE_TYPE_HOLE ? this.attrs.clumpHole :
+                    kind === TILE_TYPE_FLOOR ? this.attrs.floorType : this.attrs.clumpSolid);
                 edge.delete(x + ',' + y);
                 for (const [dx, dy] of pkg.hex.dirs) {
                     const nx = x + dx,

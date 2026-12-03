@@ -1046,7 +1046,7 @@
         }
         
         // Visited quadrants, with a tile generator that has them
-        // (Its own cells: see MapComponent.at)
+        // (Its own cells: see MapCells.js)
         const {visitedQuads:visited, quads} = src.tileGenerator,
             [fx, fy] = src.origin;
         if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x - fx, c.y - fy))), '--visited');

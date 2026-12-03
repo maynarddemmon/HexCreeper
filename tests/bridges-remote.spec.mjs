@@ -136,14 +136,14 @@ test('what your pieces see through the face is seen on the other map, and made t
         g.playerAct(c, c.x, c.y - 1);
         const seen = g.seenThrough().via.get(ab) ?? new Set(),
             cells = [...seen].map(k => k.split(',').map(Number)),
-            // (Its blocks, as b's cells: see MapComponent.at)
+            // (Its blocks, as b's cells: see MapCells.js)
             tg = b.tileGenerator;
         return {
             seen:seen.size,
             inB:cells.every(([x, y]) => g.mapAt(x, y) === b),
             front:cells.every(([x, y]) => hc.bridges.acrossOf(ab.twin, x, y) >= 1),
             remembered:cells.every(([x, y]) => g.world.seenCells.has(g.key(x, y))),
-            made:cells.some(([x, y]) => tg.madeBlocks.has(tg.blocks.key(...tg.local(x, y))))
+            made:cells.map(([x, y]) => b.mapCells.where({x, y})).some(c => tg.madeBlocks.has(tg.blocks.key(c.x, c.y)))
         };
     });
     expect(r.seen).toBeGreaterThan(5);

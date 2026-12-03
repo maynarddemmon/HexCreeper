@@ -346,7 +346,7 @@
                         this.placeIn(i, j, spec.floors ?? [this.attrs.baseFloor]);
                 if (cell) {
                     this.placesFound.set(name, cell);
-                    this.game.gameMap.placeFound(this.game, name);
+                    this.mapCells.placeFound(name);
                 }
             }
         },
@@ -369,7 +369,7 @@
                 back = Math.floor((length - 1) / 2),
                 from = [c.x - fx * reach - dx * back, c.y - fy * reach - dy * back],
                 out = B.shape({id:'', from, dir, length, face, to:{}}),
-                game = this.game;
+                cells = this.mapCells;
             for (const r of out.cells) {
                 for (const f of out.face) {
                     for (let k = 1; k <= reach + 1; k++) {
@@ -377,8 +377,7 @@
                         if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
                         this.forced.add(key);
                         // (Made already: opened now)
-                        const wk = this.wkey(x, y);
-                        if (game.gameMap.tiles.get(wk)?.kind === TILE_TYPE_SOLID) game.gameMap.tiles.delete(wk);
+                        if (cells.isSolid(x, y)) cells.deleteTile(x, y);
                     }
                 }
             }
@@ -458,12 +457,11 @@
         // its map.
         piecesMoved: function() {
             const k = BLOCK_RADIUS;
-            for (const {x, y, piece} of this.game.lookouts()) {
-                if (!this.isMine(x, y)) continue;
+            for (const {x, y, piece} of this.mapCells.lookouts()) {
                 // (Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart; how
                 // far it sees: see Sight.visionOf)
                 const reach = ceil(2 * (this.game.visionOf(piece) + 2 * k) / (3 * k + 2)),
-                    [bi, bj] = this.blocks.of(...this.local(x, y));
+                    [bi, bj] = this.blocks.of(x, y);
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }
         },
@@ -1528,29 +1526,23 @@
                 this.madeBlocks.add(bk);
                 if (this.network) this.settleNear(bi, bj);
                 const game = this.game,
+                    cells = this.mapCells,
                     near = this.near(bi, bj);
-                // (Each cell its map's, k; where it is in the world, wx, wy and wk: see
-                // MapComponent.at)
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
-                    const k = x + ',' + y,
-                        [wx, wy] = this.at(x, y),
-                        wk = wx + ',' + wy;
-                    if (!game.gameMap.tiles.has(wk) && !game.gameMap.fixtures.has(wk) && !game.pieceAt(wx, wy)) {
+                    const k = x + ',' + y;
+                    if (!cells.hasTile(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
                         // (Kept open, a way in to a bridge: see placeBridge)
                         const [kind, subtype] = this.forced.has(k) ? [] : this.tileOf(x, y, near) ?? [];
-                        if (kind) game.gameMap.tiles.set(wk, game.makeTile(wx, wy, kind, subtype));
+                        if (kind) cells.setTile(x, y, kind, subtype);
                         const door = near.doors.get(k);
                         if (door) {
                             // A doorway's door (see doorway)
-                            game.gameMap.fixtures.set(wk, {
-                                ...game.makeFixture(wx, wy, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE),
-                                facing:door.facing
-                            });
-                        } else if (game.isOpen(wx, wy)) {
+                            cells.setFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE,
+                                {facing:door.facing});
+                        } else if (cells.isOpen(x, y)) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [];
                             if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
-                                const made = game.makeFixture(wx, wy, fixture, game.rngFor('rolls', k), type);
-                                game.gameMap.fixtures.set(wk, made);
+                                cells.setFixture(x, y, fixture, game.rngFor('rolls', k), type);
                             }
                         }
                     }
