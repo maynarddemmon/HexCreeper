@@ -244,7 +244,11 @@
             },
             
             // Gameplay //
-            WORLD_LIMIT:1000000,
+            // How far a map reaches from its cell (0, 0), each way along each axis
+            WORLD_LIMIT:25000,
+            // How far apart the maps in play are in the world: map n's cell (0, 0) is at
+            // (n * MAP_SPACING, 0) (see GameMap.js, World), more than twice WORLD_LIMIT
+            MAP_SPACING:65536,
             
             // The gameplay values a map can set, its rules, have their defaults in
             // Settings.js (RULES), and the map components' tuning is in their attrs (see

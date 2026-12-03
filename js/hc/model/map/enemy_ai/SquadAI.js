@@ -89,7 +89,10 @@
                 const field = this.game.distanceField(players, 30, true, this.game.piecesOf('enemy')),
                     fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
                     front = squad => Math.min(...squad.map(fd)),
-                    roots = this.game.piecesOf('enemy').filter(e => !this.game.parent(e)),
+                    // (Its own map's squads: those of maps bridged to it are seen, but have
+                    // their own turn, see Game.Maps in play)
+                    mapId = this.game.gameMap.id,
+                    roots = this.game.piecesOf('enemy').filter(e => !this.game.parent(e) && e.mapId === mapId),
                     // the most actions a squad has the points for
                     budgetOf = squad => squad.reduce((n, g) => n + Math.floor(g.ap / this.game.actionCost(g)), 0);
                 roots.sort((a, b) => front(this.game.group(a)) - front(this.game.group(b)));

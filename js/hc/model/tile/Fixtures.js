@@ -637,10 +637,10 @@
             return used;
         },
         
-        /*  At the end of a turn: fixtures whose countdown (from when they were revealed) has
-            run out are gone. */
+        /*  At the end of a turn: the current map's fixtures whose countdown (from when they
+            were revealed) has run out are gone. */
         tickFixtures: function() {
-            for (const t of [...this.gameMap.fixtures.values()]) {
+            for (const t of [...this.gameMap.own(this.gameMap.fixtures)]) {
                 if (t.revealedAt != null) {
                     const {mode, n} = this.fixtureType(t).duration;
                     if (mode === 'countdown' && this.turn - t.revealedAt >= n) {
@@ -664,9 +664,9 @@
         is:thing => thing.subtype !== undefined && FIXTURE_TYPES.includes(thing.type),
         decayOf:function(f) {return this.fixtureType(f).decay;},
         each:function(fn) {
-            for (const f of this.gameMap.fixtures.values()) fn(f);
+            for (const f of this.world.fixtures.values()) fn(f);
         },
-        there:function(f) {return this.gameMap.fixtures.get(this.key(f.x, f.y)) === f;},
+        where:function(f) {return this.world.fixtures.get(this.key(f.x, f.y)) === f ? f : null;},
         decay:function(f, decay) {
             if (!decay.contentsPreserved) delete f.inventory;
             this.removeFixture(f, decay.into);

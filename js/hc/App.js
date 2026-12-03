@@ -693,7 +693,7 @@
         // Centres the board on the core, or on the start cell if the core is gone. Animated
         // unless animate is false.
         centerOn = (animate = true) => {
-            const p = game.getPlayerCore() ?? {x:0, y:0};
+            const p = game.getPlayerCore() ?? (([x, y]) => ({x, y}))(game.gameMap.origin);
             V.panTo(...pkg.hex.center(p.x, p.y), animate !== false);
             // (Your core's side of any level bridges, for now: see View.reframe)
             V.framedOn(game.getPlayerCore());

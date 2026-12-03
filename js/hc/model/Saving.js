@@ -2,8 +2,9 @@
     saved or exported (exportToObj), and back (importFromObj); and the save lockout, against
     save scumming (canSave). Storing it, in localStorage or a file, is Persistence.js's.
     The game's own state, its pieces (each with the id of its map), and each map in play
-    with its state (see GameMap.js), the current one first; the map it began in; and the
-    defs of those it may go to (Game.mapDefs). */
+    with its state (see GameMap.js), the current one first, and with what's on its cells
+    (see World: each where it is in the world, as the pieces are); the map it began in;
+    and the defs of those it may go to (Game.mapDefs). */
 (pkg => {
     'use strict';
     
@@ -46,13 +47,14 @@
         mapToObj: function(m) {
             return {
                 def:m.def,
+                slot:m.slot,
                 seed:m.seed,
                 rules:{...m.rules},
                 ...m.exportComponents(),
-                tiles:[...m.tiles.values()].map(t => ({...t})),
-                fixtures:[...m.fixtures.values()].map(f => structuredClone(f)),
-                ground:[...m.ground.values()].map(g => structuredClone(g)),
-                seenCells:[...m.seenCells],
+                tiles:[...m.own(m.tiles)].map(t => ({...t})),
+                fixtures:[...m.own(m.fixtures)].map(f => structuredClone(f)),
+                ground:[...m.own(m.ground)].map(g => structuredClone(g)),
+                seenCells:[...m.seenCells].filter(k => m.has(...k.split(',').map(Number))),
                 objectives:m.objectives.map(s => ({...s})),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
@@ -62,14 +64,16 @@
             };
         },
         
-        /*  A map in play (see GameMap.js) from mapToObj's data o; throws if it's malformed.
-            Its board is the game's to fill in. */
-        mapFromObj: function(o, allDefs = {}) {
+        /*  A map in play (see GameMap.js) from mapToObj's data o, in world (see World),
+            with what's on its cells; throws if it's malformed. The board is the game's to
+            fill in. */
+        mapFromObj: function(o, allDefs = {}, world = new pkg.World()) {
             const isNum = v => Number.isFinite(v),
                 isArr = Array.isArray,
                 {isInventory} = pkg.Items;
             if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) ||
                 ![o.tiles, o.seenCells, o.corePath].every(isArr) ||
+                !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !o.tiles.every(t => isNum(t?.x) && isNum(t.y) && typeof t.kind === 'string') ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
@@ -84,7 +88,7 @@
             } catch (err) {
                 throw new Error('Malformed goal: ' + err.message, {cause:err});
             }
-            const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null));
+            const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null), world, o.slot);
             m.seed = Number.isInteger(o.seed) ? o.seed : null;
             // (Its components, with what they keep)
             try {
@@ -93,11 +97,13 @@
                 throw new Error('Malformed game data: ' + err.message, {cause:err});
             }
             m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
-            m.setTiles(o.tiles.map(t => [this.key(t.x, t.y), {...t}]));
-            m.setFixtures(o.fixtures.map(f => [this.key(f.x, f.y), structuredClone(f)]));
-            m.setGround(o.ground.filter(g => g.inventory.items.length)
+            // (Each on a cell of its own: see World)
+            const mine = list => list.filter(v => m.has(v.x, v.y));
+            world.tiles.load(mine(o.tiles).map(t => [this.key(t.x, t.y), {...t}]));
+            world.fixtures.load(mine(o.fixtures).map(f => [this.key(f.x, f.y), structuredClone(f)]));
+            world.ground.load(mine(o.ground).filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
-            m.seenCells = new Set(o.seenCells);
+            for (const k of o.seenCells) if (typeof k === 'string') world.seenCells.add(k);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];
                 return {
@@ -132,15 +138,16 @@
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
                     isInventory(p.inventory) && isVitals(p.vitals))
             ) throw new Error('Malformed game data');
-            // The maps in play (made before anything here changes), the current one first:
-            // each piece in one of them
+            // The maps in play, in a world of their own (made before anything here changes),
+            // the current one first: each piece in one of them
             const allDefs = {
                     ...pkg.isObj(o.mapDefs) ? o.mapDefs : {},
                     ...Object.fromEntries(o.maps.filter(m => m?.def?.id).map(m => [m.def.id, m.def]))
                 },
-                maps = o.maps.map(m => this.mapFromObj(m, allDefs)),
+                world = new pkg.World(),
+                maps = o.maps.map(m => this.mapFromObj(m, allDefs, world)),
                 byId = new Map(maps.map(m => [m.id, m]));
-            if (byId.size !== maps.length || !o.pieces.every(p => byId.has(p.mapId ?? null))) {
+            if (byId.size !== maps.length || !o.pieces.every(p => world.mapAt(p.x, p.y))) {
                 throw new Error('Malformed game data');
             }
             
@@ -177,11 +184,12 @@
                 } else {
                     delete piece.missiles;
                 }
-                piece.mapId ??= null;
+                piece.mapId = world.mapAt(p.x, p.y).id;
                 this.pieces.set(p.id, piece);
-                byId.get(piece.mapId).board.set(this.key(p.x, p.y), p.id);
+                world.board.set(this.key(p.x, p.y), p.id);
             }
             this.nextBand = 1 + Math.max(0, ...[...this.pieces.values()].map(p => p.band ?? 0));
+            this.world = world;
             this.gameMap = maps[0];
             this.maps = byId;
             this.mapDepth = 0;

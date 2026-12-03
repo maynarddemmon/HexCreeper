@@ -98,11 +98,12 @@
             return root;
         },
         
-        // A lone enemy. rng picks where: Math.random for waves, the map's generator at the start.
+        // A lone enemy, round your core, if it's in its map. rng picks where: Math.random for
+        // waves, the map's generator at the start.
         spawnEnemy: function(rng = Math.random) {
             const game = this.game,
                 core = game.getPlayerCore();
-            if (core) {
+            if (core && this.isMine(core.x, core.y)) {
                 const players = game.piecesOf('player');
                 for (let tries = 0; tries < 60; tries++) {
                     const {minDist, maxDist} = this.attrs,

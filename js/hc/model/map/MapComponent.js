@@ -9,7 +9,12 @@
     
     A component is tuned by its attrs: its class declares them, with their defaults, in
     ATTRS (see Attrs.js), and a map gives values for them. A component's attrs, all of
-    them, are in this.attrs. */
+    them, are in this.attrs.
+    
+    A component works in its map's own cells, from its cell (0, 0) (so a map comes out the
+    same wherever it is in the world): at, wkey and local take them to where they are in
+    the world (its map's origin: see GameMap.js), and back, for what it asks of the game
+    or puts there. */
 (pkg => {
     'use strict';
     
@@ -56,9 +61,26 @@
         initialize: function(game, attrs) {
             this.game = game;
             this.attrs = resolve(this.klass.ATTRS, attrs, this.klass.KIND);
+            this.origin = [0, 0]; // its map's (see GameMap.makeComponents)
         },
         
         // Methods /////////////////////////////////////////////////////////////
+        /*  Its map's cell (x, y) (see above), where it is in the world: [x, y]. */
+        at: function(x, y) {return [x + this.origin[0], y + this.origin[1]];},
+        
+        /*  Its map's cell (x, y)'s key in the world (the game's: see Game.key). */
+        wkey: function(x, y) {return (x + this.origin[0]) + ',' + (y + this.origin[1]);},
+        
+        /*  The world's cell (x, y), as its map's: [x, y]. */
+        local: function(x, y) {return [x - this.origin[0], y - this.origin[1]];},
+        
+        /*  Whether the world's cell (x, y) is in its map (as World.mapAt has it: within
+            WORLD_LIMIT of its cell (0, 0)). */
+        isMine: function(x, y) {
+            const limit = pkg.cfg.WORLD_LIMIT;
+            return Math.abs(x - this.origin[0]) <= limit && Math.abs(y - this.origin[1]) <= limit;
+        },
+        
         /*  What it keeps, as JSON-ready data, and back again (throwing if it's malformed). */
         exportState: () => ({}),
         importState: NOOP // function(_state) {}

@@ -326,7 +326,7 @@ test('down from the caverns to the ice caverns and back, by their teleporters', 
         out.down = g.playerAct(c, down.x, down.y);
         const ice = g.maps.get('ice_caverns'), up = ice?.teleporters.byId.get('way_up');
         out.ice = [g.gameMap.id, c.mapId, !!up && up.x !== null,
-            !!up && hc.hexDist(c, up) === 1, ice?.tileGenerator.placeOf('entry')?.x === up?.x];
+            !!up && hc.hexDist(c, up) === 1, ice?.placeOf('entry')?.x === up?.x];
         for (const e of g.piecesOf('enemy')) g.removePiece(e);
         c.ap = 900;
         const [bx, by] = beside(up);

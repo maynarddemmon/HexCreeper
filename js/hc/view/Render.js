@@ -909,11 +909,8 @@
         turning.on = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
-        // map (see Game.getSelected); what's animating in another map, gone
+        // map (see Game.getSelected)
         V.reframe();
-        const shown = game.gameMap.id;
-        if (game.effects.some(f => f.mapId !== shown)) game.effects = game.effects.filter(f => f.mapId === shown);
-        if (game.motions.some(m => m.mapId !== shown)) game.motions = game.motions.filter(m => m.mapId === shown);
         const panning = V.stepPan(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
         crossings.clear();
@@ -976,7 +973,21 @@
                 knownGrid[(c.y - vy) * vw + c.x - vx] = game.gameMap.seenCells.has(game.key(c.x, c.y)) ? 1 : 2;
             }
         }
-        const known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible;
+        const known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible,
+            knownKeys = known.map(c => game.key(c.x, c.y)),
+            // What of store (the world's tiles, fixtures, ...: see GameMap.js, World) is on
+            // the known cells on screen
+            shown = store => {
+                const out = [];
+                for (const k of knownKeys) {
+                    const o = store.get(k);
+                    if (o) out.push(o);
+                }
+                return out;
+            },
+            // The map drawn: the current one, or through a bridge, its twin's (see
+            // drawWindows)
+            src = (through ? game.mapAt(through.twin.cells[0].x, through.twin.cells[0].y) : null) ?? game.gameMap;
         
         // Each piece's moves still to play (Game.motionFx), in order.
         game.motions = game.motions.filter(m => now < m.t0 + m.dur);
@@ -1025,7 +1036,7 @@
         
         // Background: fog everywhere, then the base floor (the map's, or plain) on known
         // cells.
-        const floorColor = game.baseFloor()?.fillColor || '--bg';
+        const floorColor = pkg.floors.get(src.tileGenerator?.attrs.baseFloor)?.fillColor || '--bg';
         ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
         ctx.fillRect(0, 0, W, H);
         if (sight) {
@@ -1035,11 +1046,13 @@
         }
         
         // Visited quadrants, with a tile generator that has them
-        const {visitedQuads:visited, quads} = game.gameMap.tileGenerator;
-        if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x, c.y))), '--visited');
+        // (Its own cells: see MapComponent.at)
+        const {visitedQuads:visited, quads} = src.tileGenerator,
+            [fx, fy] = src.origin;
+        if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x - fx, c.y - fy))), '--visited');
         
         // Tiles: floors first (shadows fall on them), then solids and holes
-        const tilesShown = [...game.gameMap.tiles.values()].filter(t => inView(t.x, t.y) && isKnown(t.x, t.y));
+        const tilesShown = shown(game.world.tiles);
         for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
         const shadows = SHADOW.on && s >= SHADOW.minSize;
@@ -1053,19 +1066,13 @@
         if (shadows) drawHoleShadows(tilesShown);
         
         // Heals, harms, loot and features (fixtures), over their tiles
-        for (const f of game.gameMap.fixtures.values()) {
-            if (inView(f.x, f.y) && isKnown(f.x, f.y)) drawFixture(f);
-        }
+        for (const f of shown(game.world.fixtures)) drawFixture(f);
         
         // Teleporters, on cells you know
-        for (const t of game.gameMap.teleporters.at.values()) {
-            if (inView(t.x, t.y) && isKnown(t.x, t.y)) drawTeleporter(t, now);
-        }
+        for (const t of shown(game.world.teleporters)) drawTeleporter(t, now);
         
         // What's on the ground, on cells you know
-        for (const g of game.gameMap.ground.values()) {
-            if (inView(g.x, g.y) && isKnown(g.x, g.y)) drawGround(g);
-        }
+        for (const g of shown(game.world.ground)) drawGround(g);
         
         // The area of the heal, harm or loot under the pointer, if it reaches past it.
         const hoverFixture = V.hover && game.fixtureAt(V.hover.x, V.hover.y);
@@ -1099,10 +1106,9 @@
         ctx.strokeStyle = css('--grid');
         ctx.stroke();
         
-        // (Not one on another map: drawing that map through a bridge to it, see drawWindows)
-        const sel = (q => q?.mapId === game.gameMap.id ? q : null)(game.getSelected()),
+        const sel = game.getSelected(),
             // (Its range: drawing through a bridge, only if it's in front of it)
-            ranged = !through || (sel && !through.remote && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
+            ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
         let selGroupIds = new Set(),
             ghost = null,
             linkTargets = new Set();
@@ -1171,7 +1177,7 @@
             }
             // A teleporter next to it that's on, with the points to step into it (a click
             // goes through: see Movement.teleportStep)
-            if (sel.owner === 'player' && game.gameMap.teleporters.at.size && game.canAfford(sel)) {
+            if (sel.owner === 'player' && game.world.teleporters.size && game.canAfford(sel)) {
                 for (const [x, y] of game.neighbours(sel.x, sel.y)) {
                     if (game.teleporterAt(x, y)?.on) {
                         fillCell(x, y, sameCell(V.hover, {x, y}) ? '--move-hover' : '--move');
@@ -1208,9 +1214,9 @@
         // The selected piece's range lines (out of attack mode: there, with the tint)
         if (sel?.owner === 'player' && !V.attackMode && ranged) drawRange(sel, null, false, shift);
         
-        // Origin marker
+        // Origin marker: the map's cell (0, 0) (see GameMap.js)
         {
-            const [sx, sy] = cellCenter(0, 0);
+            const [sx, sy] = cellCenter(...src.origin);
             if (sx > -s && sx < W + s && sy > -s && sy < H + s) {
                 ctx.strokeStyle = css('--grid-major');
                 ctx.lineWidth = 1.5;
@@ -1231,8 +1237,7 @@
         // Each step is filled on its own, so retraced steps stack up and look darker. A step
         // through a level bridge is drawn from each end, to where the other end is as seen
         // from it, so its dots are the same either side and meet at the face (see drawWindows).
-        const path = game.gameMap.corePath,
-            dot = Math.max(0.7, s * 0.025),
+        const dot = Math.max(0.7, s * 0.025),
             pathStep = (a, b, whole) => {
                 if (!inView(a.x, a.y) && !inView(b.x, b.y)) return;
                 const [sx, sy] = cellCenter(a.x, a.y), [ex, ey] = cellCenter(b.x, b.y),
@@ -1248,17 +1253,20 @@
                 ctx.fill();
             };
         ctx.fillStyle = css('--path');
-        for (let i = 1; i < path.length; i++) {
-            const a = {x:path[i - 1][0], y:path[i - 1][1]}, b = {x:path[i][0], y:path[i][1]},
-                whole = i === path.length - 1;
-            if (hexDist(a, b) <= 2) {
-                pathStep(a, b, whole);
-            } else {
-                // (Through a level bridge: from each end. Otherwise, it would run across the map.)
-                const way = game.wayTo(a, b);
-                if (way.bridge && way.dist <= 2) {
-                    pathStep(a, way.to, whole);
-                    pathStep(game.wayTo(b, a).to, b, whole);
+        // (Each map's here, and those bridged to it: see Game.extendCorePath)
+        for (const path of game.nearMaps().map(m => m.corePath)) {
+            for (let i = 1; i < path.length; i++) {
+                const a = {x:path[i - 1][0], y:path[i - 1][1]}, b = {x:path[i][0], y:path[i][1]},
+                    whole = i === path.length - 1;
+                if (hexDist(a, b) <= 2) {
+                    pathStep(a, b, whole);
+                } else {
+                    // (Through a level bridge: from each end. Otherwise, it would run across the map.)
+                    const way = game.wayTo(a, b);
+                    if (way.bridge && way.dist <= 2) {
+                        pathStep(a, way.to, whole);
+                        pathStep(game.wayTo(b, a).to, b, whole);
+                    }
                 }
             }
         }
@@ -1269,7 +1277,7 @@
         // Link lines: from each child to its parent. A piece's chain is the longest chain of
         // pieces from it down to a leaf, counting itself.
         const chains = new Map();
-        for (const p of game.mapPieces()) {
+        for (const p of game.nearPieces()) {
             let n = 1;
             for (let a = game.parent(p); a; a = game.parent(a)) {
                 if ((chains.get(a.id) ?? 0) >= ++n) break; // already set from a longer chain
@@ -1279,7 +1287,7 @@
         const chain = p => chains.get(p.id) ?? 1,
             // Where piece q is drawn, as seen from piece p: through a level bridge, where it
             // is as seen from p's side (so a link across one runs through it)
-            bridged = game.gameMap.bridges.byId.size > 0,
+            bridged = game.world.bridges.byId.size > 0,
             placeFrom = (p, q) => {
                 const place = placeOf(q),
                     way = bridged ? game.wayTo(p, q) : null;
@@ -1352,7 +1360,7 @@
         
         // Pieces, where placeOf says. (One going through a bridge, over everything after: see
         // drawCrossings.)
-        for (const p of game.mapPieces()) {
+        for (const p of game.nearPieces()) {
             const place = placeOf(p);
             if (place.cross) {
                 if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{
@@ -1397,7 +1405,7 @@
             }
             // (Its bars and effect icons, which reach out of its cell, after what's drawn
             // through bridges, so that doesn't clip them: see drawOverlays)
-            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null, remote:!!through?.remote});
+            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null});
         }
         
         // In attack mode, above the selected piece (over its effect icons): what it's
@@ -1501,10 +1509,9 @@
         View.cellAt). */
     const drawWindows = now => {
         const portal = new Map(),
-            {via, direct, remote} = game.seenThrough();
-        for (const [id, seen] of via) {
-            const b = game.gameMap.bridges.byId.get(id),
-                [mx, my] = b.move,
+            {via, direct} = game.seenThrough();
+        for (const [b, seen] of via) {
+            const [mx, my] = b.move,
                 row = new Set(b.cells.map(c => game.key(c.x, c.y))),
                 cells = [];
             for (const k of seen) {
@@ -1534,55 +1541,8 @@
                 }
             }
         }
-        // Through a bridge to another map (see Sight.seenAcross): that map, drawn as the
-        // camera would see it from there (Game.withMap), on the cells it's seen on
-        const remoteFrom = new Map(),
-            remoteHere = new Set();
-        for (const [id, seen] of remote ?? []) {
-            const b = game.gameMap.bridges.byId.get(id),
-                there = game.maps.get(b?.remote?.mapId),
-                [mx, my] = b?.remote?.move ?? [0, 0],
-                row = new Set(b?.cells.map(c => game.key(c.x, c.y)) ?? []),
-                cells = [];
-            if (!there) continue;
-            for (const k of seen) {
-                const [tx, ty] = k.split(',').map(Number),
-                    x = tx - mx,
-                    y = ty - my,
-                    here = game.key(x, y);
-                if (inView(x, y) && !portal.has(here) && !(direct?.has(here) && !row.has(here))) {
-                    portal.set(here, [tx, ty]);
-                    remoteFrom.set(k, [x, y]);
-                    remoteHere.add(here);
-                    cells.push([x, y]);
-                }
-            }
-            if (cells.length) {
-                const [ox, oy] = pkg.hex.center(mx, my);
-                ctx.save();
-                ctx.beginPath();
-                for (const [x, y] of cells) addCellPath(x, y, -0.5);
-                ctx.clip();
-                cam.x += ox;
-                cam.y += oy;
-                try {
-                    game.withMap(there, () => drawBoard(now, [mx, my], b));
-                } finally {
-                    cam.x -= ox;
-                    cam.y -= oy;
-                    ctx.restore();
-                }
-            }
-        }
-        // (V.portalCells: every cell something's drawn over through a bridge; V.portalFrom,
-        // through those on this map, the key over there -> the cell it's drawn on;
-        // V.remoteFrom, through those to other maps, the same; V.remoteCells, those cells
-        // (the pointer there means the cell here, its own map's: see View.cellAt))
         V.portalCells = portal;
-        V.portalFrom = new Map([...portal].filter(([here]) => !remoteHere.has(here))
-            .map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
-        V.remoteFrom = remoteFrom;
-        V.remoteCells = remoteHere;
+        V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
     };
     
     /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->
@@ -1620,10 +1580,9 @@
         through a bridge (on a cell drawn there). */
     const drawOverlays = () => {
         const s = cam.size;
-        for (const {p, sx, sy, through, remote} of overlays) {
+        for (const {p, sx, sy, through} of overlays) {
             const k = game.key(p.x, p.y),
-                shows = through === null ? !V.portalCells?.has(k) :
-                    remote ? V.remoteFrom?.has(k) : V.portalFrom?.has(k);
+                shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
             if (shows) {
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
@@ -1668,17 +1627,26 @@
                 ctx.fillText(text, tx, ty);
                 ctx.restore();
             };
-        const [ox, oy] = cellCenter(0, 0);
-        if (offBoard(ox, oy)) edgeArrow({x:0, y:0}, ox, oy, '--origin-arrow', ORIGIN_ARROW_SIZE);
+        // (The current map's cell (0, 0): see GameMap.js)
+        const [mx, my] = game.gameMap.origin,
+            [ox, oy] = cellCenter(mx, my);
+        if (offBoard(ox, oy)) edgeArrow({x:mx, y:my}, ox, oy, '--origin-arrow', ORIGIN_ARROW_SIZE);
+        // (One seen through a bridge: where it's drawn there; else one on another map isn't)
+        const here = e => {
+            const c = V.portalFrom?.get(game.key(e.x, e.y));
+            return c ? {x:c[0], y:c[1]} : e.mapId === game.gameMap.id ? e : null;
+        };
         for (const leader of game.piecesOf('enemy').filter(e => !game.parent(e))) {
-            const seen = game.group(leader).filter(e => game.inSight(e.x, e.y)).map(e => [e, cellCenter(e.x, e.y)]);
+            const seen = game.group(leader).filter(e => game.inSight(e.x, e.y) && here(e))
+                .map(e => [here(e), cellCenter(here(e).x, here(e).y), e]);
             if (seen.length && seen.every(([, [sx, sy]]) => offBoard(sx, sy))) {
-                const [e, at] = seen.find(([q]) => q === leader) ?? seen[0];
+                const [e, at] = seen.find(([, , q]) => q === leader) ?? seen[0];
                 edgeArrow(e, ...at, '--enemy-arrow', ENEMY_ARROW_SIZE);
             }
         }
+        // (Not your core in another map)
         const core = game.getPlayerCore();
-        if (core) {
+        if (core?.mapId === game.gameMap.id) {
             const [sx, sy] = cellCenter(core.x, core.y);
             if (offBoard(sx, sy)) edgeArrow(core, sx, sy, '--core', 1);
         }

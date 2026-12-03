@@ -1,4 +1,4 @@
-/* global put */
+/* global put, own */
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard} from './helpers.mjs';
 
@@ -10,6 +10,8 @@ test.beforeEach(async ({page}) => {
 
 // Map 'a' (the one played), with a teleporter at (2, 0) to the cell (0, 0) of map 'b'; and
 // 'b', with one at (0, -3) back to a's. Your core at (1, 0), with a piece at (0, 1).
+// window.own(p): [its map's id, x, y], its cell as its map's (from its (0, 0): see
+// GameMap.js, World).
 const twoMaps = async page => {
     await page.evaluate(() => {
         const g = hc.app.game, base = g.mapDef;
@@ -32,6 +34,7 @@ const twoMaps = async page => {
             p.y = y;
             board.set(g.key(x, y), p.id);
         };
+        window.own = p => [p.mapId, ...g.maps.get(p.mapId).origin.map((o, i) => [p.x, p.y][i] - o)];
         window.put(c, 1, 0);
         g.setGold(100);
         g.playerPlace(0, 1, c);
@@ -49,7 +52,7 @@ test('a teleporter to another map makes it, with its own seed, and takes the pie
         const b = g.maps.get('b');
         return {
             before, went, maps:[...g.maps.keys()], current:g.gameMap.id,
-            core:[c.mapId, c.x, c.y], kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get('0,1') === kid.id],
+            core:own(c), kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get('0,1') === kid.id],
             boards:[g.maps.get('a').board.has('1,0'), b.board.get(g.key(c.x, c.y)) === c.id],
             seeds:[g.maps.get('a').seed, Number.isInteger(b.seed) && b.seed !== 99],
             live:g.liveMaps().map(m => m.id), view:g.viewMap().id,
@@ -78,11 +81,30 @@ test('the other map is laid out the same for the game\'s seed', async ({page}) =
     const layout = () => page.evaluate(() => {
         const g = hc.app.game;
         g.playerAct(g.getPlayerCore(), 2, 0);
-        return [...g.maps.get('b').tiles.values()].map(t => `${t.x},${t.y},${t.subtype}`).sort().join(';');
+        const b = g.maps.get('b'), [ox, oy] = b.origin;
+        return [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';');
     });
     const first = await layout();
+    expect(first.length).toBeGreaterThan(0);
     await twoMaps(page);
     expect(await layout()).toBe(first);
+});
+
+test('a map is laid out the same wherever it is in the world (its slot: see GameMap.js, World)', async ({page}) => {
+    await twoMaps(page);
+    const layout = slot => page.evaluate(slot => {
+        const g = hc.app.game;
+        // (Into that slot: those before it taken by stand-ins)
+        while (g.world.maps.length < slot) g.world.maps.push({});
+        g.playerAct(g.getPlayerCore(), 2, 0);
+        const b = g.maps.get('b'), [ox, oy] = b.origin;
+        return [b.slot, [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';')];
+    }, slot);
+    const [s1, first] = await layout(1);
+    await twoMaps(page);
+    const [s3, there] = await layout(3);
+    expect([s1, s3]).toEqual([1, 3]);
+    expect(there).toBe(first);
 });
 
 test('each live map has its turn: your pieces in both get their points back; selecting one shows its map', async ({page}) => {
@@ -122,9 +144,10 @@ test('a teleporter back to the other map goes there; a map with none of yours st
         g.selectedId = c.id;
         g.getSelected();
         c.ap = 500;
-        put(c, 0, -2);
-        const back = g.playerAct(c, 0, -3);
-        return {live, kid:[kid.mapId, kid.x, kid.y], back, core:[c.mapId, c.x, c.y], current:g.gameMap.id,
+        const b = g.maps.get('b');
+        put(c, ...b.at(0, -2));
+        const back = g.playerAct(c, ...b.at(0, -3));
+        return {live, kid:own(kid), back, core:own(c), current:g.gameMap.id,
             liveAfter:g.liveMaps().map(m => m.id).sort()};
     });
     expect(r.live).toEqual(['b']);

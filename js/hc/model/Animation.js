@@ -12,12 +12,12 @@
         // missile flies (see flight), it waits till it lands, without a bump (the missile
         // has that).
         fx: function(x, y, text, color, opts = {}) {
-            // (Not in a map that isn't shown, or on a piece in one: see Game.withMap)
+            // (Not in a map that isn't shown: see Game.withMap; nor on a piece that's gone)
             if (this.offView) return;
-            if (opts.follow != null && this.pieces.get(opts.follow)?.mapId !== this.gameMap.id) return;
+            if (opts.follow != null && !this.pieces.has(opts.follow)) return;
             if (this.fxDelay && opts.bump) opts = {...opts, bump:null};
             this.effects.push({
-                x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay, mapId:this.gameMap.id,
+                x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay,
                 ...opts
             });
             if (opts.bump && this.inSight(x, y)) this.actionTakes(pkg.animMs(ANIM.BUMP_MS));
@@ -110,13 +110,13 @@
         motionFx: function(p, from, to, jump = false) {
             const now = performance.now(),
                 dur = pkg.animMs(jump ? ANIM.JUMP_MS : ANIM.MOVE_MS),
-                way = this.gameMap.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
+                way = this.world.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
             if (ANIM.on && !this.offView && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
                 // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
                 this.motions.push({
-                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur, mapId:this.gameMap.id,
+                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur,
                     ...(way?.bridge ? {cross:from} : {})
                 });
                 this.actionTakes(dur);

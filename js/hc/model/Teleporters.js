@@ -97,22 +97,25 @@
             return out;
         },
         
-        /*  A map's teleporters (as parse gives them; on the map of id mapId, whose level
-            bridges' cells are taken: see Bridges.index's at), for looking up: {byId, at},
-            each "x,y" -> a teleporter, {id, x, y, place, carries, switchable, on, to}: x and
-            y null, and not in at, while it waits for its place (see place); on, whether it's
-            on now (a map in play keeps it: see Saving.mapToObj). One on a bridge's cell is
-            left out, and one to a teleporter there's none of goes nowhere, with a warning. */
-        index: (list, mapId, bridgeCells = new Map()) => {
+        /*  A map's teleporters (as parse gives them; on the map of id mapId, its cell (0, 0)
+            at origin in the world, whose level bridges' cells are taken: see Bridges.index's
+            at), for looking up: {byId, at}, each "x,y" -> a teleporter, {id, x, y, mapId,
+            place, carries, switchable, on, to}: x and y where it is in the world (see
+            GameMap.js, World), null, and not in at, while it waits for its place (see place);
+            on, whether it's on now (a map in play keeps it: see Saving.mapToObj). One on a
+            bridge's cell is left out, and one to a teleporter there's none of goes nowhere,
+            with a warning. */
+        index: (list, mapId, bridgeCells = new Map(), [ox, oy] = [0, 0]) => {
             const byId = new Map(), at = new Map();
             for (const t of list) {
-                if (isCell(t.at) && bridgeCells.has(key(...t.at))) {
+                const cell = isCell(t.at) ? [t.at[0] + ox, t.at[1] + oy] : null;
+                if (cell && bridgeCells.has(key(...cell))) {
                     console.warn('Map', mapId, 'teleporter', t.id, 'left out: its cell is a level bridge\'s');
                     continue;
                 }
                 const made = {
-                    id:t.id, x:isCell(t.at) ? t.at[0] : null, y:isCell(t.at) ? t.at[1] : null,
-                    place:isCell(t.at) ? null : t.at.place,
+                    id:t.id, x:cell ? cell[0] : null, y:cell ? cell[1] : null, mapId,
+                    place:cell ? null : t.at.place,
                     carries:t.carries, switchable:t.switchable, on:t.on, to:t.to
                 };
                 byId.set(t.id, made);
@@ -137,15 +140,15 @@
             return true;
         },
         
-        /*  Where teleporter t (of index, on the map of id mapId) sends a piece, {x, y}, or
-            null: a cell, another teleporter's (once it's there), or a place (placeOf(name):
-            {x, y}, once picked, or null); not on another map (for now: those come with
-            several maps in play). */
-        destOf: (t, index, mapId, placeOf) => {
+        /*  Where teleporter t sends a piece, if that's on the map of id mapId (whose
+            teleporters are index, its cell (0, 0) at origin in the world), {x, y} in the
+            world, or null: a cell, another teleporter's (once it's there), or a place
+            (placeOf(name): {x, y}, once picked, or null). */
+        destOf: (t, index, mapId, placeOf, [ox, oy] = [0, 0]) => {
             const to = t.to,
                 other = to.teleporter !== undefined ? index.byId.get(to.teleporter) : null;
             if (to.map !== null && to.map !== mapId) return null;
-            if (to.at) return {x:to.at[0], y:to.at[1]};
+            if (to.at) return {x:to.at[0] + ox, y:to.at[1] + oy};
             if (to.place) return placeOf(to.place);
             return other && other.x !== null ? {x:other.x, y:other.y} : null;
         },

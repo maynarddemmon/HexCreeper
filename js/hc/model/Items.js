@@ -721,8 +721,10 @@
         /*  What holds things at the top: the pieces, the ground, and the fixtures that hold
             things. */
         itemTops: function() {
+            // (Every map's: see GameMap.js, World)
             return [
-                ...this.pieces.values(), ...this.gameMap.ground.values(), ...[...this.gameMap.fixtures.values()].filter(f => f.inventory)
+                ...this.pieces.values(), ...this.world.ground.values(),
+                ...[...this.world.fixtures.values()].filter(f => f.inventory)
             ];
         },
         
@@ -1411,7 +1413,7 @@
             };
             for (const top of this.itemTops()) walk(top);
         },
-        there:function(it) {return !!this.whereItem(it);},
+        where:function(it) {return this.whereItem(it)?.top ?? null;},
         decay:function(it, decay) {this.decayItem(it, decay);}
     });
 })(hc);

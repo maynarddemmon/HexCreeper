@@ -336,7 +336,9 @@ test('drawn through a bridge: what\'s seen through it shows behind its face, and
         const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
         put(c, 1, -2);
         g._sightKey = null;
-        const {via, direct} = g.seenThrough();
+        const {via, direct} = g.seenThrough(),
+            // (Seen through bridge id: see Sight.seenThrough, by bridge)
+            through = id => [...via].find(([b]) => b.id === id)?.[1];
         V.panTo(...hc.hex.center(1, -2), false, 40);
         V.render(performance.now());
         // The bridge's row (1, -3) shows (62, -4), in front of its twin; (1, -5), (62, -6)
@@ -345,7 +347,7 @@ test('drawn through a bridge: what\'s seen through it shows behind its face, and
             return [c2.x, c2.y];
         };
         return {
-            via:[via.get('a')?.has('62,-6'), via.get('b')?.size ?? 0], direct:direct.has('62,-6'),
+            via:[through('a')?.has('62,-6'), through('b')?.size ?? 0], direct:direct.has('62,-6'),
             row:at(1, -3), beyond:at(1, -5), here:at(1, -1)
         };
     });

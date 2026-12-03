@@ -82,8 +82,9 @@
         piecesMoved: function() {
             const tg = this.game.gameMap.tileGenerator;
             if (tg.regionAt) {
-                for (const p of this.game.piecesOf('player')) {
-                    const region = tg.regionAt(p.x, p.y);
+                // (Its own map's, at their cells there: see MapComponent.at)
+                for (const p of this.game.mapPieces().filter(q => q.owner === 'player')) {
+                    const region = tg.regionAt(...this.local(p.x, p.y));
                     if (region && !region.start && !this.entered.has(region.id)) {
                         this.entered.add(region.id);
                         this.roll(region, p);
@@ -104,7 +105,7 @@
                 const challenge = Math.round(evaluate(a.enemyChallenge, CHALLENGE_VARS, {
                         level:Math.max(1, game.maxLevel()),
                         levels:game.totalLevels(),
-                        distance:hexDist(p, {x:0, y:0}),
+                        distance:hexDist(p, {x:this.origin[0], y:this.origin[1]}),
                         size:region.size
                     })),
                     id = Number.isFinite(challenge) ? pickTier(a.challengeTable, challenge, rng) : undefined;
@@ -124,7 +125,8 @@
             const game = this.game,
                 sight = game.cellsInSight(),
                 players = game.piecesOf('player'),
-                cells = [...region.cells].map(k => k.split(',').map(Number)),
+                // (Where they are in the world: see MapComponent.at)
+                cells = [...region.cells].map(k => this.at(...k.split(',').map(Number))),
                 fromP = ([x, y]) => hexDist(p, {x, y}),
                 fromAll = ([x, y]) => Math.min(...players.map(q => hexDist(q, {x, y}))),
                 hidden = sight ? cells.filter(([x, y]) => !sight.has(game.key(x, y))) : [],

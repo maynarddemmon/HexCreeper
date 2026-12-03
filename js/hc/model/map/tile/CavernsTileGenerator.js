@@ -377,7 +377,8 @@
                         if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
                         this.forced.add(key);
                         // (Made already: opened now)
-                        if (game.gameMap.tiles.get(key)?.kind === TILE_TYPE_SOLID) game.gameMap.tiles.delete(key);
+                        const wk = this.wkey(x, y);
+                        if (game.gameMap.tiles.get(wk)?.kind === TILE_TYPE_SOLID) game.gameMap.tiles.delete(wk);
                     }
                 }
             }
@@ -453,14 +454,16 @@
         },
         
         // Makes the blocks within reach of your pieces: every cell they could see, through
-        // level bridges too (from where each would be over there: see Sight.lookouts).
+        // level bridges too (from where each would be over there: see Sight.lookouts), in
+        // its map.
         piecesMoved: function() {
             const k = BLOCK_RADIUS;
             for (const {x, y, piece} of this.game.lookouts()) {
+                if (!this.isMine(x, y)) continue;
                 // (Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart; how
                 // far it sees: see Sight.visionOf)
                 const reach = ceil(2 * (this.game.visionOf(piece) + 2 * k) / (3 * k + 2)),
-                    [bi, bj] = this.blocks.of(x, y);
+                    [bi, bj] = this.blocks.of(...this.local(x, y));
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }
         },
@@ -1526,21 +1529,28 @@
                 if (this.network) this.settleNear(bi, bj);
                 const game = this.game,
                     near = this.near(bi, bj);
+                // (Each cell its map's, k; where it is in the world, wx, wy and wk: see
+                // MapComponent.at)
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
-                    const k = game.key(x, y);
-                    if (!game.gameMap.tiles.has(k) && !game.gameMap.fixtures.has(k) && !game.pieceAt(x, y)) {
+                    const k = x + ',' + y,
+                        [wx, wy] = this.at(x, y),
+                        wk = wx + ',' + wy;
+                    if (!game.gameMap.tiles.has(wk) && !game.gameMap.fixtures.has(wk) && !game.pieceAt(wx, wy)) {
                         // (Kept open, a way in to a bridge: see placeBridge)
                         const [kind, subtype] = this.forced.has(k) ? [] : this.tileOf(x, y, near) ?? [];
-                        if (kind) game.gameMap.tiles.set(k, game.makeTile(x, y, kind, subtype));
+                        if (kind) game.gameMap.tiles.set(wk, game.makeTile(wx, wy, kind, subtype));
                         const door = near.doors.get(k);
                         if (door) {
                             // A doorway's door (see doorway)
-                            game.gameMap.fixtures.set(k, {...game.makeFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE), facing:door.facing});
-                        } else if (game.isOpen(x, y)) {
+                            game.gameMap.fixtures.set(wk, {
+                                ...game.makeFixture(wx, wy, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE),
+                                facing:door.facing
+                            });
+                        } else if (game.isOpen(wx, wy)) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [];
                             if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
-                                const made = game.makeFixture(x, y, fixture, game.rngFor('rolls', k), type);
-                                game.gameMap.fixtures.set(k, made);
+                                const made = game.makeFixture(wx, wy, fixture, game.rngFor('rolls', k), type);
+                                game.gameMap.fixtures.set(wk, made);
                             }
                         }
                     }

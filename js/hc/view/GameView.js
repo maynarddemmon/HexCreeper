@@ -26,13 +26,7 @@
                 through = game.takeTeleported(),
                 went = through && game.pieces.get(through.id);
             // A piece of yours gone through a teleporter: the camera cuts to it.
-            if (went && through.move) {
-                // (Through a bridge to another map: by its offset, so the board looks as it did)
-                const [ox, oy] = pkg.hex.center(...through.move),
-                    [tx, ty, size] = V.camTarget();
-                V.panTo(tx + ox, ty + oy, false, size);
-                V.framedOn(went);
-            } else if (went) {
+            if (went) {
                 V.panTo(...pkg.hex.center(went.x, went.y), false, V.camTarget()[2]);
                 V.framedOn(went);
             }

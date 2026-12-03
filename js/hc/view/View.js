@@ -52,6 +52,20 @@
             draw();
         },
         
+        /*  Moves the camera, and any pan under way, by (ox, oy) (world units), at once. */
+        shiftCam = (ox, oy) => {
+            const q = pan.current;
+            cam.x += ox;
+            cam.y += oy;
+            if (q) {
+                q.fromX += ox;
+                q.fromY += oy;
+                q.toX += ox;
+                q.toY += oy;
+            }
+            draw();
+        },
+        
         /*  Steps the camera's pan to time now. Returns true while it's still going. The zoom
             goes by the same ratio each moment (so zooming far out doesn't rush at the start). */
         stepPan = now => {
@@ -202,33 +216,26 @@
                     p = game.getSelected() ?? game.getPlayerCore(),
                     last = framed.at;
                 framed.at = p ? {id:p.id, x:p.x, y:p.y, mapId:p.mapId} : null;
-                // (In another map, as a piece there's selected or goes there: the camera
-                // cuts to it, see Game.getSelected)
-                if (p && last && last.mapId !== p.mapId) {
-                    const [, , size] = V.camTarget();
-                    V.panTo(...pkg.hex.center(p.x, p.y), false, size);
-                    return true;
-                }
                 const same = last && last.id === p?.id && last.x === p.x && last.y === p.y;
-                if (!p || !last || same || !game.gameMap.bridges.byId.size) return false;
-                const [cx, cy] = cellCenter(p.x, p.y);
-                if (cx >= 0 && cx <= V.W && cy >= 0 && cy <= V.H && !V.portalCells?.has(p.x + ',' + p.y)) return false;
-                const way = game.wayTo(last, p);
-                if (!way.bridge) return false;
-                const [px, py] = pkg.hex.center(p.x, p.y),
-                    [sx, sy] = pkg.hex.center(way.to.x, way.to.y),
-                    ox = px - sx,
-                    oy = py - sy,
-                    q = pan.current;
-                cam.x += ox;
-                cam.y += oy;
-                if (q) {
-                    q.fromX += ox;
-                    q.fromY += oy;
-                    q.toX += ox;
-                    q.toY += oy;
+                if (!p || !last || same) return false;
+                const [cx, cy] = cellCenter(p.x, p.y),
+                    // (Into another map: through a level bridge, as on one map; else (a
+                    // teleporter, or a piece selected there), the camera cuts to it)
+                    away = last.mapId !== p.mapId,
+                    way = game.world.bridges.byId.size ? game.wayTo(last, p) : null;
+                if (!away && cx >= 0 && cx <= V.W && cy >= 0 && cy <= V.H && !V.portalCells?.has(p.x + ',' + p.y)) {
+                    return false;
                 }
-                draw();
+                if (way?.bridge) {
+                    const [px, py] = pkg.hex.center(p.x, p.y),
+                        [sx, sy] = pkg.hex.center(way.to.x, way.to.y);
+                    shiftCam(px - sx, py - sy);
+                    const [nx, ny] = cellCenter(p.x, p.y);
+                    if (!away || (nx >= 0 && nx <= V.W && ny >= 0 && ny <= V.H)) return true;
+                }
+                if (!away) return false;
+                const [, , size] = V.camTarget();
+                V.panTo(...pkg.hex.center(p.x, p.y), false, size);
                 return true;
             },
             
@@ -265,8 +272,7 @@
             cellAt: (sx, sy) => {
                 const [wx, wy] = screenToWorld(sx, sy),
                     c = pkg.hex.cellAtWorld(wx, wy),
-                    // (Not through a bridge to another map: the cell here, see Render.drawWindows)
-                    there = V.remoteCells?.has(c.x + ',' + c.y) ? null : V.portalCells?.get(c.x + ',' + c.y);
+                    there = V.portalCells?.get(c.x + ',' + c.y);
                 return there ? {x:there[0], y:there[1]} : c;
             },
             

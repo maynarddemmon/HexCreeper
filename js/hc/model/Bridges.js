@@ -21,7 +21,10 @@
     TileGenerator.parsePlaces: a row as long, its face that way, with a way in to it; until
     then it isn't there), joined to a twin on another map, which that map's generator puts
     at its place, its face the other way (so it's declared once, on one side: see
-    incoming). A twin on another map is its remote one (see index), not joined here.
+    incoming). A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
+    where they are in the world (see GameMap.js, World), every map's side by side, so one
+    to another map is joined to its twin there (see join) and works as one on the same map
+    does: the functions below take the world's bridges (see World.bridges).
     
     Hex rows are staggered, so the faces' edges meet half a cell apart: one edge at one
     end of each face has no partner, and is wall (so the end cells show 1 edge of the
@@ -40,6 +43,9 @@
         isInt = Number.isInteger,
         isText = v => typeof v === 'string' && v !== '',
         key = (x, y) => x + ',' + y,
+        
+        // A bridge's id in the world: its map's and its own (see index)
+        uidOf = (mapId, id) => (mapId ?? '') + '/' + id,
         
         /*  A bridge as a map file has it (see above), made usable ({id, from, dir, length,
             face, to:{map, bridge}}: map null for this one; or at a place, {id, place, length,
@@ -234,33 +240,34 @@
             }))),
         
         /*  Puts bridge b, waiting for its place (as parse or incoming makes it), at from
-            (its first cell, [x, y]), running dir, in index (see index): false if one of its
-            cells has a bridge already. */
+            (its first cell, [x, y], in the world), running dir, in index (see index): false
+            if one of its cells has a bridge already. */
         place: (index, b, from, dir) => {
             const s = shape({...b, from, dir, to:{map:b.to.map, bridge:b.to.bridge ?? null}});
             if (!s || s.cells.some(c => index.at.has(key(c.x, c.y)))) return false;
-            const made = {...s, to:b.to, twin:null, move:null, remote:null};
+            const made = {...s, to:b.to, twin:null, move:null, mapId:index.mapId, uid:uidOf(index.mapId, b.id)};
             index.byId.set(b.id, made);
             index.waiting = index.waiting.filter(w => w !== b);
             s.cells.forEach((c, k) => index.at.set(key(c.x, c.y), {bridge:made, k}));
             return true;
         },
         
-        /*  Joins bridge b to its twin on another map (as shape makes them, both put): its
-            remote one, {mapId, twin, move} (move: the offset to the twin's side, see offset),
-            and the twin's the other way. Not joined here (twin stays null), so nothing on
-            this map goes through it (see A and B in the campaign design). */
-        joinRemote: (b, bMapId, twin, twinMapId) => {
-            b.remote = {mapId:twinMapId, twin, move:offset(b, twin)};
-            twin.remote = {mapId:bMapId, twin:b, move:offset(twin, b)};
+        /*  Joins bridge b to its twin on another map (both put, as shape makes them, in the
+            world: see place), each to the other: twin, and move, the offset to the other's
+            side (see offset). */
+        join: (b, twin) => {
+            b.twin = twin;
+            b.move = offset(b, twin);
+            twin.twin = b;
+            twin.move = offset(twin, b);
         },
         
-        /*  The best way from cell a to cell b on a map whose bridges are bridges (see
-            index): {dist, to, bridge}, straight (to: b; bridge: null), or through a joined
-            bridge's face (see route) if that's nearer. */
+        /*  The best way from cell a to cell b in the world, whose bridges are bridges (see
+            World.bridges): {dist, to, bridge}, straight (to: b; bridge: null), or through a
+            joined bridge's face (see route) if that's nearer. */
         bestRoute: (bridges, a, b) => {
             let best = {dist:hexDist(a, b), to:b, bridge:null};
-            for (const x of bridges?.byId.values() ?? []) {
+            for (const x of bridges.byId.values()) {
                 const r = x.twin ? route(x, a, b) : null;
                 if (r && r.dist < best.dist) best = r;
             }
@@ -279,13 +286,16 @@
             return out;
         },
         
-        /*  The cells within r of cell a through the joined bridges of a map whose bridges
-            are bridges (see index; on their twins' sides, past their faces): [{x, y,
-            way}], way the way there (see route). Those it's as near straight to aren't. */
+        /*  The cells within r of cell a through the joined bridges of the world, whose
+            bridges are bridges (see World.bridges; on their twins' sides, past their
+            faces): [{x, y, way}], way the way there (see route). Those it's as near straight
+            to aren't. */
         cellsVia: (bridges, a, r) => {
             const out = [];
-            for (const b of bridges?.byId.values() ?? []) {
-                if (!b.twin || acrossOf(b, a.x, a.y) < 1 || acrossOf(b, a.x, a.y) > r) continue;
+            for (const b of bridges.byId.values()) {
+                // (Not one out of reach: one in another map, say, whose row's line runs by)
+                if (!b.twin || acrossOf(b, a.x, a.y) < 1 || acrossOf(b, a.x, a.y) > r ||
+                    hexDist(a, b.cells[0]) > r + b.cells.length) continue;
                 for (const v of pkg.hex.disk(a.x, a.y, r)) {
                     if (acrossOf(b, v.x, v.y) <= 0) {
                         const t = {x:v.x + b.move[0], y:v.y + b.move[1]},
@@ -298,26 +308,27 @@
         },
         
         /*  The bridges of a map in play: list, the bridges (as parse makes them) of the map
-            with id mapId (null for none), with its rules: {byId (id -> bridge, as shape makes
-            them, with twin, the twin if it's on this map and they make a pair, and move,
-            the offset to its side: see offset; and remote, its twin on another map, once
-            that's in play: see joinRemote), at ("x,y" -> {bridge, k}: its cells), waiting
+            with id mapId (null for none), with its rules, its cell (0, 0) at origin in the
+            world: {mapId, byId (id -> bridge, as shape makes them, its cells where they are
+            in the world, with twin, the twin if it's on this map and they make a pair, and
+            move, the offset to its side: see offset; mapId; and uid, "map/id", its id in
+            the world: see World.bridges), at ("x,y" -> {bridge, k}: its cells), waiting
             (those at places, till they're picked: see place)}. A bridge on a cell another
             has is left out, and so is a pair on this map that doesn't make one (see
-            pairProblem), with a warning. A bridge whose twin is on another map is kept,
-            unjoined (twin null): see joinRemote. */
-        index: (list, mapId, rules) => {
+            pairProblem), with a warning. A bridge whose twin is on another map is joined to
+            it once that's in play (see join). */
+        index: (list, mapId, rules, [ox, oy] = [0, 0]) => {
             const byId = new Map(),
                 at = new Map(),
                 // (Those at places, waiting for them: see place)
                 waiting = list.filter(b => b.place),
                 where = 'Map ' + (mapId ?? '(none)');
             for (const b of list.filter(b => !b.place)) {
-                const s = shape(b);
+                const s = shape({...b, from:[b.from[0] + ox, b.from[1] + oy]});
                 if (s.cells.some(c => at.has(key(c.x, c.y)))) {
                     console.warn(where, 'bridge', b.id, 'left out: it overlaps another');
                 } else {
-                    byId.set(b.id, {...s, twin:null, move:null, remote:null});
+                    byId.set(b.id, {...s, twin:null, move:null, mapId, uid:uidOf(mapId, b.id)});
                     s.cells.forEach((c, k) => at.set(key(c.x, c.y), {bridge:byId.get(b.id), k}));
                 }
             }
@@ -333,30 +344,29 @@
                     }
                 }
             }
-            return {byId, at, waiting};
+            return {mapId, byId, at, waiting};
         },
         
-        /*  How far it is from cell a to cell b (each {x, y}) on a map whose bridges are
-            bridges (see index): straight, or through a joined bridge's face, whichever is
+        /*  How far it is from cell a to cell b (each {x, y}) in the world, whose bridges are
+            bridges (see World.bridges): straight, or through a joined bridge's face, whichever is
             nearer. (Through a face, only the straight way through it both ways (see route):
             a few steps through near its ends and round the twin's end don't count, so it's
             the same either way, and a link's in range only if there's a line along it.) */
         dist: (bridges, a, b) => {
             let d = hexDist(a, b);
-            for (const x of bridges?.byId.values() ?? []) {
+            for (const x of bridges.byId.values()) {
                 if (x.twin) d = Math.min(d, distVia(x, a, b));
             }
             return d;
         },
         
-        /*  The place a step from (x, y) by (dx, dy) on a map whose bridges are bridges (see
-            index) comes out at, if it goes into a bridge's row through its face: {bridge (the
-            bridge it went into), twin, x, y}, where (x, y) is on the twin's map. Or null: it
-            doesn't go through a joined bridge's face (or through the edge at one end of a
-            face that has no partner, which is wall). */
+        /*  The place a step from (x, y) by (dx, dy) in the world, whose bridges are bridges
+            (see World.bridges), comes out at, if it goes into a bridge's row through its
+            face: {bridge (the bridge it went into), twin, x, y}, where (x, y) is on the
+            twin's side. Or null: it doesn't go through a joined bridge's face (or through
+            the edge at one end of a face that has no partner, which is wall). */
         cross: (bridges, x, y, dx, dy) => {
-            const hit = bridges?.at.get(key(x + dx, y + dy)),
-                b = hit?.bridge;
+            const b = bridges?.at.get(key(x + dx, y + dy))?.bridge;
             let out = null;
             if (b?.twin) {
                 const back = DIRS.findIndex(([ex, ey]) => ex === -dx && ey === -dy),

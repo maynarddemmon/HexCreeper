@@ -42,12 +42,13 @@
         NAMES = Object.keys(VALUES),
         FUNCTION_NAMES = Object.keys(FUNCTIONS),
         
-        // Where the core is, or was last.
+        // Where the core is, or was last, on its map (from its cell (0, 0), as the map's
+        // file has its cells: see GameMap.js).
         corePos = g => {
-            const core = g.getPlayerCore();
-            if (core) return core;
-            const [x, y] = g.gameMap.corePath.at(-1) ?? [0, 0];
-            return {x, y};
+            const core = g.getPlayerCore(),
+                [x, y] = core ? [core.x, core.y] : g.gameMap.corePath.at(-1) ?? g.gameMap.origin,
+                [ox, oy] = (g.mapAt(x, y) ?? g.gameMap).origin;
+            return {x:x - ox, y:y - oy};
         },
         
         // An expression, compiled once (see Expr.js). Throws if it isn't one.
