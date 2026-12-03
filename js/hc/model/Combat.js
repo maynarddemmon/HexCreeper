@@ -229,6 +229,7 @@
         FALLBACK = parseProfile({}, '', [FALLBACK_SPECIES]),
         
         LOG_MAX = 200,                       // combat log entries kept
+        ROLL_ODDS = new Map(),                // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
         ODDS_STEPS = 60,                     // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
         
         MIN_COST = 10,                       // the least an action can cost (so there's an end to them)
@@ -707,14 +708,25 @@
         damageOdds: function(a, d, attack) {
             const [min, max] = this.damageRange(a, attack),
                 armor = this.armorAgainst(a, this.armorOf(d), attack),
-                each = 1 / (ODDS_STEPS * ODDS_STEPS),
-                odds = [];
-            for (let i = 0; i < ODDS_STEPS; i++) {
-                for (let j = 0; j < ODDS_STEPS; j++) {
-                    const k = Math.max(0, rolled(this.gameMap.rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS) - armor);
-                    odds[k] = (odds[k] ?? 0) + each;
+                rules = this.gameMap.rules,
+                memo = rules.damageRoll + '|' + min + '|' + max;
+            let raw = ROLL_ODDS.get(memo);
+            if (!raw) {
+                const each = 1 / (ODDS_STEPS * ODDS_STEPS);
+                raw = [];
+                for (let i = 0; i < ODDS_STEPS; i++) {
+                    for (let j = 0; j < ODDS_STEPS; j++) {
+                        const k = rolled(rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS);
+                        raw[k] = (raw[k] ?? 0) + each;
+                    }
                 }
+                ROLL_ODDS.set(memo, raw);
             }
+            const odds = [];
+            raw.forEach((v, k) => {
+                const at = Math.max(0, k - armor);
+                odds[at] = (odds[at] ?? 0) + v;
+            });
             return Array.from(odds, v => v ?? 0);
         },
         

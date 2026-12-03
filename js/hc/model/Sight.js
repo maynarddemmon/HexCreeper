@@ -31,8 +31,10 @@
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
             // (In the current map and those bridged to it: see Game.nearPieces)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                // (Its map's too: see Game.withMap)
-                sightKey = [this.gameMap.id, this.gameMap.tiles.size,
+                // (Not the current map's: what your pieces see is the same whichever it is,
+                // and the game goes from map to map in a turn, see Game.withMap; how far each
+                // sees is in it, which its map's rules may say)
+                sightKey = [this.gameMap.tiles.size,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
@@ -49,10 +51,11 @@
                         return v;
                     };
                 for (const p of players) {
+                    const range = this.visionOf(p);
                     // (Straight, and through bridges: see Terrain.cellsNear)
-                    for (const c of this.cellsNear(p, this.visionOf(p))) {
+                    for (const c of this.cellsNear(p, range)) {
                         const k = this.key(c.x, c.y);
-                        if (!sight.has(k) && this.canSee(p, c, through, c.way)) sight.add(k);
+                        if (!sight.has(k) && this.canSee(p, c, through, c.way, range)) sight.add(k);
                     }
                 }
                 for (const k of sight) this.gameMap.seenCells.add(k);
@@ -71,19 +74,20 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.gameMap.id, this.gameMap.tiles.size,
+                key = [this.gameMap.tiles.size,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
                 const via = new Map(),
                     direct = sight ? new Set() : null;
                 for (const p of players) {
-                    for (const c of this.cellsNear(p, this.visionOf(p))) {
+                    const range = this.visionOf(p);
+                    for (const c of this.cellsNear(p, range)) {
                         const k = this.key(c.x, c.y);
                         if (sight && !sight.has(k)) continue;
                         if (!c.way.bridge) {
                             direct?.add(k);
-                        } else if (this.canSee(p, c, undefined, c.way)) {
+                        } else if (this.canSee(p, c, undefined, c.way, range)) {
                             if (!via.has(c.way.bridge)) via.set(c.way.bridge, new Set());
                             via.get(c.way.bridge).add(k);
                         }
@@ -142,10 +146,12 @@
         // the clearer of the cells on either side counts. The end cells don't count, so
         // solid cells themselves can be seen. through(x, y) is seeThrough, or the same
         // remembered (see cellsInSight). way: the way from a to b (see Terrain.wayTo: through a
-        // bridge, the cells past its face are on its twin's side).
-        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b)) {
+        // bridge, the cells past its face are on its twin's side). vision: visionOf(a), given
+        // by those that ask cell after cell (working it out costs: see visionOf).
+        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b),
+            vision = this.visionOf(a)) {
             const dist = way.dist;
-            let range = this.visionOf(a);
+            let range = vision;
             for (let i = 1; i < dist && range >= dist; i++) {
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);
