@@ -65,7 +65,8 @@
             this.setGround([]);
             this.board = new Map();
             this.seenCells = new Set();
-            this.objectives = (def?.objectives ?? []).map(() => ({value:false, locked:false, progress:''}));
+            this.objectives = (def?.objectives ?? [])
+                .map(() => ({value:false, locked:false, progress:'', rewarded:false}));
             this.corePath = [[0, 0]];
             this.initiativeTurn = null;
         },
@@ -91,6 +92,40 @@
             this.ground = new Fixed(entries, this.fixedCells);
         },
         
+        /*  Where its place name is (see TileGenerator.parsePlaces), {x, y}, or null (not
+            picked yet, or there's no such place). */
+        placeOf: function(name) {return this.tileGenerator?.placeOf(name) ?? null;},
+        
+        /*  Its tile generator has picked its place name (see placeOf): what's waiting for
+            it goes there (see placeWaiting). */
+        placeFound: function(game, name) {this.placeWaiting(game, name);},
+        
+        /*  Puts the teleporters waiting for their places (or the one named name's) there,
+            once they're picked (see Teleporters.place): a fixed cell, open floor, with no
+            fixture and nothing on the ground (see stampFixed). Not on a bridge's cell, or one
+            with a teleporter or a piece (with a warning). (On loading a game: see Saving.) */
+        placeWaiting: function(game, name = null) {
+            for (const t of this.teleporters.byId.values()) {
+                const c = t.x === null && (name === null || t.place === name) ? this.placeOf(t.place) : null;
+                if (!c) continue;
+                const k = c.x + ',' + c.y;
+                const taken = this.bridges.at.has(k) || this.board.has(k);
+                if (taken || !pkg.teleporters.place(this.teleporters, t, c.x, c.y)) {
+                    console.warn('Map', this.id, 'teleporter', t.id, 'left out: its place, (' + k + '), is taken');
+                    continue;
+                }
+                this.fixedCells.add(k);
+                if (this.tiles.get(k)?.kind !== pkg.TILE_TYPE_FLOOR) this.tiles.delete(k);
+                this.fixtures.delete(k);
+                this.ground.delete(k);
+            }
+        },
+        
+        /*  Where teleporter t sends a piece, {x, y}, or null (see Teleporters.destOf). */
+        teleporterDest: function(t) {
+            return pkg.teleporters.destOf(t, this.teleporters, this.id, name => this.placeOf(name));
+        },
+        
         /*  Puts the level_bridge solid on its bridges' cells, made by game (see
             Terrain.makeTile), and leaves its teleporters' cells open floor, with no fixture
             on either: before its tiles are made, so nothing is made there. */
@@ -106,11 +141,13 @@
         
         /*  Its components, made for game as specs says ({tileGenerator, spawnGenerator,
             enemyAI}, each {type, attrs, state}: state, what it keeps, if any, as its
-            exportState gave it): by default, as its file says (Game.NO_MAP's, without
-            one). Throws if one can't be made. */
+            exportState gave it; and the tile generator's places, see
+            TileGenerator.parsePlaces): by default, as its file says (Game.NO_MAP's,
+            without one). Throws if one can't be made. */
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
             const make = (Base, c) => {
                 const component = Base.make(c?.type, game, c.attrs);
+                if (Base === pkg.TileGenerator) component.places = c.places ?? {};
                 if (c.state !== undefined) component.importState(c.state);
                 return component;
             };
@@ -123,7 +160,7 @@
         exportComponents: function() {
             const spec = c => ({type:c.type, attrs:{...c.attrs}, state:c.exportState()});
             return {
-                tileGenerator:spec(this.tileGenerator),
+                tileGenerator:{...spec(this.tileGenerator), places:structuredClone(this.tileGenerator.places ?? {})},
                 spawnGenerator:spec(this.spawnGenerator),
                 enemyAI:spec(this.enemyAI)
             };

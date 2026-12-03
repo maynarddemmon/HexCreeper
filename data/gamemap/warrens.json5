@@ -15,6 +15,7 @@
 		{
 			"name":"Explorer",
 			"description":"Visit 12 chambers.",
+			"ends":true,
 			"expression":"quadsVisited >= 12",
 			"progress":"{quadsVisited}/12 chambers",
 			"lockOnSuccess":true
@@ -22,6 +23,7 @@
 		{
 			"name":"Hold Out",
 			"description":"Last until turn 30.",
+			"ends":true,
 			"expression":"turn >= 30",
 			"progress":"Turn {turn}/30",
 			"lockOnSuccess":true
@@ -31,6 +33,7 @@
 		{
 			"name":"Overrun",
 			"description":"Let 30 enemy pieces be on the board at once.",
+			"ends":true,
 			"expression":"enemies >= 30",
 			"progress":"{enemies}/30 enemies",
 			"lockOnSuccess":true

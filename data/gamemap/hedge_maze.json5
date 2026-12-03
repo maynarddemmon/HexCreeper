@@ -23,12 +23,14 @@
 		{
 			"name":"Explorer",
 			"description":"Visit 24 chambers.",
+			"ends":true,
 			"expression":"quadsVisited >= 24",
 			"progress":"{quadsVisited}/24 chambers",
 			"lockOnSuccess":true
 		},{
 			"name":"Find Treasure",
 			"description":"Loot 3 Chests.",
+			"ends":true,
 			"expression":"lootOpened >= 3",
 			"progress":"{lootOpened}/3 chests",
 			"lockOnSuccess":true

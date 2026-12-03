@@ -1,6 +1,7 @@
 /*  Map goals and penalties. A goal is something to achieve and a penalty something to
     avoid; each has an expression (see Expr.js) over the values below. pkg.Goals, the
-    module included in Game, evaluates them: evaluateObjectives. */
+    module included in Game, evaluates them: evaluateObjectives. A goal may give xp the
+    first time it's met; one that ends (or a penalty that does) can end the game. */
 (pkg => {
     'use strict';
     
@@ -25,7 +26,12 @@
             lootTaken:g => g.lootTaken,
             enemies:g => g.piecesOf('enemy').length,
             kills:g => g.kills,
-            quadsVisited:g => g.gameMap.tileGenerator.visitedQuads?.size ?? 0 // with a generator that has quadrants
+            quadsVisited:g => g.gameMap.tileGenerator.visitedQuads?.size ?? 0, // with a generator that has quadrants
+            // Teleporters (see Teleporters.js): those you've seen (or all there are, without
+            // fog), and the switchable ones that are on
+            teleportersFound:g => [...g.gameMap.teleporters.at.values()]
+                .filter(t => !g.cellsInSight() || g.gameMap.seenCells.has(g.key(t.x, t.y))).length,
+            teleportersOn:g => [...g.gameMap.teleporters.at.values()].filter(t => t.switchable && t.on).length
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),
@@ -95,10 +101,12 @@
         
         /*  A map's goals and penalties, from its file's "goals" and "penalties", as one
             list of objectives: {kind:'goal' | 'penalty', name, description, expression,
-            progress, lockOnSuccess, lockOnFailure, required}, with the defaults filled in.
-            progress is text with expressions in braces, e.g. "{kills}/40 destroyed"; it's
-            shown as play goes on (see evaluateObjectives). Throws an Error saying what's
-            wrong with the first bad one. */
+            progress, lockOnSuccess, lockOnFailure, required, ends, xp}, with the defaults
+            filled in. progress is text with expressions in braces, e.g. "{kills}/40
+            destroyed"; it's shown as play goes on (see evaluateObjectives). ends: whether it
+            can end the game (false by default: see evaluateObjectives); xp: a goal's, given
+            to your core the first time it's met (0 by default; whole xp, not hundredths).
+            Throws an Error saying what's wrong with the first bad one. */
         fromMap: data => {
             const objectives = [];
             for (const kind of ['goal', 'penalty']) {
@@ -114,8 +122,13 @@
                     if (o.description !== undefined && typeof o.description !== 'string') {
                         throw new Error(`The ${where}'s description must be text`);
                     }
-                    if (!isBool(o.lockOnSuccess) || !isBool(o.lockOnFailure) || !isBool(o.required)) {
-                        throw new Error(`The ${where}'s lockOnSuccess, lockOnFailure and required must be true or false`);
+                    if ([o.lockOnSuccess, o.lockOnFailure, o.required, o.ends].some(v => !isBool(v))) {
+                        throw new Error(
+                            `The ${where}'s lockOnSuccess, lockOnFailure, required and ends must be true or false`
+                        );
+                    }
+                    if (o.xp !== undefined && (kind !== 'goal' || !pkg.isNatNum(o.xp))) {
+                        throw new Error(`The ${where}'s xp must be a whole number of 0 or more (only a goal's)`);
                     }
                     try {
                         compile(o.expression);
@@ -138,7 +151,9 @@
                         progress:o.progress ?? '',
                         lockOnSuccess:o.lockOnSuccess ?? false,
                         lockOnFailure:o.lockOnFailure ?? false,
-                        required:o.required ?? true
+                        required:o.required ?? true,
+                        ends:o.ends ?? false,
+                        xp:o.xp ?? 0
                     });
                 });
             }
@@ -155,10 +170,11 @@
         getMapObjectives: function() { return this.gameMap?.def?.objectives ?? []; },
         
         /*  Evaluates the objectives that aren't locked, and their progress text (so a locked
-            one's stays as it was when it locked), locking any that lock, then ends the
-            game if the map is won (every required goal true and penalty false) or can't
-            be won any more (a required one locked the wrong way). A map with nothing
-            required can't be won. */
+            one's stays as it was when it locked), locking any that lock, and gives a goal's
+            xp to your core the first time it's met (rewarded). Then ends the game if the
+            map is won (every required goal true and penalty false, and one of them ends) or
+            lost (a required one that ends locked the wrong way). A map with nothing
+            required that ends can't be won. */
         evaluateObjectives: function() {
             if (this.over) return;
             const list = this.getMapObjectives(),
@@ -172,13 +188,18 @@
                 state.value = !!compile(o.expression)(scope);
                 state.progress = compileTemplate(o.progress ?? '').map(part => typeof part === 'string' ? part : formatValue(part(scope))).join('');
                 if (state.value ? o.lockOnSuccess : o.lockOnFailure) state.locked = true;
+                if (o.kind === 'goal' && state.value && !state.rewarded) {
+                    state.rewarded = true;
+                    const core = this.getPlayerCore();
+                    if (core && o.xp > 0) this.gainXp(core, o.xp * pkg.XP_UNIT);
+                }
             });
             
             const required = list.map((o, i) => [o, this.gameMap.objectives[i]]).filter(([o]) => o.required),
-                lostBy = required.findIndex(([o, s]) => s.locked && !pkg.goals.isGood(o, s));
+                lostBy = required.findIndex(([o, s]) => o.ends && s.locked && !pkg.goals.isGood(o, s));
             if (lostBy >= 0) {
                 this.endGame('lost', list.indexOf(required[lostBy][0]));
-            } else if (required.length && required.every(([o, s]) => pkg.goals.isGood(o, s))) {
+            } else if (required.some(([o]) => o.ends) && required.every(([o, s]) => pkg.goals.isGood(o, s))) {
                 this.endGame('won');
             }
         },

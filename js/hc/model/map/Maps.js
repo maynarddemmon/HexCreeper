@@ -14,8 +14,11 @@
             if (!Base.has(config.type)) {
                 throw new Error(where + ' has an unknown type: ' + config.type);
             }
-            const {type, ...attrs} = config;
-            return {type, attrs:Base.cleanAttrs(type, attrs, where)};
+            const {type, places, ...attrs} = config,
+                out = {type, attrs:Base.cleanAttrs(type, attrs, where)};
+            // (A tile generator's places: see TileGenerator.parsePlaces)
+            if (Base === pkg.TileGenerator) out.places = Base.types[type].parsePlaces(places, where);
+            return out;
         },
         
         // Loads a JSON5 file. Calls back with the parsed data, or null if it couldn't be

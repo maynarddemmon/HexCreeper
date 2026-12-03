@@ -576,12 +576,13 @@
             if (i < 0) return null;
             const [dx, dy] = pkg.hex.dirs[i],
                 cost = this.moveCost(p, {moves:[[p.id, x, y]]});
-            if (!t.on || !t.dest || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
-            this.arrival = {...t.dest, piece:p};
+            const dest = this.gameMap.teleporterDest(t);
+            if (!t.on || !dest || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            this.arrival = {...dest, piece:p};
             this.gameMap.tileGenerator.piecesMoved();
             this.arrival = null;
             const free = (cx, cy) => this.isOpen(cx, cy) && !this.pieceAt(cx, cy),
-                to = pkg.teleporters.landing(t.dest, dx, dy, free);
+                to = pkg.teleporters.landing(dest, dx, dy, free);
             if (!to) {
                 this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
                 return false;

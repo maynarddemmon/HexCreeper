@@ -19,7 +19,17 @@
             
             /*  A set of subtypes (solids, holes, fixtures...), as the options of a choice or
                 table attr. They're known once the data has loaded (see Maps.loadIndex). */
-            optionsOf: subtypes => () => subtypes.list().map(s => ({value:s.id, label:s.name}))
+            optionsOf: subtypes => () => subtypes.list().map(s => ({value:s.id, label:s.name})),
+            
+            /*  A map's places, from its tile generator's "places" ({name:spec}), made usable
+                for this type: those it can't make are left out with a warning saying where.
+                A place is a cell the generator picks, by the rules its spec gives, for
+                teleporters (and what else) to be at or go to (see Teleporters.js). This type
+                makes none. */
+            parsePlaces: function(places, where) {
+                if (places !== undefined) console.warn(where, 'left out its places: this generator makes none');
+                return {};
+            }
         },
         
         // Methods /////////////////////////////////////////////////////////////
@@ -27,7 +37,11 @@
         start: NOOP, // function() {},
         
         /*  Your pieces have moved (or one was placed): the tiles they now need. */
-        piecesMoved: NOOP // function() {}
+        piecesMoved: NOOP, // function() {}
+        
+        /*  Where its place name is, {x, y}, once it's picked one (see parsePlaces; it tells
+            the map when it does: GameMap.placeFound), or null. */
+        placeOf: () => null // function(_name) {}
     });
     
     const {hexDist} = pkg,

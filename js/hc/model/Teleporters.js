@@ -7,11 +7,14 @@
     exactly, and two pointing at each other make a door with a way through each way: you
     come out beside the other, going the way you went in, never on it (so they don't
     chain). With nowhere to land within LANDING_RINGS, it's a wall.
-
+    
     A map file lists its teleporters ("teleporters"), each
-        {"id", "at":[x, y], "to":{"at":[x, y]} or {"teleporter"}, "carries", "switchable", "on"}
-    at: its cell; to: where it goes, a cell, or another teleporter's cell (by its id; on
-    this map: other maps are to come); carries: what goes, "alone" (the default, and the
+        {"id", "at":[x, y] or {"place"}, "to":{"at":[x, y]} or {"teleporter"} or {"place"},
+            "carries", "switchable", "on"}
+    at: its cell, or a place its map's tile generator picks (see
+    TileGenerator.parsePlaces: until it has, the teleporter isn't there); to: where it
+    goes, a cell, another teleporter's cell (by its id), or a place (on this map: other
+    maps are to come; until a place is picked, it goes nowhere); carries: what goes, "alone" (the default, and the
     only one for now: the piece goes alone, its links broken); switchable: whether a piece
     of yours next to it can turn it on and off with Use (false by default: always on); on:
     whether it's on to start with (true by default; only a switchable one can start off).
@@ -21,31 +24,34 @@
     else, they're walls. */
 (pkg => {
     'use strict';
-
+    
     const {hex:{center, disk}, hexDist, isObj} = pkg,
-
+        
         // How many rings round its destination a teleporter looks for somewhere to land
         LANDING_RINGS = 3,
-
+        
         // What a teleporter can carry (see above)
         CARRIES = ['alone'],
-
+        
         isInt = Number.isInteger,
         isText = v => typeof v === 'string' && v !== '',
         isCell = c => Array.isArray(c) && c.length === 2 && c.every(isInt),
         key = (x, y) => x + ',' + y,
-
-        /*  A teleporter as a map file has it (see above), made usable ({id, at, to:{map, at}
-            or {map, teleporter}, carries}: map null for this one), or the reason it isn't. */
+        
+        isPlace = v => isObj(v) && isText(v.place),
+        
+        /*  A teleporter as a map file has it (see above), made usable ({id, at:[x, y] or
+            {place}, to:{map, at} or {map, teleporter} or {map, place}, carries, switchable,
+            on}: map null for this one), or the reason it isn't. */
         parseOne = t => {
             let why = '';
             if (!isObj(t) || !isText(t.id)) {
                 why = 'it needs an id';
-            } else if (!isCell(t.at)) {
-                why = 'at must be [x, y]';
+            } else if (!isCell(t.at) && !isPlace(t.at)) {
+                why = 'at must be [x, y] or {"place"}';
             } else if (!isObj(t.to) || !(t.to.map === undefined || isText(t.to.map)) ||
-                (isCell(t.to.at) === isText(t.to.teleporter))) {
-                why = 'to must be {"at":[x, y]} or {"teleporter"} (and "map", optional)';
+                [isCell(t.to.at), isText(t.to.teleporter), isText(t.to.place)].filter(Boolean).length !== 1) {
+                why = 'to must be {"at":[x, y]}, {"teleporter"} or {"place"} (and "map", optional)';
             } else if (t.carries !== undefined && !CARRIES.includes(t.carries)) {
                 why = 'carries must be one of ' + CARRIES.join(', ');
             } else if (![undefined, true, false].includes(t.switchable) || ![undefined, true, false].includes(t.on)) {
@@ -54,15 +60,19 @@
                 why = 'only a switchable one can start off';
             }
             return why || {
-                id:t.id, at:[...t.at],
-                to:{map:t.to.map ?? null, ...(isCell(t.to.at) ? {at:[...t.to.at]} : {teleporter:t.to.teleporter})},
+                id:t.id, at:isCell(t.at) ? [...t.at] : {place:t.at.place},
+                to:{
+                    map:t.to.map ?? null,
+                    ...(isCell(t.to.at) ? {at:[...t.to.at]} :
+                        isText(t.to.place) ? {place:t.to.place} : {teleporter:t.to.teleporter})
+                },
                 carries:t.carries ?? 'alone', switchable:!!t.switchable, on:t.on ?? true
             };
         };
-
+    
     pkg.teleporters = {
         LANDING_RINGS,
-
+        
         /*  A map file's teleporters (see above), each made usable: those that aren't are
             left out, with a warning (where: whose they are, for it). */
         parse: (list, where) => {
@@ -76,8 +86,9 @@
                         console.warn(where, 'teleporter', t?.id ?? '?', 'left out:', parsed);
                     } else if (out.some(o => o.id === parsed.id)) {
                         console.warn(where, 'teleporter', parsed.id, 'left out: its id is taken');
-                    } else if (out.some(o => o.at[0] === parsed.at[0] && o.at[1] === parsed.at[1])) {
-                        console.warn(where, 'teleporter', parsed.id, 'left out: its cell has one');
+                    } else if (out.some(o => isCell(o.at) ? isCell(parsed.at) && key(...o.at) === key(...parsed.at) :
+                        o.at.place === parsed.at.place)) {
+                        console.warn(where, 'teleporter', parsed.id, 'left out: its cell (or place) has one');
                     } else {
                         out.push(parsed);
                     }
@@ -85,43 +96,60 @@
             }
             return out;
         },
-
+        
         /*  A map's teleporters (as parse gives them; on the map of id mapId, whose level
             bridges' cells are taken: see Bridges.index's at), for looking up: {byId, at},
-            each "x,y" -> a teleporter, {id, x, y, carries, switchable, on, dest}: on, whether
-            it's on now (a map in play keeps it: see Saving.mapToObj); dest, the cell it
-            sends a piece to ({x, y}), or null if that's on another map (for now, it does
-            nothing). One on a bridge's cell is left out, with a warning. */
+            each "x,y" -> a teleporter, {id, x, y, place, carries, switchable, on, to}: x and
+            y null, and not in at, while it waits for its place (see place); on, whether it's
+            on now (a map in play keeps it: see Saving.mapToObj). One on a bridge's cell is
+            left out, and one to a teleporter there's none of goes nowhere, with a warning. */
         index: (list, mapId, bridgeCells = new Map()) => {
             const byId = new Map(), at = new Map();
             for (const t of list) {
-                if (bridgeCells.has(key(...t.at))) {
+                if (isCell(t.at) && bridgeCells.has(key(...t.at))) {
                     console.warn('Map', mapId, 'teleporter', t.id, 'left out: its cell is a level bridge\'s');
                     continue;
                 }
                 const made = {
-                    id:t.id, x:t.at[0], y:t.at[1], carries:t.carries, switchable:t.switchable, on:t.on,
-                    to:t.to, dest:null
+                    id:t.id, x:isCell(t.at) ? t.at[0] : null, y:isCell(t.at) ? t.at[1] : null,
+                    place:isCell(t.at) ? null : t.at.place,
+                    carries:t.carries, switchable:t.switchable, on:t.on, to:t.to
                 };
                 byId.set(t.id, made);
-                at.set(key(made.x, made.y), made);
+                if (made.x !== null) at.set(key(made.x, made.y), made);
             }
             for (const t of byId.values()) {
-                const there = t.to.map === null || t.to.map === mapId,
-                    other = there && t.to.teleporter !== undefined ? byId.get(t.to.teleporter) : null;
-                if (!there) {
-                    // (Teleporters between maps come with several maps in play)
-                } else if (t.to.at) {
-                    t.dest = {x:t.to.at[0], y:t.to.at[1]};
-                } else if (other) {
-                    t.dest = {x:other.x, y:other.y};
-                } else {
+                const here = t.to.map === null || t.to.map === mapId;
+                if (here && t.to.teleporter !== undefined && !byId.has(t.to.teleporter)) {
                     console.warn('Map', mapId, 'teleporter', t.id, 'goes nowhere: no teleporter', t.to.teleporter);
                 }
             }
             return {byId, at};
         },
-
+        
+        /*  Puts teleporter t, waiting for its place (see index), on cell (x, y) of index
+            ({byId, at}): false if a teleporter's there already. */
+        place: (index, t, x, y) => {
+            if (index.at.has(key(x, y))) return false;
+            t.x = x;
+            t.y = y;
+            index.at.set(key(x, y), t);
+            return true;
+        },
+        
+        /*  Where teleporter t (of index, on the map of id mapId) sends a piece, {x, y}, or
+            null: a cell, another teleporter's (once it's there), or a place (placeOf(name):
+            {x, y}, once picked, or null); not on another map (for now: those come with
+            several maps in play). */
+        destOf: (t, index, mapId, placeOf) => {
+            const to = t.to,
+                other = to.teleporter !== undefined ? index.byId.get(to.teleporter) : null;
+            if (to.map !== null && to.map !== mapId) return null;
+            if (to.at) return {x:to.at[0], y:to.at[1]};
+            if (to.place) return placeOf(to.place);
+            return other && other.x !== null ? {x:other.x, y:other.y} : null;
+        },
+        
         /*  Where a piece stepping by (dx, dy) into a teleporter whose destination is dest
             ({x, y}) lands: [x, y], or null if nowhere will do. dest, if free(x, y), else the
             nearest cell round it that is, ring by ring out to LANDING_RINGS; in each ring,

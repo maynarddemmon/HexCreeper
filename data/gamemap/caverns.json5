@@ -1,8 +1,30 @@
 {
 	"tileGenerator":{
 		"type":"caverns", "baseFloor":"cave_floor", "streamChance":3,
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1}
+		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1},
+		"maxSize":2000,
+		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
+		// the way down is in the first cavern past half the caverns' size
+		"places":{
+			"start":{"cavern":"start"},
+			"downstairs":{"cavern":"next", "when":"size >= 1000", "floors":["cave_floor"]}
+		}
 	},
 	"spawnGenerator":{"type":"caverns"},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	// The way down: off until you find it and turn it on. (To the start, for now: to the ice
+	// caverns once several maps are in play.)
+	"teleporters":[
+		{"id":"way_down", "at":{"place":"downstairs"}, "to":{"place":"start"}, "switchable":true, "on":false}
+	],
+	"goals":[
+		{
+			"name":"The Way Down",
+			"description":"Find the teleporter deep in the caverns, and turn it on.",
+			"expression":"teleportersOn >= 1",
+			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
+			"lockOnSuccess":true,
+			"xp":25
+		}
+	]
 }

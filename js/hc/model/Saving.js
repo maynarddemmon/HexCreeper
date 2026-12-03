@@ -92,13 +92,18 @@
             m.seenCells = new Set(o.seenCells);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];
-                return {value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : ''};
+                return {
+                    value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : '',
+                    rewarded:!!s?.rewarded
+                };
             });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
             for (const [id, on] of Object.entries(pkg.isObj(o.teleportersOn) ? o.teleportersOn : {})) {
                 const t = m.teleporters.byId.get(id);
                 if (t?.switchable) t.on = !!on;
             }
+            // (Teleporters at places: where the tile generator picked them, as saved)
+            m.placeWaiting(this);
             return m;
         },
         

@@ -34,7 +34,19 @@
     
     Cells are made as your pieces go, out to where they could see, a block at a time (the
     blocks are just bookkeeping: there are no quadrants). Everything comes from the game's
-    seed (Game.rngFor), so a cell comes out the same whatever order it's made in. */
+    seed (Game.rngFor), so a cell comes out the same whatever order it's made in.
+    
+    Places (see TileGenerator.parsePlaces): "places":{name:spec}, each a cell in a cavern,
+    the nearest to its centre whose floor is one of floors (by id: the base floor is a cell
+    with no tile; not a solid or a hole, and not the start cell or next to it). spec:
+        {"cavern":"start"}  the start's cavern
+        {"cavern":"next", "when":"size >= 1000"}  with a maxSize: the first cavern added to
+            the network once when is true, an expression (see Expr.js) over size (its open
+            cells so far) and caverns (how many it has so far)
+        "floors":[ids]  the floors it may be on (the base floor by default)
+    A place is picked when its cavern is added (or the game starts, for the start's), from
+    the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
+    it's kept (and saved). */
 (pkg => {
     'use strict';
     
@@ -120,6 +132,47 @@
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
+            // The values a place's when can use (see above).
+            PLACE_VALUES:['size', 'caverns'],
+            
+            /*  Its places (see above), made usable: {name:{cavern, when (null for the
+                start's), floors (null: the base floor)}}; any that aren't are left out, with
+                a warning saying where. */
+            parsePlaces: function(places, where) {
+                const out = {};
+                if (places === undefined) return out;
+                if (!pkg.isObj(places)) {
+                    console.warn(where, 'places must be {name:spec}');
+                    return out;
+                }
+                for (const [name, spec] of Object.entries(places)) {
+                    let why = '';
+                    if (!pkg.isObj(spec) || !['start', 'next'].includes(spec.cavern)) {
+                        why = 'cavern must be "start" or "next"';
+                    } else if (spec.cavern === 'next' && typeof spec.when !== 'string') {
+                        why = 'a next cavern needs a when';
+                    } else if (spec.floors !== undefined && (!Array.isArray(spec.floors) || !spec.floors.length ||
+                        spec.floors.some(f => !pkg.floors.get(f)))) {
+                        why = 'floors must be a list of floors';
+                    } else if (spec.near !== undefined && spec.near !== 'centre') {
+                        why = 'near must be "centre"';
+                    } else if (spec.cavern === 'next') {
+                        try {
+                            pkg.expr.compile(spec.when, this.PLACE_VALUES, []);
+                        } catch (err) {
+                            why = 'when: ' + err.message;
+                        }
+                    }
+                    if (why) {
+                        console.warn(where, 'place', name, 'left out:', why);
+                    } else {
+                        out[name] = {cavern:spec.cavern, when:spec.cavern === 'next' ? spec.when : null,
+                            floors:spec.floors ? [...spec.floors] : null};
+                    }
+                }
+                return out;
+            },
+            
             ATTRS:[
                 // A network of limited size (see grow): open cells, or 0 for no limit.
                 num('maxSize', 0, 0, 50000),           // The maximum number of non-solid cells in the map.
@@ -233,6 +286,7 @@
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
             this.floorPatches = new Map(); // "x,y" -> the patch of floor the seed starts there, or null (see floorPatchAt)
+            this.placesFound = new Map(); // place name -> {x, y} (see findPlaces)
             
             // What's worked out from the seed, kept since it's asked for again and again.
             this.bases = new Map();       // site key -> {i, j, key, junction, wx, wy, radius, wobble} (see siteBase)
@@ -264,14 +318,64 @@
             if (n) {
                 this.addSite(0, 0, null);
                 this.grow(this.attrs.maxSize * this.attrs.growth / 100, this.game.rngFor('cave-grow', 'start'));
+            } else {
+                this.findPlaces(0, 0);
             }
             this.piecesMoved();
+        },
+        
+        placeOf: function(name) {return this.placesFound.get(name) ?? null;},
+        
+        // ---- Places ----
+        // Picks the places site (i, j)'s cavern is for (see above), just added to the
+        // network (or the start's, without one), with the network as it was before it
+        // (size: its open cells; caverns: how many), telling the map (GameMap.placeFound).
+        findPlaces: function(i, j, size = 0, caverns = 0) {
+            const scope = {value:name => name === 'size' ? size : caverns, call:() => 0},
+                start = i === 0 && j === 0,
+                when = spec => pkg.expr.compile(spec.when, pkg.CavernsTileGenerator.PLACE_VALUES, [])(scope);
+            for (const [name, spec] of Object.entries(this.places ?? {})) {
+                if (this.placesFound.has(name)) continue;
+                const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec);
+                const cell = fits ? this.placeIn(i, j, spec.floors ?? [this.attrs.baseFloor]) : null;
+                if (cell) {
+                    this.placesFound.set(name, cell);
+                    this.game.gameMap.placeFound(this.game, name);
+                }
+            }
+        },
+        
+        // The cell of site (i, j)'s cavern nearest its centre whose floor (as the seed
+        // makes it: see tileOf) is one of floors, not the start cell or next to it: {x, y},
+        // or null (none, or it's a junction).
+        placeIn: function(i, j, floors) {
+            const s = this.site(i, j),
+                nears = new Map(),
+                nearOf = (x, y) => {
+                    const [bi, bj] = this.blocks.of(x, y), bk = bi + ',' + bj;
+                    if (!nears.has(bk)) nears.set(bk, this.near(bi, bj));
+                    return nears.get(bk);
+                },
+                cells = [...this.cavern(i, j)].map(k => k.split(',').map(Number))
+                    .filter(([x, y]) => hexDist({x, y}, {x:0, y:0}) > 1)
+                    .map(([x, y]) => {
+                        const [wx, wy] = hex.center(x, y);
+                        return {x, y, d:hypot(wx - s.wx, wy - s.wy)};
+                    })
+                    .sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
+            for (const {x, y} of cells) {
+                const tile = this.tileOf(x, y, nearOf(x, y));
+                const floor = tile ? tile[0] === TILE_TYPE_FLOOR && tile[1] : this.attrs.baseFloor;
+                if (floor && floors.includes(floor)) return {x, y};
+            }
+            return null;
         },
         
         exportState: function() {
             const n = this.network;
             return {
                 madeBlocks:[...this.madeBlocks],
+                places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y]),
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
@@ -290,6 +394,11 @@
                 throw new Error('Malformed tile generator state');
             }
             this.madeBlocks = new Set(state.madeBlocks);
+            for (const [name, x, y] of Array.isArray(state.places) ? state.places : []) {
+                if (typeof name === 'string' && Number.isInteger(x) && Number.isInteger(y)) {
+                    this.placesFound.set(name, {x, y});
+                }
+            }
             if (n) {
                 for (const [key, parent, deadEnd, stream] of saved.sites) {
                     n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd, stream});
@@ -351,7 +460,12 @@
         addSite: function(i, j, parent) {
             const n = this.network,
                 key = i + ',' + j,
-                CTG = pkg.CavernsTileGenerator;
+                CTG = pkg.CavernsTileGenerator,
+                // (The network before it, for its places, if it has any: see findPlaces)
+                findsPlaces = Object.keys(this.places ?? {}).length > this.placesFound.size,
+                size = n.cells.size,
+                caverns = findsPlaces ?
+                    n.order.filter(k => !this.site(...k.split(',').map(Number)).junction).length : 0;
             n.sites.set(key, {parent, deadEnd:false, stream:null});
             n.order.push(key);
             if (parent) {
@@ -370,6 +484,7 @@
             // (Before its cells are worked out: a stream's tunnel never collapses.)
             if (this.attrs.streamChance > 0) this.addStream(i, j, parent);
             this.addCells(i, j);
+            if (findsPlaces) this.findPlaces(i, j, size, caverns);
         },
         
         // In a network, streams are worked out as sites are added, from what's in it

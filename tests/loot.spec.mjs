@@ -97,7 +97,7 @@ test('opening loot counts toward goals, and the count is saved', async ({page}) 
     await putLoot(page, 2, 0, 5);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore();
-        g.gameMap.def = {...g.gameMap.def, objectives:hc.goals.fromMap({goals:[{name:'Looter', expression:'lootOpened >= 2', progress:'{lootOpened}/2'}]})};
+        g.gameMap.def = {...g.gameMap.def, objectives:hc.goals.fromMap({goals:[{name:'Looter', expression:'lootOpened >= 2', progress:'{lootOpened}/2', ends:true}]})};
         g.gameMap.objectives = [{value:false, locked:false, progress:''}];
         g.playerAct(core, 1, 0);
         const after1 = [g.lootOpened, g.gameMap.objectives[0].progress, g.outcome];

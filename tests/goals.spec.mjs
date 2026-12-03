@@ -31,7 +31,8 @@ const state = page => page.evaluate(() => {
     return {over:g.over, outcome:g.outcome, lostBy:g.lostBy, objectives:g.gameMap.objectives.map(({value, locked}) => ({value, locked}))};
 });
 
-const goal = (expression, more = {}) => ({name:expression, expression, ...more});
+// (One that can end the game, unless more says not: see Goals.evaluateObjectives)
+const goal = (expression, more = {}) => ({name:expression, expression, ends:true, ...more});
 
 test('expressions: arithmetic, comparisons, logic, ternaries and calls', async ({page}) => {
     await startGame(page);
@@ -64,10 +65,13 @@ test('a map\'s goals and penalties get their defaults, and a bad one is refused'
             return 'error: ' + err.message;
         }
     }, data);
-    expect(await read({goals:[{name:'G', expression:'turn > 1'}], penalties:[{name:'P', description:'d', expression:'kills > 1', lockOnSuccess:true, required:false}]})).toEqual([
-        {kind:'goal', name:'G', description:'', expression:'turn > 1', progress:'', lockOnSuccess:false, lockOnFailure:false, required:true},
-        {kind:'penalty', name:'P', description:'d', expression:'kills > 1', progress:'', lockOnSuccess:true, lockOnFailure:false, required:false}
+    expect(await read({goals:[{name:'G', expression:'turn > 1'}], penalties:[{name:'P', description:'d', expression:'kills > 1', lockOnSuccess:true, required:false, ends:true}]})).toEqual([
+        {kind:'goal', name:'G', description:'', expression:'turn > 1', progress:'', lockOnSuccess:false, lockOnFailure:false, required:true, ends:false, xp:0},
+        {kind:'penalty', name:'P', description:'d', expression:'kills > 1', progress:'', lockOnSuccess:true, lockOnFailure:false, required:false, ends:true, xp:0}
     ]);
+    expect(await read({goals:[{name:'G', expression:'turn', ends:1}]})).toMatch(/must be true or false/);
+    expect(await read({goals:[{name:'G', expression:'turn', xp:-1}]})).toMatch(/xp must be a whole number/);
+    expect(await read({penalties:[{name:'P', expression:'turn', xp:5}]})).toMatch(/only a goal's/);
     expect(await read({})).toEqual([]);
     expect(await read({goals:[{expression:'turn'}]})).toBe('error: The goal 1 needs a name');
     expect(await read({penalties:[{name:'P', expression:'tunr > 1'}]})).toBe('error: The penalty 1\'s expression: Unknown name "tunr" at 0');
@@ -82,7 +86,7 @@ test('a map\'s goals and penalties get their defaults, and a bad one is refused'
 test('every value an expression can use is a number, at the start of a game', async ({page}) => {
     await startGame(page);
     const names = await page.evaluate(() => hc.goals.NAMES);
-    expect([...names].sort()).toEqual(['coreDist', 'coreHp', 'coreLevel', 'coreMaxHp', 'coreX', 'coreY', 'enemies', 'gold', 'kills', 'lootOpened', 'lootTaken', 'maxLevel', 'pieces', 'piecesLost', 'piecesPlaced', 'quadsVisited', 'totalLevels', 'turn']);
+    expect([...names].sort()).toEqual(['coreDist', 'coreHp', 'coreLevel', 'coreMaxHp', 'coreX', 'coreY', 'enemies', 'gold', 'kills', 'lootOpened', 'lootTaken', 'maxLevel', 'pieces', 'piecesLost', 'piecesPlaced', 'quadsVisited', 'teleportersFound', 'teleportersOn', 'totalLevels', 'turn']);
     // n == n is false for NaN and undefined. Optional, so they don't end the game.
     await playWith(page, names.map(name => goal(`${name} == ${name} && ${name} * 0 == 0`, {required:false})));
     expect((await state(page)).objectives.every(s => s.value)).toBe(true);
@@ -201,7 +205,9 @@ test('goals, their state and the outcome are saved with the game', async ({page}
         copy.importFromObj(data);
         return [copy.getMapObjectives().map(o => o.expression), copy.gameMap.objectives, copy.outcome];
     });
-    expect(kept).toEqual([['turn == 2', 'turn > 50'], [{value:true, locked:true, progress:''}, {value:false, locked:false, progress:''}], null]);
+    expect(kept).toEqual([['turn == 2', 'turn > 50'], [
+        {value:true, locked:true, progress:'', rewarded:true}, {value:false, locked:false, progress:'', rewarded:false}
+    ], null]);
     
     const refused = await page.evaluate(() => {
         const data = hc.app.game.exportToObj();
@@ -252,4 +258,23 @@ test('a map whose goals are bad isn\'t loaded', async ({page}) => {
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(page.getByText(T('dlg-map-failed-title'))).toBeVisible();
+});
+
+test('goals that don\'t end the game (the default) don\'t: a goal\'s xp goes to your core, once', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await playWith(page, [goal('turn == 2', {ends:false, xp:3}), goal('turn >= 2', {ends:false})],
+        [goal('turn >= 9', {ends:false})]);
+    const xp = () => page.evaluate(() => hc.app.game.getPlayerCore().xp);
+    const before = await xp();
+    await wait(page);
+    // Met: the xp (in hundredths), and the game goes on
+    expect(await xp()).toBe(before + 300);
+    expect(await state(page)).toMatchObject({over:false, objectives:[{value:true}, {value:true}, {value:false}]});
+    // Unmet and met again: not again
+    await wait(page);
+    expect((await state(page)).objectives[0].value).toBe(false);
+    await page.evaluate(() => {hc.app.game.turn = 2; hc.app.game.evaluateObjectives();});
+    expect(await xp()).toBe(before + 300);
+    expect(await state(page)).toMatchObject({over:false});
 });

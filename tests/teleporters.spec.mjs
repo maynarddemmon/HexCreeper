@@ -8,7 +8,7 @@ test.beforeEach(async ({page}) => {
     await startGame(page);
 });
 
-test('a map file\'s teleporters: each needs an id, a cell and somewhere to go', async ({page}) => {
+test('a map file\'s teleporters: each needs an id, a cell or place, and somewhere to go', async ({page}) => {
     const r = await page.evaluate(() => {
         const warnings = [], warn = console.warn;
         console.warn = (...args) => warnings.push(args.join(' '));
@@ -23,22 +23,37 @@ test('a map file\'s teleporters: each needs an id, a cell and somewhere to go', 
             {id:'g', at:[1, 2], to:{at:[1, 1]}},                   // cell taken
             {id:'i', at:[11, 11], to:{at:[1, 1]}, on:false},       // only a switchable one starts off
             {id:'j', at:[12, 12], to:{at:[1, 1]}, switchable:'yes'},
-            {id:'k', at:[13, 13], to:{at:[1, 1]}, switchable:true, on:false}
+            {id:'k', at:[13, 13], to:{at:[1, 1]}, switchable:true, on:false},
+            {id:'l', at:{place:'p'}, to:{place:'q'}},
+            {id:'m', at:{place:'p'}, to:{at:[1, 1]}},              // place taken
+            {id:'n', at:{}, to:{at:[1, 1]}},
+            {id:'o', at:[14, 14], to:{place:'q', at:[1, 1]}}       // one or the other
         ], 'Map test');
         console.warn = warn;
-        // Indexed: each to a cell (b to a's); on a bridge's cell, left out
+        // Indexed: each to a cell (b to a's); on a bridge's cell, left out; at a place, not
+        // there (and l going nowhere) till the place is picked
         const onBridge = hc.teleporters.parse([{id:'h', at:[0, 0], to:{at:[1, 1]}}], 'T'),
-            index = hc.teleporters.index([...parsed, ...onBridge], 'm', new Map([['0,0', {}]]));
+            index = hc.teleporters.index([...parsed, ...onBridge], 'm', new Map([['0,0', {}]])),
+            places = {},
+            dests = () => [...index.byId.values()].map(t => [t.id, t.x, t.y,
+                hc.teleporters.destOf(t, index, 'm', name => places[name] ?? null)]);
         console.warn = warn;
+        const before = dests();
+        places.q = {x:20, y:20};
+        const placed = hc.teleporters.place(index, index.byId.get('l'), 30, 30);
         return {
-            ids:parsed.map(t => t.id), b:parsed[1], warnings:warnings.length,
-            dests:[...index.byId.values()].map(t => [t.id, t.dest])
+            ids:parsed.map(t => t.id), b:parsed[1], l:parsed[3], warnings:warnings.length, before, placed, after:dests()
         };
     });
-    expect(r.ids).toEqual(['a', 'b', 'k']);
+    expect(r.ids).toEqual(['a', 'b', 'k', 'l']);
     expect(r.b).toEqual({id:'b', at:[3, 4], to:{map:null, teleporter:'a'}, carries:'alone', switchable:false, on:true});
-    expect(r.warnings).toBe(8);
-    expect(r.dests).toEqual([['a', {x:5, y:6}], ['b', {x:1, y:2}], ['k', {x:1, y:1}]]);
+    expect(r.l).toEqual({id:'l', at:{place:'p'}, to:{map:null, place:'q'}, carries:'alone', switchable:false, on:true});
+    expect(r.warnings).toBe(11);
+    expect(r.before).toEqual([
+        ['a', 1, 2, {x:5, y:6}], ['b', 3, 4, {x:1, y:2}], ['k', 13, 13, {x:1, y:1}], ['l', null, null, null]
+    ]);
+    expect(r.placed).toBe(true);
+    expect(r.after[3]).toEqual(['l', 30, 30, {x:20, y:20}]);
 });
 
 test('where a step into a teleporter lands: its destination, else round it ring by ring', async ({page}) => {
@@ -212,7 +227,7 @@ test('the Bridge Test map\'s teleporters: a pair, each to the other, and one to 
         const g = hc.app.game;
         g.mapDef = m;
         g.reset();
-        done([...g.gameMap.teleporters.byId.values()].map(t => [t.id, t.x, t.y, t.dest, t.on]));
+        done([...g.gameMap.teleporters.byId.values()].map(t => [t.id, t.x, t.y, g.gameMap.teleporterDest(t), t.on]));
     })));
     expect(r).toEqual([
         ['east', 4, 1, {x:-20, y:40}, true], ['south', -20, 40, {x:4, y:1}, true], ['west', -4, 1, {x:-6, y:13}, false]
@@ -253,4 +268,36 @@ test('a switchable teleporter: Use turns it on and off, for an action; off, it\'
     expect(r.loaded).toBe(true);
     expect(r.went).toEqual([true, 0, 15]);
     expect(r.offAgain).toEqual([true, false]);
+});
+
+test('the Caverns map\'s way down: at a place deep in the caverns, off, to the start; a goal', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game;
+        g.mapDef = m;
+        g.reset();
+        const tg = g.gameMap.tileGenerator, t = g.gameMap.teleporters.byId.get('way_down'),
+            k = g.key(t.x, t.y);
+        done({
+            places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on],
+            dest:g.gameMap.teleporterDest(t),
+            start:tg.placeOf('start'),
+            // (On base floor, open; picked once the network had 1000 open cells)
+            open:g.isOpen(t.x, t.y) === false && !g.gameMap.tiles.has(k) && !g.gameMap.fixtures.has(k),
+            far:hc.hexDist(t, {x:0, y:0}) > 10,
+            goal:g.getMapObjectives().map(o => [o.name, o.expression, o.ends, o.xp]),
+            // (Saved and loaded: there still)
+            loaded:(() => {
+                g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+                const u = g.gameMap.teleporters.byId.get('way_down');
+                return [u.x, u.y, g.teleporterAt(u.x, u.y) === u];
+            })()
+        });
+    })));
+    expect(r.places).toEqual(['start', 'downstairs']);
+    expect(r.t).toEqual([r.at.x, r.at.y, false]);
+    expect(r.dest).toEqual(r.start);
+    expect(r.open).toBe(true);
+    expect(r.far).toBe(true);
+    expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
+    expect(r.loaded).toEqual([r.at.x, r.at.y, true]);
 });
