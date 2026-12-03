@@ -96,6 +96,7 @@ myt.I18N.setDictionary({
 // Info Panel
 "info-map":"Map",
 "info-map-value":"$0 · seed $1",
+"info-goal-elsewhere":"$0: $1",
 "info-selected":"Selected",
 "info-selected-value":"$0 · level $1",
 "info-linked":"Linked piece",
@@ -238,6 +239,7 @@ myt.I18N.setDictionary({
 "log-multikill":"A $0× multi-kill!",
 "log-left":"$0 is overloaded: left behind.",
 "log-teleport":"$0 goes through a teleporter.",
+"log-enter-map":"$0 comes out in $1.",
 "log-teleport-unlinked":"$0 goes through a teleporter, alone: its links are broken.",
 "log-collect":"$0 collects $1.",
 "log-pickup":"$0 picks up $1.",

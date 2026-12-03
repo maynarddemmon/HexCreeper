@@ -607,6 +607,11 @@
             this.applyMoves(p, [[p.id, ...to]], 'teleport');
             this.fx(p.x, p.y, i18n('fx-teleported'), '--place-ink', {});
             this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length});
+            // (Into another map: its name, over it, and in the log)
+            if (target !== source) {
+                this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
+                this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
+            }
             this.teleported = {id:p.id, from, to, mapId:target.id};
             this.spend(p, cost);
             this.afterPlayerAction();

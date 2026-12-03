@@ -343,3 +343,28 @@ test('down from the caverns to the ice caverns and back, by their teleporters', 
     expect(r.up).toBe(true);
     expect(r.back).toEqual(['caverns', 'caverns', true, ['caverns', 'ice_caverns']]);
 });
+
+test('in the ice caverns, the info panel shows their seed and the caverns\' goal, after their name', async ({page}) => {
+    await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game;
+        hc.app.startMap(m, 5, null);
+        const c = g.getPlayerCore(), down = g.gameMap.teleporters.byId.get('way_down'),
+            [x, y] = g.neighbours(down.x, down.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        c.x = x;
+        c.y = y;
+        g.gameMap.board.set(g.key(x, y), c.id);
+        c.ap = 900;
+        g.playerUse(c, down.x, down.y, 'teleporter-on');
+        g.playerAct(c, down.x, down.y);
+        hc.view.draw();
+        done();
+    })));
+    const r = await page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.gameMap.seed,
+        hc.app.game.combatLog.map(e => e.kind).includes('enter-map')]);
+    expect(r[0]).toBe('ice_caverns');
+    expect(r[2]).toBe(true);
+    await expect(page.getByText(`Ice Caverns · seed ${r[1]}`, {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/^Caverns: .*The Way Down/).filter({visible:true})).toBeVisible();
+});

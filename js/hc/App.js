@@ -195,6 +195,7 @@
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
                 case 'teleport': text = i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a); break;
+                case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
@@ -865,7 +866,11 @@
                 const self = this,
                     sel = game.getSelected(),
                     bars = self.bars;
-                self.mapInfo.update(game.gameMap.def ? i18n('info-map-value', game.gameMap.name, game.seed ?? i18n('info-none')) : i18n('info-none'));
+                // (The current map's name, and its seed: its own, or the game's, see Game.Maps in
+                // play)
+                const shownSeed = game.gameMap.seed ?? game.seed ?? i18n('info-none');
+                self.mapInfo.update(game.gameMap.def ? i18n('info-map-value', game.gameMap.name, shownSeed) :
+                    i18n('info-none'));
                 for (const bar of Object.values(bars)) bar.setVisible(false);
                 if (sel) {
                     // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
@@ -909,10 +914,16 @@
                 }
                 
                 // For each of the map's objectives, its name and state, then in small text
-                // its description and progress. Made again when the map changes.
-                const list = game.getMapObjectives();
-                if (self._rowsFor !== list) {
-                    self._rowsFor = list;
+                // its description and progress; then those of the other maps in play, each
+                // after its map's name, muted (see Game.Maps in play). Made again when the
+                // maps change.
+                const maps = [game.gameMap, ...[...game.maps.values()].filter(m => m !== game.gameMap)],
+                    entries = maps.flatMap(m => (m.def?.objectives ?? [])
+                        .map((o, i) => ({m, o, state:m.objectives[i]}))),
+                    list = entries.map(e => e.o),
+                    rowsKey = maps.map(m => m.id + ':' + (m.def?.objectives?.length ?? 0)).join(';');
+                if (self._rowsFor !== rowsKey) {
+                    self._rowsFor = rowsKey;
                     for (const r of self.goalRows) {
                         r.name.destroy();
                         r.description.destroy();
@@ -931,13 +942,14 @@
                         })
                     }));
                 }
-                list.forEach((o, i) => {
-                    const state = game.gameMap.objectives[i],
-                        [text, color] = objectiveLine(o, state),
+                entries.forEach(({m, o, state}, i) => {
+                    const [text, color] = objectiveLine(o, state),
+                        here = m === game.gameMap,
                         row = self.goalRows[i];
-                    row.name.setText(text);
-                    row.name.setTextColor(color);
+                    row.name.setText(here ? text : i18n('info-goal-elsewhere', m.name ?? '', text));
+                    row.name.setTextColor(here ? color : colorTextMuted);
                     row.progress.setText(state.progress);
+                    row.progress.setTextColor(here ? colorText : colorTextMuted);
                 });
             }
         });
