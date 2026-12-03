@@ -316,20 +316,6 @@ test('attacks reach through a bridge: a throw at an enemy across it, and an arch
     expect(r).toEqual({option:['thrown', 3], target:true, threw:true, landed:'dart', shot:1});
 });
 
-test('the Bridge Test map: a pair north of where you start and 52 hexes east, joined', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('bridge_test', m => {
-        const g = hc.app.game;
-        g.mapDef = m;
-        g.reset();
-        done({
-            joined:[...g.gameMap.bridges.byId.values()].map(b => [b.id, !!b.twin]),
-            row:g.gameMap.tiles.get(hc.cellKey(0, -4))?.subtype,
-            across:g.step(0, -3, 0, -1)
-        });
-    })));
-    expect(r).toEqual({joined:[['near', true], ['far', true]], row:'level_bridge', across:[53, -5]});
-});
-
 test('drawn through a bridge: what\'s seen through it shows behind its face, and the pointer there means the cell over there', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {

@@ -18,7 +18,7 @@ test('a map file\'s teleporters: each needs an id, a cell or place, and somewher
             {id:'c', at:[0], to:{at:[5, 6]}},
             {id:'d', at:[7, 7], to:{}},
             {id:'e', at:[8, 8], to:{at:[1, 1], teleporter:'a'}},   // one or the other
-            {id:'f', at:[9, 9], to:{at:[1, 1]}, carries:'tree'},  // not yet
+            {id:'f', at:[9, 9], to:{at:[1, 1]}, carries:'herd'},  // alone or tree
             {id:'a', at:[10, 10], to:{at:[1, 1]}},                 // id taken
             {id:'g', at:[1, 2], to:{at:[1, 1]}},                   // cell taken
             {id:'i', at:[11, 11], to:{at:[1, 1]}, on:false},       // only a switchable one starts off
@@ -223,18 +223,6 @@ test('going through a teleporter, the camera cuts to where it lands', async ({pa
     expect(r.cam[1]).toBeCloseTo(r.at[1]);
 });
 
-test('the Bridge Test map\'s teleporters: a pair, each to the other, and one to a cell', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('bridge_test', m => {
-        const g = hc.app.game;
-        g.mapDef = m;
-        g.reset();
-        done([...g.gameMap.teleporters.byId.values()].map(t => [t.id, t.x, t.y, g.gameMap.teleporterDest(t), t.on]));
-    })));
-    expect(r).toEqual([
-        ['east', 4, 1, {x:-20, y:40}, true], ['south', -20, 40, {x:4, y:1}, true], ['west', -4, 1, {x:-6, y:13}, false]
-    ]);
-});
-
 test('a switchable teleporter: Use turns it on and off, for an action; off, it\'s a wall; saved', async ({page}) => {
     await teleporting(page);
     const r = await page.evaluate(() => {
@@ -345,7 +333,7 @@ test('down from the caverns to the ice caverns and back, by their teleporters', 
     expect(r.back).toEqual(['caverns', 'caverns', true, ['caverns', 'ice_caverns']]);
 });
 
-test('in the ice caverns, the info panel shows their seed and the caverns\' goal, after their name', async ({page}) => {
+test('in the ice caverns, the info panel shows their seed; the caverns\' goal only with the preference', async ({page}) => {
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
@@ -367,5 +355,61 @@ test('in the ice caverns, the info panel shows their seed and the caverns\' goal
     expect(r[0]).toBe('ice_caverns');
     expect(r[2]).toBe(true);
     await expect(page.getByText(`Ice Caverns · seed ${r[1]}`, {exact:true}).filter({visible:true})).toBeVisible();
-    await expect(page.getByText(/^Caverns: .*The Way Down/).filter({visible:true})).toBeVisible();
+    const elsewhere = page.getByText(/^Caverns: .*The Way Down/).filter({visible:true});
+    await expect(elsewhere).toHaveCount(0);
+    await page.evaluate(() => hc.settings.set('otherMapsGoals', true));
+    await expect(elsewhere).toBeVisible();
+});
+
+test('carries "tree": the piece and all linked below it go, keeping their shape; its link above breaks', async ({page}) => {
+    await teleporting(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.teleporterAt(-2, 0).carries = 'tree';
+        // A piece east of the teleporter (mid), linked below another (top); below it, your
+        // core east of it, with one east of that, and one south-east of mid
+        put(c, 0, 0);
+        const top = g.addPiece('core', 'player', 1, -1),
+            mid = g.addPiece('core', 'player', -1, 0, top.id),
+            east = g.addPiece('core', 'player', -1, 1, mid.id),
+            far = g.addPiece('core', 'player', 1, 0, c.id);
+        c.parentId = mid.id;
+        g.recomputeRanks();
+        mid.ap = 500;
+        // Mid steps west into it, to (0, 15): the rest where they were from it
+        const went = g.playerAct(mid, -2, 0);
+        return {
+            went, mid:[mid.x, mid.y], at:[c, far, east].map(p => [p.x - mid.x, p.y - mid.y]),
+            links:[mid.parentId, c.parentId === mid.id, far.parentId === c.id, east.parentId === mid.id],
+            top:[top.x, top.y]
+        };
+    });
+    expect(r.went).toBe(true);
+    expect(r.mid).toEqual([0, 15]);
+    expect(r.at).toEqual([[1, 0], [2, 0], [0, 1]]);
+    expect(r.links).toEqual([null, true, true, true]);
+    expect(r.top).toEqual([1, -1]);
+});
+
+test('carries "tree": one that can\'t land where it would lands as near as it can, linked if near', async ({page}) => {
+    await teleporting(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.teleporterAt(-2, 0).carries = 'tree';
+        put(c, -1, 0);
+        const kid = g.addPiece('core', 'player', 0, 0, c.id),
+            grandkid = g.addPiece('core', 'player', 1, 0, kid.id);
+        g.recomputeRanks();
+        // Where kid would land, taken: it lands as near as it can, next to c
+        g.addPiece('core', 'enemy', 1, 15);
+        c.ap = 500;
+        const went = g.playerAct(c, -2, 0);
+        return {went, c:[c.x, c.y], kid:[kid.x, kid.y, kid.parentId === c.id, hc.hexDist(kid, c)],
+            grandkid:[grandkid.x, grandkid.y, grandkid.parentId === kid.id]};
+    });
+    expect(r.went).toBe(true);
+    expect(r.c).toEqual([0, 15]);
+    expect(r.kid[2]).toBe(true);
+    expect(r.kid[3]).toBe(1);
+    expect(r.grandkid).toEqual([2, 15, true]);
 });

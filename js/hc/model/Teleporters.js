@@ -13,10 +13,12 @@
             "carries", "switchable", "on"}
     at: its cell, or a place its map's tile generator picks (see
     TileGenerator.parsePlaces: until it has, the teleporter isn't there); to: where it
-    goes, a cell, another teleporter's cell (by its id), or a place (on this map: other
-    maps are to come; until a place is picked, it goes nowhere); carries: what goes, "alone" (the default, and the
-    only one for now: the piece goes alone, its links broken); switchable: whether a piece
-    of yours next to it can turn it on and off with Use (false by default: always on); on:
+    goes, a cell, another teleporter's cell (by its id), or a place (on this map, or with
+    "map", another's; until a place is picked, it goes nowhere); carries: what goes,
+    "alone" (the default: the piece goes alone, its links broken) or "tree" (the piece and
+    everything linked below it, keeping its shape as near as each can land, its link above
+    broken: see Movement.teleportStep); switchable: whether a piece of yours next to it can
+    turn it on and off with Use (false by default: always on); on:
     whether it's on to start with (true by default; only a switchable one can start off).
     Off, a step into it does nothing (it's still a wall). Its cell is open floor:
     nothing makes a solid, a hole or a fixture there, and nothing lands there (see
@@ -31,7 +33,7 @@
         LANDING_RINGS = 3,
         
         // What a teleporter can carry (see above)
-        CARRIES = ['alone'],
+        CARRIES = ['alone', 'tree'],
         
         isInt = Number.isInteger,
         isText = v => typeof v === 'string' && v !== '',

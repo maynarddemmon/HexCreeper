@@ -1,5 +1,0 @@
-{
-	"tileGenerator":{"type":"caverns",},
-	"spawnGenerator":{"type":"proximity", "initial":0, "pBase":0, "pPerLevel":0},
-	"enemyAI":{"type":"squad"}
-}

@@ -209,7 +209,11 @@
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
-                case 'teleport': text = i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a); break;
+                case 'teleport':
+                    text = e.carried ?
+                        i18n(e.links ? 'log-teleport-carried-unlinked' : 'log-teleport-carried', a, e.carried) :
+                        i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
+                    break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
@@ -940,11 +944,13 @@
                 }
                 for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
-                // For each of the map's objectives, its name and state, then in small text
-                // its description and progress; then those of the other maps in play, each
-                // after its map's name, muted (see Game.Maps in play). Made again when the
-                // maps change.
-                const maps = [game.gameMap, ...[...game.maps.values()].filter(m => m !== game.gameMap)],
+                // For each of the map's objectives (the selected piece's map's), its name and
+                // state, then in small text its description and progress; then, if the
+                // preference says (hc.cfg.OTHER_MAPS_GOALS), those of the other maps in play,
+                // each after its map's name, muted (see Game.Maps in play). Made again when
+                // the maps change.
+                const maps = [game.gameMap,
+                        ...pkg.cfg.OTHER_MAPS_GOALS ? [...game.maps.values()].filter(m => m !== game.gameMap) : []],
                     entries = maps.flatMap(m => (m.def?.objectives ?? [])
                         .map((o, i) => ({m, o, state:m.objectives[i]}))),
                     list = entries.map(e => e.o),
@@ -1575,11 +1581,13 @@
                 };
             // (With the menu open, a key is the menu's, so it doesn't stop the turns going by
             // while all your pieces are down: see AutoPilot.interrupt.)
-            if (this.interrupt(V.menuOpen)) {
-                handled();
-            } else if (k === 's') {
+            // (S centres the view without stopping Go to or Explore: the camera stays on the
+            // piece going, see centerOn)
+            if (k === 's') {
                 handled();
                 centerOn();
+            } else if (this.interrupt(V.menuOpen)) {
+                handled();
             } else if (k === 'k') {
                 handled();
                 toggleLog();

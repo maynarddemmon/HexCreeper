@@ -99,9 +99,10 @@
         their tables merged into one.
         
         The maps. data/init.json5 lists every map with what a list of maps needs (its
-        id, name, number and description), and names the map played when there's no saved
-        game. Each map's own file, data/gamemap/<id>.json5, holds what's needed to play it,
-        and is loaded only when it's played.
+        id, name and description, and origin: whether a new game can start in it, which the
+        Maps dialog lists), and names the map played when there's no saved game. Each map's
+        own file, data/gamemap/<id>.json5, holds what's needed to play it, and is loaded
+        only when it's played.
         
         A map's file has (see docs/DESIGN.md, Maps):
             rules: gameplay values in place of their defaults, {id:value} (see Settings.js);
@@ -113,7 +114,7 @@
             goals and penalties, and optionally a seed.
         
         A map, once loaded, is its entry in init.json5 merged with its file:
-            {id, name, number, description, seed, rules:{id:value}, tileGenerator:{type,
+            {id, name, origin, description, seed, rules:{id:value}, tileGenerator:{type,
             attrs}, spawnGenerator:{type, attrs}, enemyAI:{type, attrs}, objectives:[...]}
         where objectives are its goals and penalties (see goals.fromMap). Rules and attrs
         are only those the file gives, made usable (any that can't be are skipped with a

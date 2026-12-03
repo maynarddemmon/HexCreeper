@@ -176,6 +176,15 @@
             // Whether the combat log shows (a preference; K toggles it).
             COMBAT_LOG:true,
             
+            // Whether the info panel lists the goals of the maps in play the selected piece
+            // isn't on (a preference), as well as its own map's.
+            OTHER_MAPS_GOALS:false,
+            
+            // Testing levels: ?testing=true in the page's address. The Maps dialog lists every
+            // map, not only those a new game starts in (see data/init.json5: origin), so a
+            // map that takes a while to reach can be tried straight away.
+            TESTING:new URLSearchParams(globalThis.location?.search ?? '').get('testing') === 'true',
+            
             // What weights and volumes are shown in (a preference): "metric" (kilograms and
             // litres) or "imperial" (pounds and US gallons). The game keeps them in grams
             // and cubic centimetres.
