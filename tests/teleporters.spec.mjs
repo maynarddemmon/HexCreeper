@@ -292,7 +292,7 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the i
             })()
         });
     })));
-    expect(r.places).toEqual(['downstairs']);
+    expect(r.places).toEqual(['downstairs', 'ice_bridge']);
     expect(r.t).toEqual([r.at.x, r.at.y, false]);
     expect(r.to).toEqual({map:'ice_caverns', place:'entry'});
     // (The maps it may go to, loaded with it: the ice caverns, and back)

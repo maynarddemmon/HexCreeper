@@ -39,9 +39,11 @@
 		
 		"holeTable":{"chasm":1},
 		
-		// Where the way in from the caverns comes out: in the start's cavern
+		// Where the way in from the caverns comes out: in the start's cavern; and where the
+		// caverns' bridge comes out, off it
 		"places":{
-			"entry":{"cavern":"start", "floors":["frozen_floor", "ice", "loose_stone"]}
+			"entry":{"cavern":"start", "floors":["frozen_floor", "ice", "loose_stone"]},
+			"bridge_up":{"cavern":"start"}
 		},
 		
 		"rockSolid":"ice_wall",

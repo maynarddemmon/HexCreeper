@@ -15,7 +15,13 @@
     directions out of that side of the row (an "e" row's north face is "ne" or "nw"); to:
     its twin, the bridge of that id on the map of that id (this one, if not given). A twin
     on the same map is at least the bridgeMinSeparation rule's hexes from it (more than
-    anyone can see, so nobody sees or reaches themselves through it).
+    anyone can see, so nobody sees or reaches themselves through it). Or
+        {"id", "at":{"place"}, "length", "face", "to":{"map", "place"}}
+    at a place its map's tile generator picks and makes room for (see
+    TileGenerator.parsePlaces: a row as long, its face that way, with a way in to it; until
+    then it isn't there), joined to a twin on another map, which that map's generator puts
+    at its place, its face the other way (so it's declared once, on one side: see
+    incoming). A twin on another map is its remote one (see index), not joined here.
     
     Hex rows are staggered, so the faces' edges meet half a cell apart: one edge at one
     end of each face has no partner, and is wall (so the end cells show 1 edge of the
@@ -36,9 +42,22 @@
         key = (x, y) => x + ',' + y,
         
         /*  A bridge as a map file has it (see above), made usable ({id, from, dir, length,
-            face, to:{map, bridge}}: map null for this one), or the reason it isn't. */
+            face, to:{map, bridge}}: map null for this one; or at a place, {id, place, length,
+            face, to:{map, place}}), or the reason it isn't. */
         parseOne = b => {
             let why = '';
+            if (isObj(b) && isObj(b.at)) {
+                if (!isText(b.id)) {
+                    why = 'it needs an id';
+                } else if (!isText(b.at.place) || !DIR_NAMES.includes(b.face) || !isInt(b.length) || b.length < 1) {
+                    why = 'at a place, it needs at {"place"}, a face and a length (1 or more)';
+                } else if (!isObj(b.to) || !isText(b.to.map) || !isText(b.to.place)) {
+                    why = 'at a place, to must be {"map", "place"}, on another map';
+                }
+                return why || {
+                    id:b.id, place:b.at.place, length:b.length, face:b.face, to:{map:b.to.map, place:b.to.place}
+                };
+            }
             if (!isObj(b) || !isText(b.id)) {
                 why = 'it needs an id';
             } else if (!Array.isArray(b.from) || b.from.length !== 2 || !b.from.every(isInt)) {
@@ -194,6 +213,47 @@
         offset,
         route,
         acrossOf,
+        alongOf,
+        
+        /*  The ways a row can run for a face that way (DIR_NAMES), the first of the two
+            axes that have it as one of a long side's directions: a dir name. */
+        dirFor: face => DIR_NAMES.slice(0, 3).find(dir => shape({id:'', from:[0, 0], dir, length:1, face, to:{}})),
+        
+        /*  The direction opposite dir name's (a twin's face to a bridge's). */
+        opposite: dir => DIR_NAMES[(DIR_NAMES.indexOf(dir) + 3) % 6],
+        
+        /*  The bridges others link to on map mapId, from defs (id -> map, as Maps.js has
+            them): for each bridge at a place to a place on it (see above), its twin there,
+            {id (the other map's id and its id, "map:id"), place, length, face (the other
+            way), to:{map, bridge}}. */
+        incoming: (defs, mapId) => Object.values(defs).flatMap(d => (d?.bridges ?? [])
+            .filter(b => b.place && b.to.map === mapId && d.id !== mapId)
+            .map(b => ({
+                id:d.id + ':' + b.id, place:b.to.place, length:b.length, face:pkg.bridges.opposite(b.face),
+                to:{map:d.id, bridge:b.id}
+            }))),
+        
+        /*  Puts bridge b, waiting for its place (as parse or incoming makes it), at from
+            (its first cell, [x, y]), running dir, in index (see index): false if one of its
+            cells has a bridge already. */
+        place: (index, b, from, dir) => {
+            const s = shape({...b, from, dir, to:{map:b.to.map, bridge:b.to.bridge ?? null}});
+            if (!s || s.cells.some(c => index.at.has(key(c.x, c.y)))) return false;
+            const made = {...s, to:b.to, twin:null, move:null, remote:null};
+            index.byId.set(b.id, made);
+            index.waiting = index.waiting.filter(w => w !== b);
+            s.cells.forEach((c, k) => index.at.set(key(c.x, c.y), {bridge:made, k}));
+            return true;
+        },
+        
+        /*  Joins bridge b to its twin on another map (as shape makes them, both put): its
+            remote one, {mapId, twin, move} (move: the offset to the twin's side, see offset),
+            and the twin's the other way. Not joined here (twin stays null), so nothing on
+            this map goes through it (see A and B in the campaign design). */
+        joinRemote: (b, bMapId, twin, twinMapId) => {
+            b.remote = {mapId:twinMapId, twin, move:offset(b, twin)};
+            twin.remote = {mapId:bMapId, twin:b, move:offset(twin, b)};
+        },
         
         /*  The best way from cell a to cell b on a map whose bridges are bridges (see
             index): {dist, to, bridge}, straight (to: b; bridge: null), or through a joined
@@ -240,20 +300,24 @@
         /*  The bridges of a map in play: list, the bridges (as parse makes them) of the map
             with id mapId (null for none), with its rules: {byId (id -> bridge, as shape makes
             them, with twin, the twin if it's on this map and they make a pair, and move,
-            the offset to its side: see offset), at ("x,y" -> {bridge, k}: its cells)}. A
-            bridge on a cell another has is left out, and so is a pair on this map that
-            doesn't make one (see pairProblem), with a warning. A bridge whose twin is on
-            another map is kept, unjoined (twin null) for now. */
+            the offset to its side: see offset; and remote, its twin on another map, once
+            that's in play: see joinRemote), at ("x,y" -> {bridge, k}: its cells), waiting
+            (those at places, till they're picked: see place)}. A bridge on a cell another
+            has is left out, and so is a pair on this map that doesn't make one (see
+            pairProblem), with a warning. A bridge whose twin is on another map is kept,
+            unjoined (twin null): see joinRemote. */
         index: (list, mapId, rules) => {
             const byId = new Map(),
                 at = new Map(),
+                // (Those at places, waiting for them: see place)
+                waiting = list.filter(b => b.place),
                 where = 'Map ' + (mapId ?? '(none)');
-            for (const b of list) {
+            for (const b of list.filter(b => !b.place)) {
                 const s = shape(b);
                 if (s.cells.some(c => at.has(key(c.x, c.y)))) {
                     console.warn(where, 'bridge', b.id, 'left out: it overlaps another');
                 } else {
-                    byId.set(b.id, {...s, twin:null, move:null});
+                    byId.set(b.id, {...s, twin:null, move:null, remote:null});
                     s.cells.forEach((c, k) => at.set(key(c.x, c.y), {bridge:byId.get(b.id), k}));
                 }
             }
@@ -269,7 +333,7 @@
                     }
                 }
             }
-            return {byId, at};
+            return {byId, at, waiting};
         },
         
         /*  How far it is from cell a to cell b (each {x, y}) on a map whose bridges are

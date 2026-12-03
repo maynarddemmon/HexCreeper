@@ -54,13 +54,14 @@
     
     pkg.GameMap = new JS.Class('GameMap', {
         // Life Cycle //////////////////////////////////////////////////////////
-        initialize: function(def) {
+        /*  incoming: the bridges other maps link to on it (see Bridges.incoming). */
+        initialize: function(def, incoming = []) {
             this.def = def ?? null;
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
             this.seed = null; // its own seed, or null for the game's (see Game.Maps in play)
             this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
-            this.bridges = pkg.bridges.index(def?.bridges ?? [], this.id, this.rules);
+            this.bridges = pkg.bridges.index([...def?.bridges ?? [], ...incoming], this.id, this.rules);
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at);
             this.fixedCells = new Set([...this.bridges.at.keys(), ...this.teleporters.at.keys()]);
             this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
@@ -104,11 +105,32 @@
             it goes there (see placeWaiting). */
         placeFound: function(game, name) {this.placeWaiting(game, name);},
         
-        /*  Puts the teleporters waiting for their places (or the one named name's) there,
+        /*  Puts the bridges and teleporters waiting for their places (or the one named name's) there,
             once they're picked (see Teleporters.place): a fixed cell, open floor, with no
             fixture and nothing on the ground (see stampFixed). Not on a bridge's cell, or one
             with a teleporter or a piece (with a warning). (On loading a game: see Saving.) */
         placeWaiting: function(game, name = null) {
+            // Bridges: their rows (from, dir) where the generator made room for them (see
+            // Bridges.place), the level_bridge solid, with no fixture; then joined to their
+            // twins on maps in play (Game.joinBridges)
+            let bridged = false;
+            for (const b of [...this.bridges.waiting]) {
+                const c = name === null || b.place === name ? this.placeOf(b.place) : null;
+                if (!c?.from) continue;
+                if (!pkg.bridges.place(this.bridges, b, c.from, c.dir)) {
+                    console.warn('Map', this.id, 'bridge', b.id, 'left out: its place overlaps another bridge');
+                    continue;
+                }
+                for (const cell of this.bridges.byId.get(b.id).cells) {
+                    const k = cell.x + ',' + cell.y;
+                    this.fixedCells.add(k);
+                    this.tiles.set(k, game.makeTile(cell.x, cell.y, pkg.TILE_TYPE_SOLID, pkg.bridges.BRIDGE_SOLID));
+                    this.fixtures.delete(k);
+                    this.ground.delete(k);
+                }
+                bridged = true;
+            }
+            if (bridged) game.joinBridges?.();
             for (const t of this.teleporters.byId.values()) {
                 const c = t.x === null && (name === null || t.place === name) ? this.placeOf(t.place) : null;
                 if (!c) continue;
@@ -151,7 +173,13 @@
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
             const make = (Base, c) => {
                 const component = Base.make(c?.type, game, c.attrs);
-                if (Base === pkg.TileGenerator) component.places = c.places ?? {};
+                if (Base === pkg.TileGenerator) {
+                    component.places = c.places ?? {};
+                    // (Its places for bridges, as long as theirs and facing their way: see
+                    // TileGenerator.parsePlaces)
+                    component.bridgePlaces = Object.fromEntries(this.bridges.waiting
+                        .map(b => [b.place, {length:b.length, face:b.face}]));
+                }
                 if (c.state !== undefined) component.importState(c.state);
                 return component;
             };

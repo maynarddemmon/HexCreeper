@@ -1099,9 +1099,10 @@
         ctx.strokeStyle = css('--grid');
         ctx.stroke();
         
-        const sel = game.getSelected(),
+        // (Not one on another map: drawing that map through a bridge to it, see drawWindows)
+        const sel = (q => q?.mapId === game.gameMap.id ? q : null)(game.getSelected()),
             // (Its range: drawing through a bridge, only if it's in front of it)
-            ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
+            ranged = !through || (sel && !through.remote && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
         let selGroupIds = new Set(),
             ghost = null,
             linkTargets = new Set();
@@ -1396,7 +1397,7 @@
             }
             // (Its bars and effect icons, which reach out of its cell, after what's drawn
             // through bridges, so that doesn't clip them: see drawOverlays)
-            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null});
+            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null, remote:!!through?.remote});
         }
         
         // In attack mode, above the selected piece (over its effect icons): what it's
@@ -1500,7 +1501,7 @@
         View.cellAt). */
     const drawWindows = now => {
         const portal = new Map(),
-            {via, direct} = game.seenThrough();
+            {via, direct, remote} = game.seenThrough();
         for (const [id, seen] of via) {
             const b = game.gameMap.bridges.byId.get(id),
                 [mx, my] = b.move,
@@ -1533,8 +1534,55 @@
                 }
             }
         }
+        // Through a bridge to another map (see Sight.seenAcross): that map, drawn as the
+        // camera would see it from there (Game.withMap), on the cells it's seen on
+        const remoteFrom = new Map(),
+            remoteHere = new Set();
+        for (const [id, seen] of remote ?? []) {
+            const b = game.gameMap.bridges.byId.get(id),
+                there = game.maps.get(b?.remote?.mapId),
+                [mx, my] = b?.remote?.move ?? [0, 0],
+                row = new Set(b?.cells.map(c => game.key(c.x, c.y)) ?? []),
+                cells = [];
+            if (!there) continue;
+            for (const k of seen) {
+                const [tx, ty] = k.split(',').map(Number),
+                    x = tx - mx,
+                    y = ty - my,
+                    here = game.key(x, y);
+                if (inView(x, y) && !portal.has(here) && !(direct?.has(here) && !row.has(here))) {
+                    portal.set(here, [tx, ty]);
+                    remoteFrom.set(k, [x, y]);
+                    remoteHere.add(here);
+                    cells.push([x, y]);
+                }
+            }
+            if (cells.length) {
+                const [ox, oy] = pkg.hex.center(mx, my);
+                ctx.save();
+                ctx.beginPath();
+                for (const [x, y] of cells) addCellPath(x, y, -0.5);
+                ctx.clip();
+                cam.x += ox;
+                cam.y += oy;
+                try {
+                    game.withMap(there, () => drawBoard(now, [mx, my], b));
+                } finally {
+                    cam.x -= ox;
+                    cam.y -= oy;
+                    ctx.restore();
+                }
+            }
+        }
+        // (V.portalCells: every cell something's drawn over through a bridge; V.portalFrom,
+        // through those on this map, the key over there -> the cell it's drawn on;
+        // V.remoteFrom, through those to other maps, the same; V.remoteCells, those cells
+        // (the pointer there means the cell here, its own map's: see View.cellAt))
         V.portalCells = portal;
-        V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
+        V.portalFrom = new Map([...portal].filter(([here]) => !remoteHere.has(here))
+            .map(([here, there]) => [game.key(...there), here.split(',').map(Number)]));
+        V.remoteFrom = remoteFrom;
+        V.remoteCells = remoteHere;
     };
     
     /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->
@@ -1572,9 +1620,10 @@
         through a bridge (on a cell drawn there). */
     const drawOverlays = () => {
         const s = cam.size;
-        for (const {p, sx, sy, through} of overlays) {
+        for (const {p, sx, sy, through, remote} of overlays) {
             const k = game.key(p.x, p.y),
-                shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
+                shows = through === null ? !V.portalCells?.has(k) :
+                    remote ? V.remoteFrom?.has(k) : V.portalFrom?.has(k);
             if (shows) {
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);

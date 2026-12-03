@@ -607,8 +607,10 @@
             this.applyMoves(p, [[p.id, ...to]], 'teleport');
             this.fx(p.x, p.y, i18n('fx-teleported'), '--place-ink', {});
             this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length});
-            // (Into another map: its name, over it, and in the log)
+            // (Into another map: its name, over it, and in the log; and the maps bridged to
+            // it are in play, see Game.makeBridged)
             if (target !== source) {
+                this.makeBridged();
                 this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
                 this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
             }
@@ -618,8 +620,56 @@
             return true;
         },
         
+        // ---- Level bridges to other maps ----
+        /*  Piece p of yours steps into (x, y), if that's a level bridge next to it whose twin
+            is on another map (its remote one: see Bridges.joinRemote), through its face (an
+            edge with a partner: see Bridges.cross): it comes out in front of the twin, on
+            that map (the cell the step reaches, moved by the offset), if a piece could be
+            there, for the step's points, not overloaded; alone, its links broken (for now:
+            see B and A in the campaign design). That map is the current one now; the camera
+            moves by the offset, so the board looks as it did (see takeTeleported: move).
+            Returns null if it isn't such a step, or whether it went. */
+        bridgeStep: function(p, x, y) {
+            const hit = p?.owner === 'player' ? this.gameMap.bridges.at.get(this.key(x, y)) : null,
+                b = hit?.bridge,
+                i = b?.remote ? this.neighbours(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
+            if (i < 0) return null;
+            const [dx, dy] = pkg.hex.dirs[i],
+                back = pkg.hex.dirs.findIndex(([ex, ey]) => ex === -dx && ey === -dy),
+                {mapId, twin, move:[mx, my]} = b.remote,
+                target = this.maps.get(mapId);
+            // (Into its face, through an edge with a partner)
+            if (!target || !b.face.includes(back) || !twin.cells.some(c => c.x === p.x + mx && c.y === p.y + my)) {
+                return null;
+            }
+            const cost = this.moveCost(p, {moves:[[p.id, x, y]]}),
+                [tx, ty] = [x + mx, y + my],
+                free = this.withMap(target, () => this.isOpen(tx, ty) && !this.pieceAt(tx, ty));
+            if (!free || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            const cut = [p, ...this.children(p)].filter(q => q === p ? q.parentId : true);
+            for (const q of cut) q.parentId = null;
+            if (cut.length) this.recomputeRanks();
+            const from = [p.x, p.y];
+            this.gameMap.board.delete(this.key(p.x, p.y));
+            // (On the twin's side, where it was as seen from there, so it slides out of the
+            // twin's face)
+            p.mapId = target.id;
+            p.x += mx;
+            p.y += my;
+            this.gameMap = target;
+            this.gameMap.board.set(this.key(p.x, p.y), p.id);
+            this.applyMoves(p, [[p.id, tx, ty]]);
+            this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
+            this.makeBridged();
+            this.teleported = {id:p.id, from, to:[tx, ty], mapId:target.id, move:[mx, my]};
+            this.spend(p, cost);
+            this.afterPlayerAction();
+            return true;
+        },
+        
         /*  The last teleport of one of your pieces (see teleportStep), {id, from, to, mapId}
-            (the map it went to), once: or null. */
+            (the map it went to), or step through a bridge to another map (see bridgeStep:
+            move, the offset to there), once: or null. */
         takeTeleported: function() {
             const t = this.teleported ?? null;
             this.teleported = null;

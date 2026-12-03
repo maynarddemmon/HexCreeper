@@ -30,9 +30,12 @@
             if (this.over) return this.gameMap.seenCells;
             // (Your pieces asleep see nothing: see Needs.js, Sleep.)
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
+                // (Through its bridges to other maps, what's seen from there: see seenAcross)
+                remotes = [...this.gameMap.bridges.byId.values()].filter(b => b.remote),
+                lookers = remotes.length ? this.allPiecesOf('player').filter(p => !this.isAsleep(p)) : players,
                 // (Its map's too: see Game.withMap)
-                sightKey = [this.gameMap.id, this.gameMap.tiles.size, ...players.map(p => this.key(p.x, p.y) + ':' +
-                    this.visionOf(p))].join(';');
+                sightKey = [this.gameMap.id, this.gameMap.tiles.size,
+                    ...lookers.map(p => p.mapId + ':' + this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
                     // How much sight gets through each cell, worked out once.
@@ -54,6 +57,10 @@
                         if (!sight.has(k) && this.canSee(p, c, through, c.way)) sight.add(k);
                     }
                 }
+                for (const b of remotes) {
+                    const there = this.maps.get(b.remote.mapId);
+                    if (there) for (const k of this.seenAcross(there, b.remote.twin)) sight.add(k);
+                }
                 for (const k of sight) this.gameMap.seenCells.add(k);
                 this._sight = sight;
                 this._sightKey = sightKey;
@@ -61,9 +68,46 @@
             return this._sight;
         },
         
+        /*  What your pieces on map from see through its bridge b to another map (b.remote:
+            see Bridges.joinRemote), the keys of the cells on that map, in front of b's twin.
+            From where each is as seen from there (moved by the offset), up to how far it
+            sees; along the line, the cells at or behind the twin's row are from's (moved
+            back), the rest that map's (see canSee: seeThrough, each on its own map). A line
+            that doesn't cross b's face within its row doesn't count. */
+        seenAcross: function(from, b) {
+            const out = new Set(),
+                {mapId, twin, move:[mx, my]} = b.remote,
+                there = this.maps.get(mapId),
+                {acrossOf, alongOf} = pkg.bridges,
+                center = pkg.hex.center;
+            if (!there) return out;
+            const through = (x, y) => acrossOf(twin, x, y) <= 0 ?
+                this.withMap(from, () => this.seeThrough(x - mx, y - my)) :
+                this.withMap(there, () => this.seeThrough(x, y));
+            for (const p of this.mapPieces(from).filter(q => q.owner === 'player' && !this.isAsleep(q))) {
+                const r = this.visionOf(p), across = acrossOf(b, p.x, p.y);
+                if (across < 1 || across > r) continue;
+                const v = {...p, x:p.x + mx, y:p.y + my},
+                    av = acrossOf(twin, v.x, v.y),
+                    [px, py] = center(v.x, v.y);
+                for (const c of pkg.hex.disk(v.x, v.y, r)) {
+                    const ac = acrossOf(twin, c.x, c.y);
+                    if (ac < 1) continue;
+                    const [qx, qy] = center(c.x, c.y),
+                        f = (0.5 - av) / (ac - av),
+                        along = alongOf(twin, px + f * (qx - px), py + f * (qy - py));
+                    if (along <= -0.5 || along >= twin.cells.length - 0.5) continue;
+                    const k = this.key(c.x, c.y);
+                    if (!out.has(k) && this.canSee(v, c, through, {dist:hexDist(v, c), to:c, bridge:null})) out.add(k);
+                }
+            }
+            return out;
+        },
+        
         /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge id ->
             the keys of the cells seen through it, on its twin's side), direct (the keys of
-            those seen straight, or null with fog of war off)}, for drawing the other side
+            those seen straight, or null with fog of war off), remote (bridge id -> the keys
+            of those seen through it on another map: see seenAcross)}, for drawing the other side
             through a bridge (see Render.js). Worked out again only when where your pieces
             are, or what they see, changes. */
         seenThrough: function() {
@@ -72,10 +116,16 @@
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
                 key = [this.gameMap.id, this.gameMap.tiles.size,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
-            if (!bridges.byId.size) return {via:new Map(), direct:sight};
-            if (key !== this._throughKey || sight !== this._throughSight) {
+            if (!bridges.byId.size) return {via:new Map(), direct:sight, remote:new Map()};
+            const remotes = [...bridges.byId.values()].filter(b => b.remote),
+                // (The other maps' tiles too, for what's seen through bridges to them)
+                fullKey = key + '|' + remotes.map(b => this.maps.get(b.remote.mapId)?.tiles.size).join();
+            if (fullKey !== this._throughKey || sight !== this._throughSight) {
                 const via = new Map(),
-                    direct = sight ? new Set() : null;
+                    direct = sight ? new Set() : null,
+                    // (Bridge id -> the keys of the cells seen through it, on the other map:
+                    // see seenAcross)
+                    remote = new Map(remotes.map(b => [b.id, this.seenAcross(this.gameMap, b)]));
                 for (const p of players) {
                     for (const c of this.cellsNear(p, this.visionOf(p))) {
                         const k = this.key(c.x, c.y);
@@ -88,8 +138,8 @@
                         }
                     }
                 }
-                this._through = {via, direct};
-                this._throughKey = key;
+                this._through = {via, direct, remote};
+                this._throughKey = fullKey;
                 this._throughSight = sight;
             }
             return this._through;
@@ -100,7 +150,9 @@
             for each joined bridge it could see, where it would be on the twin's side (moved
             by the bridge's offset), so what it would see through the bridge is there before
             it goes through. And while one's going through a teleporter, where it's going (see
-            Movement.teleportStep: arrival, {x, y, piece}), so it's made before it lands. */
+            Movement.teleportStep: arrival, {x, y, piece}), so it's made before it lands. And
+            your pieces on other maps that could see through a bridge to this one, where
+            they'd be here. */
         lookouts: function() {
             const bridges = this.gameMap.bridges,
                 out = this.arrival ? [{...this.arrival}] : [];
@@ -111,6 +163,17 @@
                 for (const b of bridges.byId.values()) {
                     if (b.twin && b.cells.some(c => hexDist(p, c) <= r)) {
                         out.push({x:p.x + b.move[0], y:p.y + b.move[1], piece:p});
+                    }
+                }
+            }
+            // (Your pieces on other maps that could see through a bridge to this one: where
+            // they'd be here, see seenAcross)
+            for (const b of bridges.byId.values()) {
+                if (!b.remote) continue;
+                const {mapId, twin, move:[mx, my]} = b.remote;
+                for (const p of this.allPiecesOf('player').filter(q => q.mapId === mapId)) {
+                    if (twin.cells.some(c => hexDist(p, c) <= this.visionOf(p))) {
+                        out.push({x:p.x - mx, y:p.y - my, piece:p});
                     }
                 }
             }

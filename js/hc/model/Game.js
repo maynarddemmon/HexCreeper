@@ -81,7 +81,8 @@
             this.clearAnimation();
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
-            this.gameMap = new pkg.GameMap(this.mapDef);
+            this.gameMap = new pkg.GameMap(this.mapDef,
+                pkg.bridges.incoming(this.allMapDefs(), this.mapDef?.id ?? null));
             this.maps.set(this.gameMap.id, this.gameMap);
             this.gameMap.stampFixed(this);
             this.gameMap.makeComponents(this);
@@ -100,6 +101,7 @@
             this.gameMap.tileGenerator.start();
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
+            this.makeBridged();
             this.noticeEnemies();
             this.evaluateObjectives();
         },
@@ -130,9 +132,16 @@
         /*  Every piece of owner's, in every map. */
         allPiecesOf: function(owner) {return [...this.pieces.values()].filter(p => p.owner === owner);},
         
-        /*  The maps with a piece of yours in them: the current one first. */
+        /*  The maps with a piece of yours in them, and those bridged to them: the current
+            one first. */
         liveMaps: function() {
-            const ids = new Set(this.allPiecesOf('player').map(p => p.mapId));
+            const mine = new Set(this.allPiecesOf('player').map(p => p.mapId)),
+                ids = new Set(mine);
+            // (And those bridged to them: see makeBridged)
+            for (const m of this.maps.values()) {
+                if (!mine.has(m.id)) continue;
+                for (const b of m.bridges.byId.values()) if (b.remote) ids.add(b.remote.mapId);
+            }
             return [...this.maps.values()].filter(m => ids.has(m.id))
                 .sort((a, b) => (b === this.gameMap) - (a === this.gameMap));
         },
@@ -160,6 +169,39 @@
             }
         },
         
+        /*  Every map's def the game knows of (id -> def): mapDefs, the map it began in, and
+            the maps in play. */
+        allMapDefs: function() {
+            const out = {...this.mapDefs ?? {}};
+            if (this.mapDef?.id) out[this.mapDef.id] = this.mapDef;
+            for (const m of this.maps?.values() ?? []) if (m.def?.id) out[m.def.id] = m.def;
+            return out;
+        },
+        
+        /*  Joins the bridges of the maps in play to their twins on other maps in play, those
+            not joined yet (see Bridges.joinRemote): a bridge at a place's twin there is
+            "its map:its id"; one given by id, that one. */
+        joinBridges: function() {
+            for (const m of this.maps.values()) {
+                for (const b of m.bridges.byId.values()) {
+                    if (b.remote || b.to.map === null || b.to.map === m.id) continue;
+                    const other = this.maps.get(b.to.map),
+                        twin = other?.bridges.byId.get(b.to.bridge ?? m.id + ':' + b.id);
+                    if (twin && !twin.remote) pkg.bridges.joinRemote(b, m.id, twin, other.id);
+                }
+            }
+        },
+        
+        /*  Makes the maps bridged to a live one (see liveMaps), if they aren't in play yet:
+            they're live too (what's past a bridge is there to see). */
+        makeBridged: function() {
+            for (const m of this.liveMaps()) {
+                const ids = [...m.bridges.byId.values(), ...m.bridges.waiting].map(b => b.to.map)
+                    .filter(id => id !== null && id !== m.id);
+                for (const id of new Set(ids)) this.mapFor(id);
+            }
+        },
+        
         /*  Map id in play, made now if it hasn't been (see makeMap): or null if there's no
             such map to make. */
         mapFor: function(id) {return this.maps.get(id) ?? this.makeMap(id);},
@@ -171,7 +213,7 @@
         makeMap: function(id) {
             const def = this.mapDefs?.[id] ?? (this.mapDef?.id === id ? this.mapDef : null);
             if (!def) return null;
-            const m = new pkg.GameMap(def);
+            const m = new pkg.GameMap(def, pkg.bridges.incoming(this.allMapDefs(), id));
             m.seed = pkg.hashString(this.seed + '|map|' + id);
             m.corePath = []; // (your core hasn't been in it)
             this.maps.set(m.id, m);
@@ -395,6 +437,12 @@
             this.gameMap.tileGenerator.piecesMoved();
             this.revealFixtures();
             this.gameMap.spawnGenerator.piecesMoved();
+            // (And the tiles of the maps its bridges go to, where your pieces could see into
+            // them: see Sight.lookouts)
+            for (const b of this.gameMap.bridges.byId.values()) {
+                const there = b.remote && this.maps.get(b.remote.mapId);
+                if (there) this.withMap(there, () => there.tileGenerator.piecesMoved());
+            }
         },
         
         // ---- Turn flow ----
@@ -403,7 +451,7 @@
         // Your piece acts (moves or attacks): in its movement mode, or the one given.
         playerAct: function(piece, x, y, mode = 'fixed') {
             // Into a teleporter next to it: through it, if it can, and nothing else.
-            const through = this.teleportStep(piece, x, y);
+            const through = this.teleportStep(piece, x, y) ?? this.bridgeStep(piece, x, y);
             if (through !== null) return through;
             // Into a fixture in the way that a step does something to (a door: see
             // Fixtures.stepAction): that, if it can, and nothing else.

@@ -46,7 +46,10 @@
         "floors":[ids]  the floors it may be on (the base floor by default)
     A place is picked when its cavern is added (or the game starts, for the start's), from
     the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
-    it's kept (and saved). */
+    it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
+    bridge at a place) is a row as long as the bridge, its face that way, out in the rock
+    past the cavern's edge, the way its face looks back at the cavern, with a way in to it:
+    the cells between it and the cavern are open (see placeBridge). */
 (pkg => {
     'use strict';
     
@@ -286,7 +289,8 @@
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
             this.floorPatches = new Map(); // "x,y" -> the patch of floor the seed starts there, or null (see floorPatchAt)
-            this.placesFound = new Map(); // place name -> {x, y} (see findPlaces)
+            this.placesFound = new Map(); // place name -> {x, y} (and from and dir, a bridge's: see findPlaces)
+            this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
             
             // What's worked out from the seed, kept since it's asked for again and again.
             this.bases = new Map();       // site key -> {i, j, key, junction, wx, wy, radius, wobble} (see siteBase)
@@ -336,13 +340,48 @@
                 when = spec => pkg.expr.compile(spec.when, pkg.CavernsTileGenerator.PLACE_VALUES, [])(scope);
             for (const [name, spec] of Object.entries(this.places ?? {})) {
                 if (this.placesFound.has(name)) continue;
-                const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec);
-                const cell = fits ? this.placeIn(i, j, spec.floors ?? [this.attrs.baseFloor]) : null;
+                const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec),
+                    bridge = this.bridgePlaces?.[name],
+                    cell = !fits ? null : bridge ? this.placeBridge(i, j, bridge) :
+                        this.placeIn(i, j, spec.floors ?? [this.attrs.baseFloor]);
                 if (cell) {
                     this.placesFound.set(name, cell);
                     this.game.gameMap.placeFound(this.game, name);
                 }
             }
+        },
+        
+        // A place for a level bridge {length, face} at site (i, j)'s cavern (see above): the
+        // row's middle the cavern's reach (its radius at its widest, and 3) from its centre,
+        // the other way from its face; the cells out from the row both ways its face looks,
+        // that far and a cell more, open (forced: see makeBlock), unless they're the start's
+        // or next to it. {x, y, from ([x, y], its first cell), dir (the way the row runs)},
+        // or null for a junction.
+        placeBridge: function(i, j, {length, face}) {
+            if (!this.cavern(i, j).size) return null;
+            const s = this.site(i, j),
+                {bridges:B, hex:{dirs}} = pkg,
+                c = hex.cellAtWorld(s.wx, s.wy),
+                dir = B.dirFor(face),
+                [fx, fy] = dirs[B.DIR_NAMES.indexOf(face)],
+                [dx, dy] = dirs[B.DIR_NAMES.indexOf(dir)],
+                reach = ceil(s.radius * (1 + WOBBLE_MAX)) + 3,
+                back = Math.floor((length - 1) / 2),
+                from = [c.x - fx * reach - dx * back, c.y - fy * reach - dy * back],
+                out = B.shape({id:'', from, dir, length, face, to:{}}),
+                game = this.game;
+            for (const r of out.cells) {
+                for (const f of out.face) {
+                    for (let k = 1; k <= reach + 1; k++) {
+                        const x = r.x + dirs[f][0] * k, y = r.y + dirs[f][1] * k, key = x + ',' + y;
+                        if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
+                        this.forced.add(key);
+                        // (Made already: opened now)
+                        if (game.gameMap.tiles.get(key)?.kind === TILE_TYPE_SOLID) game.gameMap.tiles.delete(key);
+                    }
+                }
+            }
+            return {x:from[0], y:from[1], from, dir};
         },
         
         // The cell of site (i, j)'s cavern nearest its centre whose floor (as the seed
@@ -375,7 +414,8 @@
             const n = this.network;
             return {
                 madeBlocks:[...this.madeBlocks],
-                places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y]),
+                places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, ...c.from ? [c.dir] : []]),
+                forced:[...this.forced],
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
@@ -394,11 +434,12 @@
                 throw new Error('Malformed tile generator state');
             }
             this.madeBlocks = new Set(state.madeBlocks);
-            for (const [name, x, y] of Array.isArray(state.places) ? state.places : []) {
+            for (const [name, x, y, dir] of Array.isArray(state.places) ? state.places : []) {
                 if (typeof name === 'string' && Number.isInteger(x) && Number.isInteger(y)) {
-                    this.placesFound.set(name, {x, y});
+                    this.placesFound.set(name, typeof dir === 'string' ? {x, y, from:[x, y], dir} : {x, y});
                 }
             }
+            this.forced = new Set(Array.isArray(state.forced) ? state.forced.filter(k => typeof k === 'string') : []);
             if (n) {
                 for (const [key, parent, deadEnd, stream] of saved.sites) {
                     n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd, stream});
@@ -1488,7 +1529,8 @@
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = game.key(x, y);
                     if (!game.gameMap.tiles.has(k) && !game.gameMap.fixtures.has(k) && !game.pieceAt(x, y)) {
-                        const [kind, subtype] = this.tileOf(x, y, near) ?? [];
+                        // (Kept open, a way in to a bridge: see placeBridge)
+                        const [kind, subtype] = this.forced.has(k) ? [] : this.tileOf(x, y, near) ?? [];
                         if (kind) game.gameMap.tiles.set(k, game.makeTile(x, y, kind, subtype));
                         const door = near.doors.get(k);
                         if (door) {

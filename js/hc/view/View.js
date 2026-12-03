@@ -265,7 +265,8 @@
             cellAt: (sx, sy) => {
                 const [wx, wy] = screenToWorld(sx, sy),
                     c = pkg.hex.cellAtWorld(wx, wy),
-                    there = V.portalCells?.get(c.x + ',' + c.y);
+                    // (Not through a bridge to another map: the cell here, see Render.drawWindows)
+                    there = V.remoteCells?.has(c.x + ',' + c.y) ? null : V.portalCells?.get(c.x + ',' + c.y);
                 return there ? {x:there[0], y:there[1]} : c;
             },
             

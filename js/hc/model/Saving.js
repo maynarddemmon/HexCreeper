@@ -64,7 +64,7 @@
         
         /*  A map in play (see GameMap.js) from mapToObj's data o; throws if it's malformed.
             Its board is the game's to fill in. */
-        mapFromObj: function(o) {
+        mapFromObj: function(o, allDefs = {}) {
             const isNum = v => Number.isFinite(v),
                 isArr = Array.isArray,
                 {isInventory} = pkg.Items;
@@ -84,7 +84,7 @@
             } catch (err) {
                 throw new Error('Malformed goal: ' + err.message, {cause:err});
             }
-            const m = new pkg.GameMap(o.def);
+            const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null));
             m.seed = Number.isInteger(o.seed) ? o.seed : null;
             // (Its components, with what they keep)
             try {
@@ -134,7 +134,11 @@
             ) throw new Error('Malformed game data');
             // The maps in play (made before anything here changes), the current one first:
             // each piece in one of them
-            const maps = o.maps.map(m => this.mapFromObj(m)),
+            const allDefs = {
+                    ...pkg.isObj(o.mapDefs) ? o.mapDefs : {},
+                    ...Object.fromEntries(o.maps.filter(m => m?.def?.id).map(m => [m.def.id, m.def]))
+                },
+                maps = o.maps.map(m => this.mapFromObj(m, allDefs)),
                 byId = new Map(maps.map(m => [m.id, m]));
             if (byId.size !== maps.length || !o.pieces.every(p => byId.has(p.mapId ?? null))) {
                 throw new Error('Malformed game data');
@@ -195,6 +199,7 @@
                     .map(c => [...c]).slice(-(m.rules.corePathLength + 1));
             }
             this._sightKey = null;
+            this.joinBridges();
             this.rebuildDecay();
         },
         
