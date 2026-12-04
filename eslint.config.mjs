@@ -4,7 +4,7 @@ import globals from 'globals';
 // What of the game's is about cells where they are in the world (see the generators' rule,
 // below)
 const CELL_METHODS = '/^(gameMap|world|key|mapAt|pieceAt|isOpen|isHarm|isSolid|tileAt|fixtureAt|teleporterAt|' +
-    'makeTile|makeFixture|addPiece|fx|lookouts|cellsInSight|inSight|cellDist|step|neighbours|getPlayerCore|' +
+    'makeTile|makeFixture|addPiece|fx|lookouts|cellsInSight|inSight|cellDist|step|neighbors|getPlayerCore|' +
     'piecesOf|mapPieces|nearPieces|allPiecesOf)$/';
 
 export default [

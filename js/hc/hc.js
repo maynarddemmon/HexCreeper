@@ -31,7 +31,7 @@
         FIXTURE_LOOT = 'loot',
         FIXTURE_FEATURE = 'feature',
         
-        // Units: what weights (grams) and volumes (cubic centimetres) are shown in
+        // Units: what weights (grams) and volumes (cubic centimeters) are shown in
         GRAMS_PER_POUND = 453.59237,
         CM3_PER_GALLON = 3785.411784,
         // n to 3 significant figures, but no more than 2 decimals (a whole number from 100),
@@ -51,6 +51,7 @@
             cornerRadius:6,
             btnHeight:24,
             rowHeight:28,
+            lineHeight:22, // a line of a sheet or a grid (the character sheet's, the Inventory's)
             
             fontSizeMicro:'10px',
             fontSizeSmall:'12px',
@@ -85,6 +86,8 @@
         
         // Items (see Items.js)
         ITEM_GOLD:'gold_coin', // gold: what loot gives, and placing a piece costs
+        ITEM_BANDAGE:'bandage', // what First Aid uses (see SkillUses.js)
+        ITEM_LOCK_PICK:'lock_pick', // what Lockpicking uses
         // Where a piece can equip things (an item kind's equip.slot: see Items.js)
         EQUIP_SLOTS:['weapon', 'offhand', 'body', 'head', 'hands', 'feet'],
         MAX_INCREMENT:6, // the most a weapon's range increment can be, in hexes (see Attacks.js)
@@ -126,6 +129,21 @@
         MISFIT_VARS: ['misfit'],
         XP_VARS: [VAR_XP, 'rank', 'parentRank', VAR_LEVEL], // the parentXPShare and childXPBonus rules'
         MULTI_KILL_VARS: [VAR_XP, 'killCount', VAR_LEVEL], // the multiKillBonusXP rule's
+        SKILL_LEVEL_VARS: [VAR_LEVEL], // the skillLevelXp rule's: a skill's level from its XP
+        SKILL_VALUE_VARS: ['skill', 'ability', 'modifiers'], // the baseSkillValue rule's (see Skills.skillValue)
+        DEFEND_VARS: ['stopped'], // the xpDefendStep rule's: how much of an attack was stopped
+        // the accuracy and damage bonus rules' (see Skills.attackRule): a piece's level and
+        // stats, and its attack's skill's level and value
+        ATTACK_VARS: [VAR_LEVEL, ...STATS, 'skill', 'value'],
+        DEFENSE_VARS: [VAR_LEVEL, ...STATS, 'dodge'], // the defense rule's: with its Dodge's value
+        WORN_VARS: ['skill'], // the wornArmorBonus and wornDefenseBonus rules': a skill's level
+        BOUGHT_VARS: ['earned'], // the skillBoughtMax rule's: a skill's level from its XP
+        FAVORED_VARS: ['base', VAR_LEVEL], // the favoredSkillsByLevel rule's: how many a piece favored when made
+        // the skillCheck rule's (see SkillUses.js): the skill's value, and the task's difficulty
+        CHECK_VARS: ['value', 'difficulty'],
+        USE_XP_VARS: ['difficulty', 'value', 'success'], // the useXp rule's: with the skill's value
+        FIRST_AID_VARS: ['value'], // the firstAidHeal rule's: First Aid's value
+        LOCK_VARS: ['skill'], // the lockPickBreak rule's: Lockpicking's level
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
         COST_VARS: ['coreLevel', 'maxLevel', 'levels'], // the cost rules': your core's level, your highest, and your pieces' together (see Game.costRule)
         
@@ -187,7 +205,7 @@
             
             // What weights and volumes are shown in (a preference): "metric" (kilograms and
             // litres) or "imperial" (pounds and US gallons). The game keeps them in grams
-            // and cubic centimetres.
+            // and cubic centimeters.
             UNITS:'metric',
             
             // Shadows of solids and holes (see Render.js), from one light: angle (degrees
@@ -269,7 +287,7 @@
             },
             
             // Fog of war: you see enemies only on cells in sight of one of your pieces: within
-            // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centres not
+            // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centers not
             // blocked by solid tiles. Tiles stay shown once seen.
             VISION:{
                 fog:true
@@ -281,6 +299,18 @@
         ICON_CHECKED:'✓',
         ICON_UNCHECKED:'✗',
         ICON_CANCEL:'X',
+        ICON_OPEN:'○',      // a goal not met yet, or a penalty not incurred
+        ICON_ALERT:'!',     // a penalty incurred
+        ICON_DIR:'./img/icons/', // the icons (Lucide SVGs) buttons and the board use, by name
+        
+        // What's kept in localStorage, under these keys (shared with TimeCorps on GitHub
+        // Pages, so all start with "hc."): the saved game (see Persistence.js), the
+        // preferences (Settings.js), the last character made, whether the help's been seen,
+        // and, for tests, whether to start straight away (App.js: quickStart)
+        STORAGE_KEYS:{
+            save:'hc.save', prefs:'hc.prefs', character:'hc.character', helpSeen:'hc.helpSeen',
+            quickStart:'hc.quickStart'
+        },
         
         loadTxt: (url, callback) => {
             M.doFetch(url, {}, true,
@@ -337,11 +367,19 @@
         isNatNum: v => Number.isInteger(v) && v >= 0,
         isIntOfAtLeast: (v, min=0) => Number.isInteger(v) && v >= min,
         isIntBetween: (v, min=0, max=Infinity) => Number.isInteger(v) && v >= min && v <= max,
+        // v, kept from min to max
+        clamp: (v, min, max) => Math.min(max, Math.max(min, v)),
+        // A whole number from min to max (both can come up), by rng (Math.random if not given)
+        rollBetween: (min, max, rng=Math.random) => min + Math.floor(rng() * (max - min + 1)),
+        // A d100 roll, from 1 to 100, by rng
+        rollD100: rng => 1 + Math.floor(rng() * 100),
+        // Whether id is a fine pick from list: one of it, or none if it's empty
+        pickFits: (list, id) => list.length ? list.includes(id) : id == null,
         
         // Formatting
         formatAp: ap => String(ap / AP_UNIT),
         formatXp: xp => String(xp / XP_UNIT),
-        // A weight (grams) or a volume (cubic centimetres) in the Units preference's units,
+        // A weight (grams) or a volume (cubic centimeters) in the Units preference's units,
         // e.g. "2.36 kg", "5.2 lb", "0.3 L", "0.08 gal"
         formatWeight: g => pkg.hc.cfg.UNITS === 'imperial' ?
             roughly(g / GRAMS_PER_POUND) + ' lb' : roughly(g / 1000) + ' kg',

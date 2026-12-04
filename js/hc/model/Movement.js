@@ -577,7 +577,7 @@
             view (see takeTeleported). */
         teleportStep: function(p, x, y) {
             const t = p?.owner === 'player' ? this.teleporterAt(x, y) : null,
-                i = t ? this.neighbours(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
+                i = t ? this.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
             if (i < 0) return null;
             const [dx, dy] = pkg.hex.dirs[i],
                 cost = this.moveCost(p, {moves:[[p.id, x, y]]});

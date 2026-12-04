@@ -304,7 +304,7 @@ test('down from the caverns to the ice caverns and back, by their teleporters', 
                 g.gameMap.board.set(g.key(x, y), c.id);
             },
             // (Next to it, open, and the way into it from there)
-            beside = t => g.neighbours(t.x, t.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y)),
+            beside = t => g.neighbors(t.x, t.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y)),
             out = {defs:Object.keys(g.mapDefs).sort()};
         for (const e of g.piecesOf('enemy')) g.removePiece(e);
         put(...beside(down));
@@ -338,7 +338,7 @@ test('in the ice caverns, the info panel shows their seed; the caverns\' goal on
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), down = g.gameMap.teleporters.byId.get('way_down'),
-            [x, y] = g.neighbours(down.x, down.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
+            [x, y] = g.neighbors(down.x, down.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
         for (const e of g.piecesOf('enemy')) g.removePiece(e);
         g.gameMap.board.delete(g.key(c.x, c.y));
         c.x = x;

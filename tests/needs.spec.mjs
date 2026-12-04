@@ -109,7 +109,7 @@ test('needs can change stats (fatigue\'s rules, 0 for now)', async ({page}) => {
         g.setNeed(c, 'fatigue', 1000);
         out.push(g.statVars(c).str);
         g.gameMap.rules.fatigueLowStats = '-2';
-        out.push(g.statVars(c).str, g.statRule('defence', c));
+        out.push(g.statVars(c).str, g.statRule('defense', c));
         return out;
     });
     expect(r).toEqual([10, 10, 8, 9]);

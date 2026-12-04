@@ -11,7 +11,7 @@
     } = pkg;
     
     pkg.Terrain = new JS.Module('Terrain', {
-        // ---- Neighbours, through bridges ----
+        // ---- Neighbors, through bridges ----
         // What's next to what, and how far apart they are, for what pieces do (steps, links,
         // reach): through the level bridges (see Bridges.js: every map's, in the world, see
         // GameMap.js), as if their rows weren't there and the places they join met. (How the
@@ -25,7 +25,7 @@
         },
         
         /*  The six cells next to (x, y) (see step), in the order of hex.dirs: [[x, y], ...]. */
-        neighbours: function(x, y) {
+        neighbors: function(x, y) {
             return this.world.bridges.at.size ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) :
                 DIRS.map(([dx, dy]) => [x + dx, y + dy]);
         },
@@ -62,7 +62,7 @@
         
         /*  Whether cells a and b (each {x, y}) are next to each other (see step). */
         adjacent: function(a, b) {
-            return this.world.bridges.at.size ? this.neighbours(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
+            return this.world.bridges.at.size ? this.neighbors(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
                 hexDist(a, b) === 1;
         },
         
@@ -302,7 +302,7 @@
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
                         if (bridged) {
-                            for (const [nx, ny] of this.neighbours(x, y)) reach(nx, ny, d + step);
+                            for (const [nx, ny] of this.neighbors(x, y)) reach(nx, ny, d + step);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const ka = kindAt(...over[0]),
                                     kb = kindAt(...(over[1] ?? over[0]));

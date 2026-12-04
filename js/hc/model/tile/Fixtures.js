@@ -25,7 +25,7 @@
     - showPool: whether what's left in it shows (default false).
     - area: which pieces it affects when one of yours enters it: a radius (default 0, just
       the piece on it) or {"radius", "shape"}: "flat" (every piece within the radius
-      alike), "ring" (only those exactly the radius away) or "fade" (full at the centre,
+      alike), "ring" (only those exactly the radius away) or "fade" (full at the center,
       less by steps to nothing a cell past the radius). Nearest first, so the pool can run
       out part way.
     - duration: when it's gone: "exhausted" (the default: once its pool is empty, so
@@ -44,7 +44,7 @@
       state.
     - cover: what it takes off the accuracy of a shot, a throw or a reach past it (0 if
       not given), or a formula of its state (see Attacks.js).
-    - defence: how hard it is to hit, as a piece's defence (0 if not given), or a formula
+    - defense: how hard it is to hit, as a piece's defense (0 if not given), or a formula
       of its state (see Attacks.strikeThing).
     - moveCost: what stepping onto it costs, times the floor's (default 1), or a formula of
       its state: 0 or less, it's in the way, as a solid is (nothing can step onto it, be
@@ -52,7 +52,7 @@
     - floor: the floor subtype it leaves under it when it's gone.
     - destroyInto: the kind of fixture it leaves when it's gone (when it's broken, used up
       or its countdown runs out), revealed if it was.
-    - fillColor, borderColor: a feature's colours (any CSS colour, or a --variable).
+    - fillColor, borderColor: a feature's colors (any CSS color, or a --variable).
     - shape: how a feature is drawn: "hex" (the default: a hexagon inside its cell) or
       "door" (see Render.js).
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
@@ -82,6 +82,13 @@
     When a container is gone, what was in it falls on the ground where it was.
     - decay: if it decays, when and into what fixture (see Decayable.js): it's gone as if
       broken (see removeFixture), what it decays into (if anything) in its place.
+    - lock: {"chance", "difficulty":[min, max]}: chance % of them are made locked (its
+      state's "locked", which it must have, true; lockDifficulty, rolled from the range,
+      saved): see SkillUses.js, Lockpicking. Its actions' whens say what being locked
+      stops (opening).
+    - harvest: {"difficulty", "items", "regrow":[min, max]}: what can be harvested from it
+      while its state's "grown" (which it must have) is true: see SkillUses.js, Harvesting.
+      It regrows (regrowAt, saved) in tickFixtures.
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece; loot gives gold coins to the
@@ -94,7 +101,7 @@
     const {
             Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, TILE_TYPE_FLOOR, ITEM_GOLD,
-            isNatNum, isIntOfAtLeast
+            isNatNum, isIntOfAtLeast, clamp, rollBetween
         } = pkg,
         {isText, isPercent} = Subtypes,
         {I18N:{get:i18n}} = myt,
@@ -194,6 +201,21 @@
             v.every(d => d !== null && typeof d === 'object' && typeof d.text === 'string' && d.text && parseFormula(d.when, 1, names) !== undefined) ?
             v.map(d => ({when:parseFormula(d.when, 1, names), text:d.text})) : null,
         
+        /*  A kind's lock (see lock), {chance, difficulty:{min, max}}: null without one,
+            undefined if it doesn't make sense. */
+        parseLock = v => v === undefined ? null : isNatNum(v?.chance) && isPercent(v.chance) && parseSpan(v.difficulty) ?
+            {chance:v.chance, difficulty:parseSpan(v.difficulty)} : undefined,
+        
+        /*  A kind's harvest (see harvest), {difficulty, items, regrow:{min, max}}: null
+            without one, undefined if it doesn't make sense. */
+        parseHarvest = v => v === undefined ? null :
+            isNatNum(v?.difficulty) && parseItemList(v.items) && parseSpan(v.regrow) ?
+                {difficulty:v.difficulty, items:parseItemList(v.items), regrow:parseSpan(v.regrow)} : undefined,
+        
+        // [min, max] as {min, max}, or null.
+        parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
+            {min:v[0], max:v[1]} : null,
+        
         // A kind's own properties: its type; pool and magnitude are {min, max}, or null for
         // an infinite pool or a magnitude of the whole pool (which needs a pool that isn't
         // infinite; a feature has neither); state, the formulas' variables (names), and
@@ -220,7 +242,7 @@
                     hp:e.hp ?? null,
                     coverage:parseFormula(e.coverage, 100, names),
                     cover:parseFormula(e.cover, 0, names),
-                    defence:parseFormula(e.defence, 0, names),
+                    defense:parseFormula(e.defense, 0, names),
                     moveCost:parseFormula(e.moveCost, 1, names),
                     floor:e.floor || null,
                     destroyInto:e.destroyInto || null,
@@ -233,17 +255,21 @@
                     inventory:e.inventory === undefined ? null : parseLimits(e.inventory) ?? undefined,
                     contents:parseItemList(e.contents),
                     access:parseFormula(e.access, 1, names),
-                    decay:parseDecay(e.decay)
+                    decay:parseDecay(e.decay),
+                    lock:parseLock(e.lock),
+                    harvest:parseHarvest(e.harvest)
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
                     typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
                     (own.hp === null || isIntOfAtLeast(own.hp, 1)) && own.coverage !== undefined &&
-                    own.cover !== undefined && own.defence !== undefined &&
+                    own.cover !== undefined && own.defense !== undefined &&
                     own.moveCost !== undefined &&
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
                     [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
-                    own.inventory !== undefined && own.contents && own.access !== undefined && own.decay !== undefined;
+                    own.inventory !== undefined && own.contents && own.access !== undefined && own.decay !== undefined &&
+                    own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
+                    own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean');
             return ok ? own : null;
         },
         
@@ -275,16 +301,23 @@
             known), with its pool and magnitude rolled (by rng), not yet revealed: {x, y,
             type, subtype, pool, magnitude, uses, revealedAt, shown}, and hp and state (a
             copy of its kind's) if its kind has them, a facing (by rng) if it's orientable,
-            and an inventory, holding its contents (by rng), if it's a container. pool: what's left, or null if
-            infinite; magnitude: what it gives, or null for all that's left; revealedAt:
-            the turn it was revealed, or null; shown: whether its magnitude shows. */
+            and an inventory, holding its contents (by rng), if it's a container; locked,
+            with a lockDifficulty (by rng), as often as its lock says, if it has one. pool:
+            what's left, or null if infinite; magnitude: what it gives, or null for all
+            that's left; revealedAt: the turn it was revealed, or null; shown: whether its
+            magnitude shows. */
         makeFixture: function(x, y, subtype, rng=Math.random, type=FIXTURE_LOOT) {
             const kind = pkg.fixtures.get(subtype) ?? {...FALLBACK, type},
-                roll = r => r ? r.min + Math.floor(rng() * (r.max - r.min + 1)) : null,
+                roll = r => r ? rollBetween(r.min, r.max, rng) : null,
                 f = {x, y, type:kind.type, subtype, pool:roll(kind.pool), magnitude:roll(kind.magnitude), uses:0, revealedAt:null, shown:false};
             if (kind.hp) f.hp = kind.hp;
             if (Object.keys(kind.state).length) f.state = {...kind.state};
             if (kind.orientable) f.facing = Math.floor(rng() * 6);
+            // (Locked, some: see SkillUses.js, Lockpicking)
+            if (kind.lock && rng() * 100 < kind.lock.chance) {
+                f.state.locked = true;
+                f.lockDifficulty = roll(kind.lock.difficulty);
+            }
             if (kind.inventory) {
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng);
@@ -295,7 +328,7 @@
         
         // ---- Features: in the way, seen through, broken ----
         
-        /*  What fixture f's kind's prop (moveCost, coverage, cover or defence: a number or a formula of its
+        /*  What fixture f's kind's prop (moveCost, coverage, cover or defense: a number or a formula of its
             state and hp) comes to for it now. */
         fixtureValue: function(f, prop) {
             const kind = this.fixtureType(f),
@@ -339,7 +372,7 @@
             coverage, or 0 without a material. */
         fixtureOpacity: function(f) {
             const material = this.fixtureType(f).material;
-            return material ? material.opacity * Math.min(100, Math.max(0, this.fixtureValue(f, 'coverage') || 0)) / 100 : 0;
+            return material ? material.opacity * clamp(this.fixtureValue(f, 'coverage') || 0, 0, 100) / 100 : 0;
         },
         
         /*  Whether piece can break fixture f: it's a piece of yours, f has HP, and its most
@@ -407,7 +440,7 @@
             orientable), "any" for one that isn't orientable, or null if it isn't next to
             it. */
         fixtureSide: function(f, x, y) {
-            const dir = this.neighbours(f.x, f.y).findIndex(([nx, ny]) => nx === x && ny === y);
+            const dir = this.neighbors(f.x, f.y).findIndex(([nx, ny]) => nx === x && ny === y);
             let side = null;
             if (dir >= 0) {
                 side = this.fixtureType(f).orientable ? ['front', 'front', 'side', 'back', 'back', 'side'][(dir - f.facing + 6) % 6] : 'any';
@@ -446,34 +479,54 @@
         },
         
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
-            piece of yours asleep there: see Needs.canRouse), then the actions it can do to
-            the fixture there (see fixtureActions), or to a switchable teleporter there you
-            know of ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has
-            the points. */
+            piece of yours asleep there: see Needs.canRouse), 'bandage' (a hurt piece of yours
+            there: see SkillUses.canBandage), then the actions it can do to the fixture there
+            (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
+            canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
+            SkillUses.butcherables), or to a switchable teleporter there you know of
+            ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has the points.
+            At its own cell, only bandaging itself, harvesting and butchering. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
+            const f = this.fixtureAt(x, y),
+                butcher = this.butcherables(p, x, y).map(it => pkg.SkillUses.BUTCHER + it.id);
+            if (x === p.x && y === p.y) {
+                return [...this.canBandage(p, p) ? ['bandage'] : [], ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
+            }
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
                 known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y));
             return [
                 ...q && this.canRouse(p, q) ? ['rouse'] : [],
-                ...this.fixtureActions(p, this.fixtureAt(x, y)),
+                ...q && this.canBandage(p, q) ? ['bandage'] : [],
+                ...this.fixtureActions(p, f),
+                ...this.canPickLock(p, f) ? ['pick-lock'] : [],
+                ...this.canHarvest(p, f) ? ['harvest'] : [],
+                ...butcher,
                 ...t?.switchable && known && this.adjacent(p, t) ? [t.on ? 'teleporter-off' : 'teleporter-on'] : []
             ];
         },
         
-        /*  The cells next to piece p with something it can do with Use (see useActions). */
+        /*  The cells next to piece p, and its own, with something it can do with Use (see
+            useActions). */
         useTargets: function(p) {
             return p?.owner === 'player' && this.canAfford(p) ?
-                this.neighbours(p.x, p.y).map(([x, y]) => ({x, y}))
+                [...this.neighbors(p.x, p.y), [p.x, p.y]].map(([x, y]) => ({x, y}))
                     .filter(c => this.useActions(p, c.x, c.y).length) : [];
         },
         canUse: function(p) {return this.useTargets(p).length > 0;},
         
-        /*  Piece p does action name at (x, y), if it can (see useActions): rouses the piece
-            there, or does it to the fixture there, for an action. Returns whether it did. */
+        /*  Piece p does action name at (x, y), if it can (see useActions): rouses or
+            bandages the piece there, or does it to the fixture there, for an action. Returns
+            whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
+            if (name === 'bandage') return this.playerBandage(p, this.pieceAt(x, y));
+            if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));
+            if (name === 'harvest') return this.playerHarvest(p, this.fixtureAt(x, y));
+            if (name.startsWith(pkg.SkillUses.BUTCHER)) {
+                return this.playerButcher(p, x, y, Number(name.slice(pkg.SkillUses.BUTCHER.length)));
+            }
             if (name === 'teleporter-on' || name === 'teleporter-off') {
                 // (A switchable teleporter: on, or off)
                 const t = this.teleporterAt(x, y),
@@ -547,9 +600,15 @@
                         name = this.fixtureActions(p, f).find(n =>
                             this.fixtureValue({...f, state:this.actedState(f, actions[n])}, 'access'));
                     retval = !!name && this.playerUse(p, x, y, name);
+                    if (!name) this.noteLocked(f);
                 }
             }
             return retval;
+        },
+        
+        /*  If fixture f is locked, says so over it (a step into it did nothing). */
+        noteLocked: function(f) {
+            if (f?.state?.locked) this.fx(f.x, f.y, i18n('fx-locked'), '--miss', {});
         },
         
         /*  Reveals the fixtures your pieces now find (revealMode), and shows the magnitudes
@@ -577,18 +636,17 @@
             for (const type of [FIXTURE_HARM, FIXTURE_HEAL, FIXTURE_LOOT]) {
                 for (const g of pieces) {
                     const f = g.owner === 'player' && this.pieces.has(g.id) ? this.gameMap.fixtures.get(this.key(g.x, g.y)) : null;
-                    if (f?.type === type && !this.over) this.useFixture(f, g);
+                    if (f?.type === type && !this.over) this.useFixture(f);
                 }
             }
         },
         
-        /*  One of your pieces, by, has entered fixture t: it's revealed (with its
-            magnitude), and gives each piece in its area, nearest first, its magnitude (less
-            with fade), as long as its pool lasts (a heal gives only what's needed and keeps
-            the rest). Then it's gone if its pool is empty or it's used up; a heal nobody
-            needed isn't used at all. An enemy a harm hurts was hurt by by (see
-            Game.damage), so it's by's kill if it dies of it. */
-        useFixture: function(t, by) {
+        /*  One of your pieces has entered fixture t: it's revealed (with its magnitude),
+            and gives each piece in its area, nearest first, its magnitude (less with fade),
+            as long as its pool lasts (a heal gives only what's needed and keeps the rest).
+            Then it's gone if its pool is empty or it's used up; a heal nobody needed isn't
+            used at all. An enemy a harm kills is no one's kill (see Game.hurt). */
+        useFixture: function(t) {
             const type = this.fixtureType(t),
                 {radius, shape} = type.area,
                 inArea = p => shape === 'ring' ? this.cellDist(p, t) === radius : this.cellDist(p, t) <= radius,
@@ -605,7 +663,7 @@
                         share = shape === 'fade' ? (radius + 1 - this.cellDist(p, t)) / (radius + 1) : 1,
                         amount = Math.min(Math.round(full * share), t.pool ?? Infinity);
                     if (amount > 0) {
-                        const n = this.fixtureEffect(t, p, amount, by);
+                        const n = this.fixtureEffect(t, p, amount);
                         if (t.pool != null) t.pool -= n;
                         used += n;
                     }
@@ -619,15 +677,15 @@
             }
         },
         
-        // What fixture t, set off by piece by, does to piece p, amount times. Returns how
-        // much of it was used (all of it but for a heal: what it healed).
-        fixtureEffect: function(t, p, amount, by) {
+        // What fixture t does to piece p, amount times. Returns how much of it was used
+        // (all of it but for a heal: what it healed).
+        fixtureEffect: function(t, p, amount) {
             let used = amount;
             if (t.type === FIXTURE_HEAL) {
                 used = this.applyHeal(p, amount);
             } else if (t.type === FIXTURE_HARM) {
                 this.logCombat({kind:'harm', d:this.whoOf(p), dmg:amount});
-                this.damage(p, amount, null, by);
+                this.damage(p, amount, null);
             } else {
                 this.giveItem(p, this.makeItem(ITEM_GOLD, amount));
                 this.lootTaken += amount;
@@ -637,9 +695,15 @@
         },
         
         /*  At the end of a turn: the current map's fixtures whose countdown (from when they
-            were revealed) has run out are gone. */
+            were revealed) has run out are gone, and what was harvested that's due to grow
+            back has (see SkillUses.js). */
         tickFixtures: function() {
             for (const t of [...this.gameMap.own(this.gameMap.fixtures)]) {
+                // (What's been harvested grows back: see SkillUses.js)
+                if (t.regrowAt != null && this.turn >= t.regrowAt) {
+                    t.state = {...t.state, grown:true};
+                    delete t.regrowAt;
+                }
                 if (t.revealedAt != null) {
                     const {mode, n} = this.fixtureType(t).duration;
                     if (mode === 'countdown' && this.turn - t.revealedAt >= n) {

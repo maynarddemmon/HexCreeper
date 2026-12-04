@@ -16,7 +16,7 @@
     
     const {
             attrs:{num, expr, tiers, evaluate, pickTier},
-            hexDist,
+            hexDist, clamp,
             VAR_LEVEL
         } = pkg,
         CHALLENGE_VARS = [VAR_LEVEL, 'levels', 'distance', 'size'],
@@ -72,7 +72,7 @@
         importState: function(state) {
             for (const kind of KINDS) {
                 const c = state?.chance?.[kind];
-                if (Number.isFinite(c)) this.chance[kind] = Math.min(100, Math.max(0, c));
+                if (Number.isFinite(c)) this.chance[kind] = clamp(c, 0, 100);
             }
             if (Array.isArray(state?.entered)) {
                 this.entered = new Set(state.entered.filter(id => typeof id === 'string'));
@@ -116,7 +116,7 @@
                 }
             }
             const change = a[kind + 'SpawnChanceModifierOn' + (pieces ? 'Success' : 'Failure')];
-            this.chance[kind] = Math.min(100, Math.max(0, this.chance[kind] + change));
+            this.chance[kind] = clamp(this.chance[kind] + change, 0, 100);
             return pieces;
         },
         

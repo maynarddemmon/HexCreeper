@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, openMenu, menuItem, T, SHEET_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, button, openMenu, menuItem, T, SHEET_TITLE, CANCEL, CLOSE, CONFIRM} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -60,7 +60,7 @@ test('the sheet spends stat points: + and −, what would change in green, Confi
     await page.keyboard.press('h');
     const raise = stat => page.getByRole('button', {name:T('sheet-raise', stat)}),
         lower = stat => page.getByRole('button', {name:T('sheet-lower', stat)}),
-        confirm = button(page, '✓ ' + T('btn-confirm')),
+        confirm = button(page, CONFIRM),
         points = page.getByText(T('sheet-points')).locator('xpath=..');
     await expect(points).toContainText('2');
     await expect(lower('Strength')).toHaveClass(/disabled/);   // not below what it was
@@ -88,17 +88,21 @@ test('Cancel puts the points back; without points the sheet only shows, with Clo
     const wil = await page.evaluate(() => hc.app.game.getPlayerCore().stats.wil);
     await page.keyboard.press('h');
     await page.getByRole('button', {name:T('sheet-raise', T('stat-wil'))}).click();
-    await button(page, '✗ ' + T('btn-cancel')).click();
+    await button(page, CANCEL).click();
     expect(await page.evaluate(() => {
         const c = hc.app.game.getPlayerCore();
         return [c.stats.wil, c.statPoints];
     })).toEqual([wil, {available:2, spent:0}]);
-    await page.evaluate(() => {hc.app.game.getPlayerCore().statPoints.available = 0;});
+    // (Nor skill points: see skills.spec)
+    await page.evaluate(() => {
+        const c = hc.app.game.getPlayerCore();
+        c.statPoints.available = c.skillPoints.available = 0;
+    });
     await page.keyboard.press('h');
     await expect(page.getByText(T('sheet-points'))).toBeHidden();
     await expect(page.getByRole('button', {name:T('sheet-raise', T('stat-wil'))})).toBeHidden();
-    await expect(button(page, '✗ ' + T('btn-cancel'))).toBeHidden();
-    await button(page, 'X ' + T('btn-close')).click();
+    await expect(button(page, CANCEL)).toBeHidden();
+    await button(page, CLOSE).click();
     await expect(page.getByText(T('stat-str'), {exact:true})).toBeHidden();
 });
 
@@ -113,8 +117,8 @@ test('Character is first in the menu, and pulses while the piece has points to s
     await expect(page.getByText(T('sheet-points'))).toBeVisible();
 });
 
-test('a piece of yours with points to spend has an arrow up over it, in the level up colour', async ({page}) => {
-    // Level up colour pixels where the first icon above the core goes.
+test('a piece of yours with points to spend has an arrow up over it, in the level up color', async ({page}) => {
+    // Level up color pixels where the first icon above the core goes.
     const marker = () => page.evaluate(() => {
         const V = hc.view;
         V.cam.size = 80;
@@ -161,7 +165,8 @@ test('the sheet: level, XP and status across it, then stats beside combat (HP an
     await levelUp(page);
     await page.keyboard.press('h');
     await page.getByRole('button', {name:T('sheet-raise', T('stat-con'))}).click();
-    const line = label => page.getByText(label, {exact:true}).last().locator('xpath=..'), // (the sheet's, not the info panel's)
+    // (The sheet's line, not the info panel's, nor the skills grid's heading)
+    const line = label => page.locator('.myt-SheetRow').filter({has:page.getByText(label, {exact:true})}),
         x = label => line(label).evaluate(row => row.parentNode.getBoundingClientRect().x),
         y = label => line(label).evaluate(row => row.getBoundingClientRect().y);
     // The level is a line of its own, above XP, not in the title.
@@ -179,11 +184,14 @@ test('the sheet: level, XP and status across it, then stats beside combat (HP an
     expect(await x('HP')).toBe(await x('Melee accuracy'));
     expect(await y('Strength')).toBe(await y('Action points'));
     const color = locator => locator.evaluate(e => getComputedStyle(e).color),
-        cancelColor = await color(button(page, '✗ ' + T('btn-cancel')));
-    await button(page, '✗ ' + T('btn-cancel')).click();
-    await page.evaluate(() => {hc.app.game.getPlayerCore().statPoints.available = 0;});
+        cancelColor = await color(button(page, CANCEL));
+    await button(page, CANCEL).click();
+    await page.evaluate(() => {
+        const c = hc.app.game.getPlayerCore();
+        c.statPoints.available = c.skillPoints.available = 0;
+    });
     await page.keyboard.press('h');
-    expect(await color(button(page, 'X ' + T('btn-close')))).toBe(cancelColor);
+    expect(await color(button(page, CLOSE))).toBe(cancelColor);
 });
 
 test('opening the character sheet closes the menu', async ({page}) => {
@@ -201,9 +209,9 @@ test('the description can always be edited; Enter there is a new line, not Close
     await description.fill('Small but fierce.');
     await description.press('Enter');
     await description.pressSequentially('Afraid of spiders.');
-    await expect(button(page, 'X ' + T('btn-close'))).toBeVisible();
+    await expect(button(page, CLOSE)).toBeVisible();
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().description)).toBe('Small but fierce.\nAfraid of spiders.');
-    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, CLOSE).click();
     await page.keyboard.press('h');
     await expect(page.getByRole('textbox', {name:T('sheet-description'), exact:true})).toHaveValue('Small but fierce.\nAfraid of spiders.');
 });

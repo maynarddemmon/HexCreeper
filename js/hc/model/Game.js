@@ -27,7 +27,8 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Goals,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
+            pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
@@ -78,7 +79,8 @@
             this.lootOpened = 0;             // loot fixtures emptied
             this.lootTaken = 0;              // gold taken from loot, spent or not
             this.effects = [];               // transient visuals (floating text, flashes)
-            this.pendingKills = [];          // kills of this action, their xp not given yet (see Combat.awardKills)
+            this.pendingKills = [];          // kills of this action, their xp not given yet (see Skills.settleXp)
+            this.pendingXp = new Map();      // what your pieces earned this action, not given yet (see Skills.earnXp)
             this.clearAnimation();
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
@@ -429,24 +431,27 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece: it loses dmg HP points (see hurt).
-        damage: function(target, dmg, attacker, by = attacker) {
-            target.vitals.hp.adjValue(-Math.round(VITAL_UNIT * dmg));
-            return this.hurt(target, dmg, attacker, by);
+        // Damage a piece: it loses dmg HP points (see hurt). With skill (the id of the
+        // skill attacker hit it with), a piece of yours earns of an enemy's damage share,
+        // by the HP it took (see Skills.damaged).
+        damage: function(target, dmg, attacker, skill = null) {
+            const hp = target.vitals.hp, was = hp.value;
+            hp.adjValue(-Math.round(VITAL_UNIT * dmg));
+            if (skill) this.damaged(attacker, target, skill, (was - hp.value) / Math.max(1, hp.effectiveMax - hp.min));
+            return this.hurt(target, dmg, attacker, skill);
         },
         
         // A piece has lost shown HP points (its HP already down: see damage, and
         // Needs.changeHp); returns the list of pieces destroyed (empty if it survived:
         // it's destroyed at its min HP). Destroying a piece also destroys everything
         // linked below it, each leaving its remains where it was (see
-        // Items.leaveRemains). by is the piece the damage is from (the attacker, or who
-        // set off a harm). An enemy remembers the last of your pieces to hurt it
-        // (lastHitBy), whose kill it is (with what was linked below it), however it dies:
-        // that piece earns their xp, once the action is over, with the other kills of the
-        // action (see Combat.awardKills).
-        hurt: function(target, shown, attacker, by = attacker) {
+        // Items.leaveRemains). Killed by attacker, a piece of yours, with skill (the id of
+        // the skill it struck the blow with), that skill earns their kill share (see
+        // Skills.killXp), once the action is over, with the other kills of the action
+        // (see Skills.settleXp); killed by anything else (a harm), no one does.
+        hurt: function(target, shown, attacker, skill = null) {
             this.breakRest(target); // (being hurt ends a rest: see Needs.js)
-            if (by?.owner === 'player' && target.owner === 'enemy') target.lastHitBy = by.id;
+            delete target.bandaged; // (it can be bandaged again: see SkillUses.js)
             this.fx(target.x, target.y, `-${shown}`, '--dmg', {flash:true, bump:attacker ? {from:attacker} : null});
             if (!target.vitals.hp.isEmpty()) return [];
             const lost = this.group(target),
@@ -469,9 +474,10 @@
             this.fx(target.x, target.y, '', col, {burst:true, piece:{...target}});
             if (lost.some(g => g.id === this.playerCoreId)) this.endGame('lost');
             this.recomputeRanks();
-            const enemies = lost.filter(g => g.owner === 'enemy');
-            if (target.lastHitBy != null && enemies.length) {
-                this.pendingKills.push({killerId:target.lastHitBy, count:enemies.length, xp:enemies.reduce((n, g) => n + g.xpValue, 0)});
+            const enemies = lost.filter(g => g.owner !== 'player');
+            if (skill && attacker?.owner === 'player' && enemies.length) {
+                const xp = enemies.reduce((n, g) => n + this.killXp(g), 0);
+                this.pendingKills.push({killerId:attacker.id, skill, count:enemies.length, xp});
             }
             return lost;
         },
@@ -498,6 +504,8 @@
             // Into a fixture in the way that a step does something to (a door: see
             // Fixtures.stepAction): that, if it can, and nothing else.
             const step = piece?.owner === 'player' ? this.stepAction(piece, x, y) : undefined;
+            // (A locked door says so: see SkillUses.js, Lockpicking)
+            if (step === null) this.noteLocked(this.fixtureAt(x, y));
             if (step !== undefined) return !!step && this.playerUse(piece, x, y, step.action);
             const m = piece?.owner === 'player' ? this.findMove(piece, x, y, mode) : null;
             if (!m) return false;
@@ -573,7 +581,7 @@
         canAttack: function(p) {
             return p?.owner === 'player' && this.canAfford(p) &&
                 (this.piecesOf('enemy').some(e => this.attackOption(p, e)) ||
-                    this.neighbours(p.x, p.y).some(([x, y]) => {
+                    this.neighbors(p.x, p.y).some(([x, y]) => {
                         const hit = this.attackAt(p, x, y);
                         return hit && (hit.solid || hit.fixture);
                     }));
@@ -599,7 +607,7 @@
         },
         
         afterPlayerAction: function() {
-            this.awardKills();
+            this.settleXp();
             this.noticeEnemies();
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
@@ -632,8 +640,11 @@
                     }
                     return false;
                 };
-            this.awardKills();
-            if (each(() => this.enemyPhase())) return;
+            this.settleXp();
+            const ended = each(() => this.enemyPhase());
+            // (What your pieces earned stopping the enemies' attacks)
+            this.settleXp();
+            if (ended) return;
             each(() => this.noticeEnemies());
             const core = this.getPlayerCore();
             if (core && !this.getSelected()) this.selectedId = core.id;

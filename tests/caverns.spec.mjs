@@ -22,7 +22,7 @@ const inCaverns = (page, attrs = {}, seed = 7) => page.evaluate(([attrs, seed]) 
     };
 }, [attrs, seed]);
 
-test('the start is open, and its cavern has tunnels to the neighbouring caverns that lead to it', async ({page}) => {
+test('the start is open, and its cavern has tunnels to the neighboring caverns that lead to it', async ({page}) => {
     await startGame(page);
     await inCaverns(page);
     const r = await page.evaluate(() => {
@@ -39,16 +39,16 @@ test('the start is open, and its cavern has tunnels to the neighbouring caverns 
                 }
             }
         }
-        const centre = s => {
+        const center = s => {
             const c = hc.hex.cellAtWorld(s.wx, s.wy);
             return c.x + ',' + c.y;
         };
-        // The neighbouring sites whose way to the start is a tunnel to it.
+        // The neighboring sites whose way to the start is a tunnel to it.
         const children = hc.hex.dirs.filter(([i, j]) => T.parentOf(i, j)?.join() === '0,0');
         return {
             start:window.caves.cell(0, 0),
             children:children.length > 0,
-            reached:children.every(([i, j]) => seen.has(centre(T.site(i, j)))),
+            reached:children.every(([i, j]) => seen.has(center(T.site(i, j)))),
             rock:[...g.gameMap.tiles.values()].filter(t => t.subtype === 'cave_rock').length > seen.size
         };
     });
@@ -56,7 +56,7 @@ test('the start is open, and its cavern has tunnels to the neighbouring caverns 
 });
 
 // From the start, walking over every made cell without a solid or hole tile: whether the
-// centre of every site within r of the start's on the lattice can be reached.
+// center of every site within r of the start's on the lattice can be reached.
 const reachesSites = r => {
     const g = hc.app.game, T = g.gameMap.tileGenerator,
         seen = new Set(['0,0']), todo = [[0, 0]];
@@ -192,7 +192,7 @@ test('only caverns that can be moved to touch are joined, and they open straight
             const g = hc.app.game, T = g.gameMap.tileGenerator,
                 pairs = hc.hex.disk(0, 0, 3).flatMap(s => hc.hex.dirs.map(([di, dj]) => [[s.x, s.y], [s.x + di, s.y + dj]])),
                 joined = pairs.filter(([a, b]) => T.isJoined(a, b)),
-                // Joined to the start's cavern: the straight line between the centres is open.
+                // Joined to the start's cavern: the straight line between the centers is open.
                 toStart = joined.filter(([a]) => a[0] === 0 && a[1] === 0);
             window.caves.make(6);
             return {
@@ -219,7 +219,7 @@ test('crowding packs caverns closer, until they overlap; what can reach a block 
         await inCaverns(page, attrs);
         return page.evaluate(() => {
             const T = hc.app.game.gameMap.tileGenerator,
-                // Caverns sharing cells with a neighbour's.
+                // Caverns sharing cells with a neighbor's.
                 overlaps = hc.hex.disk(0, 0, 2).filter(s => hc.hex.dirs.some(([di, dj]) => {
                     const other = T.cavern(s.x + di, s.y + dj);
                     return [...T.cavern(s.x, s.y)].some(k => other.has(k));
@@ -264,7 +264,7 @@ test('a cell comes out the same whatever order the blocks are made in', async ({
     expect(await made('out')).toEqual(await made('in'));
 });
 
-// Whether a tunnel's cells, but for those in skip (a set of keys), join the centres of the
+// Whether a tunnel's cells, but for those in skip (a set of keys), join the centers of the
 // sites at its ends ([i, j]).
 const tunnelJoins = (a, b, skip = new Set()) => {
     const T = hc.app.game.gameMap.tileGenerator,
@@ -353,7 +353,7 @@ test('with a lot of tangle, a tunnel can turn back on itself for a while', async
 
 test('without tangle a tunnel runs straight; with it, it winds', async ({page}) => {
     await startGame(page);
-    // How far a tunnel's cells get from the straight line between the caverns' centres.
+    // How far a tunnel's cells get from the straight line between the caverns' centers.
     const stray = async tangle => {
         await inCaverns(page, {tangle, tunnelWidthMin:1, tunnelWidthMax:1});
         return page.evaluate(() => {
@@ -525,7 +525,7 @@ test('growth is how much is grown at the start; the rest grows as you explore, a
     expect(r).toEqual({atStart:true, grew:true, capped:true, same:true});
 });
 
-test('places: the start cavern\'s, and the first cavern past a size (nearest its centre); saved', async ({page}) => {
+test('places: the start cavern\'s, and the first cavern past a size (nearest its center); saved', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => {
         const warnings = [], warn = console.warn;

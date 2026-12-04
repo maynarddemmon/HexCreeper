@@ -3,12 +3,12 @@
     
     const {I18N:{get:i18n}, downloadBlob, prettyFormatJSON} = myt,
         
-        {isObj} = pkg,
+        {isObj, STORAGE_KEYS} = pkg,
         
         // Goes up whenever what's saved changes: saves of any other version aren't loaded
         // (nothing is kept just for them).
-        SAVE_FORMAT_VERSION = 25,
-        DEFAULT_STORAGE_KEY = 'hc.save',
+        SAVE_FORMAT_VERSION = 29,
+        DEFAULT_STORAGE_KEY = STORAGE_KEYS.save,
         
         readStorage = key => {
             try {
@@ -48,7 +48,7 @@
             if (!isObj(record.data)) return i18n('save-problem-no-data');
             return null;
         };
-        
+    
     /*  Saves a game to localStorage and restores it, as in TimeCorps. The game's state is
         small, so the whole of it is saved rather than what differs from a new game.
         

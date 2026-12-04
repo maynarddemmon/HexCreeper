@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
 
 /*  Flanking (see Combat.flanking): a piece with two or more hostile pieces next to it loses
-    flankAdjacent (3), flankSplit (4) or flankOpposite (5) defence for each. */
+    flankAdjacent (3), flankSplit (4) or flankOpposite (5) defense for each. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -43,15 +43,15 @@ test('its own side next to it doesn\'t count; the rules set what each takes', as
     expect(r).toEqual([0, -5]);
 });
 
-test('being flanked lowers the defence the hit chance goes by', async ({page}) => {
+test('being flanked lowers the defense the hit chance goes by', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs;
-        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
+        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defense)', hitMin:0, hitMax:100});
         const a = g.addPiece('core', 'enemy', D[0][0], D[0][1]), alone = g.hitChance(a, c);
         g.addPiece('core', 'enemy', D[3][0], D[3][1]);
         return g.hitChance(a, c) - alone;
     });
-    expect(r).toBe(30);      // defence -10, 3% a point
+    expect(r).toBe(30);      // defense -10, 3% a point
 });
 
 test('pointing at an enemy says who\'s flanked, with the odds', async ({page}) => {
@@ -64,5 +64,5 @@ test('pointing at an enemy says who\'s flanked, with the odds', async ({page}) =
     });
     const [dx, dy] = await page.evaluate(() => hc.hex.dirs[0]);
     await page.mouse.move(...await cellOnPage(page, dx, dy));
-    await expect(page.getByText(/you're flanked by 2: defence −10/)).toBeVisible();
+    await expect(page.getByText(/you're flanked by 2: defense −10/)).toBeVisible();
 });

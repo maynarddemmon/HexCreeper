@@ -3,7 +3,7 @@ import {startGame, clearBoard, readData, T, INVENTORY_TITLE, SHEET_TITLE} from '
 
 /*  Equipment (see Items.js): items with an equip, in a piece's slots. */
 
-test('item kinds that can be equipped: a slot, and a weapon\'s damage and penetration, armour\'s armor', async ({page}) => {
+test('item kinds that can be equipped: a slot, and a weapon\'s damage and penetration, armor\'s armor', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => ['long_sword', 'chain_shirt', 'leather_boots', 'corpse'].map(id => hc.items.get(id).equip));
     // As items.json5 has them, with what isn't given at its default (a bound requires
@@ -52,7 +52,7 @@ test('equipping: one in each slot, from what the piece carries itself, for its c
         true, ['long_sword'], 'ap']);
 });
 
-test('a weapon\'s damage and penetration replace the piece\'s own; armour adds to its armor', async ({page}) => {
+test('a weapon\'s damage and penetration replace the piece\'s own; armor adds to its armor', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
@@ -133,8 +133,9 @@ test('the Inventory dialog equips and unequips; the character sheet shows what\'
     await page.keyboard.press('Escape');
     await page.keyboard.press('h');
     await expect(page.getByText('chain shirt', {exact:true})).toBeVisible();
-    // (The sheet's: the hidden Inventory dialog has an Armor too, the chain shirt's type)
-    const armor = page.getByText(T('sheet-armor'), {exact:true}).filter({visible:true}).locator('xpath=..');
+    // (The sheet's line: the hidden Inventory dialog has an Armor too, the chain shirt's type,
+    // and the skills grid has the Armor group)
+    const armor = page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-armor'), {exact:true})});
     await expect(armor).toContainText('2');
 });
 

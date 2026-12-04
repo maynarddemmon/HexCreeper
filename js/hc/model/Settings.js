@@ -16,10 +16,12 @@
     const {I18N:{get:i18n}} = myt,
         
         {
-            isObj,
-            attrs:{num, bool, choice, expr, exprTable, normalize, resolve},
+            isObj, STORAGE_KEYS,
+            attrs:{num, bool, choice, expr, exprTable, numTable, normalize, resolve},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS, MULTI_KILL_VARS, COST_VARS, NEEDS
+            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
+            MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
+            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -45,7 +47,7 @@
             ];
         }),
         
-        PREFS_KEY = 'hc.prefs',
+        PREFS_KEY = STORAGE_KEYS.prefs,
         
         GROUP_DISPLAY = 'display',
         
@@ -80,14 +82,14 @@
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
             rnum('linkRange', 1, 20),       // the farthest a linked piece can get from the one it's linked to
-            rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Combat.awardXp)
+            rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Skills.awardXp)
             // Character creation (see Combat.characterProblem): the stat points to spend, and
             // how far a stat can go below and above its species' typical value.
             rnum('creationPoints', 0, 30),
             rnum('creationNegAdj', 0, 15),
             rnum('creationPosAdj', 0, 15),
             // Combat and action points (see Combat.js). Formulas of a piece's level and stats
-            // (STAT_VARS), rounded down, but the hit chance, of accuracy and defence, the
+            // (STAT_VARS), rounded down, but the hit chance, of accuracy and defense, the
             // damage roll, and action points and xp (kept in hundredths).
             rexpr('maxHp', STAT_VARS),
             // HP's other bounds (see Vitals.js): its min, in points, and its lower and upper,
@@ -95,33 +97,35 @@
             rexpr('minHp', STAT_VARS),
             rexpr('lowerHp', STAT_VARS),
             rexpr('upperHp', STAT_VARS),
-            rexpr('meleeAccuracy', STAT_VARS),
-            rexpr('defence', STAT_VARS),
-            rexpr('hitChance', ['accuracy', 'defence']),
+            // Accuracy and damage bonuses are of the attack's skill too (see Skills.attackRule),
+            // and defense of the piece's Dodge (see Attacks.defenseOf)
+            rexpr('meleeAccuracy', ATTACK_VARS),
+            rexpr('defense', DEFENSE_VARS),
+            rexpr('hitChance', ['accuracy', 'defense']),
             rnum('hitMin', 0, 100),
             rnum('hitMax', 0, 100),
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
-            // from its defence, when there are two or more: all side by side, two with a
+            // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.
             rnum('flankAdjacent', 0, 100, 0.5),
             rnum('flankSplit', 0, 100, 0.5),
             rnum('flankOpposite', 0, 100, 0.5),
             rexpr('damageRoll', DAMAGE_VARS),
-            rexpr('damageBonus', STAT_VARS),
+            rexpr('damageBonus', ATTACK_VARS),
             rexpr('penetrationBonus', STAT_VARS),
             // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,
             // how many increments far a piece throws, what each increment past the first
             // takes from accuracy (of rangeIncrement), what each piece in the way does, and
             // how likely (%) ammo is to break
-            rexpr('thrownAccuracy', STAT_VARS),
-            rexpr('rangedAccuracy', STAT_VARS),
-            rexpr('thrownDamageBonus', STAT_VARS),
-            rexpr('rangedDamageBonus', STAT_VARS),
+            rexpr('thrownAccuracy', ATTACK_VARS),
+            rexpr('rangedAccuracy', ATTACK_VARS),
+            rexpr('thrownDamageBonus', ATTACK_VARS),
+            rexpr('rangedDamageBonus', ATTACK_VARS),
             rexpr('throwIncrements', STAT_VARS),
             rexpr('rangePenalty', RANGE_VARS),
             rexpr('pieceInLine', STAT_VARS),
             rexpr('ammoBreak', STAT_VARS),
-            // What's taken from accuracy (or defence) when a piece's stats are outside what
+            // What's taken from accuracy (or defense) when a piece's stats are outside what
             // its equipment requires (see Items.misfitOf), of misfit, how many points
             rexpr('misfitPenalty', MISFIT_VARS),
             rexpr('xpToLevel', STAT_VARS),
@@ -130,6 +134,40 @@
             rexpr('multiKillBonusXP', MULTI_KILL_VARS), // a killer's xp from a multi-kill
             rexpr('parentXPShare', XP_VARS),   // passed up to a piece's parent, of what it got
             rexpr('childXPBonus', XP_VARS), // more for a piece with a parent
+            // Skills (see Skills.js): the XP a level takes, the level a trained skill starts
+            // at, a skill's value, what untrained and favored skills get of what they earn,
+            // an enemy's xp shares (damage, defend, kill), and what stopping an attack pays.
+            rexpr('skillLevelXp', SKILL_LEVEL_VARS),
+            rnum('trainedStartLevel', 0, 100),
+            rexpr('baseSkillValue', SKILL_VALUE_VARS),
+            rnum('xpMultiplierUntrained', 0, 10, 0.01),
+            rnum('xpMultiplierFavored', 0, 10, 0.01),
+            rnum('xpDamageShare', 0, 1, 0.01),
+            rnum('xpDefendShare', 0, 1, 0.01),
+            rnum('xpKillShare', 0, 1, 0.01),
+            rexpr('xpDefendStep', DEFEND_VARS),
+            // What untrained use takes off a skill's level, {skill:n} (0 for one not given), and
+            // what skill with what's worn adds to armor and defense (see Skills.wornBonus)
+            numTable('untrainedPenalties', undefined, -100, 0),
+            rexpr('wornArmorBonus', WORN_VARS),
+            rexpr('wornDefenseBonus', WORN_VARS),
+            // Skill points (see Skills.spendSkillPoints): how many each level up gives (of the
+            // new level), the most a skill can have bought (of its level from XP), what
+            // training one costs (unless it says), and how many a piece can favor (of how many
+            // it favored when made, and its level)
+            rexpr('skillPointsPerLevel', STAT_VARS),
+            rexpr('skillBoughtMax', BOUGHT_VARS),
+            rnum('skillTrainCost', 0, 100),
+            rexpr('favoredSkillsByLevel', FAVORED_VARS),
+            // Skill checks (see SkillUses.js): the chance (of value and difficulty), kept from
+            // min to max, and the XP a check earns; First Aid's difficulty and what it heals
+            rexpr('skillCheck', CHECK_VARS),
+            rnum('skillCheckMin', 0, 100),
+            rnum('skillCheckMax', 0, 100),
+            rexpr('useXp', USE_XP_VARS),
+            rnum('firstAidDifficulty', 0, 200),
+            rexpr('firstAidHeal', FIRST_AID_VARS),
+            rexpr('lockPickBreak', LOCK_VARS), // how likely (%) a lock pick is to break, each try
             rexpr('apPool', STAT_VARS),
             rexpr('apRecovery', STAT_VARS),
             rexpr('apInitiative', STAT_VARS),
@@ -168,7 +206,7 @@
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),
             // What a piece can carry (see Items.js): the most stacks (each its kind's
-            // capacity), grams and cubic centimetres, of its level and stats.
+            // capacity), grams and cubic centimeters, of its level and stats.
             rexpr('carryCapacity', CAPACITY_VARS),
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),
@@ -193,7 +231,7 @@
             // And what the ground of a cell can hold.
             rnum('groundCapacity', 0, 1000000),
             rnum('groundWeight', 0, 1000000000),  // (grams)
-            rnum('groundVolume', 0, 1000000000),  // (cubic centimetres)
+            rnum('groundVolume', 0, 1000000000),  // (cubic centimeters)
             // Two stacks of a kind that decays are one only if the one with longer to go has
             // no more than this times as long as the other (see Decayable.decayStacks).
             rnum('decayStackFactor', 1, 1000, 0.1),

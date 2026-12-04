@@ -96,7 +96,7 @@ test('outside hardMin and hardMax, it can\'t be equipped; a weapon stats slip th
     expect(r.throw).toEqual([[-1, 0, 'thrown'], [1, 0, 'thrown']]);
 });
 
-test('armour its stats slip past the hardMin of stays on, weighing twice as much', async ({page}) => {
+test('armor its stats slip past the hardMin of stays on, weighing twice as much', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
@@ -114,14 +114,14 @@ test('armour its stats slip past the hardMin of stays on, weighing twice as much
     expect(r[3]).toBe(true);
 });
 
-test('armour outside its min takes from defence', async ({page}) => {
+test('armor outside its min takes from defense', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             shirt = give('chain_shirt');
         g.itemKind(shirt).equip.requires = {con:{min:13, max:null, hardMin:null, hardMax:null}};
         g.playerEquip(c, shirt.id);
-        return g.defenceOf(c) - g.statRule('defence', c);
+        return g.defenseOf(c) - g.statRule('defense', c);
     });
     expect(r).toBe(-6);
 });

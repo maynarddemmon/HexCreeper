@@ -1,13 +1,13 @@
 {
 	// Items: what can be carried, dropped, and put in things (see js/hc/model/Items.js).
 	// Included by init.json5.
-
+	
 	// Each has a "name" and a "description", and
 	//   plural:    its name for more than one (its name with an "s" if not given)
 	//   material:  what it's made of (one of environs.json5's "materials")
-	//   volume:    in cubic centimetres
+	//   volume:    in cubic centimeters
 	//   weight:    in grams; if not given, its volume times its material's density
-	//              (grams a cubic centimetre)
+	//              (grams a cubic centimeter)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
 	//   stack:     the most that make one stack (1 if not given: it doesn't stack)
 	//   autocollect: true if a new stack of it starts flagged to auto-collect (false if
@@ -36,7 +36,7 @@
 	//              {"min":n, "max":n, "hardMin":n, "hardMax":n} (any left out: no bound
 	//              that way), e.g. {"str":{"min":14, "hardMin":11}}. Outside min and max,
 	//              each point takes the misfitPenalty rule's from your piece's accuracy
-	//              with it (from defence, for what isn't a weapon or thrown); outside
+	//              with it (from defense, for what isn't a weapon or thrown); outside
 	//              hardMin and hardMax, it can't be equipped, and is unequipped if its
 	//              stats slip there. damage: a
 	//              weapon's [min, max], in place of the piece's own (its species' or
@@ -65,6 +65,10 @@
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
+	//   subcategory: what sort of weapon or armor it is (short_blade, polearm, bow,
+	//              light_armor, shield...): the skill it's used with is the one with it
+	//              in its "subcategories" (see skills.json5). Every item a piece can equip
+	//              needs one that a skill has.
 	//   decay:     {"byCountdown":n or [min, max], "into":"<item>", "contentsPreserved":true}:
 	//              n turns after it's made (rolled), it becomes into (as many of it, if it
 	//              stacks, else one), or without into it's gone; what's in it goes into what
@@ -79,7 +83,7 @@
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
-	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "container", "money", "remains"],
+	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "container", "money", "remains"],
 	
 	"items":{
 		// Money
@@ -143,6 +147,7 @@
 		// Weapons (from Ouroboros)
 		"dagger":{
 			"category":"weapon",
+			"subcategory":"short_blade",
 			"name":"dagger",
 			"description":"A short blade for close work.",
 			"material":"steel",
@@ -157,6 +162,7 @@
 		},
 		"short_sword":{
 			"category":"weapon",
+			"subcategory":"short_blade",
 			"name":"short sword",
 			"description":"A bronze blade, handy in a tight spot.",
 			"material":"bronze",
@@ -165,6 +171,7 @@
 		},
 		"long_sword":{
 			"category":"weapon",
+			"subcategory":"long_blade",
 			"name":"long sword",
 			"description":"A long steel blade.",
 			"material":"steel",
@@ -173,6 +180,7 @@
 		},
 		"club":{
 			"category":"weapon",
+			"subcategory":"club",
 			"name":"club",
 			"description":"A heavy length of ironwood.",
 			"material":"ironwood",
@@ -181,6 +189,7 @@
 		},
 		"quarterstaff":{
 			"category":"weapon",
+			"subcategory":"staff",
 			"name":"quarterstaff",
 			"description":"A stout oak staff, shod with iron: a walking stick that hits back.",
 			"material":"oakwood",
@@ -189,6 +198,7 @@
 		},
 		"great_club":{
 			"category":"weapon",
+			"subcategory":"club",
 			"name":"great club",
 			"description":"A knotted tree trunk, as long as a man is tall.",
 			"material":"ironwood",
@@ -199,6 +209,7 @@
 		// Reach: two-handed, past the piece next to it
 		"spear":{
 			"category":"weapon",
+			"subcategory":"polearm",
 			"name":"spear",
 			"description":"An ash shaft with a steel head: it keeps foes at bay, and it can be thrown.",
 			"material":"oakwood",
@@ -215,6 +226,7 @@
 		},
 		"pike":{
 			"category":"weapon",
+			"subcategory":"polearm",
 			"name":"pike",
 			"description":"A long spear: deadly two or three hexes off, clumsy up close.",
 			"material":"oakwood",
@@ -227,6 +239,7 @@
 		},
 		"greatsword":{
 			"category":"weapon",
+			"subcategory":"long_blade",
 			"name":"greatsword",
 			"plural":"greatswords",
 			"description":"A two-handed blade, long enough to reach past the foe next to you.",
@@ -241,6 +254,7 @@
 		// Thrown, shot, and what's shot
 		"dart":{
 			"category":"weapon",
+			"subcategory":"dart",
 			"name":"dart",
 			"description":"A weighted throwing dart.",
 			"material":"steel",
@@ -254,6 +268,7 @@
 		},
 		"sling":{
 			"category":"weapon",
+			"subcategory":"sling",
 			"name":"sling",
 			"description":"A leather cradle on two cords, for hurling stones.",
 			"material":"leather",
@@ -265,6 +280,7 @@
 		},
 		"short_bow":{
 			"category":"weapon",
+			"subcategory":"bow",
 			"name":"short bow",
 			"description":"A bow of horn and wood, short enough to draw in a tunnel.",
 			"material":"oakwood",
@@ -299,9 +315,10 @@
 			"missile":{"shape":"line", "length":0.5, "width":0.03}
 		},
 		
-		// Armour
+		// Armor
 		"wooden_shield":{
 			"category":"armor",
+			"subcategory":"shield",
 			"name":"wooden shield",
 			"description":"A round oak shield.",
 			"material":"oakwood",
@@ -310,8 +327,9 @@
 		},
 		"leather_armor":{
 			"category":"armor",
-			"name":"leather armour",
-			"plural":"leather armour",
+			"subcategory":"light_armor",
+			"name":"leather armor",
+			"plural":"leather armor",
 			"description":"A jerkin of boiled leather.",
 			"material":"leather",
 			"volume":3000,
@@ -319,6 +337,7 @@
 		},
 		"chain_shirt":{
 			"category":"armor",
+			"subcategory":"heavy_armor",
 			"name":"chain shirt",
 			"description":"Steel rings, heavy but sure.",
 			"material":"steel",
@@ -327,6 +346,7 @@
 		},
 		"iron_helm":{
 			"category":"armor",
+			"subcategory":"heavy_armor",
 			"name":"iron helm",
 			"description":"A plain iron cap.",
 			"material":"iron",
@@ -335,6 +355,7 @@
 		},
 		"leather_gloves":{
 			"category":"armor",
+			"subcategory":"light_armor",
 			"name":"leather gloves",
 			"plural":"pairs of leather gloves",
 			"description":"Worn but supple. No protection to speak of, yet.",
@@ -344,6 +365,7 @@
 		},
 		"leather_boots":{
 			"category":"armor",
+			"subcategory":"light_armor",
 			"name":"leather boots",
 			"plural":"pairs of leather boots",
 			"description":"Sturdy boots. No protection to speak of, yet.",
@@ -353,6 +375,27 @@
 		},
 		
 		// Food and drink (see js/hc/model/Needs.js)
+		"raw_meat":{
+			"category":"food",
+			"name":"raw meat",
+			"plural":"raw meat",
+			"description":"A cut of raw meat from a carcass (Butchering): tough and gamey, and it won't keep.",
+			"material":"flesh",
+			"volume":300,
+			"stack":10,
+			"satiates":120,
+			"decay":{"byCountdown":[250, 350]}
+		},
+		"cave_mushroom":{
+			"category":"food",
+			"name":"cave mushroom",
+			"description":"A pale mushroom, fresh-picked (Harvesting): filling enough, and it won't keep.",
+			"material":"fungus",
+			"volume":40,
+			"stack":20,
+			"satiates":40,
+			"decay":{"byCountdown":[150, 250]}
+		},
 		"mushroom_jerky":{
 			"category":"food",
 			"name":"mushroom jerky",
@@ -409,6 +452,26 @@
 			"fluid":true,
 			"dose":250,
 			"quench":250
+		},
+		
+		// Medical (see js/hc/model/SkillUses.js)
+		"bandage":{
+			"category":"medical",
+			"name":"bandage",
+			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid).",
+			"material":"cloth",
+			"volume":40,
+			"stack":20
+		},
+		
+		// Tools (see js/hc/model/SkillUses.js)
+		"lock_pick":{
+			"category":"tool",
+			"name":"lock pick",
+			"description":"A thin steel pick for working a lock: Use it on a locked door or chest (Lockpicking). They snap.",
+			"material":"steel",
+			"volume":3,
+			"stack":10
 		},
 		
 		// Containers

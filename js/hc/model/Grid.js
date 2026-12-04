@@ -67,10 +67,10 @@
             return out;
         },
         
-        // Neighbour order matches edge order: edge i joins corner i and i+1.
+        // Neighbor order matches edge order: edge i joins corner i and i+1.
         DIRS = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]];
     
-    /*  Hex grid geometry: axial (q, r) cells stored as (x, y), pointy-top, 6 neighbours,
+    /*  Hex grid geometry: axial (q, r) cells stored as (x, y), pointy-top, 6 neighbors,
         hex distance. World units: one cell is 1 unit across (flat-to-flat). */
     pkg.hex = {
         dirs:DIRS,
@@ -146,8 +146,8 @@
     };
     
     /*  Chunks: hexagons of radius k (3k^2+3k+1 cells) that tile the plane, each with 6
-        neighbours, laid out like cells: chunk (i, j)'s neighbours are as cell (i, j)'s.
-        Chunk (0, 0) is centred on cell (0, 0). (A tile generator's quadrants: see
+        neighbors, laid out like cells: chunk (i, j)'s neighbors are as cell (i, j)'s.
+        Chunk (0, 0) is centered on cell (0, 0). (A tile generator's quadrants: see
         ProximityTileGenerator.js.) */
     pkg.makeChunks = k => {
         // The chunk lattice: hexagons of radius k tile the plane with these basis vectors.
@@ -175,7 +175,7 @@
                 const [x, y] = center(i, j);
                 return {x, y};
             }, // the cell in the middle of chunk (i, j)
-            neighbours: (i, j) => [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1], [i + 1, j - 1], [i - 1, j + 1]],
+            neighbors: (i, j) => [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1], [i + 1, j - 1], [i - 1, j + 1]],
             cells: (i, j) => {
                 const [cq, cr] = center(i, j);
                 return disk(cq, cr, k);

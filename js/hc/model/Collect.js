@@ -71,7 +71,7 @@
         nextCollect: function(p) {
             const stacks = p?.owner === 'player' ? this.collectingStacks(p) : [];
             if (!stacks.length) return null;
-            for (const [x, y] of [[p.x, p.y], ...this.neighbours(p.x, p.y)]) {
+            for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
                 for (const from of this._groundItems(x, y)) {
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
@@ -116,7 +116,7 @@
 
         /*  Marks the corpses on piece p's cell or next to it searched (see above). */
         searchAround: function(p) {
-            for (const [x, y] of [[p.x, p.y], ...this.neighbours(p.x, p.y)]) {
+            for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
                 for (const {item} of this._groundItems(x, y)) {
                     if (item.remainsOf && item.inventory) item.searched = true;
                 }

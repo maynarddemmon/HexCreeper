@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE} from './helpers.mjs';
 
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
@@ -17,7 +17,7 @@ test('help opens on a first visit only, loaded from data/help.txt', async ({page
     const title = page.getByText(T('dlg-help-title'), {exact:true}).filter({visible:true});
     await expect(title).toBeVisible();
     await expect(page.getByText(/Grow it into a swarm of linked pieces/)).toBeVisible();
-    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, CLOSE).click();
     await expect(title).toHaveCount(0);
 
     await page.reload();
@@ -44,7 +44,7 @@ test('New Game shows the map\'s brief, which warns once the game has started', a
     await button(page, T('lbl-new-game')).click();
     await expect(page.getByRole('textbox', {name:T('brief-seed'), exact:true}).filter({visible:true})).toBeVisible();
     await expect(warning).toHaveCount(0);
-    await button(page, '✗ ' + T('btn-cancel')).click();
+    await button(page, CANCEL).click();
     
     await button(page, T('btn-end-turn')).click();
     await button(page, T('lbl-new-game')).click();
@@ -74,7 +74,7 @@ test('after losing, recentering goes to the start cell', async ({page}) => {
         hc.view.cam.x = 40; hc.view.cam.y = -30;
         hc.view.draw();
     });
-    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, CLOSE).click();
     await button(page, T('lbl-center')).click();
     await expect.poll(() => page.evaluate(() => [hc.view.cam.x, hc.view.cam.y])).toEqual([0, 0]); // after the pan
     

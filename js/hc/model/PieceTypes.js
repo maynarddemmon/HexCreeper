@@ -7,11 +7,11 @@
         TWO_PI = 2*PI,
         
         /*  Draws a piece's rank as a symbol inside a circle of radius R (the inside of its
-            border), centred on (cx, cy), in the current fill and stroke styles:
+            border), centered on (cx, cy), in the current fill and stroke styles:
                 1: nothing          2: a vertical line   3: a triangle, point up
                 4: a cross          5: a solid star      6: an asterisk (3 lines)
                 7: a 7 point star   8: 4 lines           9 and up: a star with that many points
-            Lines run edge to edge; ranks 2, 4, 6 and 8 are 1 to 4 lines through the centre,
+            Lines run edge to edge; ranks 2, 4, 6 and 8 are 1 to 4 lines through the center,
             starting with the vertical. */
         drawRankSymbol = (ctx, cx, cy, R, rank) => {
             if (rank <= 1) return;
@@ -64,7 +64,7 @@
                     };
                 
                 // Without the action points to act (opts.spent): inverted (light fill,
-                // coloured ring and level symbol).
+                // colored ring and level symbol).
                 const inv = opts.spent && !opts.ghost;
                 ctx.globalAlpha = opts.ghost ? 0.3 : 1;
                 ctx.fillStyle = pkg.view.css(inv ? '--bg' : o.fill);

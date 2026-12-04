@@ -20,6 +20,11 @@
                    sling and stones)
         stats      stats to change from its baseline (its species' typical ones with its
                    backgrounds' adjustments), {stat:value}
+        train, favor  the skill its character trains and the one it favors, beside its
+                   backgrounds' (see Skills.js): its weapon's (Unarmed with none), if not
+                   given. Its skills are built from its level as an enemy's are (the XP to
+                   get there, shared by its trained skills, a favored one twice: see
+                   Skills.levelSkills)
         items      what it carries in place of what its backgrounds give it, item kind ids
                    ("dart:8" for 8), what can be equipped equipped in order (e.g.
                    ["long_sword", "leather_armor", "iron_helm"]): gear for its level
@@ -56,7 +61,8 @@
         
         DEFAULTS = {
             map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1,
-            rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null
+            rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
+            train:null, favor:null
         },
         
         // Mixed terrain's floors, each with its share of the arena's cells (the rest plain)
@@ -110,8 +116,9 @@
             
             const hero = game.getPlayerCore();
             makeHero(game, hero, opts);
-            const heroIs = heroText(game, hero); // (as it starts: once it's dead, its gear is on its corpse)
             hero.level = opts.level;
+            game.levelSkills(hero);
+            const heroIs = heroText(game, hero); // (as it starts: once it's dead, its gear is on its corpse)
             game.updateMaxHp(hero);
             game.setHp(hero, Infinity);
             hero.ap = game.actionCost(hero);
@@ -184,11 +191,24 @@
                 }
                 game.equipAll(hero);
             }
+            // (Its weapon's skill, trained and favored, unless told otherwise: a bow's, not
+            // what it would hit with next to it)
+            const held = game.equippedIn(hero, 'weapon'),
+                weapon = (held && game.itemSkill(held)) ?? game.attackSkill(hero, null);
+            for (const id of [opts.train ?? weapon, opts.favor ?? weapon]) {
+                if (!pkg.skills.get(id)) throw new Error('Simulation: unknown skill ' + id);
+            }
+            game.trainSkill(hero, opts.train ?? weapon);
+            game.favorSkill(hero, opts.favor ?? weapon);
         },
         
-        /*  What the hero is: "human adventurer hunter: short bow, leather boots". */
+        /*  What the hero is: "human adventurer hunter: short bow, leather boots (bows 3*,
+            dodge 1...)": its skills' levels, favored ones starred. */
         heroText = (game, hero) => [hero.species, ...game.backgroundIds(hero)].join(' ') + ': ' +
-            (game.equipment(hero).map(it => game.itemName(it)).join(', ') || 'unarmed'),
+            (game.equipment(hero).map(it => game.itemName(it)).join(', ') || 'unarmed') + ' (' +
+            game.shownSkills(hero).filter(id => game.isTrained(hero, id) && !pkg.skills.get(id).innate)
+                .map(id => id + ' ' + game.skillLevel(hero, id) + (game.isFavored(hero, id) ? '*' : ''))
+                .join(', ') + ')',
         
         /*  The hero bot's next action (see above). Returns whether it did something. */
         heroAct = (game, hero, tally) => {

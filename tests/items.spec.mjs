@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE} from './helpers.mjs';
 
 /*  Items and inventories (see Items.js). Tests add their own item kinds to the data's:
     "pebble" (1 g, 1 cm³, stacks of 3), "brick" (1 kg, 500 cm³) and "box" (holds 2
@@ -289,7 +289,7 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
         return [c.inventory.items.map(it => it.kind), g.groundAt(c.x, c.y).inventory.items[0].inventory.items.length];
     });
     expect(r).toEqual([['gold_coin', 'dagger'], 0]);
-    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, CLOSE).click();
     await expect(dialog.getByText(INVENTORY_TITLE)).toBeHidden();
 });
 
@@ -450,7 +450,7 @@ test('the Inventory dialog: containers near, Transfer\'s Here, and it stays open
         return [g.turn, c.inventory.items.map(it => it.kind)];
     });
     expect(r).toEqual([2, ['belt_pouch']]);
-    await button(page, 'X ' + T('btn-close')).click();
+    await button(page, CLOSE).click();
     await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeHidden();
 });
 

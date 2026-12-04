@@ -47,9 +47,9 @@
             cfg:{
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
-            ICON_SEPARATOR, ICON_CANCEL,
+            ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
             TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
-            formatAp, formatXp, formatWeight,
+            formatAp, formatXp, formatWeight, clamp,
             VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
         
@@ -59,7 +59,7 @@
         GITHUB_MARK_URL = './img/github-mark.svg',
         
         // Help //
-        HELP_SEEN_KEY = 'hc.helpSeen',
+        HELP_SEEN_KEY = STORAGE_KEYS.helpSeen,
         hasSeenHelp = () => {
             try {
                 return localStorage.getItem(HELP_SEEN_KEY) === 'true';
@@ -76,7 +76,7 @@
         },
         
         // The last character you created, to start the next from (see createCharacter) //
-        LAST_CHARACTER_KEY = 'hc.character',
+        LAST_CHARACTER_KEY = STORAGE_KEYS.character,
         lastCharacter = () => {
             try {
                 return JSON.parse(localStorage.getItem(LAST_CHARACTER_KEY) ?? 'null');
@@ -89,7 +89,7 @@
             without its brief or creating a character: with the last you created. */
         quickStart = () => {
             try {
-                return localStorage.getItem('hc.quickStart') === 'true' && lastCharacter() != null;
+                return localStorage.getItem(STORAGE_KEYS.quickStart) === 'true' && lastCharacter() != null;
             } catch {
                 return false;
             }
@@ -112,7 +112,7 @@
         toggleLog = () => {pkg.settings.set('combatLog', !pkg.cfg.COMBAT_LOG);},
         
         // A damage range, [min, max], as "1–6", or "3" if there's only the one
-        // Sets view's text (or its colour), if it's changed: setting it costs a layout, and
+        // Sets view's text (or its color), if it's changed: setting it costs a layout, and
         // the info panel's are set each frame (see InfoPanel.update).
         setText = (view, text) => {
             if (view._textSet !== text) {
@@ -194,6 +194,9 @@
             return first ? name.charAt(0).toUpperCase() + name.slice(1) : name;
         },
         
+        // A skill's name, by its id (the id, if there's none: data since changed).
+        skillName = id => pkg.skills.get(id)?.name ?? id,
+        
         /*  An entry of the combat log (see Combat.js) in words, after its turn. */
         logLine = e => {
             const a = e.a && logName(e.a, true),
@@ -205,7 +208,12 @@
                 case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;
                 case 'harm': text = i18n('log-harm', d, e.dmg); break;
                 case 'destroyed': text = e.linked ? i18n('log-destroyed-linked', d, e.linked) : i18n('log-destroyed', d); break;
-                case VAR_XP: text = i18n('log-xp', a, formatXp(e.xp)); break;
+                case VAR_XP:
+                    text = e.skills?.length ? i18n('log-xp-skills', a, formatXp(e.xp),
+                        e.skills.map(([id, n]) => i18n('log-xp-skill', skillName(id), formatXp(n))).join(', ')) :
+                        i18n('log-xp', a, formatXp(e.xp));
+                    break;
+                case 'skill': text = i18n('log-skill', a, skillName(e.skill), e.level); break;
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
@@ -215,6 +223,19 @@
                         i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
                     break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
+                case 'bandage':
+                    text = e.self ? i18n('log-bandage-self', a, e.hp, e.roll, e.chance) :
+                        i18n('log-bandage', a, d, e.hp, e.roll, e.chance);
+                    break;
+                case 'pick-lock':
+                    text = i18n(e.success ? 'log-pick-lock' : 'log-pick-lock-fail', a, e.what, e.roll, e.chance) +
+                        (e.broke ? ' ' + i18n('log-pick-broke', a) : '');
+                    break;
+                case 'butcher':
+                case 'harvest':
+                    text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
+                        i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
+                    break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
@@ -225,6 +246,29 @@
         /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
         // The names of the backgrounds with these ids, in a list ('' for none)
         backgroundNames = ids => ids.map(id => pkg.backgrounds.get(id)?.name ?? id).join(', '),
+        
+        // The rows for piece q's skills in its character sheet: every skill a character can
+        // have (not npcOnly), by group, in the data's order within each (see
+        // CharacterSheet.show: describe).
+        skillRows = q => {
+            const groups = pkg.skillGroups(),
+                order = new Map(groups.map((g, i) => [g.id, i]));
+            return pkg.skills.list().filter(s => !s.npcOnly)
+                .sort((s, t) => (order.get(s.group) ?? order.size) - (order.get(t.group) ?? order.size))
+                .map(s => {
+                    const progress = game.skillProgress(q, s.id);
+                    return {
+                        id:s.id, name:s.name, tip:s.description, group:groups.find(g => g.id === s.group)?.name ?? '',
+                        level:game.skillLevel(q, s.id), value:Math.floor(game.skillValue(q, s.id)),
+                        xp:progress ? i18n('sheet-skill-xp', formatXp(progress.xp), formatXp(progress.need)) :
+                            i18n('sheet-skill-max'),
+                        share:progress ? progress.xp / progress.need : 1,
+                        parts:game.skillLevelParts(q, s.id),
+                        trained:game.isTrained(q, s.id), favored:game.isFavored(q, s.id), innate:!!s.innate,
+                        usable:game.canUseSkill(q, s.id)
+                    };
+                });
+        },
         
         describePiece = q => ({
             info:[
@@ -252,11 +296,12 @@
                 [i18n('sheet-recovery'), i18n('sheet-recovery-value', formatAp(game.apRecovery(q)))],
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
                 [i18n('sheet-accuracy'), game.accuracyOf(q)],
-                [i18n('sheet-defence'), game.defenceOf(q)],
+                [i18n('sheet-defense'), game.defenseOf(q)],
                 [i18n('sheet-damage'), formatRange(game.damageRange(q))],
                 [i18n('sheet-penetration'), game.penetrationOf(q)],
                 [i18n('sheet-armor'), game.armorOf(q)]
-            ]
+            ],
+            skills:skillRows(q)
         }),
         
         /*  The character sheet for your piece p (see CharacterSheet): with stat points to
@@ -293,9 +338,19 @@
                 describe:describePiece,
                 needsStats:q => game.hasNeeds(q) ? game.needsStats(q) : null,
                 needsWhy:q => i18n('sheet-stat-needs', game.needWords(q)),
-                preview:adds => game.withStats(p, adds),
-                onConfirm:adds => {
-                    game.spendStatPoints(p, adds);
+                preview:(adds, plan) => game.withSkillPlan(game.withStats(p, adds), plan),
+                // What it can do with its skill points (see Skills.spendSkillPoints)
+                skills:{
+                    points:() => p.skillPoints.available,
+                    cost:plan => game.planCost(plan),
+                    check:plan => game.skillPlanProblem(p, plan),
+                    slots:() => game.favorSlots(p),
+                    steppable:(id, plan) => !pkg.skills.get(id)?.innate &&
+                        (game.isTrained(p, id) || plan.train.includes(id))
+                },
+                onConfirm:(adds, plan) => {
+                    if (Object.keys(adds).length) game.spendStatPoints(p, adds);
+                    game.spendSkillPoints(p, plan);
                     draw();
                 },
                 onInventory:() => {
@@ -335,6 +390,8 @@
                 picks:species => game.characterSlots(species, block).filter(s => !s.fixed).map(({count, choices}) => ({
                     count, choices:choices.map(id => ({id, name:pkg.backgrounds.get(id).name}))
                 })),
+                // (What it can train and favor: see Combat.creationSkills)
+                skills:(species, picked, train) => game.creationSkills(all(species, picked), train),
                 baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
                 range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
                 points:inRules(() => game.creationPoints()),
@@ -430,9 +487,9 @@
                 {
                     id:'sheet',
                     label:() => i18n('btn-sheet'),
-                    tip:() => i18n(sel()?.statPoints?.available > 0 ? 'tip-sheet-points' : 'tip-sheet'),
+                    tip:() => i18n(game.hasChoices(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
                     enabled:() => !!sel(),
-                    attention:() => sel()?.statPoints?.available > 0,
+                    attention:() => game.hasChoices(sel()),
                     run:() => openSheet(sel())
                 },{
                     id:'inventory',
@@ -624,19 +681,39 @@
         }),
         
         /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
-            or the actions it can do to the fixture there, each doing it (see
+            bandage it, pick the lock of the fixture there, harvest it, butcher a corpse
+            there, or the actions it can do to the fixture there, each doing it (see
             Fixtures.useActions and playerUse). */
         makeActionMenu = (p, {x, y}) => {
             const f = game.fixtureAt(x, y),
                 kind = f ? game.fixtureType(f) : null,
+                {SkillUses} = pkg,
+                // (On a piece: see Fixtures.useActions)
                 rouse = name => name === 'rouse',
+                bandage = name => name === 'bandage',
+                // (Skills' uses: see SkillUses.js)
+                skilled = name => name === 'pick-lock' || name === 'harvest',
+                corpse = name => name.startsWith(SkillUses.BUTCHER) ?
+                    game.groundAt(x, y)?.inventory.items
+                        .find(it => it.id === Number(name.slice(SkillUses.BUTCHER.length))) : null,
                 // (A switchable teleporter's: see Fixtures.useActions)
-                switching = name => name.startsWith('teleporter-');
+                switching = name => name.startsWith('teleporter-'),
+                who = () => logName(game.whoOf(game.pieceAt(x, y) ?? p), false),
+                skillTip = name => name === 'pick-lock' ?
+                    i18n('tip-pick-lock', kind.name, game.checkChance(p, SkillUses.SKILL_LOCKPICKING, f.lockDifficulty ?? 0),
+                        Math.round(game.lockPickBreak(p))) :
+                    i18n('tip-harvest', kind.name, game.checkChance(p, SkillUses.SKILL_HARVESTING, kind.harvest.difficulty)),
+                butcherTip = it => i18n('tip-butcher', game.itemName(it), game.checkChance(p, SkillUses.SKILL_BUTCHERING,
+                    pkg.species.get(it.remainsOf.species).butchered.difficulty));
             return new pkg.PieceMenu(gameView, {
                 items:game.useActions(p, x, y).map(name => ({
-                    label:() => rouse(name) ? i18n('btn-rouse') : switching(name) ? i18n('btn-' + name) :
-                        kind.actions[name].label,
+                    label:() => rouse(name) ? i18n('btn-rouse') : bandage(name) ? i18n('btn-bandage') :
+                        skilled(name) ? i18n('btn-' + name) : corpse(name) ? i18n('btn-butcher', game.itemName(corpse(name))) :
+                        switching(name) ? i18n('btn-' + name) : kind.actions[name].label,
                     tip:() => rouse(name) ? i18n('tip-rouse', game.pieceAt(x, y)?.name ?? '') :
+                        bandage(name) ? i18n('tip-bandage', who(), Math.round(10 * game.firstAidHeal(p)) / 10,
+                            game.checkChance(p, SkillUses.SKILL_FIRST_AID, game.gameMap.rules.firstAidDifficulty)) :
+                        skilled(name) ? skillTip(name) : corpse(name) ? butcherTip(corpse(name)) :
                         switching(name) ? i18n('tip-' + name) :
                         i18n('tip-use-action', kind.actions[name].label, kind.name),
                     enabled:() => game.useActions(p, x, y).includes(name),
@@ -709,7 +786,7 @@
             draw();
         },
         
-        // Centres the board on the core, or on the start cell if the core is gone. Animated
+        // Centers the board on the core, or on the start cell if the core is gone. Animated
         // unless animate is false.
         centerOn = (animate = true) => {
             const p = game.getPlayerCore() ?? (([x, y]) => ({x, y}))(game.gameMap.origin);
@@ -720,7 +797,16 @@
         
         INFO_WIDTH = 300,
         
-        /*  A goal or penalty as a line of the info panel, with its state: [text, colour].
+        // Between the parts of the status line (breaking, where ICON_SEPARATOR doesn't)
+        STATUS_SEPARATOR = ' · ',
+        
+        // Each objective's mark, by its kind and status (see objectiveLine)
+        OBJECTIVE_MARKS = {
+            goal:{met:ICON_CHECKED, unmet:ICON_OPEN, failed:ICON_UNCHECKED},
+            penalty:{avoided:ICON_OPEN, incurred:ICON_ALERT, failed:ICON_UNCHECKED}
+        },
+        
+        /*  A goal or penalty as a line of the info panel, with its state: [text, color].
             Good is a goal met or a penalty avoided; bad and locked can't be put right. */
         objectiveLine = (o, state) => {
             const good = pkg.goals.isGood(o, state),
@@ -729,7 +815,7 @@
             if (!o.required) text = i18n('objective-optional', text);
             if (state.locked) text = i18n('objective-locked', text);
             return [
-                i18n('objective-' + o.kind + '-' + status) + ' ' + text,
+                OBJECTIVE_MARKS[o.kind][status] + ' ' + text,
                 good ? colorText : state.locked || o.kind === 'penalty' ? colorError : colorTextMuted
             ];
         },
@@ -789,7 +875,7 @@
                     x:HUD_VALUE_X, y:3 + (self.height - HUD_BAR_HEIGHT) / 2, width:HUD_BAR_WIDTH, height:HUD_BAR_HEIGHT,
                     bgColor:'var(--grid)', roundedCorners:2
                 });
-                // (What its max is short of its base max, in a dimmer shade of its colour, and
+                // (What its max is short of its base max, in a dimmer shade of its color, and
                 // what it's over it, in a brighter one: see show)
                 self._lost = new View(self._track, {
                     height:HUD_BAR_HEIGHT, roundedCorners:2,
@@ -799,7 +885,7 @@
                     height:HUD_BAR_HEIGHT, roundedCorners:2,
                     bgColor:`color-mix(in srgb, color-mix(in srgb, var(${color}) 55%, white) 35%, var(--grid))`
                 });
-                // (Past whole, in a lighter colour: see show)
+                // (Past whole, in a lighter color: see show)
                 self._partial = new View(self._track, {
                     height:HUD_BAR_HEIGHT, bgColor:`var(${color}-partial, transparent)`, roundedCorners:2
                 });
@@ -814,11 +900,11 @@
             
             /*  Shows value of max (as text: shown, in textColor, if given), with marks at the
                 fractions marks (of the bar's width: of max, or of baseMax if that's more).
-                Given whole, the bar's colour goes only to that, and from there to value in its
-                lighter colour (its colour's CSS variable with "-partial": AP's part of a
+                Given whole, the bar's color goes only to that, and from there to value in its
+                lighter color (its color's CSS variable with "-partial": AP's part of a
                 point). Given baseMax (a vital's: see NumericStat.js) other than max (its
                 effective max), the bar is as long as the more of them: what max is short of
-                baseMax shows in a dimmer shade of its colour, and what it's over it in a
+                baseMax shows in a dimmer shade of its color, and what it's over it in a
                 brighter one (filled as far as value goes, and fainter past that). */
             show: function(value, max, text, marks = [], {whole = value, textColor = colorText, baseMax = max} = {}) {
                 const self = this,
@@ -829,7 +915,7 @@
                 self._shown = shown;
                 const track = self._track,
                     scale = Math.max(max, baseMax),
-                    pos = v => track.width * Math.min(1, Math.max(0, scale > 0 ? v / scale : 0)),
+                    pos = v => track.width * clamp(scale > 0 ? v / scale : 0, 0, 1),
                     // (A part narrower than the bar is tall is no taller than it's wide, in
                     // the middle, so its rounded corners still make it round: a dot, not a
                     // sliver.)
@@ -870,7 +956,7 @@
                 self.getIDS().pointerEvents = 'none'; // Let clicks go through to the map.
                 
                 self.selected = new HudLine(self, {label:i18n('info-selected'), valueColor:colorAccent});
-                // (Colours as the bars by the pieces: see index.html.)
+                // (Colors as the bars by the pieces: see index.html.)
                 self.bars = Object.fromEntries([
                     ['ap', '--ap-bar'], ['hp', '--hp-bar'], ...NEEDS.map(n => [n, `--${n}-bar`]),
                     ['encumbrance', '--encumbrance-bar'], ['xp', '--xp-bar']
@@ -1107,7 +1193,9 @@
                                 // Who's flanked (see Combat.flanking), as the odds have it
                                 for (const [who, q] of [['it', at], ['you', sel]]) {
                                     const f = game.flanking(q);
-                                    if (f.adj) status += ' · ' + i18n('status-flanked-' + who, f.count, signed(f.adj));
+                                    if (f.adj) {
+                                        status += STATUS_SEPARATOR + i18n('status-flanked-' + who, f.count, signed(f.adj));
+                                    }
                                 }
                             }
                         } else if (known) {
@@ -1158,14 +1246,15 @@
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
                                     named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
-                                    what = footing ? named + ' · ' + footing : named;
-                                status = status ? status + ' · ' + what : floor.description ? i18n('status-tile', what, floor.description) : what;
+                                    what = footing ? named + STATUS_SEPARATOR + footing : named;
+                                status = status ? status + STATUS_SEPARATOR + what :
+                                    floor.description ? i18n('status-tile', what, floor.description) : what;
                             }
                             // What's on the ground there (see Items.js).
                             const onGround = game.groundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
                             if (onGround.length) {
                                 const what = i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', '));
-                                status = status ? status + ' · ' + what : what;
+                                status = status ? status + STATUS_SEPARATOR + what : what;
                             }
                         }
                     }
@@ -1581,7 +1670,7 @@
                 };
             // (With the menu open, a key is the menu's, so it doesn't stop the turns going by
             // while all your pieces are down: see AutoPilot.interrupt.)
-            // (S centres the view without stopping Go to or Explore: the camera stays on the
+            // (S centers the view without stopping Go to or Explore: the camera stays on the
             // piece going, see centerOn)
             if (k === 's') {
                 handled();

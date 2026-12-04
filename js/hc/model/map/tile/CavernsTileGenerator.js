@@ -2,19 +2,19 @@
     
     Caverns sit at sites on a hidden lattice (spacing from cavernSizeMax), each moved a
     little at random, of cavernSizeMin to cavernSizeMax cells, and irregular: the radius
-    wobbles with the angle. Site (0, 0)'s cavern is centred on the start cell. Some sites
+    wobbles with the angle. Site (0, 0)'s cavern is centered on the start cell. Some sites
     are junctions instead (junctionChance): no cavern, just a point where their tunnels
     meet, so one tunnel leads on into another, or forks.
     
-    Every site but the start's has a tunnel to a neighbouring site nearer the start, so
-    they're all joined, and more tunnels join neighbours at random (loops). A site may be
+    Every site but the start's has a tunnel to a neighboring site nearer the start, so
+    they're all joined, and more tunnels join neighbors at random (loops). A site may be
     a dead end, with no other tunnels (by its kind's dead end schema and factor), but
     only if no other site needs it on its way to the start (see isDeadEnd). A junction that's a dead end
     is a tunnel ending in rock, in one of several ways (deadEndTable). A cavern may
-    also have a tunnel that leaves it and comes back (cavernLoopChance), and neighbouring
+    also have a tunnel that leaves it and comes back (cavernLoopChance), and neighboring
     caverns may be joined directly (cavernJoinChance) rather than by a tunnel.
     
-    A tunnel runs from centre to centre, wandering to the side (tangle) and varying in
+    A tunnel runs from center to center, wandering to the side (tangle) and varying in
     width (tunnelWidthMin to tunnelWidthMax) as it goes. Everything else is rock
     (rockSolid).
     
@@ -37,7 +37,7 @@
     seed (Game.rngFor), so a cell comes out the same whatever order it's made in.
     
     Places (see TileGenerator.parsePlaces): "places":{name:spec}, each a cell in a cavern,
-    the nearest to its centre whose floor is one of floors (by id: the base floor is a cell
+    the nearest to its center whose floor is one of floors (by id: the base floor is a cell
     with no tile; not a solid or a hole, and not the start cell or next to it). spec:
         {"cavern":"start"}  the start's cavern
         {"cavern":"next", "when":"size >= 1000"}  with a maxSize: the first cavern added to
@@ -75,7 +75,7 @@
         WOBBLE_MAX = WOBBLE.reduce((sum, [, amp]) => sum + amp, 0),
         SPINE_RADIUS = 0.75,     // how near a tunnel's path a cell is kept clear
         // The least a tunnel's cells reach either side of its path. Every point is within
-        // 1 / sqrt(3) (0.577) of a cell's centre, so no thinner tunnel can have a gap.
+        // 1 / sqrt(3) (0.577) of a cell's center, so no thinner tunnel can have a gap.
         MIN_REACH = 0.6,
         MAX_STEP = 0.25,         // the farthest apart the points along a tunnel's path are
         DEAD_END_SCHEMAS = () => ['random', 'adaptive'].map(value => ({value, label:value})),
@@ -110,7 +110,7 @@
         loop = (rng, x, y, heading, radius, tangle) => {
             const wobble = WOBBLE.map(([n, amp]) => [n, amp * 2 * tangle * (0.5 + rng() / 2), rng() * TAU]),
                 at = angle => radius * (1 + wobble.reduce((sum, [n, amp, phase]) => sum + amp * cos(n * angle + phase), 0)),
-                // Its centre is ahead, so the point behind it is (x, y).
+                // Its center is ahead, so the point behind it is (x, y).
                 back = heading + PI,
                 cx = x - at(back) * cos(back),
                 cy = y - at(back) * sin(back),
@@ -123,7 +123,7 @@
             return points;
         },
         
-        // Adds the keys of the cells whose centres are within r of world point (px, py).
+        // Adds the keys of the cells whose centers are within r of world point (px, py).
         sweep = (px, py, r, keys) => {
             const c = hex.cellAtWorld(px, py);
             for (const q of hex.disk(c.x, c.y, ceil(r) + 1)) {
@@ -157,8 +157,8 @@
                     } else if (spec.floors !== undefined && (!Array.isArray(spec.floors) || !spec.floors.length ||
                         spec.floors.some(f => !pkg.floors.get(f)))) {
                         why = 'floors must be a list of floors';
-                    } else if (spec.near !== undefined && spec.near !== 'centre') {
-                        why = 'near must be "centre"';
+                    } else if (spec.near !== undefined && spec.near !== 'center') {
+                        why = 'near must be "center"';
                     } else if (spec.cavern === 'next') {
                         try {
                             pkg.expr.compile(spec.when, this.PLACE_VALUES, []);
@@ -189,7 +189,7 @@
                 num('tangle', 40, 0, 100),             // how much tunnels wind (0: straight)
                 num('crowding', 0, 0, 100),            // how closely caverns are packed (0: never touching; 100: overlapping)
                 
-                num('loops', 30, 0, 100),              // % chance two neighbouring sites get another tunnel
+                num('loops', 30, 0, 100),              // % chance two neighboring sites get another tunnel
                 num('junctionChance', 20, 0, 100),     // % of sites (not the start's) that are junctions, with no cavern
                 
                 // Dead ends: sites with only one tunnel (see wantsDeadEnd). A junction that's
@@ -259,7 +259,7 @@
             // round.
             tunnelKey: (a, b) => a < b ? a + '|' + b : b + '|' + a,
             
-            // The neighbours of site (i, j) nearer the start, and farther from it, as [i, j].
+            // The neighbors of site (i, j) nearer the start, and farther from it, as [i, j].
             nearerOf: (i, j) => {
                 const d = hexDist({x:i, y:j}, {x:0, y:0});
                 return hex.dirs.map(([di, dj]) => [i + di, j + dj]).filter(([a, b]) => hexDist({x:a, y:b}, {x:0, y:0}) < d);
@@ -352,7 +352,7 @@
         },
         
         // A place for a level bridge {length, face} at site (i, j)'s cavern (see above): the
-        // row's middle the cavern's reach (its radius at its widest, and 3) from its centre,
+        // row's middle the cavern's reach (its radius at its widest, and 3) from its center,
         // the other way from its face; the cells out from the row both ways its face looks,
         // that far and a cell more, open (forced: see makeBlock), unless they're the start's
         // or next to it. {x, y, from ([x, y], its first cell), dir (the way the row runs)},
@@ -384,7 +384,7 @@
             return {x:from[0], y:from[1], from, dir};
         },
         
-        // The cell of site (i, j)'s cavern nearest its centre whose floor (as the seed
+        // The cell of site (i, j)'s cavern nearest its center whose floor (as the seed
         // makes it: see tileOf) is one of floors, not the start cell or next to it: {x, y},
         // or null (none, or it's a junction).
         placeIn: function(i, j, floors) {
@@ -458,7 +458,7 @@
         piecesMoved: function() {
             const k = BLOCK_RADIUS;
             for (const {x, y, piece} of this.mapCells.lookouts()) {
-                // (Neighbouring blocks' centres are at least (3k + 2) / 2 steps apart; how
+                // (Neighboring blocks' centers are at least (3k + 2) / 2 steps apart; how
                 // far it sees: see Sight.visionOf)
                 const reach = ceil(2 * (this.game.visionOf(piece) + 2 * k) / (3 * k + 2)),
                     [bi, bj] = this.blocks.of(x, y);
@@ -487,7 +487,7 @@
             return !this.network || this.network.sites.has(i + ',' + j);
         },
         
-        // The neighbours [i, j] of site (i, j) in the network that could still be added
+        // The neighbors [i, j] of site (i, j) in the network that could still be added
         // from it (not settled, and in within, a set of keys, if given), or none if it's a
         // dead end or not in it.
         growable: function(i, j, within) {
@@ -497,7 +497,7 @@
         },
         
         // Adds site (i, j) to the network, with a tunnel to its parent ([i, j], or null
-        // for the start's), and tunnels to its other neighbours in it at loops%, and its
+        // for the start's), and tunnels to its other neighbors in it at loops%, and its
         // stream if it has one (see addStream).
         addSite: function(i, j, parent) {
             const n = this.network,
@@ -636,7 +636,7 @@
                     junction = !start && rng() * 100 < a.junctionChance,
                     [nx, ny] = hex.center(i * this.spacing, j * this.spacing),
                     angle = rng() * TAU,
-                    // The start cavern isn't moved, so it's centred on the start cell.
+                    // The start cavern isn't moved, so it's centered on the start cell.
                     shift = start ? 0 : rng() * (junction ? JUNCTION_JITTER : JITTER) * this.spacing,
                     area = a.cavernSizeMin + rng() * (a.cavernSizeMax - a.cavernSizeMin);
                 this.bases.set(key, {
@@ -720,9 +720,9 @@
         
         // Whether site (i, j) would be a dead end, by its kind's schema and factor:
         // "random", at the factor (%); or "adaptive", likelier the more open the ways
-        // around it are (its neighbours whose own rolls are in the top half): at the factor
+        // around it are (its neighbors whose own rolls are in the top half): at the factor
         // with 3 of them open, twice it with all 6, and never with none. (Whether it is one
-        // depends on its neighbours too: see isDeadEnd.)
+        // depends on its neighbors too: see isDeadEnd.)
         wantsDeadEnd: function(i, j) {
             const a = this.attrs,
                 kind = this.siteBase(i, j).junction ? 'tunnel' : 'cavern',
@@ -735,7 +735,7 @@
         },
         
         // Whether site (i, j) is a dead end: it only has the tunnel to its parent. It's one
-        // if it would be (wantsDeadEnd) and no neighbour has it as its parent (see
+        // if it would be (wantsDeadEnd) and no neighbor has it as its parent (see
         // parentOf). Every site still has a parent, so a dead end never cuts anything off.
         isDeadEnd: function(i, j) {
             const key = i + ',' + j;
@@ -749,8 +749,8 @@
             return this.deadEnds.get(key);
         },
         
-        // The neighbouring site [i, j] that site (i, j) has a tunnel to on the way to the
-        // start, or null for the start's: one of its neighbours nearer the start, at random,
+        // The neighboring site [i, j] that site (i, j) has a tunnel to on the way to the
+        // start, or null for the start's: one of its neighbors nearer the start, at random,
         // but one that wouldn't be a dead end if there is one.
         parentOf: function(i, j) {
             if (this.network) return this.network.sites.get(i + ',' + j)?.parent ?? null;
@@ -761,7 +761,7 @@
             return from[floor(this.game.rngFor('cave-parent', i + ',' + j)() * from.length)];
         },
         
-        // Whether neighbouring sites a and b ([i, j]) have a tunnel between them: one is the
+        // Whether neighboring sites a and b ([i, j]) have a tunnel between them: one is the
         // other's parent, or, if neither is a dead end, at random (loops).
         hasTunnel: function(a, b) {
             const same = (p, q) => p !== null && p[0] === q[0] && p[1] === q[1],
@@ -771,7 +771,7 @@
                 !this.isDeadEnd(...a) && !this.isDeadEnd(...b) && this.game.rngFor('cave-loop', tk)() * 100 < this.attrs.loops;
         },
         
-        // Whether neighbouring sites a and b are caverns joined directly (cavernJoinChance)
+        // Whether neighboring sites a and b are caverns joined directly (cavernJoinChance)
         // rather than by a winding tunnel: they're moved toward each other (see canJoin and
         // site) until there's no more than JOIN_GAP of rock between them, and the tunnel
         // between them is straight and as wide as most of the smaller one.
@@ -783,7 +783,7 @@
         // wobble).
         gapBetween: (s, t) => hypot(t.wx - s.wx, t.wy - s.wy) - s.radius - t.radius,
         
-        // Whether neighbouring sites a and b ([i, j]) would be joined (cavernJoinChance), and
+        // Whether neighboring sites a and b ([i, j]) would be joined (cavernJoinChance), and
         // they'd touch once moved toward each other (see site), as far as this join goes:
         // each by half the gap, or all of it toward one that doesn't move (the start's, or
         // in a network the parent), by at most JOIN_SHIFT of the spacing. They're moved
@@ -809,7 +809,7 @@
         
         // The tunnel with key tk: the keys of its cells, of the cells along its path kept
         // clear (its spine), and of those blocked by rubble (its plug: see collapseChance),
-        // {cells, spine, plug}. It runs from the centre of one site to the other's (or
+        // {cells, spine, plug}. It runs from the center of one site to the other's (or
         // straight and wide, if they're joined), heading off a little to one side and
         // turning as it goes: the more tangle, the more it turns and the less it's pulled
         // toward the far end, so above about 25 it can turn back on itself for a while, and
@@ -998,7 +998,7 @@
                 const s = this.site(i, j),
                     rng = this.game.rngFor('cave-cavern-loop', key);
                 if (!s.junction && this.inNetwork(i, j) && rng() * 100 < this.attrs.cavernLoopChance) {
-                    // A curve from the centre, out past the edge one way and back in another
+                    // A curve from the center, out past the edge one way and back in another
                     // 60 to 120 degrees round.
                     const {tunnelWidthMin:w0, tunnelWidthMax:w1} = this.attrs,
                         out = rng() * TAU,
@@ -1012,7 +1012,7 @@
                     for (let n = 0; n <= steps; n++) {
                         const t = n / steps,
                             u = 1 - t,
-                            // A cubic Bezier from the centre back to it, pulled out by the two
+                            // A cubic Bezier from the center back to it, pulled out by the two
                             // control points.
                             px = u * u * u * s.wx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * s.wx,
                             py = u * u * u * s.wy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * s.wy;
@@ -1036,7 +1036,7 @@
         // no tunnel left. So every tunnel or cavern with a stream has one next to it with
         // the stream too. It's a channel of streamFloor along the middle of each tunnel it
         // takes (streamWidth% of it), through the caverns, where it may make a pool of
-        // poolFloor. The start cell and its neighbours stay dry. A stream's tunnel never
+        // poolFloor. The start cell and its neighbors stay dry. A stream's tunnel never
         // collapses.
         //
         // Without a maxSize, it's all from the seed, so a cell comes out the same whatever
@@ -1246,7 +1246,7 @@
                             // What else is open round it (anything that could get round it)
                             near = this.around(...this.siteOf(door.x, door.y)),
                             elsewhere = k => near.caverns.some(c => c.has(k)) || near.tunnels.some(u => u !== t && u.cells.has(k)),
-                            neighbourOpen = sides => sides.some(d => {
+                            neighborOpen = sides => sides.some(d => {
                                 const [dx, dy] = hex.dirs[(facing + d) % 6],
                                     k = (door.x + dx) + ',' + (door.y + dy);
                                 return !walls.has(k) && (t.cells.has(k) || cavern.has(k));
@@ -1254,7 +1254,7 @@
                             ok = t.cells.has(doorKey) && [doorKey, ...walls, ...beyond].every(k => {
                                 const [x, y] = k.split(',').map(Number);
                                 return !elsewhere(k) && hexDist({x, y}, {x:0, y:0}) > 1;
-                            }) && neighbourOpen([0, 1]) && neighbourOpen([3, 4]);
+                            }) && neighborOpen([0, 1]) && neighborOpen([3, 4]);
                         if (ok) retval = {door:doorKey, facing, subtype, walls};
                     }
                 }
@@ -1271,9 +1271,9 @@
         // siteReach apart on the lattice are too far for theirs to.
         near: function(bi, bj) {
             const c = this.blocks.center(bi, bj),
-                centre = this.siteOf(c.x, c.y),
-                {sites, tunnelKeys, caverns, tunnels} = this.around(...centre),
-                wet = this.streamsAround(...centre, this.siteReach),
+                center = this.siteOf(c.x, c.y),
+                {sites, tunnelKeys, caverns, tunnels} = this.around(...center),
+                wet = this.streamsAround(...center, this.siteReach),
                 wetSites = sites.filter(q => wet.sites.has(q.join())),
                 doorways = [...tunnelKeys].flatMap(tk => tk.split('|').map(end => this.doorway(tk, end))).filter(Boolean);
             return {
@@ -1387,7 +1387,7 @@
         
         // What cell (x, y) is, given what's near it (see near): {open, cavern, clear,
         // rubble, water}. Open cells are in a cavern or a tunnel, but not a doorway's wall; clear ones (the tunnels'
-        // spines, and the start cell and its neighbours) are kept free of stalagmites,
+        // spines, and the start cell and its neighbors) are kept free of stalagmites,
         // stalactites and holes; rubble is where a tunnel has collapsed, outside the
         // caverns; water is 'pool' or 'stream' where there's one (not by the start), or null.
         cellOf: function(x, y, near) {
@@ -1414,7 +1414,7 @@
         
         // What the seed puts on cavern floor cell (x, y) by itself: {solid:subtype},
         // {holes:[cell keys], subtype} (a clump of holes starting there: it and 0 to 2 of its
-        // neighbours), or null.
+        // neighbors), or null.
         featureOf: function(x, y) {
             const a = this.attrs,
                 rng = this.game.rngFor('cave-feature', x + ',' + y),

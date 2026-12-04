@@ -12,7 +12,7 @@
     pkg.Links = new JS.Module('Links', {
         // ---- Rank ----
         // rank = max(base, 1 + min(two highest child ranks)), missing children count as 0.
-        // Worked out from the links. It sets how XP is shared (see Combat.awardXp); HP,
+        // Worked out from the links. It sets how XP is shared (see Skills.awardXp); HP,
         // moves and costs come from level (see Combat.js).
         recomputeRanks: function() {
             const all = [...this.pieces.values()],
@@ -57,7 +57,7 @@
             const seen = new Set(),
                 out = [];
             for (const p of from ? [from] : this.piecesOf('player')) {
-                for (const [x, y] of this.neighbours(p.x, p.y)) {
+                for (const [x, y] of this.neighbors(p.x, p.y)) {
                     const k = this.key(x, y);
                     if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) || this.isHarm(x, y)) {
                         continue;

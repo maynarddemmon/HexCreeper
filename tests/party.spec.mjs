@@ -63,7 +63,7 @@ test('the Inventory dialog shows your pieces next to it under Nearby Party, each
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
     await expect(page.getByText(T('inv-party'), {exact:true})).toBeVisible();
     await expect(page.getByText(T('inv-party-member'), {exact:true})).toBeVisible();
-    // Names in your pieces' colour: what the piece and its party carry
+    // Names in your pieces' color: what the piece and its party carry
     const colors = await page.locator('.myt-ItemRow [data-label]').evaluateAll(els => els.map(e => e.style.color));
     expect(colors.length).toBe(4);   // (its club and gold, the piece next to it and its dagger)
     expect(colors.every(c => c === 'var(--core)')).toBe(true);

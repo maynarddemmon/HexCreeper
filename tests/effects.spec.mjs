@@ -37,7 +37,8 @@ test.beforeEach(async ({page}) => {
 test('the game\'s fixtures load, each with its type; bad ones are refused', async ({page}) => {
     const problems = await startGame(page);
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
-        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'], ['barricade', 'broken_barricade', 'wooden_door', 'broken_door', 'wood_scraps', 'chest', 'cabinet', 'table']
+        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'], ['barricade', 'broken_barricade', 'wooden_door', 'broken_door', 'wood_scraps', 'chest', 'cabinet', 'table',
+            'mushroom_patch', 'stalk_clump']
     ]);
     await define(page, 'heal', {
         ok:{name:'ok', pool:3},
@@ -122,7 +123,7 @@ test('an area: flat, ring or fade, nearest first while the pool lasts; harm hits
         return after.map((s, i) => s - before[i]);
     };
     expect(await use('flat')).toEqual([3, 1]);   // the core, on it, first; a gets what's left
-    expect(await use('ring')).toEqual([0, 1]);   // not the centre
+    expect(await use('ring')).toEqual([0, 1]);   // not the center
     expect(await use('fade')).toEqual([4, 2]);   // 4 x 2/2, then 4 x 1/2
     await putFixture(page, 1, 0, 'blast');
     const hp = () => page.evaluate(() => {

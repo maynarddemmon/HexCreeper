@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T} from './helpers.mjs';
+import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T, CONFIRM} from './helpers.mjs';
 
 const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
@@ -35,7 +35,7 @@ const snapshot = page => page.evaluate(() => {
 
 const saveWithButton = async page => {
     await button(page, T('lbl-save')).click();
-    await button(page, '✓ ' + T('btn-confirm')).click();
+    await button(page, CONFIRM).click();
     await expect(page.getByText(T('dlg-save-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
     await button(page, T('btn-acknowledge')).click();
 };
@@ -137,7 +137,7 @@ test('after losing, the last save can be loaded', async ({page}) => {
 const importFile = async (page, contents) => {
     await button(page, T('lbl-import')).click();
     const chooser = page.waitForEvent('filechooser');
-    await button(page, '✓ ' + T('btn-confirm')).click();
+    await button(page, CONFIRM).click();
     await (await chooser).setFiles({name:'save.json', mimeType:'application/json', buffer:Buffer.from(contents)});
 };
 

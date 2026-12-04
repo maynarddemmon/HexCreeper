@@ -10,7 +10,7 @@ const rewrite = (page, file, change) => page.route('**/data/' + file, async rout
 // Serves data/<file> as text.
 const serve = (page, file, text) => page.route('**/data/' + file, route => route.fulfill({status:200, contentType:'text/plain', body:text}));
 
-test('the data is init.json5\'s tables and those of the files it includes: rules, environs, items and entities', async ({page}) => {
+test('the data is init.json5\'s tables and those of the files it includes: rules, environs, items, skills and entities', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => done({
         tables:Object.keys(data).sort(),
@@ -22,7 +22,8 @@ test('the data is init.json5\'s tables and those of the files it includes: rules
     expect(r).toEqual({
         tables:[
             'backgrounds', 'character', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures', 'floors', 'holes',
-            'itemCategories', 'items', 'maps', 'materials', 'rules', 'shadow', 'solids', 'species'
+            'itemCategories', 'items', 'maps', 'materials', 'rules', 'shadow', 'skillGroups', 'skills', 'solids',
+            'species'
         ],
         maps:true, rules:'number', species:true, solids:true
     });

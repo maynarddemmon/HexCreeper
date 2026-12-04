@@ -11,12 +11,14 @@ JS.Packages(file => {
         CONTROL_ROOT = HC_ROOT + 'control/';
     
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
-        'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT',
+        'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.EQUIP_SLOTS','hc.MAX_INCREMENT',
         'hc.NEEDS','hc.VITAL_UNIT',
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.MODIFIER_WEARINESS',
         'hc.MOVE_MODES',
         'hc.STAT_VARS','hc.SLEEP_VARS','hc.COOLDOWN_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.CAPACITY_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
+        'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
+        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
         'hc.COST_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE'
     );
@@ -26,11 +28,12 @@ JS.Packages(file => {
     
     // Component //
     file(COMPONENT_ROOT + 'Misc.js').provides(
-        'hc.WideView','hc.Spacer','hc.Panel','hc.LabeledValue'
+        'hc.WideView','hc.Spacer','hc.Panel','hc.LabeledValue','hc.Bar'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Btn.js').provides(
         'hc.Btn','hc.UnderlineBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn'
     ).requires('hc.theme');
+    file(COMPONENT_ROOT + 'Grid.js').provides('hc.GridCell','hc.GridHeading').requires('hc.Btn','hc.theme');
     file(COMPONENT_ROOT + 'Dialogs.js').provides(
         'hc.dialogUtil','hc.ModalDialog','hc.AckDialog','hc.ConfirmDialog','hc.ThreeColFooter'
     ).requires('hc.IconBtn','hc.UnderlineBtn','hc.Spacer','hc.WideView','hc.Panel');
@@ -55,7 +58,7 @@ JS.Packages(file => {
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.effects','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.effects','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -76,6 +79,16 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
         'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'
     );
+    file(MODEL_ROOT + 'SkillUses.js').provides('hc.SkillUses').requires(
+        'hc.attrs','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS'
+    );
+    file(MODEL_ROOT + 'Skills.js').provides(
+        'hc.Skills','hc.skills','hc.defineSkills','hc.skillGroups','hc.subcategorySkill','hc.warnSkills'
+    ).requires(
+        'hc.Subtypes','hc.attrs','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.SKILL_LEVEL_VARS',
+        'hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS','hc.BOUGHT_VARS',
+        'hc.FAVORED_VARS'
+    );
     file(MODEL_ROOT + 'NumericStat.js').provides('hc.NumericStat','hc.AbsoluteMaxModifier').requires('hc.VITAL_UNIT');
     file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT');
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires(
@@ -94,14 +107,20 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist','hc.COST_VARS','hc.attrs');
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');
-    file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires('hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS','hc.MISFIT_VARS');
+    file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires(
+        'hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.DEFENSE_VARS'
+    );
     file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex');
     file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.hex');
     file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
-    file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires('hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
+        'hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
+        'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
+        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS'
+    );
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     
     
@@ -120,13 +139,14 @@ JS.Packages(file => {
         'hc.ModalDialog','hc.ThreeColFooter','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.Spacer'
     );
     file(VIEW_ROOT + 'InventoryDialog.js').provides('hc.InventoryDialog').requires(
-        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.QuantityDialog'
+        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.QuantityDialog','hc.GridCell','hc.GridHeading',
+        'hc.Bar'
     );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
     );
     file(VIEW_ROOT + 'CharacterSheet.js').provides('hc.CharacterSheet').requires(
-        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.STATS'
+        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.STATS','hc.GridCell','hc.GridHeading','hc.Bar'
     );
     
     // The App's workings, split out of it (see App.js)

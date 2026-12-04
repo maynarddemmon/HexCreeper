@@ -145,9 +145,9 @@
         /*  A value the attr can hold, or undefined: booleans must be booleans, choices one of
             the options, tables {option:weight} with whole-number weights from 0 to 1000,
             exprs formulas that make sense (see compile), exprTables a formula or
-            {key:formula} for some of their keys (numbers taken as formulas), tiers lists of
-            tiers (see isTiers), and numbers are rounded (to a whole number of steps) and
-            clamped. */
+            {key:formula} for some of their keys (numbers taken as formulas), numTables
+            {key:n} with each n in their range, tiers lists of tiers (see isTiers), and
+            numbers are rounded (to a whole number of steps) and clamped. */
         normalize = (def, value) => {
             let retval;
             if (def.type === 'boolean') {
@@ -172,6 +172,9 @@
                 } else if (ok(formula(value))) {
                     retval = formula(value);
                 }
+            } else if (def.type === 'numTable') {
+                const fits = n => Number.isFinite(n) && n >= def.min && n <= def.max;
+                if (isObj(value) && Object.values(value).every(fits)) retval = {...value};
             } else if (def.type === 'tiers') {
                 if (isTiers(def, value)) retval = value.map(t => ({...t, table:{...t.table}}));
             } else {
@@ -204,6 +207,10 @@
             formulas; a key not given is 0), or one formula for them all. See
             evaluateTable. */
         exprTable: (id, defaultValue, keys, names) => ({id, type:'exprTable', defaultValue, keys, names}),
+        
+        /*  Numbers by name, {key:n}, each from min to max (a key not given is 0): any keys
+            (what they name is the user's to check). */
+        numTable: (id, defaultValue, min, max) => ({id, type:'numTable', defaultValue, min, max}),
         
         /*  Tables (as for table) for ranges of a number, [{min, max, table}, ...] (no max:
             min and up), to pick one of the values options() gives from by the number (see

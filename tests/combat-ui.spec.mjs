@@ -25,13 +25,14 @@ test('attacks, kills, xp and harm go into the combat log, which shows its last l
         [true, {kind:'miss', a:you, d:it, roll:expect.any(Number), chance:0}],
         [true, {kind:'hit', a:you, d:it, roll:expect.any(Number), chance:100, dmg:1}],
         [true, {kind:'destroyed', d:it, linked:0}],
-        [true, {kind:'xp', a:you, xp:400}]
+        [true, {kind:'xp', a:you, xp:400, skills:[['unarmed', 400]]}]   // (clearBoard's core has no weapon)
     ]);
     // (Your core by the name you gave it: see TEST_CHARACTER.)
     await expect(page.getByText(/Tess hits Creeper for 1 \(\d+ vs 100%\)\./)).toBeVisible();
     await expect(page.getByText(T('log-destroyed', readName('entities.json5', 'enemies', 'creeper')))).toBeVisible();
     const xp = readData('entities.json5').enemies.creeper.xp;
-    await expect(page.getByText(T('log-xp', TEST_CHARACTER.name, xp))).toBeVisible();
+    await expect(page.getByText(T('log-xp-skills', TEST_CHARACTER.name, xp,
+        T('log-xp-skill', readName('skills.json5', 'skills', 'unarmed'), xp)))).toBeVisible();
     
     await putFixture(page, 0, 1, 'harm', {magnitude:1});
     await page.evaluate(() => hc.app.game.playerAct(hc.app.game.getPlayerCore(), 0, 1));

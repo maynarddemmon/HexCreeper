@@ -268,7 +268,7 @@ test('T with nothing to throw says so; with nothing in range, it still shows the
     })).toEqual([true, id, 0]);
 });
 
-test('solids and fixtures: a target anywhere in range, a hit roll against their defence, what\'s thrown landing short of a solid', async ({page}) => {
+test('solids and fixtures: a target anywhere in range, a hit roll against their defense, what\'s thrown landing short of a solid', async ({page}) => {
     await setUp(page);
     await putTile(page, 3, 0, 'solid', 'stone_wall');
     await putFixture(page, 0, 2, 'barricade');
@@ -279,9 +279,9 @@ test('solids and fixtures: a target anywhere in range, a hit roll against their 
             at = (x, y, throwing) => g.attackTargets(c, throwing).find(t => t.x === x && t.y === y),
             wall = at(3, 0, darts), barricade = at(0, 2, spear), empty = at(2, -2, darts);
         out.found = [wall?.solid, barricade?.fixture, empty && empty.target];
-        out.defence = [g.thingDefence(wall.target, true), g.thingDefence(barricade.target, false)];
+        out.defense = [g.thingDefense(wall.target, true), g.thingDefense(barricade.target, false)];
         out.chance = [g.thingHitChance(c, wall.target, true, wall.attack),
-            g.hitChance(c, wall.target, {attack:wall.attack, defence:0, flank:0})];
+            g.hitChance(c, wall.target, {attack:wall.attack, defense:0, flank:0})];
         out.harm = [g.couldHarm(c, wall), g.couldHarm(c, barricade)];
         // Hits: the barricade takes the spear's damage (darts couldn't harm it); the dart at
         // the wall lands short of it
@@ -304,7 +304,7 @@ test('solids and fixtures: a target anywhere in range, a hit roll against their 
         return out;
     });
     expect(r.found).toEqual([true, true, null]);
-    expect(r.defence).toEqual([0, 2]);
+    expect(r.defense).toEqual([0, 2]);
     expect(r.chance[0]).toBe(r.chance[1]);
     expect(r.harm).toEqual([false, true]);
     expect(r.barricade).toEqual([true, 1]);

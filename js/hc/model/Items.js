@@ -4,9 +4,9 @@
     description, and
         plural     its name for more than one (its name with an "s" if not given)
         material   the id of the material it's made of (see environs.json5's "materials")
-        volume     its volume, in cubic centimetres
+        volume     its volume, in cubic centimeters
         weight     its weight, in grams: if not given, its volume times its material's
-                   density (grams a cubic centimetre)
+                   density (grams a cubic centimeter)
         capacity   the room it takes in an inventory (1 if not given; 0 takes none)
         stack      the most that make one stack (1 if not given: it doesn't stack)
         inventory  if things can be put in it: {capacity, weight, volume}, the most it can
@@ -36,6 +36,9 @@
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given
+        subcategory  what sort of weapon or armor it is (short_blade, bow, shield...):
+                   the skill using it uses is the one with it (see Skills.js). Everything
+                   with equip needs one a skill has.
         decay      if it decays, when and into what (see Decayable.js): an item decayed
                    into a kind that stacks is as many of it, else one; what was in it goes
                    into what held it (a piece's, or the ground under it, if it can't
@@ -88,7 +91,7 @@
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
             STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
             formatVolume,
-            isNatNum, isIntOfAtLeast
+            isNatNum, isIntOfAtLeast, rollBetween
         } = pkg,
         {isText, isNum} = Subtypes,
         
@@ -120,7 +123,10 @@
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
-                {dose = 1, consumeCost = null, fluid = false, category = null, autocollect = false} = entry,
+                {
+                    dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
+                    autocollect = false
+                } = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
@@ -130,14 +136,15 @@
                     Object.values(effects).every(Boolean) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
-                    (category === null || isText(category)) && decay !== undefined && typeof autocollect === 'boolean';
+                    (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
+                    decay !== undefined && typeof autocollect === 'boolean';
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category, decay,
-                autocollect:autocollect && stack > 1
+                capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
+                subcategory, decay, autocollect:autocollect && stack > 1
             } : null;
         },
         
@@ -269,21 +276,21 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
-            decay:null, autocollect:false
+            subcategory:null, decay:null, autocollect:false
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
         howMany = (room, each) => each > 0 ? Math.floor(room / each + 1e-9) : Infinity,
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?, decayAt?,
-        // decayLeft?, remainsOf?, inventory?}, all the way down.
+        // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?,
+        // butchered?, decayAt?, decayLeft?, remainsOf?, inventory?}, all the way down.
         isFlag = v => v === undefined || typeof v === 'boolean',
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
-            [it.equipped, it.autocollect, it.left, it.searched].every(isFlag) &&
+            [it.equipped, it.autocollect, it.left, it.searched, it.butchered].every(isFlag) &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
@@ -355,10 +362,11 @@
         },
         
         /*  What item it is called: its own name, or its kind's (its plural for more
-            than one). */
+            than one); "butchered" if it's been (see SkillUses.js, Butchering). */
         itemName: function(it) {
-            const k = this.itemKind(it);
-            return it.name ?? (it.count === 1 ? k.name : k.plural);
+            const k = this.itemKind(it),
+                name = it.name ?? (it.count === 1 ? k.name : k.plural);
+            return it.butchered ? i18n('item-butchered', name) : name;
         },
         
         /*  Item it in words, as count of it (all of it if not given): "dagger", "12 gold
@@ -376,7 +384,7 @@
             return this.itemKind(it).weight * it.count + inside;
         },
         
-        /*  Item it's volume, in cubic centimetres (not counting what's in it). */
+        /*  Item it's volume, in cubic centimeters (not counting what's in it). */
         itemVolume: function(it) {return this.itemKind(it).volume * it.count;},
         
         /*  Whether item b can go in item a's stack (decaying near enough together: see
@@ -434,7 +442,7 @@
         
         /*  What item it, carried by piece p itself, weighs on it: its weight, or if it's
             equipped, the equippedWeight rule's of it, and if it's worn (all but a weapon
-            and what's to throw: armour, a shield) and p's stats are outside its hardMin or
+            and what's to throw: armor, a shield) and p's stats are outside its hardMin or
             hardMax (see statMisfit: it's too weak for it now, say), the misfitWeight
             rule's times that (twice). */
         carriedWeight: function(p, it) {
@@ -641,7 +649,7 @@
             parseItemList) gives, how many of each rolled by rng, with what's in them. */
         rollItems: function(holder, list, rng) {
             for (const {kind, count:[min, max], contents} of list) {
-                const n = min + Math.floor(rng() * (max - min + 1));
+                const n = rollBetween(min, max, rng);
                 if (contents.length) {
                     // Each its own, with what's in it
                     for (let i = 0; i < n; i++) {
@@ -669,7 +677,7 @@
             (after it's taken something from there). */
         tidyAround: function(p) {
             this.tidyGround(p.x, p.y);
-            for (const [x, y] of this.neighbours(p.x, p.y)) this.tidyGround(x, y);
+            for (const [x, y] of this.neighbors(p.x, p.y)) this.tidyGround(x, y);
         },
         
         /*  The ground at (x, y) is let go of if there's nothing on it. */
@@ -927,7 +935,7 @@
         
         /*  How many points piece p's stats are outside what item it requires (its min and
             max: see statMisfit), all told: what makes using it harder (see
-            Attacks.accuracyOf, Combat.defenceOf). Only for your pieces, for now. */
+            Attacks.accuracyOf, Combat.defenseOf). Only for your pieces, for now. */
         misfitOf: function(p, it) {
             return p.owner === 'player' && it ? this.statMisfit(p, it).reduce((n, m) => n + m.by, 0) : 0;
         },
@@ -978,7 +986,7 @@
                 {ref:'piece', holder:p, open:true, dir:-1},
                 {ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}}}
             ];
-            const around = this.neighbours(p.x, p.y);
+            const around = this.neighbors(p.x, p.y);
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...around.map((c, i) => [i, c])]) {
                 const f = this.fixtureAt(x, y);
                 if (f?.inventory) {
@@ -1221,7 +1229,7 @@
             ('source:x,y'), x, y, dir (as reachHolders'), floor, fluid}. */
         fluidSources: function(p) {
             const out = [];
-            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbours(p.x, p.y).map((c, i) => [i, c])]) {
+            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
                 const at = this.fluidAt(x, y);
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
             }

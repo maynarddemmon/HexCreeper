@@ -56,6 +56,15 @@ export const T = (key, ...args) => {
     return DICTIONARY[key].replace(/\$(\d+)/g, (m, i) => i < args.length ? String(args[i]) : m);
 };
 
+/*  The icons hc.js names (ICON_CHECKED, ICON_UNCHECKED, ICON_CANCEL...), as it has them, and
+    the dialogs' buttons' labels made with them: Start and Confirm (✓), Cancel (✗), Close (X). */
+export const ICONS = Object.fromEntries([...fs.readFileSync(path.join(ROOT, 'js/hc/hc.js'), 'utf8')
+    .matchAll(/\b(ICON_[A-Z_]+):'([^'\\]*)'/g)].map(m => [m[1], m[2]]));
+export const START = ICONS.ICON_CHECKED + ' ' + T('btn-start'),
+    CONFIRM = ICONS.ICON_CHECKED + ' ' + T('btn-confirm'),
+    CANCEL = ICONS.ICON_UNCHECKED + ' ' + T('btn-cancel'),
+    CLOSE = ICONS.ICON_CANCEL + ' ' + T('btn-close');
+
 /*  A 32-bit hash of a string (FNV-1a, as hc.hashString). */
 const hashString = str => {
     let h = 0x811C9DC5;
@@ -65,7 +74,7 @@ const hashString = str => {
 
 /*  Loads the game and waits until it is ready to play. Returns an object that collects page
     errors, console warnings and console errors for the rest of the test.
-
+    
     The help that opens on a first visit is skipped unless skipHelp is false. Your
     character is TEST_CHARACTER (as if you'd created it last time: see waitForGame).
     Requests to other origins (e.g. the Font Awesome CDN
@@ -80,7 +89,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
         if (type === 'warning') problems.warnings.push(msg.text());
         if (type === 'error') problems.errors.push(msg.text());
     });
-
+    
     await page.route(url => url.origin !== BASE_URL, route => route.fulfill({status:200, body:''}));
     await page.route('**/data/init.json5', route => {
         if (!AS_TESTED.has('init.json5')) {
@@ -122,7 +131,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
     await page.addInitScript(ch => {
         if (!localStorage.getItem('hc.character')) localStorage.setItem('hc.character', JSON.stringify(ch));
     }, TEST_CHARACTER);
-
+    
     await page.goto('/index.html');
     await waitForGame(page);
     if (!animate) await noAnimation(page);
@@ -132,7 +141,8 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
 /*  The character tests play: a human urchin (its one background, as the tests' character
     block has it: see test-data.json5), its stats the pair's baseline (the human's
     typical ones with the urchin's statAdj: see Combat.baselineStats), with its creation
-    points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet. All from the
+    points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet, and
+    Polearms trained and favored. All from the
     data, so it can always be created. Tests that depend on its stats read them from the
     game. */
 export const TEST_CHARACTER = (() => {
@@ -162,7 +172,10 @@ export const TEST_CHARACTER = (() => {
             left--;
         }
     }
-    return {name:'Tess', description:'', species:'human', backgrounds:['urchin'], stats};
+    // (Polearms: a skill no background of hers trains, in the tests' data or the game's.)
+    return {
+        name:'Tess', description:'', species:'human', backgrounds:['urchin'], stats, train:'polearms', favor:'polearms'
+    };
 })();
 
 /*  Waits until the App exists and its game has started. Without a save, the game starts
@@ -183,8 +196,8 @@ export const readName = (file, table, id) => readData(file)[table][id].name;
 
 export const waitForGame = async page => {
     const isReady = () => window.hc?.app?.ready && window.hc.app.game.getPlayerCore() != null,
-        start = button(page, '✓ Start'),
-        confirm = button(page, '✓ Confirm');
+        start = button(page, START),
+        confirm = button(page, CONFIRM);
     let stuck = 0;
     while (!await page.evaluate(isReady)) {
         if (await start.count()) await start.click();
@@ -209,9 +222,9 @@ export const noAnimation = page => page.evaluate(() => {
 });
 
 /*  How the camera frames cells, [[x, y]...], once its pan (and zoom) is done (it waits
-    for that): how far (px) the box round the pieces on them (half a hex round each centre)
+    for that): how far (px) the box round the pieces on them (half a hex round each center)
     is in from the follow margin on each side (left, right, top, bottom: negative if past
-    it), and how far the camera's centre is from the middle of the cells (off, in hexes). */
+    it), and how far the camera's center is from the middle of the cells (off, in hexes). */
 export const framing = async (page, cells) => {
     await expect.poll(() => page.evaluate(() => {
         const V = hc.view, [x, y, size] = V.camTarget();
@@ -305,7 +318,7 @@ export const putFixture = (page, x, y, subtype, props = {}) => page.evaluate(([x
     return f;
 }, [x, y, subtype, props]);
 
-/*  Where a cell's centre is on the page, for clicking it. */
+/*  Where a cell's center is on the page, for clicking it. */
 export const cellOnPage = (page, x, y) => page.evaluate(([x, y]) => {
     const r = hc.view.canvas.getBoundingClientRect(),
         [sx, sy] = hc.view.cellCenter(x, y);
@@ -318,8 +331,8 @@ export const button = (page, text) => page.getByRole('button', {name:text, exact
 /*  Starts the game a map's brief is for: Start, then your character confirmed as it
     comes (the last you made: see waitForGame). */
 export const pressStart = async page => {
-    await button(page, '✓ Start').click();
-    await button(page, '✓ Confirm').click();
+    await button(page, START).click();
+    await button(page, CONFIRM).click();
 };
 
 // An item of the selected piece's menu, while it's open.

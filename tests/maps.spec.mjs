@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, button, waitForGame, pressStart, T} from './helpers.mjs';
+import {startGame, button, waitForGame, pressStart, T, CANCEL, CONFIRM} from './helpers.mjs';
 
 const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
@@ -54,7 +54,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
     // Saved, then reloaded: the map and its values come back with the game.
     await page.evaluate(() => {hc.app.game.playerWait();});
     await button(page, T('lbl-save')).click();
-    await button(page, '✓ ' + T('btn-confirm')).click();
+    await button(page, CONFIRM).click();
     await button(page, T('btn-acknowledge')).click();
     await page.reload();
     await waitForGame(page);
@@ -108,7 +108,7 @@ test('a map\'s own seed fills in the brief', async ({page}) => {
     await expect(seedInput(page)).toHaveValue('777');
 });
 
-test('cancelling the brief keeps the game, and its map\'s values', async ({page}) => {
+test('canceling the brief keeps the game, and its map\'s values', async ({page}) => {
     await startGame(page);
     await page.evaluate(() => {hc.app.game.playerWait();});
     const now = () => page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.seed, hc.app.game.turn, hc.app.game.gameMap.tileGenerator.attrs.wallChance, hc.app.game.gameMap.rules.visionRadius]),
@@ -117,7 +117,7 @@ test('cancelling the brief keeps the game, and its map\'s values', async ({page}
     await button(page, 'Play The Warrens').click();
     await expect(seedInput(page)).toBeVisible();
     expect(await now()).toEqual(before); // nothing of the brief's map is in effect till it starts
-    await button(page, '✗ ' + T('btn-cancel')).click();
+    await button(page, CANCEL).click();
     expect(await now()).toEqual(before);
 });
 
