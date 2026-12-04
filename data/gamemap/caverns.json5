@@ -2,6 +2,11 @@
 	"tileGenerator":{
 		"type":"caverns", "baseFloor":"cave_floor", "streamChance":3,
 		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1},
+		// Patches of harder going, now and then a pool of something other than water; and
+		// clumps of holes, now and then lava
+		"floorTable":{"loose_stone":8, "mud":4, "pool":4, "brine_pool":1, "brackish_pool":1, "slime_pool":1, "oil_pool":1,
+			"tar_pool":1, "blood_pool":1},
+		"holeTable":{"pit":6, "chasm":3, "sinkhole":1, "lava_pool":1},
 		"maxSize":2000,
 		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
 		// the way down is in the first cavern past half the caverns' size, and a bridge to

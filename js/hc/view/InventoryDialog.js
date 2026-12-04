@@ -212,7 +212,7 @@
                     show them unsorted (see Items.inventoryOrder). A section for a stream
                     or pool (something to drink from, not to put things in) has drink (why
                     it can't be drunk from, or '') and note (what to say in place of its
-                    rows: an I18N key).
+                    rows: an I18N key, or [key, ...its values]).
                 onSheet()   switches to the piece's character sheet (Character, on the
                     left of the footer)
                 onEndTurn()  ends the turn (Space), the dialog staying open
@@ -291,7 +291,8 @@
                     move('transfer', moving.id, ref), data, true
                 ),
                 note = (box, key) => new Text(box, {
-                    x:padding + CELL_PAD, text:i18n(key), fontSize:fontSizeMedium, textColor:colorTextMuted
+                    x:padding + CELL_PAD, text:Array.isArray(key) ? i18n(...key) : i18n(key), fontSize:fontSizeMedium,
+                    textColor:colorTextMuted
                 }),
                 mono = text => wrapInStyledSpan(text, colorTextMuted, fontFamilyMono, fontSizeSmall),
                 // The use column's buttons' place in cell: from its left, side by side

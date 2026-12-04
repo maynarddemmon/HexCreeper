@@ -202,6 +202,7 @@
             // turns it rested or slept (restTurns, sleepTurns: see Needs.startCooldowns)
             rexpr('restCooldown', COOLDOWN_VARS),
             rexpr('sleepCooldown', COOLDOWN_VARS),
+            rexpr('intoxicationTurns', STAT_VARS), // each stage of drink (see Effects.intoxicate)
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),

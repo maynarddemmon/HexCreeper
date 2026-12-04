@@ -16,7 +16,7 @@
     broken (else the map's base floor; one that isn't known counts as none).
     
     A hole subtype is a kind of hole tile: optionally a fillColor, drawn in place of the
-    usual hole color.
+    usual hole color, and a fluid, as a floor's (a lava pool's).
     
     A floor subtype is a kind of floor tile: open floor that's harder (or easier) going,
     like mud, ice or loose stone. It doesn't block sight or movement, but stepping onto it
@@ -90,9 +90,10 @@
         }
         : null);
     
-    // {id:{name, description, fillColor, shadowLength}}
-    pkg.holes = new Subtypes('hole', h => isText(h.fillColor) && isLength(h.shadowLength)
-        ? {fillColor:h.fillColor || null, shadowLength:h.shadowLength ?? null}
+    // {id:{name, description, fillColor, shadowLength, fluid}}: fluid, as a floor's, the
+    // fluid it's full of (a lava pool's), which a piece next to it can get at, or null
+    pkg.holes = new Subtypes('hole', h => isText(h.fillColor) && isLength(h.shadowLength) && isText(h.fluid)
+        ? {fillColor:h.fillColor || null, shadowLength:h.shadowLength ?? null, fluid:h.fluid || null}
         : null);
     
     /*  Sets the light shadows come from (cfg.SHADOW: angle, color, blur, length, minSize) from

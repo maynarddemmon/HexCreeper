@@ -16,7 +16,9 @@
 	//   inventory: if things can be put in it: {"capacity", "weight", "volume"}, the most
 	//              it can hold (each without limit if not given). One that holds things
 	//              doesn't stack. Its own volume should allow for what it holds.
-	//              "fluids":true: it holds fluids (a flask), and only them.
+	//              "fluids":true: it holds fluids (a flask), and only them (one at a time:
+	//              see "fluidMixes"); "withstands":[traits]: the fluid traits it can hold
+	//              (none if not given: lava's "hot" only goes in what withstands it).
 	//   equip:     if a piece can equip it, or use it as a weapon: {"slot", "damage",
 	//              "penetration", "armor"}. slot: "weapon", "offhand", "body", "head",
 	//              "hands" or "feet", or none (it can't be equipped, but it can be thrown:
@@ -61,7 +63,12 @@
 	//   dose:      how many of it a drink or a bite is (1 if not given)
 	//   consumeCost: what eating or drinking it costs (the consumeCost rule's if not given)
 	//   fluid:     true for a fluid (water): it goes only in what holds fluids, and is
-	//              counted in millilitres (its volume is 1)
+	//              counted in milliliters (its volume is 1)
+	//   traits:    a fluid's traits, ["hot"] (lava): it goes only in what withstands all of
+	//              them (see inventory)
+	//   intoxicates: drinking it makes a piece this status effect (an alcohol's "tipsy"),
+	//              or the next worse one if it's already in that chain (see rules.json5:
+	//              effects, "worse")
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
@@ -84,6 +91,16 @@
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
 	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
+	// What fluids make mixed (see js/hc/model/Items.js: fluidMix): {"mix":[a, b], "into":c}.
+	// Putting b in something holding a (or a in what holds b, both fluids) turns what's
+	// there into c: two fluids, their volumes together; a fluid and something that isn't
+	// (salt), all of the fluid, and one of the other used up. Fluids no mix names can't
+	// go in the same thing.
+	"fluidMixes":[
+		{"mix":["water", "salt_granules"], "into":"salt_water"},
+		{"mix":["water", "salt_crystal"], "into":"salt_water"},
+		{"mix":["water", "slime"], "into":"brackish_water"}
+	],
 	
 	"items":{
 		// Money
@@ -444,7 +461,7 @@
 			"category":"drink",
 			"name":"water",
 			"plural":"water",
-			"description":"Water: a drink is a quarter of a litre.",
+			"description":"Water: a drink is a quarter of a liter.",
 			"material":"water",
 			"volume":1,
 			"stack":1000000,
@@ -452,6 +469,227 @@
 			"fluid":true,
 			"dose":250,
 			"quench":250
+		},
+		// More liquids (see "fluidMixes", below, for what they make mixed)
+		"salt_water":{
+			"category":"drink",
+			"name":"salt water",
+			"plural":"salt water",
+			"description":"Sea-salty water: drinking it leaves you thirstier.",
+			"material":"water",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":-60
+		},
+		"brackish_water":{
+			"category":"drink",
+			"name":"brackish water",
+			"plural":"brackish water",
+			"description":"Murky water: it quenches, a little.",
+			"material":"water",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":100
+		},
+		"milk":{
+			"category":"drink",
+			"name":"milk",
+			"plural":"milk",
+			"description":"Milk: a drink and a little food.",
+			"material":"milk",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":180,
+			"satiates":40
+		},
+		"sap":{
+			"category":"drink",
+			"name":"sap",
+			"plural":"sap",
+			"description":"Thin, sweet sap from cave growths.",
+			"material":"sap",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":120,
+			"satiates":20
+		},
+		"blood":{
+			"category":"drink",
+			"name":"blood",
+			"plural":"blood",
+			"description":"Blood: you could drink it, if you had to.",
+			"material":"blood",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":60,
+			"satiates":20
+		},
+		"wine":{
+			"category":"drink",
+			"name":"wine",
+			"plural":"wine",
+			"description":"Wine: a cup is a quarter of a liter. It goes to your head.",
+			"material":"wine",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":120,
+			"intoxicates":"tipsy"
+		},
+		"ale":{
+			"category":"drink",
+			"name":"ale",
+			"plural":"ale",
+			"description":"Ale: a mug is a quarter of a liter. It goes to your head.",
+			"material":"ale",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":160,
+			"intoxicates":"tipsy"
+		},
+		"mead":{
+			"category":"drink",
+			"name":"mead",
+			"plural":"mead",
+			"description":"Honey wine: a cup is a quarter of a liter. It goes to your head.",
+			"material":"mead",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"quench":120,
+			"satiates":20,
+			"intoxicates":"tipsy"
+		},
+		"whisky":{
+			"category":"drink",
+			"name":"whisky",
+			"plural":"whisky",
+			"description":"Strong spirit: a shot is 50 ml. It goes to your head.",
+			"material":"whisky",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":50,
+			"quench":-10,
+			"intoxicates":"tipsy"
+		},
+		"honey":{
+			"category":"food",
+			"name":"honey",
+			"plural":"honey",
+			"description":"Thick honey: a spoonful or two is filling, and it never spoils.",
+			"material":"honey",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":50,
+			"satiates":80,
+			"quench":-10
+		},
+		"fat":{
+			"category":"food",
+			"name":"fat",
+			"plural":"fat",
+			"description":"Rendered animal fat: greasy, but it fills you.",
+			"material":"fat",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":50,
+			"satiates":60,
+			"quench":-20
+		},
+		"vinegar":{
+			"category":"material",
+			"name":"vinegar",
+			"plural":"vinegar",
+			"description":"Sour vinegar, for preserving and cooking (later).",
+			"material":"vinegar",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"oil":{
+			"category":"material",
+			"name":"oil",
+			"plural":"oil",
+			"description":"Lamp oil: it burns (later).",
+			"material":"oil",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"tar":{
+			"category":"material",
+			"name":"tar",
+			"plural":"tar",
+			"description":"Thick, sticky tar: it burns slowly (later).",
+			"material":"tar",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"slime":{
+			"category":"material",
+			"name":"slime",
+			"plural":"slime",
+			"description":"Green slime from an ooze.",
+			"material":"slime",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"ichor":{
+			"category":"material",
+			"name":"ichor",
+			"plural":"ichor",
+			"description":"A monster's thin, foul blood.",
+			"material":"ichor",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"quicksilver":{
+			"category":"material",
+			"name":"quicksilver",
+			"plural":"quicksilver",
+			"description":"Liquid metal: heavy, poisonous, and worth something.",
+			"material":"quicksilver",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250
+		},
+		"lava":{
+			"category":"material",
+			"name":"lava",
+			"plural":"lava",
+			"description":"Molten rock: only a ceramic vessel holds it.",
+			"material":"lava",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":250,
+			"traits":["hot"]
 		},
 		
 		// Medical (see js/hc/model/SkillUses.js)
@@ -604,11 +842,48 @@
 			"stack":10
 		},
 		
+		// Salt (halite's debris: see environs.json5): put in water, it makes salt water
+		"salt_crystal":{
+			"category":"material",
+			"name":"salt crystal",
+			"description":"A chunk of rock salt.",
+			"material":"halite",
+			"volume":20,
+			"stack":20
+		},
+		"salt_granules":{
+			"category":"material",
+			"name":"salt",
+			"plural":"salt",
+			"description":"A pinch of salt granules.",
+			"material":"halite",
+			"volume":2,
+			"stack":100
+		},
+		
 		// Containers
+		"vial":{
+			"category":"drink",
+			"name":"vial",
+			"description":"A small glass vial: 50 ml of anything but what's hot.",
+			"material":"glass",
+			"volume":60,
+			"weight":40,
+			"inventory":{"capacity":1, "volume":50, "fluids":true}
+		},
+		"ceramic_vessel":{
+			"category":"drink",
+			"name":"ceramic vessel",
+			"description":"A stout fired-clay jar: a liter of anything, even lava.",
+			"material":"ceramic",
+			"volume":1300,
+			"weight":900,
+			"inventory":{"capacity":1, "volume":1000, "fluids":true, "withstands":["hot"]}
+		},
 		"flask":{
 			"category":"drink",
 			"name":"flask",
-			"description":"A small tin flask: a quarter of a litre.",
+			"description":"A small tin flask: a quarter of a liter.",
 			"material":"tin",
 			"volume":300,
 			"weight":150,
@@ -617,7 +892,7 @@
 		"canteen":{
 			"category":"drink",
 			"name":"canteen",
-			"description":"A tin canteen: a litre.",
+			"description":"A tin canteen: a liter.",
 			"material":"tin",
 			"volume":1100,
 			"weight":300,
@@ -626,7 +901,7 @@
 		"water_skin":{
 			"category":"drink",
 			"name":"water skin",
-			"description":"A leather skin: two litres.",
+			"description":"A leather skin: two liters.",
 			"material":"leather",
 			"volume":2100,
 			"weight":250,

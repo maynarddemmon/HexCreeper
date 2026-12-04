@@ -158,7 +158,7 @@
                     // A stream or pool's section: something to drink, or fill a flask from
                     sourceSection = s => ({
                         ref:s.ref, title:where(s.floor.name, s.dir), totals:null, open:true, expanded:null, rows:[],
-                        note:'inv-source', drink:why(game.drinkProblem(p, s.ref))
+                        note:['inv-source', pkg.items.get(s.fluid)?.name ?? s.fluid], drink:why(game.drinkProblem(p, s.ref))
                     }),
                     // What eating or drinking a dose of a kind would do for p, in words ("thirst
                     // +25, HP +2.5"), or that it does nothing (see Items.consumeEffects)

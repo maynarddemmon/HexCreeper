@@ -170,6 +170,9 @@
                         if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);
                         }
+                        if (!pkg.Items.defineMixes(data.fluidMixes ?? [])) {
+                            console.warn('fluidMixes should be a list of {"mix":[a, b], "into":c}:', data.fluidMixes);
+                        }
                         // What decays where (see Decayable.js: insideOf): each item category or
                         // kind, fixture type or kind named, there is.
                         const placeKnown = ({sort, id}) => id === null ||
@@ -191,6 +194,24 @@
                             }
                             if (it.category && !pkg.Items.categories().includes(it.category)) {
                                 console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
+                            }
+                            if (it.intoxicates && !pkg.effects.get(it.intoxicates)?.intoxication) {
+                                console.warn('Item', it.id, 'intoxicates with', it.intoxicates, 'which is no drink effect');
+                            }
+                        }
+                        for (const {mix, into} of pkg.Items.mixes()) {
+                            for (const id of [...mix, into]) {
+                                if (!pkg.items.get(id)) console.warn('Fluid mix', mix.join(' + '), 'has item', id, 'which there is none of');
+                            }
+                            if (pkg.items.get(into) && !pkg.items.get(into).fluid) {
+                                console.warn('Fluid mix', mix.join(' + '), 'makes', into, 'which is no fluid');
+                            }
+                        }
+                        for (const e of pkg.effects.list()) {
+                            for (const id of [e.worse, e.wearsInto].filter(Boolean)) {
+                                if (!pkg.effects.get(id)?.intoxication) {
+                                    console.warn('Effect', e.id, 'leads to', id, 'which is no drink effect');
+                                }
                             }
                         }
                         if (!pkg.items.get(ITEM_GOLD)) {
@@ -216,9 +237,11 @@
                                 }
                             }
                         }
-                        for (const f of pkg.floors.list()) {
-                            if (f.fluid && !pkg.items.get(f.fluid)?.fluid) {
-                                console.warn('Floor', f.id, 'has fluid', f.fluid, 'which is no fluid item');
+                        for (const [what, list] of [['Floor', pkg.floors.list()], ['Hole', pkg.holes.list()]]) {
+                            for (const f of list) {
+                                if (f.fluid && !pkg.items.get(f.fluid)?.fluid) {
+                                    console.warn(what, f.id, 'has fluid', f.fluid, 'which is no fluid item');
+                                }
                             }
                         }
                         

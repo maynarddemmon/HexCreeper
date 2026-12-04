@@ -59,7 +59,8 @@
     sleepingEffectFatigue rule's points (ceil(con / 3)), as far as its effective max, and
     its weariness going down by the sleepingEffectWeariness rule's (con / 10). It wakes
     when its sleep's done, when it's hurt (see Game.damage), or once its weariness is gone
-    and its fatigue's at its max. Nodding off, an enemy coming into its own sight (as if it
+    and its fatigue's at its max; but passed out (drunk: see Effects.js), only when that
+    wears off. Nodding off, an enemy coming into its own sight (as if it
     were awake) rouses it, as does anything it does, or being moved (as for a rest: see
     breakRest). While it's nodding off or sleeping (asleep), it sees nothing (see
     Sight.js), thirst and hunger tick at the sleepingNeedsFactor rule's share (0.5), and a
@@ -246,11 +247,15 @@
         
         // ---- Stats ----
         /*  The vars for piece p's stat rules: its level, and its stats with what its needs
-            add (each rounded, and not below 0). */
+            and its effects add (each rounded, and not below 0: see Effects.effectStats). */
         statVars: function(p) {
-            const add = this.hasNeeds(p) ? this.needsStats(p) : null,
+            const needs = this.hasNeeds(p) ? this.needsStats(p) : null,
+                effects = p.effects?.length ? this.effectStats(p) : null,
                 vars = {level:p.level};
-            for (const s of STATS) vars[s] = add?.[s] ? Math.max(0, Math.round(p.stats[s] + add[s])) : p.stats[s];
+            for (const s of STATS) {
+                const add = (needs?.[s] ?? 0) + (effects?.[s] ?? 0);
+                vars[s] = add ? Math.max(0, Math.round(p.stats[s] + add)) : p.stats[s];
+            }
             return vars;
         },
         
@@ -393,11 +398,14 @@
         },
         
         // ---- Sleep (see above) ----
-        /*  Whether piece p is asleep: nodding off or sleeping. */
-        isAsleep: function(p) {return !!(this.effectOn(p, EFFECT_NODDING_OFF) || this.effectOn(p, EFFECT_SLEEPING));},
+        /*  Whether piece p is asleep: nodding off or sleeping (or passed out: see
+            Effects.isPassedOut). */
+        isAsleep: function(p) {
+            return !!(this.effectOn(p, EFFECT_NODDING_OFF) || this.effectOn(p, EFFECT_SLEEPING)) || this.isPassedOut(p);
+        },
         
-        /*  Whether piece p is sleeping (not just nodding off). */
-        isSleeping: function(p) {return !!this.effectOn(p, EFFECT_SLEEPING);},
+        /*  Whether piece p is sleeping (not just nodding off), or passed out. */
+        isSleeping: function(p) {return !!this.effectOn(p, EFFECT_SLEEPING) || this.isPassedOut(p);},
         
         /*  Whether piece p is down: settling, resting or asleep. */
         isDown: function(p) {return this.isResting(p) || this.isAsleep(p);},
@@ -461,9 +469,10 @@
             if (!this.weariness(p) && stat.isFull()) this.wake(p);
         },
         
-        /*  Piece p wakes, if it's asleep. */
+        /*  Piece p wakes, if it's asleep (and not passed out: that wakes it only when it
+            wears off; see Effects.js). */
         wake: function(p) {
-            if (this.isAsleep(p)) {
+            if (this.isAsleep(p) && !this.isPassedOut(p)) {
                 this.removeEffect(p, EFFECT_NODDING_OFF);
                 this.removeEffect(p, EFFECT_SLEEPING);
                 this.startCooldowns(p);
@@ -477,11 +486,11 @@
             return this.piecesOf('enemy').some(e => this.cellDist(p, e) <= r && this.canSee(p, e));
         },
         
-        /*  Whether piece p of yours can rouse piece q: q's yours and asleep, next to it, and
-            p has the points. */
+        /*  Whether piece p of yours can rouse piece q: q's yours and asleep (not passed
+            out), next to it, and p has the points. */
         canRouse: function(p, q) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
-                this.adjacent(p, q) && this.canAfford(p);
+                !this.isPassedOut(q) && this.adjacent(p, q) && this.canAfford(p);
         },
         
         /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it

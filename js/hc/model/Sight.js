@@ -125,12 +125,15 @@
         
         /*  How far piece p sees: the visionRadius rule's (of its stats as they are now: see
             Needs.statVars), at least 1. Remembered for each piece till something it comes
-            of changes (its level, its stats, its needs' levels, the rules): working it out
+            of changes (its level, its stats, its needs' levels, its effects, the rules): working it out
             (its needs' stats, the rule) costs, and cellsInSight (so inSight, which loops
             ask cell by cell) asks it of each of your pieces every time. */
         visionOf: function(p) {
             const rules = this.gameMap.rules,
-                sig = [p.level, ...STATS.map(s => p.stats?.[s]), ...NEEDS.map(n => this.needLevel(p, n))].join(),
+                sig = [
+                    p.level, ...STATS.map(s => p.stats?.[s]), ...NEEDS.map(n => this.needLevel(p, n)),
+                    ...(p.effects ?? []).map(e => e.id)
+                ].join(),
                 cache = this._visionCache ??= new Map(),
                 was = cache.get(p.id);
             if (was?.sig === sig && was.rules === rules && was.rule === rules.visionRadius) return was.radius;

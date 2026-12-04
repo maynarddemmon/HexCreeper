@@ -131,6 +131,7 @@
 	"sleepingNeedsFactor":"0.5",
 	"restCooldown":"Math.ceil(restTurns / 2)",
 	"sleepCooldown":"sleepTurns / 2",
+	"intoxicationTurns":"100 - con",
 	"rallyTurns":"5",
 	"rallyAmount":"(con / 10) * level",
 	"rallyRefresh":"Math.max(10, 150 - level)",

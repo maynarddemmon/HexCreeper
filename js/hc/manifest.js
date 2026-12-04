@@ -74,7 +74,7 @@ JS.Packages(file => {
     file(MAP_ENEMY_AI_ROOT + 'SquadAI.js').provides('hc.SquadAI').requires('hc.EnemyAI','hc.hex','hc.PIECE_TYPES');
     
     file(MODEL_ROOT + 'Effects.js').provides('hc.Effects','hc.effects').requires(
-        'hc.Subtypes','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF'
+        'hc.Subtypes','hc.STATS','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF','hc.EFFECT_RESTING','hc.EFFECT_SLEEPING'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
         'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'

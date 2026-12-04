@@ -418,13 +418,21 @@
 		// for restCooldown turns, or wakeful (can't sleep) for sleepCooldown. Of how many
 		// turns it rested or slept: restTurns, sleepTurns (not the rules of those names).
 		"restCooldown":"Math.ceil(restTurns / 2)",
-		"sleepCooldown":"sleepTurns / 2"
+		"sleepCooldown":"sleepTurns / 2",
+		
+		// Drink (see js/hc/model/Effects.js: Intoxication): each stage of it (tipsy,
+		// drunk, smashed, passed out) lasts intoxicationTurns turns, of the drinker's stats
+		// (at least 1).
+		"intoxicationTurns":"100 - con"
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
 	// "icon", drawn above a piece that has it: one of img/icons', by name). "muted":true:
 	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere. What
-	// each does is the game's, by its id (see js/hc/model/Effects.js).
+	// each does is the game's, by its id (see js/hc/model/Effects.js), and its data's:
+	// "statAdj" ({stat:n}: added to its stats while it lasts); for drink ("intoxication":
+	// true), "worse" (what drinking again makes it), "wearsInto" (what it becomes when it
+	// wears off) and "sleeps" (it sleeps, and nothing wakes it till this wears off).
 	"effects":{
 		"exhausted":{
 			"name":"Exhausted",
@@ -465,6 +473,34 @@
 			"name":"Wakeful",
 			"description":"Just slept: can't sleep again until this wears off.",
 			"icon":"hourglass"
+		},
+		"tipsy":{
+			"name":"Tipsy",
+			"description":"Had a drink: a little clumsy, a little bolder.",
+			"icon":"wine",
+			"statAdj":{"dex":-1, "agl":-1, "wil":-1, "cha":1},
+			"intoxication":true, "worse":"drunk"
+		},
+		"drunk":{
+			"name":"Drunk",
+			"description":"Had a few: clumsy, slow and foolish.",
+			"icon":"wine",
+			"statAdj":{"dex":-2, "agl":-2, "wil":-2, "int":-1, "wis":-1},
+			"intoxication":true, "worse":"smashed", "wearsInto":"tipsy"
+		},
+		"smashed":{
+			"name":"Smashed",
+			"description":"Had far too many: can barely stand.",
+			"icon":"wine",
+			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
+			"intoxication":true, "worse":"passed_out", "wearsInto":"drunk"
+		},
+		"passed_out":{
+			"name":"Passed out",
+			"description":"Dead drunk: asleep, and nothing wakes it till it wears off.",
+			"icon":"zzz",
+			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
+			"intoxication":true, "wearsInto":"tipsy", "sleeps":true
 		},
 		"sleeping":{
 			"name":"Sleeping",

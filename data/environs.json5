@@ -26,6 +26,23 @@
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
 		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
+		// Liquids (see items.json5: Liquids)
+		"blood":      {"name":"blood",       "hardness":0, "density":1.06, "description":""},
+		"oil":        {"name":"oil",         "hardness":0, "density":0.91, "description":""},
+		"slime":      {"name":"slime",       "hardness":0, "density":1.1,  "description":""},
+		"wine":       {"name":"wine",        "hardness":0, "density":0.99, "description":""},
+		"ale":        {"name":"ale",         "hardness":0, "density":1.01, "description":""},
+		"mead":       {"name":"mead",        "hardness":0, "density":1.05, "description":""},
+		"whisky":     {"name":"whisky",      "hardness":0, "density":0.94, "description":""},
+		"lava":       {"name":"lava",        "hardness":0, "density":3.1,  "description":""},
+		"honey":      {"name":"honey",       "hardness":0, "density":1.42, "description":""},
+		"vinegar":    {"name":"vinegar",     "hardness":0, "density":1.01, "description":""},
+		"milk":       {"name":"milk",        "hardness":0, "density":1.03, "description":""},
+		"sap":        {"name":"sap",         "hardness":0, "density":1.05, "description":""},
+		"tar":        {"name":"tar",         "hardness":0, "density":1.15, "description":""},
+		"fat":        {"name":"fat",         "hardness":0, "density":0.9,  "description":""},
+		"ichor":      {"name":"ichor",       "hardness":0, "density":1.1,  "description":""},
+		"quicksilver":{"name":"quicksilver", "hardness":0, "density":13.5, "description":"Quicksilver (mercury) is a heavy silvery metal that's liquid"},
 		
 		// Wood
 		"pinewood":{"name":"pine",     "hardness":4, "density":0.5,  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
@@ -56,6 +73,7 @@
 		"basalt":    {"name":"basalt",     "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"serpentine":{"name":"serpentine", "hardness":7,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"calcite":   {"name":"calcite",    "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites and stalactites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"halite":    {"name":"halite",     "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
 		"rubble":    {"name":"rubble",     "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		
 		// See-through
@@ -67,6 +85,8 @@
 		// What a level bridge is made of (see js/hc/model/Bridges.js): nothing breaks it.
 		"vithrael":{"name":"vithrael", "hardness":1000000, "density":20, "description":""},
 		
+		// Fired clay
+		"ceramic":{"name":"ceramic", "hardness":4, "density":2.3, "description":"Fired clay"},
 		// Fibre
 		"rope":{"name":"rope", "hardness":1, "density":0.9, "description":""}
 	},
@@ -91,6 +111,8 @@
 		"level_bridge":    {"name":"Vithrael",         "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
 		"boulder":         {"name":"Boulder",          "composition":"basalt",    "hp":12, "floor":"loose_stone"},
 		"wall_of_stone":   {"name":"Stone wall",       "composition":"basalt",    "hp":12, "floor":"loose_stone"},
+		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite", "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "floor":"loose_stone"},
+		"salt_formation":  {"name":"Salt formation",   "composition":"halite",  "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2"},
 		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "floor":"loose_stone"},
 		"wooden_barricade":{"name":"Wooden barricade", "composition":"pinewood",  "hp":8,  "fillColor":"#7a5a3c", "borderColor":"#92704f"},
 		"wall_of_iron":    {"name":"Wall of iron",     "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
@@ -121,7 +143,10 @@
 	"holes":{
 		"pit":     {"name":"Pit",      "description":"A deep pit. Nothing can cross it, but you can see over it.", "fillColor":"#333"},
 		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
-		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838"}
+		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838"},
+		// A hole of lava: nothing crosses it, what falls in is lost, and a piece next to it can
+		// fill something that withstands heat from it ("fluid": see floors)
+		"lava_pool":{"name":"Lava pool", "description":"A pit of molten rock.",                 "fillColor":"#c2410c", "fluid":"lava"}
 	},
 	
 	// Kinds of floor tile: open floor that's harder going. Nothing is blocked (sight,
@@ -146,7 +171,14 @@
 		// Water
 		"stream":       {"name":"Stream",        "description":"Shallow running water.",         "moveCost":1.5, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
 		"stream_frozen":{"name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
-		"pool":         {"name":"Pool",          "description":"A pool of water.",               "moveCost":2.0, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true}
+		"pool":         {"name":"Pool",          "description":"A pool of water.",               "moveCost":2.0, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		// Pools of other liquids (lava's is a hole: see holes)
+		"brine_pool":   {"name":"Brine pool",    "extends":"pool", "description":"A pool of salt water.",      "fillColor":"#2a5a7a", "fluid":"salt_water"},
+		"brackish_pool":{"name":"Brackish pool", "extends":"pool", "description":"A pool of murky water.",     "fillColor":"#3a5a4a", "fluid":"brackish_water"},
+		"blood_pool":   {"name":"Blood pool",    "extends":"pool", "description":"A pool of blood.",           "fillColor":"#6a0f14", "fluid":"blood"},
+		"oil_pool":     {"name":"Oil seep",      "extends":"pool", "description":"Black oil welling up.",      "fillColor":"#1e1a14", "fluid":"oil"},
+		"slime_pool":   {"name":"Slime pool",    "extends":"pool", "description":"A pool of green slime.",     "fillColor":"#4a6a1a", "fluid":"slime"},
+		"tar_pool":     {"name":"Tar pit",       "extends":"pool", "description":"Thick, sticky tar.",         "fillColor":"#151210", "fluid":"tar", "moveCost":3.0}
 	},
 	
 	// Fixtures: what sits on the ground of a cell (over its open floor), and may do something

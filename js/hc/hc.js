@@ -204,7 +204,7 @@
             TESTING:new URLSearchParams(globalThis.location?.search ?? '').get('testing') === 'true',
             
             // What weights and volumes are shown in (a preference): "metric" (kilograms and
-            // litres) or "imperial" (pounds and US gallons). The game keeps them in grams
+            // liters) or "imperial" (pounds and US gallons). The game keeps them in grams
             // and cubic centimeters.
             UNITS:'metric',
             

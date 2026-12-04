@@ -32,7 +32,7 @@
                    consumeCost rule's (at least 0.1)
         fluid      whether it's a fluid (water): it goes only in what holds fluids (an
                    inventory with "fluids":true: a flask), and nothing else goes there. It's
-                   counted in its volume (a millilitre of water is one).
+                   counted in its volume (a milliliter of water is one).
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given
@@ -84,12 +84,14 @@
 (pkg => {
     'use strict';
     
-    let categories = []; // the item categories, in order (see Items.defineCategories)
+    let categories = [], // the item categories, in order (see Items.defineCategories)
+        mixes = [];      // what fluids make mixed, [{mix:[a, b], into}] (see Items.defineMixes)
     
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, MAX_INCREMENT,
+            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, TILE_TYPE_HOLE,
+            MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween
         } = pkg,
@@ -98,9 +100,12 @@
         DEFAULT_CORPSE = 'corpse', // what a species leaves when it dies, if it doesn't say
         NO_CORPSE = 'none',        // a species that leaves no corpse
         
+        // A list of ids (a fluid's traits, what holds fluids withstands), or null
+        isIdList = v => Array.isArray(v) && v.every(id => isText(id) && id),
+        
         // An inventory's limits as the data has them, made usable ({capacity, weight,
-        // volume}, Infinity for none, and fluids: whether it holds fluids, and only them),
-        // or null.
+        // volume}, Infinity for none; fluids: whether it holds fluids, and only them; and
+        // withstands: the fluid traits it can hold, ids), or null.
         parseLimits = v => {
             const limits = {
                 capacity:v?.capacity ?? Infinity,
@@ -108,7 +113,8 @@
                 volume:v?.volume ?? Infinity
             };
             return isObj(v) && Object.values(limits).every(n => n === Infinity || isNum(n)) &&
-                (v.fluids === undefined || typeof v.fluids === 'boolean') ? {...limits, fluids:v.fluids === true} : null;
+                (v.fluids === undefined || typeof v.fluids === 'boolean') && isIdList(v.withstands ?? []) ?
+                {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []]} : null;
         },
         
         /*  An item kind as the data has it, made usable ({plural, material, volume,
@@ -125,7 +131,7 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false
+                    autocollect = false, traits = [], intoxicates = null
                 } = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
@@ -137,14 +143,15 @@
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
-                    decay !== undefined && typeof autocollect === 'boolean';
+                    decay !== undefined && typeof autocollect === 'boolean' && isIdList(traits) &&
+                    (intoxicates === null || (isText(intoxicates) && !!intoxicates));
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
-                subcategory, decay, autocollect:autocollect && stack > 1
+                subcategory, decay, autocollect:autocollect && stack > 1, traits:[...traits], intoxicates
             } : null;
         },
         
@@ -317,7 +324,20 @@
                 categories = ok ? [...list] : [];
                 return ok;
             },
-            categories: () => [...categories]
+            categories: () => [...categories],
+            
+            /*  What fluids make mixed: the data's fluidMixes, [{mix:[a, b], into}] (item kind
+                ids). Returns whether they were usable (else there are none). */
+            defineMixes: list => {
+                const ok = Array.isArray(list) && list.every(m => isObj(m) && Array.isArray(m.mix) &&
+                    m.mix.length === 2 && m.mix.every(id => isText(id) && id) && isText(m.into) && m.into);
+                mixes = ok ? list.map(m => ({mix:[...m.mix], into:m.into})) : [];
+                return ok;
+            },
+            mixes: () => mixes.map(m => ({mix:[...m.mix], into:m.into})),
+            
+            /*  What fluid kind a and kind b make mixed (see defineMixes), or null. */
+            fluidMix: (a, b) => mixes.find(({mix:[x, y]}) => (x === a && y === b) || (x === b && y === a))?.into ?? null
         },
         
         /*  The order to list holder's items in: what's equipped (that its piece wears, or
@@ -530,50 +550,90 @@
             return Math.min(it.count, ...Object.values(this._fits(holder, it)));
         },
         
+        /*  What putting item it in holder, which holds fluids, would mix with (see
+            Items.fluidMix): {item (the fluid there), into (the kind it would all become)},
+            or null if it wouldn't (there's nothing there, or the same fluid, or the two
+            don't mix). */
+        mixWith: function(holder, it) {
+            const items = this.inventoryLimits(holder).fluids ? holder.inventory?.items ?? [] : [],
+                there = items.length === 1 && items[0].kind !== it.kind ? items[0] : null,
+                into = there ? pkg.Items.fluidMix(there.kind, it.kind) : null;
+            return into ? {item:there, into} : null;
+        },
+        
+        /** @private Why item it can't go in holder whatever its limits: 'fluid' (it's a
+            fluid, and holder doesn't hold fluids), 'solid' (holder holds only fluids, and
+            it isn't one, nor mixes with the one there), 'hot' or another of its traits
+            (holder doesn't withstand it: see parseLimits), 'unmixable' (it's a fluid, and
+            holder holds another it doesn't mix with), or ''. */
+        _misfit: function(holder, it) {
+            const k = this.itemKind(it),
+                limits = this.inventoryLimits(holder),
+                mix = this.mixWith(holder, it),
+                other = (holder.inventory?.items ?? []).find(i => i.kind !== it.kind);
+            let retval = '';
+            if (k.fluid && !limits.fluids) {
+                retval = 'fluid';
+            } else if (!k.fluid && limits.fluids) {
+                retval = mix ? '' : 'solid';
+            } else if (k.fluid) {
+                retval = k.traits.find(t => !(limits.withstands ?? []).includes(t)) ??
+                    (other && !mix ? 'unmixable' : '');
+            }
+            return retval;
+        },
+        
         /** @private How many of item it fit in holder, by each limit: {capacity, weight,
-            volume}. None, if it would go in itself. */
+            volume}. None, if it would go in itself, or can't (see _misfit). A fluid that
+            mixes with what's there (see mixWith) joins it, so takes no more capacity; one
+            of something that isn't a fluid mixes in (salt in water), and is used up. */
         _fits: function(holder, it) {
             const k = this.itemKind(it),
                 limits = this.inventoryLimits(holder),
                 totals = this.inventoryTotals(holder),
                 each = this.itemWeight(it) / it.count,
-                room = (holder.inventory?.items ?? []).filter(i => this.stacksWith(i, it))
+                mix = this.mixWith(holder, it),
+                room = mix ? Infinity : (holder.inventory?.items ?? []).filter(i => this.stacksWith(i, it))
                     .reduce((n, i) => n + k.stack - i.count, 0),
-                loop = holder.kind !== undefined && this.holdsItem(it, holder),
-                // (A fluid goes only in what holds fluids, and only a fluid does.)
-                misfit = k.fluid !== !!limits.fluids;
-            return loop || misfit ? {capacity:0, weight:0, volume:0} : {
-                capacity:room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
-                weight:howMany(limits.weight - totals.weight, each),
-                volume:howMany(limits.volume - totals.volume, k.volume)
-            };
+                loop = holder.kind !== undefined && this.holdsItem(it, holder);
+            return loop || this._misfit(holder, it) ? {capacity:0, weight:0, volume:0} :
+                mix && !k.fluid ? {capacity:1, weight:Infinity, volume:Infinity} : {
+                    capacity:room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
+                    weight:howMany(limits.weight - totals.weight, each),
+                    volume:howMany(limits.volume - totals.volume, k.volume)
+                };
         },
         
         /*  Why count of item it (all of it if not given) can't go in holder: '' if it can,
-            else 'loop' (it would go in itself), 'fluid' (it's a fluid, and holder doesn't
-            hold fluids), 'solid' (holder holds only fluids), 'capacity', 'weight' or
-            'volume' (the first limit it's over). */
+            else 'loop' (it would go in itself), why it can't whatever the limits (see
+            _misfit: 'fluid', 'solid', a trait such as 'hot', or 'unmixable'), or
+            'capacity', 'weight' or 'volume' (the first limit it's over). */
         addProblem: function(holder, it, count = it.count) {
             const fits = this._fits(holder, it);
-            let retval;
-            if (holder.kind !== undefined && this.holdsItem(it, holder)) {
-                retval = 'loop';
-            } else if (this.itemKind(it).fluid !== !!this.inventoryLimits(holder).fluids) {
-                retval = this.itemKind(it).fluid ? 'fluid' : 'solid';
-            } else {
-                retval = ['capacity', 'weight', 'volume'].find(limit => fits[limit] < count) ?? '';
-            }
-            return retval;
+            return holder.kind !== undefined && this.holdsItem(it, holder) ? 'loop' :
+                this._misfit(holder, it) || (['capacity', 'weight', 'volume'].find(limit => fits[limit] < count) ?? '');
         },
         
         /*  Puts item it (all of it) in holder, if it fits (or whatever its limits, with
             force: but never in itself). Stacks of its kind there take what they have room
-            for, the rest making new stacks (it, and more if it's more than a stack). Returns
-            why it couldn't (see addProblem), or '' if it did. */
+            for, the rest making new stacks (it, and more if it's more than a stack). If it
+            mixes with the fluid there (see mixWith), that becomes what they make: with
+            more of it, for a fluid; or for anything else (salt), using it up. Returns why it
+            couldn't (see addProblem), or '' if it did. */
         addItem: function(holder, it, force = false) {
             const loop = holder.kind !== undefined && this.holdsItem(it, holder),
-                problem = force ? (loop ? 'loop' : '') : this.addProblem(holder, it);
-            if (!problem) {
+                problem = force ? (loop ? 'loop' : '') : this.addProblem(holder, it),
+                mix = problem ? null : this.mixWith(holder, it);
+            if (mix) {
+                const there = mix.item;
+                there.kind = mix.into;
+                if (this.itemKind(it).fluid) there.count += it.count;
+                // (It's something else now: it decays as that does, if it does. See
+                // Decayable.js)
+                delete there.decayAt;
+                delete there.decayLeft;
+                this.startDecay(there, holder);
+            } else if (!problem) {
                 const k = this.itemKind(it),
                     items = (holder.inventory ??= {items:[]}).items;
                 let left = it.count;
@@ -1217,11 +1277,13 @@
         },
         
         // ---- Eating and drinking ----
-        /*  The fluid on the floor at (x, y) (a stream's, a pool's: see Solids.js): {floor,
-            fluid (its item kind's id)}, or null. */
+        /*  The fluid on the floor at (x, y) (a stream's, a pool's), or in the hole there (a
+            lava pool's: see Solids.js): {floor (the floor or hole kind), fluid (its item
+            kind's id)}, or null. */
         fluidAt: function(x, y) {
             const t = this.gameMap.tiles.get(this.key(x, y)),
-                floor = t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) : this.baseFloor();
+                floor = t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) :
+                    t.kind === TILE_TYPE_HOLE ? pkg.holes.get(t.subtype) : null) : this.baseFloor();
             return floor?.fluid ? {floor, fluid:floor.fluid} : null;
         },
         
@@ -1237,9 +1299,9 @@
         },
         
         /*  Whether a kind can be eaten or drunk: it quenches, satiates, heals or rests
-            (some species, at least). */
+            (some species, at least), or intoxicates. */
         isConsumable: function(kind) {
-            return !!kind && CONSUME_EFFECTS.some(e => Object.values(kind[e] ?? {}).some(Boolean));
+            return !!kind && (CONSUME_EFFECTS.some(e => Object.values(kind[e] ?? {}).some(Boolean)) || !!kind.intoxicates);
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
@@ -1259,12 +1321,14 @@
         
         /** @private Piece p eats or drinks n of a kind (see consumeEffects): its thirst goes
             by its quench, its hunger by its satiates, its fatigue by its rests (see
-            Needs.js), and its HP by its heals (see Needs.changeHp: it can kill it). */
+            Needs.js); if it intoxicates, it gets drunker (see Effects.intoxicate); and its
+            HP goes by its heals (see Needs.changeHp: it can kill it). */
         _consume: function(p, kind, n) {
             const {quench, satiates, heals, rests} = this.consumeEffects(p, kind, n);
             this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
             this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
             this.changeNeed(p, 'fatigue', VITAL_UNIT * rests);
+            if (kind.intoxicates) this.intoxicate(p, kind.intoxicates);
             if (heals) this.changeHp(p, heals);
         },
         
@@ -1363,14 +1427,22 @@
             return done;
         },
         
+        /** @private The fluid source piece p would fill item from (see fluidSources): the
+            first whose fluid would go in it (see addProblem), else the first, or null if
+            there's none in reach. */
+        _fillSource: function(p, item) {
+            const sources = this.fluidSources(p);
+            return sources.find(s => !this.addProblem(item, {id:-1, kind:s.fluid, count:1}, 1)) ?? sources[0] ?? null;
+        },
+        
         /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
-            get at) from a fluid source it can get at (the first: see fluidSources): '' if
-            it can (with at least a millilitre), else 'over', 'player', 'missing', 'unfillable'
+            get at) from a fluid source it can get at (see _fillSource): '' if
+            it can (with at least a milliliter), else 'over', 'player', 'missing', 'unfillable'
             (it doesn't hold fluids), 'dry' (there's no source in reach), 'ap' (the fillCost
             rule's), or why the fluid doesn't fit (see addProblem). */
         fillProblem: function(p, id) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
-                source = found ? this.fluidSources(p)[0] : null;
+                source = found ? this._fillSource(p, found.item) : null;
             let retval;
             if (this.over) {
                 retval = 'over';
@@ -1390,14 +1462,14 @@
             return retval;
         },
         
-        /*  Piece p fills item id from the first fluid source in reach, as full as it'll go,
-            for the fillCost rule's action points, if it can (see fillProblem). Returns
+        /*  Piece p fills item id from a fluid source in reach (see _fillSource), as full as
+            it'll go, for the fillCost rule's action points, if it can (see fillProblem). Returns
             whether it did. */
         playerFill: function(p, id) {
             const done = !this.fillProblem(p, id);
             if (done) {
                 const {item} = this.reachItem(p, id),
-                    {fluid} = this.fluidSources(p)[0],
+                    {fluid} = this._fillSource(p, item),
                     n = this.fitCount(item, {id:-1, kind:fluid, count:1e9});
                 this.addItem(item, this.makeItem(fluid, n), true);
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel({kind:fluid, count:n})), '--heal', {});
