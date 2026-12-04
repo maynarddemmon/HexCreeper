@@ -13,7 +13,7 @@ const inCaverns = (page, attrs = {}, seed = 7) => page.evaluate(([attrs, seed]) 
 
 // The sites with a stream within r of the start's on the lattice, the tunnels with one
 // between them, and whether each has a stream next to it, whether every tunnel with one is a
-// tunnel, between two sites with one, and whether the start cell and its neighbours are dry.
+// tunnel, between two sites with one, and whether the start cell and its neighbors are dry.
 const streamsCheck = (page, r) => page.evaluate(r => {
     const g = hc.app.game, T = g.gameMap.tileGenerator, CTG = hc.CavernsTileGenerator,
         wet = T.streamsAround(0, 0, r),

@@ -143,7 +143,7 @@ test('pieces get their profiles: you a human\'s, an enemy its own, or a creeper\
     expect(r).toEqual([[1, 15, 15, 10, [1, 2]], [5, 12, 500], [4, 400]]);
 });
 
-test('the hit chance comes from accuracy against defence, kept from hitMin to hitMax', async ({page}) => {
+test('the hit chance comes from accuracy against defense, kept from hitMin to hitMax', async ({page}) => {
     await realCombat(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
@@ -279,22 +279,23 @@ test('xp sharing is two rules', async ({page}) => {
     expect(await chainKill(page, [1, 1, 1], {childXPBonus:'0', parentXPShare:'xp / 2'})).toEqual([500, 1000, 2000, false]);
 });
 
-test('a kill is the last of your pieces to hurt the enemy\'s, however it dies', async ({page}) => {
+test('an enemy that dies of something else (a harm) is no one\'s kill: what was paid for hurting it stands', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
+        Object.assign(g.gameMap.rules, {xpDamageShare:0.25, xpKillShare:0.75});
         for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
         const e = g.addPiece('core', 'enemy', 1, 0);
         g.fixMaxHp(e, 3);
         c.ap = 100;
-        g.playerAttack(c, 1, 0);           // 1 damage: c's now
-        const hurt = [g.hpOf(e), e.lastHitBy === c.id];
+        g.playerAttack(c, 1, 0);           // 1 damage: a third of its damage share (1 of 4 xp)
+        const hurt = [g.hpOf(e), c.xp];
         g.damage(e, 5, null);              // dies of something else
         const gone = g.pieces.has(e.id);
-        g.playerWait();                    // (its xp comes at the end of the action, or turn)
+        g.playerWait();                    // (what was earned comes at the end of the action, or turn)
         return [hurt, gone, c.xp];
     });
-    expect(r).toEqual([[2, true], false, 400]);
+    expect(r).toEqual([[2, 33], false, 33]);
 });
 
 test('a multi-kill: the kills of one action give each killer the multiKillBonusXP rule\'s of its xp, the count being all of them', async ({page}) => {

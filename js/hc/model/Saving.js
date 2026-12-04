@@ -77,7 +77,8 @@
                 lootOpened:this.lootOpened,
                 lootTaken:this.lootTaken,
                 pieces:[...this.pieces.values()].map(p => ({
-                    ...p, inventory:structuredClone(p.inventory), vitals:this.vitalsToData(p)
+                    ...p, inventory:structuredClone(p.inventory), skills:structuredClone(p.skills ?? {}),
+                    vitals:this.vitalsToData(p)
                 })),
                 lastSaveTurn:this.lastSaveTurn,
                 playerCoreId:this.playerCoreId,
@@ -125,7 +126,9 @@
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
-                    (f.inventory === undefined || isInventory(f.inventory)))
+                    (f.inventory === undefined || isInventory(f.inventory)) &&
+                    [f.lockDifficulty, f.regrowAt].every(v => v === undefined || Number.isInteger(v)) &&
+                    (f.harvested === undefined || typeof f.harvested === 'boolean'))
             ) throw new Error('Malformed game data');
             const defs = o.def?.objectives ?? [];
             try {
@@ -175,16 +178,23 @@
             const isNum = v => Number.isFinite(v),
                 isArr = Array.isArray;
             const {isInventory} = pkg.Items,
-                {isVitals} = pkg.Vitals;
+                {isVitals} = pkg.Vitals,
+                // A piece's skills (see Skills.js): {id:{xp, trained, favored, bought}}
+                isSkills = v => pkg.isObj(v) && Object.values(v).every(s => pkg.isObj(s) && pkg.isNatNum(s.xp) &&
+                    typeof s.trained === 'boolean' && typeof s.favored === 'boolean' && pkg.isNatNum(s.bought));
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
                 !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.lootOpened) || !isNum(o.lootTaken) ||
                 !isArr(o.maps) || !o.maps.length || !isArr(o.pieces) ||
                 !(o.mapDefs === undefined || pkg.isObj(o.mapDefs)) ||
-                !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && typeof p.species === 'string' &&
+                !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && isNum(p.skillPoints?.available) && isNum(p.skillPoints.spent) && typeof p.species === 'string' &&
                     isArr(p.backgrounds) &&
                     p.backgrounds.every(b => typeof b?.id === 'string' && typeof b.picked === 'boolean') &&
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
-                    isInventory(p.inventory) && isVitals(p.vitals))
+                    isInventory(p.inventory) && isVitals(p.vitals) && isSkills(p.skills) &&
+                    (p.favorBase === undefined || Number.isInteger(p.favorBase)) &&
+                    (p.bandaged === undefined || typeof p.bandaged === 'boolean') &&
+                    (p.xpPaid === undefined ||
+                        (pkg.isObj(p.xpPaid) && isNum(p.xpPaid.damage) && isNum(p.xpPaid.defend))))
             ) throw new Error('Malformed game data');
             // The maps in play, in a world of their own (made before anything here changes),
             // the current one first: each piece in one of them
@@ -215,14 +225,20 @@
             this.lootTaken = o.lootTaken;
             this.effects = [];
             this.pendingKills = [];
+            this.pendingXp = new Map();
             this.clearAnimation();
             this.pieces = new Map();
             for (const p of o.pieces) {
                 const trail = isArr(p.trail) && p.trail.every(c => isArr(c) && c.length === 2 && c.every(Number.isInteger)) ? p.trail : [],
                     piece = {
                         ...p, trail, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
-                        inventory:structuredClone(p.inventory)
+                        skillPoints:{...p.skillPoints},
+                        inventory:structuredClone(p.inventory),
+                        // (Skills there are none of now are dropped)
+                        skills:Object.fromEntries(Object.entries(p.skills).filter(([id]) => pkg.skills.get(id))
+                            .map(([id, s]) => [id, {...s}]))
                     };
+                if (p.xpPaid) piece.xpPaid = {damage:p.xpPaid.damage, defend:p.xpPaid.defend};
                 // A named enemy's id and band (see newBand), if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
                 if (!Number.isInteger(piece.band)) delete piece.band;

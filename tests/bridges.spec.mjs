@@ -115,8 +115,8 @@ for (const [dir, face, twinFace] of [['e', 'ne', 'se'], ['e', 'sw', 'nw'], ['se'
                         const back = hc.bridges.cross(bridges, to.x, to.y, -dx, -dy);
                         if (back && back.x === x && back.y === y) out.back++;
                     });
-                    // Two ways through from one cell, at neighbouring directions, come out at
-                    // neighbouring cells
+                    // Two ways through from one cell, at neighboring directions, come out at
+                    // neighboring cells
                     for (const [i, p] of arrivals) {
                         for (const [j, q] of arrivals) {
                             if (i < j && (j - i === 1 || j - i === 5)) {

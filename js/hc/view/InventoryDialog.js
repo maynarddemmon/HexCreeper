@@ -6,9 +6,9 @@
         {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
 
         {
-            WideView, Btn, UnderlineBtn, IconBtn, ICON_CANCEL, ICON_SEPARATOR, wrapInStyledSpan,
+            WideView, UnderlineBtn, IconBtn, GridCell, GridHeading, ICON_CANCEL, ICON_SEPARATOR, wrapInStyledSpan, Bar,
             theme:{
-                padding, rowHeight,
+                padding,
                 colorText, colorTextMuted, colorSuccess, colorAccent, colorError,
                 fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
@@ -16,14 +16,14 @@
 
         PANEL_WIDTH = 760,
         GRID_WIDTH = PANEL_WIDTH - 2 * padding,
-        ROW_HEIGHT = rowHeight - 6,
+        ROW_HEIGHT = GridCell.ROW_HEIGHT,
         
         shiftDown = () => M.global.keys.isShiftKeyDown(),
-        CELL_PAD = 4,          // a cell's text, from its edges
+        CELL_PAD = GridCell.CELL_PAD, // a cell's text, from its edges
         INDENT = 16,           // each level deeper, in what holds it
         TOGGLE_WIDTH = 18,     // a container's ▸ / ▾ (chevrons, about as heavy as a letter)
         TOGGLE_SIZE = 16,
-        ICON_SIZE = 14,        // the action buttons' icons, and a sorted column's chevron
+        ICON_SIZE = GridCell.ICON_SIZE, // the action buttons' icons, as big as a sorted column's chevron
         ICON_BTN_WIDTH = 22,
         LOAD_BAR_WIDTH = 240,
         LOAD_BAR_HEIGHT = 8,
@@ -78,36 +78,21 @@
                 .map(({row}) => row);
         },
 
-        /*  An icon from img/icons/ by name, in view, drawn in its text colour (see IconBtn). */
-        icon = (view, name, attrs) => {
-            const ids = new View(view, {width:ICON_SIZE, height:ICON_SIZE, ...attrs}).getIDS();
-            ids.pointerEvents = 'none';
-            ids.backgroundColor = 'currentColor';
-            ids.mask = ids.webkitMask = 'url(./img/icons/' + name + '.svg) center / contain no-repeat';
-        },
-
         /*  The load bar, in row (the top one): what the piece carries, of the most it can
             (load: {value, max, text, marks, textColor}: see App.encumbranceShown), in the
-            info panel's load colour, with marks at marks (fractions of it). */
+            info panel's load color, with marks at marks (fractions of it). */
         loadBar = (row, load) => {
             // (The bar just after its label, as wide as its words are)
             const label = new Text(row, {
                     x:padding, y:3, text:i18n('inv-load'), fontSize:fontSizeMedium, textColor:colorTextMuted
                 }),
                 barX = label.x + label.width + padding,
-                track = new View(row, {
-                    x:barX, y:(ROW_HEIGHT - LOAD_BAR_HEIGHT) / 2, width:LOAD_BAR_WIDTH,
-                    height:LOAD_BAR_HEIGHT, bgColor:'var(--grid)', roundedCorners:2
+                bar = new Bar(row, {
+                    x:barX, y:(ROW_HEIGHT - LOAD_BAR_HEIGHT) / 2, width:LOAD_BAR_WIDTH, height:LOAD_BAR_HEIGHT,
+                    color:'var(--encumbrance-bar)'
                 });
-            new View(track, {
-                height:LOAD_BAR_HEIGHT, roundedCorners:2, bgColor:'var(--encumbrance-bar)',
-                width:LOAD_BAR_WIDTH * Math.min(1, Math.max(0, load.max > 0 ? load.value / load.max : 1))
-            });
-            for (const m of load.marks) {
-                new View(track, {
-                    x:Math.round(LOAD_BAR_WIDTH * m) - 0.5, width:1, height:LOAD_BAR_HEIGHT, bgColor:'var(--bg)'
-                });
-            }
+            bar.setShare(load.max > 0 ? load.value / load.max : 1);
+            bar.setMarks(load.marks);
             const text = new Text(row, {
                 x:barX + LOAD_BAR_WIDTH + padding, y:3, text:load.text,
                 fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:load.textColor ?? colorText
@@ -116,7 +101,7 @@
             return row;
         },
 
-        /*  An action's button, centred in cell (or, with layout, placed by cell's layout):
+        /*  An action's button, centered in cell (or, with layout, placed by cell's layout):
             action names it (its label is "btn-" + action), with tip as its tooltip, or
             problem if it can't be done (then it's disabled); with an icon in ICONS, that in
             place of its label (which names it for screen readers). Its element has
@@ -150,80 +135,6 @@
             return btn;
         },
 
-        /*  A cell (or a column's heading) whose text fills what's left of it after its x,
-            less reserve (room for a sorted heading's chevron, which a number's cell keeps too,
-            to line up under it); its chevron (at its right) and cover (a heading's sort
-            button) follow its width. */
-        Fitted = new JS.Module('Fitted', {
-            setWidth: function(v) {
-                this.callSuper(v);
-                this.fit();
-            },
-
-            fit: function() {
-                const {text, chevron, cover, width, reserve = 0} = this;
-                if (text) text.setWidth(Math.max(0, width - text.x - CELL_PAD - reserve));
-                chevron?.setX(width - ICON_SIZE - 2);
-                cover?.setWidth(width);
-            },
-
-            /*  Its text, at x: html (text is markup), with attrs (see Text); reserve as
-                above. */
-            addText: function(x, html, attrs, reserve = 0) {
-                this.reserve = reserve;
-                const text = this.text = new Text(this, {
-                    x, valign:'middle', text:html, fontSize:fontSizeMedium, textColor:colorText, ...attrs
-                });
-                text.enableEllipsis();
-                this.fit();
-                return text;
-            }
-        }),
-
-        Cell = new JSClass('Cell', View, {include:[Fitted]}),
-
-        /*  A column's heading, in a section's grid (see COLUMNS): with onSort, a button
-            (cover) over it all that sorts by it, its chevron showing which way, if it's
-            sorted (sortState). It can't be resized. */
-        ColHdr = new JSClass('ColHdr', View, {
-            include: [M.GridColHdr, Fitted],
-
-            initNode: function(parent, attrs) {
-                const self = this,
-                    {onSort, sortTip} = attrs;
-                delete attrs.onSort;
-                delete attrs.sortTip;
-                attrs.height = ROW_HEIGHT;
-                attrs.resizerCursor = 'default';
-
-                self.callSuper(parent, attrs);
-
-                self.resizer.setVisible(false);
-                if (onSort) {
-                    const cover = self.cover = new Btn(self, {buttonType:'plain', text:'', tooltip:sortTip}, [
-                        {doActivated:onSort}
-                    ]);
-                    cover.setHeight(ROW_HEIGHT);
-                    cover.getIDS().borderRadius = '0';
-                    cover.getIDE().setAttribute('aria-label', sortTip);
-                    cover.getIDE().dataset.sort = self.columnId;
-                    if (self.sortState !== 'none') {
-                        const chevron = self.chevron = new View(self, {
-                            valign:'middle', width:ICON_SIZE, height:ICON_SIZE
-                        });
-                        chevron.getIDS().pointerEvents = 'none';
-                        icon(chevron, self.sortState === 'ascending' ? 'chevron-up' : 'chevron-down');
-                    }
-                }
-                self.fit();
-            },
-
-            setLast: function(v) {
-                this.callSuper(v);
-                this.resizer?.setVisible(false);
-            }
-        }),
-
         /*  A row of a section's grid: a cell for each column (see COLUMNS), by its id. */
         ItemRow = new JSClass('ItemRow', View, {
             include: [M.GridRow],
@@ -235,7 +146,7 @@
                 // the buttons' mouse events stopping where they are doesn't get in the way of;
                 // see index.html)
                 this.addDomClass('hc-inv-row');
-                for (const {id} of COLUMNS) this.addRef(id, new Cell(this, {height:ROW_HEIGHT}));
+                for (const {id} of COLUMNS) this.addRef(id, new GridCell(this, {height:ROW_HEIGHT}));
             }
         });
 
@@ -283,7 +194,7 @@
                     totals: {count, weight, volume}, what it holds, in
                     words, against what it can; open: whether what's in it can be got at;
                     expanded: whether what's in it shows, or null if it always does; gold:
-                    whether its rows' names are in your pieces' colour, what they carry;
+                    whether its rows' names are in your pieces' color, what they carry;
                     group: whether it's a group of holders, each a row (your pieces next to
                     the piece: no Here of its own), its rows [{id, label, name, type, rank, weight, volume,
                     weightText, volumeText, weightTip, volumeTip, eased, count, container,
@@ -390,7 +301,7 @@
                     return group;
                 },
                 // A row for row, depth deep in the section's holder, in grid, the index-th
-                // (gold: whether its name is in your pieces' colour, what one of them carries)
+                // (gold: whether its name is in your pieces' color, what one of them carries)
                 addRow = (grid, row, depth, index, gold) => {
                     const view = new ItemRow(grid, {bgColor:index % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)'}),
                         cell = id => view.getRef(id),
@@ -500,7 +411,7 @@
                         totals = section.totals;
                     grid.header.setBgColor('var(--inv-head)');
                     for (const {id, width, flex = 0, sort:sortable = false} of COLUMNS) {
-                        hdrs[id] = new ColHdr(grid, {
+                        hdrs[id] = new GridHeading(grid, {
                             columnId:id, minValue:width, maxValue:flex ? GRID_WIDTH : width, value:width, flex,
                             resizable:flex > 0, sortable,
                             sortState:sort?.id === id ? (sort.ascending ? 'ascending' : 'descending') : 'none',
@@ -515,11 +426,6 @@
                         {textColor:colorTextMuted}, ICON_SIZE
                     );
                     if (totals) for (const id of NUMERIC) hdrs[id].addText(CELL_PAD, totals[id], NUMBER, ICON_SIZE);
-                    // (Their texts let clicks through to the sort buttons under them.)
-                    for (const {id} of COLUMNS) {
-                        const text = hdrs[id].text;
-                        if (text) text.getIDS().pointerEvents = 'none';
-                    }
                     if (moving) {
                         // (A stream isn't somewhere to put anything.)
                         if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);

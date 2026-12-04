@@ -1,0 +1,255 @@
+{
+	// Skills: what a creature has learned to do (see js/hc/model/Skills.js). Included by
+	// init.json5.
+	
+	// The groups skills are shown in, in this order: {id:{"name"}}.
+	"skillGroups":{
+		"weapons":{"name":"Weapons"},
+		"armor":{"name":"Armor"},
+		"survival":{"name":"Survival"},
+		"stealth":{"name":"Stealth"},
+		"other":{"name":"Other"}
+	},
+	
+	// Each skill has a "name", a "description", and
+	//   group:          one of skillGroups'
+	//   abilityExpr:    what a creature's stats add to its skill for the baseSkillValue rule
+	//                   (a formula of its level and stats, like a rule's: "0" if not given)
+	//   useUntrained:   whether it can be used, and learned, untrained (false if not given)
+	//   npcOnly:        enemies only: no character can train or favor it (false if not
+	//                   given)
+	//   innate:         every creature has it trained, and it can't be trained or favored
+	//                   (Luck: false if not given)
+	//   subcategories:  the item subcategories it's the skill of (see items.json5:
+	//                   subcategory): using a weapon of one, or wearing armor of one, uses
+	//                   it. No two skills can have the same one.
+	//   worn:           "armor" or "defense": what it adds to while something of its
+	//                   subcategories is worn (the wornArmorBonus or wornDefenseBonus rule's,
+	//                   of its level)
+	//   trainCost:      the skill points training it takes (the skillTrainCost rule's if not
+	//                   given: see rules.json5)
+	// A creature attacking with no weapon uses its species' "attackSkill" (Unarmed if it
+	// has none: see entities.json5). An untrained skill's level starts at the
+	// untrainedPenalties rule's for it (see rules.json5).
+	// Shown in this order in their groups. Entries can extend others.
+	"skills":{
+		// Weapons
+		"short_blades":{
+			"name":"Short Blades",
+			"description":"Daggers and short swords: quick, close work.",
+			"group":"weapons",
+			"abilityExpr":"(str + dex) / 2",
+			"useUntrained":true,
+			"subcategories":["short_blade"]
+		},
+		"long_blades":{
+			"name":"Long Blades",
+			"description":"Long swords and greatswords.",
+			"group":"weapons",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"subcategories":["long_blade"]
+		},
+		"axes":{
+			"name":"Axes",
+			"description":"Hatchets and battle axes.",
+			"group":"weapons",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"subcategories":["axe"]
+		},
+		"clubs":{
+			"name":"Clubs",
+			"description":"Clubs, maces and anything heavy to swing.",
+			"group":"weapons",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"subcategories":["club"]
+		},
+		"staves":{
+			"name":"Staves",
+			"description":"Quarterstaffs: both ends and the middle.",
+			"group":"weapons",
+			"abilityExpr":"(str + agl) / 2",
+			"useUntrained":true,
+			"subcategories":["staff"]
+		},
+		"polearms":{
+			"name":"Polearms",
+			"description":"Spears and pikes, striking from a step or two away.",
+			"group":"weapons",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"subcategories":["polearm"]
+		},
+		"unarmed":{
+			"name":"Unarmed",
+			"description":"Fists, feet, knees and elbows.",
+			"group":"weapons",
+			"abilityExpr":"(str + agl) / 2",
+			"useUntrained":true
+		},
+		"bite":{
+			"name":"Bite",
+			"description":"Teeth, and the jaws behind them.",
+			"group":"weapons",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"npcOnly":true
+		},
+		"claws":{
+			"name":"Claws",
+			"description":"Raking and tearing.",
+			"group":"weapons",
+			"abilityExpr":"(str + dex) / 2",
+			"useUntrained":true,
+			"npcOnly":true
+		},
+		"bows":{
+			"name":"Bows",
+			"description":"Shooting arrows.",
+			"group":"weapons",
+			"abilityExpr":"dex",
+			"useUntrained":true,
+			"subcategories":["bow"]
+		},
+		"slings":{
+			"name":"Slings",
+			"description":"Slinging stones.",
+			"group":"weapons",
+			"abilityExpr":"dex",
+			"useUntrained":true,
+			"subcategories":["sling"]
+		},
+		"throwing":{
+			"name":"Throwing",
+			"description":"Throwing anything: darts, a spear, a dagger.",
+			"group":"weapons",
+			"abilityExpr":"dex",
+			"useUntrained":true,
+			"subcategories":["dart"]
+		},
+		// Armor
+		"dodge":{
+			"name":"Dodge",
+			"description":"Not being where the blow lands.",
+			"group":"armor",
+			"abilityExpr":"agl",
+			"useUntrained":true
+		},
+		"light_armor":{
+			"name":"Light Armor",
+			"description":"Leather and padding: moving and fighting in it.",
+			"group":"armor",
+			"abilityExpr":"agl",
+			"useUntrained":true,
+			"subcategories":["light_armor"],
+			"worn":"armor"
+		},
+		"heavy_armor":{
+			"name":"Heavy Armor",
+			"description":"Mail and plate: bearing the weight and taking the blows on it.",
+			"group":"armor",
+			"abilityExpr":"con",
+			"useUntrained":true,
+			"subcategories":["heavy_armor"],
+			"worn":"armor"
+		},
+		"shields":{
+			"name":"Shields",
+			"description":"Taking blows on a shield.",
+			"group":"armor",
+			"abilityExpr":"str",
+			"useUntrained":true,
+			"subcategories":["shield"],
+			"worn":"defense"
+		},
+		
+		// Survival
+		"harvesting":{
+			"name":"Harvesting",
+			"description":"Finding and gathering what grows: mushrooms, moss, roots.",
+			"group":"survival",
+			"abilityExpr":"wis",
+			"useUntrained":true
+		},
+		"butchering":{
+			"name":"Butchering",
+			"description":"Getting meat, hide and the rest from a carcass.",
+			"group":"survival",
+			"abilityExpr":"dex",
+			"useUntrained":true
+		},
+		"camping":{
+			"name":"Camping",
+			"description":"Making a safe, dry place to rest.",
+			"group":"survival",
+			"abilityExpr":"wis",
+			"useUntrained":true
+		},
+		"cooking":{
+			"name":"Cooking",
+			"description":"Making food better, and safer, to eat.",
+			"group":"survival",
+			"abilityExpr":"int",
+			"useUntrained":true
+		},
+		"fletching":{
+			"name":"Fletching",
+			"description":"Making arrows and bolts.",
+			"group":"survival",
+			"abilityExpr":"dex"
+		},
+		"swimming":{
+			"name":"Swimming",
+			"description":"Staying afloat, and getting somewhere.",
+			"group":"survival",
+			"abilityExpr":"(str + con) / 2",
+			"useUntrained":true
+		},
+		"climbing":{
+			"name":"Climbing",
+			"description":"Going up, and down, without falling.",
+			"group":"survival",
+			"abilityExpr":"(str + agl) / 2",
+			"useUntrained":true
+		},
+		"first_aid":{
+			"name":"First Aid",
+			"description":"Binding wounds and stopping the bleeding.",
+			"group":"survival",
+			"abilityExpr":"(int + wis) / 2",
+			"useUntrained":true
+		},
+		
+		// Stealth
+		"lockpicking":{
+			"name":"Lockpicking",
+			"description":"Opening locks without their keys.",
+			"group":"stealth",
+			"abilityExpr":"dex"
+		},
+		"stealth":{
+			"name":"Stealth",
+			"description":"Going unseen and unheard.",
+			"group":"stealth",
+			"abilityExpr":"agl",
+			"useUntrained":true
+		},
+		
+		// Other
+		"haggle":{
+			"name":"Haggle",
+			"description":"Buying for less, and selling for more.",
+			"group":"other",
+			"abilityExpr":"cha",
+			"useUntrained":true
+		},
+		"luck":{
+			"name":"Luck",
+			"description":"Things going your way. What you learn with no skill of yours to favor goes here.",
+			"group":"other",
+			"innate":true
+		}
+	}
+}

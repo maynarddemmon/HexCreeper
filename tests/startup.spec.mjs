@@ -9,7 +9,7 @@ test('loads with no errors or warnings', async ({page}) => {
     expect(problems.warnings).toEqual([]);
 });
 
-test('starts with the core at the origin, centred in its quadrant, and 3 enemies', async ({page}) => {
+test('starts with the core at the origin, centered in its quadrant, and 3 enemies', async ({page}) => {
     await startGame(page);
     const s = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();

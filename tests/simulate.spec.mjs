@@ -52,7 +52,9 @@ test('the simulator\'s hero can have any background: a hunter shoots, a thief th
     expect(thief[0].shots).toBeGreaterThan(0);
     expect(thief[0].theirShots).toBeGreaterThan(0);
     await expect(run({groups:['goblin'], fights:1, background:'clan_smith'})).rejects.toThrow(/clan_smith/);
-    // Gear for its level, in place of its background's
+    // Gear for its level, in place of its background's; its weapon's skill trained and favored
+    // (starred), and its skills built from its level (the tests' urchin trains nothing)
     const geared = await run({groups:['goblin'], fights:1, level:5, items:['long_sword', 'leather_armor', 'dart:4']});
-    expect(geared[0].hero).toMatch(/: long sword, leather armou?r$/);
+    expect(geared[0].hero).toMatch(/: long sword, leather armor \(long_blades (\d+)\*\)$/);
+    expect(Number(geared[0].hero.match(/long_blades (\d+)/)[1])).toBeGreaterThan(5);
 });

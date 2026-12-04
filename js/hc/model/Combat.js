@@ -7,7 +7,9 @@
     stat, the range it can be in and its typical value, [min, typical, max], or [min,
     max] for a typical value half way (rounded); [3, 10, 18] if not given (a species
     that goes down to 0 should say so). It has a base "damage", [min, max] ([1, 4] if
-    not given), "slots", how many stacks it can carry (15 if not given: see
+    not given), "attackSkill", the skill it attacks with without a weapon (Unarmed if not
+    given: Bite, say; see Skills.js), "butchered" (what butchering its corpse gives: see
+    SkillUses.js), "slots", how many stacks it can carry (15 if not given: see
     Items.inventoryLimits), is "playable" (true or false: false if not given) if you can choose it
     for a character, and may have "backgrounds", the ids of the backgrounds it can go
     with (any, if not given), and "corpse", the item kind it leaves when it dies ("corpse"
@@ -18,8 +20,9 @@
     A background (`backgrounds`) is where a creature comes from: for now a name and a
     description, "playable" (false if not given) if you can choose it for a character,
     and maybe "species", the ids of the species it can go with (any, if not given),
-    "statAdj", "slotAdj" (what it adds to its species' slots, up or down) and "items".
-    Later it will give skills and abilities. A species and a
+    "statAdj", "slotAdj" (what it adds to its species' slots, up or down), "items", and
+    "trained" and "favored", the skills it trains and favors (see Skills.js). Later it
+    will give abilities. A species and a
     background fit if each allows the other (see backgroundFits).
     
     A creature has backgrounds (piece.backgrounds: [{id, picked}], in order), as a
@@ -60,26 +63,31 @@
         items        what it carries, whatever it can (see Items.js): item kind ids, or
                      {"kind":id, "count":n or [min, max]} for more than one (rolled for
                      each piece: it may have none)
+        trained, favored  the skills it trains and favors, with its backgrounds' (see
+                     Skills.js)
+        skills       {id:n}: levels it has in skills (trained), on top of what it earned
+                     getting to its level (see Skills.levelSkills)
     and a piece gets a copy (so it can change: a level, and later more), with its xp.
     
     The rules this uses are formulas (expr attrs: see Settings.js), their defaults in
     rules.json5's "rules", to tune them there (or a map, for itself).
     
     An attack: a d100 roll; it hits if that's no more than the hit chance (the hitChance
-    rule, of the attacker's accuracy and the target's defence, kept from hitMin to hitMax).
+    rule, of the attacker's accuracy and the target's defense, kept from hitMin to hitMax;
+    accuracy of the attack's skill, defense of the target's Dodge: see Skills.js).
     Then its damage, rolled (the damageRoll rule, of the range and two rolls from 0 up to
-    1) from its range plus the damageBonus rule, less the target's
+    1) from its range plus the damageBonus rule (of the attack's skill too), less the target's
     armor after the attacker's penetration (its weapon's plus the penetrationBonus rule),
     which can't go below 0: armor can soak a hit completely. No criticals or fumbles yet.
     Rolls come from the game's seed, in turn, so a game plays the same again.
     
-    Killing enemies gives the piece that did it their xp, and shares some up its links
-    (see awardXp); at the xpToLevel rule's xp a piece goes up a level, and its max HP
-    with it (and its HP by as much). XP is kept in hundredths (XP_UNIT a point), as whole
-    numbers, so small shares aren't lost.
+    Fighting enemies earns their xp, by skill, and shares some up the links (see
+    Skills.js); at the xpToLevel rule's xp a piece goes up a level, and its max HP
+    with it (and its HP by as much: see levelUp). XP is kept in hundredths (XP_UNIT a
+    point), as whole numbers, so small shares aren't lost.
     
     Stat points: each level up gives a piece the statPointsPerLevel rule's points to
-    spend on its stats (piece.statPoints: {available, spent}, spent being all it has
+    spend on its stats (and skill points: see Skills.js) (piece.statPoints: {available, spent}, spent being all it has
     spent in all). The character sheet spends them (see spendStatPoints); a stat can only
     go up by them, never down.
     
@@ -87,7 +95,8 @@
     saved), as plain data for the view to put into words: {turn, kind, ...}, kind one of
     'hit' (a, d, roll, chance, dmg), 'soak' and 'miss' (a, d, roll, chance), 'harm' (d,
     dmg: from a harm tile), 'destroyed' (d, linked: how many linked below it went too),
-    'xp' (a, xp: in hundredths), 'level' (a, level), 'left' (d: overloaded, left behind:
+    'xp' (a, xp: in hundredths, skills: [[id, xp]], what each skill got), 'skill' (a,
+    skill, level: a skill up a level), 'level' (a, level), 'left' (d: overloaded, left behind:
     see Movement.breakLinks), 'teleport' (a, links: how many links broke; see
     Movement.teleportStep), 'enter-map' (a, map: the name of the map it went into) and
     'multikill' (count: the kills of one action, when more than
@@ -110,13 +119,13 @@
     const {
             Subtypes, isObj, attrs:{evaluate}, Items:{parseItemList},
             AP_UNIT, XP_UNIT, STATS,
-            VAR_XP, VAR_LEVEL, STAT_VARS, XP_VARS, MULTI_KILL_VARS, DAMAGE_VARS,
+            VAR_LEVEL, STAT_VARS, DAMAGE_VARS,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
-            isNatNum, isIntOfAtLeast, isIntBetween, formatXp
+            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100
         } = pkg,
         
-        HIT_VARS = ['accuracy', 'defence'], // the hitChance rule's variables
+        HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
         
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
@@ -125,17 +134,24 @@
         isRange = v => Array.isArray(v) && v.length === 2 && v.every(isNatNum) && v[0] <= v[1],
         isIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string')),
         isFlag = v => v === undefined || typeof v === 'boolean',
+        // Skills a background or profile trains or favors (see Skills.js): a list of ids
+        isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
         
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
             typical:{stat:n}, damage:[min, max], slots, playable, backgrounds:[ids] or null,
-            corpse:id or undefined}), or null if it isn't. */
+            corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
+            null}), or null if it isn't. */
         parseSpecies = entry => {
             const ranges = {},
                 typical = {},
-                damage = entry.damage ?? DEFAULT_DAMAGE;
-            let ok = isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
+                damage = entry.damage ?? DEFAULT_DAMAGE,
+                butchered = entry.butchered === undefined ? null : isObj(entry.butchered) &&
+                    isNatNum(entry.butchered.difficulty ?? 0) && parseItemList(entry.butchered.items) ?
+                    {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined;
+            let ok = isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
-                (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse));
+                (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
+                (entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill));
             for (const s of STATS) {
                 const v = entry.stats?.[s] ?? DEFAULT_STAT,
                     [min, mid, max] = Array.isArray(v) && v.length === 2 ? [v[0], Math.round((v[0] + v[1]) / 2), v[1]] : Array.isArray(v) ? v : [];
@@ -148,7 +164,8 @@
             }
             return ok ? {
                 ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
-                backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse
+                backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
+                attackSkill:entry.attackSkill ?? null, butchered
             } : null;
         },
         
@@ -165,16 +182,17 @@
             })) : null,
         
         /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, slotAdj, items}), or null if it isn't. */
+            null, statAdj:{stat:n}, slotAdj, items, trained, favored}), or null if it isn't. */
         parseBackground = entry => {
             const adj = entry.statAdj ?? {},
                 items = parseItemList(entry.items),
                 ok = isFlag(entry.playable) && isIds(entry.species) && isObj(adj) && items &&
                     (entry.slotAdj === undefined || Number.isInteger(entry.slotAdj)) &&
-                    Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)); // (below 0 too)
+                    Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)) && // (below 0 too)
+                    isSkillIds(entry.trained) && isSkillIds(entry.favored);
             return ok ? {
                 playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
-                slotAdj:entry.slotAdj ?? 0, items
+                slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []]
             } : null;
         },
         
@@ -208,7 +226,10 @@
                 !(damage === undefined || isRange(damage)) ||
                 !isNatNum(entry.penetration ?? 0) || !isNatNum(entry.armor ?? 0) ||
                 !(entry.hp === undefined || isIntOfAtLeast(entry.hp, 1)) ||
-                !isNatNum(entry.xp ?? 0) || !items) return null;
+                !isNatNum(entry.xp ?? 0) || !items || !isSkillIds(entry.trained) || !isSkillIds(entry.favored) ||
+                !(entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)))) {
+                return null;
+            }
             const backgrounds = parsePicks(entry.backgrounds ?? DEFAULT_ENEMY_BACKGROUNDS);
             if (!backgrounds) {
                 console.error('Profile', id, 'has backgrounds that aren\'t a background block:',
@@ -217,7 +238,8 @@
             }
             return {species:species.map(sp => sp.id), backgrounds,
                 stats:{...stats}, level, damage:damage ? [...damage] : null,
-                penetration:entry.penetration ?? 0, armor:entry.armor ?? 0, hp:entry.hp, xp:entry.xp, items};
+                penetration:entry.penetration ?? 0, armor:entry.armor ?? 0, hp:entry.hp, xp:entry.xp, items,
+                trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills}};
         },
         
         // What a profile is if the data doesn't say (or has no such one), and yours
@@ -356,8 +378,10 @@
         // (lowering one gives a point to raise another).
         
         /*  What's wrong with character ch ({name, description, species, backgrounds (the
-            ids picked), stats}) in block (characterBlock, if not given): '' if nothing,
-            else 'name', 'description', 'species', 'background' or 'stats'. */
+            ids picked), stats, train, favor}) in block (characterBlock, if not given): ''
+            if nothing, else 'name', 'description', 'species', 'background', 'stats' or
+            'skills' (the skill it trains and the one it favors must be ones it can: see
+            creationSkills; none, if it can't). */
         characterProblem: function(ch, block = this.characterBlock()) {
             const species = pkg.species.get(ch?.species),
                 full = species ? this.characterBackgrounds(ch, block) : [],
@@ -379,8 +403,23 @@
             }) && STATS.reduce((n, s) => n + ch.stats[s] - this.baselineStats(species.id, ids)[s], 0) ===
                 this.creationPoints())) {
                 retval = 'stats';
+            } else {
+                const can = this.creationSkills(ids, ch.train);
+                if (!pickFits(can.train, ch.train) || !pickFits(can.favor, ch.favor)) retval = 'skills';
             }
             return retval;
+        },
+        
+        /*  The skills a character with the backgrounds with these ids can pick in creation
+            (see Skills.js), ids in the data's order: {train, favor}. It trains one it isn't
+            (not npcOnly, nor innate), then favors one it's trained in, that one (train) or
+            one its backgrounds train, that they don't favor. */
+        creationSkills: function(backgroundIds, train = null) {
+            const {trained, favored} = this.backgroundSkills(backgroundIds),
+                pickable = pkg.skills.list().filter(s => !s.npcOnly && !s.innate),
+                can = pickable.filter(s => !trained.has(s.id)).map(s => s.id),
+                trains = id => trained.has(id) || (id === train && can.includes(train));
+            return {train:can, favor:pickable.filter(s => trains(s.id) && !favored.has(s.id)).map(s => s.id)};
         },
         
         /*  The stat points to spend creating a character. */
@@ -398,11 +437,14 @@
         },
         
         /*  Makes piece p (yours) character ch (see characterProblem) in block
-            (characterBlock, if not given): its species, backgrounds, stats, name and
-            description, at full HP, carrying what its backgrounds give it, with what it
-            can equipped. */
+            (characterBlock, if not given): its species, backgrounds, the skill it trains and
+            the one it favors, stats, name and description, at full HP, carrying what its
+            backgrounds give it, with what it can equipped. */
         makeCharacter: function(p, ch, block = this.characterBlock()) {
             this.giveProfile(p, undefined, ch.species, this.characterBackgrounds(ch, block));
+            if (ch.train) this.trainSkill(p, ch.train);
+            if (ch.favor) this.favorSkill(p, ch.favor);
+            this.noteFavorBase(p);
             this.giveBackgroundItems(p);
             p.stats = {...ch.stats};
             p.name = ch.name.trim();
@@ -456,12 +498,17 @@
             p.stats = {...this.baselineStats(species.id, this.backgroundIds(p)), ...profile.stats};
             p.level = profile.level;
             p.xp = 0;
+            delete p.xpPaid;
             p.statPoints = {available:0, spent:0};
+            p.skillPoints = {available:0, spent:0};
             p.damage = [...(profile.damage ?? species.damage)];
             p.penetration = profile.penetration;
             p.armor = profile.armor;
             p.fixedHp = profile.hp;
             p.xpValue = profile.xp != null ? profile.xp * XP_UNIT : this.xpRule('xpValue', p);
+            // (An enemy's are what a character of its level would have: see Skills.js)
+            this.giveSkills(p, profile);
+            if (enemy) this.levelSkills(p);
             this.giveVitals(p);
             p.ap = 0;
             p.effects = [];
@@ -626,30 +673,30 @@
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
             where each would be; flank, what d's flanking would add: see flanking}), as it
-            would be there (for the enemies' planning: see SquadAI.js; and accuracy and defence,
+            would be there (for the enemies' planning: see SquadAI.js; and accuracy and defense,
             a's and d's own, if they're known already; and attack, a's reach, throw or shot:
             see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
-            // (Each with what the floor it's on adds: see Solids.js, floors; and d's defence
+            // (Each with what the floor it's on adds: see Solids.js, floors; and d's defense
             // with what being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
                         (this.floorAt(ax, ay)?.offenseAdj ?? 0),
-                    defence:(at?.defence ?? this.defenceOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
+                    defense:(at?.defense ?? this.defenseOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
         },
         
         /*  Flanking: piece d with two or more hostile pieces next to it is
-            flanked, and loses defence for each of them (any hostile piece next to it, acting
+            flanked, and loses defense for each of them (any hostile piece next to it, acting
             or not; its own side's next to it don't help): the flankAdjacent rule's (3) if
             they're all side by side, the flankSplit rule's (4) if two of them have a cell
             between them round it, and the flankOpposite rule's (5) if two are on opposite
             sides of it. So from 2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next
-            to it), per (what each takes), adj (what's added to its defence: 0, or below)}.
+            to it), per (what each takes), adj (what's added to its defense: 0, or below)}.
             With where ({x, y, hostileAt(x, y)}), as it would be at (x, y), with hostile
             pieces where hostileAt says (for the enemies' planning: see SquadAI.js). */
         flanking: function(d, where = {}) {
@@ -660,7 +707,7 @@
                     return !!q && q.owner !== d.owner;
                 }),
                 // (Next to it through a bridge too: see Terrain.step)
-                at = this.neighbours(x, y).map(([hx, hy], i) => hostileAt(hx, hy) ? i : -1).filter(i => i >= 0),
+                at = this.neighbors(x, y).map(([hx, hy], i) => hostileAt(hx, hy) ? i : -1).filter(i => i >= 0),
                 count = at.length;
             let gap = 0;
             for (const i of at) {
@@ -677,7 +724,7 @@
             (a throw or shot: see Attacks.js), what's thrown or shot, with its bonus. */
         damageRange: function(a, attack) {
             const [range, rule] = this.attackDamage(a, attack),
-                bonus = this.statRule(rule, a);
+                bonus = this.attackRule(rule, a, attack);
             return range.map(n => Math.max(0, n + bonus));
         },
         
@@ -688,9 +735,11 @@
             return it && this.itemKind(it).equip;
         },
         
-        /*  Piece p's armor: its own (its profile's), and what it has equipped adds. */
+        /*  Piece p's armor: its own (its profile's), what it has equipped adds, and what its
+            skills with what it wears add (see Skills.wornBonuses). */
         armorOf: function(p) {
-            return (p.armor ?? 0) + this.equipment(p).reduce((n, it) => n + (this.itemKind(it).equip?.armor ?? 0), 0);
+            return (p.armor ?? 0) + this.equipment(p).reduce((n, it) => n + (this.itemKind(it).equip?.armor ?? 0), 0) +
+                this.wornBonus(p, 'armor');
         },
         
         /*  A roll of attacker a's damage, before armor (the damageRoll rule, of its range
@@ -775,18 +824,25 @@
             // (What a throw or a shot does shows once it lands: see Animation.flight)
             return this.flight(a, attack, d.x, d.y, () => {
                 let lost = [];
-                const roll = 1 + Math.floor(this.combatRoll() * 100),
+                const roll = rollD100(() => this.combatRoll()),
                     chance = this.hitChance(a, d, attack ? {attack} : null),
                     entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance},
                     {x, y} = d;
+                // (What a stops and what it does earns xp: see Skills.js)
                 if (roll > chance) {
                     this.logCombat({kind:'miss', ...entry});
                     this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
+                    this.defended(d, a, [[pkg.Skills.SKILL_DODGE, 1]], 1);
                 } else {
-                    const dmg = Math.max(0, this.rollDamage(a, attack) - this.armorAgainst(a, this.armorOf(d), attack));
+                    const rolledDmg = this.rollDamage(a, attack),
+                        armor = this.armorAgainst(a, this.armorOf(d), attack),
+                        dmg = Math.max(0, rolledDmg - armor);
+                    if (rolledDmg > 0 && armor > 0) {
+                        this.defended(d, a, this.armorSkills(d), Math.min(rolledDmg, armor) / rolledDmg);
+                    }
                     if (dmg > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg});
-                        lost = this.damage(d, dmg, a);
+                        lost = this.damage(d, dmg, a, this.attackSkill(a, attack));
                     } else {
                         this.logCombat({kind:'soak', ...entry});
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
@@ -797,77 +853,16 @@
             });
         },
         
-        // ---- Experience ----
-        // A rule's formula (of a piece's level and stats) for piece p, in hundredths of an
-        // xp point, rounded, and not below 0.
-        xpRule: function(rule, p) {
-            const xp = evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p));
-            return Math.max(0, Math.round(XP_UNIT * xp)) || 0;
-        },
-        
-        /*  The parentXPShare or childXPBonus rule's formula for xp (hundredths) that piece p
-            gets, whose parent is parent: in hundredths, rounded, not below 0. Its
-            variables: xp (in points), rank (p's), parentRank and level (p's). */
-        xpShareRule: function(rule, xp, p, parent) {
-            return Math.max(0, Math.round(XP_UNIT * evaluate(this.gameMap.rules[rule], XP_VARS,
-                {xp:xp / XP_UNIT, rank:p.rank, parentRank:parent.rank, level:p.level}))) || 0;
-        },
-        
-        /*  Gives the xp of the kills since it was last called (the kills of one action: see
-            Game.damage) as one multi-kill. killCount is all the enemy pieces they destroyed
-            (what was linked below a killed piece too), by any of your pieces; each piece of
-            yours that killed some, if it's still there, gets the multiKillBonusXP rule's
-            of their xp (the xp itself for one kill), then shares it (see awardXp). The
-            rule's variables: xp (in points), killCount and level (the killer's). */
-        awardKills: function() {
-            const kills = this.pendingKills;
-            if (kills.length) {
-                this.pendingKills = [];
-                const killCount = kills.reduce((n, k) => n + k.count, 0),
-                    xpBy = new Map();
-                for (const k of kills) xpBy.set(k.killerId, (xpBy.get(k.killerId) ?? 0) + k.xp);
-                const killers = [...xpBy.keys()].map(id => this.pieces.get(id)).filter(Boolean);
-                if (killCount > 1 && killers.length && !this.over) {
-                    const p = killers[0];
-                    this.logCombat({kind:'multikill', count:killCount});
-                    this.fx(p.x, p.y, `${killCount}× multi-kill!`, '--gain', {delay:300, follow:p.id});
-                }
-                for (const p of killers) {
-                    if (!this.over) {
-                        const xp = xpBy.get(p.id),
-                            bonus = Math.round(XP_UNIT * evaluate(this.gameMap.rules.multiKillBonusXP, MULTI_KILL_VARS, {xp:xp / XP_UNIT, killCount, level:p.level}));
-                        this.awardXp(p, Math.max(0, bonus) || 0);
-                    }
-                }
-            }
-        },
-        
-        /*  Piece p earns xp (hundredths) for a kill, and its parents a share of it: a piece
-            with a parent gets the childXPBonus rule's more (of its parent's rank), then
-            passes the parentXPShare rule's of all it got (of its own rank) up to its parent,
-            which does the same with that, and so on up. */
-        awardXp: function(p, xp) {
-            let piece = p,
-                amount = xp;
-            while (piece && amount > 0) {
-                const parent = this.parent(piece);
-                if (parent) amount += this.xpShareRule('childXPBonus', amount, piece, parent);
-                this.gainXp(piece, amount);
-                amount = parent ? this.xpShareRule('parentXPShare', amount, piece, parent) : 0;
-                piece = parent;
-            }
-        },
-        
-        /*  Piece p gains xp (hundredths), going up a level (or more) at the xpToLevel
-            rule's xp. */
-        gainXp: function(p, xp) {
-            this.logCombat({kind:VAR_XP, a:this.whoOf(p), xp});
-            this.fx(p.x, p.y, `+${formatXp(xp)} XP`, '--gain', {delay:160, follow:p.id});
-            p.xp += xp;
+        // ---- Levels ----
+        // (What earns XP, and gives it: see Skills.js.)
+        /*  Piece p goes up a level (or more) while its xp is at the xpToLevel rule's: its
+            stat points, skill points (see Skills.js) and max HP with it. */
+        levelUp: function(p) {
             for (let need = this.xpRule('xpToLevel', p); need > 0 && p.xp >= need; need = this.xpRule('xpToLevel', p)) {
                 p.xp -= need;
                 p.level++;
                 p.statPoints.available += Math.max(0, this.statRule('statPointsPerLevel', p));
+                p.skillPoints.available += Math.max(0, this.statRule('skillPointsPerLevel', p));
                 this.updateMaxHp(p);
                 this.logCombat({kind:VAR_LEVEL, a:this.whoOf(p), level:p.level});
                 // (After its "+n XP" has risen out of the way.)

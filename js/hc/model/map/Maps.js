@@ -127,8 +127,9 @@
             pkg.solids, its hole and floor subtypes to pkg.holes and pkg.floors, its
             fixtures to pkg.fixtures (see Fixtures.js), its items to pkg.items (see
             Items.js), its species and backgrounds to
-            pkg.species and pkg.backgrounds (see Combat.js), and its enemies and groups to
-            pkg.enemies and pkg.enemyGroups (see Enemies.js). */
+            pkg.species and pkg.backgrounds (see Combat.js), its skills to pkg.skills (see
+            Skills.js), and its enemies and groups to pkg.enemies and pkg.enemyGroups (see
+            Enemies.js). */
         loadIndex: callback => {
             if (index) {
                 callback(index);
@@ -195,9 +196,33 @@
                         if (!pkg.items.get(ITEM_GOLD)) {
                             console.warn('There is no gold: no item', ITEM_GOLD);
                         }
+                        if (!pkg.items.get(pkg.ITEM_BANDAGE)) {
+                            console.warn('There are no bandages (for First Aid): no item', pkg.ITEM_BANDAGE);
+                        }
+                        if (!pkg.items.get(pkg.ITEM_LOCK_PICK)) {
+                            console.warn('There are no lock picks (for Lockpicking): no item', pkg.ITEM_LOCK_PICK);
+                        }
+                        for (const f of pkg.fixtures.list()) {
+                            for (const {kind} of f.harvest?.items ?? []) {
+                                if (!pkg.items.get(kind)) {
+                                    console.warn('Fixture', f.id, 'is harvested for item', kind, 'which there is none of');
+                                }
+                            }
+                        }
                         for (const f of pkg.floors.list()) {
                             if (f.fluid && !pkg.items.get(f.fluid)?.fluid) {
                                 console.warn('Floor', f.id, 'has fluid', f.fluid, 'which is no fluid item');
+                            }
+                        }
+                        
+                        // Skills (after the items they're used with)
+                        pkg.defineSkills(data.skills, data.skillGroups);
+                        pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
+                            'The untrainedPenalties rule');
+                        for (const it of pkg.items.list()) {
+                            if (it.equip && !pkg.subcategorySkill(it.subcategory)) {
+                                console.warn('Item', it.id, 'can be equipped, and has subcategory', it.subcategory,
+                                    'which no skill has');
                             }
                         }
                         
@@ -208,10 +233,16 @@
                             for (const b of s.backgrounds ?? []) {
                                 if (!pkg.backgrounds.get(b)) console.warn('Species', s.id, 'allows background', b, 'which there is none of');
                             }
+                            if (s.attackSkill) pkg.warnSkills([s.attackSkill], 'Species ' + s.id, s.playable);
                             const {DEFAULT_CORPSE, NO_CORPSE} = pkg.Items,
                                 corpse = s.corpse ?? DEFAULT_CORPSE;
                             if (corpse !== NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
                                 console.warn('Species', s.id, 'leaves corpse', corpse, 'which there is none of that holds things');
+                            }
+                            for (const {kind} of s.butchered?.items ?? []) {
+                                if (!pkg.items.get(kind)) {
+                                    console.warn('Species', s.id, 'is butchered for item', kind, 'which there is none of');
+                                }
                             }
                         }
                         for (const b of pkg.backgrounds.list()) {
@@ -238,6 +269,7 @@
                                     console.warn('Background', b.id, 'gives item', kind, 'which there is none of');
                                 }
                             }
+                            pkg.warnSkills([...b.trained, ...b.favored], 'Background ' + b.id, b.playable);
                         }
                         for (const e of pkg.enemies.list()) {
                             for (const {kind} of e.items) {
@@ -245,6 +277,7 @@
                                     console.warn('Enemy', e.id, 'carries item', kind, 'which there is none of');
                                 }
                             }
+                            pkg.warnSkills([...e.trained, ...e.favored, ...Object.keys(e.skills)], 'Enemy ' + e.id);
                         }
                     }
                     callback(index);

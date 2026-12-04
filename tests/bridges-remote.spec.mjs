@@ -210,22 +210,22 @@ test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not 
         V.panTo(...hc.hex.center(x, y), false, 40);
         V.stopPan();
         V.render(performance.now());
-        // Each cell's colour at its centre, on the screen: [r, g, b, a] (a 0 off it); those
+        // Each cell's color at its center, on the screen: [r, g, b, a] (a 0 off it); those
         // with no tile, with the map's base floor (the Ice Caverns' blue, the Caverns' brown)
         const hexDist = (a, bx, by) => hc.hexDist(a, {x:bx, y:by}),
             ctx = V.canvas.getContext('2d'),
-            colour = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
+            color = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
             blue = ([cr, , cb]) => cb > cr,
             bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.tiles.has(g.key(bx, by)),
             onScreen = q => q[3] === 255,
             {via, direct} = g.seenThrough(),
             through = [...via.get(ab) ?? []].map(k => hc.keyCell(k))
                 .filter(([tx, ty]) => bare(tx, ty) && V.portalFrom.has(g.key(tx, ty)))
-                .map(([tx, ty]) => colour(V.cellCenter(...V.portalFrom.get(g.key(tx, ty))))).filter(onScreen),
+                .map(([tx, ty]) => color(V.cellCenter(...V.portalFrom.get(g.key(tx, ty))))).filter(onScreen),
             // (And on this side, the Caverns' own: brown)
             here = [...direct].map(k => hc.keyCell(k))
                 .filter(([hx, hy]) => bare(hx, hy) && !V.portalCells.has(g.key(hx, hy)) && hexDist(c, hx, hy) > 1)
-                .map(([hx, hy]) => colour(V.cellCenter(hx, hy))).filter(onScreen);
+                .map(([hx, hy]) => color(V.cellCenter(hx, hy))).filter(onScreen);
         done({
             n:through.length, blue:through.filter(blue).length,
             here:here.length, brown:here.filter(q => !blue(q)).length,

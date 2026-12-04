@@ -59,9 +59,9 @@
                 // expected to destroy next turn, and per HP of damage it can be expected to do
                 num('expose', 12, 0, 50),
                 num('exposeHit', 3, 0, 50, 0.1),
-                // bonus per point of defence the squad's flanking takes from a player piece at the end
+                // bonus per point of defense the squad's flanking takes from a player piece at the end
                 num('flankSetup', 0.5, 0, 10, 0.1),
-                // caution: penalty per point of defence a piece's floor takes, ending within 2
+                // caution: penalty per point of defense a piece's floor takes, ending within 2
                 // steps of a player piece
                 num('footing', 1, 0, 10, 0.1),
                 num('patience', 2, 1, 20),         // turns without a hit before a nearby squad stops minding exposure
@@ -248,7 +248,7 @@
             let opened = false;
             if (!(best && bestKey[0] < cur) && cur !== Infinity) {
                 for (const g of members) {
-                    for (const [x, y] of this.game.neighbours(g.x, g.y)) {
+                    for (const [x, y] of this.game.neighbors(g.x, g.y)) {
                         const d = field.get(this.game.key(x, y));
                         if (!opened && d !== undefined && d < fd(g) && this.game.fixtureBlocks(x, y) && this.game.enemyStepAction(g, x, y)) {
                             opened = true;
@@ -262,7 +262,7 @@
             let broke = false;
             const breakOnWay = () => {
                 for (const g of members) {
-                    for (const [x, y] of this.game.neighbours(g.x, g.y)) {
+                    for (const [x, y] of this.game.neighbors(g.x, g.y)) {
                         const d = field.get(this.game.key(x, y));
                         if (!broke && d !== undefined && d < fd(g)) broke = this.game.enemyBreak(g, x, y);
                     }
@@ -347,12 +347,12 @@
             const players = this.game.piecesOf('player'),
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
-                // The cells next to (x, y) (see Terrain.neighbours: through bridges too), once each
+                // The cells next to (x, y) (see Terrain.neighbors: through bridges too), once each
                 around = new Map(),
-                neighboursOf = (x, y) => {
+                neighborsOf = (x, y) => {
                     const k = nk(x, y);
                     let n = around.get(k);
-                    if (!n) around.set(k, n = this.game.neighbours(x, y));
+                    if (!n) around.set(k, n = this.game.neighbors(x, y));
                     return n;
                 },
                 pAt = new Map(players.map(p => [nk(p.x, p.y), p])),
@@ -399,7 +399,7 @@
                     const k = nk(x, y);
                     return cells.has(k) || others.has(k);
                 },
-                // What being flanked by the enemies takes from player piece t's defence in st
+                // What being flanked by the enemies takes from player piece t's defense in st
                 // (once for each state's positions)
                 flanks = new WeakMap(), // st.pos -> Map(t.id -> adj)
                 flankOf = (st, t) => {
@@ -410,10 +410,14 @@
                 },
                 // Hit chances (0 to 1), by who strikes whom from where, with what flanking
                 chances = new Map(),
-                stat = new Map(), // piece id + rule -> what it comes to (they don't change while planning)
-                statOf = (p, rule) => {
-                    const k = p.id + rule;
-                    if (!stat.has(k)) stat.set(k, this.game.statRule(rule, p));
+                // piece id + 'accuracy' or 'defense' -> its melee accuracy (with no adj) or
+                // defense (they don't change while planning)
+                stat = new Map(),
+                statOf = (p, what) => {
+                    const k = p.id + what;
+                    if (!stat.has(k)) {
+                        stat.set(k, what === 'defense' ? this.game.defenseOf(p) : this.game.accuracyOf(p, null));
+                    }
                     return stat.get(k);
                 },
                 // (adj: what's added to a's accuracy, a pike's next to it, say)
@@ -421,7 +425,7 @@
                     const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank + ':' + (at.adj ?? 0);
                     if (!chances.has(k)) {
                         chances.set(k, this.game.hitChance(a, d, {
-                            ...at, accuracy:statOf(a, 'meleeAccuracy') + (at.adj ?? 0), defence:statOf(d, 'defence')
+                            ...at, accuracy:statOf(a, 'accuracy') + (at.adj ?? 0), defense:statOf(d, 'defense')
                         }) / 100);
                     }
                     return chances.get(k);
@@ -527,7 +531,7 @@
                     const k = ok + ':' + flank;
                     if (!shots.has(k)) {
                         const chance = this.game.hitChance(byId.get(id), t, {
-                            a:[x, y], d:[t.x, t.y], flank, attack, defence:statOf(t, 'defence')
+                            a:[x, y], d:[t.x, t.y], flank, attack, defense:statOf(t, 'defense')
                         }) / 100;
                         shots.set(k, {kit, attack, chance, ...oddsOf(byId.get(id), t, attack)});
                     }
@@ -619,7 +623,7 @@
                         const [x, y] = st.pos.get(id),
                             near = [];
                         let shot;
-                        for (const [nx, ny] of neighboursOf(x, y)) {
+                        for (const [nx, ny] of neighborsOf(x, y)) {
                             const p = livePlayerAt(st, nx, ny);
                             if (p) near.push(p);
                         }
@@ -861,7 +865,7 @@
                             if (can(st, id)) {
                                 const [x, y] = st.pos.get(id);
                                 let b = bestShot(st, id, x, y);
-                                for (const [nx, ny] of neighboursOf(x, y)) {
+                                for (const [nx, ny] of neighborsOf(x, y)) {
                                     const t = livePlayerAt(st, nx, ny);
                                     if (t) {
                                         const s = strikeOn(st, id, t);
@@ -886,7 +890,7 @@
                 }
                 next.sort((a, b) => b.rankV - a.rankV);
                 beam = next.slice(0, A.beam);
-                // the actual choice uses only realised value; prefer the shorter plan on ties
+                // the actual choice uses only realized value; prefer the shorter plan on ties
                 for (const n of beam) {
                     if (n.v > bestV + 1e-9) {
                         best = n;

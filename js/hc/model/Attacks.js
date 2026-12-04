@@ -1,6 +1,6 @@
 /*  Attacks past the cells next to a piece (a module included in Game): reach, throws and
     shots, for your pieces and the enemies' (see Enemy attacks, below).
-
+    
     A weapon's attacks (its kind's equip.attacks: see Items.js) are melee, thrown and
     ranged, each if it has it; one without any is melee at range 1, as a piece without a
     weapon is (with its own damage).
@@ -16,19 +16,21 @@
     Thrown and ranged attacks have a minRange (2) inside which their close accuracy goes
     (none: they can't), and lose the rangePenalty rule's accuracy (-2 for each increment
     past the first: rangeIncrement is which increment the target is in, from 1).
-
+    
     Past the cells next to it, an attack needs a line of fire (Sight.lineOfFire: no solid
     in the way, nothing that can't be seen through), and loses the pieceInLine rule's
     accuracy (-2) for each piece in the way, and each fixture's cover. The enemy's end of
     it has to be in your sight: your piece's target, or the enemy attacking (the enemies
     see everything, but don't strike from out of your sight: you see who strikes you).
-
-    Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy (dex), ranged's
-    rangedAccuracy (dex). Damage: melee's the weapon's (or the piece's own) with
+    
+    Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy, ranged's
+    rangedAccuracy, each of the attack's skill (its weapon's, Throwing, its bow's or
+    sling's: see Skills.attackRule). Damage: melee's the weapon's (or the piece's own) with
     damageBonus (str); thrown, what's thrown with thrownDamageBonus (str and dex); ranged,
-    the ammo's with rangedDamageBonus (dex). Penetration: melee's and thrown's the
+    the ammo's with rangedDamageBonus (dex), each with what the attack's skill
+    adds. Penetration: melee's and thrown's the
     weapon's (or what's thrown) with penetrationBonus; ranged's the ammo's.
-
+    
     Which attack: on a target, the weapon's (melee, then ranged); throwing (with an item
     to throw), only that. */
 (pkg => {
@@ -36,7 +38,7 @@
     
     const {
             attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -156,22 +158,27 @@
         },
         
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the
-            target's defence: its kind's accuracy rule, with its adj, and, for your piece,
+            target's defense: its kind's accuracy rule (of its skill: see
+            Skills.attackRule), with its adj, and, for your piece,
             the misfitPenalty rule's (of misfit: how many points its stats are outside what
             it attacks with requires, see Items.misfitOf; none, nothing). */
         accuracyOf: function(p, attack) {
-            return this.statRule(ACCURACY[attack?.kind ?? 'melee'], p) + (attack?.adj ?? 0) +
+            return this.attackRule(ACCURACY[attack?.kind ?? 'melee'], p, attack) + (attack?.adj ?? 0) +
                 this.misfitAdj(this.misfitOf(p, this.attackingWith(p, attack)));
         },
         
-        /*  Piece p's defence: the defence rule's, and for what it wears (all it has equipped
-            but its weapon: armour, a shield), the misfitPenalty
+        /*  Piece p's defense: the defense rule's (of dodge, its Dodge's value, as well as its
+            level and stats), rounded down, what its skills with what it wears add to it (a
+            shield: see Skills.wornBonuses), and for what it wears (all it has equipped
+            but its weapon: armor, a shield), the misfitPenalty
             rule's (of how many points its stats are outside what they require, all told: see
             Items.misfitOf). */
-        defenceOf: function(p) {
+        defenseOf: function(p) {
             const misfit = this.equipment(p).filter(it => this.slotOf(it) !== 'weapon')
-                .reduce((n, it) => n + this.misfitOf(p, it), 0);
-            return this.statRule('defence', p) + this.misfitAdj(misfit);
+                    .reduce((n, it) => n + this.misfitOf(p, it), 0),
+                vars = {...this.statVars(p), dodge:this.skillValue(p, pkg.Skills.SKILL_DODGE)},
+                defense = Math.floor(evaluate(this.gameMap.rules.defense, DEFENSE_VARS, vars)) || 0;
+            return defense + this.wornBonus(p, 'defense') + this.misfitAdj(misfit);
         },
         
         /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
@@ -316,7 +323,7 @@
             const out = [],
                 kinds = p.missiles ?? [];
             if (kinds.length) {
-                for (const [cx, cy] of [[x, y], ...this.neighbours(x, y)]) {
+                for (const [cx, cy] of [[x, y], ...this.neighbors(x, y)]) {
                     const g = this.groundAt(cx, cy);
                     for (const it of g?.inventory.items ?? []) {
                         if (kinds.includes(it.kind)) out.push({holder:g, item:it});
@@ -366,7 +373,7 @@
         
         // ---- Solids and fixtures ----
         // In attack mode (or throwing), a solid or a fixture with HP (a barricade, a chest)
-        // can be attacked as an enemy is, anywhere in range: its defence (a solid subtype's,
+        // can be attacked as an enemy is, anywhere in range: its defense (a solid subtype's,
         // or a fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its
         // DR (its material's hardness), after penetration (see Terrain.damageSolid,
         // Fixtures.damageFixture), whether or not that could do it any harm. A step into one
@@ -383,9 +390,9 @@
                 tile?.kind === TILE_TYPE_SOLID && pkg.solids.get(tile.subtype) ? {target:tile, solid:true} : null;
         },
         
-        /*  Solid or fixture t's defence (see above), and its DR. */
-        thingDefence: function(t, solid) {
-            return solid ? pkg.solids.get(t.subtype)?.defence ?? 0 : this.fixtureValue(t, 'defence') || 0;
+        /*  Solid or fixture t's defense (see above), and its DR. */
+        thingDefense: function(t, solid) {
+            return solid ? pkg.solids.get(t.subtype)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
         },
         thingDr: function(t, solid) {
             return solid ? pkg.solids.get(t.subtype)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
@@ -406,7 +413,7 @@
         
         /*  How likely (in %) piece a's attack on solid or fixture t is to hit. */
         thingHitChance: function(a, t, solid, attack) {
-            return this.hitChance(a, t, {attack, defence:this.thingDefence(t, solid), flank:0});
+            return this.hitChance(a, t, {attack, defense:this.thingDefense(t, solid), flank:0});
         },
         
         /*  Piece a attacks solid or fixture t (with attack, if given: see attackOption): a
@@ -417,7 +424,7 @@
             // (What a throw or a shot does shows once it lands: see Animation.flight)
             const [lx, ly] = solid && attack && attack.kind !== 'melee' ? this.cellBefore(a, t) : [t.x, t.y];
             return this.flight(a, attack, lx, ly, () => {
-                const roll = 1 + Math.floor(this.combatRoll() * 100),
+                const roll = rollD100(() => this.combatRoll()),
                     {x, y} = t;
                 let broken = false;
                 if (roll > this.thingHitChance(a, t, solid, attack)) {
@@ -434,7 +441,7 @@
             step nearer a, and not a solid (a's own, if there's none). */
         cellBefore: function(a, t) {
             const dist = this.cellDist(a, t),
-                near = this.neighbours(t.x, t.y).map(([x, y]) => ({x, y}))
+                near = this.neighbors(t.x, t.y).map(([x, y]) => ({x, y}))
                     .find(c => this.cellDist(a, c) === dist - 1 &&
                         this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
             return near ? [near.x, near.y] : [a.x, a.y];

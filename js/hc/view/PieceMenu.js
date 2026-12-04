@@ -72,7 +72,7 @@
             }
         },
         
-        /*  Puts the menu beside a piece whose centre is at (sx, sy), size px across, to its
+        /*  Puts the menu beside a piece whose center is at (sx, sy), size px across, to its
             right if there's room, else its left, kept inside the parent. */
         placeNear: function(sx, sy, size) {
             const parent = this.parent,

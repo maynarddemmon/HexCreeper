@@ -5,9 +5,7 @@
         
         M = myt,
         
-        {theme:{btnHeight, colorBtn}} = pkg,
-        
-        ICON_DIR = './img/icons/',
+        {ICON_DIR, theme:{btnHeight, colorBtn}} = pkg,
         
         Btn = pkg.Btn = new JSClass('Btn', M.PlainText, {
             include: [M.Button],
@@ -80,7 +78,7 @@
     });
     
     /*  A square button showing an icon: an SVG from img/icons/ (Lucide) by name, or
-        another image by iconUrl. The icon is drawn in the button's text colour, as a mask,
+        another image by iconUrl. The icon is drawn in the button's text color, as a mask,
         so it follows hover and disabled styles like text does. label names the button for
         screen readers (and tests), since it has no text. */
     pkg.IconBtn = new JSClass('IconBtn', pkg.SquareBtn, {

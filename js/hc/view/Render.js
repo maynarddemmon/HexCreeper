@@ -12,7 +12,7 @@
             cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE, TELEPORTER},
             TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
-            AP_UNIT, VITAL_UNIT, hexDist
+            AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp
         } = pkg,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
@@ -36,7 +36,7 @@
         // line every frame made the browser hold on to a lot of memory.
         FADE_STEPS = 6,
         
-        // Where a heal, harm or loot tile's magnitude goes, from its centre, in cells (and
+        // Where a heal, harm or loot tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
         TILE_LABEL_OFFSET = [0.3, 0.32],
         
@@ -44,13 +44,12 @@
         // strong, so it still shows (its edges are drawn in full).
         SOLID_MIN_FILL = 0.25,
         
-        // A colour from data (any CSS colour, or a --variable), or the fallback --variable.
+        // A color from data (any CSS color, or a --variable), or the fallback --variable.
         dataColor = (c, fallback) => c ? (c.startsWith('--') ? css(c) : c) : css(fallback),
         
         // Status effect icons (see drawEffects): an effect kind's icon, one of img/icons'
         // (Lucide's, drawn on a 24 by 24 grid), by name, as a Path2D to stroke, once it's
         // loaded (undefined until then, null if it can't be).
-        ICON_DIR = './img/icons/',
         iconPaths = new Map(),
         iconPath = name => {
             if (!iconPaths.has(name)) {
@@ -105,7 +104,7 @@
         solidFillAlpha = solid => Math.max(SOLID_MIN_FILL, (solid?.opacity ?? 100) / 100),
         
         // Fills the see-through solids among tiles (each kind as one shape, so the fills
-        // don't darken where neighbours overlap). Opaque ones are filled with the rest of
+        // don't darken where neighbors overlap). Opaque ones are filled with the rest of
         // their tile (drawTile).
         fillSeeThroughSolids = tiles => {
             const byKind = new Map();
@@ -145,7 +144,7 @@
         // A solid or hole subtype's shadow's length, in px
         shadowLengthOf = def => (def?.shadowLength ?? SHADOW.length) * cam.size,
         
-        // The blur's passes: [inset in px, how dark of the shadow's colour]
+        // The blur's passes: [inset in px, how dark of the shadow's color]
         blurPasses = () => SHADOW.blur > 0 ? [[SHADOW.blur / 2, 1 / 3], [0, 1 / 3], [-SHADOW.blur / 2, 1 / 3]] : [[0, 1]],
         
         /*  The shadows of the solids among tiles, on the floor (only where it's known, with
@@ -272,7 +271,7 @@
         },
         
         // A floor tile: its hex (and half a pixel more, so there's no seam) in its subtype's
-        // colour (the grid lines go over it, as on the base floor).
+        // color (the grid lines go over it, as on the base floor).
         drawFloor = t => {
             ctx.beginPath();
             addCellPath(t.x, t.y, -0.5);
@@ -282,7 +281,7 @@
         
         drawTile = t => {
             if (t.kind === TILE_TYPE_SOLID) {
-                // In its subtype's colours, if it has them, filling the whole hex so solids of
+                // In its subtype's colors, if it has them, filling the whole hex so solids of
                 // a kind run together: the outline is only on edges that don't meet a solid of
                 // the same subtype (sameTerrain). A see-through one is already filled
                 // (fillSeeThroughSolids).
@@ -294,7 +293,7 @@
                             d = Math.hypot(px - cx, py - cy) || 1;
                         return [px - (px - cx) * inset / d, py - (py - cy) * inset / d];
                     });
-                // Half a pixel bigger, so neighbouring fills overlap rather than leave a faint
+                // Half a pixel bigger, so neighboring fills overlap rather than leave a faint
                 // antialiased seam between them.
                 if (solidFillAlpha(solid) >= 1) {
                     ctx.beginPath();
@@ -302,10 +301,10 @@
                     ctx.fillStyle = dataColor(solid?.fillColor, '--solid');
                     ctx.fill();
                 }
-                // Where an edge's neighbour isn't drawn, the corner is an outside corner of
+                // Where an edge's neighbor isn't drawn, the corner is an outside corner of
                 // the joined shape, and this hex's line and the next hex's stop short of each
                 // other (each is inset into its own hex): run the line on past the corner, by
-                // the inset, to where it meets the neighbour's line; round caps then join the two.
+                // the inset, to where it meets the neighbor's line; round caps then join the two.
                 const lineWidth = Math.max(1, cam.size * 0.03),
                     ext = inset,
                     edges = pkg.hex.edges,
@@ -332,7 +331,7 @@
             }
             
             if (t.kind === TILE_TYPE_HOLE) {
-                // In its subtype's colour, if it has one, filling the whole hex (and half a
+                // In its subtype's color, if it has one, filling the whole hex (and half a
                 // pixel more, so there's no seam), so holes of a kind run together into one
                 // bigger hole, with no grid line between them (sameTerrain).
                 const fillColor = pkg.holes.get(t.subtype)?.fillColor,
@@ -343,10 +342,10 @@
                 ctx.fill();
                 // Lines in from the corners on the hole's rim, as thin as the grid, fading into
                 // the dark, so it reads as a pit rather than a cell in fog. Corner i is between
-                // edges i - 1 and i. From a corner that sticks out (no neighbour of the hole at
-                // it) the line heads for the centre. From one the rim turns in at (more than
-                // 180°: one neighbour of the hole at it) it heads along the edge shared with that
-                // neighbour, following the grid; the neighbour draws the same line. Where the
+                // edges i - 1 and i. From a corner that sticks out (no neighbor of the hole at
+                // it) the line heads for the center. From one the rim turns in at (more than
+                // 180°: one neighbor of the hole at it) it heads along the edge shared with that
+                // neighbor, following the grid; the neighbor draws the same line. Where the
                 // rim turns in at both ends of that edge (a choke point), the lines from either
                 // end go only halfway, so they don't run over each other. A corner inside the
                 // bigger hole gets none.
@@ -364,7 +363,7 @@
                             len = choke ? 0.5 : 1,
                             dx = (hx - px) * len,
                             dy = (hy - py) * len;
-                        // From the rim's colour to the hole's, 80% of the way along: drawn over
+                        // From the rim's color to the hole's, 80% of the way along: drawn over
                         // the hole, fading out.
                         for (let n = 0; n < FADE_STEPS; n++) {
                             const a = 0.8 * n / FADE_STEPS,
@@ -382,9 +381,10 @@
         },
         
         // A feature (a fixture that does nothing when entered: see Fixtures.js), in its
-        // kind's colours (else a solid's), as its kind's shape says: a hexagon inside its
-        // cell, faint if it isn't in the way, or a door (drawDoor); with its HP bar once
-        // it's damaged.
+        // kind's colors (else a solid's), as its kind's shape says: a hexagon inside its
+        // cell, faint if it isn't in the way (fainter still if it's been harvested, till
+        // it grows back: see SkillUses.js), or a door (drawDoor); a keyhole (a dot in its
+        // edge color) if it's locked; with its HP bar once it's damaged.
         drawFeature = t => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
@@ -392,7 +392,7 @@
             if (kind.shape === 'door') {
                 drawDoor(t, fill, edge);
             } else {
-                ctx.globalAlpha = game.fixtureBlocks(t.x, t.y) ? 1 : 0.6;
+                ctx.globalAlpha = game.fixtureBlocks(t.x, t.y) ? 1 : kind.harvest && !t.state?.grown ? 0.25 : 0.6;
                 ctx.beginPath();
                 addCellPath(t.x, t.y, cam.size * 0.15);
                 ctx.fillStyle = fill;
@@ -401,6 +401,13 @@
                 ctx.strokeStyle = edge;
                 ctx.stroke();
                 ctx.globalAlpha = 1;
+            }
+            if (t.state?.locked) {
+                const [cx, cy] = cellCenter(t.x, t.y);
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.max(1.5, cam.size * 0.07), 0, 2 * Math.PI);
+                ctx.fillStyle = edge;
+                ctx.fill();
             }
             if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp);
         },
@@ -413,7 +420,7 @@
         drawDoor = (t, fill, edge) => {
             const s = cam.size,
                 [cx, cy] = cellCenter(t.x, t.y),
-                // From its centre toward the centre of the cell round from it in direction i
+                // From its center toward the center of the cell round from it in direction i
                 toward = i => {
                     const [dx, dy] = pkg.hex.dirs[(i + 6) % 6],
                         [nx, ny] = cellCenter(t.x + dx, t.y + dy);
@@ -587,7 +594,7 @@
         // How much of a link to a piece out of sight is drawn, from the end in sight.
         LINK_STUB = 0.5,
         
-        // A colour as written in index.html (#rgb, #rgba, #rrggbb or #rrggbbaa), made fully
+        // A color as written in index.html (#rgb, #rgba, #rrggbb or #rrggbbaa), made fully
         // transparent, for fading to: fading to plain "transparent" would go through black.
         clearOf = c => {
             const hex = c.trim().replace('#', ''),
@@ -596,14 +603,14 @@
             return `rgba(${r}, ${g}, ${b}, 0)`;
         },
         
-        // Where a link to piece p ends: how far from its centre, at the outside of its
+        // Where a link to piece p ends: how far from its center, at the outside of its
         // border (see PieceTypes; half a pixel in, so no gap shows), so the link doesn't show
         // through a piece drawn translucent, border and all. (No piece: an ordinary one's.)
         linkEndOf = p => cam.size * (PIECE_R + (p?.id === game.playerCoreId ? CORE_BORDER : 0)) - 0.5,
         
         // Draws a translucent link from `from` to `to` (child -> parent), behind the pieces: a
-        // trapezoid along the line between the two cell centres, from piece to piece, each
-        // end curved to follow the piece's border it ends in, rFrom and rTo from the centres
+        // trapezoid along the line between the two cell centers, from piece to piece, each
+        // end curved to follow the piece's border it ends in, rFrom and rTo from the centers
         // (see linkEndOf). `chain` is the longest chain of pieces from `from` down, counting
         // `from`: the link widens from that chain's width at `from` (a point for a lone
         // piece) to one more at `to`, so widths match where links meet. `hidden` ('from' or
@@ -623,7 +630,7 @@
                 fill = css(color);
             // A stub is as wide all along as the link at its parent's end (else a lone
             // piece's would be a sliver too thin to see), and fades from the piece's edge,
-            // where it shows, not its centre, under it.
+            // where it shows, not its center, under it.
             if (hidden === 'to') {
                 bx = ax + (bx - ax) * LINK_STUB;
                 by = ay + (by - ay) * LINK_STUB;
@@ -675,18 +682,18 @@
         },
         
         // ---- The selected piece's attack range (see Attacks.rangeBands) ----
-        RANGE_LINE_WIDTH = 3,        // (its colour, see-through: --range-line)
+        RANGE_LINE_WIDTH = 3,        // (its color, see-through: --range-line)
         RANGE_LINE_DASH = [5, 5],
         RANGE_TINT_ALPHA = 0.15,
         
-        // A #rgb or #rrggbb colour as [r, g, b], or null.
+        // A #rgb or #rrggbb color as [r, g, b], or null.
         rgbOf = c => {
             const h = c.trim().replace(/^#/, ''),
                 full = h.length === 3 ? [...h].map(d => d + d).join('') : h;
             return /^[0-9a-f]{6}$/i.test(full) ? [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) : null;
         },
         
-        // Band i of n's colour: --range-near, --range-mid and --range-far, near to far, with
+        // Band i of n's color: --range-near, --range-mid and --range-far, near to far, with
         // those between blended (or the nearest of them, if they can't be).
         bandColor = (i, n) => {
             const t = n > 1 ? i / (n - 1) : 0,
@@ -716,7 +723,7 @@
         // item it's throwing, that throw's): a thick, see-through dashed line round each
         // range increment, and round the distances inside its least range (--range-line);
         // and with tint (in attack mode), each cell in it filled faintly in its band's
-        // colour, near green to far red (pink inside its least range, where it's harder,
+        // color, near green to far red (pink inside its least range, where it's harder,
         // purple where it can't), if it's in sight and in the line of fire. Through a level
         // bridge in front of it (see Terrain.seenAs), the cells behind its face are those on
         // its twin's side; drawing the other side through a bridge (see drawWindows), shift
@@ -745,7 +752,7 @@
                     }
                 }
             }
-            // (The lines all one colour, one path: the tints say which is which)
+            // (The lines all one color, one path: the tints say which is which)
             ctx.globalAlpha = 1;
             ctx.lineWidth = RANGE_LINE_WIDTH;
             ctx.setLineDash(RANGE_LINE_DASH);
@@ -782,7 +789,7 @@
         
         // A level up, age (0 to 1) through, at (cx, cy): rings, one after another, from the
         // piece's selection ring (core says whether it's your core's, which is bigger)
-        // out past its cell, easing out, thinning and fading from the level up colour to
+        // out past its cell, easing out, thinning and fading from the level up color to
         // white as they go.
         drawLevelUp = (cx, cy, s, age, core) => {
             const r0 = s * (PIECE_R + RING_GAP + (core ? CORE_BORDER : 0)),
@@ -804,7 +811,7 @@
             ctx.globalAlpha = 1;
         },
         
-        // A CSS colour variable's red, green and blue (0 to 255), from #rgb(a) or
+        // A CSS color variable's red, green and blue (0 to 255), from #rgb(a) or
         // #rrggbb(aa).
         cssRgb = name => {
             const hex = css(name).trim().replace('#', ''),
@@ -813,7 +820,7 @@
         },
         
         // Under the HP bar (red), a thinner one for the piece's action points (white, and
-        // light grey for the part of a point past its whole ones), out of its pool, with a
+        // light gray for the part of a point past its whole ones), out of its pool, with a
         // tick at each whole point.
         drawBars = (p, cx, cy, s) => {
             const w = s * 0.56,
@@ -824,14 +831,14 @@
                     ctx.fillStyle = css('--grid');
                     ctx.fillRect(x, by, w, bh);
                     ctx.fillStyle = css(color);
-                    ctx.fillRect(x, by, w * Math.min(1, Math.max(0, frac)), bh);
+                    ctx.fillRect(x, by, w * clamp(frac, 0, 1), bh);
                 };
             if (p.vitals.hp.effectiveMax > VITAL_UNIT) bar(y, h, p.vitals.hp.fraction(), '--hp-bar');
             const pool = game.apMax(p);
             if (pool > 0) {
                 const ay = y + h + 1,
                     ah = Math.max(2, h * 0.5);
-                // (The part of a point past its whole points in a lighter colour)
+                // (The part of a point past its whole points in a lighter color)
                 bar(ay, ah, p.ap / pool, '--ap-bar-partial');
                 ctx.fillStyle = css('--ap-bar');
                 ctx.fillRect(x, ay, w * Math.min(1, Math.floor(p.ap / AP_UNIT) * AP_UNIT / pool), ah);
@@ -843,7 +850,8 @@
         },
         
         // Above the piece, as far out as its bars are below it: first, if it's yours and
-        // has stat points to spend, an arrow up (in the level up colour), then an icon for
+        // has stat points to spend or a skill to favor (see Skills.hasChoices), an arrow up
+        // (in the level up color), then an icon for
         // its status effects but muted and hidden ones (see Effects.js; one whose icon
         // hasn't loaded yet is skipped): one for those with the same icon (the cooldowns'
         // hourglass, say), in the order the first of them comes,
@@ -868,7 +876,7 @@
                     icons.push(icon);
                 }
             }
-            if (p.owner === 'player' && p.statPoints?.available > 0) {
+            if (game.hasChoices(p)) {
                 icons.unshift([STAT_POINTS_ICON, '--level-up']);
             }
             let x = cx - s / 2;
@@ -955,7 +963,7 @@
             inSight = (x, y) => !sight || sight.has(game.key(x, y)),
             // (Whether each cell on screen is known, worked out once into a grid by its
             // coordinates: making a cell's key to look it up, for every cell and its
-            // neighbours, as the grid lines ask, took a lot of the frame zoomed out.)
+            // neighbors, as the grid lines ask, took a lot of the frame zoomed out.)
             vx = visible.length ? visible.reduce((m, c) => Math.min(m, c.x), Infinity) : 0,
             vy = visible.length ? visible[0].y : 0,
             vw = visible.length ? visible.reduce((m, c) => Math.max(m, c.x), -Infinity) - vx + 1 : 0,
@@ -1009,7 +1017,7 @@
                     } else if (m.cross) {
                         // Through a bridge: drawn over everything, from where its cell is drawn
                         // to where the next is (see drawCrossings)
-                        const t = Math.max(0, Math.min(1, (now - m.t0) / m.dur));
+                        const t = clamp((now - m.t0) / m.dur, 0, 1);
                         place = {
                             x:m.to[0], y:m.to[1], scale:1, seen:true, cross:{from:m.cross, to:m.to, e:t * t * (3 - 2 * t)}
                         };
@@ -1178,7 +1186,7 @@
             // A teleporter next to it that's on, with the points to step into it (a click
             // goes through: see Movement.teleportStep)
             if (sel.owner === 'player' && game.world.teleporters.size && game.canAfford(sel)) {
-                for (const [x, y] of game.neighbours(sel.x, sel.y)) {
+                for (const [x, y] of game.neighbors(sel.x, sel.y)) {
                     if (game.teleporterAt(x, y)?.on) {
                         fillCell(x, y, sameCell(V.hover, {x, y}) ? '--move-hover' : '--move');
                     }
@@ -1232,7 +1240,7 @@
         
         // The golden path: a trail of small dots along the core's latest steps, kept
         // faint and small since it's only a reminder of where you've been. Each step starts
-        // at the centre of its cell and stops a gap short of the next one, where the next
+        // at the center of its cell and stops a gap short of the next one, where the next
         // step starts, so steps don't overlap; the last step goes all the way to the core.
         // Each step is filled on its own, so retraced steps stack up and look darker. A step
         // through a level bridge is drawn from each end, to where the other end is as seen
@@ -1376,7 +1384,7 @@
             let [sx, sy] = cellCenter(place.x, place.y);
             const sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
             let scale = place.scale;
-            if (sp) { const a = Math.min(1, Math.max(0, (now - sp.t0) / 250)); scale *= 0.3 + 0.7 * a; }
+            if (sp) { const a = clamp((now - sp.t0) / 250, 0, 1); scale *= 0.3 + 0.7 * a; }
             for (const f of game.effects) {
                 if (!f.bump || f.bump.from !== p) continue;
                 const age = (now - f.t0) / pkg.animMs(ANIM.BUMP_MS);

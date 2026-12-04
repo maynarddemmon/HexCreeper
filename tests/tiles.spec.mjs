@@ -5,7 +5,7 @@ test('solids and holes go out to the vision radius; heals and harms only 1 quadr
     await startGame(page);
     // Vision radius 12 and quadrant radius 3: terrain out to ceil(12 / 11) = 2 quadrants from
     // the start, a hexagon of 19; heals and harms (fixtures) in the start quadrant and its 6
-    // neighbours. No loot, or some heals are loot, and no features (doors are features).
+    // neighbors. No loot, or some heals are loot, and no features (doors are features).
     await setComponentAttrs(page, {tile:{quadRadius:3, lootChance:0, featureFrequency:0, doorChance:0}});
     const r = await page.evaluate(() => {
         hc.app.game.reset();
@@ -55,12 +55,12 @@ for (const [kind, max, other] of [['solid', 5, 'hole'], ['hole', 3, 'solid']]) {
     });
 }
 
-// Sets up making quadrant (0,0) and its six neighbours with only border walls (no random
+// Sets up making quadrant (0,0) and its six neighbors with only border walls (no random
 // clumps, no core), with every border a wall. A wall sits on the side of the quadrant whose
 // key comes first in the border's key. Helpers go on window.walls.
 const wallsOnly = page => page.evaluate(() => {
     const g = hc.app.game, G = hc.hex, Q = g.gameMap.tileGenerator.quads, T = hc.app.game.gameMap.tileGenerator.attrs,
-        quads = [[0, 0], ...Q.neighbours(0, 0)],
+        quads = [[0, 0], ...Q.neighbors(0, 0)],
         touching = (side, other) => Q.cells(...side.split(',').map(Number))
             .filter(c => G.dirs.some(([dx, dy]) => Q.key(c.x + dx, c.y + dy) === other));
     T.solidMax = T.holeMax = T.floorMax = 0;
@@ -78,7 +78,7 @@ const wallsOnly = page => page.evaluate(() => {
         },
         // (0,0)'s borders, each with the cells of its wall less the two corners, which
         // other walls share.
-        borders: () => Q.neighbours(0, 0).map(([i, j]) => {
+        borders: () => Q.neighbors(0, 0).map(([i, j]) => {
             const bk = hc.ProximityTileGenerator.borderKey('0,0', i + ',' + j), [side, other] = bk.split('|');
             return {bk, inner:touching(side, other).filter(c => G.dirs.every(([dx, dy]) => {
                 const k = Q.key(c.x + dx, c.y + dy);
@@ -135,7 +135,7 @@ test('door widths come from the settings; walls with no door never close a quadr
         return {three, first:none[0][1], others:none.slice(1).every(([, n]) => n <= 1)};
     });
     // With six walls and no doors, (0,0)'s first border (by key) gets a door of 1. (Some
-    // others may get one too, for the neighbour on their far side.)
+    // others may get one too, for the neighbor on their far side.)
     expect(r).toEqual({three:[3, 3, 3, 3, 3, 3], first:1, others:true});
 });
 
@@ -221,12 +221,12 @@ test.describe('rules', () => {
         expect(r).toEqual({move:false, place:false, groupMove:false, coreStayed:true});
     });
     
-    test('harms stay once every neighbouring quadrant is visited', async ({page}) => {
+    test('harms stay once every neighboring quadrant is visited', async ({page}) => {
         const d = await page.evaluate(() => hc.hex.dirs[0]);
         await putFixture(page, d[0], d[1], 'harm');
         const r = await page.evaluate(() => {
             const g = hc.app.game, d = hc.hex.dirs[0];
-            for (const [i, j] of hc.app.game.gameMap.tileGenerator.quads.neighbours(0, 0)) g.gameMap.tileGenerator.visitedQuads.add(i + ',' + j);
+            for (const [i, j] of hc.app.game.gameMap.tileGenerator.quads.neighbors(0, 0)) g.gameMap.tileGenerator.visitedQuads.add(i + ',' + j);
             g.piecesMoved();
             return g.isHarm(d[0], d[1]);
         });

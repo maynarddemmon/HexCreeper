@@ -170,7 +170,7 @@ test('two squads close in on opposite sides, flanking your piece', async ({page}
 test('a planned strike\'s odds go by where the plan has the striker, and the flank then', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 0, -1);
-        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defence)', hitMin:0, hitMax:100});
+        Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defense)', hitMin:0, hitMax:100});
         const here = g.hitChance(e, c),
             inStream = (() => {
                 g.gameMap.tiles.set(hc.cellKey(5, 5), g.makeTile(5, 5, 'floor', 'stream'));

@@ -3,27 +3,78 @@
     
     const JSClass = JS.Class,
         M = myt,
-        {I18N:{get:i18n}, Text, SpacedLayout} = M,
+        {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
         
         {
-            WideView, UnderlineBtn, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX, CHARACTER_DESCRIPTION_MAX,
-            isIntBetween,
+            WideView, UnderlineBtn, GridCell, GridHeading, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
+            CHARACTER_DESCRIPTION_MAX, isIntBetween, pickFits, wrapInStyledSpan,
             theme:{
-                spacing, padding, rowHeight, cornerRadius,
-                colorText, colorTextMuted, colorSuccess, colorError, colorPanel,
-                fontSizeMedium, fontSizeLarge
+                spacing, padding, lineHeight, cornerRadius,
+                colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel, colorAccent, colorBtn,
+                fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
         } = pkg,
         
-        PANEL_WIDTH = 480,
+        PANEL_WIDTH = 640,
         COLUMN_WIDTH = PANEL_WIDTH / 2,        // Stats on the left, Combat on the right
         LABEL_WIDTH = 110,                     // across the sheet
         STEP_SIZE = 24,                        // a + or − button
         VALUE_X = padding + LABEL_WIDTH,
         INPUT_WIDTH = PANEL_WIDTH - VALUE_X - padding,
-        ROW_HEIGHT = rowHeight - 6,
+        ROW_HEIGHT = lineHeight,
         DESCRIPTION_HEIGHT = 3*ROW_HEIGHT,
         PICK_ROWS = 4,                         // the most backgrounds creation can pick
+        GRID_WIDTH = PANEL_WIDTH - 2*padding,  // the skills' grid
+        {CELL_PAD, ICON_SIZE} = GridCell,      // a cell's text, from its edges; a sorted heading's chevron
+        CHECK_SIZE = 14,                       // a Trained or Favored box
+        XP_BAR_HEIGHT = 8,                     // a skill's XP towards its next level
+        UNUSABLE_OPACITY = 0.45,               // a skill it can't use (see Skills.canUseSkill)
+        
+        BUY_SIZE = 20,                         // a skill's − or + (levelling)
+        
+        /*  The skills grid's columns, left to right: id (its heading is "sheet-skill-col-" +
+            id, but buy's, which has none), width (the least, for those with flex, which
+            share what's left: while buy's hidden, its room) and how its heading and cells
+            line up (align: left if not given). Each sorts by its heading (see BY), but buy,
+            which holds − and + for the level beside it (levelling only); xp is a bar. */
+        SKILL_COLUMNS = [
+            {id:'group', width:72},
+            {id:'name', width:104, flex:1},
+            {id:'level', width:58, align:'right'},
+            {id:'buy', width:2*BUY_SIZE + spacing + 2*CELL_PAD},
+            {id:'value', width:60, align:'center'},
+            {id:'trained', width:72, align:'center'},
+            {id:'favored', width:76, align:'center'},
+            {id:'xp', width:100}
+        ],
+        // (Numbers in the header's color for them: see App.js)
+        NUMBER = {fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorBtn},
+        
+        /*  How two skills ({skill (as describe has it: see CharacterSheet.show), rank (its
+            group's, in order)}) sort by column id, ascending: those trained (or favored)
+            first; XP by how far it is towards the next level. */
+        BY = {
+            group:(a, b) => a.rank - b.rank,
+            name:(a, b) => a.skill.name.localeCompare(b.skill.name),
+            level:(a, b) => a.skill.level - b.skill.level,
+            value:(a, b) => a.skill.value - b.skill.value,
+            trained:(a, b) => b.skill.trained - a.skill.trained,
+            favored:(a, b) => b.skill.favored - a.skill.favored,
+            xp:(a, b) => a.skill.share - b.skill.share
+        },
+        
+        /*  The ids of skills (describe's, in their order) in the order to show them: those
+            it can use, then those it can't, each by sort ({id, ascending}, a column's: see
+            BY) if there is one, then as they come. */
+        skillOrder = (skills, sort) => {
+            const ranks = new Map(),
+                dir = sort?.ascending ? 1 : -1,
+                by = sort ? BY[sort.id] : () => 0;
+            for (const s of skills) if (!ranks.has(s.group)) ranks.set(s.group, ranks.size);
+            return skills.map((skill, index) => ({skill, index, rank:ranks.get(skill.group)}))
+                .sort((a, b) => (b.skill.usable - a.skill.usable) || dir * by(a, b) || a.index - b.index)
+                .map(({skill}) => skill.id);
+        },
         CLOSE_LABEL = ICON_CANCEL + ' ' + i18n('btn-close'),
         CONFIRM_LABEL = ICON_CHECKED + ' ' + i18n('btn-confirm'),
         INPUT_ATTRS = {
@@ -32,14 +83,17 @@
         },
         
         // A value, and if it would change, what to: the new one beside it in green.
-        changed = (was, now) => String(was) === String(now) ? String(was) : was + ' <span style="color:' + colorSuccess + ';">' + now + '</span>',
+        changed = (was, now) => String(was) === String(now) ? String(was) :
+            was + ' ' + wrapInStyledSpan(now, colorSuccess),
         
         /*  A line of the sheet, as wide as what it's in: a label (labelWidth wide) and a
-            value, and for a stat, buttons to put a point into it (+) or take one back (−). */
+            value, and for a stat, buttons to put a point into it (+) or take one back (−):
+            the sheet's step is called. */
         SheetRow = new JSClass('SheetRow', WideView, {
             initNode: function(parent, attrs) {
                 const self = this,
                     {stat, sheet, labelWidth = LABEL_WIDTH} = attrs,
+                    stepper = stat ? delta => sheet.step(stat, delta) : null,
                     width = parent.width,
                     valueX = padding + labelWidth;
                 delete attrs.stat;
@@ -50,15 +104,16 @@
                 self.callSuper(parent, attrs);
                 
                 self._label = new Text(self, {x:padding, y:3, width:labelWidth, fontSize:fontSizeMedium, textColor:colorTextMuted});
-                self._value = new Text(self, {x:valueX, y:3, width:width - valueX - padding - (stat ? 2*STEP_SIZE + 2*spacing : 0), fontSize:fontSizeMedium, textColor:colorText});
-                if (stat) {
-                    const label = i18n('stat-' + stat),
-                        step = (icon, delta, x) => new pkg.IconBtn(self, {
-                            x, y:0, width:STEP_SIZE, height:STEP_SIZE, icon, iconSize:14,
-                            label:i18n(delta > 0 ? 'sheet-raise' : 'sheet-lower', label)
-                        }, [{doActivated: () => sheet.step(stat, delta)}]);
+                self._value = new Text(self, {x:valueX, y:3, width:width - valueX - padding - (stepper ? 2*STEP_SIZE + 2*spacing : 0), fontSize:fontSizeMedium, textColor:colorText});
+                if (stepper) {
+                    const step = (icon, delta, x) => new pkg.IconBtn(self, {
+                        x, y:0, width:STEP_SIZE, height:STEP_SIZE, icon, iconSize:14
+                    }, [{doActivated: () => stepper(delta)}]);
                     self.minusBtn = step('minus', -1, width - padding - 2*STEP_SIZE - spacing);
                     self.plusBtn = step('plus', 1, width - padding - STEP_SIZE);
+                    // (Named for what they step: Raise Strength, Lower Strength)
+                    self.plusBtn.getIDE().setAttribute('aria-label', i18n('sheet-raise', i18n('stat-' + stat)));
+                    self.minusBtn.getIDE().setAttribute('aria-label', i18n('sheet-lower', i18n('stat-' + stat)));
                 }
             },
             
@@ -66,11 +121,12 @@
                 actual (what the piece's needs make a stat: see Needs.statVars), if that
                 isn't now, it first, in red (green if it's more), and the rest after it in
                 brackets, tip saying why. */
-            set: function(label, was, now = was, actual = now, tip = '') {
+            set: function(label, was, now = was, actual = now, tip = '', labelTip = '') {
                 this._label.setText(label);
+                this._label.setTooltip(labelTip);
                 const color = actual < now ? colorError : colorSuccess;
                 this._value.setText(actual === now ? changed(was, now) :
-                    '<span style="color:' + color + ';">' + actual + '</span> (' + changed(was, now) + ')');
+                    wrapInStyledSpan(actual, color) + ' (' + changed(was, now) + ')');
                 this._value.setTooltip(actual === now ? '' : tip);
             }
         }),
@@ -82,11 +138,156 @@
                     text = attrs.text;
                 delete attrs.text;
                 attrs.height = ROW_HEIGHT;
+                attrs.bgColor = colorPanelHeader;
                 
                 self.callSuper(parent, attrs);
                 
-                self.getIDS().borderBottom = '1px solid ' + colorText;
                 new Text(self, {x:padding, y:3, text, fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'});
+            }
+        }),
+        
+        /*  A Trained or Favored box in the skills grid (a native checkbox, centered in what
+            it's in): label names it (for screen readers), and onChange(checked) is called
+            when it's clicked. */
+        SkillBox = new JSClass('SkillBox', M.NativeInputWrapper, {
+            initNode: function(parent, attrs) {
+                const {label, onChange} = attrs;
+                delete attrs.label;
+                delete attrs.onChange;
+                this.inputType = 'checkbox';
+                attrs.width = attrs.height = CHECK_SIZE;
+                attrs.align = 'center';
+                attrs.valign = 'middle';
+                
+                this.callSuper(parent, attrs);
+                
+                const ide = this.getIDE();
+                ide.style.margin = '0';
+                ide.style.accentColor = colorAccent;
+                ide.setAttribute('aria-label', label);
+                ide.addEventListener('change', () => onChange(ide.checked));
+            },
+            
+            /*  Checks it or not, with tip as its tooltip. */
+            set: function(checked, tip = '') {
+                this.getIDE().checked = checked;
+                this.setTooltip(tip);
+            }
+        }),
+        
+        /*  A row of the skills grid, for the skill named name with this id (see
+            CharacterSheet.show: describe's skills), its background stripe (its color while
+            it isn't highlighted: see show): a cell for each column (see SKILL_COLUMNS),
+            calling the sheet's toggleTrained, toggleFavored and stepSkill. Its element has
+            data-skill (its id), and each cell's data-col (its column's). */
+        SkillRow = new JSClass('SkillRow', View, {
+            include: [M.GridRow],
+            
+            initNode: function(parent, attrs) {
+                const self = this,
+                    {sheet, skillId:id, name, stripe} = attrs;
+                delete attrs.sheet;
+                delete attrs.skillId;
+                delete attrs.name;
+                delete attrs.stripe;
+                attrs.height = ROW_HEIGHT;
+                attrs.bgColor = stripe;
+                
+                self.callSuper(parent, attrs);
+                
+                // (Lighter under the pointer, still lit up if it is: see index.html)
+                self.addDomClass('hc-skill-row');
+                self.skillId = id;
+                self._stripe = stripe;
+                self.getIDE().dataset.skill = id;
+                const cells = Object.fromEntries(SKILL_COLUMNS.map(({id:col}) => {
+                    const cell = new GridCell(self, {height:ROW_HEIGHT});
+                    cell.getIDE().dataset.col = col;
+                    self.addRef(col, cell);
+                    return [col, cell];
+                }));
+                // (Numbers lined up under their headings, clear of a sorted one's chevron)
+                self._texts = {
+                    group:cells.group.addText(CELL_PAD, '', {textColor:colorTextMuted}),
+                    name:cells.name.addText(CELL_PAD, name),
+                    level:cells.level.addText(CELL_PAD, '', {...NUMBER, textAlign:'right'}, ICON_SIZE),
+                    value:cells.value.addText(CELL_PAD, '', {...NUMBER, textAlign:'center'}, ICON_SIZE)
+                };
+                // (Its XP towards the next level, a bar as the info panel's XP bar (see
+                // index.html), the numbers its tooltip's)
+                self._xpCell = cells.xp;
+                self._xpBar = new pkg.Bar(cells.xp, {
+                    x:CELL_PAD, valign:'middle', width:SKILL_COLUMNS.at(-1).width - 2*CELL_PAD, height:XP_BAR_HEIGHT,
+                    color:'var(--xp-bar)'
+                });
+                // (Its boxes, or where it can't be changed, ✓ or nothing, centered under their
+                // headings)
+                const box = (col, key, onChange) => {
+                    const width = SKILL_COLUMNS.find(c => c.id === col).width - ICON_SIZE,
+                        area = new View(cells[col], {width, height:ROW_HEIGHT});
+                    return {
+                        box:new SkillBox(area, {label:i18n(key, name), onChange}),
+                        mark:new Text(area, {
+                            align:'center', valign:'middle', text:'', fontSize:fontSizeMedium, textColor:colorText
+                        })
+                    };
+                };
+                self._boxes = {
+                    trained:box('trained', 'sheet-skill-trained-box', on => sheet.toggleTrained(id, on)),
+                    favored:box('favored', 'sheet-skill-favored-box', on => sheet.toggleFavored(id, on))
+                };
+                const buy = new View(cells.buy, {align:'center', valign:'middle', height:ROW_HEIGHT - 2}),
+                    step = (icon, delta, key) => new pkg.IconBtn(buy, {
+                        width:BUY_SIZE, height:ROW_HEIGHT - 2, icon, iconSize:14, label:i18n(key, name)
+                    }, [{doActivated: () => sheet.stepSkill(id, delta)}]);
+                new SpacedLayout(buy, {axis:'x', spacing, collapseParent:true});
+                self.minusBtn = step('minus', -1, 'sheet-lower');
+                self.plusBtn = step('plus', 1, 'sheet-raise');
+            },
+            
+            /*  Its Trained or Favored (col) shown checked or not: a box that can be changed
+                (enabled), with tip as its tooltip, else ✓ or nothing. */
+            setBox: function(col, checked, enabled, tip) {
+                const {box, mark} = this._boxes[col];
+                box.setVisible(enabled);
+                mark.setVisible(!enabled);
+                if (enabled) {
+                    box.set(checked, tip);
+                } else {
+                    mark.setText(checked ? ICON_CHECKED : '');
+                }
+            },
+            
+            /*  Shows skill (as describe has it: see CharacterSheet.show), as it would be,
+                what's changed from before (as it was) in green: lit up a little if it's
+                trained, a lot if it's favored (see index.html: --skill-trained,
+                --skill-favored); its level's parts its tooltip; its XP a bar, in numbers its
+                tooltip. Its words are dimmed if it can't be used (its boxes, which may still
+                train it, as they are), when level and value show as —, with no XP bar. */
+            show: function(skill, before) {
+                const self = this,
+                    texts = self._texts,
+                    dash = i18n('sheet-skill-none'),
+                    put = (col, value, was) => {
+                        texts[col].setText(String(value));
+                        texts[col].setTextColor(String(value) === String(was) ? colorBtn : colorSuccess);
+                    },
+                    shown = s => s.usable ? s : {...s, level:dash, value:dash};
+                const now = shown(skill), was = shown(before ?? skill);
+                self.setBgColor(skill.favored ? 'var(--skill-favored)' : skill.trained ? 'var(--skill-trained)' :
+                    self._stripe);
+                texts.group.setText(skill.group);
+                texts.name.setTooltip(skill.usable ? skill.tip : i18n('sheet-skill-unusable', skill.tip));
+                put('level', now.level, was.level);
+                put('value', now.value, was.value);
+                const {start, earned, bought} = skill.parts,
+                    startTag = i18n(skill.trained ? 'sheet-skill-start-trained' : 'sheet-skill-start-untrained');
+                texts.level.setTooltip(skill.usable ?
+                    i18n('tip-sheet-skill-level', start, startTag, earned, bought) : '');
+                self._xpCell.setTooltip(skill.usable ? skill.xp : '');
+                self._xpBar.setVisible(skill.usable);
+                self._xpBar.setShare(skill.share);
+                for (const text of Object.values(texts)) text.setOpacity(skill.usable ? 1 : UNUSABLE_OPACITY);
             }
         }),
         
@@ -114,20 +315,38 @@
         description (both can always be edited: a placed piece can be named), level, XP,
         status effects, needs, equipment, encumbrance and backgrounds;
         then, side by side, its stats, and what they make it in combat: HP, action points
-        (its pool, recovery and initiative), accuracy and so on. It has three modes.
+        (its pool, recovery and initiative), accuracy and so on; then its skills, a grid of
+        every skill a character can have, a row each (by group, or sorted by a heading;
+        those it can't use at the bottom, dimmed: the order is kept till the sheet opens
+        again, it's sorted, or creating, the species or a background changes): its group,
+        name (its description to hover), level, value, whether it's trained and favored
+        (checkboxes where they can be changed, else ✓ or nothing; the row lit up a little
+        if it's trained, a lot if it's favored) and its XP towards the next level (with a
+        bar; level, value and XP — for one it can't use). It has three modes.
         
-        Showing (show, without stat points): only that, with Close.
+        Showing (show, with no stat or skill points, nor a skill to favor): only that, with
+        Close: no checkboxes.
         
         Levelling (show, with stat points to spend: see Combat.js): the points left, and +
         and − on each stat to put a point in or take one back (never below what it was
-        when the sheet opened, nor above its species' max). Confirm, once every point is
-        in, spends them; Cancel puts them all back.
+        when the sheet opened, nor above its species' max). With skill points (see
+        Skills.js), what's left of them, + and − on each skill it's trained in (a level
+        bought, or back), and Trained on one it isn't, to train it (unchecked again, its
+        training, levels and favoring go back); with a skill to favor, Favored on one it's
+        trained in. Each only as far as the game allows (see Skills.skillPlanProblem).
+        Confirm, once every stat point is in (skill points can be kept), spends them;
+        Cancel puts them all back.
         
         Creating (create): your character for a new game: a name, a description, a
         species (from the playable ones: one with a pick it has nothing to pick from is
         disabled), a background for each of its picks (a row each, up to PICK_ROWS: what
         each pick can be, for the species; choosing one another row of the same pick has
-        changes that one to the first not taken), and the stats, from the species'
+        changes that one to the first not taken), a skill to train and one to favor (see
+        Combat.creationSkills: Trained and Favored on what can be, what its backgrounds
+        train and favor checked and disabled; checking another moves the pick, and
+        unchecking it leaves none, which Confirm needs; whenever the species, a background
+        or the skill trained changes, what still can be is kept, favoring the one trained
+        if what was favored can't be), and the stats, from the species'
         typical ones with its backgrounds' adjustments (again whenever the species or a
         background changes), + and − on each (lowering one
         gives a point back), within what creation allows (see Combat.characterProblem).
@@ -202,6 +421,38 @@
             head(right, 'sheet-combat');
             self._combatRows = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => row(right, {labelWidth:LABEL_WIDTH}));
             
+            // Its skills: levelling, its skill points (creating, what to pick); then a grid of
+            // every skill a character can have, a row each (see _fillSkills)
+            const skills = self._skillsView = new WideView(container);
+            new SpacedLayout(skills, {axis:'y', spacing:2, collapseParent:true});
+            head(skills, 'sheet-skills');
+            // (Its label as wide as the stats', to line up under them)
+            self._skillPointsRow = row(skills, {labelWidth:LABEL_WIDTH});
+            const grid = self._skillGrid = new M.Grid(skills, {
+                x:padding, width:GRID_WIDTH, sizeHeightToRows:true, overflow:'hidden',
+                bgColor:'transparent', rowSpacing:0, columnSpacing:0
+            });
+            grid.header.setBgColor('var(--inv-head)');
+            // (Never scrolled, as focusing a box at its foot would otherwise do.)
+            grid.content.getIDS().overflow = 'clip';
+            // (Each heading sorts by its column, but buy's, which has none: see sortSkillsBy)
+            self._skillHdrs = Object.fromEntries(SKILL_COLUMNS.map(({id, width, flex = 0, align}) => {
+                const sortable = id !== 'buy',
+                    label = i18n('sheet-skill-col-' + id),
+                    hdr = new GridHeading(grid, {
+                        columnId:id, minValue:width, maxValue:flex ? GRID_WIDTH : width, value:width, flex, sortable,
+                        ...sortable ? {onSort:() => self.sortSkillsBy(id), sortTip:i18n('tip-inv-sort', label)} : {}
+                    });
+                if (sortable) hdr.addText(CELL_PAD, label, {textColor:colorTextMuted, textAlign:align}, ICON_SIZE);
+                return [id, hdr];
+            }));
+            grid.setLocked(false);
+            self._skillRows = new Map(); // by skill id, in the order shown (_skillOrder)
+            self._skillOrder = null;
+            // How they're sorted: {id, ascending}, a column's, or null (as describe has them)
+            self._skillSort = null;
+            self._plan = {train:[], raise:{}, favor:[]};
+            
             new SpacedLayout(container, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
         },
         
@@ -210,9 +461,19 @@
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
             start from, or null for none), creates a character (see _create).
             describe(q) gives the lines for a piece q, as it is or would be:
-            {info:[[label, value], ...], combat:[[label, value], ...]} (nine of each).
+            {info:[[label, value], ...], combat:[[label, value], ...]} (nine of each), and
+            skills:[{id, name, tip (its description), group (its group's name), level,
+            value, xp (towards the next level, in words), share (how far it is towards the
+            next level, from 0 to 1: 1 at the most), trained, favored, innate, usable
+            (whether q can use it: see Skills.canUseSkill)}], every skill a character can
+            have, by group (those it can't use go to the bottom).
             statMax(stat) is the most a stat can be (its species'). preview(adds) is
-            p with the points of adds ({stat:n}) put in, and onConfirm(adds) spends them.
+            p with the points of adds ({stat:n}) put in, and the skill points of plan (see
+            Skills.planCost) spent, and onConfirm(adds, plan) spends them. skills says what
+            p can do with its skill points: {points() (how many it has), cost(plan) (what plan
+            costs), check(plan) (what's wrong with it: '' for nothing), slots() (how many
+            skills it can favor), steppable(id, plan) (whether it's trained in the skill with
+            this id, with plan: whether its row has + and −)}.
             onName(text) and onDescription(text) are called as its name and description are
             edited, and onInventory() when Inventory is clicked. needsStats(q) is what q's
             needs add to each of its stats ({stat:n}, or null), and needsWhy(q) why, in
@@ -229,18 +490,20 @@
         /** @private */
         _show: function(p, opts) {
             const {
-                title, describe, statMax, preview, onConfirm, onName, onDescription, onInventory, needsStats, needsWhy
+                title, describe, statMax, preview, onConfirm, onName, onDescription, onInventory, needsStats, needsWhy,
+                skills
             } = opts;
             const self = this,
-                levelling = p.statPoints.available > 0;
+                levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
             self._onInventory = onInventory;
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription,
+                describe, onConfirm, onName, onDescription, skills,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
                 points: () => p.statPoints.available,
-                piece: adds => Object.keys(adds).length ? preview(adds) : p
+                piece: (adds, plan) => Object.keys(adds).length || skills.cost(plan) || plan.favor.length ?
+                    preview(adds, plan) : p
             });
             self._nameInput.input.setValue(p.name ?? '');
             self._descriptionInput.input.setValue(p.description ?? '');
@@ -254,15 +517,21 @@
             choices:[{id, name}]}]. baseline(speciesId, picked) is the stats it starts
             from with the backgrounds picked (ids, in order), range(speciesId, picked,
             stat) the range a stat can be in ([min, max]), points the points to spend,
-            preview(ch) a piece as ch would be, and describe as for show. onConfirm(ch)
+            preview(ch) a piece as ch would be, and describe as for show. skills(speciesId,
+            picked, train) is what it can train and favor, training train: {train:[ids],
+            favor:[ids]}. onConfirm(ch)
             makes it; onCancel is called if it's not made. */
         _create: function(opts) {
-            const {create:ch, title, species, picks, baseline, range, points, preview, describe, onConfirm, onCancel} = opts;
+            const {
+                create:ch, title, species, picks, skills, baseline, range, points, preview, describe, onConfirm,
+                onCancel
+            } = opts;
             const self = this,
                 speciesSelect = self._speciesInput.input,
                 // (A species with a pick it has nothing to pick from can't be had.)
                 possible = id => picks(id).every(s => s.count === 0 || s.choices.length > 0);
             self._picksOf = picks;
+            self._skillsOf = skills;
             self._baseline = () => baseline(speciesSelect.getIDE().value, self._picked());
             self._onCancel = onCancel;
             self._setMode('create', title, {
@@ -284,6 +553,7 @@
             const sp = species.find(s => s.id === ch?.species && possible(s.id)) ?? species.find(s => possible(s.id));
             speciesSelect.getIDE().value = sp?.id ?? '';
             self._setPicks(Array.isArray(ch?.backgrounds) ? ch.backgrounds : []);
+            self._setSkillPicks(ch?.train, ch?.favor);
             // Its stats, if they're its baseline with points that are allowed
             const base = sp ? self._baseline() : {},
                 adds = Object.fromEntries(STATS.map(s => [s, (ch?.stats?.[s] ?? base[s]) - base[s]])),
@@ -305,6 +575,7 @@
             self._mode = mode;
             self._modeOpts = opts;
             self._adds = {};
+            self._plan = {train:[], raise:{}, favor:[]};
             self.setTitle(title);
             footer.inventoryBtn.setVisible(!creating && !!self._onInventory);
             footer.cancelBtn.setVisible(editing);
@@ -313,10 +584,14 @@
             footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
             footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
             for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
-            self._pointsRow.setVisible(editing);
+            self._skillOrder = null;
+            self._skillHdrs.buy.setVisible(mode === 'level');
+            // (Levelling with only skill points, or a skill to favor, the stats as shown.)
+            const stats = creating || (editing && opts.points() > 0);
+            self._pointsRow.setVisible(stats);
             for (const r of self._statRows) {
-                r.minusBtn.setVisible(editing);
-                r.plusBtn.setVisible(editing);
+                r.minusBtn.setVisible(stats);
+                r.plusBtn.setVisible(stats);
             }
         },
         
@@ -366,8 +641,27 @@
                 description:self._descriptionInput.input.value ?? '',
                 species:speciesId,
                 backgrounds:self._picked(),
-                stats:Object.fromEntries(STATS.map(s => [s, base[s] + (adds[s] ?? 0)]))
+                stats:Object.fromEntries(STATS.map(s => [s, base[s] + (adds[s] ?? 0)])),
+                train:self._train,
+                favor:self._favor
             };
+        },
+        
+        /** @private What the character being created can pick, training train (ids: see
+            _create: skills). */
+        _canPick: function(train) {
+            return this._skillsOf(this._speciesInput.input.getIDE().value, this._picked(), train);
+        },
+        
+        /** @private The skills picked, for the species and backgrounds chosen: train, if it
+            can be trained, else the first that can; then favor, if it can be favored, training
+            that, else the one trained if it can be, else the first that can. */
+        _setSkillPicks: function(train, favor) {
+            const self = this,
+                trains = self._canPick(null).train;
+            self._train = trains.includes(train) ? train : trains[0] ?? null;
+            const favors = self._canPick(self._train).favor;
+            self._favor = [favor, self._train].find(id => favors.includes(id)) ?? favors[0] ?? null;
         },
         
         /** @private The species was chosen: its picks (keeping those that still can be),
@@ -375,7 +669,9 @@
         _choseSpecies: function(_event) {
             const self = this;
             self._setPicks(self._picked());
+            self._setSkillPicks(self._train, self._favor);
             self._adds = {};
+            self._skillOrder = null;
             self.refresh();
         },
         
@@ -394,7 +690,9 @@
                     clash.input.getIDE().value = self._slots[k].choices.find(o => !taken.includes(o.id))?.id ?? '';
                 }
             }
+            self._setSkillPicks(self._train, self._favor);
             self._adds = {};
+            self._skillOrder = null;
             self.refresh();
         },
         
@@ -439,8 +737,9 @@
             const self = this,
                 opts = self._modeOpts,
                 editing = self._mode !== 'show',
-                was = opts.describe(opts.piece({})),
-                now = opts.describe(opts.piece(self._adds)),
+                plan = self._plan,
+                was = opts.describe(opts.piece({}, {train:[], raise:{}, favor:[]})),
+                now = opts.describe(opts.piece(self._adds, plan)),
                 base = opts.base(),
                 // (What its needs do to its stats, and why: see Needs.needsStats)
                 actual = opts.actual?.(), why = opts.actualWhy?.() ?? '',
@@ -448,6 +747,7 @@
                 fill = (rows, key) => rows.forEach((r, i) => r.set(was[key][i][0], was[key][i][1], now[key][i][1]));
             fill(self._infoRows, 'info');
             fill(self._combatRows, 'combat');
+            self._fillSkills(was.skills ?? [], now.skills ?? []);
             self._pointsRow.set(i18n('sheet-points'), left);
             STATS.forEach((stat, i) => {
                 const r = self._statRows[i],
@@ -461,12 +761,162 @@
             });
             let ready = !editing || left === 0;
             if (self._mode === 'create') {
+                // (A skill to train and one to favor, where there's one to pick: see
+                // Combat.characterProblem)
+                const can = self._canPick(self._train);
                 ready = ready && !!(self._nameInput.input.value ?? '').trim() &&
-                    !!self._speciesInput.input.getIDE().value && self._picked().every(id => !!id);
+                    !!self._speciesInput.input.getIDE().value && self._picked().every(id => !!id) &&
+                    pickFits(can.train, self._train) && pickFits(can.favor, self._favor);
             }
             self.getFooterView().confirmBtn.setDisabled(!ready);
             self._columns.setHeight(Math.max(self._left.height, self._right.height));
             self.setContentHeightToFit(self._container.height);
+        },
+        
+        /** @private The skills grid, from was's skills and now's (see show: describe), as
+            it is and as it would be: a row for each, in the order kept (_skillOrder: now's,
+            sorted, those it can't use at the bottom, made again when it's null: see
+            skillOrder), what would change in green. Levelling, what's left of its skill points (and how many more it can
+            favor) shows above it, and each row's Trained, Favored, − and + are enabled if
+            they can be done (see toggleTrained, toggleFavored, stepSkill); creating, what to
+            pick, and Trained and Favored on what can be picked. */
+        _fillSkills: function(was, now) {
+            const self = this,
+                mode = self._mode,
+                skills = self._modeOpts.skills,
+                plan = self._plan,
+                creating = mode === 'create',
+                levelling = mode === 'level',
+                // (Creating, what can be picked: see Combat.creationSkills)
+                canTrain = creating ? self._canPick(null).train : [],
+                canFavor = creating ? self._canPick(self._train).favor : [],
+                fine = p => !skills.check(p);
+            if (!self._skillOrder) {
+                const grid = self._skillGrid,
+                    order = skillOrder(now, self._skillSort);
+                // (Locked while they're made, so their cells are placed under the headings once
+                // they're all there.)
+                grid.setLocked(true);
+                for (const r of self._skillRows.values()) r.destroy();
+                self._skillRows = new Map(order.map((id, i) => [id, new SkillRow(grid, {
+                    sheet:self, skillId:id, name:now.find(s => s.id === id).name, width:grid.content.width,
+                    stripe:i % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)'
+                })]));
+                grid.setLocked(false);
+                self._skillOrder = order;
+            }
+            for (const skill of now) {
+                const r = self._skillRows.get(skill.id),
+                    id = skill.id;
+                if (!r) continue;
+                const before = was.find(s => s.id === id),
+                    planned = plan.train.includes(id),
+                    steps = levelling && skills.steppable(id, plan);
+                r.show(skill, before);
+                if (creating) {
+                    r.setBox('trained', skill.trained, canTrain.includes(id));
+                    r.setBox('favored', skill.favored, canFavor.includes(id));
+                } else if (levelling) {
+                    const train = {...plan, train:[...plan.train, id]};
+                    r.setBox('trained', skill.trained, planned || (!skill.trained && fine(train)),
+                        i18n('tip-sheet-train', skill.name, skills.cost({train:[id]})));
+                    r.setBox('favored', skill.favored, plan.favor.includes(id) ||
+                        (!skill.favored && fine({...plan, favor:[...plan.favor, id]})));
+                } else {
+                    r.setBox('trained', skill.trained, false);
+                    r.setBox('favored', skill.favored, false);
+                }
+                r.plusBtn.setVisible(steps);
+                r.minusBtn.setVisible(steps);
+                if (steps) {
+                    r.plusBtn.setDisabled(!fine(self._stepped(id, 1)));
+                    r.minusBtn.setDisabled(!self._stepped(id, -1));
+                }
+            }
+            // What's left to spend: levelling, skill points and skills to favor; creating, the
+            // skill to train and the one to favor, while they're still to be picked
+            const available = {
+                    points:levelling ? skills.points() - skills.cost(plan) : 0,
+                    trained:creating && canTrain.length && self._train == null ? 1 : 0,
+                    favored:levelling ? skills.slots() - plan.favor.length :
+                        creating && canFavor.length && self._favor == null ? 1 : 0
+                },
+                parts = Object.entries(available).filter(([, n]) => n > 0)
+                    .map(([key, n]) => i18n('sheet-available-' + key + (n === 1 ? '-1' : ''), n));
+            self._skillPointsRow.setVisible(levelling || creating);
+            self._skillPointsRow.set(i18n('sheet-available'), parts.join(', ') || i18n('sheet-available-none'));
+        },
+        
+        /*  Sorts the skills grid by column id: ascending, or the other way if it's sorted
+            that way already (kept till it's sorted another way: see skillOrder). */
+        sortSkillsBy: function(id) {
+            const self = this,
+                sort = self._skillSort,
+                next = self._skillSort = {id, ascending:sort?.id === id ? !sort.ascending : true};
+            for (const [col, hdr] of Object.entries(self._skillHdrs)) {
+                hdr.setSortState(col !== id ? 'none' : next.ascending ? 'ascending' : 'descending');
+            }
+            self._skillOrder = null;
+            self.refresh();
+        },
+        
+        /** @private The plan with a level more (delta 1) of the skill with this id bought,
+            or one less (-1), or null if there's none to take back. */
+        _stepped: function(id, delta) {
+            const plan = this._plan,
+                n = (plan.raise[id] ?? 0) + delta,
+                raise = {...plan.raise, [id]:n};
+            if (n <= 0) delete raise[id];
+            return n >= 0 ? {...plan, raise} : null;
+        },
+        
+        /*  Buys a level of the skill with this id (delta 1), or takes one back (-1), if that
+            can be done. */
+        stepSkill: function(id, delta) {
+            const self = this,
+                plan = self._stepped(id, delta);
+            if (plan && !self._modeOpts.skills.check(plan)) {
+                self._plan = plan;
+                self.refresh();
+            }
+        },
+        
+        /*  Trained on the skill with this id was checked (on) or unchecked. Creating, it's
+            the skill picked to train, or there's none, what's favored kept if it still can
+            be, else the one trained if it can be (see _setSkillPicks). Levelling, it's
+            trained, if it can be; or its training (and the levels bought in it, and its
+            favoring) is taken back. */
+        toggleTrained: function(id, on) {
+            const self = this,
+                plan = self._plan;
+            if (self._mode === 'create') {
+                const train = on ? id : null,
+                    favors = self._canPick(train).favor;
+                self._train = train;
+                self._favor = [self._favor, train].find(s => s != null && favors.includes(s)) ?? null;
+            } else if (self._mode === 'level') {
+                const raise = {...plan.raise};
+                delete raise[id];
+                const next = on ? {...plan, train:[...plan.train, id]} :
+                    {train:plan.train.filter(s => s !== id), raise, favor:plan.favor.filter(s => s !== id)};
+                if (!self._modeOpts.skills.check(next)) self._plan = next;
+            }
+            self.refresh();
+        },
+        
+        /*  Favored on the skill with this id was checked (on) or unchecked: creating, it's
+            the skill picked to favor, or there's none; levelling, it's favored, if it can
+            be, or not. */
+        toggleFavored: function(id, on) {
+            const self = this,
+                plan = self._plan;
+            if (self._mode === 'create') {
+                self._favor = on ? id : null;
+            } else if (self._mode === 'level') {
+                const next = {...plan, favor:on ? [...plan.favor, id] : plan.favor.filter(s => s !== id)};
+                if (!self._modeOpts.skills.check(next)) self._plan = next;
+            }
+            self.refresh();
         },
         
         // (Not while typing in the description: Enter there is a new line.)
@@ -479,7 +929,7 @@
             const self = this;
             if (!self.getFooterView().confirmBtn.disabled) {
                 self.hide();
-                if (self._mode !== 'show') self._modeOpts.onConfirm(self._adds);
+                if (self._mode !== 'show') self._modeOpts.onConfirm(self._adds, self._plan);
             }
         },
         
@@ -494,7 +944,10 @@
             field. */
         _keyDownCapture: function(event) {
             const code = M.KeyObservable.getCodeFromEvent(event),
-                typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+                active = document.activeElement,
+                // (A Trained or Favored box isn't somewhere to type.)
+                typing = ['TEXTAREA', 'SELECT'].includes(active?.tagName) ||
+                    (active?.tagName === 'INPUT' && active.type !== 'checkbox');
             let retval;
             if (this._mode !== 'create' && !typing && code === 'KeyH') {
                 this.doCancel();

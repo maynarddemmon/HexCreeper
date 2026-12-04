@@ -8,7 +8,7 @@ It runs in a desktop browser. It's a work in progress, and games aren't saved be
 
 ## How it plays
 
-- **The swarm is a tree.** Every piece you place links to a neighbour, its parent. Moving a piece carries everything linked below it, so you can shift the whole swarm by moving the core, or reshape it by moving a branch. A piece must stay within 3 steps of its parent. If a piece is destroyed, everything linked below it goes too.
+- **The swarm is a tree.** Every piece you place links to a neighbor, its parent. Moving a piece carries everything linked below it, so you can shift the whole swarm by moving the core, or reshape it by moving a branch. A piece must stay within 3 steps of its parent. If a piece is destroyed, everything linked below it goes too.
 - **Rank** is 1, or 1 + the lower of a piece's two highest-ranked children, so a full binary tree ranks up fastest but is the most fragile. Max HP is 2 × rank. Your highest rank is how many pieces you may move each turn, and your core's rank sets the cost to place a piece or buy a heal (5 × rank).
 - **Moving onto an enemy attacks it.** When a group moves, every piece in it that would land on an enemy hits that enemy. Killing *n* enemies in one move scores *n²*, and a kill lets the attacker advance into the empty cell.
 - **Enemies come in squads**: link trees with ranks of their own. A squad gets as many actions as its rank and plans its turn piece by piece, so it will carry a piece into reach, strike, and pull back out of reach. Waves grow with your rank, not with time.
@@ -71,11 +71,11 @@ And so that they're quick, `startGame`:
 
 ```
 npm run sim -- --level 2 --tiers 0,3,5,7 --fights 300
-npm run sim -- --groups goblin,goblin_pair --rule "hitChance=50 + 4 * (accuracy - defence)"
+npm run sim -- --groups goblin,goblin_pair --rule "hitChance=50 + 4 * (accuracy - defense)"
 npm run sim -- --level 3 --background hunter --stat dex=13 --groups goblin_skirmishers,orc_band
 ```
 
-Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (the hero's gear: hunter a bow, soldier a spear, thief darts, farmhand a sling; urchin if not given), `--stat name=value` (repeatable, over its baseline), `--items` (what it carries in place of its background's gear, e.g. `long_sword,leather_armor,iron_helm,dart:8`: gear for its level), `--tiers` or `--groups`, `--swarm n`, `--terrain open|mixed`, `--ai name=value`, `--fights` (200), `--distance` (4), `--max-turns` (100), `--seed` (1), `--rule name=formula` (repeatable), `--json`. In the browser, open `index.html?dev` and call `hc.simulate({...}, rows => console.table(rows))`. A simple bot plays the hero (it attacks the weakest enemy next to it, else makes its best reach, shot or throw, else steps toward the nearest; it doesn't throw its weapon, pick anything up or keep its distance), so the numbers are on the hard side; see `js/hc/dev/Simulate.js`.
+Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (the hero's gear: hunter a bow, soldier a spear, thief darts, farmhand a sling; urchin if not given), `--stat name=value` (repeatable, over its baseline), `--train` and `--favor` (the skill its character trains and favors: its weapon's if not given; its skills are built from its level, as an enemy's are), `--items` (what it carries in place of its background's gear, e.g. `long_sword,leather_armor,iron_helm,dart:8`: gear for its level), `--tiers` or `--groups`, `--swarm n`, `--terrain open|mixed`, `--ai name=value`, `--fights` (200), `--distance` (4), `--max-turns` (100), `--seed` (1), `--rule name=formula` (repeatable), `--json`. In the browser, open `index.html?dev` and call `hc.simulate({...}, rows => console.table(rows))`. A simple bot plays the hero (it attacks the weakest enemy next to it, else makes its best reach, shot or throw, else steps toward the nearest; it doesn't throw its weapon, pick anything up or keep its distance), so the numbers are on the hard side; see `js/hc/dev/Simulate.js`.
 
 `npm run setup-hooks` turns on a pre-commit hook that runs the linter and the startup tests. `npx playwright test --headed` shows the browser while they run, and `npx playwright test combat` runs a single file.
 
@@ -83,7 +83,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 
 | Path | Contents |
 |---|---|
-| `index.html` | Entry point: colours (light and dark), button styles, locale detection and script loading |
+| `index.html` | Entry point: colors (light and dark), button styles, locale detection and script loading |
 | `js/hc/hc.js` | The `hc` namespace, the tunable numbers, the UI theme and config, and small utilities |
 | `js/hc/component/` | Reusable [myt](https://github.com/maynarddemmon/myt) views, taken from TimeCorps: `Misc.js` (layout views, `Panel`, `LabeledValue`), `Btn.js` (`Btn`, `UnderlineBtn`, `SquareBtn`, `ToggleBtn`), `Dialogs.js` (modal, confirm and acknowledge dialogs, and `hc.dialogUtil`) |
 | `js/hc/model/` | `Grid.js` (hex geometry), `PieceTypes.js`, `Game.js` (state, pieces, moves and the turn), and the modules it includes: `Terrain.js` (what's open, floors, solids, barriers, the enemies' distance field), `Sight.js` (fog of war), `Links.js` (ranks, placing, heal flow, detach and attach), `Saving.js` (the game as data, the save lockout), `Animation.js` (what the view animates), `Items.js` (items and inventories), `Needs.js` (thirst, hunger, fatigue), `Decayable.js` (what rots, and when), `Navigation.js` (routes for Go to and Explore), `Settings.js` (preferences and map rules), `Attrs.js` (declaring and checking them), `Persistence.js` (the save game, in localStorage), `MapComponent.js`, `Generators.js`, `ProximityTileGenerator.js`, `CavernsTileGenerator.js`, `ProximitySpawnGenerator.js`, `EnemyAI.js`, `SquadAI.js` (what makes a map's tiles and enemies and plays the enemies' turn), `Maps.js` (loads the data, `data/init.json5` and what it includes, and map files) |
@@ -107,7 +107,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 
 Each file is wrapped as `(pkg => { 'use strict'; … })(hc);` and adds what it provides to the `hc` namespace. `manifest.js` lists those names, so the loader can load files in dependency order. The game itself draws on one canvas for speed; everything around it (header, info panel, dialogs) is myt. All UI text comes from `i18n/en-US.js` via `myt.I18N`. The view files share mutable state (the camera, the hover cell and the current input mode) through `hc.view`.
 
-The game rules only use `hex.dirs` (the neighbour offsets) and `hexDist()` (grid distance), so the hex geometry lives in `model/Grid.js`.
+The game rules only use `hex.dirs` (the neighbor offsets) and `hexDist()` (grid distance), so the hex geometry lives in `model/Grid.js`.
 
 ## License
 

@@ -7,6 +7,7 @@
         {View, Text, ResizeLayout, SizeToParent} = M,
         
         {
+            clamp,
             theme:{
                 spacing, padding, layoutSpacing, rowHeight,
                 colorPanel, colorPanelHeader, colorText, colorTextMuted, colorBtn,
@@ -22,6 +23,38 @@
                 this.callSuper(parent, attrs);
             }
         });
+    
+    /*  A bar (its track) filled from its left in color (a CSS color or variable), as far as
+        a share of it (see setShare), with marks: thin lines across it at fractions of it
+        (see setMarks). */
+    pkg.Bar = new JSClass('Bar', View, {
+        initNode: function(parent, attrs) {
+            const self = this,
+                {color} = attrs;
+            delete attrs.color;
+            attrs.bgColor ??= 'var(--grid)';
+            attrs.roundedCorners ??= 2;
+            
+            self.callSuper(parent, attrs);
+            
+            self._fill = new View(self, {height:self.height, roundedCorners:2, bgColor:color, width:0});
+            self._marks = [];
+        },
+        
+        /*  Fills it as far as share (from 0 to 1) of its width. */
+        setShare: function(share) {
+            this._fill.setWidth(Math.round(this.width * clamp(share || 0, 0, 1)));
+        },
+        
+        /*  Lines across it at these fractions of its width, in the page's background color. */
+        setMarks: function(fractions) {
+            const self = this;
+            for (const m of self._marks) m.destroy();
+            self._marks = fractions.map(f => new View(self, {
+                x:Math.round(self.width * f) - 0.5, width:1, height:self.height, bgColor:'var(--bg)'
+            }));
+        }
+    });
     
     pkg.Spacer = new JSClass('Spacer', View, {
         initNode: function(parent, attrs) {

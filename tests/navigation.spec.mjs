@@ -164,7 +164,7 @@ test('going stops when an enemy comes into view, or one of your pieces is hurt',
     await go();
     await expect(status(page, 'Stopped: an enemy came into view.')).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBe(1);
-    // The view frames the core and the enemy: centred between them, zoomed so they just fit
+    // The view frames the core and the enemy: centered between them, zoomed so they just fit
     // inside the follow margin (side to side, here).
     const R = await page.evaluate(() => hc.app.game.visionOf(hc.app.game.getPlayerCore())),
         f = await framing(page, [[1, 0], [R + 1, 0]]);

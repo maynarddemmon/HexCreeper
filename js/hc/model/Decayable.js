@@ -32,7 +32,7 @@
 (pkg => {
     'use strict';
     
-    const {isObj, isIntOfAtLeast, Subtypes:{isText}} = pkg,
+    const {isObj, isIntOfAtLeast, rollBetween, Subtypes:{isText}} = pkg,
         
         // The sorts of thing that decay (see handle)
         handlers = [],
@@ -112,7 +112,7 @@
         startDecay: function(thing, container) {
             const decay = handlerOf(thing)?.decayOf.call(this, thing);
             if (decay) {
-                this.setDecayAt(thing, this.turn + decay.min + Math.floor(Math.random() * (decay.max - decay.min + 1)));
+                this.setDecayAt(thing, this.turn + rollBetween(decay.min, decay.max));
                 if (container) this.decayIn(thing, container);
             }
         },

@@ -70,7 +70,8 @@
 		// The XP needed to go up to the next level from the current level.
 		"xpToLevel":"Math.ceil(35 * level + 15 * Math.pow(1.35, level - 1))",
 		
-		// How much XP is earned for killing an enemy unless specified in their profile.
+		// What an enemy is worth in XP unless its profile says (split as the xp shares below
+		// say, all of it going to skills: see Skills).
 		"xpValue":"5 * level",
 		
 		// How many stat points are granted at each level up.
@@ -84,6 +85,85 @@
 		// XP sharing up a piece's links: of xp (what the piece got), rank (its), parentRank, level
 		"childXPBonus":"xp * parentRank / 20", // more for a piece with a parent, first
 		"parentXPShare":"xp * rank / 20",      // then passed up to its parent (which does the same)
+		
+		
+		// Skills (see js/hc/model/Skills.js) //////////////////////////////////////////////////
+		// All XP is earned by skills: a piece's XP is all its skills' together.
+		
+		// The XP (in points) a skill takes to go from level to the next, of level (what its
+		// XP has made it so far). Its levels from XP go up to 100.
+		"skillLevelXp":"15 * Math.pow(1.08, level)",
+		
+		// The level a trained skill starts at (not XP: its levels from XP, and bought, go on
+		// top of it).
+		"trainedStartLevel":1,
+		
+		// A skill's value, of skill (its level), ability (its abilityExpr's, of the piece's
+		// stats) and modifiers (what the situation adds: 0 for now).
+		"baseSkillValue":"skill + ability + modifiers",
+		
+		// What an untrained skill, and a favored one, gets of the XP it earns.
+		"xpMultiplierUntrained":0.5,
+		"xpMultiplierFavored":1.05,
+		
+		// An enemy's xp is in three shares (adding up to 1): for damaging it (to the skill
+		// that did, by the HP it took), for stopping its attacks (to the skills that did:
+		// see xpDefendStep) and for killing it (to the skill that struck the killing blow).
+		// What's paid is gone for good; what's left of the first two when it dies is lost.
+		"xpDamageShare":0.25,
+		"xpDefendShare":0.25,
+		"xpKillShare":0.5,
+		
+		// What each attack of an enemy's that a piece of yours stops pays, of its defend
+		// share, of stopped: how much of the attack it stopped (1 for a miss; for a hit, what
+		// its armor took off the damage rolled, over that damage).
+		"xpDefendStep":"0.2 * stopped",
+		
+		// What untrained use takes off a skill's level: {skill:n}, n 0 or below (0 for a
+		// skill not here). An untrained skill's level is this, not 0, plus what it's earned.
+		"untrainedPenalties":{
+			"short_blades":-3, "long_blades":-3, "axes":-3, "clubs":-2, "staves":-3, "polearms":-3, "unarmed":-3,
+			"bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3
+		},
+		
+		// What a skill with something worn adds (see skills.json5: "worn"), of skill (its
+		// level): to armor (Light and Heavy Armor, while any of their armor is worn) or to
+		// defense (Shields, while a shield is), rounded down, not below 0.
+		"wornArmorBonus":"skill / 10",
+		"wornDefenseBonus":"skill / 4",
+		
+		// Skill points: each level up gives skillPointsPerLevel (of the new level: 1 a level to
+		// 10, 2 to 20...), to spend in the character sheet, kept till they are. A point is a
+		// level bought in a trained skill, at most skillBoughtMax bought in all (of earned, its
+		// level from XP: 3, and a quarter as many as it's earned). Training a skill costs
+		// skillTrainCost (or the skill's "trainCost"). A piece can favor favoredSkillsByLevel
+		// skills (of base, how many it favored when made, and its level): one more each 10
+		// levels, picked in the character sheet.
+		"skillPointsPerLevel":"Math.ceil(level / 10)",
+		"skillBoughtMax":"3 + Math.ceil(earned / 4)",
+		"skillTrainCost":2,
+		"favoredSkillsByLevel":"base + Math.floor(level / 10)",
+		
+		// Skill checks: a task outside a fight (bandaging, picking a lock...) succeeds on a d100
+		// roll no more than skillCheck (in %, of value, the skill's value, and difficulty, the
+		// task's: the S-curve hitChance is), kept from skillCheckMin to skillCheckMax. Success
+		// or not, the skill earns useXp (of difficulty, value, and success, 1 or 0): 2.5 XP for
+		// a task as hard as the skill's value, nothing for one 10 or more below it. See
+		// js/hc/model/SkillUses.js.
+		"skillCheck":"100 / (1 + Math.exp(-0.07 * (value - difficulty)))",
+		"skillCheckMin":5,
+		"skillCheckMax":95,
+		"useXp":"Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)",
+		
+		// First Aid (bandaging, with Use): its difficulty, and the HP it heals (of value, First
+		// Aid's value: half on a failure).
+		"firstAidDifficulty":10,
+		"firstAidHeal":"Math.max(1, (value - 5) / 3)",
+		
+		// Lockpicking (with Use, on a locked door or chest, trained, with a lock pick): how
+		// likely (%) the pick is to break each try, success or not, of skill (Lockpicking's
+		// level). Locks' difficulties are their fixtures' (see environs.json5: lock).
+		"lockPickBreak":"Math.max(5, 30 - skill)",
 		
 		
 		// Hit Points //////////////////////////////////////////////////////////////////////////////
@@ -107,15 +187,19 @@
 		// Combat //////////////////////////////////////////////////////////////////////////////////
 		
 		// An attack: a d100 roll hits if it's no more than hitChance (in %, of the attacker's
-		// accuracy and the target's defence, kept from hitMin to hitMax).
-		"meleeAccuracy":"str + level",
-		"defence":"agl + level",
-		"hitChance":"50 + 3 * (accuracy - defence)",
+		// accuracy and the target's defense, kept from hitMin to hitMax). Accuracy is of the
+		// attack's skill (see js/hc/model/Skills.js): skill (its level) and value (its value:
+		// the baseSkillValue rule's, with what the stats add, its abilityExpr), as well as
+		// level and the stats; defense of dodge (the piece's Dodge's value), level and the
+		// stats. An S-curve: even odds at even, about 1.75% a point near it, flattening out.
+		"meleeAccuracy":"value",
+		"defense":"dodge",
+		"hitChance":"100 / (1 + Math.exp(-0.07 * (accuracy - defense)))",
 		"hitMin":5,
 		"hitMax":95,
 		
 		// Flanking: a piece with two or more hostile pieces next to it loses this much
-		// defence for each of them: flankAdjacent if they're all side by side, flankSplit if
+		// defense for each of them: flankAdjacent if they're all side by side, flankSplit if
 		// two have a cell between them round it, flankOpposite if two are on opposite sides
 		// (2 side by side: -6; 6 round it: -30). See js/hc/model/Combat.js: flanking.
 		"flankAdjacent":3,
@@ -126,23 +210,25 @@
 		// damageBonus, never below 0) and two rolls ("roll" and "roll2", each from 0 up to 1),
 		// less the target's armor after penetration (the weapon's, plus penetrationBonus if
 		// more than 0). E.g. "min + floor((roll + roll2) * (max - min + 1) / 2)" for two dice.
+		// The damage bonuses are of the attack's skill too (skill and value, as accuracy's).
 		"damageRoll":"min + floor(roll * (max - min + 1))",
-		"damageBonus":"(str - 10) / 2",
+		"damageBonus":"(str - 10) / 2 + Math.max(0, skill) / 10",
 		"penetrationBonus":"(str - 10) / 4",
 		
 		
 		// Melee Reach, Thown Weapons and Ranged Shots /////////////////////////////////////////////
-		// How the base accuracy of a thrown attack is calculated.
-		"thrownAccuracy":"dex + level",
+		// How the base accuracy of a thrown attack is calculated (of Throwing: see
+		// meleeAccuracy).
+		"thrownAccuracy":"value",
 		
-		// How the base accuracy of a ranged attack is calculated.
-		"rangedAccuracy":"dex + level",
+		// How the base accuracy of a ranged attack is calculated (of Bows or Slings).
+		"rangedAccuracy":"value",
 		
 		// How much additional damage a thrown weapon does.
-		"thrownDamageBonus":"((str - 10) + (dex - 10)) / 4",
+		"thrownDamageBonus":"((str - 10) + (dex - 10)) / 4 + Math.max(0, skill) / 10",
 		
 		// How much additional damage ammo fired from a ranged weapon does.
-		"rangedDamageBonus":"(dex - 10) / 2",
+		"rangedDamageBonus":"(dex - 10) / 2 + Math.max(0, skill) / 10",
 		
 		// Determines how far a thrown attack can reach per increment. This is multiplied with
 		// a weapon's increment when determining the maximum range of the thrown weapon.
@@ -164,8 +250,8 @@
 		
 		// Misfit item penalties ///////////////////////////////////////////////////////////////////
 		// Equipment can require stats (its equip.requires, in items.json5): outside its
-		// min and max, attacking with it takes misfitPenalty from accuracy (for armour and
-		// the like, from defence), of misfit, how many points they're outside by; outside
+		// min and max, attacking with it takes misfitPenalty from accuracy (for armor and
+		// the like, from defense), of misfit, how many points they're outside by; outside
 		// its hardMin and hardMax, it can't be equipped at all.
 		"misfitPenalty":"-1 * misfit",
 		
@@ -197,7 +283,7 @@
 		
 		// What a piece can carry (see js/hc/model/Items.js): the most stacks (each item kind
 		// takes its "capacity", usually 1; what's equipped takes none), grams and cubic
-		// centimetres. carryCapacity is of slots too: its species' "slots", with its
+		// centimeters. carryCapacity is of slots too: its species' "slots", with its
 		// backgrounds' "slotAdj".
 		"carryCapacity":"slots + (1 + str) / 2",
 		"carryWeight":"2500 * str",
@@ -235,7 +321,7 @@
 		"groundWeight":10000000, // 10 tonnes
 		
 		// How much volume a "hex" can hold in its inventory.
-		"groundVolume":10000000, // 10 cubic metres
+		"groundVolume":10000000, // 10 cubic meters
 		
 		
 		// Needs ///////////////////////////////////////////////////////////////////////////////////

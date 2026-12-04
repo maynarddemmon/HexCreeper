@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, button, clearBoard, pressStart, T} from './helpers.mjs';
+import {startGame, button, clearBoard, pressStart, T, ICONS} from './helpers.mjs';
 
 /*  Evaluates an expression with the given values (and a "twice" function), or returns the
     message it was refused with. */
@@ -248,7 +248,7 @@ test('the brief and the info panel show the map\'s goals and penalties', async (
         g.kills = 40;
         g.evaluateObjectives();
     });
-    await expect(visible('✓ Cull (optional) · locked')).toBeVisible();
+    await expect(visible(ICONS.ICON_CHECKED + ' Cull (optional) · locked')).toBeVisible();
     await expect(visible('40/40 destroyed')).toBeVisible();
 });
 

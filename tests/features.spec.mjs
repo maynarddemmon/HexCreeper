@@ -266,7 +266,7 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
 test('a damaged feature shows its HP bar', async ({page}) => {
     await putFixture(page, 1, 0, 'wall', {hp:1});
     await putFixture(page, 0, 1, 'wall');
-    const colours = await page.evaluate(() => {
+    const colors = await page.evaluate(() => {
         const V = hc.view;
         V.cam.size = 80;
         hc.app.centerOn(false);
@@ -279,7 +279,7 @@ test('a damaged feature shows its HP bar', async ({page}) => {
             return [...V.canvas.getContext('2d').getImageData(Math.round((cx - 80 * 0.25) * V.dpr), Math.round(cy * V.dpr), 1, 1).data].join();
         });
     });
-    expect(colours).toEqual(['255,102,85,255', expect.not.stringMatching(/^255,102,85/)]);
+    expect(colors).toEqual(['255,102,85,255', expect.not.stringMatching(/^255,102,85/)]);
 });
 
 // A door at (1, 0) facing 0 (see Fixtures.js: orientable): its front is directions 0 and 1

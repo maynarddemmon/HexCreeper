@@ -62,11 +62,11 @@ test.describe('fog of war', () => {
     });
     
     test('a squad you can see but that\'s off the board has a red arrow at the edge, pointing at its leader', async ({page}) => {
-        // The canvas's colour where the arrow for cell (x, y) goes: at the edge of the
+        // The canvas's color where the arrow for cell (x, y) goes: at the edge of the
         // board (between the header and footer, which lie over it), 22px in, towards it
         // from the middle (see Render.js).
         // (Drawn first, and with no pan going on, so the arrow is where it's looked for.)
-        const arrowColour = (x, y) => page.evaluate(([x, y]) => {
+        const arrowColor = (x, y) => page.evaluate(([x, y]) => {
             const V = hc.view, {HEADER_HEIGHT, FOOTER_HEIGHT} = hc.cfg;
             V.stopPan();
             V.render(performance.now());
@@ -86,21 +86,21 @@ test.describe('fog of war', () => {
             g.recomputeRanks();
         });
         expect(await page.evaluate(() => [hc.app.game.inSight(6, 0), hc.view.cellCenter(6, 0)[0] > hc.view.W])).toEqual([true, true]);
-        expect(await arrowColour(6, 0)).toBe(RED);
+        expect(await arrowColor(6, 0)).toBe(RED);
         // Not once a piece of it is on the board,
         await page.evaluate(() => {
             const g = hc.app.game, kid = g.pieceAt(7, 0);
             g.removePiece(kid);
             g.addPiece('core', 'enemy', 1, 0, g.pieceAt(6, 0).id);
         });
-        expect(await arrowColour(6, 0)).not.toBe(RED);
+        expect(await arrowColor(6, 0)).not.toBe(RED);
         // nor for a squad out of sight.
         await page.evaluate(() => {
             const g = hc.app.game;
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
             g.addPiece('core', 'enemy', 0, -40);
         });
-        expect(await arrowColour(0, -40)).not.toBe(RED);
+        expect(await arrowColor(0, -40)).not.toBe(RED);
         // Above the board, the arrow is under the header; and a squad behind the header
         // is off the board.
         await page.evaluate(() => {
@@ -109,7 +109,7 @@ test.describe('fog of war', () => {
             g.addPiece('core', 'enemy', 2, -4);
         });
         expect(await page.evaluate(() => hc.view.cellCenter(2, -4)[1] < 0)).toBe(true);
-        expect(await arrowColour(2, -4)).toBe(RED);
+        expect(await arrowColor(2, -4)).toBe(RED);
         const behind = await page.evaluate(() => {
             const g = hc.app.game, V = hc.view;
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
@@ -120,12 +120,12 @@ test.describe('fog of war', () => {
         });
         expect(behind[0]).toBeCloseTo(behind[1], 0);
         expect(await page.evaluate(() => hc.app.game.inSight(1, -2))).toBe(true);
-        expect(await arrowColour(1, -2)).toBe(RED);
+        expect(await arrowColor(1, -2)).toBe(RED);
     });
     
     test('an enemy\'s link to a piece out of sight shows as a stub, either way round', async ({page}) => {
-        // The canvas's colour a third of the way from the cell (x, y) to (x + 1, y)
-        const colourAt = async (x, y) => {
+        // The canvas's color a third of the way from the cell (x, y) to (x + 1, y)
+        const colorAt = async (x, y) => {
             const [ax, ay] = await cellOnPage(page, x, y), [bx, by] = await cellOnPage(page, x + 1, y);
             return page.evaluate(([px, py]) => {
                 const c = hc.view.canvas, r = c.getBoundingClientRect(), dpr = hc.view.dpr;
@@ -136,7 +136,7 @@ test.describe('fog of war', () => {
             hc.app.game.gameMap.rules.visionRadius = '3';
             hc.app.centerOn(false);
         });
-        const floor = await colourAt(3, 0);
+        const floor = await colorAt(3, 0);
         // An enemy at the edge of sight, linked to one beyond it; then the other way round.
         for (const [child, parent] of [[3, 4], [4, 3]]) {
             await page.evaluate(([cx, px]) => {
@@ -147,7 +147,7 @@ test.describe('fog of war', () => {
                 g.recomputeRanks();
                 hc.view.draw();
             }, [child, parent]);
-            await expect.poll(() => colourAt(3, 0)).not.toBe(floor);
+            await expect.poll(() => colorAt(3, 0)).not.toBe(floor);
         }
     });
 });
@@ -184,7 +184,7 @@ test('a map sets the vision radius; fog of war can be turned off in hc.cfg', asy
 test('a white arrow at the edge points to the map\'s origin while it\'s off the board', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    const colourAt = (x, y) => page.evaluate(([x, y]) => {
+    const colorAt = (x, y) => page.evaluate(([x, y]) => {
         const V = hc.view, {HEADER_HEIGHT, FOOTER_HEIGHT} = hc.cfg;
         V.stopPan();
         V.render(performance.now());
@@ -194,7 +194,7 @@ test('a white arrow at the edge points to the map\'s origin while it\'s off the 
         return [...V.canvas.getContext('2d').getImageData(Math.round(ax * V.dpr), Math.round(ay * V.dpr), 1, 1).data].join();
     }, [x, y]);
     const WHITE = '255,255,255,255';
-    expect(await colourAt(0, 0)).not.toBe(WHITE);    // (on the board: none)
+    expect(await colorAt(0, 0)).not.toBe(WHITE);    // (on the board: none)
     // The core, and the camera, far to the east: the origin's off the board to the west.
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -204,7 +204,7 @@ test('a white arrow at the edge points to the map\'s origin while it\'s off the 
         hc.app.centerOn(false);
     });
     expect(await page.evaluate(() => hc.view.cellCenter(0, 0)[0] < 0)).toBe(true);
-    expect(await colourAt(0, 0)).toBe(WHITE);
+    expect(await colorAt(0, 0)).toBe(WHITE);
 });
 
 test('an edge arrow says how far, in hexes, what it points at is from the board', async ({page}) => {

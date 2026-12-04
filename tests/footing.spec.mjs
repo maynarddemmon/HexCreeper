@@ -12,7 +12,7 @@ const floor = (page, x, y, subtype) => page.evaluate(([x, y, subtype]) => {
     g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
 }, [x, y, subtype]);
 
-test('the data: mud and water can\'t be jumped from; bad footing takes from accuracy and defence', async ({page}) => {
+test('the data: mud and water can\'t be jumped from; bad footing takes from accuracy and defense', async ({page}) => {
     const r = await page.evaluate(() => Object.fromEntries(
         ['stone_floor', 'loose_stone', 'frozen_floor', 'mud', 'ice', 'stream_frozen', 'stream', 'pool']
             .map(id => [id, [hc.floors.get(id).noJump, hc.floors.get(id).offenseAdj, hc.floors.get(id).defenseAdj]])
@@ -36,10 +36,10 @@ test('a piece on a noJump floor can\'t jump', async ({page}) => {
     expect(r).toEqual([0, true]);
 });
 
-test('the floor a piece stands on adds its offenseAdj to its accuracy and its defenseAdj to its defence', async ({page}) => {
+test('the floor a piece stands on adds its offenseAdj to its accuracy and its defenseAdj to its defense', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 1, 0), out = [];
-        g.gameMap.rules.hitChance = '50 + 3 * (accuracy - defence)';
+        g.gameMap.rules.hitChance = '50 + 3 * (accuracy - defense)';
         g.gameMap.rules.hitMin = 0;
         g.gameMap.rules.hitMax = 100;
         const base = [g.hitChance(c, e), g.hitChance(e, c)];
@@ -57,5 +57,5 @@ test('pointing at a floor says what its footing does', async ({page}) => {
     await floor(page, 1, 0, 'mud');
     await page.evaluate(() => hc.app.centerOn(false));
     await page.mouse.move(...await cellOnPage(page, 1, 0));
-    await expect(page.getByText(/Mud \(a step onto it costs ×1\.75\) · accuracy −3, defence −3, no jumping from it/)).toBeVisible();
+    await expect(page.getByText(/Mud \(a step onto it costs ×1\.75\) · accuracy −3, defense −3, no jumping from it/)).toBeVisible();
 });

@@ -117,7 +117,7 @@ test('pointing at a floor says what it is and what a step onto it costs', async 
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(
-        'Mud (a step onto it costs ×2) · accuracy −3, defence −3, no jumping from it · Thick mud that sucks at your feet.'
+        'Mud (a step onto it costs ×2) · accuracy −3, defense −3, no jumping from it · Thick mud that sucks at your feet.'
     )).toBeVisible();
 });
 

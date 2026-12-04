@@ -107,10 +107,12 @@
 		--dlg-bg:#333;
 		--dlg-header:#444;
 		--dlg-footer:#444;
-		--inv-head:#555;        /* the Inventory dialog's grids: their headings */
+		--inv-head:#555;        /* the Inventory dialog's grids (and the sheet's skills): their headings */
 		--inv-row:#3a3a3a;      /* and their rows, alternately */
 		--inv-row-alt:#424242;
 		--inv-row-hover:#4e4e4e; /* a row with the pointer over it */
+		--skill-trained:color-mix(in srgb, var(--core) 10%, var(--inv-row)); /* the sheet's skills: one trained, */
+		--skill-favored:color-mix(in srgb, var(--core) 30%, var(--inv-row)); /* and one favored */
 		
 		--menu-bg:#0004;
 		
@@ -193,6 +195,8 @@
 	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:100%;}
 	.hc-Btn.underline.disabled:hover::after, .hc-Btn.underline.disabled:focus-visible::after {width:0%;}
 	.hc-inv-row:hover {background-color:var(--inv-row-hover) !important;} /* see InventoryDialog.js */
+	/* The sheet's skills (see CharacterSheet.js): lighter under the pointer, over whatever they're lit up with */
+	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
 	.hc-Btn.underline.collecting {color:var(--core);} /* auto-collect on (see InventoryDialog.js) */
 	.hc-Btn.underline.not-collecting {opacity:0.4;}
 </style>

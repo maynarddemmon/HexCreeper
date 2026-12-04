@@ -40,7 +40,7 @@
 		"platinum": {"name":"platinum",  "hardness":6,  "density":21.45, "description":"Platinum is a lustrous, ductile, and malleable, silver-white metal"},
 		"palladium":{"name":"palladium", "hardness":8,  "density":12.01, "description":"Palladium is a lustrous, ductile, and malleable, silver-white metal"},
 		"nickel":   {"name":"nickel",    "hardness":8,  "density":8.91,  "description":"Nickel is a silvery-white lustrous metal with a slight golden tinge"},
-		"lead":     {"name":"lead",      "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery grey metal with bright luster"},
+		"lead":     {"name":"lead",      "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster"},
 		
 		// Stone
 		"alabaster": {"name":"alabaster",  "hardness":6,  "density":10, "description":""},
@@ -68,11 +68,11 @@
 	},
 	
 	// Kinds of solid tile: what each is made of ("composition", a material above) and its
-	// hit points, and optionally the colours it's drawn in ("fillColor" and "borderColor":
-	// any CSS colour, or a --variable from index.html); without them it's the usual grey.
+	// hit points, and optionally the colors it's drawn in ("fillColor" and "borderColor":
+	// any CSS color, or a --variable from index.html); without them it's the usual gray.
 	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. bars
-	// or a net: its opacity is its material's times its coverage. "defence" (default 0) is
-	// how hard it is to hit, as a piece's defence. A solid that can be seen
+	// or a net: its opacity is its material's times its coverage. "defense" (default 0) is
+	// how hard it is to hit, as a piece's defense. A solid that can be seen
 	// through is drawn see-through too. "floor" is the floor it leaves when it's broken
 	// (else the map's base floor). "shadowLength" is how far its shadow reaches, in
 	// hexes (else the shadow's length): how tall it is. Its shadow is as dark as its
@@ -110,8 +110,8 @@
 		"icicle":          {"name":"Icicle",      "extends":"ice_boulder", "hp":3}
 	},
 	
-	// Kinds of hole tile: a name, a description and optionally the colour it's filled with
-	// ("fillColor": any CSS colour, or a --variable from index.html); without it it's the
+	// Kinds of hole tile: a name, a description and optionally the color it's filled with
+	// ("fillColor": any CSS color, or a --variable from index.html); without it it's the
 	// usual near-black. "shadowLength" is how far its near rim's shadow reaches into it,
 	// in hexes (else the shadow's length).
 	"holes":{
@@ -123,12 +123,12 @@
 	// Kinds of floor tile: open floor that's harder going. Nothing is blocked (sight,
 	// movement), but a step onto one costs "moveCost" (default 1, at least 0.1) times an
 	// action, and a group steps at the cost of the dearest cell any of it lands on, never
-	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS colour, or a
+	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS color, or a
 	// --variable from index.html) is what it's drawn in; without it it's the usual floor. A
 	// cell with no tile is its map's base floor (its tile generator's "baseFloor"), drawn
 	// under everything. "noJump":true: a piece standing on it can't jump (mud, water).
 	// "offenseAdj" and "defenseAdj": what a piece standing on it adds to its melee accuracy
-	// and its defence (below 0, for bad footing: so where a fight happens matters).
+	// and its defense (below 0, for bad footing: so where a fight happens matters).
 	"floors":{
 		// Base floors
 		"stone_floor": {"name":"Stone floor",  "description":"Plain stone.",                   "fillColor":"--bg"},
@@ -170,7 +170,7 @@
 	//     gone); coverage may be a formula.
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
-	//   defence: how hard it is to hit, as a piece's defence (0 if not given; a formula):
+	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
 	//     what has more of the cell to hit is easier, roughly (100 - coverage) / 10.
 	//   moveCost: what a step onto it costs, times the floor's (default 1), or a formula; 0
 	//     or less and it's in the way, as a solid is.
@@ -179,7 +179,7 @@
 	//     n turns after it's made (rolled), it's gone as if broken, leaving into (if given;
 	//     not its destroyInto), and what's in it on the ground, unless contentsPreserved is
 	//     false (see js/hc/model/Decayable.js).
-	//   fillColor, borderColor: a feature's colours; shape: how it's drawn, "hex" (default)
+	//   fillColor, borderColor: a feature's colors; shape: how it's drawn, "hex" (default)
 	//     or "door".
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
@@ -188,6 +188,14 @@
 	//     it does, when it's in the way.
 	//   describe: [{"when":formula, "text":"..."}]: words for its state, shown when you
 	//     point at it (each whose when holds).
+	//   lock: {"chance":n, "difficulty":[min, max]}: n% of them are made locked (their
+	//     "locked" state, which it must have, true), each with a difficulty rolled from the
+	//     range: a piece of yours trained in Lockpicking, with a lock pick, can pick it (Use;
+	//     see js/hc/model/SkillUses.js). Its actions say what being locked stops.
+	//   harvest: {"difficulty":n, "items":[...], "regrow":[min, max]}: a piece of yours can
+	//     harvest it (Use, on it or next to it) while its "grown" state (which it must
+	//     have) is true: a Harvesting check, items (as contents) on a success; then it
+	//     isn't grown till it regrows, min to max turns later.
 	// Maps choose which kinds of each type they place (their tile generator's attrs; see
 	// js/hc/model/map/tile/ProximityTileGenerator.js and CavernsTileGenerator.js).
 	"fixtures":{
@@ -265,7 +273,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":80,
-			"defence":2,
+			"defense":2,
 			"cover":6,
 			"moveCost":0,
 			"destroyInto":"broken_barricade",
@@ -279,7 +287,7 @@
 			"composition":"pinewood",
 			"hp":5,
 			"coverage":20,
-			"defence":8,
+			"defense":8,
 			"moveCost":1.5,
 			"destroyInto":"wood_scraps",
 			"fillColor":"#7a5a3a",
@@ -293,18 +301,22 @@
 			"orientable":true,
 			"composition":"oakwood",
 			"hp":15,
-			"state":{"open":false, "barred":false},
+			"state":{"open":false, "barred":false, "locked":false},
+			"lock":{"chance":15, "difficulty":[10, 25]},
 			"moveCost":"open ? 1 : 0",
 			"coverage":"open ? 0 : 100",
-			"defence":"open ? 10 : 0",
+			"defense":"open ? 10 : 0",
 			"destroyInto":"broken_door",
 			"actions":{
-				"open": {"when":"!open && !barred", "set":{"open":true}, "onStep":true},
+				"open": {"when":"!open && !barred && !locked", "set":{"open":true}, "onStep":true},
 				"close":{"when":"open", "set":{"open":false}},
 				"bar":  {"from":["back"], "when":"!open && !barred", "set":{"barred":true}},
 				"unbar":{"from":["back"], "when":"barred", "set":{"barred":false}}
 			},
-			"describe":[{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}, {"when":"barred", "text":"barred"}],
+			"describe":[
+				{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}, {"when":"barred", "text":"barred"},
+				{"when":"locked", "text":"locked"}
+			],
 			"fillColor":"#753",
 			"borderColor":"#532"
 		},
@@ -337,14 +349,15 @@
 			"composition":"oakwood",
 			"hp":20,
 			"coverage":40,
-			"defence":6,
+			"defense":6,
 			"moveCost":0,
-			"state":{"open":false},
+			"state":{"open":false, "locked":false},
+			"lock":{"chance":40, "difficulty":[10, 30]},
 			"actions":{
-				"open": {"when":"!open", "set":{"open":true}},
+				"open": {"when":"!open && !locked", "set":{"open":true}},
 				"close":{"when":"open", "set":{"open":false}}
 			},
-			"describe":[{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}],
+			"describe":[{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}, {"when":"locked", "text":"locked"}],
 			"access":"open",
 			"inventory":{"capacity":20, "volume":150000},
 			"contents":[
@@ -352,6 +365,8 @@
 				{"kind":"dagger", "count":[0, 1]},
 				{"kind":"short_sword", "count":[0, 1]},
 				{"kind":"belt_pouch", "count":[0, 1]},
+				{"kind":"bandage", "count":[0, 2]},
+				{"kind":"lock_pick", "count":[0, 2]},
 				{"kind":"leather_armor", "count":[0, 1]},
 				{"kind":"iron_helm", "count":[0, 1]}
 			],
@@ -366,20 +381,23 @@
 			"composition":"oakwood",
 			"hp":15,
 			"coverage":70,
-			"defence":3,
+			"defense":3,
 			"moveCost":0,
-			"state":{"open":false},
+			"state":{"open":false, "locked":false},
+			"lock":{"chance":25, "difficulty":[8, 20]},
 			"actions":{
-				"open": {"when":"!open", "set":{"open":true}},
+				"open": {"when":"!open && !locked", "set":{"open":true}},
 				"close":{"when":"open", "set":{"open":false}}
 			},
-			"describe":[{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}],
+			"describe":[{"when":"open", "text":"open"}, {"when":"!open", "text":"shut"}, {"when":"locked", "text":"locked"}],
 			"access":"open",
 			"inventory":{"capacity":12, "volume":200000},
 			"contents":[
 				{"kind":"mushroom_jerky", "count":[0, 6]},
 				{"kind":"centipede_jerky", "count":[0, 6]},
 				{"kind":"crawler_stalk", "count":[0, 2]},
+				{"kind":"bandage", "count":[0, 3]},
+				{"kind":"lock_pick", "count":[0, 1]},
 				{"kind":"club", "count":[0, 1]},
 				{"kind":"wooden_shield", "count":[0, 1]},
 				{"kind":"leather_gloves", "count":[0, 1]},
@@ -398,7 +416,7 @@
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":30,
-			"defence":7,
+			"defense":7,
 			"cover":4,
 			"moveCost":2,
 			"inventory":{"capacity":6, "volume":100000},
@@ -410,6 +428,30 @@
 			"destroyInto":"wood_scraps",
 			"fillColor":"#9a7448",
 			"borderColor":"#5a4028"
+		},
+		
+		// What grows (to harvest: see "harvest" above)
+		"mushroom_patch":{
+			"type":"feature",
+			"name":"Mushroom patch",
+			"description":"Pale cave mushrooms, growing in the damp. They come back.",
+			"coverage":0,
+			"state":{"grown":true},
+			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
+			"harvest":{"difficulty":8, "items":[{"kind":"cave_mushroom", "count":[2, 5]}], "regrow":[200, 400]},
+			"fillColor":"#8f8a6a",
+			"borderColor":"#c8c0a0"
+		},
+		"stalk_clump":{
+			"type":"feature",
+			"name":"Crawler-stalk clump",
+			"description":"Fleshy stalks where crawlers nest, slow to come back.",
+			"coverage":0,
+			"state":{"grown":true},
+			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
+			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 3]}], "regrow":[300, 500]},
+			"fillColor":"#9a7a7a",
+			"borderColor":"#d0b0b0"
 		}
 	}
 }

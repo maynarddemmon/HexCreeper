@@ -2,7 +2,7 @@
     is divided into quadrants (chunks of cells, of radius quadRadius: see makeChunks, in
     Grid.js). When a piece of yours is in a quadrant, it's visited, and the quadrants around it get their tiles, once each:
     solid and hole tiles (border walls and clumps) out to where you could see, and heal,
-    harm and loot tiles and features in it and its 6 neighbours. Everything comes from the game's seed
+    harm and loot tiles and features in it and its 6 neighbors. Everything comes from the game's seed
     (Game.rngFor), so a quadrant comes out the same whatever order it's made in. */
 (pkg => {
     'use strict';
@@ -10,14 +10,15 @@
     const {
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
-        TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR, FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist
+        TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR, FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist,
+        rollBetween
     } = pkg;
     
     const ProximityTileGenerator = pkg.ProximityTileGenerator = new JS.Class('ProximityTileGenerator', pkg.TileGenerator, {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
             ATTRS:[
-                num('quadRadius', 5, 1, 6),        // quadrants' radius; the start cell (0,0) is the centre of quadrant (0,0)
+                num('quadRadius', 5, 1, 6),        // quadrants' radius; the start cell (0,0) is the center of quadrant (0,0)
                 choice('baseFloor', 'stone_floor', optionsOf(pkg.floors)), // what a cell with no tile is (see Game.baseFloor)
                 
                 // Heals and harms per quadrant, of these kinds of fixture (data/environs.json5;
@@ -169,7 +170,7 @@
             
             // A wall sits on the side of the quadrant whose key comes first in the border's
             // key, so it's placed when that quadrant is made.
-            for (const [i, j] of this.quads.neighbours(qx, qy)) {
+            for (const [i, j] of this.quads.neighbors(qx, qy)) {
                 const bk = ProximityTileGenerator.borderKey(k, i + ',' + j), wall = this.borderWall(bk);
                 if (wall && bk.startsWith(k + '|')) this.placeWall(cells, i, j, wall);
             }
@@ -214,11 +215,11 @@
         // The keys of a quadrant's six borders.
         bordersOf: function(q) {
             const [i, j] = q.split(',').map(Number);
-            return this.quads.neighbours(i, j).map(([a, b]) => ProximityTileGenerator.borderKey(q, a + ',' + b));
+            return this.quads.neighbors(i, j).map(([a, b]) => ProximityTileGenerator.borderKey(q, a + ',' + b));
         },
         
-        // A wall along the border between a quadrant (its cells) and its neighbour (i, j),
-        // on the quadrant's own side: every cell touching the neighbour, except a gap in
+        // A wall along the border between a quadrant (its cells) and its neighbor (i, j),
+        // on the quadrant's own side: every cell touching the neighbor, except a gap in
         // the middle (not at a corner, where another wall may meet it). Some walls are holes
         // rather than solid tiles. Cells with a tile or a piece already are left as they are.
         // At doorChance, a solid wall's gap has a door (doorTable: see Fixtures.js) in each
@@ -280,7 +281,7 @@
                     return inQuad.has(x + ',' + y) && (!t || replaces.includes(t.kind)) && !mc.hasFixture(x, y) &&
                         !mc.pieceAt(x, y);
                 },
-                count = min + Math.floor(rng() * (max - min + 1));
+                count = rollBetween(min, max, rng);
             const edge = new Map(); // free cells touching the clump, by key
             let options = cells.filter(c => free(c.x, c.y));
             for (let i = 0; i < count && options.length; i++) {

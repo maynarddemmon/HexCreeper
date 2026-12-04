@@ -1,7 +1,7 @@
 {
 	"tileGenerator":{
 		"type":"caverns", "baseFloor":"cave_floor", "streamChance":3,
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1},
+		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1},
 		"maxSize":2000,
 		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
 		// the way down is in the first cavern past half the caverns' size, and a bridge to

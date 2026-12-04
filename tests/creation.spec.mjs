@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, TEST_CHARACTER, T, SHEET_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, button, TEST_CHARACTER, T, SHEET_TITLE, CANCEL, CONFIRM, START} from './helpers.mjs';
 
 // Creation as the code has it: 2 points, 2 below and 3 above a species' typical value.
 const pinRules = page => page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
@@ -49,13 +49,14 @@ test('a character must have a name, a playable species, a pick for each of its b
     });
 });
 
-test('a new game\'s core is the character created; pieces placed are of its species and background', async ({page}) => {
+test('a new game\'s core is the character created; pieces placed are of its species and background, without its skill picks', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         delete g.giveProfile;    // (clearBoard's)
         g.character = {name:' Brin ', description:'Short and stubborn.', species:'dwarf', backgrounds:['reaver'],
-            stats:{...g.baselineStats('dwarf', ['reaver']), str:g.baselineStats('dwarf', ['reaver']).str + 2}};
+            stats:{...g.baselineStats('dwarf', ['reaver']), str:g.baselineStats('dwarf', ['reaver']).str + 2},
+            train:'axes', favor:'axes'};
         g.reset();
         const c = g.getPlayerCore();
         g.setGold(100);
@@ -66,21 +67,25 @@ test('a new game\'s core is the character created; pieces placed are of its spec
         return {
             core:[
                 c.name, c.description, c.species, g.backgroundIds(c), c.stats.str - g.baselineStats('dwarf', ['reaver']).str,
-                g.hpOf(c) === g.maxHpOf(c)
+                g.hpOf(c) === g.maxHpOf(c), c.skills
             ],
-            placed:[p.name, p.species, p.backgrounds], who:g.whoOf(c).name
+            placed:[p.name, p.species, p.backgrounds, p.skills], who:g.whoOf(c).name
         };
     });
+    // (The tests' reaver trains nothing.)
     expect(r).toEqual({
-        core:['Brin', 'Short and stubborn.', 'dwarf', ['reaver'], 2, true],
-        placed:[undefined, 'dwarf', [{id:'reaver', picked:true}]], who:'Brin'
+        core:[
+            'Brin', 'Short and stubborn.', 'dwarf', ['reaver'], 2, true,
+            {axes:{xp:0, trained:true, favored:true, bought:0}}
+        ],
+        placed:[undefined, 'dwarf', [{id:'reaver', picked:true}], {}], who:'Brin'
     });
 });
 
 // New game, Start: the creation sheet.
 const openCreation = async page => {
     await button(page, T('lbl-new-game')).click();
-    await button(page, '✓ ' + T('btn-start')).click();
+    await button(page, START).click();
     await expect(page.getByText(T('dlg-create-title'))).toBeVisible();
 };
 
@@ -89,7 +94,7 @@ test('creating a character: from the last made, + and − within the limits, Con
     const name = page.getByRole('textbox', {name:T('sheet-name'), exact:true}),
         raise = stat => page.getByRole('button', {name:T('sheet-raise', stat)}),
         lower = stat => page.getByRole('button', {name:T('sheet-lower', stat)}),
-        confirm = button(page, '✓ ' + T('btn-confirm')),
+        confirm = button(page, CONFIRM),
         points = page.getByText(T('sheet-points')).locator('xpath=..');
     // The last made (TEST_CHARACTER): int and cha a point up, so none left.
     await expect(name).toHaveValue('Tess');
@@ -155,9 +160,9 @@ test('a species with a pick it has nothing to pick from is disabled; a pick show
 test('Cancel goes back to the map\'s brief, and the game goes on as it was', async ({page}) => {
     await page.evaluate(() => {hc.app.game.turn = 5;});
     await openCreation(page);
-    await button(page, '✗ ' + T('btn-cancel')).click();
-    await expect(button(page, '✓ ' + T('btn-start'))).toBeVisible();
-    await button(page, '✗ ' + T('btn-cancel')).click();
+    await button(page, CANCEL).click();
+    await expect(button(page, START)).toBeVisible();
+    await button(page, CANCEL).click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(5);
 });
 
@@ -180,7 +185,7 @@ test('the first time, with no character made before: no name, the first species 
     await expect(page.getByRole('combobox', {name:T('sheet-background')})).toHaveValue('urchin');
     await expect(page.getByText(T('sheet-points')).locator('xpath=..')).toContainText('2');
     await expect(page.getByText(T('stat-str'), {exact:true}).locator('xpath=..')).toContainText('10');
-    await expect(button(page, '✓ ' + T('btn-confirm'))).toHaveClass(/disabled/);
+    await expect(button(page, CONFIRM)).toHaveClass(/disabled/);
 });
 
 test('the sheet\'s name can be edited after creation: a placed piece can be named, and your core renamed', async ({page}) => {
@@ -235,7 +240,7 @@ test('a block with two picks: two rows; picking one the other has changes that o
     const raise = page.getByRole('button', {name:T('sheet-raise', T('stat-int'))});
     await raise.click();
     await raise.click();
-    await button(page, '✓ ' + T('btn-confirm')).click();
+    await button(page, CONFIRM).click();
     expect(await page.evaluate(() => [
         hc.app.game.getPlayerCore().backgrounds, JSON.parse(localStorage.getItem('hc.character')).backgrounds
     ])).toEqual([[{id:'reaver', picked:true}, {id:'urchin', picked:true}], ['reaver', 'urchin']]);

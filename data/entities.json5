@@ -11,7 +11,10 @@
 	// carryCapacity rule), which a background's "slotAdj" changes. "playable": whether you can choose it for a character (false if not
 	// given). "backgrounds": the backgrounds it can go with (any, if not given). "corpse":
 	// the item it leaves when it dies, holding all it had (see items.json5: "corpse" if not
-	// given; "none" leaves nothing but what it had).
+	// given; "none" leaves nothing but what it had). "butchered": {"difficulty":n,
+	// "items":[...]}: what butchering its corpse gives on a success (a Butchering check
+	// against difficulty: see js/hc/model/SkillUses.js), as an enemy's "items"; one without it
+	// can't be butchered.
 	"species":{
 		"human":{
 			"name":"Human",
@@ -173,8 +176,10 @@
 		"goblin":{
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":[1, 4],
+			"attackSkill":"bite",
 			"stats":{
 				"str":[4, 8, 14],
 				"agl":[6, 12, 18],
@@ -191,6 +196,7 @@
 			"extends":"goblin",
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
+			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"corpse",
 			"stats":{
 				"str":[6, 11, 17],
@@ -205,8 +211,10 @@
 		"kobold":{
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":[1, 3],
+			"attackSkill":"bite",
 			"stats":{
 				"str":[3, 6,  12],
 				"agl":[6, 12, 18],
@@ -222,6 +230,7 @@
 		"orc":{
 			"name":"Orc",
 			"description":"Big, fierce and brutal raiders.",
+			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":[2, 4]}]},
 			"damage":[1, 3],
 			"stats":{
 				"str":[5, 12, 19],
@@ -238,6 +247,7 @@
 		"ogre":{
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
+			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
 			"corpse":"large_corpse",
 			"damage":[2, 6],
 			"stats":{
@@ -257,6 +267,7 @@
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
 			"corpse":"husk",
 			"damage":[1, 4],
+			"attackSkill":"claws",
 			"stats":{
 				"str":[3, 8, 18],
 				"agl":[3, 8, 18],
@@ -267,7 +278,8 @@
 	},
 	
 	// Backgrounds: where a creature comes from (see js/hc/model/Combat.js). A name and
-	// description; later skills and abilities. "statAdj": what it adds to its species'
+	// description; later abilities. "trained" and "favored": the skills it trains, and
+	// favors (and trains: see skills.json5). "statAdj": what it adds to its species'
 	// typical stats ({stat:n}, n below 0 to lower one), the baseline a creature of the two
 	// starts from (each kept in the species' range). "slotAdj": what it adds to its
 	// species' "slots" (how many stacks it can carry), below 0 to lower them. "playable": whether you can choose it
@@ -292,10 +304,12 @@
 		"adventurer":{
 			"name":"Adventurer",
 			"description":"Set out to see what's down there, with what that takes.",
+			"trained":["dodge", "first_aid"],
 			"items":[
 				{"kind":"canteen", "contents":[{"kind":"water", "count":[500, 1000]}]},
 				{"kind":"mushroom_jerky", "count":3},
-				"belt_pouch"
+				"belt_pouch",
+				{"kind":"bandage", "count":3}
 			]
 		},
 		"denizen":{
@@ -308,6 +322,8 @@
 			"playable":true,
 			"statAdj":{"dex":1, "wil":1, "int":-1, "cha":-1},
 			"slotAdj":1,
+			"trained":["throwing"],
+			"favored":["short_blades", "stealth"],
 			"items":["dagger", {"kind":"dart", "count":3}]
 		},
 		"reaver":{
@@ -315,6 +331,8 @@
 			"description":"You've taken what you want by force.",
 			"playable":true,
 			"statAdj":{"str":2, "wis":-1, "cha":-1},
+			"trained":["axes"],
+			"favored":["long_blades", "unarmed"],
 			"items":["greatsword"]
 		},
 		"soldier":{
@@ -322,6 +340,8 @@
 			"description":"Drilled and hardened in a lord's army.",
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
+			"trained":["heavy_armor"],
+			"favored":["polearms", "shields"],
 			"items":["spear", {"kind":"gold_coin", "count":5}]
 		},
 		"acolyte":{
@@ -329,6 +349,8 @@
 			"description":"Raised in a temple, among prayers and old books.",
 			"playable":true,
 			"statAdj":{"wis":1, "wil":1, "str":-1, "agl":-1},
+			"trained":["cooking"],
+			"favored":["staves", "first_aid"],
 			"items":["quarterstaff", {"kind":"gold_coin", "count":3}]
 		},
 		"scholar":{
@@ -336,6 +358,8 @@
 			"description":"Years in libraries have sharpened the mind, if not the body.",
 			"playable":true,
 			"statAdj":{"int":2, "str":-1, "con":-1},
+			"trained":["cooking"],
+			"favored":["first_aid", "haggle"],
 			"items":["quarterstaff", "belt_pouch", {"kind":"gold_coin", "count":8}]
 		},
 		"noble":{
@@ -343,6 +367,8 @@
 			"description":"Born to privilege, trained in manners and command.",
 			"playable":true,
 			"statAdj":{"cha":2, "con":-1, "wil":-1},
+			"trained":["shields"],
+			"favored":["long_blades", "haggle"],
 			"items":["long_sword", {"kind":"gold_coin", "count":20}]
 		},
 		"hunter":{
@@ -350,6 +376,8 @@
 			"description":"Lived off the land, tracking game through the wild.",
 			"playable":true,
 			"statAdj":{"wis":1, "dex":1, "int":-1, "cha":-1},
+			"trained":["harvesting"],
+			"favored":["bows", "butchering"],
 			"items":[
 				"short_bow", {"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]}, "leather_boots",
 				{"kind":"centipede_jerky", "count":3}
@@ -361,13 +389,20 @@
 			"playable":true,
 			"statAdj":{"agl":1, "dex":1, "wis":-1, "wil":-1},
 			"slotAdj":1,
-			"items":["dagger", {"kind":"dart", "count":8}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]}]
+			"trained":["short_blades", "throwing"],
+			"favored":["lockpicking", "stealth"],
+			"items":[
+				"dagger", {"kind":"dart", "count":8}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]},
+				{"kind":"lock_pick", "count":5}
+			]
 		},
 		"artisan":{
 			"name":"Artisan",
 			"description":"Apprenticed to a craft: patient, precise and practical.",
 			"playable":true,
 			"statAdj":{"dex":1, "int":1, "agl":-1, "cha":-1},
+			"trained":["haggle"],
+			"favored":["clubs", "fletching"],
 			"items":["club", "leather_gloves", {"kind":"gold_coin", "count":8}]
 		},
 		"hermit":{
@@ -376,6 +411,8 @@
 			"playable":true,
 			"statAdj":{"wis":2, "cha":-2},
 			"slotAdj":-1,
+			"trained":["clubs"],
+			"favored":["harvesting", "camping"],
 			"items":["club", {"kind":"mushroom_jerky", "count":6}]
 		},
 		"sailor":{
@@ -383,13 +420,17 @@
 			"description":"Hauled ropes and rode out storms on the open sea.",
 			"playable":true,
 			"statAdj":{"agl":1, "con":1, "int":-1, "wis":-1},
+			"trained":["short_blades"],
+			"favored":["swimming", "climbing"],
 			"items":["dagger", {"kind":"gold_coin", "count":5}]
 		},
 		"entertainer":{
 			"name":"Entertainer",
-			"description":"Sang, juggled and tumbled for coins in a travelling troupe.",
+			"description":"Sang, juggled and tumbled for coins in a traveling troupe.",
 			"playable":true,
 			"statAdj":{"cha":1, "agl":1, "wil":-1, "wis":-1},
+			"trained":["haggle"],
+			"favored":["throwing", "dodge"],
 			"items":[{"kind":"dagger", "count":3}, {"kind":"gold_coin", "count":[5, 15]}]
 		},
 		"merchant":{
@@ -397,6 +438,8 @@
 			"description":"Grew up haggling over goods in the market.",
 			"playable":true,
 			"statAdj":{"cha":1, "int":1, "str":-1, "con":-1},
+			"trained":["short_blades"],
+			"favored":["haggle", "cooking"],
 			"items":["short_sword", "belt_pouch", {"kind":"gold_coin", "count":15}]
 		},
 		"farmhand":{
@@ -405,6 +448,8 @@
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
 			"slotAdj":-1,
+			"trained":["butchering"],
+			"favored":["slings", "harvesting"],
 			"items":["sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}]
 		},
 		"clan_smith":{
@@ -413,6 +458,8 @@
 			"playable":true,
 			"species":["dwarf", "mountain_dwarf", "gnome"],
 			"statAdj":{"str":1, "dex":1, "agl":-1, "cha":-1},
+			"trained":["axes"],
+			"favored":["clubs", "heavy_armor"],
 			"items":["iron_helm", "club", {"kind":"gold_coin", "count":5}]
 		},
 		"forest_warden":{
@@ -421,6 +468,8 @@
 			"playable":true,
 			"species":["elf", "wood_elf", "high_elf", "half_elf"],
 			"statAdj":{"agl":1, "wis":1, "str":-1, "cha":-1},
+			"trained":["short_blades", "harvesting"],
+			"favored":["bows", "stealth"],
 			"items":["dagger", "leather_boots"]
 		},
 		"pit_fighter":{
@@ -428,6 +477,8 @@
 			"description":"Fought for coin and crowds in the fighting pits.",
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "wis":-1, "int":-1},
+			"trained":["dodge"],
+			"favored":["unarmed", "clubs"],
 			"items":["club", "leather_gloves"]
 		}
 	},
@@ -440,9 +491,13 @@
 	// and within all its species' ranges), "level" (1), "damage" ([min, max], its
 	// weapon's, before its str bonus: its species' base damage if not given), "penetration" (how much damage reduction its weapon
 	// goes through), "armor" (its damage reduction), "hp" (its max HP, if fixed: else the
-	// maxHp rule's), for enemies, "xp" (what killing it is worth: else the xpValue rule's),
-	// and "items", what it carries (see items.json5): item ids, or {"kind":id, "count":n}
-	// for more than one, count also [min, max] (rolled for each piece, so it may have none).
+	// maxHp rule's), for enemies, "xp" (what it's worth: else the xpValue rule's),
+	// "items", what it carries (see items.json5): item ids, or {"kind":id, "count":n}
+	// for more than one, count also [min, max] (rolled for each piece, so it may have none),
+	// "trained" and "favored", skills it trains and favors as well as its backgrounds', and
+	// "skills", {id:n}, levels it has in skills (trained) on top. An enemy has the XP a
+	// character takes to get to its level, shared by its trained skills (a favored one
+	// getting twice as much), and doesn't learn more (see js/hc/model/Skills.js).
 	
 	// Named enemies: what a single enemy piece is, by id ("name", "description", and its
 	// profile). An enemy without a name is a creeper.
@@ -452,7 +507,9 @@
 			"description":"Something that crawls out of the dark.",
 			"species":"creeper",
 			"hp":4,
-			"xp":4
+			"xp":4,
+			"trained":["dodge"],
+			"favored":["claws"]
 		},
 		"goblin":{
 			"name":"Goblin",
@@ -460,6 +517,8 @@
 			"species":"goblin",
 			"hp":5,
 			"xp":5,
+			"trained":["short_blades", "bite"],
+			"favored":["dodge"],
 			"items":[
 				{"kind":"dagger", "count":[0, 1]},
 				{"kind":"mold_cake", "count":[0, 2]},
@@ -487,8 +546,11 @@
 			"description":"A big goblin with a menacing stare.",
 			"species":"hobgoblin",
 			"backgrounds":[[1, ["denizen", "pit_fighter"]]],
+			"level":2,
 			"hp":8,
 			"xp":10,
+			"trained":["dodge"],
+			"favored":["clubs"],
 			"items":[
 				"club",
 				{"kind":"mold_cake", "count":[0, 3]},
@@ -500,8 +562,10 @@
 			"description":"A big goblin with a cruel blade.",
 			"species":"hobgoblin",
 			"backgrounds":[[1, "reaver"]],
+			"level":2,
 			"hp":13,
 			"xp":15,
+			"trained":["dodge"],
 			"items":[
 				"long_sword",
 				"belt_pouch",
@@ -545,6 +609,7 @@
 			"description":"A hobgoblin with a long pike, striking from behind the line.",
 			"backgrounds":[[1, "denizen"]],
 			"stats":{"str":13},
+			"favored":["polearms"],
 			"items":[
 				"pike",
 				{"kind":"mold_cake", "count":[0, 2]}
@@ -558,6 +623,9 @@
 			"species":"orc",
 			"hp":15,
 			"xp":20,
+			"level":3,
+			"trained":["light_armor", "dodge"],
+			"favored":["short_blades"],
 			"items":[
 				"short_sword",
 				"leather_armor",
@@ -609,8 +677,11 @@
 			"description":"A huge, hungry brute with a club the size of a tree.",
 			"species":"ogre",
 			"armor":1,
+			"level":5,
 			"hp":30,
 			"xp":45,
+			"trained":["dodge", "unarmed"],
+			"favored":["clubs"],
 			"items":[
 				"great_club",
 				{"kind":"centipede_jerky", "count":[1, 3]},

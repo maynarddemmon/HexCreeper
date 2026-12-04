@@ -55,7 +55,7 @@
                             return route;
                         }
                         if (d < radius * TENTHS) {
-                            for (const [nx, ny] of this.neighbours(x, y)) {
+                            for (const [nx, ny] of this.neighbors(x, y)) {
                                 const nk = key(nx, ny),
                                     step = costOf(nx, ny, nk),
                                     next = d + step;
@@ -140,7 +140,7 @@
                 const stacks = this.collectingStacks(p);
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
-                        for (const [x, y] of [[g.x, g.y], ...this.neighbours(g.x, g.y)]) goals.add(this.key(x, y));
+                        for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) goals.add(this.key(x, y));
                     }
                 }
             }
@@ -160,7 +160,7 @@
         
         // Goals for routes, as isGoal(x, y). @private
         _isAt: (x, y) => (gx, gy) => gx === x && gy === y,
-        _isEdge: function() {return (x, y) => this.neighbours(x, y).some(([nx, ny]) => !this.hasSeen(this.key(nx, ny)));},
+        _isEdge: function() {return (x, y) => this.neighbors(x, y).some(([nx, ny]) => !this.hasSeen(this.key(nx, ny)));},
         
         // ---- Untangling ----
         
@@ -180,7 +180,7 @@
                         for (let i = 0; i < cells.length; i += 2) {
                             const x = cells[i], y = cells[i + 1];
                             if (cost.get(key(x, y)) === d && onCell(x, y, d)) {
-                                for (const [nx, ny] of this.neighbours(x, y)) {
+                                for (const [nx, ny] of this.neighbors(x, y)) {
                                     const nk = key(nx, ny),
                                         // out: the step onto the cell; back: onto this one
                                         step = back ? (reached.has(nk) || (nx === p.x && ny === p.y) ? costOf(x, y, key(x, y)) || UNSEEN_COST * TENTHS : 0) : costOf(nx, ny, nk),

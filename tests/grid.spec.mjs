@@ -4,7 +4,7 @@ import {startGame} from './helpers.mjs';
 /*  Geometry checks, on hc.hex and on chunks made directly (hc.makeChunks), so they don't
     depend on the current game's quadrant radius. */
 
-test('6 neighbours, 1 step and 1 unit apart', async ({page}) => {
+test('6 neighbors, 1 step and 1 unit apart', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => {
         const H = hc.hex, o = {x:0, y:0};
@@ -50,7 +50,7 @@ for (const k of [1, 2, 3]) {
                 const [i, j] = H.of(q, r);
                 if (!H.cells(i, j).some(c => c.x === q && c.y === r)) gaps++;
             }
-            const touching = H.neighbours(0, 0).every(([i, j]) => {
+            const touching = H.neighbors(0, 0).every(([i, j]) => {
                 const other = new Set(H.cells(i, j).map(c => c.x + ',' + c.y));
                 return H.cells(0, 0).some(c => hc.hex.dirs.some(([dx, dy]) => other.has((c.x + dx) + ',' + (c.y + dy))));
             });

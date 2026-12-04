@@ -36,7 +36,7 @@
             {fromX, fromY, fromSize, toX, toY, toSize, t0, ms}. */
         pan = {current:null},
         
-        /*  Moves the camera's centre to world point (x, y), and its zoom to size (px a hex:
+        /*  Moves the camera's center to world point (x, y), and its zoom to size (px a hex:
             as it is, if not given), animated over ms (PAN_MS) unless animate is false. */
         panTo = (x, y, animate = true, size = cam.size, ms = pkg.cfg.PAN_MS) => {
             if (animate) {
@@ -84,9 +84,9 @@
             follow margin is (FOLLOW_MARGIN % of the way to the middle). */
         followMargin = across => mathMin(across / 2 * pkg.cfg.FOLLOW_MARGIN / 100, across / 2 - 1),
         
-        /*  Pans and zooms (animated, over FRAME_MS) to frame cells, [[x, y]...]: centred on
+        /*  Pans and zooms (animated, over FRAME_MS) to frame cells, [[x, y]...]: centered on
             the middle of them, zoomed so they all just fit inside the follow margin (half a
-            hex round each, so the pieces on them are inside, not just their centres), as far
+            hex round each, so the pieces on them are inside, not just their centers), as far
             as the zoom goes (ZOOM_MIN to ZOOM_MAX). */
         frame = cells => {
             const pts = cells.map(([x, y]) => pkg.hex.center(x, y)),
@@ -112,7 +112,7 @@
             ];
         },
         
-        // Screen position of a cell's centre.
+        // Screen position of a cell's center.
         cellCenter = (x, y) => {
             const [wx, wy] = pkg.hex.center(x, y);
             return worldToScreen(wx, wy);
@@ -240,7 +240,7 @@
                 return true;
             },
             
-            /*  The camera's just been put on piece p (a new game, centred on your core): it's
+            /*  The camera's just been put on piece p (a new game, centered on your core): it's
                 the piece the camera's on (see reframe), for now. */
             framedOn: p => {framed.at = p ? {id:p.id, x:p.x, y:p.y, mapId:p.mapId} : null;},
             
@@ -251,13 +251,13 @@
             cellCenter,
             addCellPath,
             
-            // Is the cell's centre on (or near) the screen?
+            // Is the cell's center on (or near) the screen?
             inView: (x, y, margin = cam.size) => {
                 const [sx, sy] = cellCenter(x, y);
                 return sx > -margin && sx < V.W + margin && sy > -margin && sy < V.H + margin;
             },
             
-            // Where cell (x, y) shows on the screen (its centre): where it is, or if that's off
+            // Where cell (x, y) shows on the screen (its center): where it is, or if that's off
             // the screen, or has the other side of a bridge drawn over it, where it's drawn
             // through a bridge, if it is (see Render.drawWindows: V.portalFrom).
             shownAt: (x, y) => {
@@ -317,7 +317,7 @@
                 for (let i = 0; i < q.length; i++) {
                     const [x, y, d] = q[i];
                     if (d >= range) continue;
-                    for (const [nx, ny] of V.game.neighbours(x, y)) {
+                    for (const [nx, ny] of V.game.neighbors(x, y)) {
                         const k = pkg.cellKey(nx, ny);
                         if (!inR.has(k)) { inR.add(k); q.push([nx, ny, d + 1]); }
                     }
