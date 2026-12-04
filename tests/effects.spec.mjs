@@ -38,7 +38,7 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
     const problems = await startGame(page);
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
         ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'], ['barricade', 'broken_barricade', 'wooden_door', 'broken_door', 'chest', 'cabinet', 'table',
-            'mushroom_patch', 'stalk_clump']
+            'mushroom_patch', 'stalk_clump', 'stalagmite', 'stalactite', 'icicle']
     ]);
     await define(page, 'heal', {
         ok:{name:'ok', pool:3},

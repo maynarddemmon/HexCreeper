@@ -47,8 +47,8 @@
 		},
 		
 		"rockSolid":"ice_wall",
-		"stalagmiteSolid":"icicle",
-		"stalactiteSolid":"icicle",
+		"stalagmiteFixture":"icicle",
+		"stalactiteFixture":"icicle",
 		"rubbleSolid":"ice_boulder"
 	},
 	"spawnGenerator":{

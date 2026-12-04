@@ -831,6 +831,34 @@
 			"volume":50,
 			"stack":20
 		},
+		// What a cave's rock formations break into (see environs.json5: fixtures, breaksInto)
+		"stalagmite":{
+			"category":"material",
+			"name":"stalagmite",
+			"plural":"stalagmites",
+			"description":"A broken-off spire of calcite.",
+			"material":"calcite",
+			"volume":3000,
+			"stack":5
+		},
+		"stalactite":{
+			"category":"material",
+			"name":"stalactite",
+			"plural":"stalactites",
+			"description":"A broken-off spike of calcite.",
+			"material":"calcite",
+			"volume":2000,
+			"stack":5
+		},
+		"icicle":{
+			"category":"material",
+			"name":"icicle",
+			"plural":"icicles",
+			"description":"A thick spike of ice.",
+			"material":"ice",
+			"volume":1500,
+			"stack":5
+		},
 		
 		// Tools (see js/hc/model/SkillUses.js)
 		"lock_pick":{

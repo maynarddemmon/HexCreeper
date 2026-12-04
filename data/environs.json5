@@ -125,15 +125,11 @@
 		"plastic_wall":    {"name":"Plastic wall",     "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
 		"iron_bars":       {"name":"Iron bars",        "composition":"iron",      "hp":10, "coverage":20, "fillColor":"#5c6168", "borderColor":"#7c838c"},
 		"net":             {"name":"Net",              "composition":"rope",      "hp":3,  "coverage":30, "fillColor":"#8a7a5a", "borderColor":"#a8966e"},
-		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A stalactite hangs from the
-		// ceiling, so you can see past it more than a stalagmite, and over a pile of rubble
-		// a little.
+		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). You can see over a pile of
+		// rubble a little. (Stalagmites, stalactites and icicles are fixtures: see below.)
 		"cave_rock":       {"name":"Cave rock",        "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "floor":"loose_stone"},
-		"stalagmite":      {"name":"Stalagmite",       "composition":"calcite",   "hp":8,  "fillColor":"#9a8f7e", "borderColor":"#b3a894", "floor":"loose_stone"},
-		"stalactite":      {"name":"Stalactite", "extends":"stalagmite", "hp":6, "coverage":40},
 		"rubble":          {"name":"Rubble",           "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "floor":"loose_stone"},
-		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall"},
-		"icicle":          {"name":"Icicle",      "extends":"ice_boulder", "hp":3}
+		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall"}
 	},
 	
 	// Kinds of hole tile: a name, a description and optionally the color it's filled with
@@ -211,6 +207,8 @@
 	//   moveCost: what a step onto it costs, times the floor's (default 1), or a formula; 0
 	//     or less and it's in the way, as a solid is.
 	//   destroyInto: the fixture it leaves when it's gone (broken, used up or run out).
+	//   breaksInto: items it leaves on the ground when it's broken (only then), as contents:
+	//     ["stalagmite"], [{"kind":id, "count":n or [min, max]}].
 	//   decay: {"byCountdown":n or [min, max], "into":"<fixture>", "contentsPreserved":true}:
 	//     n turns after it's made (rolled), it's gone as if broken, leaving into (if given;
 	//     not its destroyInto), and what's in it on the ground, unless contentsPreserved is
@@ -476,6 +474,45 @@
 			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 3]}], "regrow":[300, 500]},
 			"fillColor":"#9a7a7a",
 			"borderColor":"#d0b0b0"
+		},
+		
+		// Caverns' rock formations (see js/hc/model/map/tile/CavernsTileGenerator.js:
+		// stalagmiteFixture, stalactiteFixture), in the way. Broken, each leaves itself on the
+		// ground, besides its debris. A stalactite hangs from the ceiling, so you can see and
+		// shoot past it, more than a stalagmite.
+		"stalagmite":{
+			"type":"feature",
+			"name":"Stalagmite",
+			"description":"A spire of calcite, built up from the floor drip by drip.",
+			"composition":"calcite",
+			"hp":8,
+			"moveCost":0,
+			"floor":"loose_stone",
+			"breaksInto":["stalagmite"],
+			"fillColor":"#9a8f7e",
+			"borderColor":"#b3a894"
+		},
+		"stalactite":{
+			"extends":"stalagmite",
+			"name":"Stalactite",
+			"description":"A spike of calcite hanging from the ceiling, low enough to bar the way.",
+			"hp":6,
+			"coverage":40,
+			"cover":4,
+			"breaksInto":["stalactite"]
+		},
+		"icicle":{
+			"type":"feature",
+			"name":"Icicle",
+			"description":"A thick spike of ice, floor to ceiling.",
+			"composition":"ice",
+			"hp":3,
+			"moveCost":0,
+			"cover":6,
+			"floor":"ice",
+			"breaksInto":["icicle"],
+			"fillColor":"#9cf",
+			"borderColor":"#e8f4f8"
 		}
 	}
 }

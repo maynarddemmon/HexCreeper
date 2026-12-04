@@ -309,6 +309,7 @@ test('a broken solid leaves the floor its kind names, or the base floor', async 
 
 test('kinds of solid that extend another leave its floor too', async ({page}) => {
     await startGame(page);
-    expect(await page.evaluate(() => ['ice_wall', 'ice_boulder', 'icicle', 'stalactite'].map(id => hc.solids.get(id).floor)))
-        .toEqual(['ice', 'ice', 'ice', 'loose_stone']);
+    expect(await page.evaluate(() => ['ice_wall', 'ice_boulder'].map(id => hc.solids.get(id).floor))).toEqual(['ice', 'ice']);
+    // (Fixtures too: a stalactite extends a stalagmite)
+    expect(await page.evaluate(() => hc.fixtures.get('stalactite').floor)).toBe('loose_stone');
 });

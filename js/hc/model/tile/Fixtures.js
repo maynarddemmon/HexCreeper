@@ -52,6 +52,8 @@
     - floor: the floor subtype it leaves under it when it's gone.
     - destroyInto: the kind of fixture it leaves when it's gone (when it's broken, used up
       or its countdown runs out), revealed if it was.
+    - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
+      decays), as contents (below): a stalagmite broken off, say. Rolled then.
     - fillColor, borderColor: a feature's colors (any CSS color, or a --variable).
     - shape: how a feature is drawn: "hex" (the default: a hexagon inside its cell) or
       "door" (see Render.js).
@@ -246,6 +248,7 @@
                     moveCost:parseFormula(e.moveCost, 1, names),
                     floor:e.floor || null,
                     destroyInto:e.destroyInto || null,
+                    breaksInto:parseItemList(e.breaksInto),
                     fillColor:e.fillColor || null,
                     borderColor:e.borderColor || null,
                     shape:e.shape ?? 'hex',
@@ -267,7 +270,7 @@
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
                     [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
-                    own.inventory !== undefined && own.contents && own.access !== undefined && own.decay !== undefined &&
+                    own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean');
             return ok ? own : null;
@@ -388,7 +391,7 @@
         /*  An attack on fixture f, as on a solid (see Game.damageSolid): the attacker's
             damage roll less its DR, knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
-            see removeFixture). */
+            see removeFixture, leaving what its kind breaksInto on the ground there). */
         damageFixture: function(f, attacker, attack = null) {
             const dmg = this.rollDamage(attacker, attack) -
                 this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
@@ -398,6 +401,11 @@
                 this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false);
                 this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (f.hp <= 0) {
+                    const kind = this.fixtureType(f);
+                    if (kind.breaksInto?.length) {
+                        this.rollItems(this.groundAt(f.x, f.y, true), kind.breaksInto,
+                            this.rngFor('rolls', this.key(f.x, f.y), 'breaks', this.turn));
+                    }
                     this.removeFixture(f);
                     this.fx(f.x, f.y, '', '--solid', {burst:true});
                     broken = true;

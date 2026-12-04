@@ -373,11 +373,15 @@ test('without tangle a tunnel runs straight; with it, it winds', async ({page}) 
 
 test('stalagmites, stalactites and holes are only on cavern floor off the tunnels\' paths, of the subtypes chosen', async ({page}) => {
     await startGame(page);
-    await inCaverns(page, {stalagmiteFrequency:40, stalactiteFrequency:40, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, lootFrequency:0});
+    await inCaverns(page, {stalagmiteFrequency:40, stalactiteFrequency:40, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, lootFrequency:0, featureFrequency:0});
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator;
         window.caves.make(4);
-        const placed = [...g.gameMap.tiles.values()].filter(t => t.subtype !== 'cave_rock' && t.kind !== 'floor'),
+        // (Holes are tiles; stalagmites and stalactites fixtures, features)
+        const placed = [
+                ...[...g.gameMap.tiles.values()].filter(t => t.subtype !== 'cave_rock' && t.kind !== 'floor'),
+                ...[...g.gameMap.fixtures.values()].filter(f => f.type === 'feature')
+            ],
             offFloor = placed.filter(t => {
                 const near = T.near(...T.blocks.of(t.x, t.y));
                 return !T.isCavernFloor(t.x, t.y, near);

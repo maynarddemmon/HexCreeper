@@ -231,6 +231,11 @@
                             }
                         }
                         for (const f of pkg.fixtures.list()) {
+                            for (const {kind} of f.breaksInto ?? []) {
+                                if (!pkg.items.get(kind)) {
+                                    console.warn('Fixture', f.id, 'breaks into item', kind, 'which there is none of');
+                                }
+                            }
                             for (const {kind} of f.harvest?.items ?? []) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Fixture', f.id, 'is harvested for item', kind, 'which there is none of');

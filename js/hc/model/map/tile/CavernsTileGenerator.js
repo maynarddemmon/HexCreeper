@@ -218,7 +218,8 @@
                 // of the kinds in doorTable, by weight.
                 num('doorChance', 15, 0, 100),
                 
-                // Tiles per 1000 open cells: in caverns, off the tunnels' paths...
+                // Per 1000 open cells: in caverns, off the tunnels' paths, stalagmites and
+                // stalactites (fixtures) and holes (tiles)...
                 num('stalagmiteFrequency', 30, 0, 100),
                 num('stalactiteFrequency', 20, 0, 100),
                 num('holeFrequency', 15, 0, 100),      // clumps of 1 to 3 holes
@@ -247,8 +248,8 @@
                 table('lootTable', {loot:1}, fixtureOptions(FIXTURE_LOOT)),
                 table('featureTable', {barricade:1}, fixtureOptions(FIXTURE_FEATURE)),
                 choice('rockSolid', 'cave_rock', optionsOf(pkg.solids)),
-                choice('stalagmiteSolid', 'stalagmite', optionsOf(pkg.solids)),
-                choice('stalactiteSolid', 'stalactite', optionsOf(pkg.solids)),
+                choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
+                choice('stalactiteFixture', 'stalactite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
                 choice('streamFloor', 'stream', optionsOf(pkg.floors)),
                 choice('poolFloor', 'pool', optionsOf(pkg.floors)),
@@ -403,9 +404,11 @@
                     })
                     .sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
             for (const {x, y} of cells) {
-                const tile = this.tileOf(x, y, nearOf(x, y));
-                const floor = tile ? tile[0] === TILE_TYPE_FLOOR && tile[1] : this.attrs.baseFloor;
-                if (floor && floors.includes(floor)) return {x, y};
+                const near = nearOf(x, y),
+                    tile = this.tileOf(x, y, near),
+                    floor = tile ? tile[0] === TILE_TYPE_FLOOR && tile[1] : this.attrs.baseFloor;
+                // (Not where a stalagmite or stalactite will stand)
+                if (floor && floors.includes(floor) && !this.formationOf(x, y, near)) return {x, y};
             }
             return null;
         },
@@ -1412,18 +1415,18 @@
             return c.cavern && !c.clear && !c.water;
         },
         
-        // What the seed puts on cavern floor cell (x, y) by itself: {solid:subtype},
-        // {holes:[cell keys], subtype} (a clump of holes starting there: it and 0 to 2 of its
-        // neighbors), or null.
+        // What the seed puts on cavern floor cell (x, y) by itself: {fixture:subtype} (a
+        // stalagmite or stalactite), {holes:[cell keys], subtype} (a clump of holes starting
+        // there: it and 0 to 2 of its neighbors), or null.
         featureOf: function(x, y) {
             const a = this.attrs,
                 rng = this.game.rngFor('cave-feature', x + ',' + y),
                 roll = rng() * 1000;
             let retval = null;
             if (roll < a.stalagmiteFrequency) {
-                retval = {solid:a.stalagmiteSolid};
+                retval = {fixture:a.stalagmiteFixture};
             } else if (roll < a.stalagmiteFrequency + a.stalactiteFrequency) {
-                retval = {solid:a.stalactiteSolid};
+                retval = {fixture:a.stalactiteFixture};
             } else if (roll < a.stalagmiteFrequency + a.stalactiteFrequency + a.holeFrequency) {
                 const subtype = pick(a.holeTable, rng),
                     holes = [x + ',' + y];
@@ -1466,6 +1469,12 @@
             return best;
         },
         
+        // The stalagmite or stalactite (a fixture's subtype) the seed puts on cell (x, y), or
+        // null: on cavern floor (see isCavernFloor), its own (see featureOf).
+        formationOf: function(x, y, near) {
+            return this.isCavernFloor(x, y, near) ? this.featureOf(x, y)?.fixture ?? null : null;
+        },
+        
         // A heal, harm, loot or feature (fixture) the seed puts on open cell (x, y), as
         // [type, subtype], or null. (A feature only goes on cavern floor: see makeBlock.)
         fixtureOf: function(x, y) {
@@ -1494,13 +1503,11 @@
                 retval = [TILE_TYPE_SOLID, a.rubbleSolid];
             } else {
                 if (c.cavern && !c.clear) {
-                    // Its own stalagmite or stalactite, or a hole from a clump starting there
-                    // or next to it.
+                    // A hole from a clump starting there or next to it, unless it has its own
+                    // stalagmite or stalactite (a fixture, on its floor: see makeBlock).
                     const k = x + ',' + y,
                         own = this.featureOf(x, y);
-                    if (own?.solid) {
-                        retval = [TILE_TYPE_SOLID, own.solid];
-                    } else {
+                    if (!own?.fixture) {
                         for (const [dx, dy] of [[0, 0], ...hex.dirs]) {
                             if (!retval && (dx === 0 && dy === 0 || this.isCavernFloor(x + dx, y + dy, near))) {
                                 const f = dx === 0 && dy === 0 ? own : this.featureOf(x + dx, y + dy);
@@ -1517,9 +1524,9 @@
             return retval;
         },
         
-        // Makes block (bi, bj)'s cells, once: their tiles (tileOf), and fixtures (fixtureOf)
-        // on the open ones. Cells with a tile, a fixture or a piece already are left as they
-        // are.
+        // Makes block (bi, bj)'s cells, once: their tiles (tileOf), and fixtures on the open
+        // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf).
+        // Cells with a tile, a fixture or a piece already are left as they are.
         makeBlock: function(bi, bj) {
             const bk = bi + ',' + bj;
             if (!this.madeBlocks.has(bk)) {
@@ -1534,11 +1541,14 @@
                         // (Kept open, a way in to a bridge: see placeBridge)
                         const [kind, subtype] = this.forced.has(k) ? [] : this.tileOf(x, y, near) ?? [];
                         if (kind) cells.setTile(x, y, kind, subtype);
-                        const door = near.doors.get(k);
+                        const door = near.doors.get(k),
+                            formation = this.forced.has(k) ? null : this.formationOf(x, y, near);
                         if (door) {
                             // A doorway's door (see doorway)
                             cells.setFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE,
                                 {facing:door.facing});
+                        } else if (formation && cells.isOpen(x, y)) {
+                            cells.setFixture(x, y, formation, game.rngFor('rolls', k), FIXTURE_FEATURE);
                         } else if (cells.isOpen(x, y)) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [];
                             if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
