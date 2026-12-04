@@ -358,7 +358,7 @@ test('a container that\'s broken leaves what was in it on the ground', async ({p
         g.removeFixture(g.fixtureAt(1, 0));
         return [g.fixtureAt(1, 0)?.subtype, g.groundAt(1, 0).inventory.items.map(it => g.itemLabel(it))];
     });
-    expect(r).toEqual(['wood_scraps', ['dagger', '5 gold coins']]);
+    expect(r).toEqual([undefined, ['dagger', '5 gold coins']]);
 });
 
 test('transfer puts a thing in any holder the piece can get at, for the transferCost rule\'s points', async ({page}) => {

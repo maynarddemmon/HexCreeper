@@ -83,7 +83,7 @@
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
-	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "container", "money", "remains"],
+	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
 	
 	"items":{
 		// Money
@@ -461,6 +461,136 @@
 			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid).",
 			"material":"cloth",
 			"volume":40,
+			"stack":20
+		},
+		
+		// Materials: what a blow knocks off a solid or fixture (its material's "debris": see
+		// environs.json5), for crafting and cooking later
+		"rock":{
+			"category":"material",
+			"name":"rock",
+			"plural":"rocks",
+			"description":"A fist-sized chunk of stone.",
+			"material":"rubble",
+			"volume":300,
+			"stack":10
+		},
+		"pebbles":{
+			"category":"material",
+			"name":"pebble",
+			"plural":"pebbles",
+			"description":"A chip of stone.",
+			"material":"rubble",
+			"volume":5,
+			"stack":100
+		},
+		"wood_scraps":{
+			"category":"material",
+			"name":"wood scrap",
+			"plural":"wood scraps",
+			"description":"A broken length of wood.",
+			"material":"pinewood",
+			"volume":200,
+			"stack":20
+		},
+		"wood_splinters":{
+			"category":"material",
+			"name":"wood splinter",
+			"plural":"wood splinters",
+			"description":"A sliver of wood.",
+			"material":"pinewood",
+			"volume":10,
+			"stack":50
+		},
+		"metal_scraps":{
+			"category":"material",
+			"name":"metal scrap",
+			"plural":"metal scraps",
+			"description":"A twisted bit of metal.",
+			"material":"iron",
+			"volume":30,
+			"stack":20
+		},
+		"metal_splinters":{
+			"category":"material",
+			"name":"metal splinter",
+			"plural":"metal splinters",
+			"description":"A sliver of metal.",
+			"material":"iron",
+			"volume":2,
+			"stack":50
+		},
+		"glass_shards":{
+			"category":"material",
+			"name":"glass shard",
+			"plural":"glass shards",
+			"description":"A sharp piece of glass.",
+			"material":"glass",
+			"volume":20,
+			"stack":20
+		},
+		"glass_splinters":{
+			"category":"material",
+			"name":"glass splinter",
+			"plural":"glass splinters",
+			"description":"A fine sliver of glass.",
+			"material":"glass",
+			"volume":2,
+			"stack":50
+		},
+		"ice_shards":{
+			"category":"material",
+			"name":"ice shard",
+			"plural":"ice shards",
+			"description":"A chunk of ice.",
+			"material":"ice",
+			"volume":50,
+			"stack":20
+		},
+		"ice_shavings":{
+			"category":"material",
+			"name":"ice shaving",
+			"plural":"ice shavings",
+			"description":"A curl of shaved ice.",
+			"material":"ice",
+			"volume":10,
+			"stack":50
+		},
+		"giblets":{
+			"category":"material",
+			"name":"giblet",
+			"plural":"giblets",
+			"description":"A scrap of raw flesh: it won't keep.",
+			"material":"flesh",
+			"volume":50,
+			"stack":20,
+			"decay":{"byCountdown":[150, 250]}
+		},
+		"bone_shards":{
+			"category":"material",
+			"name":"bone shard",
+			"plural":"bone shards",
+			"description":"A broken piece of bone.",
+			"material":"bone",
+			"volume":30,
+			"stack":20
+		},
+		"bone_splinters":{
+			"category":"material",
+			"name":"bone splinter",
+			"plural":"bone splinters",
+			"description":"A sliver of bone.",
+			"material":"bone",
+			"volume":3,
+			"stack":50
+		},
+		"fungus_shards":{
+			"category":"material",
+			"name":"fungus shard",
+			"plural":"fungus shards",
+			"description":"A chunk of tough fungus.",
+			"material":"fungus",
+			"volume":50,
 			"stack":20
 		},
 		

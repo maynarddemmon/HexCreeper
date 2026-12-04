@@ -11,12 +11,16 @@
 	// Materials solids are made of. hardness is the damage reduction (DR) of a solid made of
 	// it: an attack does the attacker's damage less the DR (after its penetration). density isn't used yet. opacity
 	// (0-100, default 100) is how much it blocks sight: 100 blocks it, 0 not at all, and in
-	// between, sight past it is shortened (see docs/DESIGN.md, Fog of war).
+	// between, sight past it is shortened (see docs/DESIGN.md, Fog of war). "debris" is what
+	// a blow that damages a solid or fixture made of it knocks off: [{"kind" (an item kind),
+	// "perDamage" (how many a point of damage; past a whole one, the chance of one more)}],
+	// on the ground on its cell (a solid still standing: the open cell next to it nearest
+	// the attacker). Most have a big piece (a quarter a point) and a small one (one a point).
 	"materials":{
 		// Organic
-		"flesh":    {"name":"flesh",     "hardness":0, "density":0.95, "description":""},
-		"fungus":   {"name":"fungus",    "hardness":0, "density":0.9,  "description":""},
-		"bone":     {"name":"bone",      "hardness":3, "density":1.9,  "description":""},
+		"flesh":    {"name":"flesh",     "hardness":0, "density":0.95, "description":"", "debris":[{"kind":"raw_meat", "perDamage":0.25}, {"kind":"giblets", "perDamage":1}]},
+		"fungus":   {"name":"fungus",    "hardness":0, "density":0.9,  "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
+		"bone":     {"name":"bone",      "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
 		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "description":""},
 		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "description":""},
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
@@ -24,40 +28,40 @@
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
 		
 		// Wood
-		"pinewood":{"name":"pine",     "hardness":4, "density":0.5,  "description":""},
-		"oakwood": {"name":"oak",      "hardness":5, "density":0.75, "description":""},
-		"ironwood":{"name":"ironwood", "hardness":7, "density":1.25, "description":""},
+		"pinewood":{"name":"pine",     "hardness":4, "density":0.5,  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"oakwood": {"name":"oak",      "hardness":5, "density":0.75, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"ironwood":{"name":"ironwood", "hardness":7, "density":1.25, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
 		
 		// Metal
-		"tin":      {"name":"tin",       "hardness":10, "density":7.27,  "description":"Tin is a soft silvery-white metal"},
-		"iron":     {"name":"iron",      "hardness":17, "density":7.87,  "description":"Iron is a soft, silver-white or gray, metal"},
-		"steel":    {"name":"steel",     "hardness":20, "density":7.9,   "description":"Steel is an alloy of iron and carbon with improved strength and fracture resistance"},
-		"copper":   {"name":"copper",    "hardness":12, "density":8.96,  "description":"Copper is a reddish lustrous metal"},
-		"bronze":   {"name":"bronze",    "hardness":14, "density":8.5,   "description":"Bronze is an alloy of copper and tin"},
-		"brass":    {"name":"brass",     "hardness":14, "density":8.5,   "description":"Brass is an alloy of copper and zinc"},
-		"silver":   {"name":"silver",    "hardness":10, "density":10.49, "description":"Silver is a white metal with brilliant metallic luster"},
-		"gold":     {"name":"gold",      "hardness":7,  "density":19.3,  "description":"Gold is a lustrous, ductile, and malleable, yellow metal"},
-		"platinum": {"name":"platinum",  "hardness":6,  "density":21.45, "description":"Platinum is a lustrous, ductile, and malleable, silver-white metal"},
-		"palladium":{"name":"palladium", "hardness":8,  "density":12.01, "description":"Palladium is a lustrous, ductile, and malleable, silver-white metal"},
-		"nickel":   {"name":"nickel",    "hardness":8,  "density":8.91,  "description":"Nickel is a silvery-white lustrous metal with a slight golden tinge"},
-		"lead":     {"name":"lead",      "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster"},
+		"tin":      {"name":"tin",       "hardness":10, "density":7.27,  "description":"Tin is a soft silvery-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"iron":     {"name":"iron",      "hardness":17, "density":7.87,  "description":"Iron is a soft, silver-white or gray, metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"steel":    {"name":"steel",     "hardness":20, "density":7.9,   "description":"Steel is an alloy of iron and carbon with improved strength and fracture resistance", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"copper":   {"name":"copper",    "hardness":12, "density":8.96,  "description":"Copper is a reddish lustrous metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"bronze":   {"name":"bronze",    "hardness":14, "density":8.5,   "description":"Bronze is an alloy of copper and tin", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"brass":    {"name":"brass",     "hardness":14, "density":8.5,   "description":"Brass is an alloy of copper and zinc", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"silver":   {"name":"silver",    "hardness":10, "density":10.49, "description":"Silver is a white metal with brilliant metallic luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"gold":     {"name":"gold",      "hardness":7,  "density":19.3,  "description":"Gold is a lustrous, ductile, and malleable, yellow metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"platinum": {"name":"platinum",  "hardness":6,  "density":21.45, "description":"Platinum is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"palladium":{"name":"palladium", "hardness":8,  "density":12.01, "description":"Palladium is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"nickel":   {"name":"nickel",    "hardness":8,  "density":8.91,  "description":"Nickel is a silvery-white lustrous metal with a slight golden tinge", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"lead":     {"name":"lead",      "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
 		
 		// Stone
-		"alabaster": {"name":"alabaster",  "hardness":6,  "density":10, "description":""},
-		"soapstone": {"name":"soapstone",  "hardness":5,  "density":10, "description":""},
-		"sandstone": {"name":"sandstone",  "hardness":5,  "density":10, "description":""},
-		"limestone": {"name":"limestone",  "hardness":8,  "density":10, "description":""},
-		"granite":   {"name":"granite",    "hardness":13, "density":10, "description":""},
-		"marble":    {"name":"marble",     "hardness":8,  "density":10, "description":""},
-		"basalt":    {"name":"basalt",     "hardness":8,  "density":10, "description":""},
-		"serpentine":{"name":"serpentine", "hardness":7,  "density":10, "description":""},
-		"calcite":   {"name":"calcite",    "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites and stalactites are made of"},
-		"rubble":    {"name":"rubble",     "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse"},
+		"alabaster": {"name":"alabaster",  "hardness":6,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"soapstone": {"name":"soapstone",  "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"sandstone": {"name":"sandstone",  "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"limestone": {"name":"limestone",  "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"granite":   {"name":"granite",    "hardness":13, "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"marble":    {"name":"marble",     "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"basalt":    {"name":"basalt",     "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"serpentine":{"name":"serpentine", "hardness":7,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"calcite":   {"name":"calcite",    "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites and stalactites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"rubble":    {"name":"rubble",     "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		
 		// See-through
-		"glass":  {"name":"glass",   "hardness":3, "density":2.5,  "opacity":10, "description":""},
-		"ice":    {"name":"ice",     "hardness":2, "density":0.92, "opacity":50, "description":""},
-		"crystal":{"name":"crystal", "hardness":9, "density":2.65, "opacity":15, "description":""},
+		"glass":  {"name":"glass",   "hardness":3, "density":2.5,  "opacity":10, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
+		"ice":    {"name":"ice",     "hardness":2, "density":0.92, "opacity":50, "description":"", "debris":[{"kind":"ice_shards", "perDamage":0.25}, {"kind":"ice_shavings", "perDamage":1}]},
+		"crystal":{"name":"crystal", "hardness":9, "density":2.65, "opacity":15, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
 		"plastic":{"name":"plastic", "hardness":3, "density":1.2,  "opacity":30, "description":""},
 		
 		// What a level bridge is made of (see js/hc/model/Bridges.js): nothing breaks it.
@@ -289,7 +293,6 @@
 			"coverage":20,
 			"defense":8,
 			"moveCost":1.5,
-			"destroyInto":"wood_scraps",
 			"fillColor":"#7a5a3a",
 			"borderColor":"#5a4028"
 		},
@@ -330,14 +333,6 @@
 			"fillColor":"#6b4a2b",
 			"borderColor":"#4a3220"
 		},
-		"wood_scraps":{
-			"type":"feature",
-			"name":"Wood Scraps",
-			"description":"Scraps of wood.",
-			"composition":"pinewood",
-			"coverage":0,
-			"fillColor":"#7536",
-		},
 		
 		// Containers: features with an "inventory" (see js/hc/model/tile/Fixtures.js), and
 		// maybe "contents" (what each starts with) and "access" (when what's in it can be
@@ -370,7 +365,6 @@
 				{"kind":"leather_armor", "count":[0, 1]},
 				{"kind":"iron_helm", "count":[0, 1]}
 			],
-			"destroyInto":"wood_scraps",
 			"fillColor":"#8a5a2b",
 			"borderColor":"#c9a46b"
 		},
@@ -405,7 +399,6 @@
 				{"kind":"chain_shirt", "count":[0, 1]},
 				{"kind":"flask", "count":[0, 1], "contents":[{"kind":"water", "count":250}]}
 			],
-			"destroyInto":"wood_scraps",
 			"fillColor":"#6b4524",
 			"borderColor":"#b08850"
 		},
@@ -425,7 +418,6 @@
 				{"kind":"crawler_stalk", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 10]}
 			],
-			"destroyInto":"wood_scraps",
 			"fillColor":"#9a7448",
 			"borderColor":"#5a4028"
 		},

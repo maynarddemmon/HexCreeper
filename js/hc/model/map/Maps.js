@@ -202,6 +202,13 @@
                         if (!pkg.items.get(pkg.ITEM_LOCK_PICK)) {
                             console.warn('There are no lock picks (for Lockpicking): no item', pkg.ITEM_LOCK_PICK);
                         }
+                        for (const m of pkg.solids.getMaterials()) {
+                            for (const {kind} of m.debris) {
+                                if (!pkg.items.get(kind)) {
+                                    console.warn('Material', m.id, 'leaves debris', kind, 'which there is none of');
+                                }
+                            }
+                        }
                         for (const f of pkg.fixtures.list()) {
                             for (const {kind} of f.harvest?.items ?? []) {
                                 if (!pkg.items.get(kind)) {

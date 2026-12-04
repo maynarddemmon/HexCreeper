@@ -135,7 +135,8 @@
         
         /*  An attack on a solid tile that hits (see Attacks.strikeThing): it takes the
             attacker's damage roll (with attack, a reach, throw or shot: see Attacks.js) less
-            its DR (after penetration). Returns whether that broke it, leaving
+            its DR (after penetration), knocking off its material's debris (see dropDebris).
+            Returns whether that broke it, leaving
             the floor its kind names (Solids.js), or the base floor. */
         damageSolid: function(tile, attacker, attack = null) {
             const dmg = this.rollDamage(attacker, attack) -
@@ -143,6 +144,7 @@
             let broken = false;
             if (dmg > 0) {
                 tile.hp -= dmg;
+                this.dropDebris(pkg.solids.get(tile.subtype)?.material, tile, dmg, attacker, tile.hp > 0);
                 this.fx(tile.x, tile.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (tile.hp <= 0) {
                     // What's left: the floor its kind names (if there is one), else the base floor.
@@ -158,6 +160,31 @@
                 }
             }
             return broken;
+        },
+        
+        /*  What a blow of dmg damage knocks off thing (a solid tile or a fixture, {x, y,
+            hp}) made of material, struck by attacker: each of its material's debris
+            (see Solids.js), perDamage of it a point of damage (what's past a whole one, the
+            chance of one more), on the ground. That's its cell, or while a solid still stands
+            there (standing), the open cell next to it nearest the attacker (none: nothing
+            falls). */
+        dropDebris: function(material, thing, dmg, attacker, standing) {
+            if (!material?.debris.length) return;
+            let {x, y} = thing;
+            if (standing) {
+                const away = ([cx, cy]) => this.cellDist({x:cx, y:cy}, attacker),
+                    open = this.neighbors(x, y).filter(([nx, ny]) => !this.isSolid(nx, ny)).sort((a, b) => away(a) - away(b));
+                if (!open.length) return;
+                [x, y] = open[0];
+            }
+            // (Its own rolls, so the fight's aren't changed: see Combat.combatRoll)
+            const rng = this.rngFor('debris', this.key(thing.x, thing.y), this.turn, thing.hp),
+                list = material.debris.map(({kind, perDamage}) => {
+                    const n = dmg * perDamage,
+                        whole = Math.floor(n) + (rng() < n - Math.floor(n) ? 1 : 0);
+                    return {kind, count:[whole, whole], contents:[]};
+                });
+            this.rollItems(this.groundAt(x, y, true), list, rng);
         },
         
         // ---- Barriers ----

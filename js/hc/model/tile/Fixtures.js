@@ -386,14 +386,16 @@
         },
         
         /*  An attack on fixture f, as on a solid (see Game.damageSolid): the attacker's
-            damage roll less its DR. Returns whether that broke it (then it's gone: see
-            removeFixture). */
+            damage roll less its DR, knocking off its material's debris (see
+            Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
+            see removeFixture). */
         damageFixture: function(f, attacker, attack = null) {
             const dmg = this.rollDamage(attacker, attack) -
                 this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
             let broken = false;
             if (dmg > 0) {
                 f.hp -= dmg;
+                this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false);
                 this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (f.hp <= 0) {
                     this.removeFixture(f);

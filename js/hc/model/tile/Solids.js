@@ -1,7 +1,10 @@
 /*  Materials and solid and hole subtypes, from data/environs.json5 (see Subtypes.js).
     
     A material has a hardness, which is the damage reduction (dr) of anything made of it,
-    a density (not used yet) and an opacity (0-100, default 100: how much it blocks sight).
+    a density (not used yet), an opacity (0-100, default 100: how much it blocks sight)
+    and its debris: what a blow that damages a solid or fixture made of it knocks off,
+    [{kind (an item kind), perDamage (how many a point of damage, above 0)}] (none if not
+    given: see Terrain.dropDebris).
     
     A solid subtype is a kind of solid tile: its composition (a material) and its hit
     points, since how much a solid can take depends on how much material is in it, its
@@ -28,14 +31,20 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, isIntOfAtLeast} = pkg,
+    const {Subtypes, isIntOfAtLeast, isObj} = pkg,
         {isNum, isText, isPercent} = Subtypes,
         
-        // {id:{name, hardness, density, opacity, description}}
-        materials = new Subtypes('material', m => isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity)
-            ? {hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100}
-            : null
-        ),
+        // A material's debris, as above, or null if it doesn't make sense
+        parseDebris = (v = []) => Array.isArray(v) &&
+            v.every(d => isObj(d) && isText(d.kind) && d.kind && isNum(d.perDamage) && d.perDamage > 0) ?
+            v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
+        
+        // {id:{name, hardness, density, opacity, debris, description}}
+        materials = new Subtypes('material', m => {
+            const debris = parseDebris(m.debris);
+            return isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity) && debris ?
+                {hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris} : null;
+        }),
         
         // A shadowLength, if given, must be a number of hexes, not below 0.
         isLength = v => v === undefined || (isNum(v) && v >= 0),
@@ -57,13 +66,14 @@
         };
     
     /*  The solid subtypes, which also keep the materials: define(materialData, data) takes
-        both, and getMaterial(id) gives a material. */
+        both, getMaterial(id) gives a material, and getMaterials() all of them. */
     pkg.solids = new (new JS.Class('SolidSubtypes', Subtypes, {
         define: function(materialData, data) {
             materials.define(materialData);
             this.callSuper(data);
         },
-        getMaterial: function(id) {return materials.get(id);}
+        getMaterial: function(id) {return materials.get(id);},
+        getMaterials: function() {return materials.list();}
     }))('solid', parseSolid);
     
     // {id:{name, description, fillColor, moveCost, fluid, noJump, offenseAdj, defenseAdj}}:
