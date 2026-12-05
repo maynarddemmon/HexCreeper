@@ -6,8 +6,9 @@
 
     pkg.InventoryControl(deps) makes one, for the App: deps are appView (what the dialog
     goes in), logName(who, first) (a piece's name, as the log says it), openSheet(p) (its
-    character sheet: the dialog's Character), endTurn() (Space, in the dialog) and
-    afterTurn() (after an action: GameView.afterTurn). It gives open(p). */
+    character sheet: the dialog's Character), endTurn() (Space, in the dialog),
+    startPour(p, id) (Pour: where, on the board) and afterTurn() (after an action:
+    GameView.afterTurn). It gives open(p). */
 (pkg => {
     'use strict';
 
@@ -15,7 +16,7 @@
         {view:V, formatAp, formatWeight, formatVolume} = pkg,
         {game, draw} = V;
     
-    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, afterTurn}) => {
+    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn}) => {
         let inventoryDialog; // (made the first time it's opened)
         
         const
@@ -245,6 +246,12 @@
                         afterAction();
                     },
                     onAction:(action, id, ref, count) => {
+                        // Pour asks where, on the board (see App: Pour), so the dialog goes.
+                        if (action === 'pour') {
+                            inventoryDialog.hide();
+                            startPour(p, id);
+                            return;
+                        }
                         const done = action === 'equip' || action === 'unequip' ?
                                 game.playerEquip(p, id, action === 'unequip') :
                             action === 'take' ? game.playerTake(p, id, count) :
@@ -254,7 +261,6 @@
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
-                            action === 'pour' ? game.playerPour(p, id) :
                             game.playerFill(p, id, ref ?? null);
                         if (done) afterTurn();
                         afterAction();

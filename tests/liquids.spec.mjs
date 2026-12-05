@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData, T} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, cellOnPage, T} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -292,26 +292,61 @@ test('with more than one source in reach, a flask fills from the one chosen', as
     expect(r).toEqual([['source:0,0', 'source:1,0'], '', 'dry', true, 'water', 399750, true]);
 });
 
-test('pouring a flask out puts what\'s in it on the cell: water on dirt is mud; lava mixes with none', async ({page}) => {
+test('pouring a flask out puts what\'s in it on a cell, its own or one next to it: on dirt, mud', async ({page}) => {
+    await putTerrain(page, 1, 0, 'wall', 'stone_wall');
+    await putTerrain(page, -1, 0, 'hole', 'pit');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
-            canteen = g.makeItem('canteen'), pot = g.makeItem('ceramic_vessel');
+            canteen = g.makeItem('canteen'), pot = g.makeItem('ceramic_vessel'), flask = g.makeItem('flask'),
+            cells = list => list.map(q => q.x + ',' + q.y);
         g.gameMap.rules.apPool = '10';
         g.gameMap.rules.pourCost = '0.5';
         c.ap = g.apMax(c);
-        g.addItem(c, canteen);
-        g.addItem(c, pot);
+        for (const it of [canteen, pot, flask]) g.addItem(c, it);
         g.addItem(canteen, g.makeLiquid('water', 1000));
         g.addItem(pot, g.makeLiquid('lava', 500));
+        g.addItem(flask, g.makeLiquid('water', 250));
         g.gameMap.terrain.set(g.key(0, 0), g.makeTerrain(0, 0, {solid:'earth'}));
         const ap = c.ap;
-        out.push(g.surfaceAt(0, 0).id, g.pourProblem(c, canteen.id), g.playerPour(c, canteen.id));
+        // (Not the wall east, nor two cells off)
+        out.push(cells(g.pourTargets(c, canteen.id)), g.pourProblem(c, canteen.id, 1, 0),
+            g.pourProblem(c, canteen.id, 2, 0));
+        out.push(g.surfaceAt(0, 0).id, g.playerPour(c, canteen.id, 0, 0));
         out.push(canteen.inventory.items.length, g.mixAt(0, 0), g.surfaceAt(0, 0).id, (ap - c.ap) / hc.AP_UNIT);
-        out.push(g.pourProblem(c, canteen.id), g.pourProblem(c, pot.id), g.playerPour(c, pot.id));
+        out.push(g.pourProblem(c, canteen.id), g.playerPour(c, canteen.id, 0, 0));
+        // Lava mixes with none: not on the mud, but on bare stone (or into the pit).
+        out.push(g.pourProblem(c, pot.id, 0, 0), cells(g.pourTargets(c, pot.id)));
+        // Into a hole: it holds it, as open ground does.
+        out.push(g.playerPour(c, flask.id, -1, 0), g.mixAt(-1, 0), g.isHoleRecord(g.terrainAt(-1, 0)));
         return out;
     });
     // (A liter on a square meter is a millimeter: mud's least.)
-    expect(r).toEqual(['dirt_floor', '', true, 0, {water:1000}, 'mud', 0.5, 'empty', 'unmixable', false]);
+    expect(r).toEqual([
+        ['0,0', '1,-1', '0,1', '-1,1', '-1,0', '0,-1'], 'nowhere', 'nowhere',
+        'dirt_floor', true, 0, {water:1000}, 'mud', 0.5, 'empty', false,
+        'unmixable', ['1,-1', '0,1', '-1,1', '-1,0', '0,-1'],
+        true, {water:250}, true
+    ]);
+});
+
+test('a creeper\'s ichor makes a puddle, once there\'s enough of it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            creeper = g.addPiece('core', 'enemy', 2, 0, null, 'creeper');
+        g.damage(creeper, 1000, c);
+        out.push(g.pieces.has(creeper.id), g.mixAt(2, 0), g.surfaceAt(2, 0).id);
+        g.addToMix(3, 0, {ichor:400});
+        out.push(g.surfaceAt(3, 0).id);
+        g.addToMix(3, 0, {ichor:100});
+        out.push(g.surfaceAt(3, 0).id);
+        // (Before a bloodstain)
+        g.addToMix(2, 0, {blood:500});
+        out.push(g.surfaceAt(2, 0).id);
+        return out;
+    });
+    // (A creeper killed loses 0.4 of its 2 L of ichor: 0.8 mm, over the half a millimeter a
+    // puddle takes.)
+    expect(r).toEqual([false, {ichor:800}, 'ichor_puddle', 'stone_floor', 'ichor_puddle', 'ichor_puddle']);
 });
 
 test('the Inventory dialog asks where a flask is to fill from, if there\'s a choice, and pours it', async ({page}) => {
@@ -342,11 +377,22 @@ test('the Inventory dialog asks where a flask is to fill from, if there\'s a cho
     await btn(`data-item="${id}"`, 'fill').click();
     await btn('data-holder="source:1,0"', 'fill').click();
     await expect(page.getByText('0.25 L water')).toBeVisible();
+    // Pour asks where, on the board: the dialog goes; Esc leaves it.
+    const pouring = page.getByText(T('status-pour', 'flask'));
     await expect(btn(`data-item="${id}"`, 'pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
     await btn(`data-item="${id}"`, 'pour').click();
-    await expect(page.getByText('0.25 L water')).toHaveCount(0);
-    expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 0)]))
-        .toEqual([399750, {water:250}]);
+    await expect(pouring).toBeVisible();
+    await expect(page.getByText('0.25 L water')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(pouring).toHaveCount(0);
+    await page.keyboard.press('i');
+    await btn(`data-item="${id}"`, 'pour').click();
+    await page.evaluate(() => hc.app.centerOn(false));
+    await page.mouse.click(...await cellOnPage(page, 0, 1));
+    await expect(pouring).toHaveCount(0);
+    expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 1),
+        hc.app.game.getPlayerCore().inventory.items[0].inventory.items.length]))
+        .toEqual([399750, {water:250}, 0]);
 });
 
 test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {

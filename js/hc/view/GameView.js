@@ -102,6 +102,17 @@
                     }
                     return;
                 }
+                if (V.pouringId !== null) {
+                    // Pour: what's in the flask, there (see App: Pour)
+                    const id = V.pouringId;
+                    V.pouringId = null;
+                    if (game.playerPour(game.getSelected(), id, c.x, c.y)) {
+                        this.afterTurn();
+                    } else {
+                        draw();
+                    }
+                    return;
+                }
                 if (V.useMode) {
                     // Use: the one thing the selected piece can do there (rouse the piece
                     // there, or something to the fixture), or a choice of them (see App:

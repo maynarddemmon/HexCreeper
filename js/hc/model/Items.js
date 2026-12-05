@@ -1504,11 +1504,12 @@
         },
         
         /*  Why piece p can't pour out what's in item id (a flask, or a liquid, that it can
-            get at: see consumeTarget) on the ground under it: '' if it can, else 'over',
-            'player', 'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the
-            pourCost rule's) or 'unmixable' (it, or what's there, has a fluid that doesn't
-            mix: lava). */
-        pourProblem: function(p, id) {
+            get at: see consumeTarget) on cell (x, y), its own or one next to it, or without
+            one, on any of them (see pourTargets): '' if it can, else 'over', 'player',
+            'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the pourCost
+            rule's), 'nowhere' (a wall, or out of its reach) or 'unmixable' (it, or what's
+            there, has a fluid that doesn't mix: lava; without a cell, wherever it could). */
+        pourProblem: function(p, id, x = null, y = null) {
             const found = p?.owner === 'player' ? this.consumeTarget(p, id) : null;
             let retval;
             if (this.over) {
@@ -1521,23 +1522,44 @@
                 retval = 'empty';
             } else if (!this.canAfford(p, this.pourCost(p))) {
                 retval = 'ap';
+            } else if (x === null) {
+                const whys = this._pourCells(p).map(c => this._pourWhy(c.x, c.y, found.item));
+                retval = whys.includes('') ? '' : whys.includes('unmixable') ? 'unmixable' : 'nowhere';
             } else {
-                const there = {parts:this.mixAt(p.x, p.y) ?? {}};
-                retval = this.mixProblem(there, found.item, []) === 'unmixable' ? 'unmixable' : '';
+                const near = this._pourCells(p).some(c => c.x === x && c.y === y);
+                retval = near ? this._pourWhy(x, y, found.item) : 'nowhere';
             }
             return retval;
         },
         
-        /*  Piece p pours out all of what's in item id (see pourProblem) on its cell, where it
-            joins what lies there (see Terrain.addToMix), for the pourCost rule's action
-            points, if it can. Returns whether it did. */
-        playerPour: function(p, id) {
-            const done = !this.pourProblem(p, id);
+        /** @private The cells piece p can pour something out on: its own, then those next to
+            it. [{x, y}] */
+        _pourCells: function(p) {return [{x:p.x, y:p.y}, ...this.neighbors(p.x, p.y).map(([x, y]) => ({x, y}))];},
+        
+        /** @private Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
+            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. */
+        _pourWhy: function(x, y, it) {
+            const there = this.mixAt(x, y);
+            return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
+        },
+        
+        /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
+            first: [{x, y}]. */
+        pourTargets: function(p, id) {
+            const it = this.pourProblem(p, id) ? null : this.consumeTarget(p, id).item;
+            return it ? this._pourCells(p).filter(c => !this._pourWhy(c.x, c.y, it)) : [];
+        },
+        
+        /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
+            own or one next to it, where it joins what lies there (see Terrain.addToMix), for
+            the pourCost rule's action points, if it can. Returns whether it did. */
+        playerPour: function(p, id, x, y) {
+            const done = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
             if (done) {
                 const {item, holder} = this.consumeTarget(p, id);
-                this.fx(p.x, p.y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
+                this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
                 this.takeOut(holder, item);
-                this.addToMix(p.x, p.y, item.parts);
+                this.addToMix(x, y, item.parts);
                 this.tidyAround(p);
                 this.spend(p, this.pourCost(p));
                 this.afterPlayerAction();

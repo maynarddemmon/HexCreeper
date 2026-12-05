@@ -169,7 +169,9 @@
 		"mud":          {"when":"water >= 1 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
-		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule)
+		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is
+		// ichor)
+		"ichor_puddle": {"when":"ichor >= 0.5", "name":"Ichor puddle", "description":"A puddle of foul ichor.", "fillColor":"#3b3566"},
 		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground.", "fillColor":"#5c1a1a"},
 		// Bare ground, by what it's made of
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},

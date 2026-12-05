@@ -32,6 +32,7 @@
 		"ice":{"when":"ice >= 20","name":"Ice","description":"Slick ice.","moveCost":1.5,"fillColor":"#8ac","offenseAdj":-3,"defenseAdj":-3},
 		"stream":{"when":"water >= 100","name":"Stream","description":"Shallow running water.","moveCost":1.5,"fillColor":"#039","offenseAdj":-8,"defenseAdj":-8,"noJump":true},
 		"pool":{"when":"water >= 300","name":"Pool","description":"A pool of water.","moveCost":2,"fillColor":"#039","offenseAdj":-8,"defenseAdj":-8,"noJump":true},
+		"ichor_puddle":{"when":"ichor >= 0.5","name":"Ichor puddle","description":"A puddle of foul ichor.","fillColor":"#3b3566"},
 		"bloodstain":{"when":"blood >= 0.1","name":"Bloodstain","description":"Blood spilled on the ground.","fillColor":"#5c1a1a"}
 	},
 	"surfaceMixes":{

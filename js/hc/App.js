@@ -430,6 +430,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -463,6 +464,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -668,6 +670,16 @@
             draw();
         },
         
+        /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
+            dialog, on a cell it chooses on the board, its own or one next to it (V.pouringId:
+            see GameView, and Items.pourTargets). It's selected, if it wasn't. */
+        startPour = (p, id) => {
+            cancelModes();
+            game.selectedId = p.id;
+            V.pouringId = id;
+            draw();
+        },
+        
         /*  The menu of what the selected piece, p, can throw now (see Throw). */
         makeThrowMenu = p => new pkg.PieceMenu(gameView, {
             items:game.throwables(p).map(it => ({
@@ -777,6 +789,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -1143,7 +1156,7 @@
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
-                appView, logName, openSheet, endTurn, encumbranceShown, afterTurn:() => gameView.afterTurn()
+                appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
             });
             
             statusTxt = new PaddedPlainText(appView, {
@@ -1182,6 +1195,10 @@
                                 attack.dist);
                     } else if (V.useMode) {
                         status = i18n('status-use');
+                    } else if (V.pouringId !== null) {
+                        // (What it's pouring out, by name: "flask")
+                        const sel = game.getSelected(), it = sel ? game.reachItem(sel, V.pouringId)?.item : null;
+                        status = i18n('status-pour', game.itemName(it ?? {kind:''}));
                     } else if (V.gotoMode) {
                         status = i18n('status-goto');
                     } else if (auto) {
@@ -1530,6 +1547,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -1759,7 +1777,7 @@
                     return;
                 }
                 if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||
-                    V.throwChoice || V.gotoMode) {
+                    V.throwChoice || V.gotoMode || V.pouringId !== null) {
                     return;
                 }
                 if (k === 'Enter') {

@@ -1145,6 +1145,13 @@
             for (const q of game.useTargets(sel)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
+        } else if (V.pouringId !== null && sel) {
+            // The cells the selected piece can pour out what it's pouring on: its own, and
+            // those next to it (see App: Pour).
+            fillCell(sel.x, sel.y, '--sel-bg');
+            for (const q of game.pourTargets(sel, V.pouringId)) {
+                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
+            }
         } else if (V.attackMode && sel) {
             // Its range, tinted, and the cells the selected piece can attack (throwing, what
             // it's throwing: see App: Throw).

@@ -494,7 +494,8 @@
             scroller.scrollTop = scrollTop;
         },
 
-        /*  Esc (or ×) in a Transfer leaves it (then closes). */
+        /*  Esc (or ×) in a Transfer, or choosing where to fill from, leaves it (then
+            closes). */
         doClose: function() {
             if (this._moving) {
                 this._moving = null;
