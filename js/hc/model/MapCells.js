@@ -50,8 +50,8 @@
         isHole(x, y) {return this.game.isHoleRecord(this.terrain(x, y));}
         
         /*  Makes its cell (x, y) a wall of the solid solid; a hole, the surface surface what
-            it is; or open ground with the surface mix mix on it (see Solids.js,
-            Terrain.makeWall). */
+            it is (a pit, a hollow: see Terrain.makeHole); or open ground with the surface mix
+            mix on it (see Solids.js, Terrain.makeWall). */
         setWall(x, y, solid) {
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
@@ -66,11 +66,13 @@
         }
         
         /*  Raises (or lowers) open ground on its cell (x, y) to top (steps from its base: see
-            Terrain.js), what's on it kept. */
+            Terrain.js), what's on it kept; or by steps, from where it is (a hollow, from its
+            depth). */
         setTop(x, y, top) {
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top}));
         }
+        raise(x, y, steps) {this.setTop(x, y, (this.terrain(x, y)?.top ?? 0) + steps);}
         
         // ---- Fixtures ----
         /*  The fixture on its cell (x, y), or undefined. */

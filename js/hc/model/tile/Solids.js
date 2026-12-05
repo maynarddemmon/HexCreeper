@@ -32,7 +32,9 @@
     surfaceFor), else its map's plain ground's. One without a when is what a hole can be,
     for its name, its fillColor (else the usual hole color) and shadowLength, and mix:
     the surface mix a hole of it is made holding (a lava pool's lava, which can be drunk
-    or filled from: see Items.fluidAt).
+    or filled from: see Items.fluidAt). One with a depth (in meters: a pit, a sinkhole)
+    makes a hollow instead: open ground that far down, its floor its map's plain ground,
+    told by its depth rather than its name (see Terrain.makeHole).
     
     Either may have a shadowLength: how long its shadow is, in hexes (how tall a wall is,
     or how deep a hole), else cfg.SHADOW's length. The light the shadows come from is
@@ -87,19 +89,20 @@
     }))('solid', parseSolid);
     
     // {id:{when, name, description, fillColor, moveCost, noJump, offenseAdj, defenseAdj,
-    // shadowLength, mix}}: when, as above (null: a hole's); noJump, whether a piece on it
-    // can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it
-    // adds to its accuracy and its defense (see Combat.hitChance); shadowLength and mix, a
-    // hole's, as above. (A when is checked once the parts are known: see
-    // defineSurfaceMixes.)
+    // shadowLength, mix, depth}}: when, as above (null: a hole's); noJump, whether a piece on
+    // it can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it
+    // adds to its accuracy and its defense (see Combat.hitChance); shadowLength, mix and
+    // depth (meters, above 0; else null), a hole's, as above. (A when is checked once the
+    // parts are known: see defineSurfaceMixes.)
     pkg.surfaces = new Subtypes('surface', f => isText(f.when) && f.when !== '' && isText(f.fillColor) &&
         (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
         (f.noJump === undefined || typeof f.noJump === 'boolean') && isLength(f.shadowLength) && isText(f.mix) &&
-        [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v))
+        [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v)) &&
+        (f.depth === undefined || (isNum(f.depth) && f.depth > 0))
         ? {
             when:f.when ?? null, fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1,
             noJump:f.noJump ?? false, offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0,
-            shadowLength:f.shadowLength ?? null, mix:f.mix || null
+            shadowLength:f.shadowLength ?? null, mix:f.mix || null, depth:f.depth ?? null
         }
         : null);
     

@@ -342,7 +342,8 @@
         },
         
         /*  Whether pieces a and b (ids), next to each other and on the same side, can swap
-            cells on view: every link either has ends in range after, or got shorter. What's
+            cells on view: every link either has ends in range after, or got shorter, and it
+            isn't a climb (see Terrain.isClimb: it would be one without a check). What's
             linked to them stays where it is. */
         swapOk: function(view, a, b) {
             const {posOf, kidsOf, parentOf} = view,
@@ -351,7 +352,8 @@
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move.)
-            if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b)) return false;
+            if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
+                this.isClimb(this.riseOf(...pa, ...pb))) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
                 for (const other of [...kidsOf(id), ...(par != null ? [par] : [])]) {

@@ -20,12 +20,15 @@ export const TEST_RULES = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/tes
     TEST_DATA = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/test-data.json5'), 'utf8'));
 
 /*  A data file's tables as the tests have them: TEST_DATA's entries in place of its own,
-    and in rules.json5, TEST_RULES in place of its rules. */
+    and in rules.json5, TEST_RULES in place of its rules; and pits and sinkholes holes, as
+    they were, not hollows (no depth: see Terrain.makeHole), so the tests don't move with
+    them. (A test of hollows gives a depth.) */
 const asTested = (file, data) => {
     for (const [table, entries] of Object.entries(TEST_DATA)) {
         if (data[table]) Object.assign(data[table], structuredClone(entries));
     }
     if (file === 'rules.json5') data.rules = {...data.rules, ...TEST_RULES};
+    if (file === 'environs.json5') for (const s of Object.values(data.surfaces ?? {})) delete s.depth;
     return data;
 };
 

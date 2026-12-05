@@ -212,12 +212,13 @@
             this.placeClump(cells, (x, y) => mc.setWall(x, y, a.clumpSolid), a.solidMin, a.solidMax, ground, rng);
             this.placeClump(cells, (x, y) => mc.setHole(x, y, a.clumpHole), a.holeMin, a.holeMax,
                 (x, y) => ground(x, y) || mc.isWall(x, y), rng);
-            // Then its open ground as high as its relief makes it (last: what's placed above
-            // goes by which cells have terrain, so it comes out as it would flat)
+            // Then its open ground raised or lowered as its relief makes it, a hollow too (last:
+            // what's placed above goes by which cells have terrain, so it comes out as it
+            // would flat)
             if (a.reliefHeight > 0) {
                 for (const {x, y} of cells) {
                     const top = mc.isWall(x, y) || mc.isHole(x, y) ? 0 : this.reliefAt(x, y);
-                    if (top) mc.setTop(x, y, top);
+                    if (top) mc.raise(x, y, top);
                 }
             }
         },

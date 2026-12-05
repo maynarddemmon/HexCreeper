@@ -278,6 +278,11 @@
 		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
 		"stepHeight":0.5,
 		"climbCost":"1 + up + down / 2",
+		// Climbing (see js/hc/model/SkillUses.js): a climb is a Climbing check against
+		// climbDifficulty, of up and down (as climbCost): failing one up wastes the step,
+		// and failing one down is a fall, doing fallDamage HP, of height, the meters fallen.
+		"climbDifficulty":"-35 + 15 * up + 10 * down",
+		"fallDamage":"Math.floor(1.5 * height)",
 		"jumpExhaustion":"2",              // the turns a jump exhausts a piece for (no action points back): each jump adds as many
 		"rallyCost":"0.5",                 // what rallying costs, in action points
 		"takeCost":"0.25",                 // what taking an item costs (see js/hc/model/Items.js)

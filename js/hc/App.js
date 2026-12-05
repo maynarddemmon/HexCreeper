@@ -235,6 +235,15 @@
                     text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
                         i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
                     break;
+                case 'climb':
+                    text = i18n(e.success ? 'log-climb' : 'log-climb-fail', a,
+                        i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),
+                        e.roll, e.chance);
+                    break;
+                case 'fall':
+                    text = e.hp ? i18n('log-fall', a, formatHeight(e.height), e.hp, e.roll, e.chance) :
+                        i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
+                    break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
@@ -1273,15 +1282,17 @@
                             // Open ground's surface (its own, or its map's base surface): what
                             // it is and, if it isn't 1, what a step onto it costs (after any
                             // fixture on it; from the selected piece, next to it, with the
-                            // climb: see Terrain.stepCost), how high it is, and what lies on it.
+                            // climb: see Terrain.stepCost, and for a climb, the chance of
+                            // making it: SkillUses.climbChance), how high it is, and what lies
+                            // on it.
                             const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
                                 game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
                                 // (Times a fixture's you know of, if it isn't in the way.)
                                 const {x:hx, y:hy} = V.hover,
-                                    climb = sel && game.adjacent(sel, V.hover) ?
-                                        game.climbFactor(game.riseOf(sel.x, sel.y, hx, hy)) : 1,
-                                    cost = climb * (fixture && !game.fixtureBlocks(fixture.x, fixture.y) ?
+                                    rise = sel && game.adjacent(sel, V.hover) ? game.riseOf(sel.x, sel.y, hx, hy) : 0,
+                                    onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
+                                    cost = game.climbFactor(rise) * (onIt ?
                                         floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
                                     top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
                                     high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
@@ -1293,7 +1304,9 @@
                                         floor.noJump ? i18n('status-floor-no-jump') : ''
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
-                                    named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
+                                    named = game.isClimb(rise) ?
+                                        i18n('status-climb', floor.name, rounded, game.climbChance(sel, rise)) :
+                                        cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
                                     what = [named, high, lyingText(hx, hy), footing].filter(Boolean)
                                         .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :

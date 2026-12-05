@@ -14,17 +14,20 @@
     
     Heights: a step from one cell onto another goes up or down by the difference of their
     tops (see riseOf). More than the stepHeight rule's (0.5 m), up or down, it's a climb;
-    any height can be climbed. Every step's cost is its cell's (moveCostAt) times the
-    climbCost rule's, of the meters it climbs up or down (see stepCost), so going up is
-    slow, and coming down a little slower than the flat. (No generator raises or lowers
-    ground yet.)
+    any height can be climbed, but it's a Climbing check, harder the higher (see
+    climbDifficulty, SkillUses.climbCheck): failing one up wastes the step, and failing
+    one down is a fall. Every step's cost is its cell's (moveCostAt) times the climbCost
+    rule's, of the meters it climbs up or down (see stepCost), so going up is slow, and
+    coming down a little slower than the flat. The tile generators raise and lower open
+    ground (see TileGenerator.reliefAt), and pits and sinkholes are hollows in it (see
+    makeHole).
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
     hp, mix, surface} (each only if it has one), is how it differs from its map's plain
     ground (a top of 0, a column of its base solid with its base mix on it: see
     baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
-    and a broken wall's solid still); and what a hole is (its surface, until holes have
-    depth) and what it holds (a lava pool's mix). A record is replaced, not changed, when
+    and a broken wall's solid still); and what a hole is (its surface: a chasm, a lava
+    pool) and what it holds (a lava pool's mix). A record is replaced, not changed, when
     any of that changes, so what's worked out from one is kept for it (see surfaceOf).
     Everything asks what a cell is through the methods here (terrainAt, isWall, isHole,
     wallAt, solidOf, surfaceOf, surfaceAt, mixAt), not the records themselves; and
@@ -36,7 +39,7 @@
         hex:{keysNear, dirs:DIRS},
         hexDist,
         attrs:{evaluate},
-        CLIMB_VARS,
+        CLIMB_VARS, FALL_VARS,
         TERRAIN_STEPS_PER_METER:STEPS
     } = pkg,
         
@@ -240,28 +243,69 @@
         isClimb: function(rise) {return Math.abs(rise) > this.gameMap.rules.stepHeight + 1e-9;},
         
         /*  What going up or down rise meters multiplies a step's cost by: the climbCost
-            rule's, of up and down (one of them 0), at least 0.1. Remembered for each rise
-            (whole steps), as long as the rule's the same: every step of every route asks. */
+            rule's, of up and down (one of them 0), at least 0.1. Remembered for each rise:
+            every step of every route asks (see perRise). */
         climbFactor: function(rise) {
+            return this.perRise('climbCost', rise, v => Number.isFinite(v) ? Math.max(0.1, v) : 1);
+        },
+        
+        /*  How hard climbing up or down rise meters is (a climb: see isClimb): the
+            climbDifficulty rule's, of up and down, the difficulty of a Climbing check (see
+            SkillUses.climbCheck). Remembered for each rise (see perRise). */
+        climbDifficulty: function(rise) {
+            return this.perRise('climbDifficulty', rise, v => Number.isFinite(v) ? v : 0);
+        },
+        
+        /** @private What fn makes of the value of the rule named rule (a formula of up and
+            down, the meters climbed: CLIMB_VARS) for going up or down rise meters,
+            remembered for each rise (whole steps) as long as the rule's the same. */
+        perRise: function(rule, rise, fn) {
             const rules = this.gameMap.rules,
-                steps = Math.round(rise * STEPS);
-            let c = this._climbCache;
-            if (c?.rules !== rules || c.formula !== rules.climbCost) {
-                c = this._climbCache = {rules, formula:rules.climbCost, by:new Map()};
+                steps = Math.round(rise * STEPS),
+                caches = this._riseCaches ??= {};
+            let c = caches[rule];
+            if (c?.rules !== rules || c.formula !== rules[rule]) {
+                c = caches[rule] = {rules, formula:rules[rule], by:new Map()};
             }
-            let f = c.by.get(steps);
-            if (f === undefined) {
-                const m = steps / STEPS,
-                    v = evaluate(rules.climbCost, CLIMB_VARS, {up:Math.max(0, m), down:Math.max(0, -m)});
-                c.by.set(steps, f = Number.isFinite(v) ? Math.max(0.1, v) : 1);
+            let v = c.by.get(steps);
+            if (v === undefined) {
+                const m = steps / STEPS;
+                c.by.set(steps, v = fn(evaluate(rules[rule], CLIMB_VARS, {up:Math.max(0, m), down:Math.max(0, -m)})));
             }
-            return f;
+            return v;
         },
         
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
             (moveCostAt) times its climb (climbFactor). */
         stepCost: function(ax, ay, bx, by) {
             return this.moveCostAt(bx, by) * this.climbFactor(this.riseOf(ax, ay, bx, by));
+        },
+        
+        /*  The hardest climb of moves ([[id, x, y]]: a step's, see Movement.resolveStep),
+            each piece going from where posOf(id) has it ([x, y]: where it is, if not given;
+            the enemies' planning gives where it would be): {id, rise, difficulty} (see
+            climbDifficulty), or null if none of them is a climb. A step's pieces climb as
+            one, with one check (see SkillUses.climbCheck). */
+        hardestClimb: function(moves, posOf = id => {
+            const q = this.pieces.get(id);
+            return [q.x, q.y];
+        }) {
+            let retval = null;
+            for (const [id, x, y] of moves) {
+                const rise = this.riseOf(...posOf(id), x, y);
+                if (this.isClimb(rise)) {
+                    const difficulty = this.climbDifficulty(rise);
+                    if (!retval || difficulty > retval.difficulty) retval = {id, rise, difficulty};
+                }
+            }
+            return retval;
+        },
+        
+        /*  What falling height meters does to a piece: the fallDamage rule's HP, whole, at
+            least 0. */
+        fallDamage: function(height) {
+            const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height});
+            return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
         },
         
         /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
@@ -274,14 +318,18 @@
         
         /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
             top at m's ceiling, with the solid's HP); a hole (its top at m's bottom), surface
-            what it is, holding the surface's mix (see Solids.js); and open ground with the
-            surface mix mix on it. */
+            what it is, holding the surface's mix (see Solids.js), or for a surface with a
+            depth (a pit, a sinkhole), a hollow: open ground that many meters below m's base
+            (above its bottom), its floor m's plain ground (a tile generator's relief is added
+            to it: see TileGenerator.reliefAt); and open ground with the surface mix mix on
+            it. */
         makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
             return this.makeTerrain(x, y, {solid, top:m.frame().ceiling, hp:pkg.solids.get(solid)?.hp ?? 1});
         },
         makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
-            return this.makeTerrain(x, y,
-                {top:m.frame().bottom, surface, mix:pkg.surfaceMix(pkg.surfaces.get(surface)?.mix)});
+            const s = pkg.surfaces.get(surface), {bottom} = m.frame();
+            return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :
+                this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix)});
         },
         makeGround: function(x, y, mix) {return this.makeTerrain(x, y, {mix:pkg.surfaceMix(mix)});},
         

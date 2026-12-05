@@ -177,10 +177,12 @@
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
-		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is)
-		"pit":     {"name":"Pit",      "description":"A deep pit. Nothing can cross it, but you can see over it.", "fillColor":"#333"},
+		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
+		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
+		// told by its depth (see js/hc/model/tile/Solids.js)
+		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
 		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
-		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838"},
+		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5},
 		// A hole of lava: nothing crosses it, what falls in is lost, and a piece next to it can
 		// fill something that withstands heat from it
 		"lava_pool":{"name":"Lava pool", "description":"A pit of molten rock.",                 "fillColor":"#c2410c", "mix":"lava_pool"}

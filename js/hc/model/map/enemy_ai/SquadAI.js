@@ -30,10 +30,15 @@
     or next to it, is an action they plan (pickup for each, and rearm more for a piece that
     has run out), and a piece that has run out goes after the nearest within scavenge.
     
+    A climb (see SkillUses.climbCheck) can fail, so a step that climbs costs a plan the
+    chance of failing it times climbFail (the step lost), and going down, the fall's HP
+    too, at exposeHit (see climbRisk).
+    
     A plan that goes stale as it's carried out (a strike kills its target, so the next
-    attack there would be a step) is made again from there. Far-away squads just march as
-    a block, unless one of their pieces could shoot (or throw at) one of your pieces, or
-    one that has run out has missiles to go after. */
+    attack there would be a step; a climb fails, so the piece isn't where the plan has it)
+    is made again from there. Far-away squads just march as a block, unless one of their
+    pieces could shoot (or throw at) one of your pieces, or one that has run out has
+    missiles to go after. */
 (pkg => {
     'use strict';
     
@@ -68,6 +73,7 @@
                 num('poise', 1, 0, 10, 0.1),       // bonus for a piece ending exactly 2 steps away (can strike next turn, can't be hit)
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
+                num('climbFail', 1, 0, 10, 0.1),   // cost of failing a climb, times the chance (see climbRisk)
                 num('jumpClose', 1, 0, 10),        // pieces this close (steps) to a player piece don't jump
                 // a share of the best strike past the cells next to it that a piece out of
                 // reach could make next turn, from where it ends
@@ -141,6 +147,15 @@
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
                                     if (ok) this.game.endAction();
+                                    // (A climb failed, so the piece isn't where the plan has it:
+                                    // the rest of the turn is planned again, from here)
+                                    if (ok && m && !m.attack && this.game.pieces.has(pc.id) &&
+                                        this.game.pieces.has(root.id) && (pc.x !== m.x || pc.y !== m.y)) {
+                                        const rest = this.game.group(root);
+                                        plan = this.planSquad(rest, budgetOf(rest), field, caution);
+                                        next = 0;
+                                        fresh = true;
+                                    }
                                 }
                             }
                             if (this.game.over) return;
@@ -185,6 +200,18 @@
                 if (done && this.game.pieces.has(pc.id)) this.game.spend(pc, cost);
             }
             return !!done;
+        },
+        
+        /*  What step r risks, if it climbs (see SkillUses.climbCheck), each piece going from
+            where posOf(id) has it: the chance of failing its hardest climb (see
+            Terrain.hardestClimb) times climbFail (the step lost) and, going down, the fall's
+            HP (see Terrain.fallDamage) at exposeHit. 0 for a step that doesn't climb. */
+        climbRisk: function(r, posOf) {
+            const climb = this.game.hardestClimb(r.moves, posOf);
+            if (!climb) return 0;
+            const fail = 1 - this.game.climbChance(this.game.pieces.get(climb.id), climb.rise) / 100,
+                hp = climb.rise < 0 ? this.game.fallDamage(-climb.rise) : 0;
+            return fail * (this.attrs.climbFail + this.attrs.exposeHit * hp);
         },
         
         /*  Whether a piece of squad could strike one of players past the cells next to it
@@ -751,7 +778,8 @@
                                             opened:st.opened,
                                             used:st.used,
                                             picked:st.picked,
-                                            gain:st.gain,
+                                            // (Less what a climb risks: see climbRisk)
+                                            gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)),
                                             actions:[...st.actions, action]
                                         });
                                     }

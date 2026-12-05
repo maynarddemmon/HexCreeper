@@ -27,7 +27,8 @@
     cavern there may be a pool of poolSurface, which may be where it ends (see streams).
     
     In the caverns, off the paths the tunnels take through them (so nothing cuts a cavern
-    off), there are stalagmites and stalactites, and small clumps of holes (holeTable).
+    off), there are stalagmites and stalactites, and small clumps of holes (holeTable; pits
+    and sinkholes are hollows: see Terrain.makeHole).
     Heals, harms and loot (their tables) are on any open cell but the start, and
     features (featureTable: barricades and the like) on cavern floor off the tunnels'
     paths. The frequencies are how many per 1000 open cells.
@@ -1630,7 +1631,8 @@
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf), and fixtures on the open
         // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf).
         // Cells with terrain, a fixture or a piece already are left as they are. Then its
-        // open ground as high as its relief makes it (see reliefAt), what's on it kept.
+        // open ground raised or lowered as its relief makes it (see reliefAt), a hollow too,
+        // what's on it kept.
         makeBlock: function(bi, bj) {
             const bk = bi + ',' + bj;
             if (!this.madeBlocks.has(bk)) {
@@ -1670,7 +1672,7 @@
                 if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0) {
                     for (const {x, y} of this.blocks.cells(bi, bj)) {
                         const top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 : this.reliefAt(x, y);
-                        if (top) cells.setTop(x, y, top);
+                        if (top) cells.raise(x, y, top);
                     }
                 }
             }

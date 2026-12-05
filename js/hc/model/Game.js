@@ -368,10 +368,11 @@
         },
         
         // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
-        // optionally refuse to step any piece that moves onto an active harm tile.
-        canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed') {
+        // optionally refuse to step any piece that moves onto an active harm tile, or (not
+        // climbing) to make a climb (see Terrain.hardestClimb).
+        canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed', climbing = true) {
             const r = this.resolveStep(this.boardView(avoidHarm), piece.id, dx, dy, mode);
-            return !!r && !r.attack;
+            return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
         findMove: function(piece, x, y, mode = 'fixed', afford = true) {
@@ -385,13 +386,25 @@
                 const {kills, broken} = this.applyHits(piece, m.hits);
                 // Your piece advances into the space cleared, if a piece was destroyed or a
                 // solid or fixture broken, and the whole group can step there (not onto harm
-                // you know of). (To attack without moving, there's Attack: playerAttack.)
-                if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) && this.canStep(piece, m.dx, m.dy, true, mode)) {
+                // you know of, nor a climb). (To attack without moving, there's Attack:
+                // playerAttack.)
+                if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) &&
+                    this.canStep(piece, m.dx, m.dy, true, mode, false)) {
                     this.moveGroup(piece, m.dx, m.dy, mode);
                 }
             } else {
-                this.applyMoves(piece, m.moves);
-                this.breakLinks(m.breaks);
+                // A climb is a Climbing check (the step's hardest, if more than one of its
+                // pieces climbs: see SkillUses.climbCheck): failing it up, nothing moves (the
+                // step's points are spent all the same); failing it down, the piece falls.
+                const climb = this.hardestClimb(m.moves),
+                    check = climb && this.climbCheck(climb);
+                if (!check || check.success || climb.rise < 0) {
+                    this.applyMoves(piece, m.moves);
+                    this.breakLinks(m.breaks);
+                }
+                if (check && !check.success && climb.rise < 0 && this.pieces.has(climb.id)) {
+                    this.fall(this.pieces.get(climb.id), -climb.rise, check);
+                }
             }
             return true;
         },

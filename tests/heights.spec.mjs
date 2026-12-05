@@ -108,15 +108,17 @@ test('standing higher adds 1 to accuracy a quarter meter, up to 5; not at a wall
     })).toEqual([0, 1, 2, 4, 5, 5, 12, 0, 0, 0]);
 });
 
-test('pointing at a cell says how high it is, and next to the selected piece what a step costs', async ({page}) => {
+test('pointing at a cell says how high it is, and next to the selected piece what a step costs, a climb\'s chance too', async ({page}) => {
     await putTops(page, [[1, 0, 12], [3, 0, -8]]);
-    await page.evaluate(() => {
+    // (Its chance of climbing 1.2 m: see SkillUses.climbChance)
+    const chance = await page.evaluate(() => {
         hc.app.centerOn(false);
         hc.view.draw();
+        return hc.app.game.climbChance(hc.app.game.getPlayerCore(), 1.2);
     });
     await page.mouse.move(...await cellOnPage(page, 1, 0));
-    await expect(page.getByText('Stone floor (a step onto it costs ×2.2) · 1.2 m up · Plain stone.', {exact:true}))
-        .toBeVisible();
+    const text = `Stone floor (a climb onto it costs ×2.2, ${chance}% to make it) · 1.2 m up · Plain stone.`;
+    await expect(page.getByText(text, {exact:true})).toBeVisible();
     await page.mouse.move(...await cellOnPage(page, 3, 0));
     await expect(page.getByText('Stone floor · 0.8 m down · Plain stone.', {exact:true})).toBeVisible();
     expect(await page.evaluate(() => {
