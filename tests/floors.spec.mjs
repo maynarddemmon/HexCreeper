@@ -23,8 +23,9 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
     expect(await page.evaluate(() => hc.surfaces.list().map(f => [f.id, f.moveCost, !!f.when]))).toEqual([
         ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
         ['brackish_pool', 2, true], ['pool', 2, true], ['stream', 1.5, true], ['stream_frozen', 1.5, true], ['ice', 1.5, true],
-        ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true],
-        ['dirt_floor', 1, true], ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
+        ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['bloodstain', 1, true],
+        ['stone_floor', 1, true], ['cave_floor', 1, true], ['dirt_floor', 1, true],
+        ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
     ]);
     expect(await page.evaluate(() => {
         hc.surfaces.define({ok:{name:'Ok'}, free:{name:'Free', moveCost:0}, odd:{name:'Odd', moveCost:'lots'}});
@@ -111,7 +112,7 @@ test('Go to goes round dear going when that\'s cheaper', async ({page}) => {
     expect(route.some(([x, y]) => y === 0 && x >= 1 && x <= 3)).toBe(false);
 });
 
-test('pointing at a floor says what it is and what a step onto it costs', async ({page}) => {
+test('pointing at a floor says what it is, what a step onto it costs and what lies on it', async ({page}) => {
     await mudCosts2(page);
     await putFloors(page, 'mud', [[2, 0]]);
     await page.evaluate(() => {
@@ -120,8 +121,39 @@ test('pointing at a floor says what it is and what a step onto it costs', async 
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(
-        'Mud (a step onto it costs ×2) · accuracy −3, defense −3, no jumping from it · Thick mud that sucks at your feet.'
+        'Mud (a step onto it costs ×2) · 8 mm of water, 4 cm of dirt · accuracy −3, defense −3, ' +
+        'no jumping from it · Thick mud that sucks at your feet.'
     )).toBeVisible();
+});
+
+test('what lies on a cell is told by depth: its fluids as the liquid they make, then the rest', async ({page}) => {
+    await putFloors(page, 'pool', [[2, 0]]);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{blood:300, water:60, gravel:2000}}));
+        g.gameMap.terrain.set(g.key(3, 0), g.makeTerrain(3, 0, {mix:hc.surfaceMix('brine_pool')}));
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    await page.mouse.move(...await cellOnPage(page, 2, 0));
+    await expect(page.getByText(
+        'Pool (a step onto it costs ×2) · 40 cm of water · accuracy −8, defense −8, no jumping from it · ' +
+        'A pool of water.'
+    )).toBeVisible();
+    // (Blood and water have no name but the catch-all's ("mystery liquid"): each, the most first;
+    // salt water has one)
+    await page.mouse.move(...await cellOnPage(page, 1, 0));
+    await expect(page.getByText(
+        'Bloodstain · 0.3 mm of blood, 0.06 mm of water, 2 mm of gravel · Blood spilled on the ground.'
+    )).toBeVisible();
+    await page.mouse.move(...await cellOnPage(page, 3, 0));
+    await expect(page.getByText(/^Brine pool \(a step onto it costs ×2\) · 40 cm of salt water · /)).toBeVisible();
+    expect(await page.evaluate(() => {
+        hc.cfg.UNITS = 'imperial';
+        const out = [8, 400, 0.36].map(hc.formatDepth);
+        hc.cfg.UNITS = 'metric';
+        return [...out, ...[8, 400, 0.36, 10].map(hc.formatDepth)];
+    })).toEqual(['0.32 in', '15.7 in', '0.01 in', '8 mm', '40 cm', '0.36 mm', '1 cm']);
 });
 
 test('a cell with no record is the map\'s plain ground: its base solid with its base mix on it, and costs what it does', async ({page}) => {

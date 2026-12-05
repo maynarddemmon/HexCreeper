@@ -432,12 +432,14 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece: it loses dmg HP points (see hurt). With skill (the id of the
-        // skill attacker hit it with), a piece of yours earns of an enemy's damage share,
-        // by the HP it took (see Skills.damaged).
+        // Damage a piece: it loses dmg HP points (see hurt), and bleeds for those it had
+        // (see Liquids.bleed). With skill (the id of the skill attacker hit it with), a
+        // piece of yours earns of an enemy's damage share, by the HP it took (see
+        // Skills.damaged).
         damage: function(target, dmg, attacker, skill = null) {
             const hp = target.vitals.hp, was = hp.value;
             hp.adjValue(-Math.round(VITAL_UNIT * dmg));
+            this.bleed(target, (was - hp.value) / VITAL_UNIT);
             if (skill) this.damaged(attacker, target, skill, (was - hp.value) / Math.max(1, hp.effectiveMax - hp.min));
             return this.hurt(target, dmg, attacker, skill);
         },

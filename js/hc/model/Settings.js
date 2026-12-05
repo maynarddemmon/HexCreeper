@@ -22,7 +22,7 @@
             STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
-            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS
+            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -52,7 +52,7 @@
         
         GROUP_DISPLAY = 'display',
         
-        UNITS = ['metric', 'imperial'], // what weights and volumes can be shown in (see hc.cfg.UNITS)
+        UNITS = ['metric', 'imperial'], // what weights, volumes and depths can be shown in (see hc.cfg.UNITS)
         
         // An attr (see Attrs.js) that edits obj[prop], with obj[prop] as its default.
         onto = (obj, prop, make, id, ...rest) => ({...make(id, obj[prop], ...rest), obj, prop}),
@@ -181,6 +181,7 @@
             rexpr('equipCost', STAT_VARS),
             rexpr('consumeCost', STAT_VARS),
             rexpr('fillCost', STAT_VARS),
+            rexpr('pourCost', STAT_VARS),
             // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
             // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,
@@ -205,6 +206,7 @@
             rexpr('sleepCooldown', COOLDOWN_VARS),
             rexpr('bloodAlcohol', BLOOD_ALCOHOL_VARS), // how drunk a piece is (see Liquids.js: Bodies)
             rexpr('alcoholBurn', ALCOHOL_BURN_VARS),
+            rexpr('bloodLoss', BLOOD_LOSS_VARS),       // what a wound bleeds, and healing makes back
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),

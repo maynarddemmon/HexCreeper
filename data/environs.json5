@@ -166,9 +166,11 @@
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
 		// Harder going
-		"mud":          {"when":"water >= 5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
+		"mud":          {"when":"water >= 1 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
+		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule)
+		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground.", "fillColor":"#5c1a1a"},
 		// Bare ground, by what it's made of
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},

@@ -31,9 +31,11 @@
         FIXTURE_LOOT = 'loot',
         FIXTURE_FEATURE = 'feature',
         
-        // Units: what weights (grams) and volumes (cubic centimeters) are shown in
+        // Units: what weights (grams), volumes (cubic centimeters) and depths (millimeters)
+        // are shown in
         GRAMS_PER_POUND = 453.59237,
         CM3_PER_GALLON = 3785.411784,
+        MM_PER_INCH = 25.4,
         // n to 3 significant figures, but no more than 2 decimals (a whole number from 100),
         // as text: "<0.01" for less than that
         roughly = n => n > 0 && n < 0.005 ? '<0.01' :
@@ -123,6 +125,9 @@
         BLOOD_ALCOHOL_VARS: ['alcohol', 'blood'],
         // the alcoholBurn rule's: blood, and the piece's level and stats
         ALCOHOL_BURN_VARS: ['blood', VAR_LEVEL, ...STATS],
+        // the bloodLoss rule's (see Liquids.js: Bodies): HP lost (or healed), the piece's max
+        // HP, and its whole blood, in milliliters
+        BLOOD_LOSS_VARS: ['hp', 'maxHp', 'blood'],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
         // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its
@@ -393,6 +398,9 @@
         formatWeight: g => pkg.hc.cfg.UNITS === 'imperial' ?
             roughly(g / GRAMS_PER_POUND) + ' lb' : roughly(g / 1000) + ' kg',
         formatVolume: cm3 => pkg.hc.cfg.UNITS === 'imperial' ?
-            roughly(cm3 / CM3_PER_GALLON) + ' gal' : roughly(cm3 / 1000) + ' L'
+            roughly(cm3 / CM3_PER_GALLON) + ' gal' : roughly(cm3 / 1000) + ' L',
+        // A depth (millimeters), likewise: "8 mm", "40 cm", "1.6 in"
+        formatDepth: mm => pkg.hc.cfg.UNITS === 'imperial' ? roughly(mm / MM_PER_INCH) + ' in' :
+            mm < 10 ? roughly(mm) + ' mm' : roughly(mm / 10) + ' cm'
     };
 })(window);

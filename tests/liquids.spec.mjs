@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, T} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -249,6 +249,134 @@ test('pools and lava pools are sources of their liquids: what will go in a flask
         return out;
     });
     expect(r).toEqual([['lava', 'salt water'], 'inedible', '', true, 'salt water', 241.25, true, 'lava']);
+});
+
+test('drinking and filling take what lies on the cell, till there\'s too little to be a source', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            flask = g.makeItem('flask'), other = g.makeItem('flask'),
+            water = () => g.mixAt(1, 0).water;
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        g.addItem(c, flask);
+        g.addItem(c, other);
+        // (12 mm: a puddle on stone, no more than stone, but a source)
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:12000}}));
+        out.push(g.surfaceAt(1, 0).id, g.playerFill(c, flask.id), water());
+        const dose = g.sourceDrink(c, 'source:1,0').count;
+        out.push(g.playerDrink(c, 'source:1,0'), 11750 - water() === dose);
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:10100}}));
+        out.push(g.playerFill(c, other.id), water(), g.fluidSources(c).length, g.drinkProblem(c, 'source:1,0'));
+        return out;
+    });
+    // (Under 10 mm, 10,000 mL, it isn't a source.)
+    expect(r).toEqual(['stone_floor', true, 11750, true, true, true, 9850, 0, 'nowhere']);
+});
+
+test('with more than one source in reach, a flask fills from the one chosen', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), out = [];
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        g.addItem(c, flask);
+        g.gameMap.terrain.set(g.key(0, 0), g.makeGround(0, 0, 'brine_pool'));
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'pool'));
+        const brine = {...g.mixAt(0, 0)};
+        out.push(g.fillSources(c, flask.id).map(s => s.ref), g.fillProblem(c, flask.id, 'source:1,0'),
+            g.fillProblem(c, flask.id, 'source:2,0'));
+        out.push(g.playerFill(c, flask.id, 'source:1,0'), g.itemName(flask.inventory.items[0]), g.mixAt(1, 0).water,
+            JSON.stringify(g.mixAt(0, 0)) === JSON.stringify(brine));
+        return out;
+    });
+    // (Its own cell's first; there's none two cells off.)
+    expect(r).toEqual([['source:0,0', 'source:1,0'], '', 'dry', true, 'water', 399750, true]);
+});
+
+test('pouring a flask out puts what\'s in it on the cell: water on dirt is mud; lava mixes with none', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            canteen = g.makeItem('canteen'), pot = g.makeItem('ceramic_vessel');
+        g.gameMap.rules.apPool = '10';
+        g.gameMap.rules.pourCost = '0.5';
+        c.ap = g.apMax(c);
+        g.addItem(c, canteen);
+        g.addItem(c, pot);
+        g.addItem(canteen, g.makeLiquid('water', 1000));
+        g.addItem(pot, g.makeLiquid('lava', 500));
+        g.gameMap.terrain.set(g.key(0, 0), g.makeTerrain(0, 0, {solid:'earth'}));
+        const ap = c.ap;
+        out.push(g.surfaceAt(0, 0).id, g.pourProblem(c, canteen.id), g.playerPour(c, canteen.id));
+        out.push(canteen.inventory.items.length, g.mixAt(0, 0), g.surfaceAt(0, 0).id, (ap - c.ap) / hc.AP_UNIT);
+        out.push(g.pourProblem(c, canteen.id), g.pourProblem(c, pot.id), g.playerPour(c, pot.id));
+        return out;
+    });
+    // (A liter on a square meter is a millimeter: mud's least.)
+    expect(r).toEqual(['dirt_floor', '', true, 0, {water:1000}, 'mud', 0.5, 'empty', 'unmixable', false]);
+});
+
+test('the Inventory dialog asks where a flask is to fill from, if there\'s a choice, and pours it', async ({page}) => {
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask');
+        g.gameMap.rules.apPool = '10';
+        g.gameMap.rules.fillCost = '0.5';
+        g.gameMap.rules.pourCost = '0.5';
+        c.ap = g.apMax(c);
+        c.inventory.items.length = 0;
+        g.addItem(c, flask);
+        flask.expanded = true;
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'pool'));
+        g.gameMap.terrain.set(g.key(-1, 0), g.makeGround(-1, 0, 'stream'));
+        return flask.id;
+    });
+    await page.keyboard.press('i');
+    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`),
+        asking = page.getByText(T('inv-filling', 'flask'));
+    // Fill asks which (Esc doesn't fill it); each source has a Fill, in place of its Drink.
+    await btn(`data-item="${id}"`, 'fill').click();
+    await expect(asking).toBeVisible();
+    await expect(btn('data-holder="source:-1,0"', 'fill'))
+        .toHaveAttribute('title', T('tip-fill-from', 'flask', 'Stream (west)', 0.5));
+    await expect(btn('data-holder="source:1,0"', 'drink')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(asking).toHaveCount(0);
+    await btn(`data-item="${id}"`, 'fill').click();
+    await btn('data-holder="source:1,0"', 'fill').click();
+    await expect(page.getByText('0.25 L water')).toBeVisible();
+    await expect(btn(`data-item="${id}"`, 'pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
+    await btn(`data-item="${id}"`, 'pour').click();
+    await expect(page.getByText('0.25 L water')).toHaveCount(0);
+    expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 0)]))
+        .toEqual([399750, {water:250}]);
+});
+
+test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            round = parts => Object.fromEntries(Object.entries(parts).map(([f, v]) => [f, Math.round(v * 100) / 100]));
+        g.gameMap.rules.bloodLoss = 'hp * 200';
+        g.bloodOf(c).parts.alcohol = 50;
+        const bac = g.bloodAlcohol(c), max = g.maxHpOf(c);
+        g.damage(c, 1, null);
+        out.push(max, round(g.bloodOf(c).parts), round(g.mixAt(0, 0)), g.surfaceAt(0, 0).id,
+            Math.abs(g.bloodAlcohol(c) - bac) < 1e-9);
+        g.heal(c, 10);
+        out.push(g.hpOf(c) === max, round(g.bloodOf(c).parts));
+        // A killing blow bleeds for the HP it had (1.5), no more; what's left goes with its
+        // remains.
+        g.setHp(c, 1.5);
+        g.damage(c, 1000, null);
+        const corpse = g.groundAt(0, 0)?.inventory.items.find(it => it.body);
+        out.push(g.pieces.has(c.id), round(corpse.body.inventory.items[0].parts), round(g.mixAt(0, 0)));
+        return out;
+    });
+    // 200 mL of the 5050, in their shares (0.2 mm of blood: a stain); healing the HP back
+    // would make 200 back, but only 198.02 more makes it whole (the alcohol isn't made
+    // back); then 300 of the 5048.02.
+    expect(r).toEqual([
+        2, {blood:4801.98, alcohol:48.02}, {blood:198.02, alcohol:1.98}, 'bloodstain', true,
+        true, {blood:5000, alcohol:48.02},
+        false, {blood:4702.85, alcohol:45.17}, {blood:495.17, alcohol:4.83}
+    ]);
 });
 
 test('a piece\'s body is its own: its blood, saved with it, and left in its remains', async ({page}) => {

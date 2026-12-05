@@ -1442,11 +1442,14 @@
         },
         
         /*  Piece p drinks a dose from the fluid source ref names, if it can (see
-            drinkProblem). Returns whether it did. */
+            drinkProblem), which takes it from what lies there (see Terrain.takeFluids).
+            Returns whether it did. */
         playerDrink: function(p, ref) {
             const done = !this.drinkProblem(p, ref);
             if (done) {
-                const drink = this.sourceDrink(p, ref);
+                const drink = this.sourceDrink(p, ref),
+                    {x, y} = this.fluidSources(p).find(s => s.ref === ref);
+                this.takeFluids(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this._consume(p, drink, drink.count);
@@ -1455,22 +1458,32 @@
             return done;
         },
         
-        /** @private The fluid source piece p would fill item from (see fluidSources): the
-            first whose liquid would go in it (see addProblem), else the first, or null if
-            there's none in reach. */
-        _fillSource: function(p, item) {
+        /*  The fluid sources piece p could fill item id from (see fluidSources): those in
+            reach whose liquid would go in it (see addProblem), [] if none (or it isn't in
+            reach). */
+        fillSources: function(p, id) {
+            const item = p?.owner === 'player' ? this.reachItem(p, id)?.item : null,
+                fits = s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1);
+            return item ? this.fluidSources(p).filter(fits) : [];
+        },
+        
+        /** @private The fluid source piece p would fill item from: the one ref names (see
+            fluidSources), or without one the first whose liquid would go in it (see
+            addProblem), else the first; or null if there's none in reach. */
+        _fillSource: function(p, item, ref = null) {
             const sources = this.fluidSources(p);
-            return sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
+            return ref ? sources.find(s => s.ref === ref) ?? null :
+                sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
         },
         
         /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
-            get at) from a fluid source it can get at (see _fillSource): '' if
-            it can (with at least a milliliter), else 'over', 'player', 'missing', 'unfillable'
-            (it doesn't hold fluids), 'dry' (there's no source in reach), 'ap' (the fillCost
-            rule's), or why the liquid doesn't fit (see addProblem). */
-        fillProblem: function(p, id) {
+            get at) from the fluid source ref names, or one it can get at (see _fillSource):
+            '' if it can (with at least a milliliter), else 'over', 'player', 'missing',
+            'unfillable' (it doesn't hold fluids), 'dry' (there's no source in reach, or none
+            such), 'ap' (the fillCost rule's), or why the liquid doesn't fit (see addProblem). */
+        fillProblem: function(p, id, ref = null) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
-                source = found ? this._fillSource(p, found.item) : null;
+                source = found ? this._fillSource(p, found.item, ref) : null;
             let retval;
             if (this.over) {
                 retval = 'over';
@@ -1490,16 +1503,61 @@
             return retval;
         },
         
-        /*  Piece p fills item id from a fluid source in reach (see _fillSource), as full as
-            it'll go, for the fillCost rule's action points, if it can (see fillProblem).
-            What's in it already mixes with what's put in. Returns whether it did. */
-        playerFill: function(p, id) {
-            const done = !this.fillProblem(p, id);
+        /*  Why piece p can't pour out what's in item id (a flask, or a liquid, that it can
+            get at: see consumeTarget) on the ground under it: '' if it can, else 'over',
+            'player', 'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the
+            pourCost rule's) or 'unmixable' (it, or what's there, has a fluid that doesn't
+            mix: lava). */
+        pourProblem: function(p, id) {
+            const found = p?.owner === 'player' ? this.consumeTarget(p, id) : null;
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!found) {
+                retval = 'missing';
+            } else if (!this.isLiquid(found.item)) {
+                retval = 'empty';
+            } else if (!this.canAfford(p, this.pourCost(p))) {
+                retval = 'ap';
+            } else {
+                const there = {parts:this.mixAt(p.x, p.y) ?? {}};
+                retval = this.mixProblem(there, found.item, []) === 'unmixable' ? 'unmixable' : '';
+            }
+            return retval;
+        },
+        
+        /*  Piece p pours out all of what's in item id (see pourProblem) on its cell, where it
+            joins what lies there (see Terrain.addToMix), for the pourCost rule's action
+            points, if it can. Returns whether it did. */
+        playerPour: function(p, id) {
+            const done = !this.pourProblem(p, id);
+            if (done) {
+                const {item, holder} = this.consumeTarget(p, id);
+                this.fx(p.x, p.y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
+                this.takeOut(holder, item);
+                this.addToMix(p.x, p.y, item.parts);
+                this.tidyAround(p);
+                this.spend(p, this.pourCost(p));
+                this.afterPlayerAction();
+            }
+            return done;
+        },
+        
+        /*  Piece p fills item id from the fluid source ref names, or one in reach (see
+            _fillSource), as full as it'll go, for the fillCost rule's action points, if it
+            can (see fillProblem): what it takes is gone from there (see
+            Terrain.takeFluids). What's in it already mixes with what's put in. Returns
+            whether it did. */
+        playerFill: function(p, id, ref = null) {
+            const done = !this.fillProblem(p, id, ref);
             if (done) {
                 const {item} = this.reachItem(p, id),
-                    {shares} = this._fillSource(p, item),
-                    n = this.fitCount(item, this.liquidOfShares(shares, 1e9)),
-                    added = {id:this.nextItemId++, ...this.liquidOfShares(shares, n)};
+                    {x, y, shares} = this._fillSource(p, item, ref),
+                    parts = this.takeFluids(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts,
+                        count:Object.values(parts).reduce((n, v) => n + v, 0)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
                 this.spend(p, this.fillCost(p));

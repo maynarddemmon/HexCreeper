@@ -48,7 +48,7 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            formatAp, formatXp, formatWeight, clamp,
+            formatAp, formatXp, formatWeight, formatDepth, clamp,
             VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
         
@@ -799,6 +799,26 @@
         // Between the parts of the status line (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
         
+        // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
+        // as the liquid they make if a liquid name other than the catch-all's ("*") fits
+        // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
+        // water, 3 cm of gravel"); '' if nothing does.
+        lyingText = (x, y) => {
+            const perMm = pkg.TERRAIN_CELL_AREA * 1000,
+                depth = (ml, id) => i18n('status-mix', formatDepth(ml / perMm), pkg.items.get(id)?.name ?? id),
+                parts = Object.entries(game.mixAt(x, y) ?? {}).filter(([, ml]) => ml > 0).sort((a, b) => b[1] - a[1]),
+                isLoose = ([part]) => !!pkg.items.get(part)?.loose,
+                fluids = parts.filter(p => !isLoose(p)),
+                all = fluids.reduce((n, [, ml]) => n + ml, 0),
+                shares = Object.fromEntries(fluids.map(([f, ml]) => [f, ml / all])),
+                named = all > 0 ? pkg.liquids.nameFor(shares) : null;
+            return [
+                ...named && named.when !== '*' ? [i18n('status-mix', formatDepth(all / perMm), named.name)] :
+                    fluids.map(([f, ml]) => depth(ml, f)),
+                ...parts.filter(isLoose).map(([part, ml]) => depth(ml, part))
+            ].join(', ');
+        },
+        
         // Each objective's mark, by its kind and status (see objectiveLine)
         OBJECTIVE_MARKS = {
             goal:{met:ICON_CHECKED, unmet:ICON_OPEN, failed:ICON_UNCHECKED},
@@ -1212,7 +1232,10 @@
                                     status += i18n('status-opacity', Math.round(opacity));
                                 }
                             } else if (other) {
-                                status = other.description ? i18n('status-tile', other.name, other.description) : other.name;
+                                // (A hole's, with what lies in it)
+                                const lying = fixture ? '' : lyingText(V.hover.x, V.hover.y),
+                                    named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
+                                status = other.description ? i18n('status-tile', named, other.description) : named;
                             } else if (game.teleporterAt(V.hover.x, V.hover.y)) {
                                 // (Not where it goes: see Teleporters.js; whether it's on, and
                                 // can be turned on and off)
@@ -1232,7 +1255,7 @@
                             }
                             // Open ground's surface (its own, or its map's base surface): what
                             // it is and, if it isn't 1, what a step onto it costs (after any
-                            // fixture on it).
+                            // fixture on it), and what lies on it.
                             const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
                                 game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
@@ -1246,7 +1269,8 @@
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
                                     named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
-                                    what = footing ? named + STATUS_SEPARATOR + footing : named;
+                                    what = [named, lyingText(V.hover.x, V.hover.y), footing].filter(Boolean)
+                                        .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :
                                     floor.description ? i18n('status-tile', what, floor.description) : what;
                             }

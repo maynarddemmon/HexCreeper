@@ -232,12 +232,35 @@
         makeGround: function(x, y, mix) {return this.makeTerrain(x, y, {mix:pkg.surfaceMix(mix)});},
         
         /*  The surface mix mix is put down on open ground at (x, y), on top of what's there
-            (see mixAt), its record's solid and top kept (what a fixture leaves: see
-            Fixtures.removeFixture). */
-        putSurface: function(x, y, mix) {
-            const there = this.mixAt(x, y) ?? {};
-            for (const [part, ml] of Object.entries(pkg.surfaceMix(mix) ?? {})) there[part] = (there[part] ?? 0) + ml;
+            (see addToMix: what a fixture leaves, see Fixtures.removeFixture). */
+        putSurface: function(x, y, mix) {this.addToMix(x, y, pkg.surfaceMix(mix) ?? {});},
+        
+        /*  parts ({part:mL}) join what lies on (x, y) (see mixAt; not a wall), its record
+            replaced (its solid, top and surface kept: see above). */
+        addToMix: function(x, y, parts) {
+            const there = this.mixAt(x, y);
+            if (!there) return;
+            for (const [part, ml] of Object.entries(parts)) if (ml > 0) there[part] = (there[part] ?? 0) + ml;
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
+        },
+        
+        /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:
+            see mixAt), each in its share, its record replaced (as addToMix). Returns what
+            was taken, {fluid:mL}. */
+        takeFluids: function(x, y, ml) {
+            const there = this.mixAt(x, y) ?? {},
+                fluids = Object.keys(there).filter(part => !pkg.items.get(part)?.loose),
+                all = fluids.reduce((n, f) => n + there[f], 0),
+                share = all > 0 ? Math.min(1, ml / all) : 0,
+                taken = {};
+            if (share <= 0) return taken;
+            for (const f of fluids) {
+                taken[f] = there[f] * share;
+                there[f] -= taken[f];
+                if (there[f] < 1e-6) delete there[f];
+            }
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
+            return taken;
         },
         
         /*  Whether a piece can break wall (a terrain record: anything else can't be): only

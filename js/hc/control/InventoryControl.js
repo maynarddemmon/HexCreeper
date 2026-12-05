@@ -74,9 +74,11 @@
                                 carried ? (it.equipped ? {} : {drop:why(game.dropProblem(p, it.id))}) :
                                 {take:why(game.takeProblem(p, it.id))},
                             slot = kind.equip?.slot;
-                        // Something that holds fluids is filled.
+                        // Something that holds fluids is filled (from where, if there's a choice),
+                        // and poured out.
                         if (kind.inventory?.fluids) {
                             actions.fill = why(game.fillProblem(p, it.id));
+                            actions.pour = why(game.pourProblem(p, it.id));
                         }
                         // Food, a drink, or a flask (to drink what's in it)
                         if (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids) {
@@ -117,6 +119,7 @@
                             label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + game.slotOf(it))) : name,
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
+                            fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
                             rows:rows(it, carried, party)
                         };
                     }),
@@ -218,11 +221,14 @@
                         drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drinkFrom:sourceTip,
                         fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
+                        fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
+                        pour:what => i18n('tip-pour', what, cost(game.pourCost(p))),
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
                         ))
                     },
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
+                    fillProblem:(id, ref) => why(game.fillProblem(p, id, ref)),
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
@@ -248,7 +254,8 @@
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
-                            game.playerFill(p, id);
+                            action === 'pour' ? game.playerPour(p, id) :
+                            game.playerFill(p, id, ref ?? null);
                         if (done) afterTurn();
                         afterAction();
                     }

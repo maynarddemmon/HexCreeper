@@ -618,12 +618,13 @@
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
         // one (at least MIN_COST), else the consumeCost rule's; and what filling a flask
-        // costs (the fillCost rule's).
+        // costs (the fillCost rule's), and pouring one out (pourCost's).
         consumeCostOf: function(p, it) {
             const cost = this.itemKind(it).consumeCost;
             return this.burdened(p, cost == null ? this.apRule('consumeCost', p) : cost * AP_UNIT);
         },
         fillCost: function(p) {return this.burdened(p, this.apRule('fillCost', p));},
+        pourCost: function(p) {return this.burdened(p, this.apRule('pourCost', p));},
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
             return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
