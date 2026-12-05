@@ -1283,7 +1283,8 @@
                             if (words.length) {
                                 status = i18n('status-tile', status, words.join(', '));
                             }
-                            // Open ground's surface (its own, or its map's base surface): what
+                            // Open ground's surface (its own, or its map's base surface; a
+                            // column's solid, by name: see Terrain.columnOf): what
                             // it is and, if it isn't 1, what a step onto it costs (after any
                             // fixture on it; from the selected piece, next to it, with the
                             // climb: see Terrain.stepCost, and for a climb, the chance of
@@ -1311,13 +1312,17 @@
                                         floor.noJump ? i18n('status-floor-no-jump') : ''
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
+                                    column = game.columnOf(tile),
+                                    name = column?.name ?? floor.name,
+                                    about = column ? column.description || column.material.description :
+                                        floor.description,
                                     named = game.isClimb(rise) ?
-                                        i18n('status-climb', floor.name, rounded, game.climbChance(sel, rise)) :
-                                        cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
+                                        i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
+                                        cost === 1 ? name : i18n('status-floor', name, rounded),
                                     what = [named, high, low, lyingText(hx, hy), footing].filter(Boolean)
                                         .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :
-                                    floor.description ? i18n('status-tile', what, floor.description) : what;
+                                    about ? i18n('status-tile', what, about) : what;
                             }
                             // What's on the ground there (see Items.js).
                             const onGround = game.groundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];

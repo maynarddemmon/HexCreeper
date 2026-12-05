@@ -386,11 +386,13 @@
         
         // Open ground with a surface of its own (t, its terrain record): its hex (and half a
         // pixel more, so there's no seam) in its surface's color (the grid lines go over it,
-        // as on the base surface).
-        drawFloor = t => {
+        // as on the base surface). A column (see Terrain.columnOf: solid, its solid) in its
+        // solid's color, as a wall is, under what lies on it.
+        drawFloor = (t, solid = null) => {
             ctx.beginPath();
             addCellPath(t.x, t.y, -0.5);
-            ctx.fillStyle = dataColor(game.surfaceOf(t)?.fillColor, '--bg');
+            ctx.fillStyle = solid ? dataColor(solid.fillColor, '--solid') :
+                dataColor(game.surfaceOf(t)?.fillColor, '--bg');
             ctx.fill();
         },
         
@@ -1178,10 +1180,15 @@
         // Terrain: open ground with a surface of its own first (shadows fall on it), then
         // walls and holes
         // (Not one that's like plain ground, only higher or lower, say: it's drawn as the
-        // background is, the visited tint and all.)
+        // background is, the visited tint and all. A column, in its solid's color.)
         const tilesShown = shown(game.world.terrain),
             plain = game.baseSurface(src);
-        for (const t of tilesShown) if (game.isGroundRecord(t) && game.surfaceOf(t) !== plain) drawFloor(t);
+        for (const t of tilesShown) {
+            if (!game.isGroundRecord(t)) continue;
+            const column = game.columnOf(t);
+            if (column) drawFloor(t, column);
+            if (game.surfaceOf(t) !== plain) drawFloor(t);
+        }
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
         const shadows = SHADOW.on && s >= SHADOW.minSize,
             // (How high open ground is: see drawRelief)

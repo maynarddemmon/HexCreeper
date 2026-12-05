@@ -205,8 +205,11 @@
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
             null. */
         teleporterAt: function(x, y) {return this.world.teleporters.get(this.key(x, y)) ?? null;},
-        // Whether nothing can jump over (x, y): a wall, or a fixture in the way.
-        blocksJumps: function(x, y) {return this.isWall(x, y) || this.fixtureBlocks(x, y);},
+        // Whether nothing can jump over (x, y): a wall, a column (a solid too: see
+        // columnOf), or a fixture in the way.
+        blocksJumps: function(x, y) {
+            return this.isWall(x, y) || !!this.columnOf(this.terrainAt(x, y)) || this.fixtureBlocks(x, y);
+        },
         
         /*  The surface of map m's (the current one's) plain ground: a column of its tile
             generator's baseSolid with its baseMix on it (see Solids.surfaceFor), or null if
@@ -353,14 +356,27 @@
         },
         
         /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
-            top at m's ceiling, with the solid's HP); a hole (its top at m's bottom), surface
+            top at m's ceiling, with the solid's HP), or for a solid with a height (a boulder,
+            rubble), a column: open ground of the solid that many meters above m's base (below
+            its ceiling; a tile generator's relief is added to it), climbed onto and never
+            broken (see columnOf); a hole (its top at m's bottom), surface
             what it is, holding the surface's mix (see Solids.js), or for a surface with a
             depth (a pit, a sinkhole), a hollow: open ground that many meters below m's base
             (above its bottom), its floor m's plain ground (a tile generator's relief is added
             to it: see TileGenerator.reliefAt); and open ground with the surface mix mix on
             it. */
         makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
-            return this.makeTerrain(x, y, {solid, top:m.frame().ceiling, hp:pkg.solids.get(solid)?.hp ?? 1});
+            const s = pkg.solids.get(solid), {ceiling} = m.frame();
+            return s?.height ?
+                this.makeTerrain(x, y, {solid, top:Math.min(ceiling - 1, Math.round(s.height * STEPS))}) :
+                this.makeTerrain(x, y, {solid, top:ceiling, hp:s?.hp ?? 1});
+        },
+        
+        /*  The solid of terrain record t if it's a column (see makeWall: open ground of a
+            solid with a height), else null. */
+        columnOf: function(t) {
+            const s = t?.solid ? pkg.solids.get(t.solid) : null;
+            return s?.height && this.isGroundRecord(t) ? s : null;
         },
         makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
             const s = pkg.surfaces.get(surface), {bottom} = m.frame();

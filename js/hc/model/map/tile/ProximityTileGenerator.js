@@ -341,14 +341,18 @@
         placeClump: function(cells, place, min, max, replaces, rng) {
             const mc = this.mapCells,
                 inQuad = new Set(cells.map(c => c.x + ',' + c.y)),
-                free = (x, y) => inQuad.has(x + ',' + y) && (!mc.hasTerrain(x, y) || replaces(x, y)) &&
-                    !mc.hasFixture(x, y) && !mc.pieceAt(x, y),
+                // (Not one of its own: a column is open ground, which it may replace: see
+                // Terrain.makeWall)
+                placed = new Set(),
+                free = (x, y) => inQuad.has(x + ',' + y) && !placed.has(x + ',' + y) &&
+                    (!mc.hasTerrain(x, y) || replaces(x, y)) && !mc.hasFixture(x, y) && !mc.pieceAt(x, y),
                 count = rollBetween(min, max, rng);
             const edge = new Map(); // free cells touching the clump, by key
             let options = cells.filter(c => free(c.x, c.y));
             for (let i = 0; i < count && options.length; i++) {
                 const {x, y} = options[Math.floor(rng() * options.length)];
                 place(x, y);
+                placed.add(x + ',' + y);
                 edge.delete(x + ',' + y);
                 for (const [dx, dy] of pkg.hex.dirs) {
                     const nx = x + dx,

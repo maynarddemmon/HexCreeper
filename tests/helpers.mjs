@@ -21,14 +21,18 @@ export const TEST_RULES = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/tes
 
 /*  A data file's tables as the tests have them: TEST_DATA's entries in place of its own,
     and in rules.json5, TEST_RULES in place of its rules; and pits and sinkholes holes, as
-    they were, not hollows (no depth: see Terrain.makeHole), so the tests don't move with
-    them. (A test of hollows gives a depth.) */
+    they were, not hollows (no depth: see Terrain.makeHole), and boulders and rubble walls,
+    not columns (no height: see Terrain.makeWall), so the tests don't move with them. (A
+    test of hollows or columns gives a depth or a height.) */
 const asTested = (file, data) => {
     for (const [table, entries] of Object.entries(TEST_DATA)) {
         if (data[table]) Object.assign(data[table], structuredClone(entries));
     }
     if (file === 'rules.json5') data.rules = {...data.rules, ...TEST_RULES};
-    if (file === 'environs.json5') for (const s of Object.values(data.surfaces ?? {})) delete s.depth;
+    if (file === 'environs.json5') {
+        for (const s of Object.values(data.surfaces ?? {})) delete s.depth;
+        for (const s of Object.values(data.solids ?? {})) delete s.height;
+    }
     return data;
 };
 

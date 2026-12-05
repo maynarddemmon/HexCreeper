@@ -15,6 +15,9 @@
     optionally the colors it's drawn in, fillColor and borderColor (any CSS color, or a
     --variable from index.html), in place of the usual wall colors, and leaves: the
     surface mix it leaves when it's broken (none if not given, or one that isn't known).
+    One with a height (in meters: a boulder, rubble) makes a column instead of a wall:
+    open ground that high, climbed onto, never broken, drawn in its colors (see
+    Terrain.makeWall).
     
     What lies on a cell is a mix: so much of each part, {part:mL}, its parts being the
     fluids and loose materials (the item kinds with "fluid", some "loose": gravel, dirt,
@@ -60,18 +63,20 @@
         // A shadowLength, if given, must be a number of hexes, not below 0.
         isLength = v => v === undefined || (isNum(v) && v >= 0),
         
-        // {id:{name, composition, hp, coverage, defense, description, fillColor, borderColor, shadowLength, leaves}}
+        // {id:{name, composition, hp, coverage, defense, description, fillColor, borderColor, shadowLength, leaves,
+        // height}}: height a column's, in meters (above 0; else null: a wall)
         parseSolid = s => {
             const material = materials.get(s.composition);
             let own = null;
             if (material && isIntOfAtLeast(s.hp, 1) && isPercent(s.coverage) && (s.defense === undefined || isNum(s.defense)) &&
-                isText(s.fillColor) && isText(s.borderColor) && isLength(s.shadowLength) && isText(s.leaves)) {
+                isText(s.fillColor) && isText(s.borderColor) && isLength(s.shadowLength) && isText(s.leaves) &&
+                (s.height === undefined || (isNum(s.height) && s.height > 0))) {
                 const coverage = s.coverage ?? 100;
                 own = {
                     composition:s.composition, hp:s.hp, coverage, defense:s.defense ?? 0,
                     fillColor:s.fillColor || null, borderColor:s.borderColor || null,
                     shadowLength:s.shadowLength ?? null, leaves:s.leaves || null,
-                    material, dr:material.hardness, opacity:material.opacity * coverage / 100
+                    material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null
                 };
             }
             return own;
