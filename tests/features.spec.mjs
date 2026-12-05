@@ -124,7 +124,7 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
         out.push(g.gameMap.fixtures.get(hc.cellKey(1, 0)).hp);
         g.playerAttack(c, 1, 0);
         const f = g.gameMap.fixtures.get(hc.cellKey(1, 0));
-        out.push(f.subtype, f.revealedAt === g.turn, g.gameMap.terrain.get(hc.cellKey(1, 0))?.surface, g.isOpen(1,
+        out.push(f.subtype, f.revealedAt === g.turn, g.surfaceAt(1, 0)?.id, g.isOpen(1,
             0), [c.x, c.y]);
         return out;
     });

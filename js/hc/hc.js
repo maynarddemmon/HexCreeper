@@ -158,6 +158,9 @@
         TERRAIN_STEPS_PER_METER:10,
         TERRAIN_BOTTOM:-10,
         TERRAIN_CEILING:10,
+        // A cell's area, in square meters: a millimeter deep on it is this many liters
+        // (what lies on a cell is a mix of so many milliliters: see Solids.js, surfaceMixes).
+        TERRAIN_CELL_AREA:1,
         
         // Fixture Types (see Fixtures.js)
         FIXTURE_HEAL,

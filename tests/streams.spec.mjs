@@ -25,7 +25,7 @@ const streamsCheck = (page, r) => page.evaluate(r => {
         edges:edges.length,
         joined:sites.every(q => hc.hex.dirs.some(([di, dj]) => wet.edges.has(CTG.tunnelKey(q.join(), [q[0] + di, q[1] + dj].join())))),
         tunnels:edges.every(([a, b]) => T.hasTunnel(a, b) && wet.sites.has(a.join()) && wet.sites.has(b.join())),
-        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.gameMap.terrain.get(hc.cellKey(q.x, q.y))?.surface))
+        startDry:hc.hex.disk(0, 0, 1).every(q => !['stream', 'pool'].includes(g.surfaceAt(q.x, q.y)?.id))
     };
 }, r);
 
@@ -35,7 +35,7 @@ test('streams are off by default', async ({page}) => {
     expect(await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator, wet = T.streamsAround(0, 0, 5);
         for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
-        return [wet.sites.size, [...g.gameMap.terrain.values()].filter(t => t.surface === 'stream' || t.surface === 'pool').length];
+        return [wet.sites.size, [...g.gameMap.terrain.values()].filter(t => ['stream', 'pool'].includes(g.surfaceOf(t)?.id)).length];
     })).toEqual([0, 0]);
 });
 
@@ -57,8 +57,8 @@ test('its channel runs down the middle of the tunnels it takes, and pools are in
             wet = T.streamsAround(0, 0, 1);
         for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
         const at = k => {
-                const t = g.gameMap.terrain.get(hc.cellKey(...k.split(',').map(Number)));
-                return !t ? 'open' : t.solid ?? t.surface;
+                const [x, y] = k.split(',').map(Number), t = g.gameMap.terrain.get(hc.cellKey(x, y));
+                return !t ? 'open' : g.isGroundRecord(t) ? g.surfaceOf(t).id : t.solid ?? t.surface;
             },
             // A tunnel with a stream from the start's, outside the caverns: its spine is
             // water, and some of its cells on either side are dry.
@@ -135,7 +135,7 @@ test('a stream fills the shape at the end of a dead end it runs into', async ({p
             ends = hc.hex.disk(0, 0, 3).filter(q => wet.sites.has(q.x + ',' + q.y) && T.deadEndShape(q.x, q.y));
         for (const b of hc.hex.disk(0, 0, 12)) T.makeBlock(b.x, b.y);
         return ends.length > 0 && ends.every(q => [...T.waterOf(T.deadEndShape(q.x, q.y))]
-            .some(k => g.gameMap.terrain.get(hc.cellKey(...k.split(',').map(Number)))?.surface === 'stream'));
+            .some(k => g.surfaceAt(...k.split(',').map(Number))?.id === 'stream'));
     });
     expect(r).toBe(true);
 });
@@ -150,7 +150,7 @@ test('with streams, a cell comes out the same whatever order the blocks are made
             g.gameMap.fixtures.clear();
             g.gameMap.tileGenerator.madeBlocks.clear();
             for (const b of order === 'out' ? blocks : blocks.reverse()) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
-            return [...g.gameMap.terrain.values()].filter(t => g.isGroundRecord(t)).map(t => JSON.stringify([t.x, t.y, t.surface])).sort();
+            return [...g.gameMap.terrain.values()].filter(t => g.isGroundRecord(t)).map(t => JSON.stringify([t.x, t.y, g.surfaceOf(t).id])).sort();
         }, order);
     };
     const out = await made('out');

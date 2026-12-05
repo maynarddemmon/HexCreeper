@@ -121,10 +121,10 @@
         warning). A map whose goals or components can't be used isn't loaded. */
     pkg.maps = {
         /*  Calls back with the game's data (init.json5 and what it includes),
-            {defaultMap, maps:[...], rules, materials, solids, surfaces, fixtures, items,
-            species, enemies, enemyGroups, ...}, or null if it couldn't be loaded. It's loaded once,
+            {defaultMap, maps:[...], rules, materials, solids, surfaces, surfaceMixes, fixtures,
+            items, species, enemies, enemyGroups, ...}, or null if it couldn't be loaded. It's loaded once,
             and its rules become the defaults; its materials and solids go to pkg.solids, its
-            surfaces to pkg.surfaces (see Solids.js), its
+            surfaces to pkg.surfaces and its surface mixes to pkg.surfaceMix (see Solids.js), its
             fixtures to pkg.fixtures (see Fixtures.js), its items to pkg.items (see
             Items.js), its species and backgrounds to
             pkg.species and pkg.backgrounds (see Combat.js), its skills to pkg.skills (see
@@ -144,17 +144,9 @@
                         // Environs
                         pkg.solids.define(data.materials, data.solids);
                         pkg.surfaces.define(data.surfaces);
-                        for (const s of pkg.solids.list()) {
-                            if (s.leaves && !pkg.surfaces.get(s.leaves)) {
-                                console.warn('Solid', s.id, 'leaves surface', s.leaves, 'which there is none of');
-                            }
-                        }
                         pkg.defineShadow(data.shadow);
                         pkg.fixtures.define(data.fixtures);
                         for (const f of pkg.fixtures.list()) {
-                            if (f.leaves && !pkg.surfaces.get(f.leaves)) {
-                                console.warn('Fixture', f.id, 'leaves surface', f.leaves, 'which there is none of');
-                            }
                             if (f.destroyInto && !pkg.fixtures.get(f.destroyInto)) {
                                 console.warn('Fixture', f.id, 'leaves fixture', f.destroyInto, 'which there is none of');
                             }
@@ -234,9 +226,16 @@
                                 }
                             }
                         }
-                        for (const s of pkg.surfaces.list()) {
-                            if (s.fluid && !pkg.liquids.isLiquidId(s.fluid)) {
-                                console.warn('Surface', s.id, 'has fluid', s.fluid, 'which is no fluid or liquid mix');
+                        // Surface mixes (see Solids.js: after the liquids, their parts), and what
+                        // leaves one or is made holding one
+                        for (const problem of pkg.defineSurfaceMixes(data)) console.warn('Surfaces:', problem);
+                        for (const [what, list, key] of [['Solid', pkg.solids.list(), 'leaves'],
+                            ['Fixture', pkg.fixtures.list(), 'leaves'], ['Surface', pkg.surfaces.list(), 'mix']]) {
+                            for (const s of list) {
+                                if (s[key] && !pkg.surfaceMix(s[key])) {
+                                    console.warn(what, s.id, key === 'mix' ? 'holds' : 'leaves', 'surface mix', s[key],
+                                        'which there is none of');
+                                }
                             }
                         }
                         

@@ -1,7 +1,7 @@
 {
 	"tileGenerator":{
 		"type":"caverns",
-		"baseSurface":"frozen_floor",
+		"baseMix":"frost",
 		"surfaceTable":{"ice":3, "loose_stone":1},
 		"streamChance":15,
 		"streamSurface":"stream_frozen",

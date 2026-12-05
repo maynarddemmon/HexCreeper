@@ -33,6 +33,9 @@
         fluid      whether it's a fluid (water): it goes only in what holds fluids (an
                    inventory with "fluids":true: a flask), and nothing else goes there. It's
                    counted in its volume (a milliliter of water is one).
+        loose      (with fluid) whether it's a loose material (gravel, dirt, ice): it lies
+                   on the ground in what's on a cell, as a fluid does (see Solids.js:
+                   surfaceMixes), but isn't drunk or filled from it
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given
@@ -129,7 +132,7 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false
                 } = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
@@ -142,19 +145,24 @@
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
                     decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
-                    typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid));
+                    typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
+                    typeof loose === 'boolean' && (!loose || fluid);
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
-                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves
+                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose
             } : null;
         },
         
         // What eating or drinking an item can do (see parseItem)
         CONSUME_EFFECTS = ['quench', 'satiates', 'heals', 'rests'],
+        
+        // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
+        // fluidAt)
+        SOURCE_DEPTH = 10,
         
         /*  One of them as the data has it, made usable: by species, {id:n, "*":n} (a
             number for any species is {"*":n}; none is {}), or null if it isn't. */
@@ -281,7 +289,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
-            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null
+            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
@@ -1257,16 +1265,19 @@
         },
         
         // ---- Eating and drinking ----
-        /*  The liquid at (x, y): its surface's fluid (a stream's, a pool's, or a lava pool's,
-            a hole: see Terrain.surfaceAt), {surface, fluid (a fluid's or a liquid mix's
-            id)}, or null. */
+        /*  The liquid at (x, y): the fluids of what lies there (see Terrain.mixAt: a stream's
+            water, a pool's, or a lava pool's lava, a hole's), not its loose materials, if
+            they're at least SOURCE_DEPTH deep: {surface (see Terrain.surfaceAt), shares (of
+            each fluid, {fluid:share})}; else null. */
         fluidAt: function(x, y) {
-            const surface = this.surfaceAt(x, y);
-            return surface?.fluid ? {surface, fluid:surface.fluid} : null;
+            const fluids = Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
+                ml = fluids.reduce((n, [, v]) => n + v, 0);
+            return ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000 ? null :
+                {surface:this.surfaceAt(x, y), shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml]))};
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, each {ref
-            ('source:x,y'), x, y, dir (as reachHolders'), surface, fluid}. */
+            ('source:x,y'), x, y, dir (as reachHolders'), surface, shares} (see fluidAt). */
         fluidSources: function(p) {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
@@ -1402,8 +1413,8 @@
             dose of its liquid (see Liquids.liquidOf), or null if it isn't in reach. */
         sourceDrink: function(p, ref) {
             const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref) : null,
-                sample = source ? this.liquidOf(source.fluid, 1) : null;
-            return sample ? this.liquidOf(source.fluid, this.liquidDose(sample)) : null;
+                sample = source ? this.liquidOfShares(source.shares, 1) : null;
+            return sample ? this.liquidOfShares(source.shares, this.liquidDose(sample)) : null;
         },
         
         /*  Why piece p can't drink from the fluid source ref names (see fluidSources: a
@@ -1449,7 +1460,7 @@
             there's none in reach. */
         _fillSource: function(p, item) {
             const sources = this.fluidSources(p);
-            return sources.find(s => !this.addProblem(item, this.liquidOf(s.fluid, 1), 1)) ?? sources[0] ?? null;
+            return sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
         },
         
         /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
@@ -1474,7 +1485,7 @@
             } else if (!this.canAfford(p, this.fillCost(p))) {
                 retval = 'ap';
             } else {
-                retval = this.addProblem(found.item, this.liquidOf(source.fluid, 1), 1);
+                retval = this.addProblem(found.item, this.liquidOfShares(source.shares, 1), 1);
             }
             return retval;
         },
@@ -1486,9 +1497,9 @@
             const done = !this.fillProblem(p, id);
             if (done) {
                 const {item} = this.reachItem(p, id),
-                    {fluid} = this._fillSource(p, item),
-                    n = this.fitCount(item, this.liquidOf(fluid, 1e9)),
-                    added = this.makeLiquid(fluid, n);
+                    {shares} = this._fillSource(p, item),
+                    n = this.fitCount(item, this.liquidOfShares(shares, 1e9)),
+                    added = {id:this.nextItemId++, ...this.liquidOfShares(shares, n)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
                 this.spend(p, this.fillCost(p));

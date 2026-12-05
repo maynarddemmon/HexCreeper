@@ -23,20 +23,20 @@
             return deltas.map((d, i) => k = i ? k + d : d);
         },
         
-        /*  Terrain records (see Terrain.js), kept small: {types ([solid, top, surface, hp],
-            each once: null for what one hasn't, and hp 1 if it has HP, a wall), keys (their
-            cells', packed: see packKeys), of (for each, its type's index), hp ([i, hp] for
-            each whose HP isn't its solid's whole: see Solids.js), more ([i, {...}] for
-            anything else one has)}, and back (made by makeTerrain: see game), or null if
+        /*  Terrain records (see Terrain.js), kept small: {types ([solid, top, mix, surface,
+            hp], each once: null for what one hasn't, and hp 1 if it has HP, a wall), keys
+            (their cells', packed: see packKeys), of (for each, its type's index), hp ([i,
+            hp] for each whose HP isn't its solid's whole: see Solids.js), more ([i, {...}]
+            for anything else one has)}, and back (made by makeTerrain: see game), or null if
             it's malformed. */
         packTerrain = records => {
             const types = [], index = new Map(), sorted = [...records].map(t => [cellKey(t.x, t.y), t])
                     .sort((a, b) => a[0] - b[0]),
                 of = [], hp = [], more = [];
             sorted.forEach(([, t], i) => {
-                const {x:_x, y:_y, solid = null, top = null, hp:h, surface = null, ...rest} = t,
-                    type = [solid, top, surface, h === undefined ? 0 : 1],
-                    key = type.join('|');
+                const {x:_x, y:_y, solid = null, top = null, hp:h, mix = null, surface = null, ...rest} = t,
+                    type = [solid, top, mix, surface, h === undefined ? 0 : 1],
+                    key = JSON.stringify(type);
                 if (!index.has(key)) {
                     index.set(key, types.length);
                     types.push(type);
@@ -50,16 +50,19 @@
         unpackTerrain = (o, game) => {
             const isInt = Number.isInteger,
                 isId = v => v === null || (typeof v === 'string' && v !== ''),
-                isType = t => isArr(t) && t.length === 4 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
-                    isId(t[2]) && (t[3] === 0 || t[3] === 1);
+                isMix = v => v === null ||
+                    (pkg.isObj(v) && Object.values(v).every(ml => Number.isFinite(ml) && ml >= 0)),
+                isType = t => isArr(t) && t.length === 5 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
+                    isMix(t[2]) && isId(t[3]) && (t[4] === 0 || t[4] === 1);
             if (!pkg.isObj(o) || ![o.types, o.keys, o.of, o.hp, o.more].every(isArr) || o.keys.length !== o.of.length ||
                 !o.types.every(isType) || !o.keys.every(isInt) || !o.of.every(i => isInt(i) && o.types[i]) ||
                 !o.hp.every(e => isArr(e) && isInt(e[0]) && Number.isFinite(e[1])) ||
                 !o.more.every(e => isArr(e) && isInt(e[0]) && pkg.isObj(e[1]))) return null;
             const records = unpackKeys(o.keys).map((k, i) => {
-                const [solid, top, surface, walled] = o.types[o.of[i]];
-                return game.makeTerrain(...keyCell(k),
-                    {solid, top, surface, hp:walled ? pkg.solids.get(solid)?.hp ?? 1 : null});
+                const [solid, top, mix, surface, walled] = o.types[o.of[i]];
+                return game.makeTerrain(...keyCell(k), {
+                    solid, top, mix:mix ? {...mix} : null, surface, hp:walled ? pkg.solids.get(solid)?.hp ?? 1 : null
+                });
             });
             for (const [i, h] of o.hp) if (records[i]) records[i].hp = h;
             for (const [i, rest] of o.more) if (records[i]) Object.assign(records[i], structuredClone(rest));

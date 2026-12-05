@@ -50,7 +50,8 @@
         isHole(x, y) {return this.game.isHoleRecord(this.terrain(x, y));}
         
         /*  Makes its cell (x, y) a wall of the solid solid; a hole, the surface surface what
-            it is; or open ground with surface on it (see Solids.js, Terrain.makeWall). */
+            it is; or open ground with the surface mix mix on it (see Solids.js,
+            Terrain.makeWall). */
         setWall(x, y, solid) {
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
@@ -59,9 +60,9 @@
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map));
         }
-        setSurface(x, y, surface) {
+        setSurface(x, y, mix) {
             const [wx, wy] = this.at(x, y);
-            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, surface));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix));
         }
         
         // ---- Fixtures ----

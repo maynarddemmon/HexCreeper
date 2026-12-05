@@ -259,7 +259,7 @@ test('a cell comes out the same whatever order the blocks are made in', async ({
             g.gameMap.tileGenerator.madeBlocks.clear();
             for (const b of order === 'out' ? blocks : blocks.reverse()) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
             return [...g.gameMap.terrain.values(), ...g.gameMap.fixtures.values()]
-                .map(t => JSON.stringify([t.x, t.y, t.type, t.subtype, t.solid, t.top, t.surface, t.pool])).sort();
+                .map(t => JSON.stringify([t.x, t.y, t.type, t.subtype, t.solid, t.top, t.mix, t.surface, t.pool])).sort();
         }, order);
     };
     expect(await made('out')).toEqual(await made('in'));

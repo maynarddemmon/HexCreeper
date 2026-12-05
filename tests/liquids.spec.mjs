@@ -239,7 +239,8 @@ test('pools and lava pools are sources of their liquids: what will go in a flask
         c.ap = g.apMax(c);
         g.addItem(c, flask);
         g.addItem(c, pot);
-        out.push(g.fluidSources(c).map(s => s.fluid).sort(), g.drinkProblem(c, 'source:1,0'), g.drinkProblem(c, 'source:0,1'));
+        out.push(g.fluidSources(c).map(s => g.liquidName(g.liquidOfShares(s.shares, 1))).sort(), g.drinkProblem(c, 'source:1,0'),
+            g.drinkProblem(c, 'source:0,1'));
         out.push(g.playerFill(c, flask.id), g.itemName(flask.inventory.items[0]), g.countOf(flask, 'water'));
         c.ap = g.apMax(c);
         // (The vessel fills from the first source in reach whose liquid it could take:
@@ -247,7 +248,7 @@ test('pools and lava pools are sources of their liquids: what will go in a flask
         out.push(g.playerFill(c, pot.id), g.itemName(pot.inventory.items[0]));
         return out;
     });
-    expect(r).toEqual([['lava', 'salt_water'], 'inedible', '', true, 'salt water', 241.25, true, 'lava']);
+    expect(r).toEqual([['lava', 'salt water'], 'inedible', '', true, 'salt water', 241.25, true, 'lava']);
 });
 
 test('a piece\'s body is its own: its blood, saved with it, and left in its remains', async ({page}) => {

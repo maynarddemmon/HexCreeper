@@ -37,13 +37,14 @@
     seed (Game.rngFor), so a cell comes out the same whatever order it's made in.
     
     Places (see TileGenerator.parsePlaces): "places":{name:spec}, each a cell in a cavern,
-    the nearest to its center whose surface is one of surfaces (by id: the base surface is a
-    cell with no record; not a wall or a hole, and not the start cell or next to it). spec:
+    the nearest to its center whose surface is one of surfaces (by id, as what the seed
+    puts there works out: see Terrain.surfaceFrom; not a wall or a hole, and not the start
+    cell or next to it). spec:
         {"cavern":"start"}  the start's cavern
         {"cavern":"next", "when":"size >= 1000"}  with a maxSize: the first cavern added to
             the network once when is true, an expression (see Expr.js) over size (its open
             cells so far) and caverns (how many it has so far)
-        "surfaces":[ids]  the surfaces it may be on (the base surface by default)
+        "surfaces":[ids]  the surfaces it may be on (plain ground's by default)
     A place is picked when its cavern is added (or the game starts, for the start's), from
     the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
     it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
@@ -140,7 +141,7 @@
             PLACE_VALUES:['size', 'caverns'],
             
             /*  Its places (see above), made usable: {name:{cavern, when (null for the
-                start's), surfaces (null: the base surface)}}; any that aren't are left out,
+                start's), surfaces (null: plain ground's)}}; any that aren't are left out,
                 with a warning saying where. */
             parsePlaces: function(places, where) {
                 const out = {};
@@ -242,8 +243,11 @@
                 // Which kinds, by weight (data/environs.json5; heals, harms and loot are fixtures:
                 // see Fixtures.js).
                 table('holeTable', {pit:6, chasm:3, sinkhole:1}, optionsOf(pkg.surfaces)), // the surfaces holes are
-                table('surfaceTable', {loose_stone:2, mud:1, pool:1}, optionsOf(pkg.surfaces)),
-                choice('baseSurface', 'cave_floor', optionsOf(pkg.surfaces)), // on plain ground (Terrain.baseSurface)
+                table('surfaceTable', {loose_stone:2, mud:1, pool:1}, pkg.surfaceMixOptions()), // surface mixes
+                // Plain ground (see Terrain.baseSurface): the solid its column is, and the
+                // surface mix on it ('': nothing)
+                choice('baseSolid', 'cave_rock', optionsOf(pkg.solids)),
+                choice('baseMix', '', pkg.surfaceMixOptions(true)),
                 table('healTable', {heal:1}, fixtureOptions(FIXTURE_HEAL)),
                 table('harmTable', {harm:1}, fixtureOptions(FIXTURE_HARM)),
                 table('lootTable', {loot:1}, fixtureOptions(FIXTURE_LOOT)),
@@ -252,8 +256,8 @@
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('stalactiteFixture', 'stalactite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
-                choice('streamSurface', 'stream', optionsOf(pkg.surfaces)),
-                choice('poolSurface', 'pool', optionsOf(pkg.surfaces)),
+                choice('streamSurface', 'stream', pkg.surfaceMixOptions()), // surface mixes
+                choice('poolSurface', 'pool', pkg.surfaceMixOptions()),
                 table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
@@ -349,7 +353,7 @@
                 const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec),
                     bridge = this.bridgePlaces?.[name],
                     cell = !fits ? null : bridge ? this.placeBridge(i, j, bridge) :
-                        this.placeIn(i, j, spec.surfaces ?? [this.attrs.baseSurface]);
+                        this.placeIn(i, j, spec.surfaces);
                 if (cell) {
                     this.placesFound.set(name, cell);
                     this.mapCells.placeFound(name);
@@ -391,10 +395,15 @@
         },
         
         // The cell of site (i, j)'s cavern nearest its center whose surface (as the seed
-        // makes it: see tileOf; not a wall or a hole) is one of surfaces, not the start
-        // cell or next to it: {x, y}, or null (none, or it's a junction).
+        // makes it: see tileOf; not a wall or a hole) is one of surfaces (ids; null: plain
+        // ground's, see Terrain.baseSurface), not the start cell or next to it: {x, y}, or
+        // null (none, or it's a junction).
         placeIn: function(i, j, surfaces) {
-            const s = this.site(i, j),
+            const game = this.game,
+                map = this.mapCells.map,
+                plain = game.baseSurface(map),
+                fits = surface => !!surface && (surfaces ? surfaces.includes(surface.id) : surface === plain),
+                s = this.site(i, j),
                 nears = new Map(),
                 nearOf = (x, y) => {
                     const [bi, bj] = this.blocks.of(x, y), bk = bi + ',' + bj;
@@ -411,9 +420,10 @@
             for (const {x, y} of cells) {
                 const near = nearOf(x, y),
                     terrain = this.tileOf(x, y, near),
-                    surface = terrain ? terrain.surface : this.attrs.baseSurface;
+                    surface = !terrain ? plain :
+                        terrain.surface ? game.surfaceFrom(null, pkg.surfaceMix(terrain.surface), map) : null;
                 // (Not where a stalagmite or stalactite will stand)
-                if (surface && surfaces.includes(surface) && !this.formationOf(x, y, near)) return {x, y};
+                if (fits(surface) && !this.formationOf(x, y, near)) return {x, y};
             }
             return null;
         },
@@ -1496,8 +1506,8 @@
         },
         
         // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
-        // {hole} (the surface a clump's hole is), {surface} (on open ground: a stream's or a
-        // pool's, or a patch's), or null for the base surface.
+        // {hole} (the surface a clump's hole is), {surface} (the surface mix put on open
+        // ground: a stream's or a pool's, or a patch's), or null for plain ground.
         tileOf: function(x, y, near) {
             const a = this.attrs,
                 c = this.cellOf(x, y, near);

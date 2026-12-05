@@ -5,7 +5,8 @@
     
     A cell's terrain is a column: what it's made of (a solid: see Solids.js), how high its
     top is (in steps of a tenth of a meter, TERRAIN_STEPS_PER_METER, from its map's base,
-    0), and what's on it (a surface: see Solids.js). A map has a frame, a bottom and a
+    0), and what lies on it (a mix of fluids and loose materials: see Solids.js), which
+    with the column says what its surface is like (see surfaceOf). A map has a frame, a bottom and a
     ceiling (see GameMap.frame): a cell whose top is at the ceiling is a wall (nothing can
     stand on it or jump over it, and it blocks sight as much as its solid's opacity: see
     Sight.seeThrough), one at the bottom is a hole (nothing to stand on; it doesn't block
@@ -13,11 +14,14 @@
     ceiling.
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
-    hp, surface} (each only if it has one), is how it differs from its map's plain ground
-    (a top of 0, with the map's base surface on it: see baseSurface): a wall's solid and
-    the HP it has left, a hole's or open ground's surface, and a broken wall's solid
-    still. Everything asks what a cell is through the methods here (terrainAt, isWall,
-    isHole, wallAt, solidOf, surfaceOf, surfaceAt), not the records themselves; and
+    hp, mix, surface} (each only if it has one), is how it differs from its map's plain
+    ground (a top of 0, a column of its base solid with its base mix on it: see
+    baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
+    and a broken wall's solid still); and what a hole is (its surface, until holes have
+    depth) and what it holds (a lava pool's mix). A record is replaced, not changed, when
+    any of that changes, so what's worked out from one is kept for it (see surfaceOf).
+    Everything asks what a cell is through the methods here (terrainAt, isWall, isHole,
+    wallAt, solidOf, surfaceOf, surfaceAt, mixAt), not the records themselves; and
     generators make it through their MapCells (setWall, setHole, setSurface). */
 (pkg => {
     'use strict';
@@ -28,7 +32,21 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'surface'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface'];
+    
+    // What's worked out from the records (see surfaceOf): open ground's surface, for each
+    // record; plain ground's, for each map (and its tile generator); both afresh once the
+    // surfaces are defined again.
+    let surfaceCache = new WeakMap(),
+        plainCache = new WeakMap(),
+        cachedFor = null;
+    const caches = () => {
+        if (cachedFor !== pkg.surfaces.byId) {
+            surfaceCache = new WeakMap();
+            plainCache = new WeakMap();
+            cachedFor = pkg.surfaces.byId;
+        }
+    };
     
     pkg.Terrain = new JS.Module('Terrain', {
         // ---- Neighbors, through bridges ----
@@ -114,22 +132,43 @@
             or of a solid there isn't). */
         solidOf: function(t) {return this.isWallRecord(t) ? pkg.solids.get(t.solid) : undefined;},
         
-        /*  The surface of terrain record t, if it's no wall: what's on open ground (its own,
-            or its map's base surface), or what a hole is; or null (a wall, or a hole with
-            none). */
+        /*  The surface of terrain record t, if it's no wall: open ground's, worked out from
+            its column and what lies on it (see surfaceFrom), or what a hole is; or null (a
+            wall, or a hole of no surface there is). */
         surfaceOf: function(t) {
             if (!t) return null;
             const m = this.mapAt(t.x, t.y) ?? this.gameMap,
                 c = m.classOf(t);
-            return c === 'wall' ? null :
-                pkg.surfaces.get(t.surface) ?? (c === 'hole' ? null : this.baseSurface(m) ?? null);
+            if (c !== 'ground') return c === 'hole' ? pkg.surfaces.get(t.surface) ?? null : null;
+            caches();
+            let s = surfaceCache.get(t);
+            if (s === undefined) surfaceCache.set(t, s = this.surfaceFrom(t.solid, t.mix, m));
+            return s;
         },
         
-        /*  The surface at (x, y) (see surfaceOf): its record's, or with none its map's base
-            surface; null on a wall (or with no base surface). */
+        /*  The surface at (x, y) (see surfaceOf): its record's, or with none its map's plain
+            ground's; null on a wall (or where there's no surface). */
         surfaceAt: function(x, y) {
             const t = this.terrainAt(x, y);
-            return t ? this.surfaceOf(t) : this.baseSurface(this.mapAt(x, y) ?? this.gameMap) ?? null;
+            return t ? this.surfaceOf(t) : this.baseSurface(this.mapAt(x, y) ?? this.gameMap);
+        },
+        
+        /*  The surface of open ground on map m (the current one) that's a column of solid (or
+            of m's base solid) with mix ({part:mL}, or nothing) on it: the first surface
+            whose when holds (see Solids.surfaceFor), else m's plain ground's (see
+            baseSurface). */
+        surfaceFrom: function(solid, mix, m = this.gameMap) {
+            const column = pkg.solids.get(solid ?? m?.tileGenerator?.attrs.baseSolid);
+            return pkg.surfaceFor(column?.composition, mix) ?? this.baseSurface(m);
+        },
+        
+        /*  What lies on (x, y), {part:mL} (a copy): its record's mix (nothing: {}), or with
+            no record its map's plain ground's (its tile generator's baseMix); null on a
+            wall. */
+        mixAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            if (t) return this.isWallRecord(t) ? null : {...t.mix};
+            return pkg.surfaceMix((this.mapAt(x, y) ?? this.gameMap).tileGenerator?.attrs.baseMix) ?? {};
         },
         
         // Can a piece be on (x, y) now? Not past the edge of a map (or where there's none:
@@ -149,9 +188,21 @@
         // Whether nothing can jump over (x, y): a wall, or a fixture in the way.
         blocksJumps: function(x, y) {return this.isWall(x, y) || this.fixtureBlocks(x, y);},
         
-        /*  The surface on map m's (the current one's) plain ground: its tile generator's
-            baseSurface (see Solids.js), or undefined if it has none (or it isn't known). */
-        baseSurface: function(m = this.gameMap) {return pkg.surfaces.get(m?.tileGenerator?.attrs.baseSurface);},
+        /*  The surface of map m's (the current one's) plain ground: a column of its tile
+            generator's baseSolid with its baseMix on it (see Solids.surfaceFor), or null if
+            no surface's when holds. Worked out once for each tile generator it has. */
+        baseSurface: function(m = this.gameMap) {
+            caches();
+            const gen = m?.tileGenerator ?? null;
+            let c = m ? plainCache.get(m) : null;
+            if (!c || c.gen !== gen) {
+                const a = gen?.attrs,
+                    surface = pkg.surfaceFor(pkg.solids.get(a?.baseSolid)?.composition, pkg.surfaceMix(a?.baseMix));
+                c = {gen, surface:surface ?? null};
+                if (m) plainCache.set(m, c);
+            }
+            return c.surface;
+        },
         
         /*  What stepping onto (x, y) costs, as a multiple of an action: its surface's
             moveCost (see surfaceAt, Solids.js), or 1, times its fixture's (see
@@ -159,8 +210,8 @@
             does once it's open). */
         moveCostAt: function(x, y) {return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);},
         
-        /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, surface}):
-            those given. (Heals, harms and loot are fixtures: see makeFixture.) */
+        /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
+            surface}): those given. (Heals, harms and loot are fixtures: see makeFixture.) */
         makeTerrain: function(x, y, fields = {}) {
             const t = {x, y};
             for (const k of TERRAIN_FIELDS) if (fields[k] != null) t[k] = fields[k];
@@ -169,19 +220,24 @@
         
         /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
             top at m's ceiling, with the solid's HP); a hole (its top at m's bottom), surface
-            what it is; and open ground with surface on it. */
+            what it is, holding the surface's mix (see Solids.js); and open ground with the
+            surface mix mix on it. */
         makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
             return this.makeTerrain(x, y, {solid, top:m.frame().ceiling, hp:pkg.solids.get(solid)?.hp ?? 1});
         },
         makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
-            return this.makeTerrain(x, y, {top:m.frame().bottom, surface});
+            return this.makeTerrain(x, y,
+                {top:m.frame().bottom, surface, mix:pkg.surfaceMix(pkg.surfaces.get(surface)?.mix)});
         },
-        makeGround: function(x, y, surface) {return this.makeTerrain(x, y, {surface});},
+        makeGround: function(x, y, mix) {return this.makeTerrain(x, y, {mix:pkg.surfaceMix(mix)});},
         
-        /*  Open ground at (x, y) gets surface on it, its record's solid and top kept (what a
-            fixture leaves: see Fixtures.removeFixture). */
-        putSurface: function(x, y, surface) {
-            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), surface}));
+        /*  The surface mix mix is put down on open ground at (x, y), on top of what's there
+            (see mixAt), its record's solid and top kept (what a fixture leaves: see
+            Fixtures.removeFixture). */
+        putSurface: function(x, y, mix) {
+            const there = this.mixAt(x, y) ?? {};
+            for (const [part, ml] of Object.entries(pkg.surfaceMix(mix) ?? {})) there[part] = (there[part] ?? 0) + ml;
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
         },
         
         /*  Whether a piece can break wall (a terrain record: anything else can't be): only
@@ -199,7 +255,7 @@
             takes the attacker's damage roll (with attack, a reach, throw or shot: see
             Attacks.js) less its DR (after penetration), knocking off its material's debris
             (see dropDebris). Returns whether that broke it, leaving open ground of its solid
-            (a new record: see Game.applyHits), with the surface its solid leaves on it
+            (a new record: see Game.applyHits), with the surface mix its solid leaves on it
             (Solids.js), if there is one. */
         damageWall: function(wall, attacker, attack = null) {
             const solid = this.solidOf(wall),
@@ -210,9 +266,8 @@
                 this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0);
                 this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (wall.hp <= 0) {
-                    const leaves = pkg.surfaces.get(solid?.leaves) ? solid.leaves : null;
                     this.gameMap.terrain.set(this.key(wall.x, wall.y),
-                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, surface:leaves}));
+                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, mix:pkg.surfaceMix(solid?.leaves)}));
                     this.fx(wall.x, wall.y, '', '--solid', {burst:true});
                     broken = true;
                 }

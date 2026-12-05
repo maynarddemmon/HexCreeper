@@ -254,8 +254,8 @@ test('a map\'s terrain and seen cells are saved small, and come back as they wer
                 saved.terrain.hp.length >= 1, saved.terrain.more.length],
             terrain:[copy.world.terrain.size === m.terrain.size, same(m.terrain)],
             seen:JSON.stringify([...copy.world.seenCells].sort((a, b) => a - b)) === JSON.stringify(seen),
-            // (Smaller by far than a list of the records: a few bytes a cell)
-            small:JSON.stringify(saved.terrain).length < 8 * m.terrain.size
+            // (Smaller by far than a list of the records)
+            small:JSON.stringify(saved.terrain).length < JSON.stringify([...m.terrain.values()]).length / 4
         };
     });
     expect(r).toEqual({packed:[true, true, true, 1], terrain:[true, true], seen:true, small:true});

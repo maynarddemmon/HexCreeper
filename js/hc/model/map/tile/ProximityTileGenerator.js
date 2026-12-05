@@ -21,7 +21,10 @@
         extend: {
             ATTRS:[
                 num('quadRadius', 5, 1, 6),        // quadrants' radius; the start cell (0,0) is the center of quadrant (0,0)
-                choice('baseSurface', 'stone_floor', optionsOf(pkg.surfaces)), // on plain ground (Terrain.baseSurface)
+                // Plain ground (see Terrain.baseSurface): the solid its column is, and the
+                // surface mix on it ('': nothing)
+                choice('baseSolid', 'stone_wall', optionsOf(pkg.solids)),
+                choice('baseMix', '', pkg.surfaceMixOptions(true)),
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
                 num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
                 num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1),
@@ -50,11 +53,11 @@
                 num('solidMax', 5, 0, 20),
                 num('holeMin', 0, 0, 20),          // holes per quadrant, in one connected clump (may replace walls)
                 num('holeMax', 3, 0, 20),
-                // Cells of surfaceType per quadrant, in one connected clump, under the others
-                // (which may replace them)
+                // Cells of surfaceType (a surface mix) per quadrant, in one connected clump,
+                // under the others (which may replace them)
                 num('surfaceMin', 0, 0, 20),
                 num('surfaceMax', 0, 0, 20),
-                choice('surfaceType', 'mud', optionsOf(pkg.surfaces)),
+                choice('surfaceType', 'mud', pkg.surfaceMixOptions()),
                 // The solids walls and clumps are made of, and the surfaces holes are
                 choice('wallSolid', 'stone_wall', optionsOf(pkg.solids)),
                 // A feature walls are made of instead, on open ground ('': none, they're

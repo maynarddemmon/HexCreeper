@@ -23,7 +23,7 @@ test('the data is init.json5\'s tables and those of the files it includes: rules
         tables:[
             'backgrounds', 'character', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures',
             'itemCategories', 'items', 'liquidMixes', 'liquidNames', 'liquidTraits', 'maps', 'materials', 'rules',
-            'shadow', 'skillGroups', 'skills', 'solids', 'species', 'surfaces'
+            'shadow', 'skillGroups', 'skills', 'solids', 'species', 'surfaceMixes', 'surfaces'
         ],
         maps:true, rules:'number', species:true, solids:true
     });

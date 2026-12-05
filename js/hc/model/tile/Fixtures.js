@@ -49,7 +49,8 @@
     - moveCost: what stepping onto it costs, times its surface's (default 1), or a formula of
       its state: 0 or less, it's in the way, as a solid is (nothing can step onto it, be
       placed or land there, or jump over it).
-    - leaves: the surface it leaves under it when it's gone (see Terrain.putSurface).
+    - leaves: the surface mix it leaves under it when it's gone, on top of what's there
+      (see Terrain.putSurface).
     - destroyInto: the kind of fixture it leaves when it's gone (when it's broken, used up
       or its countdown runs out), revealed if it was.
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
@@ -415,7 +416,7 @@
         },
         
         /*  Fixture f is gone (broken, used up, or its countdown has run out): it leaves the
-            surface its kind leaves (if there is one) under it, and the fixture into names (if
+            surface mix its kind leaves (if there is one) under it, and the fixture into names (if
             there is one: its kind's destroyInto, if not given; for one that's decayed, its
             decay's) in its place, revealed if f was. What was in it falls on the ground
             there. */
@@ -426,7 +427,7 @@
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
-            if (pkg.surfaces.get(kind.leaves)) this.putSurface(f.x, f.y, kind.leaves);
+            if (pkg.surfaceMix(kind.leaves)) this.putSurface(f.x, f.y, kind.leaves);
             if (pkg.fixtures.get(into)) {
                 const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
                 if (f.revealedAt != null) g.revealedAt = this.turn;

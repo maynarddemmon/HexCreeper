@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, cellOnPage, setComponentAttrs} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -17,13 +17,14 @@ const putFloors = (page, subtype, cells) => page.evaluate(([subtype, cells]) => 
     for (const [x, y] of cells) g.gameMap.terrain.set(g.key(x, y), g.makeGround(x, y, subtype));
 }, [subtype, cells]);
 
-test('surfaces come from init.json5, with a moveCost; bad ones are refused', async ({page}) => {
+test('surfaces come from init.json5, with a moveCost, in the order their whens are tried; bad ones are refused', async ({page}) => {
     const errors = [];
     page.on('console', m => {if (m.type() === 'error') errors.push(m.text());});
-    expect(await page.evaluate(() => hc.surfaces.list().map(f => [f.id, f.moveCost]))).toEqual([
-        ['stone_floor', 1], ['cave_floor', 1], ['dirt_floor', 1], ['frozen_floor', 1], ['loose_stone', 1.5], ['mud', 1.75], ['ice', 1.5], ['stream', 1.5], ['stream_frozen', 1.5], ['pool', 2],
-        ['brine_pool', 2], ['brackish_pool', 2], ['blood_pool', 2], ['oil_pool', 2], ['slime_pool', 2], ['tar_pool', 3],
-        ['pit', 1], ['chasm', 1], ['sinkhole', 1], ['lava_pool', 1]
+    expect(await page.evaluate(() => hc.surfaces.list().map(f => [f.id, f.moveCost, !!f.when]))).toEqual([
+        ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
+        ['brackish_pool', 2, true], ['pool', 2, true], ['stream', 1.5, true], ['stream_frozen', 1.5, true], ['ice', 1.5, true],
+        ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true],
+        ['dirt_floor', 1, true], ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
     ]);
     expect(await page.evaluate(() => {
         hc.surfaces.define({ok:{name:'Ok'}, free:{name:'Free', moveCost:0}, odd:{name:'Odd', moveCost:'lots'}});
@@ -123,14 +124,47 @@ test('pointing at a floor says what it is and what a step onto it costs', async 
     )).toBeVisible();
 });
 
-test('a cell with no record is the map\'s base surface, and costs what it does', async ({page}) => {
+test('a cell with no record is the map\'s plain ground: its base solid with its base mix on it, and costs what it does', async ({page}) => {
     await mudCosts2(page);
+    const plain = () => page.evaluate(() => [hc.app.game.baseSurface().id, hc.app.game.moveCostAt(5, 5)]);
+    expect(await plain()).toEqual(['stone_floor', 1]);
+    await setComponentAttrs(page, {tile:{baseMix:'mud'}});
+    await page.evaluate(() => hc.app.game.reset());
+    await mudCosts2(page);
+    expect(await plain()).toEqual(['mud', 2]);
+    await setComponentAttrs(page, {tile:{baseSolid:'earth', baseMix:''}});
+    await page.evaluate(() => hc.app.game.reset());
+    expect(await plain()).toEqual(['dirt_floor', 1]);
+    await setComponentAttrs(page, {tile:{baseSolid:'cave_rock', baseMix:'frost'}});
+    await page.evaluate(() => hc.app.game.reset());
+    expect(await plain()).toEqual(['frozen_floor', 1]);
+});
+
+test('open ground\'s surface is the first whose when holds for what lies on it and what it\'s on', async ({page}) => {
     expect(await page.evaluate(() => {
-        const g = hc.app.game, out = [g.baseSurface().id, g.moveCostAt(5, 5)];
-        g.gameMap.tileGenerator.attrs.baseSurface = 'mud';
-        out.push(g.baseSurface().id, g.moveCostAt(5, 5));
-        return out;
-    })).toEqual(['stone_floor', 1, 'mud', 2]);
+        const g = hc.app.game, mm = n => n * hc.TERRAIN_CELL_AREA * 1000,
+            put = (x, y, fields) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, fields));
+        put(1, 0, {solid:'earth', mix:{water:mm(6)}});           // water on dirt
+        put(2, 0, {mix:{dirt:mm(40), water:mm(6)}});              // dirt and water, on the stone
+        put(3, 0, {mix:{water:mm(6)}});                           // a puddle on stone: no more than stone
+        put(4, 0, {mix:{gravel:mm(30)}});
+        put(5, 0, {mix:{ice:mm(2)}});
+        put(6, 0, {mix:{ice:mm(2), gravel:mm(30)}});              // gravel on frost: loose stone comes first
+        put(7, 0, {solid:'glass_wall'});                          // bare glass, which none is for: as plain ground
+        put(8, 0, {mix:hc.surfaceMix('brine_pool')});             // a mix of a liquid mix: its fluids
+        const brine = hc.surfaceMix('brine_pool');
+        return [[1, 2, 3, 4, 5, 6, 7, 8].map(x => g.surfaceAt(x, 0)?.id), Object.keys(brine).sort(),
+            Math.round(brine.salt_granules / (brine.water + brine.salt_granules) * 1000)];
+    })).toEqual([['mud', 'mud', 'stone_floor', 'loose_stone', 'frozen_floor', 'loose_stone', 'stone_floor', 'brine_pool'],
+        ['salt_granules', 'water'], 35]);
+});
+
+test('a surface whose when doesn\'t make sense is left out, as is a surface mix of what there isn\'t', async ({page}) => {
+    expect(await page.evaluate(() => {
+        hc.surfaces.define({ok:{name:'Ok', when:'water > 1'}, bad:{name:'Bad', when:'mystery > 1'}, hole:{name:'Hole'}});
+        const problems = hc.defineSurfaceMixes({surfaceMixes:{fine:{water:5}, odd:{cheese:1}}});
+        return [hc.surfaces.list().map(s => s.id), problems.length, hc.surfaceMix('fine'), hc.surfaceMix('odd')];
+    })).toEqual([['ok', 'hole'], 2, {water:5000}, null]);
 });
 
 test('the proximity generator puts a clump of a surface in each quadrant, which walls and holes may land on', async ({page}) => {
@@ -146,7 +180,7 @@ test('the proximity generator puts a clump of a surface in each quadrant, which 
             return [...g.gameMap.terrain.values()];
         };
         const surfaces = make();
-        out.push(surfaces.length, surfaces.every(t => g.isGroundRecord(t) && t.surface === 'ice'));
+        out.push(surfaces.length, surfaces.every(t => g.surfaceOf(t)?.id === 'ice'));
         // Walls over all of it: on the surfaces too.
         T.solidMin = T.solidMax = 1000;
         out.push(make().filter(t => g.isGroundRecord(t)).length);
@@ -166,7 +200,7 @@ test('the caverns generator puts patches of a surface on open cells, from its su
         return {
             base:g.baseSurface().id,
             some:surfaces.length > 20,
-            kinds:[...new Set(surfaces.map(t => t.surface))],
+            kinds:[...new Set(surfaces.map(t => g.surfaceOf(t).id))],
             onFloors:[...g.gameMap.fixtures.values()].some(f => under(f) && g.isGroundRecord(under(f))),
             // (On open ground: what's under it, since a fixture may be in the way itself.)
             fixturesOpen:[...g.gameMap.fixtures.values()].every(f => !under(f) || g.isGroundRecord(under(f)))

@@ -292,7 +292,7 @@ test('along an edge, the clearer of the two solids beside the line counts', asyn
     expect(r).toEqual({oneSide:6, bothSides:0, iceBeside:3});
 });
 
-test('a broken wall leaves open ground of its solid, with the surface its solid leaves, or the base surface', async ({page}) => {
+test('a broken wall leaves open ground of its solid, with the surface mix its solid leaves, or like plain ground', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
@@ -304,13 +304,13 @@ test('a broken wall leaves open ground of its solid, with the surface its solid 
             c.ap = 100;
             g.playerAttack(c, x, 0);
             const t = g.gameMap.terrain.get(g.key(x, 0));
-            out.push([hc.solids.get(subtype).leaves, [t.solid, t.top ?? 0, t.surface ?? null],
+            out.push([hc.solids.get(subtype).leaves, [t.solid, t.top ?? 0, t.mix ?? null],
                 g.surfaceAt(x, 0).id, g.isOpen(x, 0)]);
         }
         return out;
     });
     expect(r).toEqual([
-        ['loose_stone', ['boulder', 0, 'loose_stone'], 'loose_stone', true],
+        ['loose_stone', ['boulder', 0, {gravel:30000}], 'loose_stone', true],
         [null, ['glass_wall', 0, null], 'stone_floor', true]
     ]);
 });

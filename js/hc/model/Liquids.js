@@ -140,9 +140,9 @@
         isLiquid: function(it) {return it?.kind === LIQUID && isObj(it.parts);},
         
         /*  A liquid (not yet an item: no id) of ml milliliters of id, a fluid or a mix (see
-            liquids.sharesOf). */
-        liquidOf: function(id, ml) {
-            const shares = pkg.liquids.sharesOf(id) ?? {};
+            liquids.sharesOf); or in shares ({fluid:share}). */
+        liquidOf: function(id, ml) {return this.liquidOfShares(pkg.liquids.sharesOf(id) ?? {}, ml);},
+        liquidOfShares: function(shares, ml) {
             return {kind:LIQUID, count:ml, parts:Object.fromEntries(Object.entries(shares).map(([f, s]) => [f, s * ml]))};
         },
         

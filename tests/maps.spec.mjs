@@ -9,7 +9,7 @@ test('with no save, the default map from init.json5 is played', async ({page}) =
         const {id, name, rules, tileGenerator, spawnGenerator} = hc.app.game.gameMap.def;
         return [id, name, rules, tileGenerator, spawnGenerator, hc.app.game.gameMap.tileGenerator.type];
     })).toEqual(['endless', 'Endless Play', {}, {type:'proximity', attrs:{
-        baseSurface:'stone_floor', surfaceMax:3, surfaceType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
+        surfaceMax:3, surfaceType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
     }, places:{}},
         {type:'proximity', attrs:{}}, 'proximity']);
 });

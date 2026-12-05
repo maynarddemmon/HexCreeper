@@ -1,5 +1,5 @@
-/*  Materials, solids and surfaces, from data/environs.json5 (see Subtypes.js): what a
-    cell's terrain is made of (see Terrain.js).
+/*  Materials, solids, surfaces and surface mixes, from data/environs.json5 (see
+    Subtypes.js): what a cell's terrain is made of, and what lies on it (see Terrain.js).
     
     A material has a hardness, which is the damage reduction (dr) of anything made of it,
     a density (not used yet), an opacity (0-100, default 100: how much it blocks sight)
@@ -14,18 +14,25 @@
     0: how hard it is to hit, as a piece's defense; see Attacks.strikeThing), and
     optionally the colors it's drawn in, fillColor and borderColor (any CSS color, or a
     --variable from index.html), in place of the usual wall colors, and leaves: the
-    surface it leaves when it's broken (else the map's base surface; one that isn't known
-    counts as none).
+    surface mix it leaves when it's broken (none if not given, or one that isn't known).
     
-    A surface is what's on a cell that isn't a wall: on open ground, what's underfoot,
+    What lies on a cell is a mix: so much of each part, {part:mL}, its parts being the
+    fluids and loose materials (the item kinds with "fluid", some "loose": gravel, dirt,
+    ice; see Liquids.js). A surface mix (environs.json5's "surfaceMixes") is one by name,
+    to put down (a generator's patch of loose stone or pool of water), given in
+    millimeters deep: a cell is TERRAIN_CELL_AREA square meters (1), so a millimeter deep
+    is a liter.
+    
+    A surface is what a cell that isn't a wall is like: on open ground, what's underfoot,
     which may be harder (or easier) going, like mud, ice or loose stone. It doesn't block
     sight or movement, but stepping onto it costs its moveCost (default 1) times an action
-    (see Combat.moveCost); fillColor is the color it's drawn in (else the usual floor). A
-    cell without one is its map's base surface. A hole has one too, for what it is: its
-    name, its fillColor (else the usual hole color) and shadowLength. fluid (optional) is
-    the liquid it has (a fluid's or a liquid mix's id: a stream's or a pool's water, a
-    lava pool's lava), which a piece of yours on it or next to it can drink, or fill a
-    flask with (see Items.js).
+    (see Combat.moveCost); fillColor is the color it's drawn in (else the usual floor).
+    Open ground's is the first surface whose when holds, in the data's order (as a
+    liquid's name is: see Liquids.js), for what lies on it and what it's on (see
+    surfaceFor), else its map's plain ground's. One without a when is what a hole can be,
+    for its name, its fillColor (else the usual hole color) and shadowLength, and mix:
+    the surface mix a hole of it is made holding (a lava pool's lava, which can be drunk
+    or filled from: see Items.fluidAt).
     
     Either may have a shadowLength: how long its shadow is, in hexes (how tall a wall is,
     or how deep a hole), else cfg.SHADOW's length. The light the shadows come from is
@@ -79,22 +86,92 @@
         getMaterials: function() {return materials.list();}
     }))('solid', parseSolid);
     
-    // {id:{name, description, fillColor, moveCost, fluid, noJump, offenseAdj, defenseAdj,
-    // shadowLength}}: fluid, the liquid (a fluid's or a mix's id: water) a piece on it or
-    // next to it can drink or fill a flask with, or null (see Items.js); noJump, whether a
-    // piece on it can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a
-    // piece on it adds to its accuracy and its defense (see Combat.hitChance);
-    // shadowLength, a hole's, as above.
-    pkg.surfaces = new Subtypes('surface', f => isText(f.fillColor) &&
+    // {id:{when, name, description, fillColor, moveCost, noJump, offenseAdj, defenseAdj,
+    // shadowLength, mix}}: when, as above (null: a hole's); noJump, whether a piece on it
+    // can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it
+    // adds to its accuracy and its defense (see Combat.hitChance); shadowLength and mix, a
+    // hole's, as above. (A when is checked once the parts are known: see
+    // defineSurfaceMixes.)
+    pkg.surfaces = new Subtypes('surface', f => isText(f.when) && f.when !== '' && isText(f.fillColor) &&
         (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
-        isText(f.fluid) && (f.noJump === undefined || typeof f.noJump === 'boolean') && isLength(f.shadowLength) &&
+        (f.noJump === undefined || typeof f.noJump === 'boolean') && isLength(f.shadowLength) && isText(f.mix) &&
         [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v))
         ? {
-            fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1, fluid:f.fluid || null,
+            when:f.when ?? null, fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1,
             noJump:f.noJump ?? false, offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0,
-            shadowLength:f.shadowLength ?? null
+            shadowLength:f.shadowLength ?? null, mix:f.mix || null
         }
         : null);
+    
+    // The surface mixes (see above), {id:{part:mL}}; and what a surface's when can use,
+    // its names (one list, so a formula's compiled once: see Attrs.evaluate), each 0
+    let surfaceMixes = {},
+        whenNames = [],
+        whenZeros = {};
+    
+    /*  environs.json5's surfaceMixes ({id:{part:mm}}, each part a fluid, a loose material
+        or a liquid mix, as its fluids: see Liquids.js), and a check of the surfaces' when
+        formulas, which go by the parts: after the liquids. A surface whose when doesn't
+        make sense is left out. Returns what's wrong, in words ([] if nothing). */
+    pkg.defineSurfaceMixes = data => {
+        const problems = [],
+            perMm = pkg.TERRAIN_CELL_AREA * 1000,
+            isPart = id => pkg.liquids.isLiquidId(id);
+        whenNames = [...pkg.liquids.parts(), 'depth', 'liquid', 'loose', ...materials.list().map(m => 'on_' + m.id)];
+        whenZeros = Object.fromEntries(whenNames.map(n => [n, 0]));
+        surfaceMixes = {};
+        for (const [id, m] of Object.entries(isObj(data?.surfaceMixes) ? data.surfaceMixes : {})) {
+            if (isObj(m) && Object.entries(m).every(([part, mm]) => isPart(part) && isNum(mm))) {
+                const mix = {};
+                for (const [part, mm] of Object.entries(m)) {
+                    for (const [f, share] of Object.entries(pkg.liquids.sharesOf(part))) {
+                        mix[f] = (mix[f] ?? 0) + Math.round(share * mm * perMm);
+                    }
+                }
+                surfaceMixes[id] = mix;
+            } else {
+                problems.push(`surface mix ${id} should be {part:mm}, of fluids, loose materials or liquid mixes ` +
+                    `there are: ${JSON.stringify(m)}`);
+            }
+        }
+        for (const s of pkg.surfaces.list()) {
+            const problem = s.when && s.when !== '*' ? pkg.attrs.formulaProblem(s.when, whenNames) : '';
+            if (problem) {
+                problems.push(`surface ${s.id} left out: its when ${problem}`);
+                pkg.surfaces.byId.delete(s.id);
+            }
+        }
+        return problems;
+    };
+    
+    /*  The surface mix id (see above): {part:mL}, a copy; null if there's none (or no id). */
+    pkg.surfaceMix = id => surfaceMixes[id] ? {...surfaceMixes[id]} : null;
+    
+    /*  The surface mixes' ids, as options for a component attr (see Attrs.choice): a
+        function giving [{value, label}], with none ('') first, if none. */
+    pkg.surfaceMixOptions = (none = false) => () => [...none ? [{value:'', label:'none'}] : [],
+        ...Object.keys(surfaceMixes).map(id => ({value:id, label:id}))];
+    
+    /*  The first surface whose when holds (see above) for a column of material (an id, or
+        none) with mix ({part:mL}, or none) on it, or null if none does. A when's values:
+        each part's depth in millimeters, by its id (0 if it isn't there); depth, liquid and
+        loose, the whole mix's, its fluids' and its loose materials'; and on_<material>, 1
+        for the column's material. */
+    pkg.surfaceFor = (material, mix) => {
+        const perMm = pkg.TERRAIN_CELL_AREA * 1000,
+            values = {...whenZeros};
+        for (const [part, ml] of Object.entries(mix ?? {})) {
+            const mm = ml / perMm;
+            values[part] = (values[part] ?? 0) + mm;
+            values.depth += mm;
+            values[pkg.items.get(part)?.loose ? 'loose' : 'liquid'] += mm;
+        }
+        if (material) values['on_' + material] = 1;
+        for (const s of pkg.surfaces.list()) {
+            if (s.when && (s.when === '*' || pkg.attrs.evaluate(s.when, whenNames, values))) return s;
+        }
+        return null;
+    };
     
     /*  Sets the light shadows come from (cfg.SHADOW: angle, color, blur, length, minSize) from
         environs.json5's "shadow", {id:value}: those given that are usable, with a warning for
