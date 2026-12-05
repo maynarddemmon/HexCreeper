@@ -1,10 +1,10 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, putFixture, cellOnPage, menuItem, T} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture, cellOnPage, menuItem, T} from './helpers.mjs';
 
 // Fixture kinds for these tests, made as init.json5's are (Subtypes.define's parse), so
 // they don't depend on its data. Each a feature unless it says.
 const KINDS = {
-    wall:{name:'Wall', composition:'flesh', hp:2, moveCost:0, coverage:100, destroyInto:'rubbish', floor:'mud'},
+    wall:{name:'Wall', composition:'flesh', hp:2, moveCost:0, coverage:100, destroyInto:'rubbish', leaves:'mud'},
     rubbish:{name:'Rubbish', moveCost:1.5},
     gate:{name:'Gate', composition:'flesh', state:{open:false}, moveCost:'open ? 1 : 0', coverage:'open ? 0 : 50'},
     hard:{name:'Hard', composition:'pinewood', hp:5, moveCost:0},
@@ -31,7 +31,7 @@ test.beforeEach(async ({page}) => {
             const entry = {type:'feature', description:'', ...k};
             F.byId.set(id, {id, name:entry.name, description:'', ...F.parse(entry, id)});
         }
-        hc.floors.get('mud').moveCost = 2;
+        hc.surfaces.get('mud').moveCost = 2;
         hc.app.game.gameMap.rules.apPool = hc.app.game.gameMap.rules.apRecovery = '3';
         hc.app.game.getPlayerCore().ap = 300;
     }, KINDS);
@@ -42,10 +42,10 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
         const ok = e => !!hc.fixtures.parse({type:'feature', ...e}, 'x');
         return {
             feature:ok({}),
-            gate:ok({state:{open:false, locks:2}, moveCost:'open && locks < 1 ? 1 : 0', coverage:'hp > 0 ? 100 : 0', composition:'oakwood', hp:4, floor:'mud', destroyInto:'wall'}),
+            gate:ok({state:{open:false, locks:2}, moveCost:'open && locks < 1 ? 1 : 0', coverage:'hp > 0 ? 100 : 0', composition:'oakwood', hp:4, leaves:'mud', destroyInto:'wall'}),
             bad:[
                 {state:{hp:1}}, {state:{open:'yes'}}, {state:[1]}, {composition:'cheese'}, {hp:0}, {hp:1.5},
-                {moveCost:'shut ? 0 : 1'}, {coverage:150}, {coverage:'open +'}, {floor:3}, {type:'trap'},
+                {moveCost:'shut ? 0 : 1'}, {coverage:150}, {coverage:'open +'}, {leaves:3}, {type:'trap'},
                 // Actions: sides it can be done from, a when that makes sense, a set of its
                 // state, onStep true or false; a shape it can be drawn as; orientable true
                 // or false.
@@ -64,7 +64,7 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
 });
 
 test('a step onto a fixture costs its moveCost times the floor\'s', async ({page}) => {
-    await putTile(page, 1, 0, 'floor', 'mud');
+    await putTerrain(page, 1, 0, 'ground', 'mud');
     await putFixture(page, 1, 0, 'rubbish');
     await putFixture(page, 0, 1, 'rubbish');
     const r = await page.evaluate(() => {
@@ -108,7 +108,7 @@ test('a fixture blocks as much sight as its material\'s opacity times its covera
     expect(r).toEqual([0.5, 0, 1, false, true]);
 });
 
-test('a fixture with HP in the way can be broken with Attack (a step into it does nothing); it leaves its floor and destroyInto', async ({page}) => {
+test('a fixture with HP in the way can be broken with Attack (a step into it does nothing); it leaves its surface and destroyInto', async ({page}) => {
     await putFixture(page, 1, 0, 'wall');
     await putFixture(page, 0, 1, 'hard');
     const r = await page.evaluate(() => {
@@ -124,7 +124,7 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
         out.push(g.gameMap.fixtures.get(hc.cellKey(1, 0)).hp);
         g.playerAttack(c, 1, 0);
         const f = g.gameMap.fixtures.get(hc.cellKey(1, 0));
-        out.push(f.subtype, f.revealedAt === g.turn, g.gameMap.tiles.get(hc.cellKey(1, 0))?.subtype, g.isOpen(1,
+        out.push(f.subtype, f.revealedAt === g.turn, g.gameMap.terrain.get(hc.cellKey(1, 0))?.surface, g.isOpen(1,
             0), [c.x, c.y]);
         return out;
     });
@@ -362,7 +362,7 @@ test('opening a door lets sight through it at once, and paths', async ({page}) =
     await putDoor(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        for (const [x, y] of [[1, -1], [2, -1], [0, 1], [1, 1]]) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+        for (const [x, y] of [[1, -1], [2, -1], [0, 1], [1, 1]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
         out.push(g.cellsInSight().has(hc.cellKey(4, 0)), g.isOpen(1, 0));
         g.playerUse(c, 1, 0, 'open');
         out.push(g.cellsInSight().has(hc.cellKey(4, 0)), g.isOpen(1, 0));
@@ -442,15 +442,15 @@ test('the proximity generator puts doors (doorTable) in the gaps of solid walls,
     expect((await doorsMade(page)).length).toBe(0);
 });
 
-// The cells reached from the start, over cells with no solid or hole tile (doors are
-// fixtures, so this goes through them), in the blocks made.
+// The cells reached from the start, over open ground (no wall or hole: doors are fixtures,
+// so this goes through them), in the blocks made.
 const reachedFromStart = page => page.evaluate(() => {
     const g = hc.app.game, T = g.gameMap.tileGenerator,
         seen = new Set(['0,0']), todo = [[0, 0]];
     for (const [x, y] of todo) {
         for (const [dx, dy] of hc.hex.dirs) {
-            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
-            if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
+            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.terrain.get(hc.cellKey(x + dx, y + dy));
+            if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || g.isGroundRecord(t))) {
                 seen.add(k);
                 todo.push([x + dx, y + dy]);
             }
@@ -510,7 +510,7 @@ test('pointing at a fixture says its state in its kind\'s words (describe)', asy
 const doorInWall = (page, barred = false) => page.evaluate(barred => {
     const g = hc.app.game, c = g.getPlayerCore();
     for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
-    for (let y = -20; y <= 20; y++) if (y !== 0) g.gameMap.tiles.set(g.key(2, y), g.makeTile(2, y, 'solid', 'boulder'));
+    for (let y = -20; y <= 20; y++) if (y !== 0) g.gameMap.terrain.set(g.key(2, y), g.makeWall(2, y, 'boulder'));
     g.gameMap.fixtures.set(hc.cellKey(2, 0), {...g.makeFixture(2, 0, 'door'), facing:0, revealedAt:g.turn,
         shown:true, state:{open:false, barred}});
     g.gameMap.tileGenerator.piecesMoved = () => {};

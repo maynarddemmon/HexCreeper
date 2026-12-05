@@ -413,7 +413,8 @@
         // ---- Jump ----
         /*  The cells piece id could jump to on view, [{x, y}]: the twelve two steps away,
             straight over one cell or between two. It may jump over holes and pieces, but not
-            over a solid: the cell it passes over, or one of the two, mustn't be solid. It
+            over a wall: the cell it passes over, or one of the two, mustn't be a wall (or a
+            fixture in the way: see Terrain.blocksJumps). It
             must be able to stand where it lands (open, with no piece there), and since
             nothing linked to it moves, each of its links must end in range. With
             overGaps, only jumps over cells it couldn't stand on (not open: holes, say),
@@ -424,9 +425,9 @@
                 range = this.gameMap.rules.linkRange,
                 dist = (a, b) => this._dist(a, b),
                 [px, py] = posOf(id),
-                // (Not from a floor that says so: mud, water. See Solids.js, floors. Nor an
+                // (Not from a surface that says so: mud, water. See Terrain.surfaceAt. Nor an
                 // overloaded piece.)
-                stuck = this.floorAt(px, py)?.noJump || view.pinned?.(id),
+                stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id),
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
@@ -475,8 +476,8 @@
             return out;
         },
         
-        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over a solid, so
-            one of them mustn't be solid. */
+        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over walls only,
+            so one of them mustn't be one (see Terrain.blocksJumps). */
         canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
         
         /*  Jumps piece p to (x, y), if it can (jumpCells; an enemy won't land on harm). It
@@ -543,12 +544,12 @@
                     // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture.)
                     const g = this.pieces.get(id),
                         t = this.pieceAt(x, y),
-                        tile = this.gameMap.tiles.get(this.key(x, y));
+                        wall = this.wallAt(x, y);
                     let hit = null;
                     if (t && t.owner !== g.owner) {
                         hit = {attacker:g, target:t};
-                    } else if (this.canBreak(g, tile)) {
-                        hit = {attacker:g, target:tile, solid:true};
+                    } else if (this.canBreak(g, wall)) {
+                        hit = {attacker:g, target:wall, solid:true};
                     }
                     return hit;
                 }

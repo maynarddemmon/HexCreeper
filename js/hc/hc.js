@@ -151,11 +151,13 @@
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
         COST_VARS: ['coreLevel', 'maxLevel', 'levels'], // the cost rules': your core's level, your highest, and your pieces' together (see Game.costRule)
         
-        // Tile Types (the terrain: a cell with none is plain floor; heals, harms and loot
-        // are fixtures: see Fixtures.js)
-        TILE_TYPE_FLOOR:'floor',
-        TILE_TYPE_HOLE:'hole',
-        TILE_TYPE_SOLID:'solid',
+        // Terrain heights (see Terrain.js): a cell's top is in steps of a tenth of a meter
+        // from its map's base (0). A map's frame is its bottom and its ceiling (its tile
+        // generator's attrs, in meters), by default these: a top at the ceiling is a wall,
+        // at the bottom a hole.
+        TERRAIN_STEPS_PER_METER:10,
+        TERRAIN_BOTTOM:-10,
+        TERRAIN_CEILING:10,
         
         // Fixture Types (see Fixtures.js)
         FIXTURE_HEAL,
@@ -214,7 +216,7 @@
             
             // Shadows of solids and holes (see Render.js), from one light: angle (degrees
             // clockwise from pointing right, so 90 is straight down), color, blur (px) and
-            // length (in hexes, unless a solid or hole subtype says: its shadowLength).
+            // length (in hexes, unless a solid or a surface says: its shadowLength).
             // data/environs.json5's "shadow" goes over these. on: whether they're drawn (a
             // preference); minSize: zoomed out past this (a hex this many px across), they
             // aren't (they'd hardly show, and with many solids they're slow).
@@ -292,7 +294,7 @@
             
             // Fog of war: you see enemies only on cells in sight of one of your pieces: within
             // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centers not
-            // blocked by solid tiles. Tiles stay shown once seen.
+            // blocked by walls. Terrain stays shown once seen.
             VISION:{
                 fog:true
             }

@@ -26,7 +26,7 @@
 		"hobgoblin_pikeman":{"name":"Hobgoblin Pikeman","description":"A hobgoblin with a long pike, striking from behind the line.","species":"hobgoblin","backgrounds":[[1,"denizen"]],"stats":{"str":13},"hp":8,"xp":10,"items":["pike"]},
 		"hobgoblin_reaver":{"name":"Hobgoblin Reaver","description":"A big goblin with a cruel blade.","species":"hobgoblin","backgrounds":[[1,"reaver"]],"hp":13,"xp":15,"items":["long_sword","belt_pouch",{"kind":"mushroom_jerky","count":1},{"kind":"centipede_jerky","count":[0,1]}]}
 	},
-	"floors":{
+	"surfaces":{
 		"loose_stone":{"name":"Loose stone","description":"Rocks that shift underfoot.","moveCost":1.5,"fillColor":"#4e4b47","offenseAdj":-1,"defenseAdj":-1},
 		"mud":{"name":"Mud","description":"Thick mud that sucks at your feet.","moveCost":1.75,"fillColor":"#4a3f33","offenseAdj":-3,"defenseAdj":-3,"noJump":true},
 		"ice":{"name":"Ice","description":"Slick ice.","moveCost":1.5,"fillColor":"#8ac","offenseAdj":-3,"defenseAdj":-3},
@@ -34,8 +34,8 @@
 		"pool":{"name":"Pool","description":"A pool of water.","moveCost":2,"fillColor":"#039","fluid":"water","offenseAdj":-8,"defenseAdj":-8,"noJump":true}
 	},
 	"solids":{
-		"stone_wall":{"name":"Granite wall","composition":"granite","hp":30,"floor":"loose_stone"},
-		"boulder":{"name":"Boulder","composition":"basalt","hp":12,"floor":"loose_stone"}
+		"stone_wall":{"name":"Granite wall","composition":"granite","hp":30,"leaves":"loose_stone"},
+		"boulder":{"name":"Boulder","composition":"basalt","hp":12,"leaves":"loose_stone"}
 	},
 	"fixtures":{
 		"barricade":{"type":"feature","name":"Barricade","description":"Planks nailed across the way.","composition":"pinewood","hp":10,"coverage":80,"defense":2,"moveCost":0,"destroyInto":"broken_barricade","fillColor":"#7a5a3a","borderColor":"#5a4028"},

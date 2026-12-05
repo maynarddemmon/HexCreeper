@@ -145,18 +145,18 @@ test('a map\'s bridges are the level_bridge solid, which nothing makes anything 
         const g = hc.app.game;
         g.mapDef = {...g.mapDef, bridges:hc.bridges.parse(pair, 'T')};
         g.reset();
-        const m = g.gameMap, tile = () => m.tiles.get(hc.cellKey(1, -10))?.subtype ?? null, out = {};
-        out.made = [tile(), m.tiles.get(hc.cellKey(61, -10))?.subtype, g.isOpen(1, -10)];
+        const m = g.gameMap, tile = () => m.terrain.get(hc.cellKey(1, -10))?.solid ?? null, out = {};
+        out.made = [tile(), m.terrain.get(hc.cellKey(61, -10))?.solid, g.isOpen(1, -10)];
         // Generators and breaking can't change them
-        m.tiles.set(hc.cellKey(1, -10), g.makeTile(1, -10, 'floor', 'mud'));
-        m.tiles.delete(hc.cellKey(1, -10));
+        m.terrain.set(hc.cellKey(1, -10), g.makeGround(1, -10, 'mud'));
+        m.terrain.delete(hc.cellKey(1, -10));
         out.kept = tile();
         const c = g.getPlayerCore();
-        out.breakable = g.canBreak(c, m.tiles.get(hc.cellKey(1, -10)));
+        out.breakable = g.canBreak(c, m.terrain.get(hc.cellKey(1, -10)));
         // Saved and loaded, still locked
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        g.gameMap.tiles.delete(hc.cellKey(1, -10));
-        out.saved = [g.gameMap.tiles.get(hc.cellKey(1, -10))?.subtype, !!g.gameMap.bridges.byId.get('a').twin];
+        g.gameMap.terrain.delete(hc.cellKey(1, -10));
+        out.saved = [g.gameMap.terrain.get(hc.cellKey(1, -10))?.solid, !!g.gameMap.bridges.byId.get('a').twin];
         return out;
     }, [
         {id:'a', from:[0, -10], dir:'e', length:3, face:'ne', to:{bridge:'b'}},
@@ -278,7 +278,7 @@ test('sight and the line of fire go through a bridge; a solid past its face bloc
         out.seen = [g.inSight(62, -6), g.inSight(62, -8), g.inSight(62, -2)];
         out.way = (({dist, bridge}) => [dist, bridge?.id])(g.wayTo(c, {x:62, y:-8}));
         out.fire = !!g.lineOfFire(c, {x:62, y:-8});
-        g.gameMap.tiles.set(hc.cellKey(62, -6), g.makeTile(62, -6, 'solid', 'stone_wall'));
+        g.gameMap.terrain.set(hc.cellKey(62, -6), g.makeWall(62, -6, 'stone_wall'));
         g._sightKey = null;
         out.blocked = [g.lineOfFire(c, {x:62, y:-8}), g.inSight(62, -8)];
         return out;

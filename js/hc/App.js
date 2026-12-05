@@ -48,7 +48,6 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
             formatAp, formatXp, formatWeight, clamp,
             VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
@@ -1169,16 +1168,16 @@
                         status = auto;
                     } else if (V.hover) {
                         // A named enemy you can see under the pointer: what it is, and its status
-                        // effects. A solid, or a fixture you know of that can be broken: what
+                        // effects. A wall, or a fixture you know of that can be broken: what
                         // it is and how tough. A hole, or another fixture you know of: what it
-                        // is. Its floor: what it is, and its cost.
+                        // is. Open ground's surface: what it is, and its cost.
                         const at = game.pieceAt(V.hover.x, V.hover.y),
                             enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
                             sel = game.getSelected(),
-                            tile = game.tileAt(V.hover.x, V.hover.y),
-                            solid = tile?.kind === TILE_TYPE_SOLID ? pkg.solids.get(tile.subtype) : null,
+                            tile = game.terrainAt(V.hover.x, V.hover.y),
+                            solid = game.solidOf(tile) ?? null,
                             fixture = game.fixtureAt(V.hover.x, V.hover.y),
-                            other = fixture ? game.fixtureType(fixture) : tile?.kind === TILE_TYPE_HOLE ? pkg.holes.get(tile.subtype) : null,
+                            other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
                             known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(V.hover.x, V.hover.y));
                         if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(V.hover.x, V.hover.y)))) {
                             // With one of your pieces selected, then how it and the enemy
@@ -1231,14 +1230,15 @@
                             if (words.length) {
                                 status = i18n('status-tile', status, words.join(', '));
                             }
-                            // A floor (a floor tile, or the map's base floor where there's no
-                            // tile): what it is and, if it isn't 1, what a step onto it costs
-                            // (after any fixture on it).
-                            const floor = tile?.kind === TILE_TYPE_FLOOR ? pkg.floors.get(tile.subtype) : !tile ? game.baseFloor() : null;
+                            // Open ground's surface (its own, or its map's base surface): what
+                            // it is and, if it isn't 1, what a step onto it costs (after any
+                            // fixture on it).
+                            const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
+                                game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
                                 // (Times a fixture's you know of, if it isn't in the way.)
                                 const cost = fixture && !game.fixtureBlocks(fixture.x, fixture.y) ? floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost,
-                                    // (And what standing on it does: see Solids.js, floors.)
+                                    // (And what standing on it does: see Solids.js, surfaces.)
                                     footing = [
                                         floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
                                         floor.defenseAdj ? i18n('status-floor-defense', signed(floor.defenseAdj)) : '',

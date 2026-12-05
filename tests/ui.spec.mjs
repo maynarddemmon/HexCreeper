@@ -225,7 +225,7 @@ test('W and X go up and down, zigzagging, and to the other side when the next is
     // Up-left is next, but blocked, so up-right.
     await page.evaluate(() => {
         const g = hc.app.game;
-        g.gameMap.tiles.set(g.key(0, -1), g.makeTile(0, -1, 'solid', 'boulder'));
+        g.gameMap.terrain.set(g.key(0, -1), g.makeWall(0, -1, 'boulder'));
     });
     await press('w');
     expect(await core()).toEqual([1, -1]);

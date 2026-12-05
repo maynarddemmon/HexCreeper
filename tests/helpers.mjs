@@ -245,7 +245,7 @@ export const framing = async (page, cells) => {
     }, cells);
 };
 
-/*  Clears the board for a rules test: no enemies, no tiles, and no waves, so a test can
+/*  Clears the board for a rules test: no enemies, no terrain, and no waves, so a test can
     place exactly what it needs. Combat is made sure, so rules tests don't depend on the
     dice (see Combat.js; combat.spec tests the rolls): every attack hits and does 1 damage,
     a piece of yours has 2 HP and a creeper (an enemy without a name) 1. And every
@@ -256,7 +256,7 @@ export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
         sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:[1, 1], penetration:0, armor:0, hp});
     for (const e of g.piecesOf('enemy')) g.removePiece(e);
-    g.gameMap.tiles.clear();
+    g.gameMap.terrain.clear();
     g.gameMap.fixtures.clear();
     g.gameMap.ground.clear();
     g.gameMap.spawnGenerator.spawnWave = () => {};
@@ -299,14 +299,15 @@ export const setComponentAttrs = (page, {tile = {}, spawn = {}, ai = {}}) => pag
     Object.assign(g.gameMap.enemyAI.attrs, ai);
 }, [tile, spawn, ai]);
 
-/*  Puts a tile (a solid or hole) at (x, y), made as the game makes them (Game.makeTile),
-    with props on top. Returns it. */
-export const putTile = (page, x, y, kind, subtype, props = {}) => page.evaluate(([x, y, kind, subtype, props]) => {
+/*  Puts terrain at (x, y), made as the game makes it (see Terrain.makeWall): what is 'wall'
+    (id a solid), 'hole' or 'ground' (id a surface), with props on top. Returns its record. */
+export const putTerrain = (page, x, y, what, id, props = {}) => page.evaluate(([x, y, what, id, props]) => {
     const g = hc.app.game,
-        t = {...g.makeTile(x, y, kind, subtype), ...props};
-    g.gameMap.tiles.set(g.key(x, y), t);
+        make = {wall:g.makeWall, hole:g.makeHole, ground:g.makeGround}[what],
+        t = {...make.call(g, x, y, id), ...props};
+    g.gameMap.terrain.set(g.key(x, y), t);
     return t;
-}, [x, y, kind, subtype, props]);
+}, [x, y, what, id, props]);
 
 /*  Puts a fixture (heal, harm or loot) of kind subtype at (x, y), made as the game makes
     them (Game.makeFixture), already revealed, with its magnitude shown, and props on top.

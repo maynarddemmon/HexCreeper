@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
 
 /*  Fixtures (heals, harms and loot): their kinds' properties (Fixtures.js). Most tests use
     kinds of their own, so editing the game's data doesn't break them. */
@@ -150,9 +150,9 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     await putHidden(page, 1, 0, 'hidden');
     await putHidden(page, -3, 0, 'near');
     // A wall between the core and (0, 2), with a "near" fixture behind it.
-    await putTile(page, 0, 1, 'solid', 'stone_wall');
-    await putTile(page, -1, 2, 'solid', 'stone_wall');
-    await putTile(page, 1, 1, 'solid', 'stone_wall');
+    await putTerrain(page, 0, 1, 'wall', 'stone_wall');
+    await putTerrain(page, -1, 2, 'wall', 'stone_wall');
+    await putTerrain(page, 1, 1, 'wall', 'stone_wall');
     await putHidden(page, 0, 2, 'near');
     const revealed = () => page.evaluate(() => {
         const g = hc.app.game;

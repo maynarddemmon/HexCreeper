@@ -157,7 +157,7 @@
                         where(game.fixtureType(holder).name, dir),
                     // A stream or pool's section: something to drink, or fill a flask from
                     sourceSection = s => ({
-                        ref:s.ref, title:where(s.floor.name, s.dir), totals:null, open:true, expanded:null, rows:[],
+                        ref:s.ref, title:where(s.surface.name, s.dir), totals:null, open:true, expanded:null, rows:[],
                         note:['inv-source', game.liquidName(game.liquidOf(s.fluid, 1))], drink:why(game.drinkProblem(p, s.ref))
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in

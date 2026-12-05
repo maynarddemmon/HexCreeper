@@ -46,8 +46,8 @@ test('a bridge at a place: room made for it on its map, its twin made on the oth
         return {
             maps:[...g.maps.keys()], live:g.liveMaps().map(m => m.id),
             rows:[ab.cells.length, bb?.cells.length, ab.d === bb?.d, ab.sign === -bb?.sign],
-            solid:ab.cells.every(cell => a.tiles.get(g.key(cell.x, cell.y))?.subtype === 'level_bridge') &&
-                bb.cells.every(cell => b.tiles.get(g.key(cell.x, cell.y))?.subtype === 'level_bridge'),
+            solid:ab.cells.every(cell => a.terrain.get(g.key(cell.x, cell.y))?.solid === 'level_bridge') &&
+                bb.cells.every(cell => b.terrain.get(g.key(cell.x, cell.y))?.solid === 'level_bridge'),
             open:front.every(([x, y]) => g.withMap(a, () => g.isOpen(x, y))),
             joined:[ab.twin === bb, bb?.twin === ab, ab.move?.map((v, i) => v + bb.move[i]), ab.mapId, bb?.mapId],
             // (Each where its map is in the world: see GameMap.js, World)
@@ -216,7 +216,7 @@ test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not 
             ctx = V.canvas.getContext('2d'),
             color = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
             blue = ([cr, , cb]) => cb > cr,
-            bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.tiles.has(g.key(bx, by)),
+            bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.terrain.has(g.key(bx, by)),
             onScreen = q => q[3] === 255,
             {via, direct} = g.seenThrough(),
             through = [...via.get(ab) ?? []].map(k => hc.keyCell(k))
@@ -248,7 +248,7 @@ test('throws and shots reach across: a solid on the other map a target, what lan
                 g.cellDist(c, {x:ox, y:oy}) < g.cellDist(c, {x, y}))),
             [ex, ey] = across.find(([x, y]) => g.cellDist({x, y}, {x:wx, y:wy}) >= 2);
         g.gameMap.rules.ammoBreak = '0';
-        g.world.tiles.set(g.key(wx, wy), g.makeTile(wx, wy, 'solid', 'stone_wall'));
+        g.world.terrain.set(g.key(wx, wy), g.makeWall(wx, wy, 'stone_wall'));
         g._sightKey = null;
         const darts = g.makeItem('dart', 5);
         g.addItem(c, darts, true);

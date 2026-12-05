@@ -20,7 +20,8 @@ JS.Packages(file => {
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
         'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
         'hc.COST_VARS','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS',
-        'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE'
+        'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE',
+        'hc.TERRAIN_STEPS_PER_METER','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING'
     );
     
     file(HC_ROOT + '../../lib/json5.min.js').provides('JSON5');
@@ -51,7 +52,7 @@ JS.Packages(file => {
     
     // Tile
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc');
-    file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.holes','hc.floors','hc.defineShadow').requires('hc.Subtypes','hc.cfg');
+    file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow').requires('hc.Subtypes','hc.cfg');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions').requires(
         'hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.ITEM_GOLD','hc.Decayable'
     );
@@ -66,8 +67,8 @@ JS.Packages(file => {
     file(MAP_SPAWN_ROOT + 'CavernsSpawnGenerator.js').provides('hc.CavernsSpawnGenerator').requires('hc.SpawnGenerator','hc.hexDist','hc.attrs','hc.enemies');
     
     // Map Tile Generators
-    file(MAP_TILE_ROOT + 'ProximityTileGenerator.js').provides('hc.ProximityTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.hexDist');
-    file(MAP_TILE_ROOT + 'CavernsTileGenerator.js').provides('hc.CavernsTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures');
+    file(MAP_TILE_ROOT + 'ProximityTileGenerator.js').provides('hc.ProximityTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.hexDist','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
+    file(MAP_TILE_ROOT + 'CavernsTileGenerator.js').provides('hc.CavernsTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
     
     // Map EnemyAI Generators
     file(MAP_ENEMY_AI_ROOT + 'EnemyAI.js').provides('hc.EnemyAI').requires('hc.MapComponent');

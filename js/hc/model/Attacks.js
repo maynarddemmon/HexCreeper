@@ -38,7 +38,7 @@
     
     const {
             attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE, rollD100
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -371,31 +371,32 @@
             return took;
         },
         
-        // ---- Solids and fixtures ----
-        // In attack mode (or throwing), a solid or a fixture with HP (a barricade, a chest)
-        // can be attacked as an enemy is, anywhere in range: its defense (a solid subtype's,
-        // or a fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its
-        // DR (its material's hardness), after penetration (see Terrain.damageSolid,
+        // ---- Walls and fixtures ----
+        // In attack mode (or throwing), a wall or a fixture with HP (a barricade, a chest)
+        // can be attacked as an enemy is, anywhere in range: its defense (its solid's, or a
+        // fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its DR
+        // (its material's hardness), after penetration (see Terrain.damageWall,
         // Fixtures.damageFixture), whether or not that could do it any harm. A step into one
         // attacks it only if it could (see Terrain.canBreak).
         
         /*  What piece p could attack at (x, y): {target, solid, fixture}, an enemy there, else
-            a fixture with HP, else a solid (of a subtype that's known); or null. */
+            a fixture with HP, else a wall (of a solid that's known: solid, its terrain
+            record); or null. */
         thingAt: function(p, x, y) {
             const q = this.pieceAt(x, y),
                 f = this.fixtureAt(x, y),
-                tile = this.gameMap.tiles.get(this.key(x, y));
+                wall = this.wallAt(x, y);
             return q ? (q.owner !== p.owner ? {target:q} : null) :
                 f && f.hp != null ? {target:f, fixture:true} :
-                tile?.kind === TILE_TYPE_SOLID && pkg.solids.get(tile.subtype) ? {target:tile, solid:true} : null;
+                this.solidOf(wall) ? {target:wall, solid:true} : null;
         },
         
-        /*  Solid or fixture t's defense (see above), and its DR. */
+        /*  Wall or fixture t's defense (see above), and its DR. */
         thingDefense: function(t, solid) {
-            return solid ? pkg.solids.get(t.subtype)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
+            return solid ? this.solidOf(t)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
         },
         thingDr: function(t, solid) {
-            return solid ? pkg.solids.get(t.subtype)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
+            return solid ? this.solidOf(t)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
         },
         
         /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
@@ -418,7 +419,7 @@
         
         /*  Piece a attacks solid or fixture t (with attack, if given: see attackOption): a
             hit roll (see thingHitChance), then its damage (see above); what's thrown or shot
-            lands by it (in the cell before it, on the way, for a solid). Returns whether it
+            lands by it (in the cell before it, on the way, for a wall). Returns whether it
             broke it. */
         strikeThing: function(a, t, solid, attack) {
             // (What a throw or a shot does shows once it lands: see Animation.flight)
@@ -430,7 +431,7 @@
                 if (roll > this.thingHitChance(a, t, solid, attack)) {
                     this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
                 } else {
-                    broken = solid ? this.damageSolid(t, a, attack) : this.damageFixture(t, a, attack);
+                    broken = solid ? this.damageWall(t, a, attack) : this.damageFixture(t, a, attack);
                 }
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly);
                 return broken;
@@ -438,12 +439,11 @@
         },
         
         /*  The cell next to t on the way from piece a: next to t (through a bridge too), a
-            step nearer a, and not a solid (a's own, if there's none). */
+            step nearer a, and not a wall (a's own, if there's none). */
         cellBefore: function(a, t) {
             const dist = this.cellDist(a, t),
                 near = this.neighbors(t.x, t.y).map(([x, y]) => ({x, y}))
-                    .find(c => this.cellDist(a, c) === dist - 1 &&
-                        this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
+                    .find(c => this.cellDist(a, c) === dist - 1 && !this.isWall(c.x, c.y));
             return near ? [near.x, near.y] : [a.x, a.y];
         },
         
@@ -462,7 +462,7 @@
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
             }
             // (Into a hole, it's lost: for now, gone)
-            if (one && this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_HOLE) {
+            if (one && this.isHole(x, y)) {
                 this.fx(x, y, i18n('fx-lost', this.itemLabel(one)), '--miss', {});
             } else if (one) {
                 this.addItem(this.groundAt(x, y, true), one, true);

@@ -42,7 +42,7 @@
                    {flankSetup:0}: see SquadAI.js)
         swarm      how many more of your pieces there are, linked to the hero (0): a fight
                    is lost when the hero (your core) is
-        terrain    'open' (the default: plain floor) or 'mixed': floor tiles scattered
+        terrain    'open' (the default: plain ground) or 'mixed': surfaces scattered
                    round the arena, a sixth each of loose stone, mud and stream (for
                    footing: see Solids.js)
     
@@ -52,7 +52,7 @@
     hasn't equipped, by expected damage: Attack and Throw), else steps toward the nearest
     enemy, while it has the points, then the turn ends. It never throws its weapon, picks
     nothing up and doesn't keep its distance. A better player would do better, so these numbers are on the hard
-    side. The arena: no solids, no spawning, and no levelling in the fight beyond what kills
+    side. The arena: no walls, no spawning, and no levelling in the fight beyond what kills
     give. Each row also has aiMs: the enemies' turns' time, on average a turn (ms). */
 (pkg => {
     'use strict';
@@ -65,7 +65,7 @@
             train:null, favor:null
         },
         
-        // Mixed terrain's floors, each with its share of the arena's cells (the rest plain)
+        // Mixed terrain's surfaces, each with its share of the arena's cells (the rest plain)
         MIXED = [['loose_stone', 1 / 6], ['mud', 1 / 6], ['stream', 1 / 6]],
         
         // The groups to fight, [{name, pick(rng)}], from opts and the map's challengeTable.
@@ -83,17 +83,17 @@
             game.seed = seed;
             game.reset();
             game.gameMap.rules = {...game.gameMap.rules, ...pkg.settings.cleanRules(opts.rules, 'Simulation')};
-            // An empty arena: no tiles, nothing spawning, nothing new revealed.
-            game.gameMap.tiles.clear();
+            // An empty arena: no terrain, nothing spawning, nothing new revealed.
+            game.gameMap.terrain.clear();
             game.gameMap.fixtures.clear();
             for (const e of game.piecesOf('enemy')) game.removePiece(e);
             const rng = pkg.makeRng(seed);
             if (opts.terrain === 'mixed') {
                 for (const {x, y} of pkg.hex.disk(0, 0, 10)) {
                     let r = rng();
-                    for (const [floor, share] of MIXED) {
+                    for (const [surface, share] of MIXED) {
                         if (r >= 0 && r < share && hexDist({x, y}, {x:0, y:0}) > 0) {
-                            game.gameMap.tiles.set(game.key(x, y), game.makeTile(x, y, 'floor', floor));
+                            game.gameMap.terrain.set(game.key(x, y), game.makeGround(x, y, surface));
                         }
                         r -= share;
                     }

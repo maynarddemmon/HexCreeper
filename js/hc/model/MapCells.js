@@ -11,7 +11,6 @@
 (pkg => {
     'use strict';
     
-    const {TILE_TYPE_SOLID} = pkg;
     
     pkg.MapCells = class {
         /*  Map m's cells, in game. */
@@ -38,20 +37,32 @@
             return Math.abs(x - this.ox) <= limit && Math.abs(y - this.oy) <= limit;
         }
         
-        // ---- Tiles ----
-        /*  The tile on its cell (x, y), or undefined. */
-        tile(x, y) {return this.map.tiles.get(this.key(x, y));}
-        hasTile(x, y) {return this.map.tiles.has(this.key(x, y));}
+        // ---- Terrain (see Terrain.js) ----
+        /*  The terrain record on its cell (x, y), or undefined (its plain ground). */
+        terrain(x, y) {return this.map.terrain.get(this.key(x, y));}
+        hasTerrain(x, y) {return this.map.terrain.has(this.key(x, y));}
         
-        /*  Puts a tile of kind and subtype on its cell (x, y) (see Terrain.makeTile). */
-        setTile(x, y, kind, subtype) {
+        /*  Its cell (x, y) is plain ground again, with no record. */
+        clearTerrain(x, y) {this.map.terrain.delete(this.key(x, y));}
+        
+        /*  Whether its cell (x, y) is a wall, or a hole (see Terrain.isWallRecord). */
+        isWall(x, y) {return this.game.isWallRecord(this.terrain(x, y));}
+        isHole(x, y) {return this.game.isHoleRecord(this.terrain(x, y));}
+        
+        /*  Makes its cell (x, y) a wall of the solid solid; a hole, the surface surface what
+            it is; or open ground with surface on it (see Solids.js, Terrain.makeWall). */
+        setWall(x, y, solid) {
             const [wx, wy] = this.at(x, y);
-            this.map.tiles.set(pkg.cellKey(wx, wy), this.game.makeTile(wx, wy, kind, subtype));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
         }
-        deleteTile(x, y) {this.map.tiles.delete(this.key(x, y));}
-        
-        /*  Whether its cell (x, y) has a solid tile. */
-        isSolid(x, y) {return this.tile(x, y)?.kind === TILE_TYPE_SOLID;}
+        setHole(x, y, surface) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map));
+        }
+        setSurface(x, y, surface) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, surface));
+        }
         
         // ---- Fixtures ----
         /*  The fixture on its cell (x, y), or undefined. */

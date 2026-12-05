@@ -680,14 +680,14 @@
             a's and d's own, if they're known already; and attack, a's reach, throw or shot:
             see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
-            // (Each with what the floor it's on adds: see Solids.js, floors; and d's defense
+            // (Each with what the surface it's on adds: see Terrain.surfaceAt; and d's defense
             // with what being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
-                        (this.floorAt(ax, ay)?.offenseAdj ?? 0),
-                    defense:(at?.defense ?? this.defenseOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
+                        (this.surfaceAt(ax, ay)?.offenseAdj ?? 0),
+                    defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));

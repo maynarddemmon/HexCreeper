@@ -89,8 +89,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, TILE_TYPE_HOLE,
-            MAX_INCREMENT,
+            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween
         } = pkg,
@@ -1258,18 +1257,16 @@
         },
         
         // ---- Eating and drinking ----
-        /*  The fluid on the floor at (x, y) (a stream's, a pool's), or in the hole there (a
-            lava pool's: see Solids.js): {floor (the floor or hole kind), fluid (its item
-            kind's id)}, or null. */
+        /*  The liquid at (x, y): its surface's fluid (a stream's, a pool's, or a lava pool's,
+            a hole: see Terrain.surfaceAt), {surface, fluid (a fluid's or a liquid mix's
+            id)}, or null. */
         fluidAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y)),
-                floor = t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) :
-                    t.kind === TILE_TYPE_HOLE ? pkg.holes.get(t.subtype) : null) : this.baseFloor();
-            return floor?.fluid ? {floor, fluid:floor.fluid} : null;
+            const surface = this.surfaceAt(x, y);
+            return surface?.fluid ? {surface, fluid:surface.fluid} : null;
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, each {ref
-            ('source:x,y'), x, y, dir (as reachHolders'), floor, fluid}. */
+            ('source:x,y'), x, y, dir (as reachHolders'), surface, fluid}. */
         fluidSources: function(p) {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {

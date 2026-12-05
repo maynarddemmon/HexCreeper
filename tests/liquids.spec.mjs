@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, readData} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -231,8 +231,8 @@ test('a piece passed out can be roused once its blood alcohol is down to drunk',
 });
 
 test('pools and lava pools are sources of their liquids: what will go in a flask, or a ceramic vessel', async ({page}) => {
-    await putTile(page, 1, 0, 'hole', 'lava_pool');
-    await putTile(page, 0, 1, 'floor', 'brine_pool');
+    await putTerrain(page, 1, 0, 'hole', 'lava_pool');
+    await putTerrain(page, 0, 1, 'ground', 'brine_pool');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), pot = g.makeItem('ceramic_vessel'), out = [];
         g.gameMap.rules.apPool = '10';

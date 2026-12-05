@@ -10,7 +10,7 @@
         
         {
             cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE, TELEPORTER},
-            TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
+            FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
             AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp
         } = pkg,
@@ -103,21 +103,21 @@
         // How strongly a solid of the subtype is filled: by its opacity (Solids.js).
         solidFillAlpha = solid => Math.max(SOLID_MIN_FILL, (solid?.opacity ?? 100) / 100),
         
-        // Fills the see-through solids among tiles (each kind as one shape, so the fills
-        // don't darken where neighbors overlap). Opaque ones are filled with the rest of
-        // their tile (drawTile).
+        // Fills the see-through walls among tiles (the terrain records drawn: each solid
+        // as one shape, so the fills don't darken where neighbors overlap). Opaque ones are
+        // filled with the rest of their wall (drawTile).
         fillSeeThroughSolids = tiles => {
-            const byKind = new Map();
+            const bySolid = new Map(); // solid kind -> its walls
             for (const t of tiles) {
-                if (t.kind === TILE_TYPE_SOLID && solidFillAlpha(pkg.solids.get(t.subtype)) < 1) {
-                    if (!byKind.has(t.subtype)) byKind.set(t.subtype, []);
-                    byKind.get(t.subtype).push(t);
+                const solid = game.solidOf(t);
+                if (game.isWallRecord(t) && solidFillAlpha(solid) < 1) {
+                    if (!bySolid.has(solid)) bySolid.set(solid, []);
+                    bySolid.get(solid).push(t);
                 }
             }
-            for (const [subtype, kind] of byKind) {
-                const solid = pkg.solids.get(subtype);
+            for (const [solid, walls] of bySolid) {
                 ctx.beginPath();
-                for (const t of kind) addCellPath(t.x, t.y, -0.5);
+                for (const t of walls) addCellPath(t.x, t.y, -0.5);
                 ctx.globalAlpha = solidFillAlpha(solid);
                 ctx.fillStyle = dataColor(solid?.fillColor, '--solid');
                 ctx.fill();
@@ -141,13 +141,13 @@
             return [Math.cos(a), Math.sin(a)];
         },
         
-        // A solid or hole subtype's shadow's length, in px
+        // A solid's or a surface's shadow's length, in px
         shadowLengthOf = def => (def?.shadowLength ?? SHADOW.length) * cam.size,
         
         // The blur's passes: [inset in px, how dark of the shadow's color]
         blurPasses = () => SHADOW.blur > 0 ? [[SHADOW.blur / 2, 1 / 3], [0, 1 / 3], [-SHADOW.blur / 2, 1 / 3]] : [[0, 1]],
         
-        /*  The shadows of the solids among tiles, on the floor (only where it's known, with
+        /*  The shadows of the walls among tiles, on the floor (only where it's known, with
             known, whether a cell is: else all of it). Kept off what isn't known by painting
             the fog back over the cells that aren't, near enough a solid for its shadow to
             reach: far fewer than all the known cells, which as a clip took most of the time
@@ -156,8 +156,8 @@
             const groups = new Map(), // "length,darkness" -> {len, alpha, tiles}
                 unknown = new Map(); // key -> [x, y]: cells not known, within a shadow's reach
             for (const t of tiles) {
-                if (t.kind === TILE_TYPE_SOLID) {
-                    const solid = pkg.solids.get(t.subtype),
+                if (game.isWallRecord(t)) {
+                    const solid = game.solidOf(t),
                         len = shadowLengthOf(solid),
                         alpha = (solid?.coverage ?? 100) / 100,
                         key = len + ',' + alpha;
@@ -204,18 +204,18 @@
             light and isn't against another hole, a band its length long falls into it
             (only inside the holes). */
         drawHoleShadows = tiles => {
-            const holes = tiles.filter(t => t.kind === TILE_TYPE_HOLE),
+            const holes = tiles.filter(t => game.isHoleRecord(t)),
                 [ux, uy] = shadowDir(),
                 rims = []; // [ax, ay, bx, by, length in px]
             for (const t of holes) {
-                const len = shadowLengthOf(pkg.holes.get(t.subtype));
+                const len = shadowLengthOf(game.surfaceOf(t));
                 if (len > 0) {
                     const [cx, cy] = cellCenter(t.x, t.y),
                         pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => worldToScreen(wx, wy));
                     for (const [dx, dy, a, b] of pkg.hex.edges) {
                         const [ax, ay] = pts[a], [bx, by] = pts[b];
                         // Facing the light: its outward side is towards where the light comes from.
-                        if (game.gameMap.tiles.get(game.key(t.x + dx, t.y + dy))?.kind !== TILE_TYPE_HOLE &&
+                        if (!game.isHole(t.x + dx, t.y + dy) &&
                             ((ax + bx) / 2 - cx) * ux + ((ay + by) / 2 - cy) * uy < 0) {
                             rims.push([ax, ay, bx, by, len]);
                         }
@@ -247,12 +247,15 @@
             }
         },
         
-        // Whether (x, y) holds a tile of the same kind and subtype as t, if t is a solid or a
-        // hole: tiles like that run together. (Floors don't: each has its grid lines, as the
-        // base floor does, so distance can be judged across them.)
+        // Whether (x, y) is a wall of the same solid as wall t, or a hole of the same kind as
+        // hole t (t, a terrain record): those run together. (Open ground doesn't: each cell
+        // has its grid lines, so distance can be judged across it.)
         sameTerrain = (t, x, y) => {
-            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE) && game.gameMap.tiles.get(game.key(x, y));
-            return !!n && n.kind === t.kind && n.subtype === t.subtype;
+            const wall = game.isWallRecord(t);
+            if (!wall && !game.isHoleRecord(t)) return false;
+            const n = game.terrainAt(x, y);
+            return wall ? game.isWallRecord(n) && game.solidOf(n) === game.solidOf(t) :
+                game.isHoleRecord(n) && game.surfaceOf(n) === game.surfaceOf(t);
         },
         
         // Once a solid or fixture at cell c is damaged (hp of maxHp left), a bar across its
@@ -270,22 +273,24 @@
             }
         },
         
-        // A floor tile: its hex (and half a pixel more, so there's no seam) in its subtype's
-        // color (the grid lines go over it, as on the base floor).
+        // Open ground with a surface of its own (t, its terrain record): its hex (and half a
+        // pixel more, so there's no seam) in its surface's color (the grid lines go over it,
+        // as on the base surface).
         drawFloor = t => {
             ctx.beginPath();
             addCellPath(t.x, t.y, -0.5);
-            ctx.fillStyle = dataColor(pkg.floors.get(t.subtype)?.fillColor, '--bg');
+            ctx.fillStyle = dataColor(game.surfaceOf(t)?.fillColor, '--bg');
             ctx.fill();
         },
         
+        // A wall or a hole (t, its terrain record).
         drawTile = t => {
-            if (t.kind === TILE_TYPE_SOLID) {
-                // In its subtype's colors, if it has them, filling the whole hex so solids of
-                // a kind run together: the outline is only on edges that don't meet a solid of
-                // the same subtype (sameTerrain). A see-through one is already filled
+            if (game.isWallRecord(t)) {
+                // In its solid's colors, if it has them, filling the whole hex so walls of a
+                // solid run together: the outline is only on edges that don't meet a wall of
+                // the same solid (sameTerrain). A see-through one is already filled
                 // (fillSeeThroughSolids).
-                const solid = pkg.solids.get(t.subtype),
+                const solid = game.solidOf(t),
                     [cx, cy] = cellCenter(t.x, t.y),
                     inset = 1,
                     pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => {
@@ -330,11 +335,11 @@
                 return;
             }
             
-            if (t.kind === TILE_TYPE_HOLE) {
-                // In its subtype's color, if it has one, filling the whole hex (and half a
-                // pixel more, so there's no seam), so holes of a kind run together into one
-                // bigger hole, with no grid line between them (sameTerrain).
-                const fillColor = pkg.holes.get(t.subtype)?.fillColor,
+            if (game.isHoleRecord(t)) {
+                // In its kind's color, if it has one, filling the whole hex (and half a pixel
+                // more, so there's no seam), so holes of a kind run together into one bigger
+                // hole, with no grid line between them (sameTerrain).
+                const fillColor = game.surfaceOf(t)?.fillColor,
                     fill = fillColor ? (fillColor.startsWith('--') ? css(fillColor) : fillColor) : css('--hole');
                 ctx.beginPath();
                 addCellPath(t.x, t.y, -0.5);
@@ -744,7 +749,7 @@
                             y = f.y + sy,
                             c = d >= from && inView(x, y) ? game.seenAs(p, f.x, f.y) : null;
                         if (!c || (sight && !sight.has(game.key(c.x, c.y))) ||
-                            game.gameMap.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
+                            game.isWall(c.x, c.y) ||
                             (d > 1 && !game.lineOfFire(p, c, c.way))) continue;
                         ctx.beginPath();
                         addCellPath(x, y, 0);
@@ -1042,9 +1047,9 @@
             motionsOf.get(m.id).push(m);
         }
         
-        // Background: fog everywhere, then the base floor (the map's, or plain) on known
+        // Background: fog everywhere, then the base surface (the map's, or plain) on known
         // cells.
-        const floorColor = pkg.floors.get(src.tileGenerator?.attrs.baseFloor)?.fillColor || '--bg';
+        const floorColor = game.baseSurface(src)?.fillColor || '--bg';
         ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
         ctx.fillRect(0, 0, W, H);
         if (sight) {
@@ -1059,18 +1064,19 @@
             [fx, fy] = src.origin;
         if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x - fx, c.y - fy))), '--visited');
         
-        // Tiles: floors first (shadows fall on them), then solids and holes
-        const tilesShown = shown(game.world.tiles);
-        for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
+        // Terrain: open ground with a surface of its own first (shadows fall on it), then
+        // walls and holes
+        const tilesShown = shown(game.world.terrain);
+        for (const t of tilesShown) if (game.isGroundRecord(t)) drawFloor(t);
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
         const shadows = SHADOW.on && s >= SHADOW.minSize;
         // (A level bridge's row casts none: from in front, what's seen through it is drawn
         // there: see drawWindows)
         if (shadows) {
-            drawSolidShadows(tilesShown.filter(t => t.subtype !== pkg.bridges.BRIDGE_SOLID), sight ? isKnown : null);
+            drawSolidShadows(tilesShown.filter(t => game.solidOf(t)?.id !== pkg.bridges.BRIDGE_SOLID), sight ? isKnown : null);
         }
         fillSeeThroughSolids(tilesShown);
-        for (const t of tilesShown) if (t.kind !== TILE_TYPE_FLOOR) drawTile(t);
+        for (const t of tilesShown) if (!game.isGroundRecord(t)) drawTile(t);
         if (shadows) drawHoleShadows(tilesShown);
         
         // Heals, harms, loot and features (fixtures), over their tiles
@@ -1102,7 +1108,7 @@
             for (let e = 0; e < 3; e++) {
                 const [dx, dy, a, b] = pkg.hex.edges[e];
                 if (!cKnown && !isKnown(c.x + dx, c.y + dy)) continue;
-                if (tile === undefined) tile = game.gameMap.tiles.get(game.key(c.x, c.y)) ?? null;
+                if (tile === undefined) tile = game.terrainAt(c.x, c.y);
                 if (!(tile && sameTerrain(tile, c.x + dx, c.y + dy))) {
                     cs ??= pkg.hex.corners(c.x, c.y);
                     const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);

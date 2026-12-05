@@ -1,14 +1,34 @@
-/*  The ground (a module included in Game): what's open to stand on and what blocks
-    jumps, floors and what a step onto one costs, solids and breaking them, the barriers
-    enemies break through, and the enemies' distance field to your pieces. */
+/*  The ground (a module included in Game): what's on each cell (its terrain: a wall, a
+    hole, or open ground with what's on it), what's open to stand on and what blocks
+    jumps, what a step costs, breaking walls, the barriers enemies break through, and the
+    enemies' distance field to your pieces.
+    
+    A cell's terrain is a column: what it's made of (a solid: see Solids.js), how high its
+    top is (in steps of a tenth of a meter, TERRAIN_STEPS_PER_METER, from its map's base,
+    0), and what's on it (a surface: see Solids.js). A map has a frame, a bottom and a
+    ceiling (see GameMap.frame): a cell whose top is at the ceiling is a wall (nothing can
+    stand on it or jump over it, and it blocks sight as much as its solid's opacity: see
+    Sight.seeThrough), one at the bottom is a hole (nothing to stand on; it doesn't block
+    sight), and one in between is open ground. So far every top is the bottom, 0 or the
+    ceiling.
+    
+    A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
+    hp, surface} (each only if it has one), is how it differs from its map's plain ground
+    (a top of 0, with the map's base surface on it: see baseSurface): a wall's solid and
+    the HP it has left, a hole's or open ground's surface, and a broken wall's solid
+    still. Everything asks what a cell is through the methods here (terrainAt, isWall,
+    isHole, wallAt, solidOf, surfaceOf, surfaceAt), not the records themselves; and
+    generators make it through their MapCells (setWall, setHole, setSurface). */
 (pkg => {
     'use strict';
     
     const {
-        TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID,
         hex:{keysNear, dirs:DIRS},
         hexDist
-    } = pkg;
+    } = pkg,
+        
+        // What a terrain record can have (see above), in the order it's saved
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'surface'];
     
     pkg.Terrain = new JS.Module('Terrain', {
         // ---- Neighbors, through bridges ----
@@ -66,114 +86,152 @@
                 hexDist(a, b) === 1;
         },
         
+        // ---- What's on a cell ----
+        /*  The terrain record on (x, y) (see above), or null where there's none: its map's
+            plain ground (see surfaceAt). */
+        terrainAt: function(x, y) {return this.gameMap.terrain.get(this.key(x, y)) ?? null;},
+        
+        /*  Whether terrain record t (null: plain ground) makes its cell a wall (its top at
+            its map's ceiling), a hole (at its bottom), or open ground with something of its
+            own (in between: see above, GameMap.classOf; the current map's for a cell in
+            none). */
+        isWallRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'wall';},
+        isHoleRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'hole';},
+        isGroundRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'ground';},
+        
+        /*  Whether (x, y) is a wall, or a hole (see isWallRecord). */
+        isWall: function(x, y) {return this.isWallRecord(this.terrainAt(x, y));},
+        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y));},
+        
+        /*  The wall on (x, y): its terrain record (what an attack on it hits: see
+            Attacks.thingAt), or null. */
+        wallAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return this.isWallRecord(t) ? t : null;
+        },
+        
+        /*  The solid wall record t is made of (see Solids.js), or undefined (it's no wall,
+            or of a solid there isn't). */
+        solidOf: function(t) {return this.isWallRecord(t) ? pkg.solids.get(t.solid) : undefined;},
+        
+        /*  The surface of terrain record t, if it's no wall: what's on open ground (its own,
+            or its map's base surface), or what a hole is; or null (a wall, or a hole with
+            none). */
+        surfaceOf: function(t) {
+            if (!t) return null;
+            const m = this.mapAt(t.x, t.y) ?? this.gameMap,
+                c = m.classOf(t);
+            return c === 'wall' ? null :
+                pkg.surfaces.get(t.surface) ?? (c === 'hole' ? null : this.baseSurface(m) ?? null);
+        },
+        
+        /*  The surface at (x, y) (see surfaceOf): its record's, or with none its map's base
+            surface; null on a wall (or with no base surface). */
+        surfaceAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return t ? this.surfaceOf(t) : this.baseSurface(this.mapAt(x, y) ?? this.gameMap) ?? null;
+        },
+        
         // Can a piece be on (x, y) now? Not past the edge of a map (or where there's none:
-        // see World.mapAt), on a solid or hole tile, where a fixture is in the way (see
-        // Fixtures.fixtureBlocks), or on a teleporter (a step into one goes through it: see
-        // Movement.teleportStep).
+        // see World.mapAt), on a wall or a hole (only on open ground: see GameMap.classOf),
+        // where a fixture is in the way (see Fixtures.fixtureBlocks), or on a teleporter (a
+        // step into one goes through it: see Movement.teleportStep).
         isOpen: function(x, y) {
-            if (!this.mapAt(x, y)) return false;
-            const kind = this.gameMap.tiles.get(this.key(x, y))?.kind;
-            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE &&
-                !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y);
+            const m = this.mapAt(x, y);
+            if (!m) return false;
+            const t = this.terrainAt(x, y);
+            return (!t || m.classOf(t) === 'ground') && !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y);
         },
         
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
             null. */
         teleporterAt: function(x, y) {return this.world.teleporters.get(this.key(x, y)) ?? null;},
-        // Solid tiles block movement (and jumps over them); how much they block sight is
-        // seeThrough's. Holes don't block sight.
-        isSolid: function(x, y) { return this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },
-        // Whether nothing can jump over (x, y): a solid, or a fixture in the way.
-        blocksJumps: function(x, y) {return this.isSolid(x, y) || this.fixtureBlocks(x, y);},
+        // Whether nothing can jump over (x, y): a wall, or a fixture in the way.
+        blocksJumps: function(x, y) {return this.isWall(x, y) || this.fixtureBlocks(x, y);},
         
-        /*  The kind of floor a cell with no tile is: map m's (the current one's) tile
-            generator's baseFloor (see Solids.js), or undefined if it has none (or it isn't
-            known). */
-        baseFloor: function(m = this.gameMap) {return pkg.floors.get(m?.tileGenerator?.attrs.baseFloor);},
+        /*  The surface on map m's (the current one's) plain ground: its tile generator's
+            baseSurface (see Solids.js), or undefined if it has none (or it isn't known). */
+        baseSurface: function(m = this.gameMap) {return pkg.surfaces.get(m?.tileGenerator?.attrs.baseSurface);},
         
-        /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile its
-            map's base floor; null on a solid or hole (or with no base floor). */
-        floorAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) :
-                this.baseFloor(this.mapAt(x, y) ?? this.gameMap)) ?? null;
+        /*  What stepping onto (x, y) costs, as a multiple of an action: its surface's
+            moveCost (see surfaceAt, Solids.js), or 1, times its fixture's (see
+            Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs what its floor
+            does once it's open). */
+        moveCostAt: function(x, y) {return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);},
+        
+        /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, surface}):
+            those given. (Heals, harms and loot are fixtures: see makeFixture.) */
+        makeTerrain: function(x, y, fields = {}) {
+            const t = {x, y};
+            for (const k of TERRAIN_FIELDS) if (fields[k] != null) t[k] = fields[k];
+            return t;
         },
         
-        /*  What stepping onto (x, y) costs, as a multiple of an action: its floor's moveCost
-            (see Solids.js; the base floor's where there's no tile), or 1, times its
-            fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
-            what its floor does once it's open). */
-        moveCostAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return ((t ? t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype)?.moveCost : 1 : this.baseFloor()?.moveCost) ?? 1) * this.fixtureMoveCost(x, y);
+        /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
+            top at m's ceiling, with the solid's HP); a hole (its top at m's bottom), surface
+            what it is; and open ground with surface on it. */
+        makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
+            return this.makeTerrain(x, y, {solid, top:m.frame().ceiling, hp:pkg.solids.get(solid)?.hp ?? 1});
+        },
+        makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
+            return this.makeTerrain(x, y, {top:m.frame().bottom, surface});
+        },
+        makeGround: function(x, y, surface) {return this.makeTerrain(x, y, {surface});},
+        
+        /*  Open ground at (x, y) gets surface on it, its record's solid and top kept (what a
+            fixture leaves: see Fixtures.removeFixture). */
+        putSurface: function(x, y, surface) {
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), surface}));
         },
         
-        /*  A tile of the given kind and subtype: a solid (see Solids.js) with its hit
-            points, or a hole. (Heals, harms and loot are fixtures: see makeFixture.) */
-        makeTile: function(x, y, kind, subtype) {
-            const tile = {x, y, kind, subtype};
-            if (kind === TILE_TYPE_SOLID) tile.hp = pkg.solids.get(subtype)?.hp ?? 1;
-            return tile;
-        },
-        
-        // The tile at (x, y), optionally of a given kind, or null.
-        tileAt: function(x, y, kind) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return t && (!kind || t.kind === kind) ? t : null;
-        },
-        
-        /*  Whether a piece can break the tile: only player pieces can attack solids, and only
-            if they could do damage, i.e. their most damage is more than the solid's DR (its
-            material's hardness) after their penetration (see Combat.js). A solid of an
-            unknown subtype can't be broken. */
-        canBreak: function(piece, tile) {
+        /*  Whether a piece can break wall (a terrain record: anything else can't be): only
+            player pieces can attack walls, and only if they could do damage, i.e. their most
+            damage is more than its solid's DR (its material's hardness) after their
+            penetration (see Combat.js). A wall of an unknown solid can't be broken. */
+        canBreak: function(piece, wall) {
             // (Not with a weapon its stats are past the hard limits of: see Items.isUnusable)
-            return piece.owner === 'player' && tile?.kind === TILE_TYPE_SOLID &&
+            return piece.owner === 'player' && this.isWallRecord(wall) &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) &&
-                this.damageRange(piece)[1] > this.armorAgainst(piece, pkg.solids.get(tile.subtype)?.dr ?? Infinity);
+                this.damageRange(piece)[1] > this.armorAgainst(piece, this.solidOf(wall)?.dr ?? Infinity);
         },
         
-        /*  An attack on a solid tile that hits (see Attacks.strikeThing): it takes the
-            attacker's damage roll (with attack, a reach, throw or shot: see Attacks.js) less
-            its DR (after penetration), knocking off its material's debris (see dropDebris).
-            Returns whether that broke it, leaving
-            the floor its kind names (Solids.js), or the base floor. */
-        damageSolid: function(tile, attacker, attack = null) {
-            const dmg = this.rollDamage(attacker, attack) -
-                this.armorAgainst(attacker, pkg.solids.get(tile.subtype)?.dr ?? Infinity, attack);
+        /*  An attack on wall (its terrain record) that hits (see Attacks.strikeThing): it
+            takes the attacker's damage roll (with attack, a reach, throw or shot: see
+            Attacks.js) less its DR (after penetration), knocking off its material's debris
+            (see dropDebris). Returns whether that broke it, leaving open ground of its solid
+            (a new record: see Game.applyHits), with the surface its solid leaves on it
+            (Solids.js), if there is one. */
+        damageWall: function(wall, attacker, attack = null) {
+            const solid = this.solidOf(wall),
+                dmg = this.rollDamage(attacker, attack) - this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
             let broken = false;
             if (dmg > 0) {
-                tile.hp -= dmg;
-                this.dropDebris(pkg.solids.get(tile.subtype)?.material, tile, dmg, attacker, tile.hp > 0);
-                this.fx(tile.x, tile.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
-                if (tile.hp <= 0) {
-                    // What's left: the floor its kind names (if there is one), else the base floor.
-                    const floor = pkg.solids.get(tile.subtype)?.floor;
-                    if (pkg.floors.get(floor)) {
-                        this.gameMap.tiles.set(this.key(tile.x, tile.y),
-                            this.makeTile(tile.x, tile.y, TILE_TYPE_FLOOR, floor));
-                    } else {
-                        this.gameMap.tiles.delete(this.key(tile.x, tile.y));
-                    }
-                    this.fx(tile.x, tile.y, '', '--solid', {burst:true});
+                wall.hp -= dmg;
+                this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0);
+                this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
+                if (wall.hp <= 0) {
+                    const leaves = pkg.surfaces.get(solid?.leaves) ? solid.leaves : null;
+                    this.gameMap.terrain.set(this.key(wall.x, wall.y),
+                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, surface:leaves}));
+                    this.fx(wall.x, wall.y, '', '--solid', {burst:true});
                     broken = true;
                 }
             }
             return broken;
         },
         
-        /*  What a blow of dmg damage knocks off thing (a solid tile or a fixture, {x, y,
-            hp}) made of material, struck by attacker: each of its material's debris
+        /*  What a blow of dmg damage knocks off thing (a wall's terrain record or a fixture,
+            {x, y, hp}) made of material, struck by attacker: each of its material's debris
             (see Solids.js), perDamage of it a point of damage (what's past a whole one, the
-            chance of one more), on the ground. That's its cell, or while a solid still stands
-            there (standing), the open cell next to it nearest the attacker (none: nothing
-            falls). */
+            chance of one more), on the ground. That's its cell, or while a wall still stands
+            there (standing), the cell next to it nearest the attacker that's no wall (none:
+            nothing falls). */
         dropDebris: function(material, thing, dmg, attacker, standing) {
             if (!material?.debris.length) return;
             let {x, y} = thing;
             if (standing) {
                 const away = ([cx, cy]) => this.cellDist({x:cx, y:cy}, attacker),
-                    open = this.neighbors(x, y).filter(([nx, ny]) => !this.isSolid(nx, ny)).sort((a, b) => away(a) - away(b));
+                    open = this.neighbors(x, y).filter(([nx, ny]) => !this.isWall(nx, ny)).sort((a, b) => away(a) - away(b));
                 if (!open.length) return;
                 [x, y] = open[0];
             }
@@ -188,22 +246,22 @@
         },
         
         // ---- Barriers ----
-        // Enemies break through what's in their way: a solid tile, or a
+        // Enemies break through what's in their way: a wall, or a
         // fixture in the way with HP that a step wouldn't open and that isn't a container
         // (a barricade, a barred door; not a chest), if they can damage it. Their routes go
         // through one at a cost of the hits it would take (see distanceField), and their
         // squads plan to break one on the way (see SquadAI.js).
         
         /*  The barrier at (x, y), as enemies see it (all of it, known or not): {target (the
-            tile or fixture), solid (whether it's a tile), hp, dr}, or null. */
+            wall's terrain record, or the fixture), solid (whether it's a wall), hp, dr}, or
+            null. */
         barrierAt: function(x, y) {
-            const k = this.key(x, y),
-                tile = this.gameMap.tiles.get(k),
-                f = this.gameMap.fixtures.get(k);
+            const wall = this.wallAt(x, y),
+                f = this.gameMap.fixtures.get(this.key(x, y));
             let retval = null;
-            if (tile?.kind === TILE_TYPE_SOLID) {
-                const kind = pkg.solids.get(tile.subtype);
-                if (kind) retval = {target:tile, solid:true, hp:tile.hp, dr:kind.dr};
+            if (wall) {
+                const kind = this.solidOf(wall);
+                if (kind) retval = {target:wall, solid:true, hp:wall.hp, dr:kind.dr};
             } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y)) {
                 retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).material?.hardness ?? 0};
             }
@@ -233,7 +291,7 @@
             if (done) {
                 const b = this.barrierAt(x, y);
                 if (b.solid) {
-                    this.damageSolid(b.target, p);
+                    this.damageWall(b.target, p);
                 } else {
                     this.damageFixture(b.target, p);
                 }

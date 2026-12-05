@@ -41,7 +41,9 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
         const g = hc.app.game,
             core = g.getPlayerCore(),
             cells = () => g.jumpTargets(core).map(c => c.x + ',' + c.y),
-            put = (x, y, kind) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, kind, kind === 'solid' ? hc.app.game.gameMap.tileGenerator.attrs.clumpSolid : hc.app.game.gameMap.tileGenerator.attrs.clumpHole)),
+            T = g.gameMap.tileGenerator.attrs,
+            put = (x, y, kind) => g.gameMap.terrain.set(g.key(x, y),
+                kind === 'solid' ? g.makeWall(x, y, T.clumpSolid) : g.makeHole(x, y, T.clumpHole)),
             out = {};
         hc.app.game.gameMap.rules.linkRange = 3;
         out.all = cells().length;
@@ -166,7 +168,7 @@ test('enemies jump: a planned jump is carried out, for an action, and exhausts t
 // A line of holes across the board at y = -2, from x = -w to w.
 const holeLine = (page, w) => page.evaluate(w => {
     const g = hc.app.game;
-    for (let x = -w; x <= w; x++) g.gameMap.tiles.set(g.key(x, -2), g.makeTile(x, -2, 'hole', hc.app.game.gameMap.tileGenerator.attrs.clumpHole));
+    for (let x = -w; x <= w; x++) g.gameMap.terrain.set(g.key(x, -2), g.makeHole(x, -2, hc.app.game.gameMap.tileGenerator.attrs.clumpHole));
 }, w);
 
 test('an enemy near you, kept from you by a long line of holes, jumps it rather than going round', async ({page}) => {

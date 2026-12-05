@@ -1,6 +1,6 @@
 /* global give, foe, opt */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, putFixture, cellOnPage, T, TEST_RULES} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture, cellOnPage, T, TEST_RULES} from './helpers.mjs';
 
 /*  Reach, throws and shots (see Attacks.js), for your pieces. The core is at (0, 0), with
     nothing else on the board; enemies go along +x, where the line of fire is the cells
@@ -65,7 +65,7 @@ test('reach: a pike from 2 to 3 hexes, at -6 next to it; a greatsword at 1 or 2;
     expect(r.sword).toEqual([['melee', 0], ['melee', 0], null]);
     expect(r.past).toEqual(['melee', -2]);
     expect(r.targets).toEqual([[1, 0, 'melee'], [2, 0, 'melee']]);
-    await putTile(page, 1, 0, 'solid', 'stone_wall');
+    await putTerrain(page, 1, 0, 'wall', 'stone_wall');
     expect(await page.evaluate(() => opt(hc.app.game.pieceAt(2, 0)))).toBe(null);
 });
 
@@ -270,7 +270,7 @@ test('T with nothing to throw says so; with nothing in range, it still shows the
 
 test('solids and fixtures: a target anywhere in range, a hit roll against their defense, what\'s thrown landing short of a solid', async ({page}) => {
     await setUp(page);
-    await putTile(page, 3, 0, 'solid', 'stone_wall');
+    await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putFixture(page, 0, 2, 'barricade');
     await putFixture(page, -1, 0, 'barricade');
     const r = await page.evaluate(() => {
@@ -315,7 +315,7 @@ test('solids and fixtures: a target anywhere in range, a hit roll against their 
 
 test('shooting at nothing lands the ammo there; what lands in a hole is lost', async ({page}) => {
     await setUp(page);
-    await putTile(page, 0, 3, 'hole', 'pit');
+    await putTerrain(page, 0, 3, 'hole', 'pit');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             at = (x, y, throwing) => g.attackTargets(c, throwing).find(t => t.x === x && t.y === y) ?? null;

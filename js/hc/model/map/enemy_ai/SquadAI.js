@@ -7,7 +7,7 @@
     That lets them carry a piece into reach, strike with it, then pull it back out of
     reach by moving an ancestor. Shut doors they can open (Fixtures.stepOpens: not barred
     ones) are on their paths, and opening one is an action they plan. So are barriers
-    they can break (see Game.barrierAt: a solid tile, a barricade, a barred
+    they can break (see Game.barrierAt: a wall, a barricade, a barred
     door; not a chest), at the cost of the hits it would take, and striking one on the way
     is an action they plan (and do, marching, when nothing else gets them closer).
     
@@ -637,7 +637,7 @@
                             );
                         } else {
                             const d = fdist(x, y),
-                                footing = d <= 2 ? Math.max(0, -(this.game.floorAt(x, y)?.defenseAdj ?? 0)) : 0,
+                                footing = d <= 2 ? Math.max(0, -(this.game.surfaceAt(x, y)?.defenseAdj ?? 0)) : 0,
                                 r = reachIn(st, id),
                                 stash = outOf(st, id) ? stashDist(id, x, y) : Infinity;
                             if (stash < Infinity) {

@@ -4,9 +4,9 @@
     Subtypes.js), and how a game makes, reveals, uses and breaks them (a module included in
     Game).
     
-    A cell has a tile (its terrain: open floor, or a solid or a hole: see GameMap.tiles) and
-    at most one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can
-    stand on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
+    A cell has its terrain (open ground, or a wall or a hole: see Terrain.js) and at most
+    one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can stand
+    on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
     
@@ -46,10 +46,10 @@
       not given), or a formula of its state (see Attacks.js).
     - defense: how hard it is to hit, as a piece's defense (0 if not given), or a formula
       of its state (see Attacks.strikeThing).
-    - moveCost: what stepping onto it costs, times the floor's (default 1), or a formula of
+    - moveCost: what stepping onto it costs, times its surface's (default 1), or a formula of
       its state: 0 or less, it's in the way, as a solid is (nothing can step onto it, be
       placed or land there, or jump over it).
-    - floor: the floor subtype it leaves under it when it's gone.
+    - leaves: the surface it leaves under it when it's gone (see Terrain.putSurface).
     - destroyInto: the kind of fixture it leaves when it's gone (when it's broken, used up
       or its countdown runs out), revealed if it was.
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
@@ -102,7 +102,7 @@
     
     const {
             Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
-            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, TILE_TYPE_FLOOR, ITEM_GOLD,
+            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, ITEM_GOLD,
             isNatNum, isIntOfAtLeast, clamp, rollBetween
         } = pkg,
         {isText, isPercent} = Subtypes,
@@ -246,7 +246,7 @@
                     cover:parseFormula(e.cover, 0, names),
                     defense:parseFormula(e.defense, 0, names),
                     moveCost:parseFormula(e.moveCost, 1, names),
-                    floor:e.floor || null,
+                    leaves:e.leaves || null,
                     destroyInto:e.destroyInto || null,
                     breaksInto:parseItemList(e.breaksInto),
                     fillColor:e.fillColor || null,
@@ -268,7 +268,7 @@
                     own.cover !== undefined && own.defense !== undefined &&
                     own.moveCost !== undefined &&
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
-                    [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
+                    [e.leaves, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
@@ -346,9 +346,9 @@
             return !!f && !(this.fixtureValue(f, 'moveCost') > 0);
         },
         
-        /*  What stepping onto (x, y) costs, for its fixture, as a multiple of the floor's:
+        /*  What stepping onto (x, y) costs, for its fixture, as a multiple of its surface's:
             its moveCost, or 1 (also for one in the way: what's in the way is the
-            caller's to know, and a door opened costs what its floor does). */
+            caller's to know, and a door opened costs what its surface does). */
         fixtureMoveCost: function(x, y) {
             const f = this.gameMap.fixtures.get(this.key(x, y)),
                 v = f ? this.fixtureValue(f, 'moveCost') : 1;
@@ -388,7 +388,7 @@
                 this.damageRange(piece)[1] > this.armorAgainst(piece, this.fixtureType(f).material?.hardness ?? 0);
         },
         
-        /*  An attack on fixture f, as on a solid (see Game.damageSolid): the attacker's
+        /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
             damage roll less its DR, knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). */
@@ -415,7 +415,7 @@
         },
         
         /*  Fixture f is gone (broken, used up, or its countdown has run out): it leaves the
-            floor its kind names (if there is one) under it, and the fixture into names (if
+            surface its kind leaves (if there is one) under it, and the fixture into names (if
             there is one: its kind's destroyInto, if not given; for one that's decayed, its
             decay's) in its place, revealed if f was. What was in it falls on the ground
             there. */
@@ -426,9 +426,7 @@
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
-            if (pkg.floors.get(kind.floor)) {
-                this.gameMap.tiles.set(k, this.makeTile(f.x, f.y, TILE_TYPE_FLOOR, kind.floor));
-            }
+            if (pkg.surfaces.get(kind.leaves)) this.putSurface(f.x, f.y, kind.leaves);
             if (pkg.fixtures.get(into)) {
                 const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
                 if (f.revealedAt != null) g.revealedAt = this.turn;

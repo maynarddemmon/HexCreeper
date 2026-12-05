@@ -23,39 +23,47 @@
             return deltas.map((d, i) => k = i ? k + d : d);
         },
         
-        /*  Tiles (see Terrain.makeTile), kept small: {types ([kind, subtype], each once),
-            keys (their cells', packed: see packKeys), of (for each, its type's index),
-            hp ([i, hp] for each whose hp isn't its solid's whole: see Solids.js), more ([i,
-            {...}] for anything else one has)}, and back (made by makeTile: see game), or
-            null if it's malformed. */
-        packTiles = tiles => {
-            const types = [], index = new Map(), sorted = [...tiles].map(t => [cellKey(t.x, t.y), t])
+        /*  Terrain records (see Terrain.js), kept small: {types ([solid, top, surface, hp],
+            each once: null for what one hasn't, and hp 1 if it has HP, a wall), keys (their
+            cells', packed: see packKeys), of (for each, its type's index), hp ([i, hp] for
+            each whose HP isn't its solid's whole: see Solids.js), more ([i, {...}] for
+            anything else one has)}, and back (made by makeTerrain: see game), or null if
+            it's malformed. */
+        packTerrain = records => {
+            const types = [], index = new Map(), sorted = [...records].map(t => [cellKey(t.x, t.y), t])
                     .sort((a, b) => a[0] - b[0]),
                 of = [], hp = [], more = [];
             sorted.forEach(([, t], i) => {
-                const type = t.kind + '|' + t.subtype;
-                if (!index.has(type)) {
-                    index.set(type, types.length);
-                    types.push([t.kind, t.subtype]);
+                const {x:_x, y:_y, solid = null, top = null, hp:h, surface = null, ...rest} = t,
+                    type = [solid, top, surface, h === undefined ? 0 : 1],
+                    key = type.join('|');
+                if (!index.has(key)) {
+                    index.set(key, types.length);
+                    types.push(type);
                 }
-                of.push(index.get(type));
-                const {x:_x, y:_y, kind:_k, subtype:_s, hp:h, ...rest} = t;
-                if (h !== undefined && h !== (pkg.solids.get(t.subtype)?.hp ?? 1)) hp.push([i, h]);
+                of.push(index.get(key));
+                if (h !== undefined && h !== (pkg.solids.get(solid)?.hp ?? 1)) hp.push([i, h]);
                 if (Object.keys(rest).length) more.push([i, structuredClone(rest)]);
             });
             return {types, keys:packKeys(sorted.map(([k]) => k)), of, hp, more};
         },
-        unpackTiles = (o, game) => {
-            const isInt = Number.isInteger;
+        unpackTerrain = (o, game) => {
+            const isInt = Number.isInteger,
+                isId = v => v === null || (typeof v === 'string' && v !== ''),
+                isType = t => isArr(t) && t.length === 4 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
+                    isId(t[2]) && (t[3] === 0 || t[3] === 1);
             if (!pkg.isObj(o) || ![o.types, o.keys, o.of, o.hp, o.more].every(isArr) || o.keys.length !== o.of.length ||
-                !o.types.every(t => isArr(t) && typeof t[0] === 'string') || !o.keys.every(isInt) ||
-                !o.of.every(i => isInt(i) && o.types[i]) ||
+                !o.types.every(isType) || !o.keys.every(isInt) || !o.of.every(i => isInt(i) && o.types[i]) ||
                 !o.hp.every(e => isArr(e) && isInt(e[0]) && Number.isFinite(e[1])) ||
                 !o.more.every(e => isArr(e) && isInt(e[0]) && pkg.isObj(e[1]))) return null;
-            const tiles = unpackKeys(o.keys).map((k, i) => game.makeTile(...keyCell(k), ...o.types[o.of[i]]));
-            for (const [i, h] of o.hp) if (tiles[i]) tiles[i].hp = h;
-            for (const [i, rest] of o.more) if (tiles[i]) Object.assign(tiles[i], structuredClone(rest));
-            return tiles;
+            const records = unpackKeys(o.keys).map((k, i) => {
+                const [solid, top, surface, walled] = o.types[o.of[i]];
+                return game.makeTerrain(...keyCell(k),
+                    {solid, top, surface, hp:walled ? pkg.solids.get(solid)?.hp ?? 1 : null});
+            });
+            for (const [i, h] of o.hp) if (records[i]) records[i].hp = h;
+            for (const [i, rest] of o.more) if (records[i]) Object.assign(records[i], structuredClone(rest));
+            return records;
         };
     
     pkg.Saving = new JS.Module('Saving', {
@@ -102,7 +110,7 @@
                 rules:{...m.rules},
                 ...m.exportComponents(),
                 // (Kept small: they're most of what's saved)
-                tiles:packTiles(m.own(m.tiles)),
+                terrain:packTerrain(m.own(m.terrain)),
                 fixtures:[...m.own(m.fixtures)].map(f => structuredClone(f)),
                 ground:[...m.own(m.ground)].map(g => structuredClone(g)),
                 seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
@@ -121,8 +129,8 @@
         mapFromObj: function(o, allDefs = {}, world = new pkg.World()) {
             const isNum = v => Number.isFinite(v),
                 {isInventory} = pkg.Items,
-                tiles = unpackTiles(o?.tiles, this);
-            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !tiles ||
+                terrain = unpackTerrain(o?.terrain, this);
+            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !terrain ||
                 ![o.seenCells, o.corePath].every(isArr) || !o.seenCells.every(Number.isInteger) ||
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
@@ -151,7 +159,7 @@
             m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
             // (Each on a cell of its own: see World)
             const mine = list => list.filter(v => m.has(v.x, v.y));
-            world.tiles.load(mine(tiles).map(t => [this.key(t.x, t.y), t]));
+            world.terrain.load(mine(terrain).map(t => [this.key(t.x, t.y), t]));
             world.fixtures.load(mine(o.fixtures).map(f => [this.key(f.x, f.y), structuredClone(f)]));
             world.ground.load(mine(o.ground).filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));

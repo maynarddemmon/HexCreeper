@@ -23,27 +23,27 @@
     
     Streams (streamChance, off by default): some sites are springs, and from each a stream
     wanders along tunnels from site to site, in any direction, branching now and then, a
-    channel of streamFloor down the middle of each tunnel it takes. Where it runs through a
-    cavern there may be a pool of poolFloor, which may be where it ends (see streams).
+    channel of streamSurface down the middle of each tunnel it takes. Where it runs through a
+    cavern there may be a pool of poolSurface, which may be where it ends (see streams).
     
     In the caverns, off the paths the tunnels take through them (so nothing cuts a cavern
     off), there are stalagmites and stalactites, and small clumps of holes (holeTable).
-    Heal, harm and loot tiles (their tables) are on any open cell but the start, and
+    Heals, harms and loot (their tables) are on any open cell but the start, and
     features (featureTable: barricades and the like) on cavern floor off the tunnels'
-    paths. The frequencies are tiles per 1000 open cells.
+    paths. The frequencies are how many per 1000 open cells.
     
     Cells are made as your pieces go, out to where they could see, a block at a time (the
     blocks are just bookkeeping: there are no quadrants). Everything comes from the game's
     seed (Game.rngFor), so a cell comes out the same whatever order it's made in.
     
     Places (see TileGenerator.parsePlaces): "places":{name:spec}, each a cell in a cavern,
-    the nearest to its center whose floor is one of floors (by id: the base floor is a cell
-    with no tile; not a solid or a hole, and not the start cell or next to it). spec:
+    the nearest to its center whose surface is one of surfaces (by id: the base surface is a
+    cell with no record; not a wall or a hole, and not the start cell or next to it). spec:
         {"cavern":"start"}  the start's cavern
         {"cavern":"next", "when":"size >= 1000"}  with a maxSize: the first cavern added to
             the network once when is true, an expression (see Expr.js) over size (its open
             cells so far) and caverns (how many it has so far)
-        "floors":[ids]  the floors it may be on (the base floor by default)
+        "surfaces":[ids]  the surfaces it may be on (the base surface by default)
     A place is picked when its cavern is added (or the game starts, for the start's), from
     the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
     it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
@@ -57,7 +57,8 @@
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
         hex, hexDist,
-        TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR, FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions
+        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions,
+        TERRAIN_BOTTOM, TERRAIN_CEILING
     } = pkg,
         
         {sqrt, sin, cos, atan2, hypot, ceil, floor, max, PI} = Math,
@@ -139,8 +140,8 @@
             PLACE_VALUES:['size', 'caverns'],
             
             /*  Its places (see above), made usable: {name:{cavern, when (null for the
-                start's), floors (null: the base floor)}}; any that aren't are left out, with
-                a warning saying where. */
+                start's), surfaces (null: the base surface)}}; any that aren't are left out,
+                with a warning saying where. */
             parsePlaces: function(places, where) {
                 const out = {};
                 if (places === undefined) return out;
@@ -154,9 +155,9 @@
                         why = 'cavern must be "start" or "next"';
                     } else if (spec.cavern === 'next' && typeof spec.when !== 'string') {
                         why = 'a next cavern needs a when';
-                    } else if (spec.floors !== undefined && (!Array.isArray(spec.floors) || !spec.floors.length ||
-                        spec.floors.some(f => !pkg.floors.get(f)))) {
-                        why = 'floors must be a list of floors';
+                    } else if (spec.surfaces !== undefined && (!Array.isArray(spec.surfaces) || !spec.surfaces.length ||
+                        spec.surfaces.some(s => !pkg.surfaces.get(s)))) {
+                        why = 'surfaces must be a list of surfaces';
                     } else if (spec.near !== undefined && spec.near !== 'center') {
                         why = 'near must be "center"';
                     } else if (spec.cavern === 'next') {
@@ -170,7 +171,7 @@
                         console.warn(where, 'place', name, 'left out:', why);
                     } else {
                         out[name] = {cavern:spec.cavern, when:spec.cavern === 'next' ? spec.when : null,
-                            floors:spec.floors ? [...spec.floors] : null};
+                            surfaces:spec.surfaces ? [...spec.surfaces] : null};
                     }
                 }
                 return out;
@@ -219,17 +220,17 @@
                 num('doorChance', 15, 0, 100),
                 
                 // Per 1000 open cells: in caverns, off the tunnels' paths, stalagmites and
-                // stalactites (fixtures) and holes (tiles)...
+                // stalactites (fixtures) and holes (terrain)...
                 num('stalagmiteFrequency', 30, 0, 100),
                 num('stalactiteFrequency', 20, 0, 100),
                 num('holeFrequency', 15, 0, 100),      // clumps of 1 to 3 holes
-                // Patches of floor (floorTable) per 1000 cells, anywhere open (in caverns or
-                // tunnels), each a round patch floorSizeMin to floorSizeMax cells across the
-                // middle (radius 0 is one cell, 1 seven...), under stalagmites, stalactites
-                // and holes.
-                num('floorFrequency', 8, 0, 100),
-                num('floorSizeMin', 0, 0, 3),
-                num('floorSizeMax', 2, 0, 3),
+                // Patches of a surface (surfaceTable) per 1000 cells, anywhere open (in
+                // caverns or tunnels), each a round patch surfaceSizeMin to surfaceSizeMax
+                // cells across the middle (radius 0 is one cell, 1 seven...), under
+                // stalagmites, stalactites and holes.
+                num('surfaceFrequency', 8, 0, 100),
+                num('surfaceSizeMin', 0, 0, 3),
+                num('surfaceSizeMax', 2, 0, 3),
                 // ...and anywhere open.
                 num('healFrequency', 4, 0, 100),
                 num('harmFrequency', 4, 0, 100),
@@ -240,9 +241,9 @@
                 
                 // Which kinds, by weight (data/environs.json5; heals, harms and loot are fixtures:
                 // see Fixtures.js).
-                table('holeTable', {pit:6, chasm:3, sinkhole:1}, optionsOf(pkg.holes)),
-                table('floorTable', {loose_stone:2, mud:1, pool:1}, optionsOf(pkg.floors)),
-                choice('baseFloor', 'cave_floor', optionsOf(pkg.floors)), // what a cell with no tile is (see Game.baseFloor)
+                table('holeTable', {pit:6, chasm:3, sinkhole:1}, optionsOf(pkg.surfaces)), // the surfaces holes are
+                table('surfaceTable', {loose_stone:2, mud:1, pool:1}, optionsOf(pkg.surfaces)),
+                choice('baseSurface', 'cave_floor', optionsOf(pkg.surfaces)), // on plain ground (Terrain.baseSurface)
                 table('healTable', {heal:1}, fixtureOptions(FIXTURE_HEAL)),
                 table('harmTable', {harm:1}, fixtureOptions(FIXTURE_HARM)),
                 table('lootTable', {loot:1}, fixtureOptions(FIXTURE_LOOT)),
@@ -251,9 +252,13 @@
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('stalactiteFixture', 'stalactite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
-                choice('streamFloor', 'stream', optionsOf(pkg.floors)),
-                choice('poolFloor', 'pool', optionsOf(pkg.floors)),
-                table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE))
+                choice('streamSurface', 'stream', optionsOf(pkg.surfaces)),
+                choice('poolSurface', 'pool', optionsOf(pkg.surfaces)),
+                table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE)),
+                
+                // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
+                num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
+                num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1)
             ],
             
             // The key of the tunnel between two sites ("i,j" keys), the same either way
@@ -289,7 +294,7 @@
             this.siteReach = max(2, ceil((max(radius, DEAD_END_REACH) + JUNCTION_JITTER * this.spacing + 2 * BLOCK_RADIUS) / (0.866 * this.spacing)));
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
-            this.floorPatches = new Map(); // "x,y" -> the patch of floor the seed starts there, or null (see floorPatchAt)
+            this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
             this.placesFound = new Map(); // place name -> {x, y} (and from and dir, a bridge's: see findPlaces)
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
             
@@ -344,7 +349,7 @@
                 const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec),
                     bridge = this.bridgePlaces?.[name],
                     cell = !fits ? null : bridge ? this.placeBridge(i, j, bridge) :
-                        this.placeIn(i, j, spec.floors ?? [this.attrs.baseFloor]);
+                        this.placeIn(i, j, spec.surfaces ?? [this.attrs.baseSurface]);
                 if (cell) {
                     this.placesFound.set(name, cell);
                     this.mapCells.placeFound(name);
@@ -378,17 +383,17 @@
                         if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
                         this.forced.add(key);
                         // (Made already: opened now)
-                        if (cells.isSolid(x, y)) cells.deleteTile(x, y);
+                        if (cells.isWall(x, y)) cells.clearTerrain(x, y);
                     }
                 }
             }
             return {x:from[0], y:from[1], from, dir};
         },
         
-        // The cell of site (i, j)'s cavern nearest its center whose floor (as the seed
-        // makes it: see tileOf) is one of floors, not the start cell or next to it: {x, y},
-        // or null (none, or it's a junction).
-        placeIn: function(i, j, floors) {
+        // The cell of site (i, j)'s cavern nearest its center whose surface (as the seed
+        // makes it: see tileOf; not a wall or a hole) is one of surfaces, not the start
+        // cell or next to it: {x, y}, or null (none, or it's a junction).
+        placeIn: function(i, j, surfaces) {
             const s = this.site(i, j),
                 nears = new Map(),
                 nearOf = (x, y) => {
@@ -405,10 +410,10 @@
                     .sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
             for (const {x, y} of cells) {
                 const near = nearOf(x, y),
-                    tile = this.tileOf(x, y, near),
-                    floor = tile ? tile[0] === TILE_TYPE_FLOOR && tile[1] : this.attrs.baseFloor;
+                    terrain = this.tileOf(x, y, near),
+                    surface = terrain ? terrain.surface : this.attrs.baseSurface;
                 // (Not where a stalagmite or stalactite will stand)
-                if (floor && floors.includes(floor) && !this.formationOf(x, y, near)) return {x, y};
+                if (surface && surfaces.includes(surface) && !this.formationOf(x, y, near)) return {x, y};
             }
             return null;
         },
@@ -1037,9 +1042,9 @@
         // site the stream has been to already (it rejoins itself), at a pool that ends it
         // (see poolOf), at a dead end (it fills the dead end's shape too), or where there's
         // no tunnel left. So every tunnel or cavern with a stream has one next to it with
-        // the stream too. It's a channel of streamFloor along the middle of each tunnel it
+        // the stream too. It's a channel of streamSurface along the middle of each tunnel it
         // takes (streamWidth% of it), through the caverns, where it may make a pool of
-        // poolFloor. The start cell and its neighbors stay dry. A stream's tunnel never
+        // poolSurface. The start cell and its neighbors stay dry. A stream's tunnel never
         // collapses.
         //
         // Without a maxSize, it's all from the seed, so a cell comes out the same whatever
@@ -1378,7 +1383,7 @@
             return out;
         },
         
-        /*  Makes the tiles of the cells of region (from regionAt), and those round them, if
+        /*  Makes the terrain of the cells of region (from regionAt), and those round them, if
             they're not made yet: so what's open there is known, as before spawning there. */
         makeRegion: function(region) {
             for (const k of region.cells) {
@@ -1439,27 +1444,28 @@
             return retval;
         },
         
-        // The patch of floor the seed starts at cell (x, y), {subtype, radius}, or null.
-        // Worked out once each.
-        floorPatchAt: function(x, y) {
+        // The patch of a surface the seed starts at cell (x, y), {subtype, radius}, or
+        // null. Worked out once each.
+        surfacePatchAt: function(x, y) {
             const k = x + ',' + y;
-            let retval = this.floorPatches.get(k);
+            let retval = this.surfacePatches.get(k);
             if (retval === undefined) {
                 const a = this.attrs,
                     rng = this.game.rngFor('cave-floor', k),
-                    subtype = rng() * 1000 < a.floorFrequency ? pick(a.floorTable, rng) : undefined,
-                    min = Math.min(a.floorSizeMin, a.floorSizeMax);
-                retval = subtype === undefined ? null : {subtype, radius:min + floor(rng() * (Math.max(a.floorSizeMin, a.floorSizeMax) - min + 1))};
-                this.floorPatches.set(k, retval);
+                    subtype = rng() * 1000 < a.surfaceFrequency ? pick(a.surfaceTable, rng) : undefined,
+                    min = Math.min(a.surfaceSizeMin, a.surfaceSizeMax);
+                retval = subtype === undefined ? null :
+                    {subtype, radius:min + floor(rng() * (Math.max(a.surfaceSizeMin, a.surfaceSizeMax) - min + 1))};
+                this.surfacePatches.set(k, retval);
             }
             return retval;
         },
         
-        // The floor tile cell (x, y) is in a patch of (the nearest patch's), or undefined.
-        floorOf: function(x, y) {
+        // The surface cell (x, y) is in a patch of (the nearest patch's), or undefined.
+        patchSurfaceAt: function(x, y) {
             let best, bestD = Infinity;
-            for (const c of hex.disk(x, y, Math.max(this.attrs.floorSizeMin, this.attrs.floorSizeMax))) {
-                const patch = this.floorPatchAt(c.x, c.y),
+            for (const c of hex.disk(x, y, Math.max(this.attrs.surfaceSizeMin, this.attrs.surfaceSizeMax))) {
+                const patch = this.surfacePatchAt(c.x, c.y),
                     d = hexDist(c, {x, y});
                 if (patch && d <= patch.radius && d < bestD) {
                     best = patch.subtype;
@@ -1489,18 +1495,19 @@
             return subtype === undefined || (x === 0 && y === 0) ? null : [type, subtype];
         },
         
-        // What tile cell (x, y) gets, as [kind, subtype]: a solid, a hole or a floor (a
-        // stream's or a pool's, or from a patch), or null for the base floor.
+        // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
+        // {hole} (the surface a clump's hole is), {surface} (on open ground: a stream's or a
+        // pool's, or a patch's), or null for the base surface.
         tileOf: function(x, y, near) {
             const a = this.attrs,
                 c = this.cellOf(x, y, near);
             let retval = null;
             if (!c.open) {
-                retval = [TILE_TYPE_SOLID, a.rockSolid];
+                retval = {wall:a.rockSolid};
             } else if (c.water) {
-                retval = [TILE_TYPE_FLOOR, c.water === 'pool' ? a.poolFloor : a.streamFloor];
+                retval = {surface:c.water === 'pool' ? a.poolSurface : a.streamSurface};
             } else if (c.rubble) {
-                retval = [TILE_TYPE_SOLID, a.rubbleSolid];
+                retval = {wall:a.rubbleSolid};
             } else {
                 if (c.cavern && !c.clear) {
                     // A hole from a clump starting there or next to it, unless it has its own
@@ -1511,22 +1518,22 @@
                         for (const [dx, dy] of [[0, 0], ...hex.dirs]) {
                             if (!retval && (dx === 0 && dy === 0 || this.isCavernFloor(x + dx, y + dy, near))) {
                                 const f = dx === 0 && dy === 0 ? own : this.featureOf(x + dx, y + dy);
-                                if (f?.holes?.includes(k)) retval = [TILE_TYPE_HOLE, f.subtype];
+                                if (f?.holes?.includes(k)) retval = {hole:f.subtype};
                             }
                         }
                     }
                 }
                 if (!retval) {
-                    const floorType = this.floorOf(x, y);
-                    if (floorType !== undefined) retval = [TILE_TYPE_FLOOR, floorType];
+                    const surface = this.patchSurfaceAt(x, y);
+                    if (surface !== undefined) retval = {surface};
                 }
             }
             return retval;
         },
         
-        // Makes block (bi, bj)'s cells, once: their tiles (tileOf), and fixtures on the open
+        // Makes block (bi, bj)'s cells, once: their terrain (tileOf), and fixtures on the open
         // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf).
-        // Cells with a tile, a fixture or a piece already are left as they are.
+        // Cells with terrain, a fixture or a piece already are left as they are.
         makeBlock: function(bi, bj) {
             const bk = bi + ',' + bj;
             if (!this.madeBlocks.has(bk)) {
@@ -1537,10 +1544,16 @@
                     near = this.near(bi, bj);
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = x + ',' + y;
-                    if (!cells.hasTile(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
+                    if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
                         // (Kept open, a way in to a bridge: see placeBridge)
-                        const [kind, subtype] = this.forced.has(k) ? [] : this.tileOf(x, y, near) ?? [];
-                        if (kind) cells.setTile(x, y, kind, subtype);
+                        const terrain = this.forced.has(k) ? null : this.tileOf(x, y, near);
+                        if (terrain?.wall) {
+                            cells.setWall(x, y, terrain.wall);
+                        } else if (terrain?.hole) {
+                            cells.setHole(x, y, terrain.hole);
+                        } else if (terrain?.surface) {
+                            cells.setSurface(x, y, terrain.surface);
+                        }
                         const door = near.doors.get(k),
                             formation = this.forced.has(k) ? null : this.formationOf(x, y, near);
                         if (door) {

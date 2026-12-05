@@ -124,7 +124,7 @@
             Movement.teleportStep) or that's bridged to one (see makeBridged), each made the
             first time (makeMap) and kept (maps). They're side by side in the world (see
             GameMap.js, World), so every cell is where it is there, whatever map it's in:
-            what's on it is the world's (its tiles, fixtures, ground, the piece there and
+            what's on it is the world's (its terrain, fixtures, ground, the piece there and
             whether it's been seen), and a level bridge to another map is one as on the same
             map (see Bridges.js). Pieces are the game's, each in the map its cell is in
             (piece.mapId: see placed). The current map (gameMap) is the selected piece's (the
@@ -405,7 +405,7 @@
                 if (this.pieces.has(h.attacker.id)) {
                     if (h.solid || h.fixture) {
                         // (A hit roll first, as at a piece: see Attacks.strikeThing)
-                        const still = h.solid ? this.gameMap.tiles.get(this.key(h.target.x, h.target.y)) === h.target :
+                        const still = h.solid ? this.terrainAt(h.target.x, h.target.y) === h.target :
                             this.gameMap.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
                         if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
                     } else if (this.pieces.has(h.target.id)) {
@@ -519,7 +519,7 @@
         
         // ---- Attack ----
         // A piece of yours can attack a cell next to it, for an action, without stepping:
-        // an enemy piece there, a solid it can break, or a fixture you know of with HP that
+        // an enemy piece there, a wall it can break, or a fixture you know of with HP that
         // it can damage, in the way or not (see Fixtures.canBreakFixture). Only it attacks
         // (not what's linked below it), and it doesn't advance after.
         
@@ -527,13 +527,13 @@
             there's nothing there it can attack. */
         attackAt: function(p, x, y) {
             const t = this.pieceAt(x, y),
-                tile = this.gameMap.tiles.get(this.key(x, y)),
+                wall = this.wallAt(x, y),
                 f = this.fixtureAt(x, y);
             let hit = null;
             if (t && t.owner !== p.owner) {
                 hit = {attacker:p, target:t};
-            } else if (this.canBreak(p, tile)) {
-                hit = {attacker:p, target:tile, solid:true};
+            } else if (this.canBreak(p, wall)) {
+                hit = {attacker:p, target:wall, solid:true};
             } else if (this.canBreakFixture(p, f)) {
                 hit = {attacker:p, target:f, fixture:true};
             }

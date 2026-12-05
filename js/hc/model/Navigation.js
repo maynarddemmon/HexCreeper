@@ -252,7 +252,7 @@
                         trailOf: id => this.pieces.get(id).trail,
                         target: (id, x, y) => {
                             const o = this.pieceAt(x, y);
-                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.gameMap.tiles.get(this.key(x, y))) ||
+                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.wallAt(x, y)) ||
                                 this.fixtureBlocks(x, y) &&
                                     this.canBreakFixture(this.pieces.get(id), this.gameMap.fixtures.get(this.key(x, y))) ? {} : null;
                         }

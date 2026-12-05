@@ -1,11 +1,11 @@
 {
 	"tileGenerator":{
 		"type":"caverns",
-		"baseFloor":"frozen_floor",
-		"floorTable":{"ice":3, "loose_stone":1},
+		"baseSurface":"frozen_floor",
+		"surfaceTable":{"ice":3, "loose_stone":1},
 		"streamChance":15,
-		"streamFloor":"stream_frozen",
-		"poolFloor":"ice",
+		"streamSurface":"stream_frozen",
+		"poolSurface":"ice",
 		
 		"maxSize":10000,
 		"growth":0,
@@ -42,7 +42,7 @@
 		// Where the way in from the caverns comes out: in the start's cavern; and where the
 		// caverns' bridge comes out, off it
 		"places":{
-			"entry":{"cavern":"start", "floors":["frozen_floor", "ice", "loose_stone"]},
+			"entry":{"cavern":"start", "surfaces":["frozen_floor", "ice", "loose_stone"]},
 			"bridge_up":{"cavern":"start"}
 		},
 		

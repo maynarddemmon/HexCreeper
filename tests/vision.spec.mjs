@@ -16,9 +16,9 @@ test.describe('fog of war', () => {
         expect(r).toEqual({edge:true, beyond:false, count:true});
     });
     
-    test('solid tiles block sight but can be seen themselves', async ({page}) => {
+    test('walls block sight but can be seen themselves', async ({page}) => {
         const r = await page.evaluate(() => {
-            const g = hc.app.game, solid = (x, y) => g.gameMap.tiles.set(g.key(x, y), {x, y, kind:'solid', timer:0});
+            const g = hc.app.game, solid = (x, y) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y));
             for (let y = -3; y <= 3; y++) solid(2, y);
             const sight = g.cellsInSight();
             return {wall:sight.has(hc.cellKey(2, 0)), behind:sight.has(hc.cellKey(3, 0)),
@@ -27,10 +27,10 @@ test.describe('fog of war', () => {
         expect(r).toEqual({wall:true, behind:false, farBehind:false, beside:true});
     });
     
-    test('hole tiles don\'t block sight', async ({page}) => {
+    test('holes don\'t block sight', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game;
-            for (let y = -3; y <= 3; y++) g.gameMap.tiles.set(g.key(2, y), {x:2, y, kind:'hole', timer:0});
+            for (let y = -3; y <= 3; y++) g.gameMap.terrain.set(g.key(2, y), g.makeHole(2, y));
             const sight = g.cellsInSight();
             return {hole:sight.has(hc.cellKey(2, 0)), behind:sight.has(hc.cellKey(3, 0)),
                 farBehind:sight.has(hc.cellKey(6, 0))};
@@ -40,7 +40,7 @@ test.describe('fog of war', () => {
     
     test('a line along an edge is blocked only when both cells beside it are solid', async ({page}) => {
         const r = await page.evaluate(() => {
-            const g = hc.app.game, solid = (x, y) => g.gameMap.tiles.set(g.key(x, y), {x, y, kind:'solid', timer:0}),
+            const g = hc.app.game, solid = (x, y) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y)),
                 target = {x:2, y:-1}; // the line from (0,0) runs between (1,-1) and (1,0)
             solid(1, -1);
             const one = g.canSee(g.getPlayerCore(), target);
