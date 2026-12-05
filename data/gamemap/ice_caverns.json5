@@ -6,6 +6,9 @@
 		"streamChance":15,
 		"streamSurface":"stream_frozen",
 		"poolSurface":"ice",
+		// Each cavern at its own level, up to 2 m above or below the start's, its floor
+		// undulating a little
+		"reliefHeight":2, "reliefRoughness":0.3,
 		
 		"maxSize":10000,
 		"growth":0,

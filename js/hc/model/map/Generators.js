@@ -41,7 +41,34 @@
         
         /*  Where its place name is, {x, y}, once it's picked one (see parsePlaces; it tells
             the map when it does: GameMap.placeFound), or null. */
-        placeOf: () => null // function(_name) {}
+        placeOf: () => null, // function(_name) {}
+        
+        /*  How high open ground is made on its map's cell (x, y), in steps from its base
+            (see Terrain.js): the cells it makes, and what's left where a wall's broken
+            (see GameMap.reliefAt). Flat (0), unless the type has relief. */
+        reliefAt: () => 0, // function(_x, _y) {}
+        
+        /*  A smooth field over its map's cells from the seed, named name (its own: see
+            Game.rngFor): about -1 to 1 at cell (x, y), changing over about scale cells.
+            (Value noise: a value at each corner of a square lattice scale apart, eased
+            between, each corner's kept.) */
+        smoothNoise: function(name, x, y, scale) {
+            const [wx, wy] = pkg.hex.center(x, y),
+                fx = wx / scale, fy = wy / scale,
+                ix = Math.floor(fx), iy = Math.floor(fy),
+                ease = t => t * t * (3 - 2 * t),
+                ex = ease(fx - ix), ey = ease(fy - iy),
+                corners = this._corners ??= new Map(),
+                at = (i, j) => {
+                    const k = name + ':' + i + ',' + j;
+                    let v = corners.get(k);
+                    if (v === undefined) corners.set(k, v = 2 * this.game.rngFor(name, i + ',' + j)() - 1);
+                    return v;
+                },
+                top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * ex,
+                bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * ex;
+            return top + (bottom - top) * ey;
+        }
     });
     
     const {hexDist} = pkg,

@@ -4,7 +4,11 @@
     it get their terrain and fixtures, once each: walls and holes (border walls and clumps)
     out to where you could see, and heals, harms, loot and features in it and its 6
     neighbors. Everything comes from the game's seed (Game.rngFor), so a quadrant comes out
-    the same whatever order it's made in. */
+    the same whatever order it's made in.
+    
+    Relief (reliefHeight, 0: flat): open ground rolls, up to reliefHeight above or below
+    0, its rises about reliefScale cells apart (a smooth field from the seed: see
+    reliefAt), gently enough that a step is almost never a climb. */
 (pkg => {
     'use strict';
     
@@ -12,9 +16,15 @@
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
         FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist,
-        TERRAIN_BOTTOM, TERRAIN_CEILING,
-        rollBetween
-    } = pkg;
+        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS,
+        rollBetween, clamp
+    } = pkg,
+        
+        // Relief (see reliefAt): how much of it is the finer field (a 2.5th the scale), and
+        // how much the field is stretched (most of it comes out well short of -1 to 1), so
+        // it reaches reliefHeight now and then
+        RELIEF_FINE = 0.25,
+        RELIEF_GAIN = 1.4;
     
     const ProximityTileGenerator = pkg.ProximityTileGenerator = new JS.Class('ProximityTileGenerator', pkg.TileGenerator, {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -28,6 +38,10 @@
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
                 num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
                 num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1),
+                // Relief (see reliefAt): the most open ground rises above 0 or sinks below it,
+                // in meters (0: flat), and about how many cells apart its rises are
+                num('reliefHeight', 0, 0, 10, 0.1),
+                num('reliefScale', 10, 2, 100),
                 
                 // Heals and harms per quadrant, of these kinds of fixture (data/environs.json5;
                 // see Fixtures.js).
@@ -198,6 +212,25 @@
             this.placeClump(cells, (x, y) => mc.setWall(x, y, a.clumpSolid), a.solidMin, a.solidMax, ground, rng);
             this.placeClump(cells, (x, y) => mc.setHole(x, y, a.clumpHole), a.holeMin, a.holeMax,
                 (x, y) => ground(x, y) || mc.isWall(x, y), rng);
+            // Then its open ground as high as its relief makes it (last: what's placed above
+            // goes by which cells have terrain, so it comes out as it would flat)
+            if (a.reliefHeight > 0) {
+                for (const {x, y} of cells) {
+                    const top = mc.isWall(x, y) || mc.isHole(x, y) ? 0 : this.reliefAt(x, y);
+                    if (top) mc.setTop(x, y, top);
+                }
+            }
+        },
+        
+        /*  How high open ground is made on cell (x, y), in steps (see TileGenerator.reliefAt):
+            reliefHeight times a smooth field from the seed (see smoothNoise), its rises
+            about reliefScale cells apart, with a finer one on it. */
+        reliefAt: function(x, y) {
+            const a = this.attrs;
+            if (!(a.reliefHeight > 0)) return 0;
+            const n = (1 - RELIEF_FINE) * this.smoothNoise('relief', x, y, a.reliefScale) +
+                RELIEF_FINE * this.smoothNoise('relief-fine', x, y, a.reliefScale / 2.5);
+            return Math.round(a.reliefHeight * clamp(RELIEF_GAIN * n, -1, 1) * STEPS);
         },
         
         // A border as the seed makes it, on its own: a wall {door, hole, start} or null. The

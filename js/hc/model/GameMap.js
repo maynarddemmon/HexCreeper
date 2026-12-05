@@ -207,6 +207,14 @@
             return this._frame;
         },
         
+        /*  How high open ground is made on its cell (x, y) (in the world), in steps: its
+            tile generator's relief there (see TileGenerator.reliefAt; from its own seed,
+            whichever map's in play: see Game.rngFor), 0 without one. */
+        reliefAt: function(x, y) {
+            const gen = this.tileGenerator, [ox, oy] = this.origin;
+            return gen ? gen.game.withMap(this, () => gen.reliefAt(x - ox, y - oy)) : 0;
+        },
+        
         /*  What terrain record t (on one of its cells; null: plain ground) makes its cell,
             by its top against its frame (see Terrain.js): 'wall' (at its ceiling), 'hole' (at
             its bottom) or 'ground' (in between). */
@@ -267,7 +275,15 @@
                     continue;
                 }
                 this.world.addTeleporter(t);
-                if (this.classOf(this.terrain.get(k)) !== 'ground') this.terrain.delete(k);
+                // (Open ground, as high as it's made there)
+                if (this.classOf(this.terrain.get(k)) !== 'ground') {
+                    const top = this.reliefAt(c.x, c.y);
+                    if (top) {
+                        this.terrain.set(k, game.makeTerrain(c.x, c.y, {top}));
+                    } else {
+                        this.terrain.delete(k);
+                    }
+                }
                 this.fixtures.delete(k);
                 this.ground.delete(k);
             }

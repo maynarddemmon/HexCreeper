@@ -227,8 +227,7 @@
         
         // ---- Heights (see above) ----
         /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
-            top (plain ground's, 0); 0 on a wall or a hole, which nothing stands on (a wall
-            once broken is open ground at 0: see damageWall). */
+            top (plain ground's, 0); 0 on a wall or a hole, which nothing stands on. */
         standingTop: function(x, y) {
             const t = this.terrainAt(x, y);
             return t?.top && this.isGroundRecord(t) ? t.top : 0;
@@ -333,7 +332,8 @@
             takes the attacker's damage roll (with attack, a reach, throw or shot: see
             Attacks.js) less its DR (after penetration), knocking off its material's debris
             (see dropDebris). Returns whether that broke it, leaving open ground of its solid
-            (a new record: see Game.applyHits), with the surface mix its solid leaves on it
+            (a new record: see Game.applyHits) as high as its map makes open ground there
+            (see GameMap.reliefAt), with the surface mix its solid leaves on it
             (Solids.js), if there is one. */
         damageWall: function(wall, attacker, attack = null) {
             const solid = this.solidOf(wall),
@@ -344,8 +344,9 @@
                 this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0);
                 this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (wall.hp <= 0) {
+                    const top = (this.mapAt(wall.x, wall.y) ?? this.gameMap).reliefAt(wall.x, wall.y) || null;
                     this.gameMap.terrain.set(this.key(wall.x, wall.y),
-                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, mix:pkg.surfaceMix(solid?.leaves)}));
+                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, top, mix:pkg.surfaceMix(solid?.leaves)}));
                     this.fx(wall.x, wall.y, '', '--solid', {burst:true});
                     broken = true;
                 }

@@ -7,6 +7,9 @@
 		"surfaceTable":{"loose_stone":8, "mud":4, "pool":4, "brine_pool":1, "brackish_pool":1, "slime_pool":1, "oil_pool":1,
 			"tar_pool":1, "blood_pool":1},
 		"holeTable":{"pit":6, "chasm":3, "sinkhole":1, "lava_pool":1},
+		// Each cavern at its own level, up to 2 m above or below the start's, its floor
+		// undulating a little
+		"reliefHeight":2, "reliefRoughness":0.3,
 		"maxSize":2000,
 		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
 		// the way down is in the first cavern past half the caverns' size, and a bridge to

@@ -3,7 +3,9 @@
 	// map components' attrs).
 	"tileGenerator":{
 		"type":"proximity", "surfaceMax":3, "surfaceType":"loose_stone",
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1}
+		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1},
+		// Rolling ground, up to 1.5 m above or below the start's
+		"reliefHeight":1.5
 	},
 	"spawnGenerator":{"type":"proximity"},
 	"enemyAI":{"type":"squad"},

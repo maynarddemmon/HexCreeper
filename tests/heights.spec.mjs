@@ -1,10 +1,11 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, cellOnPage, setComponentAttrs, readData} from './helpers.mjs';
 
-/*  Heights (terrain stage 3a): open ground's top is where a piece stands, a step's cost is
+/*  Heights (terrain stage 3): open ground's top is where a piece stands, a step's cost is
     its cell's times its climb, a jump lands no more than a step higher or lower, the
     enemies and Go to count climbs, standing higher helps an attack, and the board and the
-    pointer show it. See js/hc/model/Terrain.js: Heights. */
+    pointer show it (3a); and the tile generators raise and lower open ground (3b: relief).
+    See js/hc/model/Terrain.js: Heights. */
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -163,4 +164,161 @@ test('with the light above, a rise\'s shadow falls into the cell below it, and i
     const lit = await brightness(page, 5, 0, -0.2, 0.25);
     expect(shaded.on).toBeLessThan(shaded.off);
     expect(lit.on).toBeGreaterThan(lit.off);
+});
+
+// ---- Relief (3b) ----
+
+test('relief: the maps that have it, and the tests\' maps don\'t', async ({page}) => {
+    const relief = id => {
+        const t = readData('gamemap/' + id + '.json5', {real:true}).tileGenerator;
+        return [t.reliefHeight ?? 0, t.reliefRoughness ?? 0];
+    };
+    expect(['endless', 'open_ground', 'caverns', 'ice_caverns', 'warrens', 'hedge_maze'].map(relief))
+        .toEqual([[1.5, 0], [1.5, 0], [2, 0.3], [2, 0.3], [0, 0], [0, 0]]);
+    expect(await page.evaluate(() => hc.app.game.gameMap.tileGenerator.attrs.reliefHeight)).toBe(0);
+});
+
+test('relief: proximity rolls open ground, up to reliefHeight, nearly every step a step', async ({page}) => {
+    await setComponentAttrs(page, {tile:{reliefHeight:1.5, reliefScale:10}});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game,
+            made = () => {
+                const T = g.gameMap.tileGenerator, out = new Map();
+                for (const {x, y} of hc.hex.disk(0, 0, 25)) {
+                    if (T.terrainQuads.has(T.quads.key(x, y))) {
+                        out.set(x + ',' + y, [g.terrainAt(x, y), g.standingTop(x, y)]);
+                    }
+                }
+                return out;
+            };
+        g.seed = 99;
+        g.reset();
+        const T = g.gameMap.tileGenerator, cells = made(), tops = [], rises = [];
+        let same = true, walls = 0;
+        for (const [k, [t, top]] of cells) {
+            const [x, y] = k.split(',').map(Number);
+            if (g.isWallRecord(t) || g.isHoleRecord(t)) {
+                walls++;
+                continue;
+            }
+            tops.push(top);
+            if (top !== T.reliefAt(x, y)) same = false;
+            for (const [dx, dy] of hc.hex.dirs.slice(0, 3)) {
+                const n = cells.get((x + dx) + ',' + (y + dy));
+                if (n && !g.isWallRecord(n[0]) && !g.isHoleRecord(n[0])) rises.push(Math.abs(n[1] - top));
+            }
+        }
+        // (The same again, made from the same seed)
+        g.reset();
+        const again = made();
+        return {
+            same, walls:walls > 0, low:Math.min(...tops), high:Math.max(...tops), varied:new Set(tops).size > 8,
+            maxRise:Math.max(...rises), climbs:rises.filter(n => n > 5).length / rises.length,
+            repeat:[...cells].every(([k, [, top]]) => again.get(k)?.[1] === top)
+        };
+    });
+    expect(r.same && r.walls && r.varied && r.repeat).toBe(true);
+    expect(r.low).toBeGreaterThanOrEqual(-15);
+    expect(r.high).toBeLessThanOrEqual(15);
+    expect(r.maxRise).toBeLessThanOrEqual(6);
+    expect(r.climbs).toBeLessThan(0.01);
+});
+
+test('relief: in the caverns each cavern is about its level, tunnels slope between, the start at 0', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{reliefHeight:2, reliefRoughness:0.3}}};
+        g.seed = 7;
+        g.reset();
+        const T = g.gameMap.tileGenerator, tops = [], rises = [], near = [];
+        for (const b of hc.hex.disk(0, 0, 6)) T.makeBlock(b.x, b.y);
+        const open = (x, y) => {
+            const t = g.terrainAt(x, y);
+            return T.madeBlocks.has(T.blocks.key(x, y)) && !g.isWallRecord(t) && !g.isHoleRecord(t);
+        };
+        let same = true;
+        for (const {x, y} of hc.hex.disk(0, 0, 40)) {
+            if (!open(x, y)) continue;
+            const top = g.standingTop(x, y);
+            tops.push(top);
+            if (top !== T.reliefAt(x, y)) same = false;
+            for (const [dx, dy] of hc.hex.dirs.slice(0, 3)) {
+                if (open(x + dx, y + dy)) rises.push(Math.abs(g.standingTop(x + dx, y + dy) - top));
+            }
+        }
+        // Each cavern's center about its level (with the undulation)
+        for (const {x:i, y:j} of hc.hex.disk(0, 0, 2)) {
+            const s = T.site(i, j), c = hc.hex.cellAtWorld(s.wx, s.wy);
+            if (!s.junction && T.inNetwork(i, j) && open(c.x, c.y) && (i || j)) {
+                near.push(Math.abs(g.standingTop(c.x, c.y) - 10 * T.levelOf(i, j)));
+            }
+        }
+        return {
+            same, start:hc.hex.disk(0, 0, 2).map(c => g.standingTop(c.x, c.y)),
+            low:Math.min(...tops), high:Math.max(...tops), varied:new Set(tops).size > 8,
+            maxRise:Math.max(...rises), caverns:near.length, offLevel:Math.max(...near)
+        };
+    });
+    expect(r.same && r.varied).toBe(true);
+    expect(r.start.every(top => top === 0)).toBe(true);
+    expect(r.low).toBeGreaterThanOrEqual(-23);
+    expect(r.high).toBeLessThanOrEqual(23);
+    expect(r.maxRise).toBeLessThanOrEqual(6);
+    expect(r.caverns).toBeGreaterThan(0);
+    expect(r.offLevel).toBeLessThanOrEqual(6);
+});
+
+test('relief: the Caverns\' caverns with places at 0, the bridge\'s row level, no climbs', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        Object.assign(m.tileGenerator.attrs, {reliefHeight:2, reliefRoughness:0.3});
+        hc.app.startMap(m, 3, null);
+        const g = hc.app.game, T = g.gameMap.tileGenerator, {dirs} = hc.hex,
+            b = g.gameMap.bridges.byId.get('ice_bridge'),
+            places = [...T.placesFound.values()],
+            made = new Set();
+        for (const p of places) {
+            for (const {x, y} of hc.hex.disk(p.x, p.y, 16)) made.add(T.blocks.key(x, y));
+        }
+        for (const k of made) T.makeBlock(...k.split(',').map(Number));
+        const open = (x, y) => made.has(T.blocks.key(x, y)) && !g.isWall(x, y) && !g.isHole(x, y),
+            tops = [];
+        let climbs = 0;
+        for (const k of made) {
+            for (const {x, y} of T.blocks.cells(...k.split(',').map(Number))) {
+                if (!open(x, y)) continue;
+                tops.push(g.standingTop(x, y));
+                for (const [dx, dy] of dirs.slice(0, 3)) {
+                    if (open(x + dx, y + dy) && g.isClimb(g.riseOf(x, y, x + dx, y + dy))) climbs++;
+                }
+            }
+        }
+        done({
+            names:[...T.placesFound.keys()].sort(),
+            levels:places.map(p => T.levelOf(...p.site.split(',').map(Number))),
+            // (The cells either side of the bridge's face, this side)
+            faces:b.cells.flatMap(c => b.face.map(f => g.standingTop(c.x + dirs[f][0], c.y + dirs[f][1]))),
+            varied:new Set(tops).size > 8, climbs
+        });
+    })));
+    expect(r.names).toEqual(['downstairs', 'ice_bridge']);
+    expect(r.levels).toEqual([0, 0]);
+    expect(r.faces.length).toBe(10);
+    expect(r.faces.every(top => top === 0)).toBe(true);
+    expect(r.varied).toBe(true);
+    expect(r.climbs).toBe(0);
+});
+
+test('relief: a broken wall leaves open ground as high as its map makes it there', async ({page}) => {
+    await setComponentAttrs(page, {tile:{reliefHeight:1.5}});
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        g.seed = 99;
+        g.reset();
+        const T = g.gameMap.tileGenerator, c = g.getPlayerCore(),
+            wall = [...g.gameMap.terrain.values()].find(t => g.isWallRecord(t) && T.reliefAt(t.x, t.y) !== 0);
+        g.gameMap.rules.damageRoll = '1000';
+        wall.hp = 1;
+        const top = T.reliefAt(wall.x, wall.y);
+        return [top !== 0, g.damageWall(wall, c), g.standingTop(wall.x, wall.y) === top];
+    })).toEqual([true, true, true]);
 });

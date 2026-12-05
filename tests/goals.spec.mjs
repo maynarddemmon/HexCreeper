@@ -253,8 +253,8 @@ test('the brief and the info panel show the map\'s goals and penalties', async (
 });
 
 test('a map whose goals are bad isn\'t loaded', async ({page}) => {
-    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"goals":[{"name":"G", "expression":"turn >"}]}'}));
     await startGame(page);
+    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"goals":[{"name":"G", "expression":"turn >"}]}'}));
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(page.getByText(T('dlg-map-failed-title'))).toBeVisible();

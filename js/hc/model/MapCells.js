@@ -65,6 +65,13 @@
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix));
         }
         
+        /*  Raises (or lowers) open ground on its cell (x, y) to top (steps from its base: see
+            Terrain.js), what's on it kept. */
+        setTop(x, y, top) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top}));
+        }
+        
         // ---- Fixtures ----
         /*  The fixture on its cell (x, y), or undefined. */
         fixture(x, y) {return this.map.fixtures.get(this.key(x, y));}

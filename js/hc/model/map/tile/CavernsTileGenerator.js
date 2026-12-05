@@ -50,7 +50,15 @@
     it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
     bridge at a place) is a row as long as the bridge, its face that way, out in the rock
     past the cavern's edge, the way its face looks back at the cavern, with a way in to it:
-    the cells between it and the cavern are open (see placeBridge). */
+    the cells between it and the cavern are open (see placeBridge).
+    
+    Relief (reliefHeight and reliefRoughness, 0: flat): each site has its own level, up
+    to reliefHeight above or below 0 (the start's, and a place's: 0), and open ground is
+    made at the levels of the sites round it, each counting for more the nearer it is, so
+    a cavern's floor is about its own level and a tunnel slopes from one to the next;
+    with a little undulation (reliefRoughness). Around the start and the places found (a
+    bridge's row: its two sides level), it's level, rising to its height a few cells off
+    (see reliefAt). */
 (pkg => {
     'use strict';
     
@@ -59,7 +67,7 @@
         TileGenerator:{optionsOf},
         hex, hexDist,
         FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions,
-        TERRAIN_BOTTOM, TERRAIN_CEILING
+        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, clamp
     } = pkg,
         
         {sqrt, sin, cos, atan2, hypot, ceil, floor, max, PI} = Math,
@@ -87,6 +95,13 @@
         DEAD_END_REACH = 16,
         DOOR_SETBACK = 6,        // how far past a cavern's edge a doorway is, in steps along the tunnel's path (MAX_STEP each)
         DOOR_WALL_MAX = 8,       // the most cells of wall either side of a door
+        // Relief (see reliefAt): how far a site's level reaches (of the spacing), how close
+        // to the start and the places found open ground is level and over how many cells
+        // more it rises to its height, and how far apart the undulations are (cells)
+        RELIEF_REACH = 1.25,
+        RELIEF_FLAT = 2,
+        RELIEF_FADE = 5,
+        ROUGH_SCALE = 4,
         
         // The points of a walk from (x, y), heading off at heading, for length (world
         // units), turning in two waves as tunnels do (more with tangle, 0 to 1): [[x, y]].
@@ -262,7 +277,11 @@
                 
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
                 num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
-                num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1)
+                num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1),
+                // Relief (see reliefAt): the most a site's level is above or below the
+                // start's, and how much open ground undulates on that, in meters (0: flat)
+                num('reliefHeight', 0, 0, 10, 0.1),
+                num('reliefRoughness', 0, 0, 2, 0.1)
             ],
             
             // The key of the tunnel between two sites ("i,j" keys), the same either way
@@ -299,7 +318,7 @@
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
             this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
-            this.placesFound = new Map(); // place name -> {x, y} (and from and dir, a bridge's: see findPlaces)
+            this.placesFound = new Map(); // place name -> {x, y, site} (and from and dir, a bridge's: see findPlaces)
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
             
             // What's worked out from the seed, kept since it's asked for again and again.
@@ -314,6 +333,8 @@
             this.springs = new Map();     // site key -> the stream from it, or null (see spring)
             this.pools = new Map();       // site key -> its pool, or null (see poolOf)
             this.doorways = new Map();    // tunnel key + '>' + site key -> its doorway there, or null (see doorway)
+            this.levels = new Map();      // site key -> its level from the seed, in meters (see levelOf)
+            this.spots = null;            // where open ground is level, till another place is found (see levelSpots)
             
             // With a maxSize, the network grown so far (see grow).
             this.network = a.maxSize > 0 ? {
@@ -355,7 +376,8 @@
                     cell = !fits ? null : bridge ? this.placeBridge(i, j, bridge) :
                         this.placeIn(i, j, spec.surfaces);
                 if (cell) {
-                    this.placesFound.set(name, cell);
+                    // (With its site, whose level is 0: see levelOf)
+                    this.placesFound.set(name, {...cell, site:i + ',' + j});
                     this.mapCells.placeFound(name);
                 }
             }
@@ -386,8 +408,12 @@
                         const x = r.x + dirs[f][0] * k, y = r.y + dirs[f][1] * k, key = x + ',' + y;
                         if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
                         this.forced.add(key);
-                        // (Made already: opened now)
-                        if (cells.isWall(x, y)) cells.clearTerrain(x, y);
+                        // (Made already: opened now, as high as open ground's made there)
+                        if (cells.isWall(x, y)) {
+                            cells.clearTerrain(x, y);
+                            const top = this.reliefAt(x, y);
+                            if (top) cells.setTop(x, y, top);
+                        }
                     }
                 }
             }
@@ -432,7 +458,7 @@
             const n = this.network;
             return {
                 madeBlocks:[...this.madeBlocks],
-                places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, ...c.from ? [c.dir] : []]),
+                places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, c.site, ...c.from ? [c.dir] : []]),
                 forced:[...this.forced],
                 network:n ? {
                     sites:n.order.map(key => {
@@ -452,9 +478,10 @@
                 throw new Error('Malformed tile generator state');
             }
             this.madeBlocks = new Set(state.madeBlocks);
-            for (const [name, x, y, dir] of Array.isArray(state.places) ? state.places : []) {
-                if (typeof name === 'string' && Number.isInteger(x) && Number.isInteger(y)) {
-                    this.placesFound.set(name, typeof dir === 'string' ? {x, y, from:[x, y], dir} : {x, y});
+            for (const [name, x, y, site, dir] of Array.isArray(state.places) ? state.places : []) {
+                if (typeof name === 'string' && Number.isInteger(x) && Number.isInteger(y) &&
+                    typeof site === 'string') {
+                    this.placesFound.set(name, typeof dir === 'string' ? {x, y, from:[x, y], dir, site} : {x, y, site});
                 }
             }
             this.forced = new Set(Array.isArray(state.forced) ? state.forced.filter(k => typeof k === 'string') : []);
@@ -1541,9 +1568,69 @@
             return retval;
         },
         
+        // ---- Relief ----
+        /*  Site (i, j)'s level, in meters: 0, the start's or one with a place (the network
+            round a cell is settled before it's made, so whether a site has a place is too:
+            see settleNear); otherwise from the seed, up to reliefHeight above or below 0
+            (kept). */
+        levelOf: function(i, j) {
+            const key = i + ',' + j;
+            if (key === '0,0' || [...this.placesFound.values()].some(p => p.site === key)) return 0;
+            let retval = this.levels.get(key);
+            if (retval === undefined) {
+                retval = this.attrs.reliefHeight * (2 * this.game.rngFor('cave-relief', key)() - 1);
+                this.levels.set(key, retval);
+            }
+            return retval;
+        },
+        
+        /*  Where open ground is level (see reliefAt): [x, y, r], within r of cell (x, y). The
+            start; and each place found, a bridge's from the middle of its row, out past its
+            ends. Kept till another's found. */
+        levelSpots: function() {
+            if (this.spots?.n !== this.placesFound.size) {
+                const spots = [[0, 0, RELIEF_FLAT]];
+                for (const [name, p] of this.placesFound) {
+                    const length = p.from ? this.bridgePlaces?.[name]?.length ?? 1 : 1,
+                        back = floor((length - 1) / 2),
+                        [dx, dy] = p.from ? hex.dirs[pkg.bridges.DIR_NAMES.indexOf(p.dir)] : [0, 0];
+                    spots.push([p.x + dx * back, p.y + dy * back, RELIEF_FLAT + length - 1 - back]);
+                }
+                this.spots = {n:this.placesFound.size, spots};
+            }
+            return this.spots.spots;
+        },
+        
+        /*  How high open ground is made on cell (x, y), in steps (see TileGenerator.reliefAt):
+            the levels of the site it's nearest and the six round it (see levelOf), each
+            counting for more the nearer its center (as the seed puts it: see siteBase) is,
+            up to RELIEF_REACH of the spacing away; with an undulation of up to
+            reliefRoughness (see smoothNoise); level near the start and the places found (see
+            levelSpots), rising to its height over RELIEF_FADE cells more. */
+        reliefAt: function(x, y) {
+            const a = this.attrs;
+            if (!(a.reliefHeight > 0) && !(a.reliefRoughness > 0)) return 0;
+            const [si, sj] = this.siteOf(x, y),
+                [wx, wy] = hex.center(x, y),
+                reach = RELIEF_REACH * this.spacing;
+            let sum = 0, weights = 0;
+            for (const [di, dj] of [[0, 0], ...hex.dirs]) {
+                const s = this.siteBase(si + di, sj + dj),
+                    w = max(0, 1 - hypot(s.wx - wx, s.wy - wy) / reach) ** 3;
+                sum += w * this.levelOf(si + di, sj + dj);
+                weights += w;
+            }
+            const level = weights > 0 ? sum / weights : 0,
+                rough = a.reliefRoughness * this.smoothNoise('cave-rough', x, y, ROUGH_SCALE),
+                near = Math.min(...this.levelSpots().map(([sx, sy, r]) => hexDist({x, y}, {x:sx, y:sy}) - r)),
+                t = clamp(near / RELIEF_FADE, 0, 1);
+            return Math.round((level + rough) * t * t * (3 - 2 * t) * STEPS);
+        },
+        
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf), and fixtures on the open
         // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf).
-        // Cells with terrain, a fixture or a piece already are left as they are.
+        // Cells with terrain, a fixture or a piece already are left as they are. Then its
+        // open ground as high as its relief makes it (see reliefAt), what's on it kept.
         makeBlock: function(bi, bj) {
             const bk = bi + ',' + bj;
             if (!this.madeBlocks.has(bk)) {
@@ -1578,6 +1665,12 @@
                                 cells.setFixture(x, y, fixture, game.rngFor('rolls', k), type);
                             }
                         }
+                    }
+                }
+                if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0) {
+                    for (const {x, y} of this.blocks.cells(bi, bj)) {
+                        const top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 : this.reliefAt(x, y);
+                        if (top) cells.setTop(x, y, top);
                     }
                 }
             }

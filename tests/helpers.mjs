@@ -80,7 +80,7 @@ const hashString = str => {
     Requests to other origins (e.g. the Font Awesome CDN
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
-    the tests don't change with it. */
+    the tests don't change with it; and the maps are flat (no relief) unless realData. */
 export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
@@ -107,6 +107,22 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
             // (Made once a worker: the files don't change while the tests run.)
             if (!AS_TESTED.has(file)) {
                 AS_TESTED.set(file, JSON.stringify(asTested(file, readData(file, {real:true}))));
+            }
+            route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
+        });
+        // The maps as the tests have them: flat, with no relief (see the tile generators'
+        // reliefAt), so the tests don't move with it. (A test of relief gives it. A test
+        // that serves a map file of its own routes it after this, so its route comes first.)
+        await page.route('**/data/gamemap/*.json5', route => {
+            const file = 'gamemap/' + new URL(route.request().url()).pathname.split('/').pop();
+            if (!fs.existsSync(path.join(ROOT, 'data', file))) return route.fallback();
+            if (!AS_TESTED.has(file)) {
+                const map = readData(file, {real:true});
+                if (map.tileGenerator) {
+                    delete map.tileGenerator.reliefHeight;
+                    delete map.tileGenerator.reliefRoughness;
+                }
+                AS_TESTED.set(file, JSON.stringify(map));
             }
             route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
         });

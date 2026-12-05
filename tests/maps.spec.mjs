@@ -101,8 +101,8 @@ test('the same seed makes the same map; an empty seed makes a random one', async
 });
 
 test('a map\'s own seed fills in the brief', async ({page}) => {
-    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"seed":777, "tileGenerator":{"type":"proximity"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));
     await startGame(page);
+    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"seed":777, "tileGenerator":{"type":"proximity"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(seedInput(page)).toHaveValue('777');
