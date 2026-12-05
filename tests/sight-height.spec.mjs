@@ -1,0 +1,154 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, putTerrain, cellOnPage, readData} from './helpers.mjs';
+
+/*  Sight by height (terrain stage 3d): species have heights, a piece's eyes are near the top
+    of it, and a cell is seen if the line from them to its ground passes above the ground
+    of every cell between; a line of fire goes over the ground to the middle of what it's
+    aimed at; and a piece can't stand where the ceiling is lower above the ground than it
+    is tall. See js/hc/model/Sight.js and Terrain.js: Heights.
+    
+    On a cleared board (see clearBoard): your core (a human, 1.7 m: its eyes 1.53 m up) at
+    (0, 0), seeing 12 cells. */
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
+    });
+});
+
+// Open ground at each [x, y, top] (steps of 10 cm).
+const putTops = (page, tops) => page.evaluate(tops => {
+    const g = hc.app.game;
+    for (const [x, y, top] of tops) g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top}));
+}, tops);
+
+// Whether each cell ([x, y]) is in your sight.
+const seen = (page, cells) => page.evaluate(cells => cells.map(([x, y]) => hc.app.game.inSight(x, y)), cells);
+
+// A ridge across the way east, at x = 2, top high.
+const ridge = (page, top) => putTops(page, [-3, -2, -1, 0, 1, 2].map(y => [2, y, top]));
+
+test('species have heights, and a piece\'s eyes are the eyeHeight rule\'s of its height above its ground', async ({page}) => {
+    const data = readData('entities.json5', {real:true}).species;
+    const ids = ['human', 'dwarf', 'elf', 'halfling', 'gnome', 'half_elf', 'half_orc', 'goblin', 'hobgoblin', 'kobold',
+        'orc', 'ogre', 'creeper'];
+    expect(ids.map(id => data[id].height)).toEqual([1.7, 1.3, 1.8, 1, 1, 1.75, 1.8, 1.1, 1.8, 0.9, 1.9, 3, 0.6]);
+    expect(readData('rules.json5', {real:true}).rules.eyeHeight).toBe('height * 0.9');
+    await putTops(page, [[0, 0, 20]]);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            round = n => Math.round(n * 100) / 100;
+        return [
+            g.heightOf(c), round(g.eyeHeightOf(c)), round(g.eyeOf(c)),
+            // (A sub-species, as its species; an enemy's profile, as its species)
+            hc.species.get('mountain_dwarf').height, g.heightOf({species:'ogre'}), g.enemyHeight('goblin_archer'),
+            g.enemyHeight(), g.heightOf({species:'no such'})
+        ];
+    })).toEqual([1.7, 1.53, 3.53, 1.3, 3, 1.1, 0.6, 1.7]);
+});
+
+test('a rise hides what\'s behind it, and what stands there; the rise itself is seen', async ({page}) => {
+    const behind = [[2, 0], [3, 0], [5, 0], [4, 1], [6, -3]];
+    expect(await seen(page, behind)).toEqual([true, true, true, true, true]);
+    await ridge(page, 30);
+    expect(await seen(page, behind)).toEqual([true, false, false, false, false]);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, e = g.addPiece('core', 'enemy', 5, 0);
+        g.recomputeRanks();
+        return [g.inSight(e.x, e.y), g.seesEnemy(g.getPlayerCore())];
+    })).toEqual([false, false]);
+});
+
+test('high ground sees over a lower rise, and a taller piece over a rise a shorter one can\'t', async ({page}) => {
+    // (Each a line over the 1.5 m ridge a third of the way or so, but (4, 1), three fifths)
+    const cells = [[5, 0], [6, -1], [4, 1]];
+    await ridge(page, 15);
+    expect(await seen(page, cells)).toEqual([false, false, false]);
+    // An ogre's eyes, 2.7 m up
+    await page.evaluate(() => {hc.app.game.getPlayerCore().species = 'ogre';});
+    expect(await seen(page, cells)).toEqual([true, true, false]);
+    // A human again, on a 3 m rise of its own
+    await page.evaluate(() => {hc.app.game.getPlayerCore().species = 'human';});
+    await putTops(page, [[0, 0, 30]]);
+    expect(await seen(page, cells)).toEqual([true, true, true]);
+});
+
+test('a hollow hides what\'s in it from afar; from next to it, it\'s seen', async ({page}) => {
+    await putTops(page, [[4, 0, -20]]);
+    expect(await seen(page, [[4, 0], [3, 0], [5, 0]])).toEqual([false, true, true]);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = [3, 0];
+        g.gameMap.board.set(g.key(3, 0), c.id);
+    });
+    expect(await seen(page, [[4, 0]])).toEqual([true]);
+});
+
+test('walls are seen over a rise (they\'re tall) and block by their opacity as ever; holes don\'t block sight', async ({page}) => {
+    await ridge(page, 30);
+    await putTerrain(page, 5, 0, 'wall', 'stone_wall');
+    await putTerrain(page, 1, -3, 'hole', 'chasm');
+    await putTerrain(page, -3, 0, 'hole', 'chasm');
+    // (Past the chasm at (-3, 0), and the chasm itself, on the level)
+    expect(await seen(page, [[5, 0], [4, 0], [-3, 0], [-5, 0]])).toEqual([true, false, true, true]);
+});
+
+test('a line of fire goes over the ground to the middle of its target: a rise stops a shot at a short one', async ({page}) => {
+    await putTops(page, [[2, 0, 10]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            short = g.addPiece('core', 'enemy', 4, 0),
+            tall = g.addPiece('core', 'enemy', 4, 1, null, 'ogre'),
+            fire = q => g.lineOfFire(c, q);
+        g.recomputeRanks();
+        // (Its middle 0.3 m up; an ogre's 1.5 m: over a 1 m rise half way)
+        const out = [[short.species, tall.species], fire(short), fire(tall)];
+        g.gameMap.terrain.delete(g.key(2, 0));
+        out.push(fire(short));
+        return out;
+    });
+    expect(r).toEqual([['creeper', 'ogre'], null, {pieces:0, cover:0}, {pieces:0, cover:0}]);
+});
+
+test('a piece can\'t stand where the ceiling is lower above the ground than it is tall', async ({page}) => {
+    // (The ceiling 10 m up: 2 m of room at (0, 0) and (0, 1); 1.5 m at (1, 0) and (2, 0))
+    await putTops(page, [[0, 0, 80], [0, 1, 80], [1, 0, 85], [2, 0, 85], [-1, 0, 80]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), mc = g.gameMap.mapCells, out = [];
+        g.gameMap.rules.apPool = '4';
+        c.ap = 400;
+        g.setGold(100);
+        out.push([g.headroomAt(1, 0), g.headroomAt(0, 0), g.headroomAt(5, 5)]);
+        out.push([g.roomFor(c, 1, 0), g.roomFor({species:'goblin'}, 1, 0), g.roomFor(c, 0, 1)]);
+        // Not a step, a jump or a place there
+        out.push(!!g.findMove(c, 1, 0), !!g.findMove(c, 0, 1), g.jumpTargets(c).some(t => t.x === 2 && t.y === 0),
+            g.placeCells(c).some(t => t.x === 1 && t.y === 0), g.playerPlace(1, 0, c), g.playerPlace(-1, 0, c));
+        // Nor a swap with a shorter piece that has room there
+        const kid = g.pieceAt(-1, 0);
+        g.gameMap.board.delete(g.key(-1, 0));
+        [kid.x, kid.y] = [1, 0];
+        g.gameMap.board.set(g.key(1, 0), kid.id);
+        kid.species = 'goblin';
+        out.push(g.swapOk(g.boardView(), c.id, kid.id));
+        // Nor does an enemy spawn where it hasn't room (an ogre needs 3 m)
+        out.push([mc.roomFor(2, 0, 'goblin'), mc.roomFor(2, 0, 'ogre'), mc.roomFor(5, 5, 'ogre')]);
+        return out;
+    });
+    expect(r).toEqual([
+        [1.5, 2, 10], [false, true, true], false, true, false, false, false, true, false, [true, false, true]
+    ]);
+});
+
+test('pointing at a cell with little room above it says how much', async ({page}) => {
+    await putTops(page, [[2, 0, 85]]);
+    await page.evaluate(() => {
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    await page.mouse.move(...await cellOnPage(page, 2, 0));
+    await expect(page.getByText('Stone floor · 8.5 m up · 1.5 m headroom · Plain stone.', {exact:true}))
+        .toBeVisible();
+});

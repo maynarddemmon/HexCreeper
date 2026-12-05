@@ -52,14 +52,17 @@
         },
         // Empty cells adjacent to at least one player piece.
         // Empty cells a piece could be placed on: next to any of your pieces, or with from
-        // given, next to that piece.
+        // given, next to that piece; with room for it (of your core's species: see
+        // Terrain.roomFor).
         placeCells: function(from = null) {
             const seen = new Set(),
-                out = [];
+                out = [],
+                core = this.getPlayerCore();
             for (const p of from ? [from] : this.piecesOf('player')) {
                 for (const [x, y] of this.neighbors(p.x, p.y)) {
                     const k = this.key(x, y);
-                    if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) || this.isHarm(x, y)) {
+                    if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) || this.isHarm(x, y) ||
+                        (core && !this.roomFor(core, x, y))) {
                         continue;
                     }
                     seen.add(k);
@@ -73,14 +76,15 @@
         
         playerPlace: function(x, y, parent) {
             if (this.over || !this.canAffordPlace()) return false;
-            if (!this.isOpen(x, y) || this.pieceAt(x, y) || !parent || parent.owner !== 'player' || !this.adjacent(parent, {x, y})) {
+            const core = this.getPlayerCore();
+            if (!this.isOpen(x, y) || this.pieceAt(x, y) || !parent || parent.owner !== 'player' ||
+                !this.adjacent(parent, {x, y}) || (core && !this.roomFor(core, x, y))) {
                 return false;
             }
             const cost = this.placeCost();
             // (From what parent carries first: see Items.spendGold.)
             this.spendGold(cost, parent);
-            const p = this.addPiece('core', 'player', x, y, parent.id),
-                core = this.getPlayerCore();
+            const p = this.addPiece('core', 'player', x, y, parent.id);
             // (Of your core's species and backgrounds.)
             if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
             this.piecesPlaced++;

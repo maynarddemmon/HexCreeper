@@ -171,6 +171,7 @@ myt.I18N.setDictionary({
 "status-mix":"$0 of $1",
 "status-height-up":"$0 up",
 "status-height-down":"$0 down",
+"status-headroom":"$0 headroom",
 "status-floor-offense":"accuracy $0",
 "status-floor-defense":"defense $0",
 "status-floor-no-jump":"no jumping from it",

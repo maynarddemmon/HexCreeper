@@ -23,6 +23,9 @@
     every piece of the subtree that would land on a target hits it (a group attack); in
     free and follow only the piece itself attacks.
     
+    A piece can't land where the ceiling is lower above the ground than it is tall (see
+    Terrain.roomFor), whatever moves it: a step, a jump, a swap or a teleport.
+    
     A piece that's overloaded (see Items.isOverloaded: view.pinned) can't move: it can't
     step, jump or swap, but it can still attack. One that's sleeping (see Needs.js, Sleep)
     is pinned too (and can't attack either); one nodding off is moved, which wakes it. In
@@ -208,7 +211,8 @@
                 if (moving.has(gid)) {
                     const [x, y] = dest(gid),
                         o = occupant(x, y);
-                    if (!open(x, y) || (o !== undefined && !moving.has(o))) return null;
+                    if (!open(x, y) || !this.roomFor(this.pieces.get(gid), x, y) ||
+                        (o !== undefined && !moving.has(o))) return null;
                 }
             }
             return after;
@@ -252,7 +256,8 @@
                 };
             {
                 const o = occupant(...to);
-                if (!open(...to) || (o !== undefined && o !== lead && !inTree.has(o))) return null;
+                if (!open(...to) || !this.roomFor(this.pieces.get(lead), ...to) ||
+                    (o !== undefined && o !== lead && !inTree.has(o))) return null;
             }
             
             // The order: out from the lead along links, each with its guide
@@ -285,7 +290,8 @@
                     [[0, 0], ...pkg.hex.dirs].forEach(([dx, dy], i) => {
                         const c = i ? this._stepOn(view, here[0], here[1], dx, dy) : here,
                             o = occupant(...c);
-                        if (open(...c) && (i === 0 || !harm(...c)) && (o === undefined || inTree.has(o)) && !same(c, to)) {
+                        if (open(...c) && (i === 0 || (!harm(...c) && this.roomFor(this.pieces.get(gid), ...c))) &&
+                            (o === undefined || inTree.has(o)) && !same(c, to)) {
                             const step = stepOf(c);
                             out.push({c, key:[
                                 linkOk(here, from, c, gto) ? 0 : 1,
@@ -353,7 +359,8 @@
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move.)
             if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
-                this.isClimb(this.riseOf(...pa, ...pb))) return false;
+                this.isClimb(this.riseOf(...pa, ...pb)) ||
+                !this.roomFor(this.pieces.get(a), ...pb) || !this.roomFor(this.pieces.get(b), ...pa)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
                 for (const other of [...kidsOf(id), ...(par != null ? [par] : [])]) {
@@ -437,7 +444,7 @@
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined && !this.isClimb(this.riseOf(px, py, x, y)) &&
-                    linked.every(q => dist([x, y], q) <= range)) {
+                    this.roomFor(this.pieces.get(id), x, y) && linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }
             }
@@ -598,22 +605,24 @@
             const group = t.carries === 'tree' ? this.group(p) : [p],
                 leaving = new Set(group.map(q => this.key(q.x, q.y))),
                 landed = new Map(),
-                free = (cx, cy) => {
+                // (Where q could land: room for it, see Terrain.roomFor)
+                free = q => (cx, cy) => {
                     const k = this.key(cx, cy);
-                    return this.isOpen(cx, cy) && ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
+                    return this.isOpen(cx, cy) && this.roomFor(q, cx, cy) &&
+                        ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
                         (!this.pieceAt(cx, cy) || leaving.has(k));
                 };
             this.withMap(target, () => {
                 this.arrival = {...dest, piece:p};
                 this.gameMap.tileGenerator.piecesMoved();
                 this.arrival = null;
-                const at = pkg.teleporters.landing(dest, dx, dy, free);
+                const at = pkg.teleporters.landing(dest, dx, dy, free(p));
                 if (!at) return;
                 landed.set(p, at);
                 for (const q of group.slice(1)) {
                     const seen = this.wayTo(p, q).to,
                         there = {x:at[0] + seen.x - p.x, y:at[1] + seen.y - p.y},
-                        spot = pkg.teleporters.landing(there, dx, dy, free);
+                        spot = pkg.teleporters.landing(there, dx, dy, free(q));
                     if (spot) landed.set(q, spot);
                 }
             });

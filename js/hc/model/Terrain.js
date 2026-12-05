@@ -16,7 +16,9 @@
     tops (see riseOf). More than the stepHeight rule's (0.5 m), up or down, it's a climb;
     any height can be climbed, but it's a Climbing check, harder the higher (see
     climbDifficulty, SkillUses.climbCheck): failing one up wastes the step, and failing
-    one down is a fall. Every step's cost is its cell's (moveCostAt) times the climbCost
+    one down is a fall. A piece can't stand where the ceiling is lower above the ground
+    than it is tall (see roomFor). Sight and lines of fire go over the ground (see
+    Sight.js). Every step's cost is its cell's (moveCostAt) times the climbCost
     rule's, of the meters it climbs up or down (see stepCost), so going up is slow, and
     coming down a little slower than the flat. The tile generators raise and lower open
     ground (see TileGenerator.reliefAt), and pits and sinkholes are hollows in it (see
@@ -39,7 +41,7 @@
         hex:{keysNear, dirs:DIRS},
         hexDist,
         attrs:{evaluate},
-        CLIMB_VARS, FALL_VARS,
+        CLIMB_VARS, FALL_VARS, EYE_VARS,
         TERRAIN_STEPS_PER_METER:STEPS
     } = pkg,
         
@@ -307,6 +309,40 @@
             const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height});
             return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
         },
+        
+        /*  How high piece p's eyes are above the ground it stands on, in meters: the
+            eyeHeight rule's, of how tall it is (see Combat.heightOf). Remembered for each
+            species while the rule's the same: sight asks of each of your pieces each time
+            (see Sight.js). */
+        eyeHeightOf: function(p) {
+            const rules = this.gameMap.rules;
+            let c = this._eyeCache;
+            if (c?.rules !== rules || c.formula !== rules.eyeHeight) {
+                c = this._eyeCache = {rules, formula:rules.eyeHeight, by:new Map()};
+            }
+            let v = c.by.get(p.species);
+            if (v === undefined) {
+                const height = this.heightOf(p),
+                    e = evaluate(rules.eyeHeight, EYE_VARS, {height});
+                c.by.set(p.species, v = Number.isFinite(e) ? Math.max(0, e) : height);
+            }
+            return v;
+        },
+        
+        /*  How high piece p's eyes are (anything with a species, where it is: {x, y}), in
+            meters from its map's base: the ground it stands on (see standingTop), and its
+            eyes above that (see eyeHeightOf). */
+        eyeOf: function(p) {return this.standingTop(p.x, p.y) / STEPS + this.eyeHeightOf(p);},
+        
+        /*  How much room there is above the ground on (x, y), in meters: from its top up to
+            its map's ceiling (see GameMap.frame); none on a wall. And whether piece p
+            (anything with a species) has room to stand there: it's no taller (see
+            Combat.heightOf). */
+        headroomAt: function(x, y) {
+            const top = this.terrainAt(x, y)?.top ?? 0;
+            return Math.max(0, (this.mapAt(x, y) ?? this.gameMap).frame().ceiling - top) / STEPS;
+        },
+        roomFor: function(p, x, y) {return this.headroomAt(x, y) >= this.heightOf(p) - 1e-9;},
         
         /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
             surface}): those given. (Heals, harms and loot are fixtures: see makeFixture.) */

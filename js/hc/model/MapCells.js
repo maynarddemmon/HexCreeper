@@ -142,6 +142,13 @@
         }
         
         // ---- Doing ----
+        /*  Whether an enemy of profile profileId (the default's, without one) would have
+            room to stand on its cell (x, y): no taller than the room above its ground (see
+            Combat.enemyHeight, Terrain.headroomAt). */
+        roomFor(x, y, profileId) {
+            return this.game.headroomAt(...this.at(x, y)) >= this.game.enemyHeight(profileId) - 1e-9;
+        }
+        
         /*  An enemy piece on its cell (x, y), linked below parentId (or none), with profile
             profileId (see Game.addPiece), spawned (its effect shows): the piece. */
         addEnemy(x, y, parentId = null, profileId) {

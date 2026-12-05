@@ -153,6 +153,7 @@
                 body = parseItemList(entry.body);
             let ok = !!body && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
+                (entry.height === undefined || (Number.isFinite(entry.height) && entry.height > 0)) &&
                 (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
                 (entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill));
             for (const s of STATS) {
@@ -168,7 +169,7 @@
             return ok ? {
                 ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body
+                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT
             } : null;
         },
         
@@ -202,6 +203,7 @@
         DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
         DEFAULT_DAMAGE = [1, 4],    // a species' base damage, if it doesn't give one
         DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
+        DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
         FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({})},
         
@@ -903,6 +905,16 @@
         /*  The range piece p's stat can be in: [min, max], from its species. */
         statRange: function(p, stat) {
             return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).ranges[stat];
+        },
+        
+        /*  How tall piece p stands (anything with a species: an id), in meters: its
+            species' height (see Terrain.js, Heights). And an enemy of profile id's (the
+            default's, without one), as it would be made: its first species' (see
+            giveProfile). */
+        heightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
+        enemyHeight: function(id) {
+            const profile = pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK;
+            return (pkg.species.get(profile.species[0]) ?? FALLBACK_SPECIES).height;
         },
         
         /*  Piece p as it would be with the points of adds ({stat:n}) put into its stats: a

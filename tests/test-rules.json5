@@ -77,6 +77,7 @@
 	"climbCost":"1 + up + down / 2",
 	"climbDifficulty":"-35 + 15 * up + 10 * down",
 	"fallDamage":"Math.floor(1.5 * height)",
+	"eyeHeight":"height * 0.9",
 	"jumpExhaustion":"2",
 	"rallyCost":"0.5",
 	"takeCost":"0.25",

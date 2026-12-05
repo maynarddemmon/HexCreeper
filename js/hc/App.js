@@ -821,6 +821,10 @@
         // Between the parts of the status line (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
         
+        // The pointer says how much room there is above a cell's ground below this, in
+        // meters (see Terrain.headroomAt): what an ogre needs
+        HEADROOM_SHOWN = 3,
+        
         // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
         // as the liquid they make if a liquid name other than the catch-all's ("*") fits
         // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
@@ -1283,8 +1287,9 @@
                             // it is and, if it isn't 1, what a step onto it costs (after any
                             // fixture on it; from the selected piece, next to it, with the
                             // climb: see Terrain.stepCost, and for a climb, the chance of
-                            // making it: SkillUses.climbChance), how high it is, and what lies
-                            // on it.
+                            // making it: SkillUses.climbChance), how high it is (and the room
+                            // above it, if that's low: Terrain.headroomAt), and what lies on
+                            // it.
                             const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
                                 game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
@@ -1297,6 +1302,8 @@
                                     top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
                                     high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
                                         formatHeight(Math.abs(top))) : '',
+                                    room = game.headroomAt(hx, hy),
+                                    low = room < HEADROOM_SHOWN ? i18n('status-headroom', formatHeight(room)) : '',
                                     // (And what standing on it does: see Solids.js, surfaces.)
                                     footing = [
                                         floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
@@ -1307,7 +1314,7 @@
                                     named = game.isClimb(rise) ?
                                         i18n('status-climb', floor.name, rounded, game.climbChance(sel, rise)) :
                                         cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
-                                    what = [named, high, lyingText(hx, hy), footing].filter(Boolean)
+                                    what = [named, high, low, lyingText(hx, hy), footing].filter(Boolean)
                                         .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :
                                     floor.description ? i18n('status-tile', what, floor.description) : what;

@@ -17,11 +17,15 @@
 	// can't be butchered. "body": what's in its body, as an enemy's "items" (see
 	// js/hc/model/Liquids.js, Bodies): its blood, milliliters of it (5000 for a human), which
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
+	// "height": how tall it stands, in meters (1.7 if not given): its eyes are near the top
+	// (see the eyeHeight rule), so it sees over what's lower, and it can't stand where the
+	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights).
 	"species":{
 		"human":{
 			"body":[{"kind":"blood", "count":5000}],
 			"name":"Human",
 			"description":"Adaptable, curious and stubborn.",
+			"height":1.7,
 			"damage":[1, 2],
 			"playable":true,
 			"stats":{
@@ -40,6 +44,7 @@
 			"body":[{"kind":"blood", "count":5000}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
+			"height":1.3,
 			"damage":[1, 2],
 			"playable":true,
 			"stats":{
@@ -70,6 +75,7 @@
 			"body":[{"kind":"blood", "count":4500}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
+			"height":1.8,
 			"damage":[1, 2],
 			"playable":true,
 			"stats":{
@@ -112,6 +118,7 @@
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
+			"height":1.0,
 			"corpse":"small_corpse",
 			"damage":[1, 1],
 			"playable":true,
@@ -131,6 +138,7 @@
 			"body":[{"kind":"blood", "count":2000}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
+			"height":1.0,
 			"corpse":"small_corpse",
 			"damage":[1, 1],
 			"playable":true,
@@ -150,6 +158,7 @@
 			"body":[{"kind":"blood", "count":4800}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
+			"height":1.75,
 			"damage":[1, 2],
 			"playable":true,
 			"stats":{
@@ -168,6 +177,7 @@
 			"body":[{"kind":"blood", "count":5500}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
+			"height":1.8,
 			"damage":[1, 2],
 			"playable":true,
 			"stats":{
@@ -186,6 +196,7 @@
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
+			"height":1.1,
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":[1, 4],
@@ -207,6 +218,7 @@
 			"extends":"goblin",
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
+			"height":1.8,
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"corpse",
 			"stats":{
@@ -223,6 +235,7 @@
 			"body":[{"kind":"blood", "count":2000}],
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
+			"height":0.9,
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":[1, 3],
@@ -243,6 +256,7 @@
 			"body":[{"kind":"blood", "count":6500}],
 			"name":"Orc",
 			"description":"Big, fierce and brutal raiders.",
+			"height":1.9,
 			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":[2, 4]}]},
 			"damage":[1, 3],
 			"stats":{
@@ -261,6 +275,7 @@
 			"body":[{"kind":"blood", "count":15000}],
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
+			"height":3.0,
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
 			"corpse":"large_corpse",
 			"damage":[2, 6],
@@ -280,6 +295,7 @@
 			"body":[{"kind":"ichor", "count":2000}],
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
+			"height":0.6,
 			"corpse":"husk",
 			"damage":[1, 4],
 			"attackSkill":"claws",

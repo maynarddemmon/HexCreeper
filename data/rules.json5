@@ -283,6 +283,11 @@
 		// and failing one down is a fall, doing fallDamage HP, of height, the meters fallen.
 		"climbDifficulty":"-35 + 15 * up + 10 * down",
 		"fallDamage":"Math.floor(1.5 * height)",
+		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the
+		// ground it stands on, in meters, of height, how tall it is (its species': see
+		// entities.json5). A cell is seen if the line from them to its ground passes above
+		// the ground of every cell between.
+		"eyeHeight":"height * 0.9",
 		"jumpExhaustion":"2",              // the turns a jump exhausts a piece for (no action points back): each jump adds as many
 		"rallyCost":"0.5",                 // what rallying costs, in action points
 		"takeCost":"0.25",                 // what taking an item costs (see js/hc/model/Items.js)

@@ -97,8 +97,8 @@
             map's cells: see MapCells.js; tried in turn) it fits at: its first tree's top
             piece there, each piece below on a free cell next to the one it's linked to, and
             each other tree's top piece on the nearest free cell within GROUP_SPREAD of the
-            first. A free cell is open, empty, without a harm tile, and at least SPAWN_CLEAR
-            from your pieces. Its pieces
+            first. A free cell is open, empty, without a harm tile, at least SPAWN_CLEAR from
+            your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
             carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
             Game.newBand). Returns them, or null if it fits at none of the spots. */
         spawnGroup: function(id, spots) {
@@ -112,24 +112,26 @@
                 layOut = (x, y) => {
                     const used = new Set(),
                         out = [],
-                        free = (cx, cy) => cells.isOpen(cx, cy) && !cells.pieceAt(cx, cy) && !cells.isHarm(cx, cy) &&
-                            !used.has(cx + ',' + cy) &&
+                        // (For node: room for it)
+                        free = (cx, cy, node) => cells.isOpen(cx, cy) && !cells.pieceAt(cx, cy) &&
+                            !cells.isHarm(cx, cy) && !used.has(cx + ',' + cy) && cells.roomFor(cx, cy, node.enemyId) &&
                             !players.some(p => cells.cellDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
                         put = (node, cx, cy, parent) => {
                             used.add(cx + ',' + cy);
                             out.push([node, cx, cy, parent]);
                             const me = out.length - 1;
                             return node.below.every(kid => {
-                                const c = pkg.hex.dirs.map(([dx, dy]) => [cx + dx, cy + dy]).find(([nx, ny]) => free(nx, ny));
+                                const c = pkg.hex.dirs.map(([dx, dy]) => [cx + dx, cy + dy])
+                                    .find(([nx, ny]) => free(nx, ny, kid));
                                 return c && put(kid, ...c, me);
                             });
                         };
                     for (const [t, tree] of trees.entries()) {
-                        const at = t === 0 ? (free(x, y) ? [x, y] : null) :
+                        const at = t === 0 ? (free(x, y, tree) ? [x, y] : null) :
                             pkg.hex.disk(x, y, GROUP_SPREAD)
                                 .sort((a, b) => hexDist(a, {x, y}) - hexDist(b, {x, y}))
                                 .map(c => [c.x, c.y])
-                                .find(([cx, cy]) => free(cx, cy));
+                                .find(([cx, cy]) => free(cx, cy, tree));
                         if (!at || !put(tree, ...at, -1)) return null;
                     }
                     return out;

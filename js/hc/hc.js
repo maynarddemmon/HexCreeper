@@ -134,6 +134,8 @@
         CLIMB_VARS: ['up', 'down'],
         // the fallDamage rule's (see SkillUses.js: Climbing): the meters a piece falls
         FALL_VARS: ['height'],
+        // the eyeHeight rule's (see Sight.js): how tall a piece is, in meters
+        EYE_VARS: ['height'],
         // the highGround rule's (see Combat.hitChance): the meters an attacker stands above
         // its target (below: negative)
         HIGH_GROUND_VARS: ['height'],

@@ -100,7 +100,8 @@
                 if (v === undefined) {
                     const k = this.key(x, y), seen = this.hasSeen(k);
                     if (seen) known.add(nk);
-                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) :
+                    // (Not where there's no room for p: see Terrain.roomFor)
+                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && this.roomFor(p, x, y) ? pieceCost(k, x, y) :
                         this.stepOpens(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
                         unseen && this.mapAt(x, y) ? UNSEEN_COST * TENTHS : 0;
                     costs.set(nk, v);
