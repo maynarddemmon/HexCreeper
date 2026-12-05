@@ -168,6 +168,8 @@ myt.I18N.setDictionary({
 "status-teleporter-switchable":"Use turns it on or off",
 "status-floor":"$0 (a step onto it costs ×$1)",
 "status-mix":"$0 of $1",
+"status-height-up":"$0 up",
+"status-height-down":"$0 down",
 "status-floor-offense":"accuracy $0",
 "status-floor-defense":"defense $0",
 "status-floor-no-jump":"no jumping from it",

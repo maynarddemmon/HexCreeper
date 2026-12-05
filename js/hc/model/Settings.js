@@ -22,7 +22,7 @@
             STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
-            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS
+            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -105,6 +105,7 @@
             rexpr('hitChance', ['accuracy', 'defense']),
             rnum('hitMin', 0, 100),
             rnum('hitMax', 0, 100),
+            rexpr('highGround', HIGH_GROUND_VARS), // what standing above its target adds to accuracy
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
             // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.
@@ -173,6 +174,10 @@
             rexpr('apRecovery', STAT_VARS),
             rexpr('apInitiative', STAT_VARS),
             rexpr('actionCost', STAT_VARS),
+            // Heights (see Terrain.js): the most a step goes up or down that isn't a climb (in
+            // meters), and what climbing multiplies a step's cost by
+            rnum('stepHeight', 0, 10, 0.1),
+            rexpr('climbCost', CLIMB_VARS),
             rexpr('jumpExhaustion', STAT_VARS),
             rexpr('rallyCost', STAT_VARS),
             rexpr('takeCost', STAT_VARS),

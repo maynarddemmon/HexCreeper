@@ -48,7 +48,7 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            formatAp, formatXp, formatWeight, formatDepth, clamp,
+            formatAp, formatXp, formatWeight, formatDepth, formatHeight, clamp, TERRAIN_STEPS_PER_METER,
             VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
         
@@ -1272,12 +1272,20 @@
                             }
                             // Open ground's surface (its own, or its map's base surface): what
                             // it is and, if it isn't 1, what a step onto it costs (after any
-                            // fixture on it), and what lies on it.
+                            // fixture on it; from the selected piece, next to it, with the
+                            // climb: see Terrain.stepCost), how high it is, and what lies on it.
                             const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
                                 game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
                                 // (Times a fixture's you know of, if it isn't in the way.)
-                                const cost = fixture && !game.fixtureBlocks(fixture.x, fixture.y) ? floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost,
+                                const {x:hx, y:hy} = V.hover,
+                                    climb = sel && game.adjacent(sel, V.hover) ?
+                                        game.climbFactor(game.riseOf(sel.x, sel.y, hx, hy)) : 1,
+                                    cost = climb * (fixture && !game.fixtureBlocks(fixture.x, fixture.y) ?
+                                        floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
+                                    top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
+                                    high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
+                                        formatHeight(Math.abs(top))) : '',
                                     // (And what standing on it does: see Solids.js, surfaces.)
                                     footing = [
                                         floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
@@ -1286,7 +1294,7 @@
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
                                     named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
-                                    what = [named, lyingText(V.hover.x, V.hover.y), footing].filter(Boolean)
+                                    what = [named, high, lyingText(hx, hy), footing].filter(Boolean)
                                         .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :
                                     floor.description ? i18n('status-tile', what, floor.description) : what;

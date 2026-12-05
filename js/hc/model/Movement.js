@@ -415,8 +415,9 @@
             straight over one cell or between two. It may jump over holes and pieces, but not
             over a wall: the cell it passes over, or one of the two, mustn't be a wall (or a
             fixture in the way: see Terrain.blocksJumps). It
-            must be able to stand where it lands (open, with no piece there), and since
-            nothing linked to it moves, each of its links must end in range. With
+            must be able to stand where it lands (open, with no piece there), no more than the
+            stepHeight rule's higher or lower than where it starts (see Terrain.js: Heights),
+            and since nothing linked to it moves, each of its links must end in range. With
             overGaps, only jumps over cells it couldn't stand on (not open: holes, say),
             where walking would take the long way round: enemies jump only those, since in
             open ground a jump is no quicker and leaves the piece sitting out a turn. */
@@ -433,7 +434,7 @@
                 out = [];
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
-                    open(x, y) && occupant(x, y) === undefined &&
+                    open(x, y) && occupant(x, y) === undefined && !this.isClimb(this.riseOf(px, py, x, y)) &&
                     linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }

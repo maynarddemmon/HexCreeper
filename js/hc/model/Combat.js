@@ -122,7 +122,8 @@
             VAR_LEVEL, STAT_VARS, DAMAGE_VARS,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
-            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100
+            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100,
+            HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER
         } = pkg,
         
         HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
@@ -555,13 +556,18 @@
         },
         
         /*  What piece p spends on move m (from legalMoves or resolveStep): an action for an
-            attack; for a step, an action times the dearest moveCost of the cells the
-            pieces it moves land on (Game.moveCostAt: a group goes at its slowest), but
-            never more than its pool, so dear going is slow but never a wall. */
-        moveCost: function(p, m) {
+            attack; for a step, an action times the dearest step of the pieces it moves (see
+            Terrain.stepCost: onto dear going, and climbing; a group goes at its slowest), but
+            never more than its pool, so dear going and climbs are slow but never a wall.
+            posOf(id): where each piece steps from, [x, y] (where it is, if not given: the
+            enemies' planning gives where it would be). */
+        moveCost: function(p, m, posOf = id => {
+            const q = this.pieces.get(id);
+            return [q.x, q.y];
+        }) {
             const action = this.actionCost(p);
             if (m.attack || !m.moves?.length) return action;
-            const mult = Math.max(...m.moves.map(([, x, y]) => this.moveCostAt(x, y)));
+            const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y)));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
         
@@ -681,17 +687,28 @@
             a's and d's own, if they're known already; and attack, a's reach, throw or shot:
             see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
-            // (Each with what the surface it's on adds: see Terrain.surfaceAt; and d's defense
-            // with what being flanked takes: see flanking.)
+            // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
+            // with what standing higher adds, see highGroundAdj; and d's defense with what
+            // being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
-                        (this.surfaceAt(ax, ay)?.offenseAdj ?? 0),
+                        (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
+        },
+        
+        /*  What an attacker at (ax, ay) gains in accuracy against (dx, dy) by where it stands:
+            the highGround rule's, of how many meters higher it stands (see
+            Terrain.standingTop; lower, negative); nothing against a wall, which goes up to the
+            ceiling. */
+        highGroundAdj: function(ax, ay, dx, dy) {
+            if (this.isWall(dx, dy)) return 0;
+            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER;
+            return evaluate(this.gameMap.rules.highGround, HIGH_GROUND_VARS, {height}) || 0;
         },
         
         /*  Flanking: piece d with two or more hostile pieces next to it is

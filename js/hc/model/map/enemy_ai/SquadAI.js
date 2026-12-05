@@ -712,9 +712,12 @@
                             const seen = new Set();
                             for (const mode of PLAN_MODES) {
                                 const r = this.game.resolveStep(view, id, dx, dy, mode),
-                                    sig = r ? (r.attack ? 'a' + r.hits.map(t => t.id).sort() : 'm' + r.moves.map(m => m.join(',')).sort().join(';')) : null;
-                                // (a step onto dear going costs more: see Combat.moveCost)
-                                if (r && !seen.has(sig) && can(st, id, r.attack ? costs.get(id) : this.game.moveCost(pc, r))) {
+                                    sig = r ? (r.attack ? 'a' + r.hits.map(t => t.id).sort() : 'm' + r.moves.map(m => m.join(',')).sort().join(';')) : null,
+                                    // (a step onto dear going, or a climb, costs more, from where
+                                    // each piece is in st: see Combat.moveCost)
+                                    cost = !r || seen.has(sig) ? 0 : r.attack ? costs.get(id) :
+                                        this.game.moveCost(pc, r, gid => st.pos.get(gid));
+                                if (r && !seen.has(sig) && can(st, id, cost)) {
                                     seen.add(sig);
                                     const action = {id, dx, dy, mode};
                                     if (r.attack) {
@@ -743,7 +746,7 @@
                                         for (const [gid, x, y] of r.moves) pos.set(gid, [x, y]);
                                         out.push({
                                             pos,
-                                            ap:spent(st, id, this.game.moveCost(pc, r)),
+                                            ap:spent(st, id, cost),
                                             hp:st.hp,
                                             opened:st.opened,
                                             used:st.used,

@@ -10,8 +10,14 @@
     ceiling (see GameMap.frame): a cell whose top is at the ceiling is a wall (nothing can
     stand on it or jump over it, and it blocks sight as much as its solid's opacity: see
     Sight.seeThrough), one at the bottom is a hole (nothing to stand on; it doesn't block
-    sight), and one in between is open ground. So far every top is the bottom, 0 or the
-    ceiling.
+    sight), and one in between is open ground, whose top is where a piece on it stands.
+    
+    Heights: a step from one cell onto another goes up or down by the difference of their
+    tops (see riseOf). More than the stepHeight rule's (0.5 m), up or down, it's a climb;
+    any height can be climbed. Every step's cost is its cell's (moveCostAt) times the
+    climbCost rule's, of the meters it climbs up or down (see stepCost), so going up is
+    slow, and coming down a little slower than the flat. (No generator raises or lowers
+    ground yet.)
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
     hp, mix, surface} (each only if it has one), is how it differs from its map's plain
@@ -28,7 +34,10 @@
     
     const {
         hex:{keysNear, dirs:DIRS},
-        hexDist
+        hexDist,
+        attrs:{evaluate},
+        CLIMB_VARS,
+        TERRAIN_STEPS_PER_METER:STEPS
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
@@ -175,11 +184,17 @@
         // see World.mapAt), on a wall or a hole (only on open ground: see GameMap.classOf),
         // where a fixture is in the way (see Fixtures.fixtureBlocks), or on a teleporter (a
         // step into one goes through it: see Movement.teleportStep).
-        isOpen: function(x, y) {
+        isOpen: function(x, y) {return this.openTop(x, y) !== null;},
+        
+        /*  How high a piece would stand on (x, y), in steps (see standingTop), if one can be
+            there now (see isOpen), else null: what isOpen looks at, and its height too, for
+            the searches that want both. */
+        openTop: function(x, y) {
             const m = this.mapAt(x, y);
-            if (!m) return false;
+            if (!m) return null;
             const t = this.terrainAt(x, y);
-            return (!t || m.classOf(t) === 'ground') && !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y);
+            return (!t || m.classOf(t) === 'ground') && !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y) ?
+                t?.top ?? 0 : null;
         },
         
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
@@ -204,11 +219,51 @@
             return c.surface;
         },
         
-        /*  What stepping onto (x, y) costs, as a multiple of an action: its surface's
-            moveCost (see surfaceAt, Solids.js), or 1, times its fixture's (see
-            Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs what its floor
-            does once it's open). */
+        /*  What stepping onto (x, y) costs, as a multiple of an action, before any climb (see
+            stepCost): its surface's moveCost (see surfaceAt, Solids.js), or 1, times its
+            fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
+            what its floor does once it's open). */
         moveCostAt: function(x, y) {return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);},
+        
+        // ---- Heights (see above) ----
+        /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
+            top (plain ground's, 0); 0 on a wall or a hole, which nothing stands on (a wall
+            once broken is open ground at 0: see damageWall). */
+        standingTop: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return t?.top && this.isGroundRecord(t) ? t.top : 0;
+        },
+        
+        /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative). */
+        riseOf: function(ax, ay, bx, by) {return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;},
+        
+        /*  Whether going up or down rise meters is a climb: more than the stepHeight rule's. */
+        isClimb: function(rise) {return Math.abs(rise) > this.gameMap.rules.stepHeight + 1e-9;},
+        
+        /*  What going up or down rise meters multiplies a step's cost by: the climbCost
+            rule's, of up and down (one of them 0), at least 0.1. Remembered for each rise
+            (whole steps), as long as the rule's the same: every step of every route asks. */
+        climbFactor: function(rise) {
+            const rules = this.gameMap.rules,
+                steps = Math.round(rise * STEPS);
+            let c = this._climbCache;
+            if (c?.rules !== rules || c.formula !== rules.climbCost) {
+                c = this._climbCache = {rules, formula:rules.climbCost, by:new Map()};
+            }
+            let f = c.by.get(steps);
+            if (f === undefined) {
+                const m = steps / STEPS,
+                    v = evaluate(rules.climbCost, CLIMB_VARS, {up:Math.max(0, m), down:Math.max(0, -m)});
+                c.by.set(steps, f = Number.isFinite(v) ? Math.max(0.1, v) : 1);
+            }
+            return f;
+        },
+        
+        /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
+            (moveCostAt) times its climb (climbFactor). */
+        stepCost: function(ax, ay, bx, by) {
+            return this.moveCostAt(bx, by) * this.climbFactor(this.riseOf(ax, ay, bx, by));
+        },
         
         /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
             surface}): those given. (Heals, harms and loot are fixtures: see makeFixture.) */
@@ -380,10 +435,11 @@
         
         // How many actions it takes to reach a player piece from every cell within `radius`,
         // keeping off active harm tiles (other pieces are ignored since they move). A step
-        // is an action times the moveCost of the cell it steps onto (dear going counts more:
-        // see moveCostAt), and a jump (see jumpOffsets) counts 2 (an action, and the
-        // points its exhaustion costs: about as much again), so it's no quicker than
-        // walking, but it can cross holes. With openDoors, a door a step would open (see
+        // is an action times its cost (see stepCost: the moveCost of the cell it steps onto,
+        // so dear going counts more, times its climb), and a jump (see jumpOffsets) counts 2
+        // (an action, and the points its exhaustion costs: about as much again), so it's no
+        // quicker than walking, but it can cross holes (landing no more than a step higher
+        // or lower: see Movement.jumpCells). With openDoors, a door a step would open (see
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
@@ -408,37 +464,57 @@
                 },
                 far = radius * TENTHS,
                 dist = new Map(),     // numeric key -> distance, in tenths
-                costs = new Map(),    // numeric key -> a step onto it, in tenths
-                costAt = (x, y) => {
+                // (The most a jump lands above or below where it starts, in steps)
+                jumpRise = Math.round(this.gameMap.rules.stepHeight * STEPS),
+                // What each cell is: OPEN (open and not harm you know of), SOLID, BARRIER or 0,
+                // plus 4 times how high a piece stands on it (see standingTop; an open cell
+                // is open ground), so one look gives both (info & 3, and info >> 2)
+                infos = new Map(),    // numeric key -> its info
+                infoAt = (x, y) => {
                     const nk = numKey(x, y);
-                    let v = costs.get(nk);
+                    let v = infos.get(nk);
                     if (v === undefined) {
-                        const barrier = kindAt(x, y) === BARRIER ? this.barrierAt(x, y) : null;
-                        costs.set(nk, v = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y))) +
-                            (barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0));
+                        const top = this.openTop(x, y),
+                            barrier = breakers.length && top === null ? this.barrierAt(x, y) : null,
+                            kind = top !== null ? (this.isHarm(x, y) ? 0 : OPEN) :
+                                openDoors && this.stepOpens(x, y) ? OPEN :
+                                barrier && hitsTo(barrier) < Infinity ? BARRIER :
+                                this.blocksJumps(x, y) ? SOLID : 0;
+                        // (A door a step would open: on open ground)
+                        infos.set(nk, v = kind + 4 * (kind !== OPEN ? 0 : top ?? this.terrainAt(x, y)?.top ?? 0));
                     }
                     return v;
                 },
-                kinds = new Map(),    // numeric key -> OPEN (open and not harm you know of), SOLID, or 0
-                kindAt = (x, y) => {
-                    const nk = numKey(x, y);
-                    let v = kinds.get(nk);
-                    if (v === undefined) {
-                        const barrier = breakers.length && !this.isOpen(x, y) ? this.barrierAt(x, y) : null;
-                        v = this.isOpen(x, y) ? (this.isHarm(x, y) ? 0 : OPEN) :
-                            openDoors && this.stepOpens(x, y) ? OPEN :
-                            barrier && hitsTo(barrier) < Infinity ? BARRIER :
-                            this.blocksJumps(x, y) ? SOLID : 0;
-                        kinds.set(nk, v);
-                    }
-                    return v;
-                },
+                kindAt = (x, y) => infoAt(x, y) & 3,
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
-                reach = (x, y, d) => {
-                    const nk = numKey(x, y);
-                    if (d <= far && !(dist.get(nk) <= d) && (kindAt(x, y) === OPEN || kindAt(x, y) === BARRIER)) {
-                        dist.set(nk, d);
-                        (buckets[d] ??= []).push(x, y);
+                // Cell (nx, ny), from which a step onto a cell d from the sources goes up or
+                // down to its height, top, and costs onto (times its climb: not rounded) and
+                // added (see below; flat, all of it, with no climb), if that's nearer than it's
+                // been reached yet (no step costs less than a tenth, so what was reached no
+                // further than that isn't looked at again) and a step can go from it
+                stepFrom = (nx, ny, d, top, onto, added, flat) => {
+                    const nk = numKey(nx, ny), was = dist.get(nk);
+                    if (was <= d + 1) return;
+                    const n = infoAt(nx, ny), k = n & 3;
+                    if (k !== OPEN && k !== BARRIER) return;
+                    const rise = top - (n >> 2),
+                        step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
+                        next = d + step;
+                    if (next <= far && !(was <= next)) {
+                        dist.set(nk, next);
+                        (buckets[next] ??= []).push(nx, ny);
+                    }
+                },
+                // Cell (jx, jy), from which a jump (2 actions) lands on a cell d from the
+                // sources at height top: as stepFrom, if it's no more than a step higher or
+                // lower
+                jumpFrom = (jx, jy, d, top) => {
+                    const nk = numKey(jx, jy), was = dist.get(nk), next = d + 2 * TENTHS;
+                    if (next > far || was <= next) return;
+                    const n = infoAt(jx, jy), k = n & 3;
+                    if ((k === OPEN || k === BARRIER) && Math.abs((n >> 2) - top) <= jumpRise) {
+                        dist.set(nk, next);
+                        (buckets[next] ??= []).push(jx, jy);
                     }
                 },
                 // The steps, as [dx, dy, ...], and the jumps, as [dx, dy, ox1, oy1, ox2, oy2,
@@ -459,27 +535,36 @@
                     const x = cells[i],
                         y = cells[i + 1];
                     // Reached more cheaply since it was put here: skip it.
-                    // (Out from your pieces: a piece at the next cell would step onto this one.)
+                    // (Out from your pieces: a piece at the next cell would step onto this one,
+                    // so the step's climb is from there to here.)
                     if (dist.get(numKey(x, y)) === d && d < far) {
-                        const step = costAt(x, y);
+                        // The step onto it, in tenths: its moveCost (each cell's worked out
+                        // once, as it's reached once), times the climb from where it's
+                        // stepped from, plus a barrier's hits or a door's opening
+                        const info = infoAt(x, y),
+                            top = info >> 2,
+                            barrier = (info & 3) === BARRIER ? this.barrierAt(x, y) : null,
+                            onto = TENTHS * this.moveCostAt(x, y),
+                            added = barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0,
+                            flat = Math.max(1, Math.round(onto)) + added;
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
                         if (bridged) {
-                            for (const [nx, ny] of this.neighbors(x, y)) reach(nx, ny, d + step);
+                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const ka = kindAt(...over[0]),
                                     kb = kindAt(...(over[1] ?? over[0]));
-                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) reach(jx, jy, d + 2 * TENTHS);
+                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) jumpFrom(jx, jy, d, top);
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                reach(x + steps[s], y + steps[s + 1], d + step);
+                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
                                     kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
                                 if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
-                                    reach(x + jumpSteps[j], y + jumpSteps[j + 1], d + 2 * TENTHS);
+                                    jumpFrom(x + jumpSteps[j], y + jumpSteps[j + 1], d, top);
                                 }
                             }
                         }

@@ -12,7 +12,7 @@
             cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE, TELEPORTER},
             FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
-            AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp
+            AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp, TERRAIN_STEPS_PER_METER
         } = pkg,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
@@ -43,6 +43,17 @@
         // A see-through solid's fill is drawn as see-through as it is, but at least this
         // strong, so it still shows (its edges are drawn in full).
         SOLID_MIN_FILL = 0.25,
+        
+        // Heights (see drawRelief): how far a highlight or a shadow reaches from the edge of
+        // a rise, in cells for each meter of it, and the farthest; how strong a highlight
+        // is; how much lighter (or darker) a cell is for each meter up (or down), and the
+        // most; and a ledge mark's width, in cells (at least a pixel and a half).
+        RELIEF_REACH = 0.4,
+        RELIEF_REACH_MAX = 0.5,
+        RELIEF_LIGHT = 0.18,
+        RELIEF_TINT = 0.05,
+        RELIEF_TINT_MAX = 0.3,
+        LEDGE_WIDTH = 0.05,
         
         // A color from data (any CSS color, or a --variable), or the fallback --variable.
         dataColor = (c, fallback) => c ? (c.startsWith('--') ? css(c) : c) : css(fallback),
@@ -245,6 +256,106 @@
                 }
                 ctx.restore();
             }
+        },
+        
+        /*  Heights (see Terrain.js) on open ground you know (known, whether a cell is: else
+            all of it), among tiles: each cell not at 0 lighter the higher it is, or darker
+            the lower (RELIEF_TINT a meter); and with shadows, for each edge where one cell
+            stands higher than the other and the higher is toward the light or away from it
+            (see shadowDir), the rise's shadow falls into the lower cell, or its rim facing
+            the light is lit, in a band from the edge as far as RELIEF_REACH a meter of it.
+            Only around open ground that isn't at 0, so flat ground costs nothing. Returns
+            the edges that are climbs (see Terrain.isClimb), [[ax, ay, bx, by]] on the
+            screen, for their ledge marks (see drawLedges), which go over the grid lines,
+            shadows or not. */
+        drawRelief = (tiles, known, shadows) => {
+            const raised = tiles.filter(t => t.top && game.isGroundRecord(t)),
+                ledges = [];
+            if (!raised.length) return ledges;
+            // (Each tint as one shape: "up,alpha" -> [cells])
+            const tints = new Map();
+            for (const t of raised) {
+                const m = t.top / TERRAIN_STEPS_PER_METER,
+                    key = (m > 0) + ',' + Math.round(100 * Math.min(RELIEF_TINT_MAX, RELIEF_TINT * Math.abs(m))) / 100;
+                if (!tints.has(key)) tints.set(key, []);
+                tints.get(key).push(t);
+            }
+            for (const [key, cells] of tints) {
+                const [up, alpha] = key.split(',');
+                ctx.beginPath();
+                for (const t of cells) addCellPath(t.x, t.y, -0.5);
+                ctx.globalAlpha = Number(alpha);
+                ctx.fillStyle = up === 'true' ? css('--relief-light') : css('--relief-dark');
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            const [ux, uy] = shadowDir(),
+                bands = {shade:[], light:[]}, // [ax, ay, bx, by, reach in px], each with the cells it falls in
+                into = {shade:[], light:[]},
+                isRaised = new Set(raised.map(t => game.key(t.x, t.y)));
+            for (const t of raised) {
+                const pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => worldToScreen(wx, wy));
+                for (const [dx, dy, a, b] of pkg.hex.edges) {
+                    const nx = t.x + dx, ny = t.y + dy;
+                    // (Each edge once: between two raised cells, from the one with the lower key)
+                    if (isRaised.has(game.key(nx, ny)) && game.key(nx, ny) < game.key(t.x, t.y) ||
+                        game.isWall(nx, ny) || game.isHole(nx, ny)) continue;
+                    const rise = (game.standingTop(nx, ny) - t.top) / TERRAIN_STEPS_PER_METER;
+                    if (!rise || (known && (!known(t.x, t.y) || !known(nx, ny)))) continue;
+                    const [ax, ay] = pts[a], [bx, by] = pts[b],
+                        [wx, wy] = pkg.hex.center(dx, dy),
+                        // (How much the higher one is toward the light from the lower one)
+                        toward = -(rise > 0 ? wx * ux + wy * uy : -(wx * ux + wy * uy)),
+                        reach = Math.min(RELIEF_REACH_MAX, RELIEF_REACH * Math.abs(rise)) * cam.size * Math.abs(toward),
+                        [hx, hy] = rise > 0 ? [nx, ny] : [t.x, t.y],
+                        [lx, ly] = rise > 0 ? [t.x, t.y] : [nx, ny];
+                    if (game.isClimb(rise)) ledges.push([ax, ay, bx, by]);
+                    if (!shadows || reach < 0.5) continue;
+                    const kind = toward > 0 ? 'shade' : 'light';
+                    bands[kind].push([ax, ay, bx, by, reach]);
+                    into[kind].push(kind === 'shade' ? [lx, ly] : [hx, hy]);
+                }
+            }
+            for (const kind of ['shade', 'light']) {
+                if (!bands[kind].length) continue;
+                ctx.save();
+                ctx.beginPath();
+                for (const [x, y] of into[kind]) addCellPath(x, y, -0.5);
+                ctx.clip();
+                ctx.fillStyle = kind === 'shade' ? SHADOW.color : css('--relief-light');
+                for (const [inset, dark] of blurPasses()) {
+                    ctx.globalAlpha = dark * (kind === 'shade' ? 1 : RELIEF_LIGHT);
+                    ctx.beginPath();
+                    for (const [ax, ay, bx, by, len] of bands[kind]) {
+                        // (Each band the same way round, so where they overlap they fill as one)
+                        const l = Math.max(0, len - inset), ox = ux * l, oy = uy * l,
+                            [px, py, qx, qy] = (bx - ax) * oy - (by - ay) * ox >= 0 ?
+                                [ax, ay, bx, by] : [bx, by, ax, ay];
+                        ctx.moveTo(px, py);
+                        ctx.lineTo(qx, qy);
+                        ctx.lineTo(qx + ox, qy + oy);
+                        ctx.lineTo(px + ox, py + oy);
+                        ctx.closePath();
+                    }
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+            return ledges;
+        },
+        
+        // A ledge mark on each edge that's a climb (see drawRelief: ledges, on the screen).
+        drawLedges = ledges => {
+            if (!ledges.length) return;
+            ctx.beginPath();
+            for (const [ax, ay, bx, by] of ledges) {
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(bx, by);
+            }
+            ctx.lineWidth = Math.max(1.5, LEDGE_WIDTH * cam.size);
+            ctx.strokeStyle = css('--ledge');
+            ctx.stroke();
+            ctx.lineWidth = 1;
         },
         
         // Whether (x, y) is a wall of the same solid as wall t, or a hole of the same kind as
@@ -1066,10 +1177,15 @@
         
         // Terrain: open ground with a surface of its own first (shadows fall on it), then
         // walls and holes
-        const tilesShown = shown(game.world.terrain);
-        for (const t of tilesShown) if (game.isGroundRecord(t)) drawFloor(t);
+        // (Not one that's like plain ground, only higher or lower, say: it's drawn as the
+        // background is, the visited tint and all.)
+        const tilesShown = shown(game.world.terrain),
+            plain = game.baseSurface(src);
+        for (const t of tilesShown) if (game.isGroundRecord(t) && game.surfaceOf(t) !== plain) drawFloor(t);
         // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
-        const shadows = SHADOW.on && s >= SHADOW.minSize;
+        const shadows = SHADOW.on && s >= SHADOW.minSize,
+            // (How high open ground is: see drawRelief)
+            ledges = drawRelief(tilesShown, sight ? isKnown : null, shadows);
         // (A level bridge's row casts none: from in front, what's seen through it is drawn
         // there: see drawWindows)
         if (shadows) {
@@ -1119,6 +1235,7 @@
         }
         ctx.strokeStyle = css('--grid');
         ctx.stroke();
+        drawLedges(ledges);
         
         const sel = game.getSelected(),
             // (Its range: drawing through a bridge, only if it's in front of it)

@@ -197,6 +197,10 @@
 		"hitChance":"100 / (1 + Math.exp(-0.07 * (accuracy - defense)))",
 		"hitMin":5,
 		"hitMax":95,
+		// What standing higher than its target adds to an attack's accuracy (not against a
+		// wall): of height, the meters the attacker stands above it (below: negative). +1 for
+		// each 25 cm, up to +5. See js/hc/model/Combat.js: hitChance.
+		"highGround":"min(5, max(0, floor(height / 0.25)))",
 		
 		// Flanking: a piece with two or more hostile pieces next to it loses this much
 		// defense for each of them: flankAdjacent if they're all side by side, flankSplit if
@@ -269,6 +273,11 @@
 		"apRecovery":"0.5 + agl / 40",     // what it gets back at the end of each turn
 		"apInitiative":"(wis + agl) / 40", // what it gets when an enemy first comes into your sight
 		"actionCost":"1",                  // what an action costs (a step, an attack, a jump, a swap, a detach or attach)
+		// Heights (see js/hc/model/Terrain.js): a step that goes up or down more than
+		// stepHeight meters is a climb; any step's cost (its surface's moveCost) is times
+		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
+		"stepHeight":0.5,
+		"climbCost":"1 + up + down / 2",
 		"jumpExhaustion":"2",              // the turns a jump exhausts a piece for (no action points back): each jump adds as many
 		"rallyCost":"0.5",                 // what rallying costs, in action points
 		"takeCost":"0.25",                 // what taking an item costs (see js/hc/model/Items.js)

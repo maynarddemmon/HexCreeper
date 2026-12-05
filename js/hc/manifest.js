@@ -20,6 +20,7 @@ JS.Packages(file => {
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
         'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
         'hc.COST_VARS','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS',
+        'hc.CLIMB_VARS','hc.HIGH_GROUND_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE',
         'hc.TERRAIN_STEPS_PER_METER','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING','hc.TERRAIN_CELL_AREA'
     );
@@ -83,7 +84,8 @@ JS.Packages(file => {
         'hc.BLOOD_LOSS_VARS','hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
-        'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'
+        'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED',
+        'hc.HIGH_GROUND_VARS'
     );
     file(MODEL_ROOT + 'SkillUses.js').provides('hc.SkillUses').requires(
         'hc.attrs','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS'
@@ -108,7 +110,9 @@ JS.Packages(file => {
         'hc.Subtypes','hc.attrs','hc.solids','hc.STATS','hc.STAT_VARS','hc.CAPACITY_VARS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable'
     );
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
-    file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist');
+    file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires(
+        'hc.cfg','hc.hex','hc.hexDist','hc.attrs','hc.CLIMB_VARS'
+    );
     file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist','hc.COST_VARS','hc.attrs');
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
@@ -126,7 +130,8 @@ JS.Packages(file => {
         'hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
         'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
-        'hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS'
+        'hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS','hc.CLIMB_VARS',
+        'hc.HIGH_GROUND_VARS'
     );
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     
