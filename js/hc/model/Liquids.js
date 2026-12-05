@@ -33,12 +33,14 @@
     any rest), and nothing wakes it (being hurt, being rested) till its blood alcohol is
     down to its wakesAt effect's (tipsy), or to its rousableAt's (drunk), roused. Each turn
     (housekeeping) the alcoholBurn rule's milliliters of its alcohol go, and an effect that
-    hurts takes that much HP (alcohol poisoning can kill it). A body goes with the piece's
-    remains. */
+    hurts takes that much HP (alcohol poisoning can kill it). A wound bleeds (the
+    bloodLoss rule's milliliters for its HP, of its blood and what's in it) onto its cell
+    (see Terrain.addToMix), and healing makes as much blood back, up to what it had whole.
+    A body goes with the piece's remains. */
 (pkg => {
     'use strict';
     
-    const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS,
+    const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING} = pkg,
         
         LIQUID = 'liquid',     // the item kind a liquid is
@@ -140,9 +142,9 @@
         isLiquid: function(it) {return it?.kind === LIQUID && isObj(it.parts);},
         
         /*  A liquid (not yet an item: no id) of ml milliliters of id, a fluid or a mix (see
-            liquids.sharesOf). */
-        liquidOf: function(id, ml) {
-            const shares = pkg.liquids.sharesOf(id) ?? {};
+            liquids.sharesOf); or in shares ({fluid:share}). */
+        liquidOf: function(id, ml) {return this.liquidOfShares(pkg.liquids.sharesOf(id) ?? {}, ml);},
+        liquidOfShares: function(shares, ml) {
             return {kind:LIQUID, count:ml, parts:Object.fromEntries(Object.entries(shares).map(([f, s]) => [f, s * ml]))};
         },
         
@@ -235,10 +237,58 @@
         },
         
         // ---- Bodies (see above) ----
-        /*  Gives piece p its body: what its species' "body" gives it. */
+        /*  Gives piece p its body: what its species' "body" gives it, and what its blood
+            is when it's whole (full: {fluid:ml}, what healing makes it back to: see
+            restoreBlood). */
         giveBody: function(p) {
             p.body = {inventory:{items:[]}};
             this.rollItems(p.body, pkg.species.get(p.species)?.body ?? [], this.rngFor('body', p.id));
+            const blood = this.bloodOf(p);
+            if (blood) p.body.full = {...blood.parts};
+        },
+        
+        /*  How many milliliters of its blood piece p loses for a wound of hp HP (the
+            bloodLoss rule's, of its whole blood: see giveBody), or makes back for as many
+            healed. */
+        bloodLoss: function(p, hp) {
+            const whole = Object.values(p.body?.full ?? {}).reduce((n, v) => n + v, 0);
+            return whole > 0 && hp > 0 ? Math.max(0, evaluate(this.gameMap.rules.bloodLoss, BLOOD_LOSS_VARS,
+                {hp, maxHp:this.maxHpOf(p), blood:whole}) || 0) : 0;
+        },
+        
+        /*  Piece p, wounded for hp HP (see Game.damage), bleeds onto its cell (see
+            Terrain.addToMix): so much of its blood (see bloodLoss), each fluid in it in its
+            share, its alcohol too. */
+        bleed: function(p, hp) {
+            const blood = this.bloodOf(p),
+                all = blood ? Object.values(blood.parts).reduce((n, v) => n + v, 0) : 0,
+                ml = Math.min(all, all > 0 ? this.bloodLoss(p, hp) : 0);
+            if (ml > 0) {
+                const f = ml / all, out = {};
+                for (const [fluid, v] of Object.entries(blood.parts)) {
+                    out[fluid] = v * f;
+                    blood.parts[fluid] = v - v * f;
+                    if (blood.parts[fluid] < TRACE) delete blood.parts[fluid];
+                }
+                blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+                this.addToMix(p.x, p.y, out);
+            }
+        },
+        
+        /*  Piece p, healed hp HP (see Vitals.heal), makes back the blood it would have lost
+            for them (see bloodLoss): of each fluid of its whole blood, its share, up to what
+            it has of it when whole. */
+        restoreBlood: function(p, hp) {
+            const blood = this.bloodOf(p), full = p.body?.full ?? {},
+                whole = Object.values(full).reduce((n, v) => n + v, 0),
+                ml = blood && whole > 0 ? this.bloodLoss(p, hp) : 0;
+            if (ml > 0) {
+                for (const [fluid, v] of Object.entries(full)) {
+                    const add = Math.min(ml * v / whole, Math.max(0, v - (blood.parts[fluid] ?? 0)));
+                    if (add > 0) blood.parts[fluid] = (blood.parts[fluid] ?? 0) + add;
+                }
+                blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+            }
         },
         
         /*  Piece p's blood: the liquid in its body (with what it's absorbed in it), or null

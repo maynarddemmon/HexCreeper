@@ -9,7 +9,7 @@ test('with no save, the default map from init.json5 is played', async ({page}) =
         const {id, name, rules, tileGenerator, spawnGenerator} = hc.app.game.gameMap.def;
         return [id, name, rules, tileGenerator, spawnGenerator, hc.app.game.gameMap.tileGenerator.type];
     })).toEqual(['endless', 'Endless Play', {}, {type:'proximity', attrs:{
-        baseFloor:'stone_floor', floorMax:3, floorType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
+        surfaceMax:3, surfaceType:'loose_stone', featureTable:{barricade:3, chest:1, cabinet:1, table:1}
     }, places:{}},
         {type:'proximity', attrs:{}}, 'proximity']);
 });
@@ -31,7 +31,7 @@ test('the Maps dialog lists the maps a game starts in (origin) and marks the one
 test('testing (?testing=true): the Maps dialog lists every map', async ({page}) => {
     await startGame(page);
     await page.goto('/?testing=true');
-    await page.waitForFunction(() => hc.app?.game);
+    await page.waitForFunction(() => window.hc?.app?.game); // (hc may not be there yet)
     expect(await page.evaluate(() => hc.cfg.TESTING)).toBe(true);
     await button(page, T('btn-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
@@ -62,10 +62,10 @@ test('playing a map starts a new game with its values in effect, and the save ke
 });
 
 const seedInput = page => page.getByRole('textbox', {name:T('brief-seed'), exact:true}).filter({visible:true}),
-    // The map as made so far: tiles, and where the enemies are.
+    // The map as made so far: terrain, and where the enemies are.
     mapOf = page => page.evaluate(() => {
         const g = hc.app.game;
-        return {tiles:[...g.gameMap.tiles].sort(), enemies:g.piecesOf('enemy').map(e => e.x + ',' + e.y).sort()};
+        return {terrain:[...g.gameMap.terrain].sort(), enemies:g.piecesOf('enemy').map(e => e.x + ',' + e.y).sort()};
     });
 
 test('the brief shows the map\'s description and a seed (no settings), and starts with them', async ({page}) => {
@@ -93,7 +93,7 @@ test('the same seed makes the same map; an empty seed makes a random one', async
         return mapOf(page);
     };
     const first = await play('42');
-    expect(first.tiles.length).toBeGreaterThan(0);
+    expect(first.terrain.length).toBeGreaterThan(0);
     expect(await play('42')).toEqual(first);
     expect(await play('43')).not.toEqual(first);
     await play('');
@@ -101,8 +101,8 @@ test('the same seed makes the same map; an empty seed makes a random one', async
 });
 
 test('a map\'s own seed fills in the brief', async ({page}) => {
-    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"seed":777, "tileGenerator":{"type":"proximity"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));
     await startGame(page);
+    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"seed":777, "tileGenerator":{"type":"proximity"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(seedInput(page)).toHaveValue('777');

@@ -1,25 +1,47 @@
 /*  The "proximity" tile generator: the map is made around your pieces as they go. The world
     is divided into quadrants (chunks of cells, of radius quadRadius: see makeChunks, in
-    Grid.js). When a piece of yours is in a quadrant, it's visited, and the quadrants around it get their tiles, once each:
-    solid and hole tiles (border walls and clumps) out to where you could see, and heal,
-    harm and loot tiles and features in it and its 6 neighbors. Everything comes from the game's seed
-    (Game.rngFor), so a quadrant comes out the same whatever order it's made in. */
+    Grid.js). When a piece of yours is in a quadrant, it's visited, and the quadrants around
+    it get their terrain and fixtures, once each: walls and holes (border walls and clumps)
+    out to where you could see, and heals, harms, loot and features in it and its 6
+    neighbors. Everything comes from the game's seed (Game.rngFor), so a quadrant comes out
+    the same whatever order it's made in.
+    
+    Relief (reliefHeight, 0: flat): open ground rolls, up to reliefHeight above or below
+    0, its rises about reliefScale cells apart (a smooth field from the seed: see
+    reliefAt), gently enough that a step is almost never a climb. */
 (pkg => {
     'use strict';
     
     const {
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
-        TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR, FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist,
-        rollBetween
-    } = pkg;
+        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist,
+        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS,
+        rollBetween, clamp
+    } = pkg,
+        
+        // Relief (see reliefAt): how much of it is the finer field (a 2.5th the scale), and
+        // how much the field is stretched (most of it comes out well short of -1 to 1), so
+        // it reaches reliefHeight now and then
+        RELIEF_FINE = 0.25,
+        RELIEF_GAIN = 1.4;
     
     const ProximityTileGenerator = pkg.ProximityTileGenerator = new JS.Class('ProximityTileGenerator', pkg.TileGenerator, {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
             ATTRS:[
                 num('quadRadius', 5, 1, 6),        // quadrants' radius; the start cell (0,0) is the center of quadrant (0,0)
-                choice('baseFloor', 'stone_floor', optionsOf(pkg.floors)), // what a cell with no tile is (see Game.baseFloor)
+                // Plain ground (see Terrain.baseSurface): the solid its column is, and the
+                // surface mix on it ('': nothing)
+                choice('baseSolid', 'stone_wall', optionsOf(pkg.solids)),
+                choice('baseMix', '', pkg.surfaceMixOptions(true)),
+                // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
+                num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
+                num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1),
+                // Relief (see reliefAt): the most open ground rises above 0 or sinks below it,
+                // in meters (0: flat), and about how many cells apart its rises are
+                num('reliefHeight', 0, 0, 10, 0.1),
+                num('reliefScale', 10, 2, 100),
                 
                 // Heals and harms per quadrant, of these kinds of fixture (data/environs.json5;
                 // see Fixtures.js).
@@ -34,24 +56,30 @@
                 num('featureFrequency', 5, 0, 100),
                 table('featureTable', {barricade:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
-                // Border walls, and the clumps of solid and hole tiles in each quadrant.
+                // Border walls, and the clumps of walls and holes in each quadrant.
                 num('wallChance', 50, 0, 100),     // % chance a border between quadrants is a wall
-                num('wallHoleChance', 25, 0, 100), // % of walls made of holes rather than solid tiles
+                num('wallHoleChance', 25, 0, 100), // % of border walls made of holes rather than walls
                 num('doorMin', 1, 0, 10),          // cells left open in the middle of a wall
                 num('doorMax', 2, 0, 10),
                 num('doorChance', 30, 0, 100),     // % chance a wall's gap (not a wall of holes) has doors in it, from doorTable
                 table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE)),
-                num('solidMin', 0, 0, 20),         // solid tiles per quadrant, in one connected clump
+                num('solidMin', 0, 0, 20),         // walls per quadrant, in one connected clump
                 num('solidMax', 5, 0, 20),
-                num('holeMin', 0, 0, 20),          // hole tiles per quadrant, in one connected clump (may replace solid tiles)
+                num('holeMin', 0, 0, 20),          // holes per quadrant, in one connected clump (may replace walls)
                 num('holeMax', 3, 0, 20),
-                num('floorMin', 0, 0, 20),         // floor tiles per quadrant (floorType), in one connected clump, under the others (which may replace them)
-                num('floorMax', 0, 0, 20),
-                choice('floorType', 'mud', optionsOf(pkg.floors)),
-                choice('wallSolid', 'stone_wall', optionsOf(pkg.solids)), // the solid and hole subtypes walls and clumps are made of
+                // Cells of surfaceType (a surface mix) per quadrant, in one connected clump,
+                // under the others (which may replace them)
+                num('surfaceMin', 0, 0, 20),
+                num('surfaceMax', 0, 0, 20),
+                choice('surfaceType', 'mud', pkg.surfaceMixOptions()),
+                // The solids walls and clumps are made of, and the surfaces holes are
+                choice('wallSolid', 'stone_wall', optionsOf(pkg.solids)),
+                // A feature walls are made of instead, on open ground ('': none, they're
+                // wallSolid)
+                choice('wallFixture', '', () => [{value:'', label:'none'}, ...fixtureOptions(FIXTURE_FEATURE)()]),
                 choice('clumpSolid', 'boulder', optionsOf(pkg.solids)),
-                choice('wallHole', 'chasm', optionsOf(pkg.holes)),
-                choice('clumpHole', 'pit', optionsOf(pkg.holes))
+                choice('wallHole', 'chasm', optionsOf(pkg.surfaces)),
+                choice('clumpHole', 'pit', optionsOf(pkg.surfaces))
             ],
             
             // The key of the border between two quadrants ("i,j" keys), the same either way
@@ -69,9 +97,9 @@
             a.holeMax = Math.max(a.holeMin, a.holeMax);
             
             this.quads = pkg.makeChunks(a.quadRadius); // the quadrants' geometry
-            this.terrainQuads = new Set();   // quadrants whose solid and hole tiles have been placed
+            this.terrainQuads = new Set();   // quadrants whose walls and holes have been placed
             this.borders = new Map();        // border key (see ProximityTileGenerator.borderKey) -> its wall {door, hole, start}, or null: no wall
-            this.tiledQuads = new Set();     // quadrants whose heal, harm and loot tiles have been placed
+            this.tiledQuads = new Set();     // quadrants whose heals, harms, loot and features have been placed
             this.visitedQuads = new Set();   // quadrants a piece of yours has been in
         },
         
@@ -96,12 +124,12 @@
             this.visitedQuads = new Set(state.visitedQuads);
         },
         
-        // Visits the quadrants holding your pieces. Solid and hole tiles are placed in every
+        // Visits the quadrants holding your pieces. Walls and holes are placed in every
         // quadrant within reach of them: enough quadrants out to cover each one's vision radius (at
         // least 1), so they exist wherever you could see, through level bridges too (from where
         // each would be over there: see Sight.lookouts). This doesn't depend on whether fog
-        // of war is on, so turning it off and on doesn't change the world. Heal, harm and
-        // loot tiles are placed only 1 quadrant out.
+        // of war is on, so turning it off and on doesn't change the world. Heals, harms,
+        // loot and features are placed only 1 quadrant out.
         piecesMoved: function() {
             for (const {x, y, piece, own} of this.mapCells.lookouts()) {
                 // (How far it sees: see Sight.visionOf)
@@ -114,7 +142,7 @@
         },
         
         // A quadrant's heals, harms and features (fixtures), once, on random free cells
-        // (open floor with nothing on it), of the kinds in its attrs (healType, harmType,
+        // (open ground with nothing on it), of the kinds in its attrs (healType, harmType,
         // lootType, featureTable): features after the rest, each cell at featureFrequency
         // per 1000, but not the start cell or next to it.
         generateTiles: function(qx, qy) {
@@ -157,16 +185,21 @@
         },
         
         // A quadrant's terrain, once: the walls on its side of its borders, then a clump of
-        // floorMin to floorMax floor tiles, then a clump of solidMin to solidMax solid
-        // tiles, then a clump of holeMin to holeMax holes; each may land on (replace) the
-        // ones before it but walls. (The floors have their own generator, so the rest come
-        // out as they would without them.)
+        // surfaceMin to surfaceMax cells of open ground with surfaceType on it, then a clump
+        // of solidMin to solidMax walls (clumpSolid), then a clump of holeMin to holeMax
+        // holes (clumpHole); the walls may land on (replace) the surfaces, and the holes on
+        // those and the walls, the border walls too. (The surfaces have their own generator,
+        // so the rest come out as they would without them.)
         generateTerrain: function(qx, qy) {
             const k = qx + ',' + qy;
             if (this.terrainQuads.has(k)) return;
             this.terrainQuads.add(k);
-            const cells = this.quads.cells(qx, qy),
-                rng = this.game.rngFor('terrain', k);
+            const mc = this.mapCells,
+                a = this.attrs,
+                cells = this.quads.cells(qx, qy),
+                rng = this.game.rngFor('terrain', k),
+                // (A cell of open ground: one with a record, that isn't a wall or a hole)
+                ground = (x, y) => !mc.isWall(x, y) && !mc.isHole(x, y);
             
             // A wall sits on the side of the quadrant whose key comes first in the border's
             // key, so it's placed when that quadrant is made.
@@ -174,9 +207,31 @@
                 const bk = ProximityTileGenerator.borderKey(k, i + ',' + j), wall = this.borderWall(bk);
                 if (wall && bk.startsWith(k + '|')) this.placeWall(cells, i, j, wall);
             }
-            this.placeClump(cells, TILE_TYPE_FLOOR, this.attrs.floorMin, this.attrs.floorMax, [], this.game.rngFor('floor', k));
-            this.placeClump(cells, TILE_TYPE_SOLID, this.attrs.solidMin, this.attrs.solidMax, [TILE_TYPE_FLOOR], rng);
-            this.placeClump(cells, TILE_TYPE_HOLE, this.attrs.holeMin, this.attrs.holeMax, [TILE_TYPE_FLOOR, TILE_TYPE_SOLID], rng);
+            this.placeClump(cells, (x, y) => mc.setSurface(x, y, a.surfaceType), a.surfaceMin, a.surfaceMax,
+                () => false, this.game.rngFor('floor', k));
+            this.placeClump(cells, (x, y) => mc.setWall(x, y, a.clumpSolid), a.solidMin, a.solidMax, ground, rng);
+            this.placeClump(cells, (x, y) => mc.setHole(x, y, a.clumpHole), a.holeMin, a.holeMax,
+                (x, y) => ground(x, y) || mc.isWall(x, y), rng);
+            // Then its open ground raised or lowered as its relief makes it, a hollow too (last:
+            // what's placed above goes by which cells have terrain, so it comes out as it
+            // would flat)
+            if (a.reliefHeight > 0) {
+                for (const {x, y} of cells) {
+                    const top = mc.isWall(x, y) || mc.isHole(x, y) ? 0 : this.reliefAt(x, y);
+                    if (top) mc.raise(x, y, top);
+                }
+            }
+        },
+        
+        /*  How high open ground is made on cell (x, y), in steps (see TileGenerator.reliefAt):
+            reliefHeight times a smooth field from the seed (see smoothNoise), its rises
+            about reliefScale cells apart, with a finer one on it. */
+        reliefAt: function(x, y) {
+            const a = this.attrs;
+            if (!(a.reliefHeight > 0)) return 0;
+            const n = (1 - RELIEF_FINE) * this.smoothNoise('relief', x, y, a.reliefScale) +
+                RELIEF_FINE * this.smoothNoise('relief-fine', x, y, a.reliefScale / 2.5);
+            return Math.round(a.reliefHeight * clamp(RELIEF_GAIN * n, -1, 1) * STEPS);
         },
         
         // A border as the seed makes it, on its own: a wall {door, hole, start} or null. The
@@ -221,7 +276,9 @@
         // A wall along the border between a quadrant (its cells) and its neighbor (i, j),
         // on the quadrant's own side: every cell touching the neighbor, except a gap in
         // the middle (not at a corner, where another wall may meet it). Some walls are holes
-        // rather than solid tiles. Cells with a tile or a piece already are left as they are.
+        // (wallHole) rather than solid (wallSolid, or with a wallFixture, that feature on
+        // open ground). Cells with terrain, a fixture or a piece already are left as they
+        // are.
         // At doorChance, a solid wall's gap has a door (doorTable: see Fixtures.js) in each
         // of its cells, its sides along the wall, facing either way at random.
         placeWall: function(cells, i, j, wall) {
@@ -245,10 +302,18 @@
                 width = Math.min(inner.length, wall.door),
                 start = Math.floor(wall.start * (inner.length - width + 1)),
                 door = new Set(inner.slice(start, start + width)),
-                kind = wall.hole ? TILE_TYPE_HOLE : TILE_TYPE_SOLID;
+                // (Its own generator, for what a fixture rolls when it's made)
+                fixtureRng = this.attrs.wallFixture ?
+                    game.rngFor('wall', Q.key(cells[0].x, cells[0].y) + '|' + i + ',' + j) : null;
             for (const c of border) {
-                if (!door.has(c) && !mc.hasTile(c.x, c.y) && !mc.hasFixture(c.x, c.y) && !mc.pieceAt(c.x, c.y)) {
-                    mc.setTile(c.x, c.y, kind, wall.hole ? this.attrs.wallHole : this.attrs.wallSolid);
+                if (!door.has(c) && !mc.hasTerrain(c.x, c.y) && !mc.hasFixture(c.x, c.y) && !mc.pieceAt(c.x, c.y)) {
+                    if (wall.hole) {
+                        mc.setHole(c.x, c.y, this.attrs.wallHole);
+                    } else if (fixtureRng) {
+                        mc.setFixture(c.x, c.y, this.attrs.wallFixture, fixtureRng, FIXTURE_FEATURE);
+                    } else {
+                        mc.setWall(c.x, c.y, this.attrs.wallSolid);
+                    }
                 }
             }
             // (Doors have their own generator, so the rest come out as they would without
@@ -259,7 +324,7 @@
                     const subtype = pick(this.attrs.doorTable, rng),
                         // The wall runs this way from it (to the next cell along the border).
                         along = G.dirs.findIndex(([dx, dy]) => border.some(b => b !== c && b.x === c.x + dx && b.y === c.y + dy));
-                    if (subtype !== undefined && along >= 0 && !mc.hasTile(c.x, c.y) && !mc.hasFixture(c.x, c.y) &&
+                    if (subtype !== undefined && along >= 0 && !mc.hasTerrain(c.x, c.y) && !mc.hasFixture(c.x, c.y) &&
                         !mc.pieceAt(c.x, c.y)) {
                         const f = mc.setFixture(c.x, c.y, subtype, rng, FIXTURE_FEATURE);
                         // Its sides (facing + 2 and + 5) along the wall.
@@ -269,25 +334,25 @@
             }
         },
         
-        // One connected clump of min to max tiles of a kind within a quadrant's cells: the
-        // first on a random free cell, each next one on a free cell touching the clump. A
-        // cell is free if no piece is on it and it has no tile, or a tile of a kind in
-        // `replaces`. rng picks the cells.
-        placeClump: function(cells, kind, min, max, replaces, rng) {
+        // One connected clump of min to max cells within a quadrant's cells, each made what
+        // place(x, y) makes it: the first on a random free cell, each next one on a free cell
+        // touching the clump. A cell is free if no piece or fixture is on it and it has no
+        // terrain, or terrain replaces(x, y) says it may replace. rng picks the cells.
+        placeClump: function(cells, place, min, max, replaces, rng) {
             const mc = this.mapCells,
                 inQuad = new Set(cells.map(c => c.x + ',' + c.y)),
-                free = (x, y) => {
-                    const t = mc.tile(x, y);
-                    return inQuad.has(x + ',' + y) && (!t || replaces.includes(t.kind)) && !mc.hasFixture(x, y) &&
-                        !mc.pieceAt(x, y);
-                },
+                // (Not one of its own: a column is open ground, which it may replace: see
+                // Terrain.makeWall)
+                placed = new Set(),
+                free = (x, y) => inQuad.has(x + ',' + y) && !placed.has(x + ',' + y) &&
+                    (!mc.hasTerrain(x, y) || replaces(x, y)) && !mc.hasFixture(x, y) && !mc.pieceAt(x, y),
                 count = rollBetween(min, max, rng);
             const edge = new Map(); // free cells touching the clump, by key
             let options = cells.filter(c => free(c.x, c.y));
             for (let i = 0; i < count && options.length; i++) {
                 const {x, y} = options[Math.floor(rng() * options.length)];
-                mc.setTile(x, y, kind, kind === TILE_TYPE_HOLE ? this.attrs.clumpHole :
-                    kind === TILE_TYPE_FLOOR ? this.attrs.floorType : this.attrs.clumpSolid);
+                place(x, y);
+                placed.add(x + ',' + y);
                 edge.delete(x + ',' + y);
                 for (const [dx, dy] of pkg.hex.dirs) {
                     const nx = x + dx,

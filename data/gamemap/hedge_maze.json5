@@ -4,7 +4,7 @@
 	},
 	"tileGenerator":{
 		"type":"proximity",
-		"baseFloor":"dirt_floor",
+		"baseSolid":"earth",
 		"quadRadius":2,
 		"wallChance":90,
 		"wallHoleChance":0,
@@ -14,7 +14,7 @@
 		"solidMax":3,
 		"holeMin":0,
 		"holeMax":0,
-		"wallSolid":"hedge",
+		"wallFixture":"hedge",
 		"clumpSolid":"boulder"
 	},
 	"spawnGenerator":{"type":"proximity"},

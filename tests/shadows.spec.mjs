@@ -28,22 +28,22 @@ const brightness = (page, x, y, fy) => page.evaluate(([x, y, fy]) => {
     return {on, off};
 }, [x, y, fy]);
 
-test('the light comes from init.json5\'s "shadow", and a subtype may have its own shadowLength', async ({page}) => {
+test('the light comes from init.json5\'s "shadow"', async ({page}) => {
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         const {on, ...light} = hc.cfg.SHADOW;
-        done([on, Object.keys(light).sort(), Object.keys(light).every(k => light[k] === data.shadow[k]), hc.solids.get('stone_wall').shadowLength]);
-    })))).toEqual([true, ['angle', 'blur', 'color', 'length', 'minSize'], true, null]);
+        done([on, Object.keys(light).sort(), Object.keys(light).every(k => light[k] === data.shadow[k])]);
+    })))).toEqual([true, ['angle', 'color', 'length', 'minSize'], true]);
 });
 
 test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
-        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', blur:2, length:0.5, minSize:12});
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2, minSize:12});
         // Fog of war, and two solids far out of sight, known, one with what's below it
         // known and the other not
         hc.cfg.VISION.fog = true;
         for (const x of [40, 44]) {
-            g.gameMap.tiles.set(g.key(x, 0), g.makeTile(x, 0, 'solid', 'stone_wall'));
+            g.gameMap.terrain.set(g.key(x, 0), g.makeWall(x, 0, 'stone_wall'));
             g.gameMap.seenCells.add(g.key(x, 0));
         }
         for (const c of hc.hex.disk(40, 0, 1)) g.gameMap.seenCells.add(g.key(c.x, c.y));
@@ -60,10 +60,12 @@ test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known'
 test('with the light above, a solid casts a shadow on the floor below it, and a hole one into it from its top rim', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
-        // A light straight above (whatever init.json5 has)
-        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', blur:2, length:0.5});
-        g.gameMap.tiles.set(g.key(2, 0), g.makeTile(2, 0, 'solid', 'stone_wall'));
-        g.gameMap.tiles.set(g.key(-2, 0), g.makeTile(-2, 0, 'hole', 'pit'));
+        // A light straight above (whatever init.json5 has), a wall's shadow about half a
+        // hex long (it's drawn up to where the board's cut off, about 5 m at this zoom: see
+        // View.cutZ), a hole's rim's 0.3 into it (3 m deep)
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.1});
+        g.gameMap.terrain.set(g.key(2, 0), g.makeWall(2, 0, 'stone_wall'));
+        g.gameMap.terrain.set(g.key(-2, 0), g.makeHole(-2, 0, 'pit'));
         hc.app.centerOn(false);
     });
     // Just below the solid: darker with shadows; just above it: the same.
@@ -76,6 +78,42 @@ test('with the light above, a solid casts a shadow on the floor below it, and a 
         bottom = await brightness(page, -2, 0, 0.9);
     expect(top.on).toBeLessThan(top.off);
     expect(bottom.on).toBe(bottom.off);
+});
+
+test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer than a column\'s', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        // A light straight above, a shadow a fifth of a hex a meter: the wall's about a hex
+        // long (cut off about 5 m up), the 1 m column's a fifth
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2});
+        hc.solids.get('rubble').height = 1;
+        g.gameMap.terrain.set(g.key(2, 0), g.makeWall(2, 0, 'stone_wall'));
+        g.gameMap.terrain.set(g.key(-2, 0), g.makeWall(-2, 0, 'rubble'));
+        hc.app.centerOn(false);
+    });
+    // A third of a hex below each: in the wall's shadow, past the column's
+    const wall = await brightness(page, 2, 0, 1.3),
+        column = await brightness(page, -2, 0, 1.3);
+    expect(wall.on).toBeLessThan(wall.off);
+    expect(column.on).toBe(column.off);
+});
+
+test('a wall\'s shadow is as long as it\'s drawn: shorter zoomed in, where the board\'s cut off lower', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        // A light straight above, a shadow a fifth of a hex a meter: at the default zoom the
+        // wall's cut off about 5 m up, its shadow a hex long; zoomed all the way in, about 2 m
+        // up, two fifths of a hex
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2});
+        g.gameMap.terrain.set(g.key(1, 0), g.makeWall(1, 0, 'stone_wall'));
+        hc.app.centerOn(false);
+    });
+    // Two thirds of a hex below it: in its shadow, and then not
+    const near = await brightness(page, 1, 0, 1.65);
+    await page.evaluate(() => {hc.view.cam.size = hc.cfg.ZOOM_MAX;});
+    const zoomedIn = await brightness(page, 1, 0, 1.65);
+    expect(near.on).toBeLessThan(near.off);
+    expect(zoomedIn.on).toBe(zoomedIn.off);
 });
 
 test('Shadows is a preference in Settings', async ({page}) => {

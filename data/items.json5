@@ -695,6 +695,42 @@
 			"stack":1000000000,
 			"fluid":true
 		},
+		// Loose materials ("loose":true): they lie on the ground in what's on a cell, as fluids
+		// do (see environs.json5's "surfaceMixes"), but they don't flow, and nothing holds them
+		// yet.
+		"gravel":{
+			"category":"material",
+			"name":"gravel",
+			"plural":"gravel",
+			"description":"Loose stones, from a pea's size to a fist's.",
+			"material":"rubble",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true
+		},
+		"dirt":{
+			"category":"material",
+			"name":"dirt",
+			"plural":"dirt",
+			"description":"Loose earth.",
+			"material":"dirt",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true
+		},
+		"ice":{
+			"category":"material",
+			"name":"ice",
+			"plural":"ice",
+			"description":"Frozen water.",
+			"material":"ice",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true
+		},
 		
 		// Medical (see js/hc/model/SkillUses.js)
 		"bandage":{

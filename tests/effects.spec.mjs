@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
 
 /*  Fixtures (heals, harms and loot): their kinds' properties (Fixtures.js). Most tests use
     kinds of their own, so editing the game's data doesn't break them. */
@@ -37,8 +37,9 @@ test.beforeEach(async ({page}) => {
 test('the game\'s fixtures load, each with its type; bad ones are refused', async ({page}) => {
     const problems = await startGame(page);
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
-        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'], ['barricade', 'broken_barricade', 'wooden_door', 'broken_door', 'chest', 'cabinet', 'table',
-            'mushroom_patch', 'stalk_clump', 'stalagmite', 'stalactite', 'icicle']
+        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'],
+        ['barricade', 'broken_barricade', 'iron_bars', 'net', 'hedge', 'wooden_door', 'broken_door', 'chest', 'cabinet',
+            'table', 'mushroom_patch', 'stalk_clump', 'stalagmite', 'stalactite', 'icicle']
     ]);
     await define(page, 'heal', {
         ok:{name:'ok', pool:3},
@@ -150,9 +151,9 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
     await putHidden(page, 1, 0, 'hidden');
     await putHidden(page, -3, 0, 'near');
     // A wall between the core and (0, 2), with a "near" fixture behind it.
-    await putTile(page, 0, 1, 'solid', 'stone_wall');
-    await putTile(page, -1, 2, 'solid', 'stone_wall');
-    await putTile(page, 1, 1, 'solid', 'stone_wall');
+    await putTerrain(page, 0, 1, 'wall', 'stone_wall');
+    await putTerrain(page, -1, 2, 'wall', 'stone_wall');
+    await putTerrain(page, 1, 1, 'wall', 'stone_wall');
     await putHidden(page, 0, 2, 'near');
     const revealed = () => page.evaluate(() => {
         const g = hc.app.game;

@@ -1,6 +1,6 @@
 /* global enemy, hits, kinds */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTile} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain} from './helpers.mjs';
 
 /*  Enemies that strike past the cells next to them: reaches, throws and shots (see
     Attacks.js: Enemy attacks; SquadAI.js). Your core is at (0, 0), sturdy, with nothing else
@@ -78,7 +78,7 @@ test('an archer out of your sight doesn\'t shoot: it comes into sight to', async
 });
 
 test('an archer with no line of fire steps to get one, and shoots; one in a wall\'s shadow closes in', async ({page}) => {
-    await putTile(page, 3, 0, 'solid', 'stone_wall');
+    await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = enemy('goblin_archer', 5, 0), c = g.getPlayerCore(), out = [];
         g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '2';
@@ -87,7 +87,7 @@ test('an archer with no line of fire steps to get one, and shoots; one in a wall
         g.playerWait();
         out.push(hits(), hc.hexDist(e, c) >= 4);
         // (Behind a longer wall, no cell it could step to has a line of fire)
-        for (const [x, y] of [[3, -1], [2, 1]]) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
+        for (const [x, y] of [[3, -1], [2, 1]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
         g.removePiece(e);
         const f = enemy('goblin_archer', 5, 0), h = hits();
         f.ap = g.apMax(f);

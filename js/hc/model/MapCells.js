@@ -11,7 +11,6 @@
 (pkg => {
     'use strict';
     
-    const {TILE_TYPE_SOLID} = pkg;
     
     pkg.MapCells = class {
         /*  Map m's cells, in game. */
@@ -38,20 +37,42 @@
             return Math.abs(x - this.ox) <= limit && Math.abs(y - this.oy) <= limit;
         }
         
-        // ---- Tiles ----
-        /*  The tile on its cell (x, y), or undefined. */
-        tile(x, y) {return this.map.tiles.get(this.key(x, y));}
-        hasTile(x, y) {return this.map.tiles.has(this.key(x, y));}
+        // ---- Terrain (see Terrain.js) ----
+        /*  The terrain record on its cell (x, y), or undefined (its plain ground). */
+        terrain(x, y) {return this.map.terrain.get(this.key(x, y));}
+        hasTerrain(x, y) {return this.map.terrain.has(this.key(x, y));}
         
-        /*  Puts a tile of kind and subtype on its cell (x, y) (see Terrain.makeTile). */
-        setTile(x, y, kind, subtype) {
+        /*  Its cell (x, y) is plain ground again, with no record. */
+        clearTerrain(x, y) {this.map.terrain.delete(this.key(x, y));}
+        
+        /*  Whether its cell (x, y) is a wall, or a hole (see Terrain.isWallRecord). */
+        isWall(x, y) {return this.game.isWallRecord(this.terrain(x, y));}
+        isHole(x, y) {return this.game.isHoleRecord(this.terrain(x, y));}
+        
+        /*  Makes its cell (x, y) a wall of the solid solid; a hole, the surface surface what
+            it is (a pit, a hollow: see Terrain.makeHole); or open ground with the surface mix
+            mix on it (see Solids.js, Terrain.makeWall). */
+        setWall(x, y, solid) {
             const [wx, wy] = this.at(x, y);
-            this.map.tiles.set(pkg.cellKey(wx, wy), this.game.makeTile(wx, wy, kind, subtype));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
         }
-        deleteTile(x, y) {this.map.tiles.delete(this.key(x, y));}
+        setHole(x, y, surface) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map));
+        }
+        setSurface(x, y, mix) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix));
+        }
         
-        /*  Whether its cell (x, y) has a solid tile. */
-        isSolid(x, y) {return this.tile(x, y)?.kind === TILE_TYPE_SOLID;}
+        /*  Raises (or lowers) open ground on its cell (x, y) to top (steps from its base: see
+            Terrain.js), what's on it kept; or by steps, from where it is (a hollow, from its
+            depth). */
+        setTop(x, y, top) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top}));
+        }
+        raise(x, y, steps) {this.setTop(x, y, (this.terrain(x, y)?.top ?? 0) + steps);}
         
         // ---- Fixtures ----
         /*  The fixture on its cell (x, y), or undefined. */
@@ -121,6 +142,13 @@
         }
         
         // ---- Doing ----
+        /*  Whether an enemy of profile profileId (the default's, without one) would have
+            room to stand on its cell (x, y): no taller than the room above its ground (see
+            Combat.enemyHeight, Terrain.headroomAt). */
+        roomFor(x, y, profileId) {
+            return this.game.headroomAt(...this.at(x, y)) >= this.game.enemyHeight(profileId) - 1e-9;
+        }
+        
         /*  An enemy piece on its cell (x, y), linked below parentId (or none), with profile
             profileId (see Game.addPiece), spawned (its effect shows): the piece. */
         addEnemy(x, y, parentId = null, profileId) {

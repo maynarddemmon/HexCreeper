@@ -22,7 +22,8 @@
             STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
-            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS
+            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
+            INTERACT_VARS, MELEE_HEIGHT_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -52,7 +53,7 @@
         
         GROUP_DISPLAY = 'display',
         
-        UNITS = ['metric', 'imperial'], // what weights and volumes can be shown in (see hc.cfg.UNITS)
+        UNITS = ['metric', 'imperial'], // what weights, volumes and depths can be shown in (see hc.cfg.UNITS)
         
         // An attr (see Attrs.js) that edits obj[prop], with obj[prop] as its default.
         onto = (obj, prop, make, id, ...rest) => ({...make(id, obj[prop], ...rest), obj, prop}),
@@ -69,6 +70,7 @@
             pref(GROUP_DISPLAY, onto(cfg, 'COMBAT_LOG', bool, 'combatLog')),
             pref(GROUP_DISPLAY, onto(cfg, 'OTHER_MAPS_GOALS', bool, 'otherMapsGoals')),
             pref(GROUP_DISPLAY, onto(cfg.SHADOW, 'on', bool, 'shadows')),
+            pref(GROUP_DISPLAY, onto(cfg.PERSPECTIVE, 'on', bool, 'perspective')),
             pref(GROUP_DISPLAY, onto(cfg, 'UNITS', choice, 'units',
                 () => UNITS.map(value => ({value, label:i18n('units-' + value)}))))
         ],
@@ -105,6 +107,8 @@
             rexpr('hitChance', ['accuracy', 'defense']),
             rnum('hitMin', 0, 100),
             rnum('hitMax', 0, 100),
+            rexpr('highGround', HIGH_GROUND_VARS), // what standing above its target adds to accuracy
+            rexpr('meleeHeightReach', MELEE_HEIGHT_VARS), // how far up or down a melee attack reaches
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
             // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.
@@ -173,6 +177,18 @@
             rexpr('apRecovery', STAT_VARS),
             rexpr('apInitiative', STAT_VARS),
             rexpr('actionCost', STAT_VARS),
+            // Heights (see Terrain.js): the most a step goes up or down that isn't a climb (in
+            // meters), what climbing multiplies a step's cost by, how hard a climb is (a
+            // Climbing check's difficulty), what a fall does (HP), how high a piece's eyes are
+            // (meters: see Sight.js), and how far its hands reach up and down (meters: see
+            // Terrain.reachOf)
+            rnum('stepHeight', 0, 10, 0.1),
+            rexpr('climbCost', CLIMB_VARS),
+            rexpr('climbDifficulty', CLIMB_VARS),
+            rexpr('fallDamage', FALL_VARS),
+            rexpr('eyeHeight', EYE_VARS),
+            rexpr('interactUp', INTERACT_VARS),
+            rexpr('interactDown', INTERACT_VARS),
             rexpr('jumpExhaustion', STAT_VARS),
             rexpr('rallyCost', STAT_VARS),
             rexpr('takeCost', STAT_VARS),
@@ -181,6 +197,7 @@
             rexpr('equipCost', STAT_VARS),
             rexpr('consumeCost', STAT_VARS),
             rexpr('fillCost', STAT_VARS),
+            rexpr('pourCost', STAT_VARS),
             // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
             // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,
@@ -205,6 +222,7 @@
             rexpr('sleepCooldown', COOLDOWN_VARS),
             rexpr('bloodAlcohol', BLOOD_ALCOHOL_VARS), // how drunk a piece is (see Liquids.js: Bodies)
             rexpr('alcoholBurn', ALCOHOL_BURN_VARS),
+            rexpr('bloodLoss', BLOOD_LOSS_VARS),       // what a wound bleeds, and healing makes back
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),

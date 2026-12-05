@@ -13,8 +13,8 @@ const twoPoints = page => page.evaluate(() => {
 const recordJumps = page => page.evaluate(() => {
     const g = hc.app.game, jumpPiece = g.jumpPiece;
     window.jumps = [];
-    g.jumpPiece = function(p, x, y) {
-        const done = jumpPiece.call(this, p, x, y);
+    g.jumpPiece = function(p, x, y, ...rest) {
+        const done = jumpPiece.call(this, p, x, y, ...rest);
         if (done) window.jumps.push([p.id, x, y]);
         return done;
     };
@@ -41,7 +41,9 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
         const g = hc.app.game,
             core = g.getPlayerCore(),
             cells = () => g.jumpTargets(core).map(c => c.x + ',' + c.y),
-            put = (x, y, kind) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, kind, kind === 'solid' ? hc.app.game.gameMap.tileGenerator.attrs.clumpSolid : hc.app.game.gameMap.tileGenerator.attrs.clumpHole)),
+            T = g.gameMap.tileGenerator.attrs,
+            put = (x, y, kind) => g.gameMap.terrain.set(g.key(x, y),
+                kind === 'solid' ? g.makeWall(x, y, T.clumpSolid) : g.makeHole(x, y, T.clumpHole)),
             out = {};
         hc.app.game.gameMap.rules.linkRange = 3;
         out.all = cells().length;
@@ -131,6 +133,36 @@ test('J, then a highlighted cell, jumps the selected piece there', async ({page}
     })).toEqual([0, 2, false]);
 });
 
+test('pointing at a jump that would hurt (down more than half a meter) shows its cell red, as a step onto harm does', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, core = g.getPlayerCore(),
+            css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+            // (The colors cell c is marked in as the board's drawn, pointing at it: see View.marks)
+            marked = (c, jumpMode) => {
+                const colors = [], markCell = V.markCell;
+                V.markCell = function(x, y, color, ...rest) {
+                    if (x === c.x && y === c.y) colors.push(color);
+                    return markCell.call(this, x, y, color, ...rest);
+                };
+                V.hover = c;
+                V.jumpMode = jumpMode;
+                try {
+                    V.render(performance.now());
+                } finally {
+                    V.markCell = markCell;
+                    V.jumpMode = false;
+                }
+                return colors.includes(css('--harm-hover'));
+            };
+        // (0, 2) 2 m down; (2, -2) level
+        g.gameMap.terrain.set(g.key(0, 2), g.makeTerrain(0, 2, {top:-20}));
+        g.selectedId = core.id;
+        return [[0, 2], [2, -2]].flatMap(([x, y]) => [marked({x, y}, true), marked({x, y}, false)]);
+    });
+    expect(r).toEqual([true, true, false, false]);
+});
+
 test('enemies jump: a planned jump is carried out, for an action, and exhausts the piece', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -166,7 +198,7 @@ test('enemies jump: a planned jump is carried out, for an action, and exhausts t
 // A line of holes across the board at y = -2, from x = -w to w.
 const holeLine = (page, w) => page.evaluate(w => {
     const g = hc.app.game;
-    for (let x = -w; x <= w; x++) g.gameMap.tiles.set(g.key(x, -2), g.makeTile(x, -2, 'hole', hc.app.game.gameMap.tileGenerator.attrs.clumpHole));
+    for (let x = -w; x <= w; x++) g.gameMap.terrain.set(g.key(x, -2), g.makeHole(x, -2, hc.app.game.gameMap.tileGenerator.attrs.clumpHole));
 }, w);
 
 test('an enemy near you, kept from you by a long line of holes, jumps it rather than going round', async ({page}) => {

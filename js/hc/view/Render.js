@@ -4,15 +4,18 @@
     const {I18N:{get:i18n}} = myt,
         V = pkg.view,
         {
-            ctx, game, cam, css, worldToScreen, screenToWorld, cellCenter, 
-            inView, addCellPath, strokeRegion, sameCell, draw, fillCell
+            ctx, game, cam, css, worldToScreen, screenToWorld, scaleAt, cellZ, heightOf, cutZ, focusZ,
+            cellCenter, cellCorners, inView, addCellPath, strokeRegion, sameCell, draw, fillCell
         } = V,
         
         {
-            cfg:{PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, HEADER_HEIGHT, FOOTER_HEIGHT, MISSILE, TELEPORTER},
-            TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID, FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
+            cfg:{
+                PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, PERSPECTIVE, HEADER_HEIGHT, FOOTER_HEIGHT,
+                MISSILE, TELEPORTER, GRID_MIN_SIZE
+            },
+            FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
             PIECE_TYPES,
-            AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp
+            AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
@@ -31,7 +34,7 @@
         ARROW_DIST_GAP = 22,         // an arrow's distance, this far back from it (times its size)
         ARROW_DIST_FONT = 12,
         
-        // A hole's rim lines fade into it in this many steps (see drawTile): each a part of
+        // A hole's rim lines fade into it in this many steps (see drawRimLines): each a part of
         // the line drawn fainter, rather than a gradient, since making a gradient for every
         // line every frame made the browser hold on to a lot of memory.
         FADE_STEPS = 6,
@@ -43,6 +46,30 @@
         // A see-through solid's fill is drawn as see-through as it is, but at least this
         // strong, so it still shows (its edges are drawn in full).
         SOLID_MIN_FILL = 0.25,
+        
+        // Heights (see drawTerrain): how much lighter (or darker) open ground is for each
+        // meter up (or down), and the most; and a ledge mark's width, in cells (at least a
+        // pixel and a half).
+        RELIEF_TINT = 0.05,
+        RELIEF_TINT_MAX = 0.3,
+        LEDGE_WIDTH = 0.05,
+        
+        // How much of what's drawn over the board shows on a cell out of sight, as a cell
+        // shows through the fog's dimming (--fog: 60% black)
+        FOG_DIM = 0.4,
+        
+        // A side (in perspective: see drawTerrain) is drawn darker than its top by
+        // SIDE_DARK, then lit, toward white, by up to SIDE_LIGHT where it faces the light,
+        // or shaded, toward black, by up to SIDE_SHADE where it faces away from it, the more
+        // the more squarely (see sideColor).
+        SIDE_DARK = 0.15,
+        SIDE_LIGHT = 0.3,
+        SIDE_SHADE = 0.45,
+        
+        // Where a cell's cut off (see View.cutZ), and on a wall, which goes up to the
+        // ceiling, its top is drawn as it would be, CUT_SHADE as bright, so it reads as going
+        // on up (see cutColor).
+        CUT_SHADE = 0.4,
         
         // A color from data (any CSS color, or a --variable), or the fallback --variable.
         dataColor = (c, fallback) => c ? (c.startsWith('--') ? css(c) : c) : css(fallback),
@@ -103,37 +130,8 @@
         // How strongly a solid of the subtype is filled: by its opacity (Solids.js).
         solidFillAlpha = solid => Math.max(SOLID_MIN_FILL, (solid?.opacity ?? 100) / 100),
         
-        // Fills the see-through solids among tiles (each kind as one shape, so the fills
-        // don't darken where neighbors overlap). Opaque ones are filled with the rest of
-        // their tile (drawTile).
-        fillSeeThroughSolids = tiles => {
-            const byKind = new Map();
-            for (const t of tiles) {
-                if (t.kind === TILE_TYPE_SOLID && solidFillAlpha(pkg.solids.get(t.subtype)) < 1) {
-                    if (!byKind.has(t.subtype)) byKind.set(t.subtype, []);
-                    byKind.get(t.subtype).push(t);
-                }
-            }
-            for (const [subtype, kind] of byKind) {
-                const solid = pkg.solids.get(subtype);
-                ctx.beginPath();
-                for (const t of kind) addCellPath(t.x, t.y, -0.5);
-                ctx.globalAlpha = solidFillAlpha(solid);
-                ctx.fillStyle = dataColor(solid?.fillColor, '--solid');
-                ctx.fill();
-                ctx.globalAlpha = 1;
-            }
-        },
-        
         // ---- Shadows (cfg.SHADOW, from data/environs.json5) ----
-        // One light, so every shadow falls the same way: away from it, at SHADOW.angle. A
-        // solid's shadow is its hex moved that way by its length, on the floor below it,
-        // as dark as its coverage; a hole's is the shadow of its rim on the side the light
-        // comes from, falling into it. Each is drawn as one shape for all the tiles with
-        // the same shadow (so overlaps don't darken), and blurred by hand: filled three
-        // times, a little smaller, as is and a little bigger (a hole's a little shorter, as
-        // is and a little longer), each a third as dark, so its edge fades over blur px.
-        // (The canvas's own blur, filter or shadowBlur, costs a lot every frame, by area.)
+        // One light, so every shadow falls the same way: away from it, at SHADOW.angle.
         
         // Where shadows fall, as a unit vector on the screen
         shadowDir = () => {
@@ -141,126 +139,125 @@
             return [Math.cos(a), Math.sin(a)];
         },
         
-        // A solid or hole subtype's shadow's length, in px
-        shadowLengthOf = def => (def?.shadowLength ?? SHADOW.length) * cam.size,
+        // A hex's corners, from its middle, in world units (see hex.corners); the way out of
+        // each of its edges, a unit long (edge i joins corners i and i + 1, toward the cell
+        // hex.dirs[i] from it, a unit away); and how far its corners are from its middle.
+        CORNERS = pkg.hex.corners(0, 0),
+        NORMALS = pkg.hex.dirs.map(([dx, dy]) => pkg.hex.center(dx, dy)),
+        HEX_RADIUS = Math.hypot(...CORNERS[0]),
         
-        // The blur's passes: [inset in px, how dark of the shadow's color]
-        blurPasses = () => SHADOW.blur > 0 ? [[SHADOW.blur / 2, 1 / 3], [0, 1 / 3], [-SHADOW.blur / 2, 1 / 3]] : [[0, 1]],
-        
-        /*  The shadows of the solids among tiles, on the floor (only where it's known, with
-            known, whether a cell is: else all of it). Kept off what isn't known by painting
-            the fog back over the cells that aren't, near enough a solid for its shadow to
-            reach: far fewer than all the known cells, which as a clip took most of the time
-            zoomed out. (A cell not known is only the background and the fog: see render.) */
-        drawSolidShadows = (tiles, known) => {
-            const groups = new Map(), // "length,darkness" -> {len, alpha, tiles}
-                unknown = new Map(); // key -> [x, y]: cells not known, within a shadow's reach
-            for (const t of tiles) {
-                if (t.kind === TILE_TYPE_SOLID) {
-                    const solid = pkg.solids.get(t.subtype),
-                        len = shadowLengthOf(solid),
-                        alpha = (solid?.coverage ?? 100) / 100,
-                        key = len + ',' + alpha;
-                    if (len > 0 && alpha > 0) {
-                        if (!groups.has(key)) groups.set(key, {len, alpha, tiles:[]});
-                        groups.get(key).tiles.push(t);
-                        if (known) {
-                            for (const c of pkg.hex.disk(t.x, t.y, Math.ceil(len / cam.size))) {
-                                const k = game.key(c.x, c.y);
-                                if (!unknown.has(k) && !known(c.x, c.y)) unknown.set(k, [c.x, c.y]);
-                            }
-                        }
-                    }
-                }
+        /*  The shadow of the hex in the middle of world point (x, y), cast (ox, oy): the hull
+            of it and itself moved that far, [[x, y]...], round the way its corners go. Each
+            corner is where it is, moved, or both, where its edges turn from facing away
+            from the move to facing it. */
+        sweep = (x, y, ox, oy) => {
+            const out = [];
+            for (let c = 0; c < 6; c++) {
+                const [bx, by] = NORMALS[(c + 5) % 6], [ax, ay] = NORMALS[c],
+                    before = bx * ox + by * oy > 0,
+                    after = ax * ox + ay * oy > 0,
+                    px = x + CORNERS[c][0],
+                    py = y + CORNERS[c][1];
+                if (!before) out.push([px, py]);
+                if (before || after) out.push([px + ox, py + oy]);
+                if (before && !after) out.push([px, py]);
             }
-            if (groups.size) {
-                const [ux, uy] = shadowDir();
-                ctx.save();
-                ctx.fillStyle = SHADOW.color;
-                for (const {len, alpha, tiles:group} of groups.values()) {
-                    ctx.save();
-                    ctx.translate(ux * len, uy * len);
-                    for (const [inset, dark] of blurPasses()) {
-                        ctx.globalAlpha = dark * alpha;
-                        ctx.beginPath();
-                        for (const t of group) addCellPath(t.x, t.y, inset);
-                        ctx.fill();
-                    }
-                    ctx.restore();
-                }
-                ctx.restore();
-                if (unknown.size) {
-                    ctx.beginPath();
-                    for (const [x, y] of unknown.values()) addCellPath(x, y, 0);
-                    ctx.fillStyle = css('--bg');
-                    ctx.fill();
-                    ctx.fillStyle = css('--fog');
-                    ctx.fill();
-                }
-            }
+            return out;
         },
         
-        /*  The shadows in the holes among tiles: from each edge of a hole that faces the
-            light and isn't against another hole, a band its length long falls into it
-            (only inside the holes). */
-        drawHoleShadows = tiles => {
-            const holes = tiles.filter(t => t.kind === TILE_TYPE_HOLE),
-                [ux, uy] = shadowDir(),
-                rims = []; // [ax, ay, bx, by, length in px]
-            for (const t of holes) {
-                const len = shadowLengthOf(pkg.holes.get(t.subtype));
-                if (len > 0) {
-                    const [cx, cy] = cellCenter(t.x, t.y),
-                        pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => worldToScreen(wx, wy));
-                    for (const [dx, dy, a, b] of pkg.hex.edges) {
-                        const [ax, ay] = pts[a], [bx, by] = pts[b];
-                        // Facing the light: its outward side is towards where the light comes from.
-                        if (game.gameMap.tiles.get(game.key(t.x + dx, t.y + dy))?.kind !== TILE_TYPE_HOLE &&
-                            ((ax + bx) / 2 - cx) * ux + ((ay + by) / 2 - cy) * uy < 0) {
-                            rims.push([ax, ay, bx, by, len]);
-                        }
+        // (Which side of each of a hex's edges its middle is on, as cutToHex works it out)
+        HEX_INSIDE = Math.sign(
+            (CORNERS[1][0] - CORNERS[0][0]) * -CORNERS[0][1] - (CORNERS[1][1] - CORNERS[0][1]) * -CORNERS[0][0]
+        ),
+        
+        /*  Polygon poly ([[x, y]...], convex), cut to the hex in the middle of world point
+            (x, y). */
+        cutToHex = (poly, x, y) => {
+            let out = poly;
+            for (let e = 0; e < 6 && out.length > 2; e++) {
+                const [ox, oy] = CORNERS[e], [qx, qy] = CORNERS[(e + 1) % 6],
+                    ex = qx - ox,
+                    ey = qy - oy,
+                    ax = x + ox,
+                    ay = y + oy,
+                    side = ([px, py]) => HEX_INSIDE * (ex * (py - ay) - ey * (px - ax)),
+                    was = out;
+                out = [];
+                for (let i = 0; i < was.length; i++) {
+                    const a = was[i], b = was[(i + 1) % was.length], sa = side(a), sb = side(b);
+                    if (sa >= 0) out.push(a);
+                    if ((sa >= 0) !== (sb >= 0)) {
+                        const f = sa / (sa - sb);
+                        out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
                     }
                 }
             }
-            if (rims.length) {
-                ctx.save();
-                ctx.beginPath();
-                for (const t of holes) addCellPath(t.x, t.y, -0.5);
-                ctx.clip();
-                ctx.fillStyle = SHADOW.color;
-                for (const [inset, dark] of blurPasses()) {
-                    ctx.globalAlpha = dark;
-                    ctx.beginPath();
-                    for (const [ax, ay, bx, by, len] of rims) {
-                        // Each band the same way round, so where they overlap they fill as one.
-                        const l = Math.max(0, len - inset), ox = ux * l, oy = uy * l,
-                            [px, py, qx, qy] = (bx - ax) * oy - (by - ay) * ox >= 0 ? [ax, ay, bx, by] : [bx, by, ax, ay];
-                        ctx.moveTo(px, py);
-                        ctx.lineTo(qx, qy);
-                        ctx.lineTo(qx + ox, qy + oy);
-                        ctx.lineTo(px + ox, py + oy);
-                        ctx.closePath();
-                    }
-                    ctx.fill();
-                }
-                ctx.restore();
-            }
+            return out;
         },
         
-        // Whether (x, y) holds a tile of the same kind and subtype as t, if t is a solid or a
-        // hole: tiles like that run together. (Floors don't: each has its grid lines, as the
-        // base floor does, so distance can be judged across them.)
+        // ---- Colors ----
+        /*  A color the canvas takes (any CSS color) as [r, g, b, a] (0 to 255, and a 0 to 1),
+            as the canvas reads it back; each once. */
+        colorCtx = document.createElement('canvas').getContext('2d'),
+        rgbaCache = new Map(),
+        rgbaOf = c => {
+            let v = rgbaCache.get(c);
+            if (!v) {
+                colorCtx.fillStyle = '#000';
+                colorCtx.fillStyle = c;
+                const n = String(colorCtx.fillStyle);
+                v = n.startsWith('#') ? [...[1, 3, 5].map(i => parseInt(n.slice(i, i + 2), 16)), 1] :
+                    (n.match(/[\d.]+/g) ?? []).map(Number);
+                while (v.length < 3) v.push(0);
+                if (v.length < 4) v.push(1);
+                rgbaCache.set(c, v);
+            }
+            return v;
+        },
+        
+        /*  The color of a side under a top of color c, facing out of edge e of its cell (see
+            NORMALS), in the light (see SIDE_DARK); each worked out once for each light. */
+        sides = {angle:null, colors:new Map()},
+        sideColor = (c, e) => {
+            if (sides.angle !== SHADOW.angle) {
+                sides.angle = SHADOW.angle;
+                sides.colors.clear();
+            }
+            let six = sides.colors.get(c);
+            if (!six) {
+                const [r, g, b, a] = rgbaOf(c), [ux, uy] = shadowDir();
+                six = NORMALS.map(([nx, ny]) => {
+                    // (How squarely it faces the light, which comes from where shadows fall away from)
+                    const lit = -(nx * ux + ny * uy),
+                        [to, f] = lit > 0 ? [255, SIDE_LIGHT * lit] : [0, SIDE_SHADE * -lit],
+                        tone = v => {
+                            const dark = v * (1 - SIDE_DARK);
+                            return Math.round(dark + (to - dark) * f);
+                        };
+                    return `rgba(${tone(r)},${tone(g)},${tone(b)},${a})`;
+                });
+                sides.colors.set(c, six);
+            }
+            return six[e];
+        },
+        
+        // ---- Terrain ----
+        // Whether (x, y) is a wall of the same solid as wall t, or a hole of the same kind as
+        // hole t (t, a terrain record): those run together. (Open ground doesn't: each cell
+        // has its grid lines, so distance can be judged across it.)
         sameTerrain = (t, x, y) => {
-            const n = (t.kind === TILE_TYPE_SOLID || t.kind === TILE_TYPE_HOLE) && game.gameMap.tiles.get(game.key(x, y));
-            return !!n && n.kind === t.kind && n.subtype === t.subtype;
+            const wall = game.isWallRecord(t);
+            if (!wall && !game.isHoleRecord(t)) return false;
+            const n = game.terrainAt(x, y);
+            return wall ? game.isWallRecord(n) && game.solidOf(n) === game.solidOf(t) :
+                game.isHoleRecord(n) && game.surfaceOf(n) === game.surfaceOf(t);
         },
         
         // Once a solid or fixture at cell c is damaged (hp of maxHp left), a bar across its
-        // middle shows how much it has left.
-        drawDamage = (c, hp, maxHp) => {
-            if (hp < maxHp && cam.size >= 22) {
-                const s = cam.size,
-                    [cx, cy] = cellCenter(c.x, c.y),
+        // middle shows how much it has left (s: a hex's size, in px, there).
+        drawDamage = (c, hp, maxHp, s = cam.size) => {
+            if (hp < maxHp && s >= 22) {
+                const [cx, cy] = cellCenter(c.x, c.y),
                     w = s * 0.56,
                     h = Math.max(3, s * 0.06);
                 ctx.fillStyle = css('--grid');
@@ -270,115 +267,493 @@
             }
         },
         
-        // A floor tile: its hex (and half a pixel more, so there's no seam) in its subtype's
-        // color (the grid lines go over it, as on the base floor).
-        drawFloor = t => {
+        // Starts a path round a cell's top: its corners on the screen, pts ([x0, y0, ...]),
+        // from its middle (cx, cy) times f.
+        topPath = (pts, cx, cy, f) => {
             ctx.beginPath();
-            addCellPath(t.x, t.y, -0.5);
-            ctx.fillStyle = dataColor(pkg.floors.get(t.subtype)?.fillColor, '--bg');
-            ctx.fill();
+            for (let c = 0; c < 6; c++) {
+                const X = cx + (pts[2 * c] - cx) * f,
+                    Y = cy + (pts[2 * c + 1] - cy) * f;
+                if (c) {
+                    ctx.lineTo(X, Y);
+                } else {
+                    ctx.moveTo(X, Y);
+                }
+            }
+            ctx.closePath();
         },
         
-        drawTile = t => {
-            if (t.kind === TILE_TYPE_SOLID) {
-                // In its subtype's colors, if it has them, filling the whole hex so solids of
-                // a kind run together: the outline is only on edges that don't meet a solid of
-                // the same subtype (sameTerrain). A see-through one is already filled
-                // (fillSeeThroughSolids).
-                const solid = pkg.solids.get(t.subtype),
-                    [cx, cy] = cellCenter(t.x, t.y),
-                    inset = 1,
-                    pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => {
-                        const [px, py] = worldToScreen(wx, wy),
-                            d = Math.hypot(px - cx, py - cy) || 1;
-                        return [px - (px - cx) * inset / d, py - (py - cy) * inset / d];
-                    });
-                // Half a pixel bigger, so neighboring fills overlap rather than leave a faint
-                // antialiased seam between them.
-                if (solidFillAlpha(solid) >= 1) {
-                    ctx.beginPath();
-                    addCellPath(t.x, t.y, -0.5);
-                    ctx.fillStyle = dataColor(solid?.fillColor, '--solid');
-                    ctx.fill();
-                }
-                // Where an edge's neighbor isn't drawn, the corner is an outside corner of
-                // the joined shape, and this hex's line and the next hex's stop short of each
-                // other (each is inset into its own hex): run the line on past the corner, by
-                // the inset, to where it meets the neighbor's line; round caps then join the two.
-                const lineWidth = Math.max(1, cam.size * 0.03),
-                    ext = inset,
-                    edges = pkg.hex.edges,
-                    drawn = edges.map(([dx, dy]) => !sameTerrain(t, t.x + dx, t.y + dy));
-                ctx.beginPath();
-                edges.forEach(([, , a, b], i) => {
-                    if (drawn[i]) {
-                        const [ax, ay] = pts[a], [bx, by] = pts[b],
-                            len = Math.hypot(bx - ax, by - ay) || 1,
-                            ux = (bx - ax) / len, uy = (by - ay) / len,
-                            pre = drawn[(i + 5) % 6] ? 0 : ext,
-                            post = drawn[(i + 1) % 6] ? 0 : ext;
-                        ctx.moveTo(ax - ux * pre, ay - uy * pre);
-                        ctx.lineTo(bx + ux * post, by + uy * post);
-                    }
-                });
-                ctx.strokeStyle = dataColor(solid?.borderColor, '--solid-edge');
-                ctx.lineWidth = lineWidth;
-                ctx.lineCap = 'round';
-                ctx.stroke();
-                ctx.lineCap = 'butt';
-                drawDamage(t, t.hp, solid?.hp ?? t.hp);
-                return;
+        /*  A wall's outline, in color, along the edges of its top (pts, its corners on the
+            screen; (cx, cy), its middle) that drawn says (drawn[i]: edge i's), a pixel in
+            from them, so what's drawn next doesn't cover half of it; where the next edge
+            isn't drawn (an outside corner), run on past the corner, to meet the line
+            alongside, with round caps joining them. sk: a hex's size, in px, there. */
+        drawWallOutline = (pts, cx, cy, drawn, color, sk) => {
+            const inset = 1,
+                at = i => {
+                    const px = pts[2 * i], py = pts[2 * i + 1], d = Math.hypot(px - cx, py - cy) || 1;
+                    return [px - (px - cx) * inset / d, py - (py - cy) * inset / d];
+                };
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                if (!drawn[i]) continue;
+                const [ax, ay] = at(i), [bx, by] = at((i + 1) % 6),
+                    len = Math.hypot(bx - ax, by - ay) || 1,
+                    ux = (bx - ax) / len,
+                    uy = (by - ay) / len,
+                    pre = drawn[(i + 5) % 6] ? 0 : inset,
+                    post = drawn[(i + 1) % 6] ? 0 : inset;
+                ctx.moveTo(ax - ux * pre, ay - uy * pre);
+                ctx.lineTo(bx + ux * post, by + uy * post);
             }
+            ctx.strokeStyle = color;
+            ctx.lineWidth = Math.max(1, sk * 0.03);
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+        },
+        
+        /*  A hole's rim lines, on the flat board (t, its record; pts, its corners on the
+            screen; (cx, cy), its middle): lines in from the corners on its rim, as thin as
+            the grid, fading into the dark, so it reads as a pit rather than a cell in fog.
+            Corner i is between edges i - 1 and i. From a corner that sticks out (no
+            neighbor of the hole at it) the line heads for the middle. From one the rim
+            turns in at (more than 180°: one neighbor of the hole at it) it heads along the
+            edge shared with that neighbor, following the grid; the neighbor draws the same
+            line. Where the rim turns in at both ends of that edge (a choke point), the
+            lines from either end go only halfway, so they don't run over each other. A
+            corner inside the bigger hole gets none. */
+        drawRimLines = (t, pts, cx, cy) => {
+            const same = pkg.hex.edges.map(([dx, dy]) => sameTerrain(t, t.x + dx, t.y + dy)),
+                corner = i => [pts[2 * ((i + 6) % 6)], pts[2 * ((i + 6) % 6) + 1]];
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = css('--hole-line');
+            for (let i = 0; i < 6; i++) {
+                const [px, py] = corner(i),
+                    before = same[(i + 5) % 6],
+                    after = same[i];
+                if (before && after) continue;
+                const [hx, hy] = before ? corner(i - 1) : after ? corner(i + 1) : [cx, cy],
+                    choke = before ? !same[(i + 4) % 6] : after && !same[(i + 1) % 6],
+                    len = choke ? 0.5 : 1,
+                    dx = (hx - px) * len,
+                    dy = (hy - py) * len;
+                // From the rim's color to the hole's, 80% of the way along: drawn over the
+                // hole, fading out.
+                for (let n = 0; n < FADE_STEPS; n++) {
+                    const a = 0.8 * n / FADE_STEPS,
+                        b = 0.8 * (n + 1) / FADE_STEPS;
+                    ctx.globalAlpha = 1 - n / FADE_STEPS;
+                    ctx.beginPath();
+                    ctx.moveTo(px + dx * a, py + dy * a);
+                    ctx.lineTo(px + dx * b, py + dy * b);
+                    ctx.stroke();
+                }
+            }
+            ctx.globalAlpha = 1;
+        },
+        
+        /*  The color of a cell's top, as one color (see drawTerrain): the floor's (taken as
+            opaque), the visited tint over it if visited, its own color over that, as
+            see-through as alpha (and its own color says), what lies on it over that if over
+            (a column's surface), and the relief tint, tint (up to RELIEF_TINT_MAX: above 0,
+            --relief-light, below, --relief-dark). Each worked out once. */
+        tops = new Map(),
+        topColor = (floor, visited, own, alpha, over, tint) => {
+            const key = floor + '|' + visited + '|' + own + '|' + alpha + '|' + over + '|' + tint;
+            let c = tops.get(key);
+            if (!c) {
+                const rgb = rgbaOf(floor).slice(0, 3),
+                    lay = (color, a) => {
+                        const v = rgbaOf(color), f = v[3] * a;
+                        for (let i = 0; i < 3; i++) rgb[i] += (v[i] - rgb[i]) * f;
+                    };
+                if (visited) lay(css('--visited'), 1);
+                if (own) lay(own, alpha);
+                if (over) lay(over, 1);
+                if (tint) lay(css(tint > 0 ? '--relief-light' : '--relief-dark'), Math.abs(tint));
+                c = `rgb(${rgb.map(v => Math.round(v)).join(',')})`;
+                tops.set(key, c);
+            }
+            return c;
+        },
+        
+        /*  The color of a cut face (see View.cutZ), where top color c is cut off: c,
+            CUT_SHADE as bright. Each worked out once. */
+        cuts = new Map(),
+        cutColor = c => {
+            let v = cuts.get(c);
+            if (!v) cuts.set(c, v = `rgb(${rgbaOf(c).slice(0, 3).map(n => Math.round(n * CUT_SHADE)).join(',')})`);
+            return v;
+        },
+        
+        /*  Color c under the fog's dimming (fog, its color, over it as if it were opaque; as
+            see-through as c is): drawn over what's under the fog already, the same as c
+            and then the fog over both (see drawTerrain). Each worked out once for each
+            fog. */
+        fogs = {fog:null, colors:new Map()},
+        fogged = (c, fog) => {
+            if (fogs.fog !== fog) {
+                fogs.fog = fog;
+                fogs.colors.clear();
+            }
+            let v = fogs.colors.get(c);
+            if (!v) {
+                const [r, g, b, a] = rgbaOf(c), [fr, fg, fb, fa] = rgbaOf(fog),
+                    under = (x, f) => Math.round(x + (f - x) * fa);
+                v = `rgba(${under(r, fr)},${under(g, fg)},${under(b, fb)},${a})`;
+                fogs.colors.set(c, v);
+            }
+            return v;
+        },
+        
+        // The key of the quadrant of quads cell (x, y) is in (see Grid.makeChunks), each
+        // worked out once (a tile generator's quadrants don't move).
+        quadKeys = new WeakMap(),
+        quadKey = (quads, x, y) => {
+            let keys = quadKeys.get(quads);
+            if (!keys) quadKeys.set(quads, keys = new Map());
+            const k = pkg.cellKey(x, y);
+            let v = keys.get(k);
+            if (v === undefined) keys.set(k, v = quads.key(x, y));
+            return v;
+        },
+        
+        // How high each cell is drawn, for drawTerrain, by where it is in a box round the
+        // cells it draws (NaN: not looked up yet; see View.cellZ): kept between frames, and
+        // made bigger as needed.
+        zBox = {z:new Float64Array(4096)},
+        
+        /*  The terrain of cells (known ones, [{x, y}]: the rest is fog), each as high as it's
+            drawn (see View.cellZ), from src (the map drawn: see drawBoard). In perspective
+            (see View.scaleAt), far to near, from the edges of the view in to its middle, so
+            the nearer covers what's behind it (and leaving out a cell off the screen): first
+            each side where the cell stands higher than the next and faces the camera (over
+            the middle of the view), lit or shaded by the light (see sideColor); then its top,
+            in one color (see topColor): the base surface's and the visited tint, under its
+            own (a surface's; a column's or a wall's solid's, a see-through wall's as
+            see-through as it is; a hole's kind's), lighter the higher open ground is or
+            darker the lower (RELIEF_TINT a meter), and in perspective, darker where it's cut
+            off, and on a wall (see cutColor); with shadows, the shadows on it, of the
+            cells toward the light that stand higher, each the shape its hex sweeps, away
+            from the light, SHADOW.length a meter of the difference (a level bridge's row
+            casts none: what's seen through it is drawn there, see drawWindows), as dark as
+            what casts it covers (none on a wall); then its edges: grid lines round open
+            ground in sight (none zoomed out past GRID_MIN_SIZE), a wall's outline where it
+            doesn't meet the same (or, in perspective, as high), and the ledge marks along
+            climbs, on the higher cell's top; and a wall's damage. Then what's on it: its
+            fixture, its teleporter (turning at the time now), the marker for what's on its
+            ground, and its marks (highlights, the range's tints: see View.marks, which it
+            takes as it draws them); and out of sight, with fog of war, the fog's dimming over
+            all of it, its sides too (with nothing on it, each color it's drawn in under the
+            fog instead, see fogged: the same, with a fill less). Flat, the same in any order,
+            but no sides, and a hole's rim lines (see drawRimLines), with the ledge marks and
+            the dimming drawn after it all. isKnown: whether a cell is; inSight, whether it's
+            in sight. With record, each top and side drawn is kept for the pointer (see
+            View.drawn). */
+        drawTerrain = (cells, isKnown, inSight, src, shadows, record, now) => {
+            if (!cells.length) return;
+            const persp = PERSPECTIVE.on,
+                s = cam.size,
+                W = V.W,
+                H = V.H,
+                W2 = W / 2,
+                H2 = H / 2,
+                camX = cam.x,
+                camY = cam.y,
+                plain = game.baseSurface(src),
+                floor = dataColor(plain?.fillColor, '--bg'),
+                {visitedQuads:visited, quads} = src.tileGenerator,
+                [fx, fy] = src.origin,
+                [ux, uy] = shadowDir(),
+                stepHeight = game.gameMap.rules.stepHeight,
+                // (Grid lines: none zoomed out past GRID_MIN_SIZE, where they'd crowd the board)
+                grid = s >= GRID_MIN_SIZE ? css('--grid') : null,
+                // What a terrain record makes its cell: 'wall', 'hole' or 'ground' (none: plain ground)
+                kindOf = t => t ? (game.mapAt(t.x, t.y) ?? game.gameMap).classOf(t) : 'ground',
+                // The cells that could cast a shadow on one, by where they are from it, in
+                // cells and in world units: toward the light, in a strip as wide as a hex, as
+                // far as the longest shadow reaches (a wall's, as high as it's drawn, into a
+                // hole, with the most relief either way from the focus: see View.cutZ)
+                cut = cutZ(),
+                longest = (Math.min(cut, src.frame().ceiling / STEPS) - focusZ() + PERSPECTIVE.HOLE_DEPTH + 4) *
+                    SHADOW.length,
+                reach = Math.min(8, Math.ceil(longest + 2 * HEX_RADIUS)),
+                near = shadows ? pkg.hex.disk(0, 0, reach)
+                    .map(({x:dq, y:dr}) => [dq, dr, ...pkg.hex.center(dq, dr)])
+                    .filter(([dq, dr, ox, oy]) => (dq || dr) && ox * ux + oy * uy < 0.2 &&
+                        Math.abs(ox * uy - oy * ux) < 2 * HEX_RADIUS) : [],
+                ledges = [], // flat: [ax, ay, bx, by], drawn after
+                dims = [], // flat: the cells to dim, drawn after
+                fog = css('--fog'),
+                {fixtures, teleporters, ground} = game.world,
+                pts = new Float64Array(12),
+                nz = new Float64Array(6), // (how high each neighbor of a cell is drawn, by edge)
+                // (Color c as the cell being drawn has it: under the fog, if veil, see fogged)
+                tone = c => veil ? fogged(c, veil) : c;
+            let veil = null;
             
-            if (t.kind === TILE_TYPE_HOLE) {
-                // In its subtype's color, if it has one, filling the whole hex (and half a
-                // pixel more, so there's no seam), so holes of a kind run together into one
-                // bigger hole, with no grid line between them (sameTerrain).
-                const fillColor = pkg.holes.get(t.subtype)?.fillColor,
-                    fill = fillColor ? (fillColor.startsWith('--') ? css(fillColor) : fillColor) : css('--hole');
-                ctx.beginPath();
-                addCellPath(t.x, t.y, -0.5);
-                ctx.fillStyle = fill;
+            // (How high a cell is drawn, from the box round the cells, reaching as far as a
+            // shadow does, or else as View.cellZ says)
+            let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+            for (const c of cells) {
+                if (c.x < bx0) bx0 = c.x;
+                if (c.x > bx1) bx1 = c.x;
+                if (c.y < by0) by0 = c.y;
+                if (c.y > by1) by1 = c.y;
+            }
+            bx0 -= reach + 1;
+            by0 -= reach + 1;
+            const bw = bx1 - bx0 + reach + 2, bh = by1 - by0 + reach + 2;
+            if (zBox.z.length < bw * bh) zBox.z = new Float64Array(bw * bh * 2);
+            const box = zBox.z;
+            box.fill(NaN, 0, bw * bh);
+            const zAt = (x, y) => {
+                const i = x - bx0, j = y - by0;
+                if (i < 0 || i >= bw || j < 0 || j >= bh) return cellZ(x, y);
+                let v = box[j * bw + i];
+                if (v !== v) box[j * bw + i] = v = cellZ(x, y);
+                return v;
+            };
+            
+            let order = cells;
+            if (persp) {
+                const far = cells.map(c => {
+                    const [wx, wy] = pkg.hex.center(c.x, c.y);
+                    return (wx - camX) ** 2 + (wy - camY) ** 2;
+                });
+                order = cells.map((c, i) => i).sort((a, b) => far[b] - far[a]).map(i => cells[i]);
+            }
+            for (const {x, y} of order) {
+                const z = zAt(x, y),
+                    [wx, wy] = pkg.hex.center(x, y);
+                let low = z;
+                for (let e = 0; e < 6; e++) {
+                    const [dx, dy] = pkg.hex.dirs[e];
+                    low = Math.min(low, nz[e] = zAt(x + dx, y + dy));
+                }
+                // (In perspective, not one off the screen, even as far in as it, or one next to
+                // it, reaches)
+                if (persp) {
+                    const sl = s * scaleAt(low), r = sl * HEX_RADIUS,
+                        lx = W2 + (wx - camX) * sl, ly = H2 + (wy - camY) * sl;
+                    if (lx + r < 0 || lx - r > W || ly + r < 0 || ly - r > H) continue;
+                }
+                const t = game.terrainAt(x, y),
+                    key = pkg.cellKey(x, y),
+                    fixture = fixtures.get(key),
+                    port = teleporters.get(key),
+                    lying = ground.get(key),
+                    marks = V.marks?.get(key),
+                    kind = kindOf(t),
+                    wall = kind === 'wall',
+                    hole = kind === 'hole',
+                    solid = wall ? game.solidOf(t) : null,
+                    column = kind === 'ground' ? game.columnOf(t) : null,
+                    surface = wall ? null : game.surfaceOf(t),
+                    sk = s * scaleAt(z),
+                    cx = W2 + (wx - camX) * sk,
+                    cy = H2 + (wy - camY) * sk,
+                    // Its own color (null: plain ground's), how see-through it's drawn, and
+                    // what lies on it, a column's surface (if not plain)
+                    own = wall ? dataColor(solid?.fillColor, '--solid') :
+                        hole ? dataColor(surface?.fillColor, '--hole') :
+                            column ? dataColor(column.fillColor, '--solid') :
+                                t && surface !== plain ? dataColor(surface?.fillColor, '--bg') : null,
+                    alpha = wall ? solidFillAlpha(solid) : 1,
+                    over = column && surface !== plain ? dataColor(surface?.fillColor, '--bg') : null,
+                    // (The floor and the visited tint, under what isn't opaque)
+                    under = !own || alpha < 1 || rgbaOf(own)[3] < 1,
+                    tinted = under && !!visited?.size && visited.has(quadKey(quads, x - fx, y - fy)),
+                    m = kind === 'ground' && t?.top ? t.top / STEPS : 0,
+                    tint = m && Math.sign(m) * Math.min(RELIEF_TINT_MAX, RELIEF_TINT * Math.abs(m)),
+                    // Out of sight, in perspective: each color it's drawn in under the fog
+                    // (veil), or with something on it (or a wall's damage), its top and sides,
+                    // as drawn, to dim over all of it after
+                    dim = !inSight(x, y),
+                    on = fixture || port || lying || marks || wall && t.hp < (solid?.hp ?? t.hp),
+                    sides = dim && persp && on ? [] : null;
+                veil = dim && persp && !on ? fog : null;
+                for (let c = 0; c < 6; c++) {
+                    pts[2 * c] = W2 + (wx + CORNERS[c][0] - camX) * sk;
+                    pts[2 * c + 1] = H2 + (wy + CORNERS[c][1] - camY) * sk;
+                }
+                
+                // Its sides (in perspective)
+                if (persp && low < z) {
+                    let base = null;
+                    for (let e = 0; e < 6; e++) {
+                        const zn = nz[e];
+                        if (z - zn < 0.01) continue;
+                        // (Facing the camera: toward the middle of the view)
+                        const [nx, ny] = NORMALS[e];
+                        if (nx * (camX - wx - nx / 2) + ny * (camY - wy - ny / 2) <= 0) continue;
+                        const skn = s * scaleAt(zn),
+                            [ox, oy] = CORNERS[e], [qx, qy] = CORNERS[(e + 1) % 6],
+                            ax = wx + ox - camX, ay = wy + oy - camY,
+                            bx = wx + qx - camX, by = wy + qy - camY;
+                        // (Not one too thin to see)
+                        if ((sk - skn) * Math.hypot((ax + bx) / 2, (ay + by) / 2) < 0.5) continue;
+                        const quad = [W2 + ax * sk, H2 + ay * sk, W2 + bx * sk, H2 + by * sk,
+                            W2 + bx * skn, H2 + by * skn, W2 + ax * skn, H2 + ay * skn];
+                        ctx.beginPath();
+                        ctx.moveTo(quad[0], quad[1]);
+                        ctx.lineTo(quad[2], quad[3]);
+                        ctx.lineTo(quad[4], quad[5]);
+                        ctx.lineTo(quad[6], quad[7]);
+                        ctx.closePath();
+                        base ??= topColor(under ? floor : '', tinted, own, alpha, over, 0);
+                        ctx.fillStyle = tone(sideColor(base, e));
+                        ctx.fill();
+                        if (record) V.addDrawn(x, y, quad);
+                        sides?.push(quad);
+                    }
+                }
+                
+                // Its top (half a pixel bigger, so neighbors' fills overlap rather than
+                // leave a seam)
+                topPath(pts, cx, cy, 1 + 0.5 / (sk * HEX_RADIUS));
+                // (In perspective, a cut face where it's cut off, see View.cutZ, and on every
+                // wall but a level bridge's row, drawn at the ground: a wall goes up to the
+                // ceiling, so its top's never one to stand on)
+                const top = topColor(under ? floor : '', tinted, own, alpha, over, tint),
+                    cutFace = persp && (wall ? solid?.id !== pkg.bridges.BRIDGE_SOLID :
+                        z >= cut - 1e-9 && heightOf(x, y) > z + 1e-9);
+                ctx.fillStyle = tone(cutFace ? cutColor(top) : top);
                 ctx.fill();
-                // Lines in from the corners on the hole's rim, as thin as the grid, fading into
-                // the dark, so it reads as a pit rather than a cell in fog. Corner i is between
-                // edges i - 1 and i. From a corner that sticks out (no neighbor of the hole at
-                // it) the line heads for the center. From one the rim turns in at (more than
-                // 180°: one neighbor of the hole at it) it heads along the edge shared with that
-                // neighbor, following the grid; the neighbor draws the same line. Where the
-                // rim turns in at both ends of that edge (a choke point), the lines from either
-                // end go only halfway, so they don't run over each other. A corner inside the
-                // bigger hole gets none.
-                const [cx, cy] = cellCenter(t.x, t.y),
-                    pts = pkg.hex.corners(t.x, t.y).map(([wx, wy]) => worldToScreen(wx, wy)),
-                    same = pkg.hex.edges.map(([dx, dy]) => sameTerrain(t, t.x + dx, t.y + dy));
-                ctx.lineWidth = 1;
-                ctx.strokeStyle = css('--hole-line');
-                pts.forEach(([px, py], i) => {
-                    const before = same[(i + 5) % 6],
-                        after = same[i];
-                    if (!(before && after)) {
-                        const [hx, hy] = before ? pts[(i + 5) % 6] : after ? pts[(i + 1) % 6] : [cx, cy],
-                            choke = before ? !same[(i + 4) % 6] : after && !same[(i + 1) % 6],
-                            len = choke ? 0.5 : 1,
-                            dx = (hx - px) * len,
-                            dy = (hy - py) * len;
-                        // From the rim's color to the hole's, 80% of the way along: drawn over
-                        // the hole, fading out.
-                        for (let n = 0; n < FADE_STEPS; n++) {
-                            const a = 0.8 * n / FADE_STEPS,
-                                b = 0.8 * (n + 1) / FADE_STEPS;
-                            ctx.globalAlpha = 1 - n / FADE_STEPS;
+                if (record) V.addDrawn(x, y, pts);
+                
+                // The shadows on it (not on a wall: its top is where it's cut off, or its map's
+                // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]
+                if (near.length && !wall) {
+                    let shades = null;
+                    for (const [dq, dr, ox, oy] of near) {
+                        const qx = x + dq,
+                            qy = y + dr,
+                            dz = zAt(qx, qy) - z;
+                        if (dz < 0.05) continue;
+                        const len = dz * SHADOW.length;
+                        // (Not one too short to see, nor one that doesn't reach it)
+                        if (len * sk < 1 || -(ox * ux + oy * uy) > len + 2 * HEX_RADIUS) continue;
+                        const ct = game.terrainAt(qx, qy),
+                            stands = kindOf(ct) === 'wall' ? game.solidOf(ct) : game.columnOf(ct),
+                            a = (stands?.coverage ?? 100) / 100;
+                        if (a <= 0 || stands?.id === pkg.bridges.BRIDGE_SOLID) continue;
+                        const shape = cutToHex(sweep(wx + ox, wy + oy, ux * len, uy * len), wx, wy);
+                        if (shape.length < 3) continue;
+                        shades ??= new Map();
+                        if (!shades.has(a)) shades.set(a, []);
+                        shades.get(a).push(shape);
+                    }
+                    if (shades) {
+                        ctx.fillStyle = tone(SHADOW.color);
+                        for (const [a, shapes] of shades) {
                             ctx.beginPath();
-                            ctx.moveTo(px + dx * a, py + dy * a);
-                            ctx.lineTo(px + dx * b, py + dy * b);
-                            ctx.stroke();
+                            for (const shape of shapes) {
+                                shape.forEach(([px, py], i) => {
+                                    const X = W2 + (px - camX) * sk, Y = H2 + (py - camY) * sk;
+                                    if (i) {
+                                        ctx.lineTo(X, Y);
+                                    } else {
+                                        ctx.moveTo(X, Y);
+                                    }
+                                });
+                                ctx.closePath();
+                            }
+                            ctx.globalAlpha = a;
+                            ctx.fill();
                         }
                         ctx.globalAlpha = 1;
                     }
-                });
+                }
+                
+                // Its edges
+                if (wall) {
+                    const edges = pkg.hex.dirs.map(([dx, dy], e) => !sameTerrain(t, x + dx, y + dy) ||
+                        (persp && Math.abs(nz[e] - z) >= 0.01));
+                    drawWallOutline(pts, cx, cy, edges, tone(dataColor(solid?.borderColor, '--solid-edge')), sk);
+                    drawDamage(t, t.hp, solid?.hp ?? t.hp, sk);
+                } else if (hole) {
+                    if (!persp) drawRimLines(t, pts, cx, cy);
+                } else {
+                    if (grid && !dim) {
+                        topPath(pts, cx, cy, 1);
+                        ctx.strokeStyle = grid;
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                    // Its ledge marks, along the edges it's a climb down from (to open ground)
+                    let marked = false;
+                    for (let e = 0; e < 6; e++) {
+                        const [dx, dy] = pkg.hex.dirs[e], nx = x + dx, ny = y + dy;
+                        if (z - nz[e] <= stepHeight || !isKnown(nx, ny) ||
+                            kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
+                            !game.isClimb(game.riseOf(x, y, nx, ny))) continue;
+                        const a = 2 * e, b = 2 * ((e + 1) % 6);
+                        if (persp) {
+                            if (!marked) ctx.beginPath();
+                            marked = true;
+                            ctx.moveTo(pts[a], pts[a + 1]);
+                            ctx.lineTo(pts[b], pts[b + 1]);
+                        } else {
+                            ledges.push([pts[a], pts[a + 1], pts[b], pts[b + 1]]);
+                        }
+                    }
+                    if (marked) {
+                        ctx.lineWidth = Math.max(1.5, LEDGE_WIDTH * sk);
+                        ctx.strokeStyle = tone(css('--ledge'));
+                        ctx.stroke();
+                    }
+                }
+                
+                // What's on it, and its marks
+                if (fixture) drawFixture(fixture);
+                if (port) drawTeleporter(port, now);
+                if (lying) drawGround(lying);
+                if (marks) {
+                    for (const [color, alpha, inset] of marks) {
+                        topPath(pts, cx, cy, 1 - inset / (sk * HEX_RADIUS));
+                        ctx.globalAlpha = alpha;
+                        ctx.fillStyle = color;
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                    V.marks.delete(key);
+                }
+                
+                // Out of sight, dimmed (flat, after)
+                if (sides) {
+                    topPath(pts, cx, cy, 1);
+                    for (const q of sides) {
+                        ctx.moveTo(q[0], q[1]);
+                        ctx.lineTo(q[2], q[3]);
+                        ctx.lineTo(q[4], q[5]);
+                        ctx.lineTo(q[6], q[7]);
+                        ctx.closePath();
+                    }
+                    ctx.fillStyle = fog;
+                    ctx.fill();
+                } else if (dim && !veil) {
+                    dims.push({x, y});
+                }
             }
+            if (ledges.length) {
+                ctx.beginPath();
+                for (const [ax, ay, bx, by] of ledges) {
+                    ctx.moveTo(ax, ay);
+                    ctx.lineTo(bx, by);
+                }
+                ctx.lineWidth = Math.max(1.5, LEDGE_WIDTH * s);
+                ctx.strokeStyle = css('--ledge');
+                ctx.stroke();
+            }
+            if (dims.length) fillCells(dims, '--fog');
+            ctx.lineWidth = 1;
         },
+        
+        // A hex's size, in px, on cell (x, y)'s top, as it's drawn (bigger the higher, in
+        // perspective: see View.scaleAt), for what's drawn on it.
+        sizeAt = (x, y) => cam.size * (PERSPECTIVE.on ? scaleAt(cellZ(x, y)) : 1),
         
         // A feature (a fixture that does nothing when entered: see Fixtures.js), in its
         // kind's colors (else a solid's), as its kind's shape says: a hexagon inside its
@@ -388,16 +763,17 @@
         drawFeature = t => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
-                edge = dataColor(kind.borderColor, '--solid-edge');
+                edge = dataColor(kind.borderColor, '--solid-edge'),
+                s = sizeAt(t.x, t.y);
             if (kind.shape === 'door') {
-                drawDoor(t, fill, edge);
+                drawDoor(t, fill, edge, s);
             } else {
                 ctx.globalAlpha = game.fixtureBlocks(t.x, t.y) ? 1 : kind.harvest && !t.state?.grown ? 0.25 : 0.6;
                 ctx.beginPath();
-                addCellPath(t.x, t.y, cam.size * 0.15);
+                addCellPath(t.x, t.y, s * 0.15);
                 ctx.fillStyle = fill;
                 ctx.fill();
-                ctx.lineWidth = Math.max(1, cam.size * 0.04);
+                ctx.lineWidth = Math.max(1, s * 0.04);
                 ctx.strokeStyle = edge;
                 ctx.stroke();
                 ctx.globalAlpha = 1;
@@ -405,26 +781,25 @@
             if (t.state?.locked) {
                 const [cx, cy] = cellCenter(t.x, t.y);
                 ctx.beginPath();
-                ctx.arc(cx, cy, Math.max(1.5, cam.size * 0.07), 0, 2 * Math.PI);
+                ctx.arc(cx, cy, Math.max(1.5, s * 0.07), 0, 2 * Math.PI);
                 ctx.fillStyle = edge;
                 ctx.fill();
             }
-            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp);
+            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
         },
         
         // A door (a feature of shape "door"): a thick bar across its cell along the wall
         // it's in (from the middle of the edge toward one side to the other's: see
         // Fixtures.js, orientable), shut; swung round from that first end into its back
         // half, open (its state's open). Barred (its state's barred), a shorter bar behind
-        // it. Each bar in fill, with an edge.
-        drawDoor = (t, fill, edge) => {
-            const s = cam.size,
-                [cx, cy] = cellCenter(t.x, t.y),
+        // it. Each bar in fill, with an edge. s: a hex's size, in px, on its cell.
+        drawDoor = (t, fill, edge, s) => {
+            const [cx, cy] = cellCenter(t.x, t.y),
                 // From its center toward the center of the cell round from it in direction i
+                // (as far as that is on its cell's top)
                 toward = i => {
-                    const [dx, dy] = pkg.hex.dirs[(i + 6) % 6],
-                        [nx, ny] = cellCenter(t.x + dx, t.y + dy);
-                    return [nx - cx, ny - cy];
+                    const [dx, dy] = pkg.hex.center(...pkg.hex.dirs[(i + 6) % 6]);
+                    return [dx * s, dy * s];
                 },
                 f = t.facing ?? 0,
                 [ax, ay] = toward(f + 2).map(v => v / 2),
@@ -466,7 +841,7 @@
         // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
         // render); off, it's dim and they're still.
         drawTeleporter = (t, now) => {
-            const s = cam.size,
+            const s = sizeAt(t.x, t.y),
                 [cx, cy] = cellCenter(t.x, t.y),
                 spin = t.on && ANIM.on ? now / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
             if (spin) turning.on = true;
@@ -491,7 +866,7 @@
             if (t.revealedAt != null && t.type === FIXTURE_FEATURE) {
                 drawFeature(t);
             } else if (t.revealedAt != null) {
-                const s = cam.size,
+                const s = sizeAt(t.x, t.y),
                     [cx, cy] = cellCenter(t.x, t.y),
                     loot = t.type === FIXTURE_LOOT,
                     heal = t.type === FIXTURE_HEAL,
@@ -540,7 +915,7 @@
         /*  The marker on a cell with things on the ground (see Items.js): a small bundle
             in its top left corner. */
         drawGround = g => {
-            const s = cam.size,
+            const s = sizeAt(g.x, g.y),
                 [cx, cy] = cellCenter(g.x, g.y),
                 [lx, ly] = TILE_LABEL_OFFSET,
                 x = cx - lx * s,
@@ -620,6 +995,9 @@
         drawLink = (from, to, color, chain, hidden, rFrom, rTo) => {
             let [ax, ay] = cellCenter(from.x, from.y),
                 [bx, by] = cellCenter(to.x, to.y);
+            // (Its ends as far out as the pieces there are big: see View.pointScale)
+            rFrom *= V.pointScale(from.x, from.y);
+            rTo *= V.pointScale(to.x, to.y);
             const len = Math.hypot(bx - ax, by - ay);
             if (len <= rFrom + rTo) return; // (touching, or nearly, as they move)
             // Along the link (from `from`), and across it
@@ -702,16 +1080,23 @@
             return ca && cb ? `rgb(${ca.map((v, k) => Math.round(v + (cb[k] - v) * f)).join(',')})` : css(f < 0.5 ? a : b);
         },
         
-        // The edges facing out from the ring of cells r from a cell: [dx, dy, a, b] (the
-        // cell's offset, its edge's corners), worked out once for each r.
+        // The edges facing out from the ring of cells r from a cell: [dx, dy, a, b, next]
+        // (the cell's offset, its edge's corners, and where the ring's edges go on from
+        // corner b along another cell's, that cell's offset, [dx, dy], else null), worked
+        // out once for each r.
         ringEdges = new Map(),
         outerEdges = r => {
             if (!ringEdges.has(r)) {
-                const out = [];
+                const out = [], o = {x:0, y:0};
                 for (const c of pkg.hex.disk(0, 0, r)) {
-                    if (hexDist(c, {x:0, y:0}) !== r) continue;
-                    for (const [dx, dy, a, b] of pkg.hex.edges) {
-                        if (hexDist({x:c.x + dx, y:c.y + dy}, {x:0, y:0}) > r) out.push([c.x, c.y, a, b]);
+                    if (hexDist(c, o) !== r) continue;
+                    for (let i = 0; i < 6; i++) {
+                        const [dx, dy, a, b] = pkg.hex.edges[i];
+                        if (hexDist({x:c.x + dx, y:c.y + dy}, o) <= r) continue;
+                        // (The cell round corner b from it: on the ring, its edge goes on from there)
+                        const [nx, ny] = pkg.hex.dirs[(i + 1) % 6],
+                            next = {x:c.x + nx, y:c.y + ny};
+                        out.push([c.x, c.y, a, b, hexDist(next, o) === r ? [next.x, next.y] : null]);
                     }
                 }
                 ringEdges.set(r, out);
@@ -720,51 +1105,59 @@
         },
         
         // The selected piece p's attack range (see Attacks.rangeBands; with throwing, an
-        // item it's throwing, that throw's): a thick, see-through dashed line round each
-        // range increment, and round the distances inside its least range (--range-line);
-        // and with tint (in attack mode), each cell in it filled faintly in its band's
-        // color, near green to far red (pink inside its least range, where it's harder,
-        // purple where it can't), if it's in sight and in the line of fire. Through a level
+        // item it's throwing, that throw's), as [{from, to}, color] for each band, near to
+        // far: its range increments, and inside them the distances inside its least range.
+        rangeRings = (p, throwing) => {
+            const range = game.rangeBands(p, throwing);
+            if (!range) return null;
+            const rings = range.bands.map((b, i) => [b, bandColor(i, range.bands.length)]);
+            if (range.close) rings.unshift([{from:1, to:range.close.to}, css(range.close.blocked ? '--range-blocked' : '--range-close')]);
+            return rings;
+        },
+        
+        // In attack mode, the range's tints (see rangeRings): each cell in it filled
+        // faintly in its band's color, near green to far red (pink inside its least range,
+        // where it's harder, purple where it can't), if it's in sight and in the line of
+        // fire, as marks (see View.marks: they're drawn with their cells). Through a level
         // bridge in front of it (see Terrain.seenAs), the cells behind its face are those on
         // its twin's side; drawing the other side through a bridge (see drawWindows), shift
         // is its offset, and the range is drawn moved by it, so it shows there (else [0, 0]).
-        drawRange = (p, throwing, tint, [sx, sy] = [0, 0]) => {
-            const range = game.rangeBands(p, throwing);
-            if (!range) return;
-            const rings = range.bands.map((b, i) => [b, bandColor(i, range.bands.length)]);
-            if (range.close) rings.unshift([{from:1, to:range.close.to}, css(range.close.blocked ? '--range-blocked' : '--range-close')]);
-            if (tint) {
-                const sight = game.cellsInSight(); // (once: inSight asks for it each time)
-                ctx.globalAlpha = RANGE_TINT_ALPHA;
-                for (const [{from, to}, color] of rings) {
-                    ctx.fillStyle = color;
-                    for (const f of pkg.hex.disk(p.x, p.y, to)) {
-                        const d = hexDist(f, p),
-                            x = f.x + sx,
-                            y = f.y + sy,
-                            c = d >= from && inView(x, y) ? game.seenAs(p, f.x, f.y) : null;
-                        if (!c || (sight && !sight.has(game.key(c.x, c.y))) ||
-                            game.gameMap.tiles.get(game.key(c.x, c.y))?.kind === TILE_TYPE_SOLID ||
-                            (d > 1 && !game.lineOfFire(p, c, c.way))) continue;
-                        ctx.beginPath();
-                        addCellPath(x, y, 0);
-                        ctx.fill();
-                    }
+        tintRange = (p, throwing, [sx, sy] = [0, 0]) => {
+            const sight = game.cellsInSight(); // (once: inSight asks for it each time)
+            for (const [{from, to}, color] of rangeRings(p, throwing) ?? []) {
+                for (const f of pkg.hex.disk(p.x, p.y, to)) {
+                    const d = hexDist(f, p),
+                        x = f.x + sx,
+                        y = f.y + sy,
+                        c = d >= from && inView(x, y) ? game.seenAs(p, f.x, f.y) : null;
+                    if (!c || (sight && !sight.has(game.key(c.x, c.y))) ||
+                        game.isWall(c.x, c.y) ||
+                        (d > 1 && !game.lineOfFire(p, c, c.way))) continue;
+                    V.markCell(x, y, color, RANGE_TINT_ALPHA, 0);
                 }
             }
+        },
+        
+        // The range's lines (see rangeRings, tintRange): a thick, see-through dashed line
+        // round each band (--range-line), on the cells' tops, in perspective up or down the
+        // corners between tops at different heights, so it's unbroken (see
+        // View.lineUpCorner).
+        drawRange = (p, throwing, [sx, sy] = [0, 0]) => {
+            const rings = rangeRings(p, throwing);
+            if (!rings) return;
             // (The lines all one color, one path: the tints say which is which)
-            ctx.globalAlpha = 1;
             ctx.lineWidth = RANGE_LINE_WIDTH;
             ctx.setLineDash(RANGE_LINE_DASH);
             ctx.lineCap = 'butt';
             ctx.beginPath();
             for (const [{to}] of rings) {
-                for (const [dx, dy, a, b] of outerEdges(to)) {
+                for (const [dx, dy, a, b, next] of outerEdges(to)) {
                     const x = p.x + dx + sx, y = p.y + dy + sy;
                     if (!inView(x, y)) continue;
-                    const cs = pkg.hex.corners(x, y), [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
-                    ctx.moveTo(ax, ay);
-                    ctx.lineTo(bx, by);
+                    const cs = cellCorners(x, y);
+                    ctx.moveTo(...cs[a]);
+                    ctx.lineTo(...cs[b]);
+                    if (next) V.lineUpCorner(x, y, b, p.x + next[0] + sx, p.y + next[1] + sy);
                 }
             }
             ctx.strokeStyle = css('--range-line');
@@ -919,7 +1312,8 @@
         // The camera on the selected piece's side of the level bridges (see reframe), in its
         // map (see Game.getSelected)
         V.reframe();
-        const panning = V.stepPan(now);
+        const panning = V.stepPan(now),
+            focusing = V.stepFocus(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
         crossings.clear();
         overlays.length = 0;
@@ -930,7 +1324,7 @@
         drawIndicators();
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
-        if (game.effects.length || game.motions.length || panning) {
+        if (game.effects.length || game.motions.length || panning || focusing) {
             draw();
         } else if (turning.on && !turning.timer) {
             // (Turning teleporters on screen: drawn again, but no oftener than FRAME_MS)
@@ -951,9 +1345,14 @@
     const drawBoard = (now, shift = [0, 0], through = null) => {
         const {W , H}= V,
             s = cam.size,
-            [x0, y0] = screenToWorld(0, 0),
-            [x1, y1] = screenToWorld(W, H),
-            visible = [...pkg.hex.visibleCells(x0, y0, x1, y1)],
+            [x0, y0] = screenToWorld(0, 0, focusZ()),
+            [x1, y1] = screenToWorld(W, H, focusZ()),
+            // (In perspective, a few cells more round the edges: what's below the focus is
+            // drawn in toward the middle, from off the screen, by up to a hole's depth, with
+            // the most relief either way, over twice the camera's height, in cells: see
+            // View.scaleAt)
+            m = PERSPECTIVE.on ? (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1 : 0,
+            visible = [...pkg.hex.visibleCells(x0 - m, y0 - m, x1 + m, y1 + m)],
             
             // Fog of war: sight is null when it's off. Enemies show only on cells in sight,
             // until the game is over, when they all show, to see what came for you.
@@ -982,17 +1381,6 @@
             }
         }
         const known = sight ? visible.filter(c => isKnown(c.x, c.y)) : visible,
-            knownKeys = known.map(c => game.key(c.x, c.y)),
-            // What of store (the world's tiles, fixtures, ...: see GameMap.js, World) is on
-            // the known cells on screen
-            shown = store => {
-                const out = [];
-                for (const k of knownKeys) {
-                    const o = store.get(k);
-                    if (o) out.push(o);
-                }
-                return out;
-            },
             // The map drawn: the current one, or through a bridge, its twin's (see
             // drawWindows)
             src = (through ? game.mapAt(through.twin.cells[0].x, through.twin.cells[0].y) : null) ?? game.gameMap;
@@ -1042,77 +1430,18 @@
             motionsOf.get(m.id).push(m);
         }
         
-        // Background: fog everywhere, then the base floor (the map's, or plain) on known
-        // cells.
-        const floorColor = pkg.floors.get(src.tileGenerator?.attrs.baseFloor)?.fillColor || '--bg';
-        ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
-        ctx.fillRect(0, 0, W, H);
-        if (sight) {
-            ctx.fillStyle = css('--fog');
-            ctx.fillRect(0, 0, W, H);
-            fillCells(known, floorColor);
-        }
-        
-        // Visited quadrants, with a tile generator that has them
-        // (Its own cells: see MapCells.js)
-        const {visitedQuads:visited, quads} = src.tileGenerator,
-            [fx, fy] = src.origin;
-        if (visited) fillCells(known.filter(c => visited.has(quads.key(c.x - fx, c.y - fy))), '--visited');
-        
-        // Tiles: floors first (shadows fall on them), then solids and holes
-        const tilesShown = shown(game.world.tiles);
-        for (const t of tilesShown) if (t.kind === TILE_TYPE_FLOOR) drawFloor(t);
-        // (Not zoomed out past SHADOW.minSize, where they'd hardly show, and cost the most)
-        const shadows = SHADOW.on && s >= SHADOW.minSize;
-        // (A level bridge's row casts none: from in front, what's seen through it is drawn
-        // there: see drawWindows)
-        if (shadows) {
-            drawSolidShadows(tilesShown.filter(t => t.subtype !== pkg.bridges.BRIDGE_SOLID), sight ? isKnown : null);
-        }
-        fillSeeThroughSolids(tilesShown);
-        for (const t of tilesShown) if (t.kind !== TILE_TYPE_FLOOR) drawTile(t);
-        if (shadows) drawHoleShadows(tilesShown);
-        
-        // Heals, harms, loot and features (fixtures), over their tiles
-        for (const f of shown(game.world.fixtures)) drawFixture(f);
-        
-        // Teleporters, on cells you know
-        for (const t of shown(game.world.teleporters)) drawTeleporter(t, now);
-        
-        // What's on the ground, on cells you know
-        for (const g of shown(game.world.ground)) drawGround(g);
+        // The marks on cells (highlights, the range's tints: see View.marks), kept to be
+        // drawn with each cell (see drawTerrain), and what's drawn over the board, after
+        // it (later)
+        V.marks = new Map();
+        const later = [];
         
         // The area of the heal, harm or loot under the pointer, if it reaches past it.
         const hoverFixture = V.hover && game.fixtureAt(V.hover.x, V.hover.y);
         if (hoverFixture && game.fixtureType(hoverFixture).area.radius > 0) {
-            strokeRegion(hoverFixture, game.fixtureType(hoverFixture).area.radius, '--' + hoverFixture.type);
+            const radius = game.fixtureType(hoverFixture).area.radius;
+            later.push(() => strokeRegion(hoverFixture, radius, '--' + hoverFixture.type));
         }
-        
-        // Grid lines: the same everywhere (quadrants show only as the visited tint), and
-        // none between solids or holes of the same subtype, which run together.
-        ctx.lineWidth = 1;
-        // each hex draws its NE, E and SE edges, so every edge is drawn once; only edges
-        // touching a known cell. One path on the context, not a Path2D: like gradients, a
-        // Path2D made every frame holds native memory until a GC, which comes rarely.
-        ctx.beginPath();
-        for (const c of visible) {
-            const cKnown = isKnown(c.x, c.y);
-            // (Its tile looked up only for an edge that touches a known cell)
-            let cs = null, tile;
-            for (let e = 0; e < 3; e++) {
-                const [dx, dy, a, b] = pkg.hex.edges[e];
-                if (!cKnown && !isKnown(c.x + dx, c.y + dy)) continue;
-                if (tile === undefined) tile = game.gameMap.tiles.get(game.key(c.x, c.y)) ?? null;
-                if (!(tile && sameTerrain(tile, c.x + dx, c.y + dy))) {
-                    cs ??= pkg.hex.corners(c.x, c.y);
-                    const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
-                    ctx.moveTo(ax, ay);
-                    ctx.lineTo(bx, by);
-                }
-            }
-        }
-        ctx.strokeStyle = css('--grid');
-        ctx.stroke();
         
         const sel = game.getSelected(),
             // (Its range: drawing through a bridge, only if it's in front of it)
@@ -1127,10 +1456,12 @@
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--place-hover' : '--place');
             }
         } else if (V.jumpMode && sel) {
-            // The cells the selected piece can jump to.
+            // The cells the selected piece can jump to (over one, red if the jump would hurt:
+            // down past a step, see Movement.jumpDamage)
             fillCell(sel.x, sel.y, '--sel-bg');
             for (const q of game.jumpTargets(sel)) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
+                fillCell(q.x, q.y, !sameCell(V.hover, q) ? '--move' :
+                    game.jumpDamage(sel, q.x, q.y) > 0 ? '--harm-hover' : '--move-hover');
             }
             if (V.jumpAt(sel, V.hover)) ghost = [[sel.id, V.hover.x, V.hover.y]];
         } else if (V.useMode && sel) {
@@ -1139,11 +1470,18 @@
             for (const q of game.useTargets(sel)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
+        } else if (V.pouringId !== null && sel) {
+            // The cells the selected piece can pour out what it's pouring on: its own, and
+            // those next to it (see App: Pour).
+            fillCell(sel.x, sel.y, '--sel-bg');
+            for (const q of game.pourTargets(sel, V.pouringId)) {
+                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
+            }
         } else if (V.attackMode && sel) {
             // Its range, tinted, and the cells the selected piece can attack (throwing, what
             // it's throwing: see App: Throw).
             fillCell(sel.x, sel.y, '--sel-bg');
-            if (sel.owner === 'player' && ranged) drawRange(sel, V.throwing(), true, shift);
+            if (sel.owner === 'player' && ranged) tintRange(sel, V.throwing(), shift);
             // (A cell with nothing to hit, that a throw can land in, or a solid it couldn't
             // harm, only under the pointer: the range's tint shows where they are)
             for (const q of game.attackTargets(sel, V.throwing())) {
@@ -1164,7 +1502,7 @@
         } else if (sel) {
             // Link-range box around the selected piece's parent
             const par = game.parent(sel);
-            if (par) strokeRegion(par, game.gameMap.rules.linkRange, '--range');
+            if (par) later.push(() => strokeRegion(par, game.gameMap.rules.linkRange, '--range'));
             
             // Fill the hex around selected (and descendant of selected) player pieces.
             const group = game.group(sel);
@@ -1208,24 +1546,61 @@
                 hoverMove = {moves:[[sel.id, jump.x, jump.y]]};
                 ghost = hoverMove.moves;
             }
-            // Where the hovered move lands: harm cells go red, heal cells bright green, loot gold
+            // Where the hovered move lands: harm cells go red, heal cells bright green, loot gold;
+            // a jump that would hurt (see Movement.jumpDamage), red
             if (hoverMove) for (const [, x, y] of hoverMove.moves) {
                 const type = game.fixtureAt(x, y)?.type;
                 if (type) fillCell(x, y, '--' + type + '-hover');
             }
+            if (jump && game.jumpDamage(sel, jump.x, jump.y) > 0) fillCell(jump.x, jump.y, '--harm-hover');
             // Show every enemy a group attack would hit
             if (hoverHits) {
                 for (const h of hoverHits) if (!sameCell(h.target, V.hover)) fillCell(h.target.x, h.target.y, '--attack-hover');
             }
         }
         
-        // The selected piece's range lines (out of attack mode: there, with the tint)
-        if (sel?.owner === 'player' && !V.attackMode && ranged) drawRange(sel, null, false, shift);
+        // Background: the base surface's color (the map's, or plain), or with fog of war,
+        // the fog, with the cells you know drawn over it (see drawTerrain)
+        const floorColor = game.baseSurface(src)?.fillColor || '--bg';
+        ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
+        ctx.fillRect(0, 0, W, H);
+        if (sight) {
+            ctx.fillStyle = css('--fog');
+            ctx.fillRect(0, 0, W, H);
+        }
         
-        // Origin marker: the map's cell (0, 0) (see GameMap.js)
+        // The terrain, far to near, with what's on each cell and its marks, with shadows
+        // unless zoomed out past SHADOW.minSize, where they'd hardly show; in perspective,
+        // each top and side drawn kept for the pointer (through a bridge too, with the
+        // window it's drawn in: see View.drawn, drawWindows)
+        const record = PERSPECTIVE.on;
+        if (record && !through) Object.assign(V.drawn, {n:0, len:0, windows:[], tag:0});
+        drawTerrain(known, isKnown, inSight, src, SHADOW.on && s >= SHADOW.minSize, record, now);
+        // (The marks on cells it didn't draw, as they are)
+        const unmarked = V.marks;
+        V.marks = null;
+        for (const [k, marks] of unmarked) {
+            const [x, y] = pkg.keyCell(k);
+            for (const [color, alpha, inset] of marks) {
+                ctx.beginPath();
+                addCellPath(x, y, inset);
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = color;
+                ctx.fill();
+            }
+        }
+        ctx.globalAlpha = 1;
+        for (const draw of later) draw();
+        
+        // The selected piece's range lines (in attack mode, its weapon's or what it's
+        // throwing)
+        if (sel?.owner === 'player' && ranged) drawRange(sel, V.attackMode ? V.throwing() : null, shift);
+        
+        // Origin marker: the map's cell (0, 0) (see GameMap.js), dimmed out of sight
         {
             const [sx, sy] = cellCenter(...src.origin);
             if (sx > -s && sx < W + s && sy > -s && sy < H + s) {
+                ctx.globalAlpha = inSight(...src.origin) ? 1 : FOG_DIM;
                 ctx.strokeStyle = css('--grid-major');
                 ctx.lineWidth = 1.5;
                 const r = s * 0.12;
@@ -1235,6 +1610,7 @@
                 ctx.moveTo(sx, sy - r);
                 ctx.lineTo(sx, sy + r);
                 ctx.stroke();
+                ctx.globalAlpha = 1;
             }
         }
         
@@ -1245,9 +1621,11 @@
         // Each step is filled on its own, so retraced steps stack up and look darker. A step
         // through a level bridge is drawn from each end, to where the other end is as seen
         // from it, so its dots are the same either side and meet at the face (see drawWindows).
+        // A step out of sight (both ends), dimmed.
         const dot = Math.max(0.7, s * 0.025),
             pathStep = (a, b, whole) => {
                 if (!inView(a.x, a.y) && !inView(b.x, b.y)) return;
+                ctx.globalAlpha = inSight(a.x, a.y) || inSight(b.x, b.y) ? 1 : FOG_DIM;
                 const [sx, sy] = cellCenter(a.x, a.y), [ex, ey] = cellCenter(b.x, b.y),
                     len = Math.hypot(ex - sx, ey - sy);
                 if (!len) return;
@@ -1259,6 +1637,7 @@
                     ctx.arc(px, py, dot, 0, 2 * Math.PI);
                 }
                 ctx.fill();
+                ctx.globalAlpha = 1;
             };
         ctx.fillStyle = css('--path');
         // (Each map's here, and those bridged to it: see Game.extendCorePath)
@@ -1278,9 +1657,6 @@
                 }
             }
         }
-        
-        // Known cells out of sight are dimmed
-        if (sight) fillCells(known.filter(c => !sight.has(game.key(c.x, c.y))), '--fog');
         
         // Link lines: from each child to its parent. A piece's chain is the longest chain of
         // pieces from it down to a leaf, counting itself.
@@ -1349,11 +1725,15 @@
         }
         
         // Ghost preview of a group move
+        // (Pieces, ghosts and what's drawn on them are as big as a hex is on the top they're
+        // on, and between two cells, between: see View.pointScale. Over everything, so a
+        // wall in front doesn't hide them: sight says what's seen.)
         if (ghost) {
             for (const [id, x, y] of ghost) {
                 const g = game.pieces.get(id),
                     [sx, sy] = cellCenter(x, y);
-                PIECE_TYPES[g.type].draw(ctx, sx, sy, s, g, {ghost:true, hl:true, root:g.id === game.playerCoreId});
+                PIECE_TYPES[g.type].draw(ctx, sx, sy, s * V.pointScale(x, y), g,
+                    {ghost:true, hl:true, root:g.id === game.playerCoreId});
             }
         }
         
@@ -1362,7 +1742,7 @@
             const p = f.piece;
             if (p && now < f.t0 && !game.pieces.has(p.id) && inView(p.x, p.y) && (p.owner === 'player' || inSight(p.x, p.y))) {
                 const [sx, sy] = cellCenter(p.x, p.y);
-                PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p, {root:p.id === game.playerCoreId});
+                PIECE_TYPES[p.type].draw(ctx, sx, sy, s * V.pointScale(p.x, p.y), p, {root:p.id === game.playerCoreId});
             }
         }
         
@@ -1382,21 +1762,22 @@
             }
             if (!inView(place.x, place.y) || !place.seen) continue;
             let [sx, sy] = cellCenter(place.x, place.y);
-            const sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
+            const ps = s * V.pointScale(place.x, place.y),
+                sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
             let scale = place.scale;
             if (sp) { const a = clamp((now - sp.t0) / 250, 0, 1); scale *= 0.3 + 0.7 * a; }
             for (const f of game.effects) {
                 if (!f.bump || f.bump.from !== p) continue;
                 const age = (now - f.t0) / pkg.animMs(ANIM.BUMP_MS);
                 if (age >= 0 && age < 1) {
-                    const k = Math.sin(age * Math.PI) * 0.28 * s;
+                    const k = Math.sin(age * Math.PI) * 0.28 * ps;
                     const [tx, ty] = cellCenter(f.x, f.y), dx = tx - sx, dy = ty - sy, len = Math.hypot(dx, dy) || 1;
                     sx += dx / len * k; sy += dy / len * k;
                 }
             }
             ctx.save();
             ctx.translate(sx, sy); ctx.scale(scale, scale);
-            PIECE_TYPES[p.type].draw(ctx, 0, 0, s, p, {
+            PIECE_TYPES[p.type].draw(ctx, 0, 0, ps, p, {
                 selected: !V.placeMode && p.id === game.selectedId,
                 hl: !V.placeMode && selGroupIds.has(p.id),
                 root: p.id === game.playerCoreId,
@@ -1408,12 +1789,12 @@
             const fl = flashAt.get(game.key(p.x, p.y));
             if (fl) {
                 ctx.globalAlpha = fl * 0.7; ctx.fillStyle = css('--dmg');
-                ctx.beginPath(); ctx.arc(sx, sy, s * (PIECE_R + (p.id === game.playerCoreId ? CORE_BORDER : 0)), 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(sx, sy, ps * (PIECE_R + (p.id === game.playerCoreId ? CORE_BORDER : 0)), 0, Math.PI * 2); ctx.fill();
                 ctx.globalAlpha = 1;
             }
             // (Its bars and effect icons, which reach out of its cell, after what's drawn
             // through bridges, so that doesn't clip them: see drawOverlays)
-            if (s >= 22) overlays.push({p, sx, sy, through:through?.id ?? null});
+            if (ps >= 22) overlays.push({p, sx, sy, s:ps, through:through?.id ?? null});
         }
         
         // In attack mode, above the selected piece (over its effect icons): what it's
@@ -1427,14 +1808,15 @@
                         i18n(shooting ? 'mode-shooting' : 'mode-attacking-with', game.itemName(weapon)) :
                         i18n('mode-attacking'),
                 [sx, sy] = cellCenter(sel.x, sel.y),
-                size = Math.max(12, s * 0.28);
+                ss = s * V.pointScale(sel.x, sel.y),
+                size = Math.max(12, ss * 0.28);
             ctx.font = `600 ${size}px ui-sans-serif, system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.lineWidth = 3;
             ctx.lineJoin = 'round';
             ctx.strokeStyle = css('--bg');
-            const y = sy - barGap(sel, s) - Math.max(8, s * 0.2) - 4;
+            const y = sy - barGap(sel, ss) - Math.max(8, ss * 0.2) - 4;
             ctx.strokeText(text, sx, y);
             ctx.fillStyle = css('--attack-label');
             ctx.fillText(text, sx, y);
@@ -1479,7 +1861,8 @@
             // (On the piece it follows, if it's still there, as it's drawn.)
             const follow = game.pieces.get(f.follow),
                 at = follow ? placeOf(follow) : f,
-                [sx, sy] = cellCenter(at.x, at.y);
+                [sx, sy] = cellCenter(at.x, at.y),
+                s = cam.size * V.pointScale(at.x, at.y);
             if (f.text) {
                 ctx.globalAlpha = 1 - age;
                 ctx.fillStyle = css(f.color);
@@ -1512,7 +1895,9 @@
         screen: drawn again, with the camera moved by the bridge's offset, inside the cells
         whose other side is seen through it, its row's cells and those not seen straight
         (behind a bridge you've dug round to, what's seen straight is drawn). So you see
-        through it as if the places met. V.portalCells: the key of each such cell on the
+        through it as if the places met. In perspective, each such cell as the column of
+        the cell over there is drawn, from the ground to its top (see columnPath), so
+        what's higher there shows whole. V.portalCells: the key of each such cell on the
         screen -> [x, y], the cell over there that's drawn in it, for the pointer (see
         View.cellAt). */
     const drawWindows = now => {
@@ -1536,13 +1921,23 @@
                 const [ox, oy] = pkg.hex.center(mx, my);
                 ctx.save();
                 ctx.beginPath();
-                for (const [x, y] of cells) addCellPath(x, y, -0.5);
+                const shapes = [];
+                for (const [x, y] of cells) {
+                    if (PERSPECTIVE.on) {
+                        shapes.push(columnPath(x, y, cellZ(x + mx, y + my)));
+                    } else {
+                        addCellPath(x, y, -0.5);
+                    }
+                }
                 ctx.clip();
                 cam.x += ox;
                 cam.y += oy;
+                // (In perspective, what's drawn in it kept for the pointer, as drawn there)
+                if (PERSPECTIVE.on) V.drawn.tag = V.drawn.windows.push(shapes);
                 try {
                     drawBoard(now, b.move, b);
                 } finally {
+                    V.drawn.tag = 0;
                     cam.x -= ox;
                     cam.y -= oy;
                     ctx.restore();
@@ -1551,6 +1946,36 @@
         }
         V.portalCells = portal;
         V.portalFrom = new Map([...portal].map(([here, there]) => [game.key(...there), pkg.keyCell(here)]));
+    };
+    
+    /*  Adds to the path the column cell (x, y) would be on the screen if it went from the
+        ground up to z meters (or down: see View.scaleAt), the hull of its hex there and
+        at 0. Returns it, [x0, y0, x1, y1...]. */
+    const columnPath = (x, y, z) => {
+        const corners = pkg.hex.corners(x, y),
+            pts = corners.map(([wx, wy]) => worldToScreen(wx, wy));
+        if (z) pts.push(...corners.map(([wx, wy]) => worldToScreen(wx, wy, z)));
+        // (Its hull: the lower and upper chains of the points, left to right)
+        pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
+            chain = list => {
+                const out = [];
+                for (const p of list) {
+                    while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+                    out.push(p);
+                }
+                return out.slice(0, -1);
+            },
+            hull = [...chain(pts), ...chain([...pts].reverse())];
+        hull.forEach(([sx, sy], i) => {
+            if (i) {
+                ctx.lineTo(sx, sy);
+            } else {
+                ctx.moveTo(sx, sy);
+            }
+        });
+        ctx.closePath();
+        return hull.flat();
     };
     
     /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->
@@ -1563,12 +1988,19 @@
         (through a bridge, if it's seen through one: V.portalFrom) to where the one it's
         going to is, eased. */
     const drawCrossings = () => {
-        const s = cam.size,
-            shownAt = ([x, y]) => cellCenter(...(V.portalFrom?.get(game.key(x, y)) ?? [x, y]));
+        // (Where a cell is drawn, and a hex's size there: through a bridge, on the screen
+        // where it's seen, as high as it is)
+        const shownAt = ([x, y]) => {
+            const here = V.portalFrom?.get(game.key(x, y)),
+                z = PERSPECTIVE.on ? cellZ(x, y) : 0;
+            return here ? [...worldToScreen(...pkg.hex.center(...here), z), cam.size * scaleAt(z)] :
+                [...cellCenter(x, y), cam.size * scaleAt(z)];
+        };
         for (const {p, place:{cross:{from, to, e}}, opts} of crossings.values()) {
-            const [ax, ay] = shownAt(from), [bx, by] = shownAt(to),
+            const [ax, ay, as] = shownAt(from), [bx, by, bs] = shownAt(to),
                 sx = ax + (bx - ax) * e,
-                sy = ay + (by - ay) * e;
+                sy = ay + (by - ay) * e,
+                s = as + (bs - as) * e;
             PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p, opts);
             if (s >= 22) {
                 drawBars(p, sx, sy, s);
@@ -1587,8 +2019,7 @@
         drawn on the board (not on a cell the other side of a bridge is drawn over) or
         through a bridge (on a cell drawn there). */
     const drawOverlays = () => {
-        const s = cam.size;
-        for (const {p, sx, sy, through} of overlays) {
+        for (const {p, sx, sy, s, through} of overlays) {
             const k = game.key(p.x, p.y),
                 shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
             if (shows) {

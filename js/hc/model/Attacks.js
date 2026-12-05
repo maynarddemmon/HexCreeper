@@ -17,6 +17,12 @@
     (none: they can't), and lose the rangePenalty rule's accuracy (-2 for each increment
     past the first: rangeIncrement is which increment the target is in, from 1).
     
+    Melee reaches only so far up or down (see meleeReaches): the gap between the
+    attacker's body and its target's (each from the ground it stands on up as tall as it
+    is) can be no more than the meleeHeightReach rule's meters, of its weapon's reach (a
+    meter a hex), so a piece in a deep pit is out of a dagger's reach from its rim. Throws
+    and shots go by their line of fire.
+    
     Past the cells next to it, an attack needs a line of fire (Sight.lineOfFire: no solid
     in the way, nothing that can't be seen through), and loses the pieceInLine rule's
     accuracy (-2) for each piece in the way, and each fixture's cover. The enemy's end of
@@ -38,7 +44,7 @@
     
     const {
             attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, TILE_TYPE_SOLID, TILE_TYPE_HOLE, rollD100
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -106,9 +112,11 @@
                 },
                 options = [],
                 {melee, shot, ammo, item, thrown} = kit;
-            if (melee) {
-                const near = within(melee.range[0], melee.close);
-                if (dist <= melee.range[1] && near !== null) options.push({kind:'melee', dist, adj:near});
+            if (melee && dist <= melee.range[1]) {
+                const near = within(melee.range[0], melee.close),
+                    // (Not too far up or down to reach: see meleeReaches)
+                    reaches = near !== null && this.meleeReaches(p, p.x, p.y, d, d.x, d.y, kit.meleeHeight);
+                if (reaches) options.push({kind:'melee', dist, adj:near});
             }
             if (ammo) {
                 const adj = ranged(shot.increment, shot.maxIncrements, shot.minRange, shot.close);
@@ -129,7 +137,8 @@
         /*  What piece p attacks with (throwing, an item it has to throw), for attackOption:
             {sight (what's in your sight: see Sight.cellsInSight), melee (its
             weapon's reach, or its own: none if it can't use its weapon, or
-            throwing), shot and ammo (with what's shot, if it has any), item and thrown
+            throwing), meleeHeight (how far up or down it reaches: see meleeHeightReachOf),
+            shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
             (the rule's, for range increment n)}. Worked out once for many targets (see
             Game.attackTargets). */
@@ -143,6 +152,7 @@
             return {
                 sight:this.cellsInSight(), // (null with fog of war off)
                 melee:armed ? melee ?? {range:[1, 1], close:null} : null,
+                meleeHeight:armed ? this.meleeHeightReachOf(p, melee?.range[1] ?? 1) : 0,
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
                 throwIncrements:item ? this.throwIncrements(p) : 0,
@@ -155,6 +165,29 @@
                     return penalties.get(n);
                 }
             };
+        },
+        
+        /*  How far piece p's melee reaches up or down past its own body, in meters (see
+            meleeReaches): the meleeHeightReach rule's, of reach, the most hexes its weapon
+            reaches (see weaponAttacks; 1 without one), and how tall it is (see
+            Combat.heightOf). */
+        meleeHeightReachOf: function(p, reach = this.weaponAttacks(p).melee?.range[1] ?? 1) {
+            const height = this.heightOf(p),
+                v = evaluate(this.gameMap.rules.meleeHeightReach, MELEE_HEIGHT_VARS, {reach, height});
+            return Number.isFinite(v) ? Math.max(0, v) : 0;
+        },
+        
+        /*  Whether piece p, standing at (ax, ay), can reach t (a piece, a solid or a fixture,
+            or a cell) at (tx, ty) in melee for their heights: the gap between their bodies,
+            each from the ground it stands on up as tall as it is (a piece: see
+            Combat.heightOf; a fixture or a cell, its ground; 0 if they overlap), is no more
+            than by, how far p's melee reaches past its body (see meleeHeightReachOf). A wall
+            goes the whole way up: always. */
+        meleeReaches: function(p, ax, ay, t, tx = t.x, ty = t.y, by = this.meleeHeightReachOf(p)) {
+            if (this.isWall(tx, ty)) return true;
+            const rise = this.riseOf(ax, ay, tx, ty),
+                tall = t?.owner != null ? this.heightOf(t) : 0;
+            return Math.max(0, rise - this.heightOf(p), -(rise + tall)) <= by + 1e-9;
         },
         
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the
@@ -371,31 +404,32 @@
             return took;
         },
         
-        // ---- Solids and fixtures ----
-        // In attack mode (or throwing), a solid or a fixture with HP (a barricade, a chest)
-        // can be attacked as an enemy is, anywhere in range: its defense (a solid subtype's,
-        // or a fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its
-        // DR (its material's hardness), after penetration (see Terrain.damageSolid,
+        // ---- Walls and fixtures ----
+        // In attack mode (or throwing), a wall or a fixture with HP (a barricade, a chest)
+        // can be attacked as an enemy is, anywhere in range: its defense (its solid's, or a
+        // fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its DR
+        // (its material's hardness), after penetration (see Terrain.damageWall,
         // Fixtures.damageFixture), whether or not that could do it any harm. A step into one
         // attacks it only if it could (see Terrain.canBreak).
         
         /*  What piece p could attack at (x, y): {target, solid, fixture}, an enemy there, else
-            a fixture with HP, else a solid (of a subtype that's known); or null. */
+            a fixture with HP, else a wall (of a solid that's known: solid, its terrain
+            record); or null. */
         thingAt: function(p, x, y) {
             const q = this.pieceAt(x, y),
                 f = this.fixtureAt(x, y),
-                tile = this.gameMap.tiles.get(this.key(x, y));
+                wall = this.wallAt(x, y);
             return q ? (q.owner !== p.owner ? {target:q} : null) :
                 f && f.hp != null ? {target:f, fixture:true} :
-                tile?.kind === TILE_TYPE_SOLID && pkg.solids.get(tile.subtype) ? {target:tile, solid:true} : null;
+                this.solidOf(wall) ? {target:wall, solid:true} : null;
         },
         
-        /*  Solid or fixture t's defense (see above), and its DR. */
+        /*  Wall or fixture t's defense (see above), and its DR. */
         thingDefense: function(t, solid) {
-            return solid ? pkg.solids.get(t.subtype)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
+            return solid ? this.solidOf(t)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
         },
         thingDr: function(t, solid) {
-            return solid ? pkg.solids.get(t.subtype)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
+            return solid ? this.solidOf(t)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
         },
         
         /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
@@ -418,7 +452,7 @@
         
         /*  Piece a attacks solid or fixture t (with attack, if given: see attackOption): a
             hit roll (see thingHitChance), then its damage (see above); what's thrown or shot
-            lands by it (in the cell before it, on the way, for a solid). Returns whether it
+            lands by it (in the cell before it, on the way, for a wall). Returns whether it
             broke it. */
         strikeThing: function(a, t, solid, attack) {
             // (What a throw or a shot does shows once it lands: see Animation.flight)
@@ -430,7 +464,7 @@
                 if (roll > this.thingHitChance(a, t, solid, attack)) {
                     this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
                 } else {
-                    broken = solid ? this.damageSolid(t, a, attack) : this.damageFixture(t, a, attack);
+                    broken = solid ? this.damageWall(t, a, attack) : this.damageFixture(t, a, attack);
                 }
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly);
                 return broken;
@@ -438,12 +472,11 @@
         },
         
         /*  The cell next to t on the way from piece a: next to t (through a bridge too), a
-            step nearer a, and not a solid (a's own, if there's none). */
+            step nearer a, and not a wall (a's own, if there's none). */
         cellBefore: function(a, t) {
             const dist = this.cellDist(a, t),
                 near = this.neighbors(t.x, t.y).map(([x, y]) => ({x, y}))
-                    .find(c => this.cellDist(a, c) === dist - 1 &&
-                        this.gameMap.tiles.get(this.key(c.x, c.y))?.kind !== TILE_TYPE_SOLID);
+                    .find(c => this.cellDist(a, c) === dist - 1 && !this.isWall(c.x, c.y));
             return near ? [near.x, near.y] : [a.x, a.y];
         },
         
@@ -462,7 +495,7 @@
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
             }
             // (Into a hole, it's lost: for now, gone)
-            if (one && this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_HOLE) {
+            if (one && this.isHole(x, y)) {
                 this.fx(x, y, i18n('fx-lost', this.itemLabel(one)), '--miss', {});
             } else if (one) {
                 this.addItem(this.groundAt(x, y, true), one, true);

@@ -122,11 +122,13 @@
         /*  Whether piece p has less HP than its max. */
         isHurt: function(p) {return !p.vitals.hp.isFull();},
         
-        /*  Piece p's HP goes up by up to n points (no more than its max). Returns how many
-            whole points that shows (see hpShown). */
+        /*  Piece p's HP goes up by up to n points (no more than its max), and it makes
+            back blood for them (see Liquids.restoreBlood). Returns how many whole points
+            that shows (see hpShown). */
         heal: function(p, n) {
-            const was = this.hpShown(p);
+            const was = this.hpShown(p), before = p.vitals.hp.value;
             p.vitals.hp.adjValue(mathRound(VITAL_UNIT * n));
+            this.restoreBlood(p, (p.vitals.hp.value - before) / VITAL_UNIT);
             return this.hpShown(p) - was;
         },
         

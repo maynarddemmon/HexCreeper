@@ -52,7 +52,7 @@ test('a group spawns at the first spot it fits at, as one band, and keeps its id
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         // No room at (20, 0): walled round.
-        for (const {x, y} of hc.hex.disk(20, 0, 2)) if (x !== 20 || y !== 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+        for (const {x, y} of hc.hex.disk(20, 0, 2)) if (x !== 20 || y !== 0) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
         const pieces = g.gameMap.spawnGenerator.spawnGroup('goblin_pack', [[20, 0], [-20, 0]]),
             leader = pieces[0],
             copy = new hc.Game();

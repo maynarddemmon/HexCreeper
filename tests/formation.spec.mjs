@@ -78,7 +78,7 @@ test("getting into formation stops at a key, and says so when it can't", async (
         g.pieceAt(1, 0).parentId = g.playerCoreId;
         for (let x = -6; x <= 6; x++) {
             for (let y = -4; y <= 4; y++) {
-                if (!g.pieceAt(x, y)) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+                if (!g.pieceAt(x, y)) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
             }
         }
         g.recomputeRanks();

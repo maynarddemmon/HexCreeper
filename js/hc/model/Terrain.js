@@ -1,14 +1,68 @@
-/*  The ground (a module included in Game): what's open to stand on and what blocks
-    jumps, floors and what a step onto one costs, solids and breaking them, the barriers
-    enemies break through, and the enemies' distance field to your pieces. */
+/*  The ground (a module included in Game): what's on each cell (its terrain: a wall, a
+    hole, or open ground with what's on it), what's open to stand on and what blocks
+    jumps, what a step costs, breaking walls, the barriers enemies break through, and the
+    enemies' distance field to your pieces.
+    
+    A cell's terrain is a column: what it's made of (a solid: see Solids.js), how high its
+    top is (in steps of a tenth of a meter, TERRAIN_STEPS_PER_METER, from its map's base,
+    0), and what lies on it (a mix of fluids and loose materials: see Solids.js), which
+    with the column says what its surface is like (see surfaceOf). A map has a frame, a bottom and a
+    ceiling (see GameMap.frame): a cell whose top is at the ceiling is a wall (nothing can
+    stand on it or jump over it, and it blocks sight as much as its solid's opacity: see
+    Sight.seeThrough), one at the bottom is a hole (nothing to stand on; it doesn't block
+    sight), and one in between is open ground, whose top is where a piece on it stands.
+    
+    Heights: a step from one cell onto another goes up or down by the difference of their
+    tops (see riseOf). More than the stepHeight rule's (0.5 m), up or down, it's a climb;
+    any height can be climbed, but it's a Climbing check, harder the higher (see
+    climbDifficulty, SkillUses.climbCheck): failing one up wastes the step, and failing
+    one down is a fall. A piece can't stand where the ceiling is lower above the ground
+    than it is tall (see roomFor), and reaches by hand only so far above and below where it
+    stands (the interactUp and interactDown rules, of how tall it is): past that, up,
+    nothing; down, only to put things down there, or pour (see reachOf). Sight and lines of fire go
+    over the ground (see Sight.js). Every step's cost is its cell's (moveCostAt) times the climbCost
+    rule's, of the meters it climbs up or down (see stepCost), so going up is slow, and
+    coming down a little slower than the flat. The tile generators raise and lower open
+    ground (see TileGenerator.reliefAt), and pits and sinkholes are hollows in it (see
+    makeHole).
+    
+    A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
+    hp, mix, surface} (each only if it has one), is how it differs from its map's plain
+    ground (a top of 0, a column of its base solid with its base mix on it: see
+    baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
+    and a broken wall's solid still); and what a hole is (its surface: a chasm, a lava
+    pool) and what it holds (a lava pool's mix). A record is replaced, not changed, when
+    any of that changes, so what's worked out from one is kept for it (see surfaceOf).
+    Everything asks what a cell is through the methods here (terrainAt, isWall, isHole,
+    wallAt, solidOf, surfaceOf, surfaceAt, mixAt), not the records themselves; and
+    generators make it through their MapCells (setWall, setHole, setSurface). */
 (pkg => {
     'use strict';
     
     const {
-        TILE_TYPE_FLOOR, TILE_TYPE_HOLE, TILE_TYPE_SOLID,
         hex:{keysNear, dirs:DIRS},
-        hexDist
-    } = pkg;
+        hexDist,
+        attrs:{evaluate},
+        CLIMB_VARS, FALL_VARS, EYE_VARS, INTERACT_VARS,
+        TERRAIN_STEPS_PER_METER:STEPS
+    } = pkg,
+        
+        // What a terrain record can have (see above), in the order it's saved
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface'];
+    
+    // What's worked out from the records (see surfaceOf): open ground's surface, for each
+    // record; plain ground's, for each map (and its tile generator); both afresh once the
+    // surfaces are defined again.
+    let surfaceCache = new WeakMap(),
+        plainCache = new WeakMap(),
+        cachedFor = null;
+    const caches = () => {
+        if (cachedFor !== pkg.surfaces.byId) {
+            surfaceCache = new WeakMap();
+            plainCache = new WeakMap();
+            cachedFor = pkg.surfaces.byId;
+        }
+    };
     
     pkg.Terrain = new JS.Module('Terrain', {
         // ---- Neighbors, through bridges ----
@@ -66,114 +120,381 @@
                 hexDist(a, b) === 1;
         },
         
+        // ---- What's on a cell ----
+        /*  The terrain record on (x, y) (see above), or null where there's none: its map's
+            plain ground (see surfaceAt). */
+        terrainAt: function(x, y) {return this.gameMap.terrain.get(this.key(x, y)) ?? null;},
+        
+        /*  Whether terrain record t (null: plain ground) makes its cell a wall (its top at
+            its map's ceiling), a hole (at its bottom), or open ground with something of its
+            own (in between: see above, GameMap.classOf; the current map's for a cell in
+            none). */
+        isWallRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'wall';},
+        isHoleRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'hole';},
+        isGroundRecord: function(t) {return !!t && (this.mapAt(t.x, t.y) ?? this.gameMap).classOf(t) === 'ground';},
+        
+        /*  Whether (x, y) is a wall, or a hole (see isWallRecord). */
+        isWall: function(x, y) {return this.isWallRecord(this.terrainAt(x, y));},
+        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y));},
+        
+        /*  The wall on (x, y): its terrain record (what an attack on it hits: see
+            Attacks.thingAt), or null. */
+        wallAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return this.isWallRecord(t) ? t : null;
+        },
+        
+        /*  The solid wall record t is made of (see Solids.js), or undefined (it's no wall,
+            or of a solid there isn't). */
+        solidOf: function(t) {return this.isWallRecord(t) ? pkg.solids.get(t.solid) : undefined;},
+        
+        /*  The surface of terrain record t, if it's no wall: open ground's, worked out from
+            its column and what lies on it (see surfaceFrom), or what a hole is; or null (a
+            wall, or a hole of no surface there is). */
+        surfaceOf: function(t) {
+            if (!t) return null;
+            const m = this.mapAt(t.x, t.y) ?? this.gameMap,
+                c = m.classOf(t);
+            if (c !== 'ground') return c === 'hole' ? pkg.surfaces.get(t.surface) ?? null : null;
+            caches();
+            let s = surfaceCache.get(t);
+            if (s === undefined) surfaceCache.set(t, s = this.surfaceFrom(t.solid, t.mix, m));
+            return s;
+        },
+        
+        /*  The surface at (x, y) (see surfaceOf): its record's, or with none its map's plain
+            ground's; null on a wall (or where there's no surface). */
+        surfaceAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return t ? this.surfaceOf(t) : this.baseSurface(this.mapAt(x, y) ?? this.gameMap);
+        },
+        
+        /*  The surface of open ground on map m (the current one) that's a column of solid (or
+            of m's base solid) with mix ({part:mL}, or nothing) on it: the first surface
+            whose when holds (see Solids.surfaceFor), else m's plain ground's (see
+            baseSurface). */
+        surfaceFrom: function(solid, mix, m = this.gameMap) {
+            const column = pkg.solids.get(solid ?? m?.tileGenerator?.attrs.baseSolid);
+            return pkg.surfaceFor(column?.composition, mix) ?? this.baseSurface(m);
+        },
+        
+        /*  What lies on (x, y), {part:mL} (a copy): its record's mix (nothing: {}), or with
+            no record its map's plain ground's (its tile generator's baseMix); null on a
+            wall. */
+        mixAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            if (t) return this.isWallRecord(t) ? null : {...t.mix};
+            return pkg.surfaceMix((this.mapAt(x, y) ?? this.gameMap).tileGenerator?.attrs.baseMix) ?? {};
+        },
+        
         // Can a piece be on (x, y) now? Not past the edge of a map (or where there's none:
-        // see World.mapAt), on a solid or hole tile, where a fixture is in the way (see
-        // Fixtures.fixtureBlocks), or on a teleporter (a step into one goes through it: see
-        // Movement.teleportStep).
-        isOpen: function(x, y) {
-            if (!this.mapAt(x, y)) return false;
-            const kind = this.gameMap.tiles.get(this.key(x, y))?.kind;
-            return kind !== TILE_TYPE_SOLID && kind !== TILE_TYPE_HOLE &&
-                !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y);
+        // see World.mapAt), on a wall or a hole (only on open ground: see GameMap.classOf),
+        // where a fixture is in the way (see Fixtures.fixtureBlocks), or on a teleporter (a
+        // step into one goes through it: see Movement.teleportStep).
+        isOpen: function(x, y) {return this.openTop(x, y) !== null;},
+        
+        /*  How high a piece would stand on (x, y), in steps (see standingTop), if one can be
+            there now (see isOpen), else null: what isOpen looks at, and its height too, for
+            the searches that want both. */
+        openTop: function(x, y) {
+            const m = this.mapAt(x, y);
+            if (!m) return null;
+            const t = this.terrainAt(x, y);
+            return (!t || m.classOf(t) === 'ground') && !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y) ?
+                t?.top ?? 0 : null;
         },
         
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
             null. */
         teleporterAt: function(x, y) {return this.world.teleporters.get(this.key(x, y)) ?? null;},
-        // Solid tiles block movement (and jumps over them); how much they block sight is
-        // seeThrough's. Holes don't block sight.
-        isSolid: function(x, y) { return this.gameMap.tiles.get(this.key(x, y))?.kind === TILE_TYPE_SOLID; },
-        // Whether nothing can jump over (x, y): a solid, or a fixture in the way.
-        blocksJumps: function(x, y) {return this.isSolid(x, y) || this.fixtureBlocks(x, y);},
-        
-        /*  The kind of floor a cell with no tile is: map m's (the current one's) tile
-            generator's baseFloor (see Solids.js), or undefined if it has none (or it isn't
-            known). */
-        baseFloor: function(m = this.gameMap) {return pkg.floors.get(m?.tileGenerator?.attrs.baseFloor);},
-        
-        /*  The floor at (x, y) (see Solids.js: floors): its floor tile's, or with no tile its
-            map's base floor; null on a solid or hole (or with no base floor). */
-        floorAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return (t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) : null) :
-                this.baseFloor(this.mapAt(x, y) ?? this.gameMap)) ?? null;
+        // Whether nothing can jump over (x, y): a wall, a column (a solid too: see
+        // columnOf), or a fixture in the way.
+        blocksJumps: function(x, y) {
+            return this.isWall(x, y) || !!this.columnOf(this.terrainAt(x, y)) || this.fixtureBlocks(x, y);
         },
         
-        /*  What stepping onto (x, y) costs, as a multiple of an action: its floor's moveCost
-            (see Solids.js; the base floor's where there's no tile), or 1, times its
+        /*  The surface of map m's (the current one's) plain ground: a column of its tile
+            generator's baseSolid with its baseMix on it (see Solids.surfaceFor), or null if
+            no surface's when holds. Worked out once for each tile generator it has. */
+        baseSurface: function(m = this.gameMap) {
+            caches();
+            const gen = m?.tileGenerator ?? null;
+            let c = m ? plainCache.get(m) : null;
+            if (!c || c.gen !== gen) {
+                const a = gen?.attrs,
+                    surface = pkg.surfaceFor(pkg.solids.get(a?.baseSolid)?.composition, pkg.surfaceMix(a?.baseMix));
+                c = {gen, surface:surface ?? null};
+                if (m) plainCache.set(m, c);
+            }
+            return c.surface;
+        },
+        
+        /*  What stepping onto (x, y) costs, as a multiple of an action, before any climb (see
+            stepCost): its surface's moveCost (see surfaceAt, Solids.js), or 1, times its
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
             what its floor does once it's open). */
-        moveCostAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return ((t ? t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype)?.moveCost : 1 : this.baseFloor()?.moveCost) ?? 1) * this.fixtureMoveCost(x, y);
+        moveCostAt: function(x, y) {return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);},
+        
+        // ---- Heights (see above) ----
+        /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
+            top (plain ground's, 0); 0 on a wall or a hole, which nothing stands on. */
+        standingTop: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return t?.top && this.isGroundRecord(t) ? t.top : 0;
         },
         
-        /*  A tile of the given kind and subtype: a solid (see Solids.js) with its hit
-            points, or a hole. (Heals, harms and loot are fixtures: see makeFixture.) */
-        makeTile: function(x, y, kind, subtype) {
-            const tile = {x, y, kind, subtype};
-            if (kind === TILE_TYPE_SOLID) tile.hp = pkg.solids.get(subtype)?.hp ?? 1;
-            return tile;
+        /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative). */
+        riseOf: function(ax, ay, bx, by) {return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;},
+        
+        /*  Whether going up or down rise meters is a climb: more than the stepHeight rule's. */
+        isClimb: function(rise) {return Math.abs(rise) > this.gameMap.rules.stepHeight + 1e-9;},
+        
+        /*  How piece p's hands reach cell (x, y), from where it stands (or from cell at, as
+            if it stood there): 'hand' (its own; or one next to it whose ground is no more
+            than interactOf's up above where it stands, nor more than its down below, or
+            with tall, the meters what's there stands, a piece, any of it, feet to head:
+            whatever it does by hand), 'down' (one next to it lower than that: only to put
+            things down there, or pour; see Items.reachHolders, pourProblem), or null (one
+            higher than that, or further off). */
+        reachOf: function(p, x, y, tall = 0, at = p) {
+            if (x === at.x && y === at.y) return 'hand';
+            if (!this.adjacent(at, {x, y})) return null;
+            const rise = this.riseOf(at.x, at.y, x, y), {up, down} = this.interactOf(p);
+            return rise > up + 1e-9 ? null : rise + tall < -down - 1e-9 ? 'down' : 'hand';
         },
         
-        // The tile at (x, y), optionally of a given kind, or null.
-        tileAt: function(x, y, kind) {
-            const t = this.gameMap.tiles.get(this.key(x, y));
-            return t && (!kind || t.kind === kind) ? t : null;
+        /*  How far piece p's hands reach, in meters above and below the ground it stands
+            on: {up, down}, the interactUp and interactDown rules', of how tall it is (see
+            Combat.heightOf). */
+        interactOf: function(p) {
+            const rules = this.gameMap.rules, height = this.heightOf(p),
+                of = rule => Math.max(0, evaluate(rule, INTERACT_VARS, {height}) || 0);
+            return {up:of(rules.interactUp), down:of(rules.interactDown)};
         },
         
-        /*  Whether a piece can break the tile: only player pieces can attack solids, and only
-            if they could do damage, i.e. their most damage is more than the solid's DR (its
-            material's hardness) after their penetration (see Combat.js). A solid of an
-            unknown subtype can't be broken. */
-        canBreak: function(piece, tile) {
+        /*  Whether piece p can do things by hand on cell (x, y), to what stands tall meters
+            there (see reachOf). */
+        inReach: function(p, x, y, tall = 0) {return this.reachOf(p, x, y, tall) === 'hand';},
+        
+        /*  What going up or down rise meters multiplies a step's cost by: the climbCost
+            rule's, of up and down (one of them 0), at least 0.1. Remembered for each rise:
+            every step of every route asks (see perRise). */
+        climbFactor: function(rise) {
+            return this.perRise('climbCost', rise, v => Number.isFinite(v) ? Math.max(0.1, v) : 1);
+        },
+        
+        /*  How hard climbing up or down rise meters is (a climb: see isClimb): the
+            climbDifficulty rule's, of up and down, the difficulty of a Climbing check (see
+            SkillUses.climbCheck). Remembered for each rise (see perRise). */
+        climbDifficulty: function(rise) {
+            return this.perRise('climbDifficulty', rise, v => Number.isFinite(v) ? v : 0);
+        },
+        
+        /** @private What fn makes of the value of the rule named rule (a formula of up and
+            down, the meters climbed: CLIMB_VARS) for going up or down rise meters,
+            remembered for each rise (whole steps) as long as the rule's the same. */
+        perRise: function(rule, rise, fn) {
+            const rules = this.gameMap.rules,
+                steps = Math.round(rise * STEPS),
+                caches = this._riseCaches ??= {};
+            let c = caches[rule];
+            if (c?.rules !== rules || c.formula !== rules[rule]) {
+                c = caches[rule] = {rules, formula:rules[rule], by:new Map()};
+            }
+            let v = c.by.get(steps);
+            if (v === undefined) {
+                const m = steps / STEPS;
+                c.by.set(steps, v = fn(evaluate(rules[rule], CLIMB_VARS, {up:Math.max(0, m), down:Math.max(0, -m)})));
+            }
+            return v;
+        },
+        
+        /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
+            (moveCostAt) times its climb (climbFactor). */
+        stepCost: function(ax, ay, bx, by) {
+            return this.moveCostAt(bx, by) * this.climbFactor(this.riseOf(ax, ay, bx, by));
+        },
+        
+        /*  The hardest climb of moves ([[id, x, y]]: a step's, see Movement.resolveStep),
+            each piece going from where posOf(id) has it ([x, y]: where it is, if not given;
+            the enemies' planning gives where it would be): {id, rise, difficulty} (see
+            climbDifficulty), or null if none of them is a climb. A step's pieces climb as
+            one, with one check (see SkillUses.climbCheck). */
+        hardestClimb: function(moves, posOf = id => {
+            const q = this.pieces.get(id);
+            return [q.x, q.y];
+        }) {
+            let retval = null;
+            for (const [id, x, y] of moves) {
+                const rise = this.riseOf(...posOf(id), x, y);
+                if (this.isClimb(rise)) {
+                    const difficulty = this.climbDifficulty(rise);
+                    if (!retval || difficulty > retval.difficulty) retval = {id, rise, difficulty};
+                }
+            }
+            return retval;
+        },
+        
+        /*  What falling height meters does to a piece: the fallDamage rule's HP, whole, at
+            least 0. */
+        fallDamage: function(height) {
+            const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height});
+            return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+        },
+        
+        /*  How high piece p's eyes are above the ground it stands on, in meters: the
+            eyeHeight rule's, of how tall it is (see Combat.heightOf). Remembered for each
+            species while the rule's the same: sight asks of each of your pieces each time
+            (see Sight.js). */
+        eyeHeightOf: function(p) {
+            const rules = this.gameMap.rules;
+            let c = this._eyeCache;
+            if (c?.rules !== rules || c.formula !== rules.eyeHeight) {
+                c = this._eyeCache = {rules, formula:rules.eyeHeight, by:new Map()};
+            }
+            let v = c.by.get(p.species);
+            if (v === undefined) {
+                const height = this.heightOf(p),
+                    e = evaluate(rules.eyeHeight, EYE_VARS, {height});
+                c.by.set(p.species, v = Number.isFinite(e) ? Math.max(0, e) : height);
+            }
+            return v;
+        },
+        
+        /*  How high piece p's eyes are (anything with a species, where it is: {x, y}), in
+            meters from its map's base: the ground it stands on (see standingTop), and its
+            eyes above that (see eyeHeightOf). */
+        eyeOf: function(p) {return this.standingTop(p.x, p.y) / STEPS + this.eyeHeightOf(p);},
+        
+        /*  How much room there is above the ground on (x, y), in meters: from its top up to
+            its map's ceiling (see GameMap.frame); none on a wall. And whether piece p
+            (anything with a species) has room to stand there: it's no taller (see
+            Combat.heightOf). */
+        headroomAt: function(x, y) {
+            const top = this.terrainAt(x, y)?.top ?? 0;
+            return Math.max(0, (this.mapAt(x, y) ?? this.gameMap).frame().ceiling - top) / STEPS;
+        },
+        roomFor: function(p, x, y) {return this.headroomAt(x, y) >= this.heightOf(p) - 1e-9;},
+        
+        /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
+            surface}): those given. (Heals, harms and loot are fixtures: see makeFixture.) */
+        makeTerrain: function(x, y, fields = {}) {
+            const t = {x, y};
+            for (const k of TERRAIN_FIELDS) if (fields[k] != null) t[k] = fields[k];
+            return t;
+        },
+        
+        /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
+            top at m's ceiling, with the solid's HP), or for a solid with a height (a boulder,
+            rubble), a column: open ground of the solid that many meters above m's base (below
+            its ceiling; a tile generator's relief is added to it), climbed onto and never
+            broken (see columnOf); a hole (its top at m's bottom), surface
+            what it is, holding the surface's mix (see Solids.js), or for a surface with a
+            depth (a pit, a sinkhole), a hollow: open ground that many meters below m's base
+            (above its bottom), its floor m's plain ground (a tile generator's relief is added
+            to it: see TileGenerator.reliefAt); and open ground with the surface mix mix on
+            it. */
+        makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
+            const s = pkg.solids.get(solid), {ceiling} = m.frame();
+            return s?.height ?
+                this.makeTerrain(x, y, {solid, top:Math.min(ceiling - 1, Math.round(s.height * STEPS))}) :
+                this.makeTerrain(x, y, {solid, top:ceiling, hp:s?.hp ?? 1});
+        },
+        
+        /*  The solid of terrain record t if it's a column (see makeWall: open ground of a
+            solid with a height), else null. */
+        columnOf: function(t) {
+            const s = t?.solid ? pkg.solids.get(t.solid) : null;
+            return s?.height && this.isGroundRecord(t) ? s : null;
+        },
+        makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
+            const s = pkg.surfaces.get(surface), {bottom} = m.frame();
+            return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :
+                this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix)});
+        },
+        makeGround: function(x, y, mix) {return this.makeTerrain(x, y, {mix:pkg.surfaceMix(mix)});},
+        
+        /*  The surface mix mix is put down on open ground at (x, y), on top of what's there
+            (see addToMix: what a fixture leaves, see Fixtures.removeFixture). */
+        putSurface: function(x, y, mix) {this.addToMix(x, y, pkg.surfaceMix(mix) ?? {});},
+        
+        /*  parts ({part:mL}) join what lies on (x, y) (see mixAt; not a wall), its record
+            replaced (its solid, top and surface kept: see above). */
+        addToMix: function(x, y, parts) {
+            const there = this.mixAt(x, y);
+            if (!there) return;
+            for (const [part, ml] of Object.entries(parts)) if (ml > 0) there[part] = (there[part] ?? 0) + ml;
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
+        },
+        
+        /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:
+            see mixAt), each in its share, its record replaced (as addToMix). Returns what
+            was taken, {fluid:mL}. */
+        takeFluids: function(x, y, ml) {
+            const there = this.mixAt(x, y) ?? {},
+                fluids = Object.keys(there).filter(part => !pkg.items.get(part)?.loose),
+                all = fluids.reduce((n, f) => n + there[f], 0),
+                share = all > 0 ? Math.min(1, ml / all) : 0,
+                taken = {};
+            if (share <= 0) return taken;
+            for (const f of fluids) {
+                taken[f] = there[f] * share;
+                there[f] -= taken[f];
+                if (there[f] < 1e-6) delete there[f];
+            }
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
+            return taken;
+        },
+        
+        /*  Whether a piece can break wall (a terrain record: anything else can't be): only
+            player pieces can attack walls, and only if they could do damage, i.e. their most
+            damage is more than its solid's DR (its material's hardness) after their
+            penetration (see Combat.js). A wall of an unknown solid can't be broken. */
+        canBreak: function(piece, wall) {
             // (Not with a weapon its stats are past the hard limits of: see Items.isUnusable)
-            return piece.owner === 'player' && tile?.kind === TILE_TYPE_SOLID &&
+            return piece.owner === 'player' && this.isWallRecord(wall) &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) &&
-                this.damageRange(piece)[1] > this.armorAgainst(piece, pkg.solids.get(tile.subtype)?.dr ?? Infinity);
+                this.damageRange(piece)[1] > this.armorAgainst(piece, this.solidOf(wall)?.dr ?? Infinity);
         },
         
-        /*  An attack on a solid tile that hits (see Attacks.strikeThing): it takes the
-            attacker's damage roll (with attack, a reach, throw or shot: see Attacks.js) less
-            its DR (after penetration), knocking off its material's debris (see dropDebris).
-            Returns whether that broke it, leaving
-            the floor its kind names (Solids.js), or the base floor. */
-        damageSolid: function(tile, attacker, attack = null) {
-            const dmg = this.rollDamage(attacker, attack) -
-                this.armorAgainst(attacker, pkg.solids.get(tile.subtype)?.dr ?? Infinity, attack);
+        /*  An attack on wall (its terrain record) that hits (see Attacks.strikeThing): it
+            takes the attacker's damage roll (with attack, a reach, throw or shot: see
+            Attacks.js) less its DR (after penetration), knocking off its material's debris
+            (see dropDebris). Returns whether that broke it, leaving open ground of its solid
+            (a new record: see Game.applyHits) as high as its map makes open ground there
+            (see GameMap.reliefAt), with the surface mix its solid leaves on it
+            (Solids.js), if there is one. */
+        damageWall: function(wall, attacker, attack = null) {
+            const solid = this.solidOf(wall),
+                dmg = this.rollDamage(attacker, attack) - this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
             let broken = false;
             if (dmg > 0) {
-                tile.hp -= dmg;
-                this.dropDebris(pkg.solids.get(tile.subtype)?.material, tile, dmg, attacker, tile.hp > 0);
-                this.fx(tile.x, tile.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
-                if (tile.hp <= 0) {
-                    // What's left: the floor its kind names (if there is one), else the base floor.
-                    const floor = pkg.solids.get(tile.subtype)?.floor;
-                    if (pkg.floors.get(floor)) {
-                        this.gameMap.tiles.set(this.key(tile.x, tile.y),
-                            this.makeTile(tile.x, tile.y, TILE_TYPE_FLOOR, floor));
-                    } else {
-                        this.gameMap.tiles.delete(this.key(tile.x, tile.y));
-                    }
-                    this.fx(tile.x, tile.y, '', '--solid', {burst:true});
+                wall.hp -= dmg;
+                this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0);
+                this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
+                if (wall.hp <= 0) {
+                    const top = (this.mapAt(wall.x, wall.y) ?? this.gameMap).reliefAt(wall.x, wall.y) || null;
+                    this.gameMap.terrain.set(this.key(wall.x, wall.y),
+                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, top, mix:pkg.surfaceMix(solid?.leaves)}));
+                    this.fx(wall.x, wall.y, '', '--solid', {burst:true});
                     broken = true;
                 }
             }
             return broken;
         },
         
-        /*  What a blow of dmg damage knocks off thing (a solid tile or a fixture, {x, y,
-            hp}) made of material, struck by attacker: each of its material's debris
+        /*  What a blow of dmg damage knocks off thing (a wall's terrain record or a fixture,
+            {x, y, hp}) made of material, struck by attacker: each of its material's debris
             (see Solids.js), perDamage of it a point of damage (what's past a whole one, the
-            chance of one more), on the ground. That's its cell, or while a solid still stands
-            there (standing), the open cell next to it nearest the attacker (none: nothing
-            falls). */
+            chance of one more), on the ground. That's its cell, or while a wall still stands
+            there (standing), the cell next to it nearest the attacker that's no wall (none:
+            nothing falls). */
         dropDebris: function(material, thing, dmg, attacker, standing) {
             if (!material?.debris.length) return;
             let {x, y} = thing;
             if (standing) {
                 const away = ([cx, cy]) => this.cellDist({x:cx, y:cy}, attacker),
-                    open = this.neighbors(x, y).filter(([nx, ny]) => !this.isSolid(nx, ny)).sort((a, b) => away(a) - away(b));
+                    open = this.neighbors(x, y).filter(([nx, ny]) => !this.isWall(nx, ny)).sort((a, b) => away(a) - away(b));
                 if (!open.length) return;
                 [x, y] = open[0];
             }
@@ -188,22 +509,22 @@
         },
         
         // ---- Barriers ----
-        // Enemies break through what's in their way: a solid tile, or a
+        // Enemies break through what's in their way: a wall, or a
         // fixture in the way with HP that a step wouldn't open and that isn't a container
         // (a barricade, a barred door; not a chest), if they can damage it. Their routes go
         // through one at a cost of the hits it would take (see distanceField), and their
         // squads plan to break one on the way (see SquadAI.js).
         
         /*  The barrier at (x, y), as enemies see it (all of it, known or not): {target (the
-            tile or fixture), solid (whether it's a tile), hp, dr}, or null. */
+            wall's terrain record, or the fixture), solid (whether it's a wall), hp, dr}, or
+            null. */
         barrierAt: function(x, y) {
-            const k = this.key(x, y),
-                tile = this.gameMap.tiles.get(k),
-                f = this.gameMap.fixtures.get(k);
+            const wall = this.wallAt(x, y),
+                f = this.gameMap.fixtures.get(this.key(x, y));
             let retval = null;
-            if (tile?.kind === TILE_TYPE_SOLID) {
-                const kind = pkg.solids.get(tile.subtype);
-                if (kind) retval = {target:tile, solid:true, hp:tile.hp, dr:kind.dr};
+            if (wall) {
+                const kind = this.solidOf(wall);
+                if (kind) retval = {target:wall, solid:true, hp:wall.hp, dr:kind.dr};
             } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y)) {
                 retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).material?.hardness ?? 0};
             }
@@ -233,7 +554,7 @@
             if (done) {
                 const b = this.barrierAt(x, y);
                 if (b.solid) {
-                    this.damageSolid(b.target, p);
+                    this.damageWall(b.target, p);
                 } else {
                     this.damageFixture(b.target, p);
                 }
@@ -244,10 +565,11 @@
         
         // How many actions it takes to reach a player piece from every cell within `radius`,
         // keeping off active harm tiles (other pieces are ignored since they move). A step
-        // is an action times the moveCost of the cell it steps onto (dear going counts more:
-        // see moveCostAt), and a jump (see jumpOffsets) counts 2 (an action, and the
-        // points its exhaustion costs: about as much again), so it's no quicker than
-        // walking, but it can cross holes. With openDoors, a door a step would open (see
+        // is an action times its cost (see stepCost: the moveCost of the cell it steps onto,
+        // so dear going counts more, times its climb), and a jump (see jumpOffsets) counts 2
+        // (an action, and the points its exhaustion costs: about as much again), so it's no
+        // quicker than walking, but it can cross holes (landing no more than a step higher
+        // or lower: see Movement.jumpCells). With openDoors, a door a step would open (see
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
@@ -272,37 +594,57 @@
                 },
                 far = radius * TENTHS,
                 dist = new Map(),     // numeric key -> distance, in tenths
-                costs = new Map(),    // numeric key -> a step onto it, in tenths
-                costAt = (x, y) => {
+                // (The most a jump lands above or below where it starts, in steps)
+                jumpRise = Math.round(this.gameMap.rules.stepHeight * STEPS),
+                // What each cell is: OPEN (open and not harm you know of), SOLID, BARRIER or 0,
+                // plus 4 times how high a piece stands on it (see standingTop; an open cell
+                // is open ground), so one look gives both (info & 3, and info >> 2)
+                infos = new Map(),    // numeric key -> its info
+                infoAt = (x, y) => {
                     const nk = numKey(x, y);
-                    let v = costs.get(nk);
+                    let v = infos.get(nk);
                     if (v === undefined) {
-                        const barrier = kindAt(x, y) === BARRIER ? this.barrierAt(x, y) : null;
-                        costs.set(nk, v = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y))) +
-                            (barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0));
+                        const top = this.openTop(x, y),
+                            barrier = breakers.length && top === null ? this.barrierAt(x, y) : null,
+                            kind = top !== null ? (this.isHarm(x, y) ? 0 : OPEN) :
+                                openDoors && this.stepOpens(x, y) ? OPEN :
+                                barrier && hitsTo(barrier) < Infinity ? BARRIER :
+                                this.blocksJumps(x, y) ? SOLID : 0;
+                        // (A door a step would open: on open ground)
+                        infos.set(nk, v = kind + 4 * (kind !== OPEN ? 0 : top ?? this.terrainAt(x, y)?.top ?? 0));
                     }
                     return v;
                 },
-                kinds = new Map(),    // numeric key -> OPEN (open and not harm you know of), SOLID, or 0
-                kindAt = (x, y) => {
-                    const nk = numKey(x, y);
-                    let v = kinds.get(nk);
-                    if (v === undefined) {
-                        const barrier = breakers.length && !this.isOpen(x, y) ? this.barrierAt(x, y) : null;
-                        v = this.isOpen(x, y) ? (this.isHarm(x, y) ? 0 : OPEN) :
-                            openDoors && this.stepOpens(x, y) ? OPEN :
-                            barrier && hitsTo(barrier) < Infinity ? BARRIER :
-                            this.blocksJumps(x, y) ? SOLID : 0;
-                        kinds.set(nk, v);
-                    }
-                    return v;
-                },
+                kindAt = (x, y) => infoAt(x, y) & 3,
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
-                reach = (x, y, d) => {
-                    const nk = numKey(x, y);
-                    if (d <= far && !(dist.get(nk) <= d) && (kindAt(x, y) === OPEN || kindAt(x, y) === BARRIER)) {
-                        dist.set(nk, d);
-                        (buckets[d] ??= []).push(x, y);
+                // Cell (nx, ny), from which a step onto a cell d from the sources goes up or
+                // down to its height, top, and costs onto (times its climb: not rounded) and
+                // added (see below; flat, all of it, with no climb), if that's nearer than it's
+                // been reached yet (no step costs less than a tenth, so what was reached no
+                // further than that isn't looked at again) and a step can go from it
+                stepFrom = (nx, ny, d, top, onto, added, flat) => {
+                    const nk = numKey(nx, ny), was = dist.get(nk);
+                    if (was <= d + 1) return;
+                    const n = infoAt(nx, ny), k = n & 3;
+                    if (k !== OPEN && k !== BARRIER) return;
+                    const rise = top - (n >> 2),
+                        step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
+                        next = d + step;
+                    if (next <= far && !(was <= next)) {
+                        dist.set(nk, next);
+                        (buckets[next] ??= []).push(nx, ny);
+                    }
+                },
+                // Cell (jx, jy), from which a jump (2 actions) lands on a cell d from the
+                // sources at height top: as stepFrom, if it's no more than a step higher or
+                // lower
+                jumpFrom = (jx, jy, d, top) => {
+                    const nk = numKey(jx, jy), was = dist.get(nk), next = d + 2 * TENTHS;
+                    if (next > far || was <= next) return;
+                    const n = infoAt(jx, jy), k = n & 3;
+                    if ((k === OPEN || k === BARRIER) && Math.abs((n >> 2) - top) <= jumpRise) {
+                        dist.set(nk, next);
+                        (buckets[next] ??= []).push(jx, jy);
                     }
                 },
                 // The steps, as [dx, dy, ...], and the jumps, as [dx, dy, ox1, oy1, ox2, oy2,
@@ -323,27 +665,36 @@
                     const x = cells[i],
                         y = cells[i + 1];
                     // Reached more cheaply since it was put here: skip it.
-                    // (Out from your pieces: a piece at the next cell would step onto this one.)
+                    // (Out from your pieces: a piece at the next cell would step onto this one,
+                    // so the step's climb is from there to here.)
                     if (dist.get(numKey(x, y)) === d && d < far) {
-                        const step = costAt(x, y);
+                        // The step onto it, in tenths: its moveCost (each cell's worked out
+                        // once, as it's reached once), times the climb from where it's
+                        // stepped from, plus a barrier's hits or a door's opening
+                        const info = infoAt(x, y),
+                            top = info >> 2,
+                            barrier = (info & 3) === BARRIER ? this.barrierAt(x, y) : null,
+                            onto = TENTHS * this.moveCostAt(x, y),
+                            added = barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0,
+                            flat = Math.max(1, Math.round(onto)) + added;
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
                         if (bridged) {
-                            for (const [nx, ny] of this.neighbors(x, y)) reach(nx, ny, d + step);
+                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const ka = kindAt(...over[0]),
                                     kb = kindAt(...(over[1] ?? over[0]));
-                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) reach(jx, jy, d + 2 * TENTHS);
+                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) jumpFrom(jx, jy, d, top);
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                reach(x + steps[s], y + steps[s + 1], d + step);
+                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
                                     kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
                                 if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
-                                    reach(x + jumpSteps[j], y + jumpSteps[j + 1], d + 2 * TENTHS);
+                                    jumpFrom(x + jumpSteps[j], y + jumpSteps[j + 1], d, top);
                                 }
                             }
                         }

@@ -197,6 +197,16 @@
 		"hitChance":"100 / (1 + Math.exp(-0.07 * (accuracy - defense)))",
 		"hitMin":5,
 		"hitMax":95,
+		// What standing higher than its target adds to an attack's accuracy (not against a
+		// wall): of height, the meters the attacker stands above it (below: negative). +1 for
+		// each 25 cm, up to +5. See js/hc/model/Combat.js: hitChance.
+		"highGround":"min(5, max(0, floor(height / 0.25)))",
+		// Melee by height (see js/hc/model/Attacks.js: meleeReaches): the most a melee attack
+		// bridges, in meters, between the attacker's body and its target's (each from the
+		// ground it stands on up as tall as it is; a wall's the whole way up), of reach, the
+		// most hexes its weapon reaches (1 without one), and height, how tall the attacker
+		// is. A meter a hex: two humans 2.7 m apart with swords, 3.7 with spears.
+		"meleeHeightReach":"reach",
 		
 		// Flanking: a piece with two or more hostile pieces next to it loses this much
 		// defense for each of them: flankAdjacent if they're all side by side, flankSplit if
@@ -269,6 +279,28 @@
 		"apRecovery":"0.5 + agl / 40",     // what it gets back at the end of each turn
 		"apInitiative":"(wis + agl) / 40", // what it gets when an enemy first comes into your sight
 		"actionCost":"1",                  // what an action costs (a step, an attack, a jump, a swap, a detach or attach)
+		// Heights (see js/hc/model/Terrain.js): a step that goes up or down more than
+		// stepHeight meters is a climb; any step's cost (its surface's moveCost) is times
+		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
+		"stepHeight":0.5,
+		"climbCost":"1 + up + down / 2",
+		// Climbing (see js/hc/model/SkillUses.js): a climb is a Climbing check against
+		// climbDifficulty, of up and down (as climbCost): failing one up wastes the step,
+		// and failing one down is a fall, doing fallDamage HP, of height, the meters fallen.
+		"climbDifficulty":"-35 + 15 * up + 10 * down",
+		"fallDamage":"Math.floor(1.5 * height)",
+		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the
+		// ground it stands on, in meters, of height, how tall it is (its species': see
+		// entities.json5). A cell is seen if the line from them to its ground passes above
+		// the ground of every cell between.
+		"eyeHeight":"height * 0.9",
+		// Reach (see js/hc/model/Terrain.js: reachOf): how far a piece's hands reach above
+		// and below the ground it stands on, in meters, of height, how tall it is. What it
+		// does by hand on a cell next to it (taking, Use, bandaging...) must be within both
+		// (a piece there, any of it, feet to head); putting things down there, or pouring,
+		// only within interactUp (any way down).
+		"interactUp":"height",
+		"interactDown":"height * 0.5",
 		"jumpExhaustion":"2",              // the turns a jump exhausts a piece for (no action points back): each jump adds as many
 		"rallyCost":"0.5",                 // what rallying costs, in action points
 		"takeCost":"0.25",                 // what taking an item costs (see js/hc/model/Items.js)
@@ -277,6 +309,7 @@
 		"equipCost":"0.5",                 // equipping an item, or unequipping one
 		"consumeCost":"0.25",              // eating or drinking (an item's consumeCost if it has one)
 		"fillCost":"0.5",                  // filling a flask (or the like) from a stream or pool
+		"pourCost":"0.5",                  // pouring a liquid out on the ground
 		
 		
 		// Load, inventory and encumbrance /////////////////////////////////////////////////////////
@@ -425,7 +458,12 @@
 		// one), which says how drunk it is (see effects: bloodAlcohol); and how much of
 		// its alcohol goes each turn (of blood and its stats).
 		"bloodAlcohol":"alcohol / blood * 8",
-		"alcoholBurn":"blood * con / 400000"
+		"alcoholBurn":"blood * con / 400000",
+		// What a wound bleeds onto the ground (see js/hc/model/Liquids.js: Bodies), in
+		// milliliters: of HP lost, the piece's max HP, and its whole blood (by this, a
+		// piece at 0 HP has lost 40% of its blood); and healing as many HP makes as much
+		// back.
+		"bloodLoss":"hp / maxHp * blood * 0.4"
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and

@@ -4,9 +4,9 @@
     Subtypes.js), and how a game makes, reveals, uses and breaks them (a module included in
     Game).
     
-    A cell has a tile (its terrain: open floor, or a solid or a hole: see GameMap.tiles) and
-    at most one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can
-    stand on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
+    A cell has its terrain (open ground, or a wall or a hole: see Terrain.js) and at most
+    one fixture over it (GameMap.fixtures, key -> fixture), only on a cell you can stand
+    on. A fixture is plain data, saved with the game: {x, y, type, subtype, pool,
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
     
@@ -46,10 +46,11 @@
       not given), or a formula of its state (see Attacks.js).
     - defense: how hard it is to hit, as a piece's defense (0 if not given), or a formula
       of its state (see Attacks.strikeThing).
-    - moveCost: what stepping onto it costs, times the floor's (default 1), or a formula of
+    - moveCost: what stepping onto it costs, times its surface's (default 1), or a formula of
       its state: 0 or less, it's in the way, as a solid is (nothing can step onto it, be
       placed or land there, or jump over it).
-    - floor: the floor subtype it leaves under it when it's gone.
+    - leaves: the surface mix it leaves under it when it's gone, on top of what's there
+      (see Terrain.putSurface).
     - destroyInto: the kind of fixture it leaves when it's gone (when it's broken, used up
       or its countdown runs out), revealed if it was.
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
@@ -102,7 +103,7 @@
     
     const {
             Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
-            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, TILE_TYPE_FLOOR, ITEM_GOLD,
+            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, ITEM_GOLD,
             isNatNum, isIntOfAtLeast, clamp, rollBetween
         } = pkg,
         {isText, isPercent} = Subtypes,
@@ -246,7 +247,7 @@
                     cover:parseFormula(e.cover, 0, names),
                     defense:parseFormula(e.defense, 0, names),
                     moveCost:parseFormula(e.moveCost, 1, names),
-                    floor:e.floor || null,
+                    leaves:e.leaves || null,
                     destroyInto:e.destroyInto || null,
                     breaksInto:parseItemList(e.breaksInto),
                     fillColor:e.fillColor || null,
@@ -268,7 +269,7 @@
                     own.cover !== undefined && own.defense !== undefined &&
                     own.moveCost !== undefined &&
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
-                    [e.floor, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
+                    [e.leaves, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
@@ -346,9 +347,9 @@
             return !!f && !(this.fixtureValue(f, 'moveCost') > 0);
         },
         
-        /*  What stepping onto (x, y) costs, for its fixture, as a multiple of the floor's:
+        /*  What stepping onto (x, y) costs, for its fixture, as a multiple of its surface's:
             its moveCost, or 1 (also for one in the way: what's in the way is the
-            caller's to know, and a door opened costs what its floor does). */
+            caller's to know, and a door opened costs what its surface does). */
         fixtureMoveCost: function(x, y) {
             const f = this.gameMap.fixtures.get(this.key(x, y)),
                 v = f ? this.fixtureValue(f, 'moveCost') : 1;
@@ -388,7 +389,7 @@
                 this.damageRange(piece)[1] > this.armorAgainst(piece, this.fixtureType(f).material?.hardness ?? 0);
         },
         
-        /*  An attack on fixture f, as on a solid (see Game.damageSolid): the attacker's
+        /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
             damage roll less its DR, knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). */
@@ -415,7 +416,7 @@
         },
         
         /*  Fixture f is gone (broken, used up, or its countdown has run out): it leaves the
-            floor its kind names (if there is one) under it, and the fixture into names (if
+            surface mix its kind leaves (if there is one) under it, and the fixture into names (if
             there is one: its kind's destroyInto, if not given; for one that's decayed, its
             decay's) in its place, revealed if f was. What was in it falls on the ground
             there. */
@@ -426,9 +427,7 @@
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
-            if (pkg.floors.get(kind.floor)) {
-                this.gameMap.tiles.set(k, this.makeTile(f.x, f.y, TILE_TYPE_FLOOR, kind.floor));
-            }
+            if (pkg.surfaceMix(kind.leaves)) this.putSurface(f.x, f.y, kind.leaves);
             if (pkg.fixtures.get(into)) {
                 const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
                 if (f.revealedAt != null) g.revealedAt = this.turn;
@@ -494,8 +493,9 @@
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
             canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
-            ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has the points.
-            At its own cell, only bandaging itself, harvesting and butchering. */
+            ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has the points:
+            each by hand, so only in reach (see Terrain.reachOf). At its own cell, only
+            bandaging itself, harvesting and butchering. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
             const f = this.fixtureAt(x, y),
@@ -505,15 +505,18 @@
             }
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
-                known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y));
+                known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y)),
+                // (By hand: only in reach, see Terrain.reachOf)
+                reach = this.inReach(p, x, y);
             return [
                 ...q && this.canRouse(p, q) ? ['rouse'] : [],
                 ...q && this.canBandage(p, q) ? ['bandage'] : [],
-                ...this.fixtureActions(p, f),
+                ...reach ? this.fixtureActions(p, f) : [],
                 ...this.canPickLock(p, f) ? ['pick-lock'] : [],
                 ...this.canHarvest(p, f) ? ['harvest'] : [],
                 ...butcher,
-                ...t?.switchable && known && this.adjacent(p, t) ? [t.on ? 'teleporter-off' : 'teleporter-on'] : []
+                ...t?.switchable && known && this.adjacent(p, t) && reach ?
+                    [t.on ? 'teleporter-off' : 'teleporter-on'] : []
             ];
         },
         
@@ -550,7 +553,8 @@
                 return ok;
             }
             const f = this.fixtureAt(x, y),
-                done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.fixtureActions(p, f).includes(name);
+                done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.inReach(p, x, y) &&
+                    this.fixtureActions(p, f).includes(name);
             if (done) {
                 this.actOnFixture(f, name);
                 this.spend(p);
@@ -601,7 +605,8 @@
             App.stepInto), or undefined if there's no such container there (it's a step as
             usual). */
         containerStep: function(p, x, y) {
-            const f = p?.owner === 'player' && !this.over && this.adjacent(p, {x, y}) ? this.fixtureAt(x, y) : null;
+            const f = p?.owner === 'player' && !this.over && this.adjacent(p, {x, y}) && this.inReach(p, x, y) ?
+                this.fixtureAt(x, y) : null;
             let retval;
             if (f?.inventory && this.fixtureBlocks(x, y)) {
                 retval = this.fixtureOpen(f);

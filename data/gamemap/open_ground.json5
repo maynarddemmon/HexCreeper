@@ -3,7 +3,9 @@
 		"type":"proximity",
 		"wallChance":0,
 		"solidMax":1,
-		"holeMax":0
+		"holeMax":0,
+		// Rolling ground, up to 1.5 m above or below the start's
+		"reliefHeight":1.5
 	},
 	"spawnGenerator":{
 		"type":"proximity",

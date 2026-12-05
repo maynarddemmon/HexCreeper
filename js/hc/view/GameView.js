@@ -102,6 +102,17 @@
                     }
                     return;
                 }
+                if (V.pouringId !== null) {
+                    // Pour: what's in the flask, there (see App: Pour)
+                    const id = V.pouringId;
+                    V.pouringId = null;
+                    if (game.playerPour(game.getSelected(), id, c.x, c.y)) {
+                        this.afterTurn();
+                    } else {
+                        draw();
+                    }
+                    return;
+                }
                 if (V.useMode) {
                     // Use: the one thing the selected piece can do there (rouse the piece
                     // there, or something to the fixture), or a choice of them (see App:
@@ -253,8 +264,10 @@
             canvas.addEventListener('wheel', e => {
                 e.preventDefault();
                 V.stopPan();
+                // (Holding the point under the pointer at the focus, where a hex is
+                // cam.size across: see View.scaleAt)
                 const [px, py] = eventPos(e),
-                    [wx, wy] = screenToWorld(px, py),
+                    [wx, wy] = screenToWorld(px, py, V.focusZ()),
                     factor = Math.exp(-e.deltaY * 0.0015);
                 cam.size = Math.min(pkg.cfg.ZOOM_MAX, Math.max(pkg.cfg.ZOOM_MIN, cam.size * factor));
                 cam.x = wx - (px - V.W / 2) / cam.size;

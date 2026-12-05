@@ -1,7 +1,8 @@
 /*  Auto-collect (a module included in Game): a stack one of your pieces carries (anywhere:
     in a quiver too) can be flagged (autocollect, saved; toggled in the Inventory dialog,
     for nothing), and then more of its kind on the ground on the piece's cell or next to
-    it, loose or in a corpse (or in what's in one), goes onto it, as much as it has room
+    it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), goes
+    onto it, as much as it has room
     for, for a take's points each time (the takeCost rule's). It never starts a stack, and
     takes nothing that's equipped (worn on a corpse). A new stack of a kind with
     autocollect (gold) starts flagged.
@@ -72,6 +73,8 @@
             const stacks = p?.owner === 'player' ? this.collectingStacks(p) : [];
             if (!stacks.length) return null;
             for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
+                // (Only in reach: see Terrain.reachOf)
+                if (!this.inReach(p, x, y)) continue;
                 for (const from of this._groundItems(x, y)) {
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
@@ -114,9 +117,11 @@
             return !!c;
         },
 
-        /*  Marks the corpses on piece p's cell or next to it searched (see above). */
+        /*  Marks the corpses on piece p's cell or next to it (in reach: see
+            Terrain.reachOf) searched (see above). */
         searchAround: function(p) {
             for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
+                if (!this.inReach(p, x, y)) continue;
                 for (const {item} of this._groundItems(x, y)) {
                     if (item.remainsOf && item.inventory) item.searched = true;
                 }

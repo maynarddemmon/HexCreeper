@@ -48,8 +48,7 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            TILE_TYPE_SOLID, TILE_TYPE_HOLE, TILE_TYPE_FLOOR,
-            formatAp, formatXp, formatWeight, clamp,
+            formatAp, formatXp, formatWeight, formatDepth, formatHeight, clamp, TERRAIN_STEPS_PER_METER,
             VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT
         } = pkg,
         
@@ -236,6 +235,16 @@
                     text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
                         i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
                     break;
+                case 'climb':
+                    text = i18n(e.success ? 'log-climb' : 'log-climb-fail', a,
+                        i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),
+                        e.roll, e.chance);
+                    break;
+                case 'fall':
+                    text = e.hp ? i18n('log-fall', a, formatHeight(e.height), e.hp, e.roll, e.chance) :
+                        i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
+                    break;
+                case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
@@ -431,6 +440,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -464,6 +474,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -669,6 +680,16 @@
             draw();
         },
         
+        /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
+            dialog, on a cell it chooses on the board, its own or one next to it (V.pouringId:
+            see GameView, and Items.pourTargets). It's selected, if it wasn't. */
+        startPour = (p, id) => {
+            cancelModes();
+            game.selectedId = p.id;
+            V.pouringId = id;
+            draw();
+        },
+        
         /*  The menu of what the selected piece, p, can throw now (see Throw). */
         makeThrowMenu = p => new pkg.PieceMenu(gameView, {
             items:game.throwables(p).map(it => ({
@@ -778,6 +799,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -799,6 +821,30 @@
         
         // Between the parts of the status line (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
+        
+        // The pointer says how much room there is above a cell's ground below this, in
+        // meters (see Terrain.headroomAt): what an ogre needs
+        HEADROOM_SHOWN = 3,
+        
+        // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
+        // as the liquid they make if a liquid name other than the catch-all's ("*") fits
+        // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
+        // water, 3 cm of gravel"); '' if nothing does.
+        lyingText = (x, y) => {
+            const perMm = pkg.TERRAIN_CELL_AREA * 1000,
+                depth = (ml, id) => i18n('status-mix', formatDepth(ml / perMm), pkg.items.get(id)?.name ?? id),
+                parts = Object.entries(game.mixAt(x, y) ?? {}).filter(([, ml]) => ml > 0).sort((a, b) => b[1] - a[1]),
+                isLoose = ([part]) => !!pkg.items.get(part)?.loose,
+                fluids = parts.filter(p => !isLoose(p)),
+                all = fluids.reduce((n, [, ml]) => n + ml, 0),
+                shares = Object.fromEntries(fluids.map(([f, ml]) => [f, ml / all])),
+                named = all > 0 ? pkg.liquids.nameFor(shares) : null;
+            return [
+                ...named && named.when !== '*' ? [i18n('status-mix', formatDepth(all / perMm), named.name)] :
+                    fluids.map(([f, ml]) => depth(ml, f)),
+                ...parts.filter(isLoose).map(([part, ml]) => depth(ml, part))
+            ].join(', ');
+        },
         
         // Each objective's mark, by its kind and status (see objectiveLine)
         OBJECTIVE_MARKS = {
@@ -1124,7 +1170,7 @@
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
-                appView, logName, openSheet, endTurn, encumbranceShown, afterTurn:() => gameView.afterTurn()
+                appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
             });
             
             statusTxt = new PaddedPlainText(appView, {
@@ -1163,22 +1209,26 @@
                                 attack.dist);
                     } else if (V.useMode) {
                         status = i18n('status-use');
+                    } else if (V.pouringId !== null) {
+                        // (What it's pouring out, by name: "flask")
+                        const sel = game.getSelected(), it = sel ? game.reachItem(sel, V.pouringId)?.item : null;
+                        status = i18n('status-pour', game.itemName(it ?? {kind:''}));
                     } else if (V.gotoMode) {
                         status = i18n('status-goto');
                     } else if (auto) {
                         status = auto;
                     } else if (V.hover) {
                         // A named enemy you can see under the pointer: what it is, and its status
-                        // effects. A solid, or a fixture you know of that can be broken: what
+                        // effects. A wall, or a fixture you know of that can be broken: what
                         // it is and how tough. A hole, or another fixture you know of: what it
-                        // is. Its floor: what it is, and its cost.
+                        // is. Open ground's surface: what it is, and its cost.
                         const at = game.pieceAt(V.hover.x, V.hover.y),
                             enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
                             sel = game.getSelected(),
-                            tile = game.tileAt(V.hover.x, V.hover.y),
-                            solid = tile?.kind === TILE_TYPE_SOLID ? pkg.solids.get(tile.subtype) : null,
+                            tile = game.terrainAt(V.hover.x, V.hover.y),
+                            solid = game.solidOf(tile) ?? null,
                             fixture = game.fixtureAt(V.hover.x, V.hover.y),
-                            other = fixture ? game.fixtureType(fixture) : tile?.kind === TILE_TYPE_HOLE ? pkg.holes.get(tile.subtype) : null,
+                            other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
                             known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(V.hover.x, V.hover.y));
                         if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(V.hover.x, V.hover.y)))) {
                             // With one of your pieces selected, then how it and the enemy
@@ -1197,6 +1247,14 @@
                                         status += STATUS_SEPARATOR + i18n('status-flanked-' + who, f.count, signed(f.adj));
                                     }
                                 }
+                                // In its weapon's reach but too far up or down for it (see
+                                // Attacks.meleeReaches): how far
+                                const range = game.weaponAttacks(sel).melee?.range[1] ?? 1;
+                                if (game.cellDist(sel, at) <= range && !game.meleeReaches(sel, sel.x, sel.y, at)) {
+                                    const rise = game.riseOf(sel.x, sel.y, at.x, at.y),
+                                        key = rise > 0 ? 'status-too-high' : 'status-too-low';
+                                    status += STATUS_SEPARATOR + i18n(key, formatHeight(Math.abs(rise)));
+                                }
                             }
                         } else if (known) {
                             if (solid) {
@@ -1213,7 +1271,10 @@
                                     status += i18n('status-opacity', Math.round(opacity));
                                 }
                             } else if (other) {
-                                status = other.description ? i18n('status-tile', other.name, other.description) : other.name;
+                                // (A hole's, with what lies in it)
+                                const lying = fixture ? '' : lyingText(V.hover.x, V.hover.y),
+                                    named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
+                                status = other.description ? i18n('status-tile', named, other.description) : named;
                             } else if (game.teleporterAt(V.hover.x, V.hover.y)) {
                                 // (Not where it goes: see Teleporters.js; whether it's on, and
                                 // can be turned on and off)
@@ -1231,24 +1292,46 @@
                             if (words.length) {
                                 status = i18n('status-tile', status, words.join(', '));
                             }
-                            // A floor (a floor tile, or the map's base floor where there's no
-                            // tile): what it is and, if it isn't 1, what a step onto it costs
-                            // (after any fixture on it).
-                            const floor = tile?.kind === TILE_TYPE_FLOOR ? pkg.floors.get(tile.subtype) : !tile ? game.baseFloor() : null;
+                            // Open ground's surface (its own, or its map's base surface; a
+                            // column's solid, by name: see Terrain.columnOf): what
+                            // it is and, if it isn't 1, what a step onto it costs (after any
+                            // fixture on it; from the selected piece, next to it, with the
+                            // climb: see Terrain.stepCost, and for a climb, the chance of
+                            // making it: SkillUses.climbChance), how high it is (and the room
+                            // above it, if that's low: Terrain.headroomAt), and what lies on
+                            // it.
+                            const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
+                                game.surfaceAt(V.hover.x, V.hover.y);
                             if (floor) {
                                 // (Times a fixture's you know of, if it isn't in the way.)
-                                const cost = fixture && !game.fixtureBlocks(fixture.x, fixture.y) ? floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost,
-                                    // (And what standing on it does: see Solids.js, floors.)
+                                const {x:hx, y:hy} = V.hover,
+                                    rise = sel && game.adjacent(sel, V.hover) ? game.riseOf(sel.x, sel.y, hx, hy) : 0,
+                                    onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
+                                    cost = game.climbFactor(rise) * (onIt ?
+                                        floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
+                                    top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
+                                    high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
+                                        formatHeight(Math.abs(top))) : '',
+                                    room = game.headroomAt(hx, hy),
+                                    low = room < HEADROOM_SHOWN ? i18n('status-headroom', formatHeight(room)) : '',
+                                    // (And what standing on it does: see Solids.js, surfaces.)
                                     footing = [
                                         floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
                                         floor.defenseAdj ? i18n('status-floor-defense', signed(floor.defenseAdj)) : '',
                                         floor.noJump ? i18n('status-floor-no-jump') : ''
                                     ].filter(Boolean).join(', '),
                                     rounded = Math.round(cost * 100) / 100,
-                                    named = cost === 1 ? floor.name : i18n('status-floor', floor.name, rounded),
-                                    what = footing ? named + STATUS_SEPARATOR + footing : named;
+                                    column = game.columnOf(tile),
+                                    name = column?.name ?? floor.name,
+                                    about = column ? column.description || column.material.description :
+                                        floor.description,
+                                    named = game.isClimb(rise) ?
+                                        i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
+                                        cost === 1 ? name : i18n('status-floor', name, rounded),
+                                    what = [named, high, low, lyingText(hx, hy), footing].filter(Boolean)
+                                        .join(STATUS_SEPARATOR);
                                 status = status ? status + STATUS_SEPARATOR + what :
-                                    floor.description ? i18n('status-tile', what, floor.description) : what;
+                                    about ? i18n('status-tile', what, about) : what;
                             }
                             // What's on the ground there (see Items.js).
                             const onGround = game.groundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
@@ -1506,6 +1589,7 @@
             V.jumpMode = false;
             V.attackMode = false;
             V.throwingId = null;
+            V.pouringId = null;
             V.useMode = false;
             V.useChoice = null;
             V.throwChoice = false;
@@ -1735,7 +1819,7 @@
                     return;
                 }
                 if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||
-                    V.throwChoice || V.gotoMode) {
+                    V.throwChoice || V.gotoMode || V.pouringId !== null) {
                     return;
                 }
                 if (k === 'Enter') {

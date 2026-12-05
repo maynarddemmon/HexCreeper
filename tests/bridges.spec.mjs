@@ -145,18 +145,18 @@ test('a map\'s bridges are the level_bridge solid, which nothing makes anything 
         const g = hc.app.game;
         g.mapDef = {...g.mapDef, bridges:hc.bridges.parse(pair, 'T')};
         g.reset();
-        const m = g.gameMap, tile = () => m.tiles.get(hc.cellKey(1, -10))?.subtype ?? null, out = {};
-        out.made = [tile(), m.tiles.get(hc.cellKey(61, -10))?.subtype, g.isOpen(1, -10)];
+        const m = g.gameMap, tile = () => m.terrain.get(hc.cellKey(1, -10))?.solid ?? null, out = {};
+        out.made = [tile(), m.terrain.get(hc.cellKey(61, -10))?.solid, g.isOpen(1, -10)];
         // Generators and breaking can't change them
-        m.tiles.set(hc.cellKey(1, -10), g.makeTile(1, -10, 'floor', 'mud'));
-        m.tiles.delete(hc.cellKey(1, -10));
+        m.terrain.set(hc.cellKey(1, -10), g.makeGround(1, -10, 'mud'));
+        m.terrain.delete(hc.cellKey(1, -10));
         out.kept = tile();
         const c = g.getPlayerCore();
-        out.breakable = g.canBreak(c, m.tiles.get(hc.cellKey(1, -10)));
+        out.breakable = g.canBreak(c, m.terrain.get(hc.cellKey(1, -10)));
         // Saved and loaded, still locked
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        g.gameMap.tiles.delete(hc.cellKey(1, -10));
-        out.saved = [g.gameMap.tiles.get(hc.cellKey(1, -10))?.subtype, !!g.gameMap.bridges.byId.get('a').twin];
+        g.gameMap.terrain.delete(hc.cellKey(1, -10));
+        out.saved = [g.gameMap.terrain.get(hc.cellKey(1, -10))?.solid, !!g.gameMap.bridges.byId.get('a').twin];
         return out;
     }, [
         {id:'a', from:[0, -10], dir:'e', length:3, face:'ne', to:{bridge:'b'}},
@@ -278,7 +278,7 @@ test('sight and the line of fire go through a bridge; a solid past its face bloc
         out.seen = [g.inSight(62, -6), g.inSight(62, -8), g.inSight(62, -2)];
         out.way = (({dist, bridge}) => [dist, bridge?.id])(g.wayTo(c, {x:62, y:-8}));
         out.fire = !!g.lineOfFire(c, {x:62, y:-8});
-        g.gameMap.tiles.set(hc.cellKey(62, -6), g.makeTile(62, -6, 'solid', 'stone_wall'));
+        g.gameMap.terrain.set(hc.cellKey(62, -6), g.makeWall(62, -6, 'stone_wall'));
         g._sightKey = null;
         out.blocked = [g.lineOfFire(c, {x:62, y:-8}), g.inSight(62, -8)];
         return out;
@@ -338,6 +338,32 @@ test('drawn through a bridge: what\'s seen through it shows behind its face, and
         };
     });
     expect(r).toEqual({via:[true, 0], direct:false, row:[62, -4], beyond:[62, -6], here:[1, -1]});
+});
+
+test('in perspective, a bridge\'s row is at the ground, and what\'s over there shows whole through it, where the pointer means it', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
+        put(c, 1, -2);
+        // A wall over there, (62, -7), seen through the bridge where (1, -6) is; and one here
+        for (const [x, y] of [[62, -7], [5, 3]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
+        g._sightKey = null;
+        hc.settings.set('perspective', true);
+        // (Zoomed in, so the camera's low and it leans far)
+        V.panTo(...hc.hex.center(1, -2), false, 80);
+        V.render(performance.now());
+        // (What the pointer means at screen point (sx, sy))
+        const at = (sx, sy) => {
+                const c2 = V.cellAt(sx, sy);
+                return [c2.x, c2.y];
+            },
+            // The middle of the wall over there's top, as high as it's drawn (where it's cut
+            // off: see View.cutZ): past (1, -6)'s hex, leaning out from the middle of the view
+            [tx, ty] = V.worldToScreen(...hc.hex.center(1, -6), V.cutZ());
+        return {heights:[V.cellZ(1, -3), V.cellZ(5, 3) === V.cutZ()], top:at(tx, ty), row:at(...V.cellCenter(1, -3)),
+            leans:Math.hypot(tx - V.cellCenter(1, -6)[0], ty - V.cellCenter(1, -6)[1]) > 0.5 * V.cam.size};
+    });
+    expect(r).toEqual({heights:[0, true], top:[62, -7], row:[62, -4], leans:true});
 });
 
 test('your core stepping through a bridge takes the camera with it, and its move comes out of the twin\'s face', async ({page}) => {
