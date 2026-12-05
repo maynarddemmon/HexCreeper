@@ -14,7 +14,7 @@
 		"solidMax":3,
 		"holeMin":0,
 		"holeMax":0,
-		"wallSolid":"hedge",
+		"wallFixture":"hedge",
 		"clumpSolid":"boulder"
 	},
 	"spawnGenerator":{"type":"proximity"},

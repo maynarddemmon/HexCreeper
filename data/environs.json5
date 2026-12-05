@@ -93,14 +93,14 @@
 	// Solids: what a cell's column is made of, a wall's (see js/hc/model/Terrain.js): what
 	// each is made of ("composition", a material above) and its hit points, and optionally
 	// the colors it's drawn in ("fillColor" and "borderColor": any CSS color, or a
-	// --variable from index.html); without them it's the usual gray.
-	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. bars
-	// or a net: its opacity is its material's times its coverage. "defense" (default 0) is
-	// how hard it is to hit, as a piece's defense. A wall that can be seen
-	// through is drawn see-through too. "leaves" is the surface it leaves when it's broken
-	// (else the map's base surface). "shadowLength" is how far its shadow reaches, in
-	// hexes (else the shadow's length): how tall it is. Its shadow is as dark as its
-	// coverage.
+	// --variable from index.html); without them it's the usual gray. A wall is only ever
+	// something solid (bars, nets and hedges are fixtures: see below).
+	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. a
+	// pile of rubble: its opacity is its material's times its coverage. "defense" (default
+	// 0) is how hard it is to hit, as a piece's defense. A wall that can be seen through is
+	// drawn see-through too. "leaves" is the surface it leaves when it's broken (else the
+	// map's base surface). "shadowLength" is how far its shadow reaches, in hexes (else the
+	// shadow's length): how tall it is. Its shadow is as dark as its coverage.
 	// Maps choose which solids walls, clumps and cave rock are made of (their tile
 	// generator's attrs; see js/hc/model/map/tile/ProximityTileGenerator.js and
 	// CavernsTileGenerator.js).
@@ -114,17 +114,13 @@
 		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite", "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
 		"salt_formation":  {"name":"Salt formation",   "composition":"halite",  "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2"},
 		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "leaves":"loose_stone"},
-		"wooden_barricade":{"name":"Wooden barricade", "composition":"pinewood",  "hp":8,  "fillColor":"#7a5a3c", "borderColor":"#92704f"},
 		"wall_of_iron":    {"name":"Wall of iron",     "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
 		"wall_of_fungus":  {"name":"Wall of fungus",   "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
 		"wall_of_flesh":   {"name":"Wall of flesh",    "composition":"flesh",     "hp":6,  "fillColor":"#9c5058", "borderColor":"#b6666f"},
-		"hedge":           {"name":"Hedge",            "composition":"vegetable", "hp":4,  "fillColor":"#3e6a3a", "borderColor":"#518447", "leaves":"dirt_floor"},
 		"glass_wall":      {"name":"Glass wall",       "composition":"glass",     "hp":4,  "fillColor":"#9cc8d8", "borderColor":"#c4e4ee"},
 		"ice_wall":        {"name":"Ice wall",         "composition":"ice",       "hp":6,  "fillColor":"#9cf", "borderColor":"#e8f4f8", "leaves":"ice"},
 		"crystal_wall":    {"name":"Crystal wall",     "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
 		"plastic_wall":    {"name":"Plastic wall",     "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
-		"iron_bars":       {"name":"Iron bars",        "composition":"iron",      "hp":10, "coverage":20, "fillColor":"#5c6168", "borderColor":"#7c838c"},
-		"net":             {"name":"Net",              "composition":"rope",      "hp":3,  "coverage":30, "fillColor":"#8a7a5a", "borderColor":"#a8966e"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). You can see over a pile of
 		// rubble a little. (Stalagmites, stalactites and icicles are fixtures: see below.)
 		"cave_rock":       {"name":"Cave rock",        "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
@@ -325,6 +321,44 @@
 			"moveCost":1.5,
 			"fillColor":"#7a5a3a",
 			"borderColor":"#5a4028"
+		},
+		// Thin barriers: in the way, but you can see, throw and shoot past them (a wall is
+		// only ever something solid)
+		"iron_bars":{
+			"type":"feature",
+			"name":"Iron bars",
+			"description":"A grate of iron bars: you can see and shoot between them, but not get through.",
+			"composition":"iron",
+			"hp":10,
+			"coverage":20,
+			"cover":2,
+			"moveCost":0,
+			"fillColor":"#5c6168",
+			"borderColor":"#7c838c"
+		},
+		"net":{
+			"type":"feature",
+			"name":"Net",
+			"description":"A net of knotted rope strung across the way.",
+			"composition":"rope",
+			"hp":3,
+			"coverage":30,
+			"cover":3,
+			"moveCost":0,
+			"fillColor":"#8a7a5a",
+			"borderColor":"#a8966e"
+		},
+		// A hedge: in the way and opaque, on whatever ground it grows on (the Hedge Maze's
+		// walls: see wallFixture in js/hc/model/map/tile/ProximityTileGenerator.js)
+		"hedge":{
+			"type":"feature",
+			"name":"Hedge",
+			"description":"A thick hedge, too dense to see or push through.",
+			"composition":"vegetable",
+			"hp":4,
+			"moveCost":0,
+			"fillColor":"#3e6a3a",
+			"borderColor":"#518447"
 		},
 		"wooden_door":{
 			"type":"feature",

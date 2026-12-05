@@ -57,6 +57,9 @@
                 choice('surfaceType', 'mud', optionsOf(pkg.surfaces)),
                 // The solids walls and clumps are made of, and the surfaces holes are
                 choice('wallSolid', 'stone_wall', optionsOf(pkg.solids)),
+                // A feature walls are made of instead, on open ground ('': none, they're
+                // wallSolid)
+                choice('wallFixture', '', () => [{value:'', label:'none'}, ...fixtureOptions(FIXTURE_FEATURE)()]),
                 choice('clumpSolid', 'boulder', optionsOf(pkg.solids)),
                 choice('wallHole', 'chasm', optionsOf(pkg.surfaces)),
                 choice('clumpHole', 'pit', optionsOf(pkg.surfaces))
@@ -236,8 +239,9 @@
         // A wall along the border between a quadrant (its cells) and its neighbor (i, j),
         // on the quadrant's own side: every cell touching the neighbor, except a gap in
         // the middle (not at a corner, where another wall may meet it). Some walls are holes
-        // (wallHole) rather than solid (wallSolid). Cells with terrain, a fixture or a piece
-        // already are left as they are.
+        // (wallHole) rather than solid (wallSolid, or with a wallFixture, that feature on
+        // open ground). Cells with terrain, a fixture or a piece already are left as they
+        // are.
         // At doorChance, a solid wall's gap has a door (doorTable: see Fixtures.js) in each
         // of its cells, its sides along the wall, facing either way at random.
         placeWall: function(cells, i, j, wall) {
@@ -260,11 +264,16 @@
                 inner = border.length > 2 ? border.slice(1, -1) : border,
                 width = Math.min(inner.length, wall.door),
                 start = Math.floor(wall.start * (inner.length - width + 1)),
-                door = new Set(inner.slice(start, start + width));
+                door = new Set(inner.slice(start, start + width)),
+                // (Its own generator, for what a fixture rolls when it's made)
+                fixtureRng = this.attrs.wallFixture ?
+                    game.rngFor('wall', Q.key(cells[0].x, cells[0].y) + '|' + i + ',' + j) : null;
             for (const c of border) {
                 if (!door.has(c) && !mc.hasTerrain(c.x, c.y) && !mc.hasFixture(c.x, c.y) && !mc.pieceAt(c.x, c.y)) {
                     if (wall.hole) {
                         mc.setHole(c.x, c.y, this.attrs.wallHole);
+                    } else if (fixtureRng) {
+                        mc.setFixture(c.x, c.y, this.attrs.wallFixture, fixtureRng, FIXTURE_FEATURE);
                     } else {
                         mc.setWall(c.x, c.y, this.attrs.wallSolid);
                     }

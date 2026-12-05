@@ -140,6 +140,21 @@ test('door widths come from the settings; walls with no door never close a quadr
     expect(r).toEqual({three:[3, 3, 3, 3, 3, 3], first:1, others:true});
 });
 
+test('with a wallFixture, walls are that feature, on open ground: in the way, and blocking sight', async ({page}) => {
+    await startGame(page);
+    await wallsOnly(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, T = g.gameMap.tileGenerator.attrs;
+        T.wallFixture = 'hedge';
+        T.doorChance = 0;
+        window.walls.regenerate();
+        const hedges = [...g.gameMap.fixtures.values()];
+        return {terrain:g.gameMap.terrain.size, hedges:hedges.length > 0 && hedges.every(f => f.subtype === 'hedge'),
+            inTheWay:hedges.every(f => !g.isOpen(f.x, f.y)), opaque:hedges.every(f => g.seeThrough(f.x, f.y) === 0)};
+    });
+    expect(r).toEqual({terrain:0, hedges:true, inTheWay:true, opaque:true});
+});
+
 test('a share of walls are holes', async ({page}) => {
     await startGame(page);
     await wallsOnly(page);
