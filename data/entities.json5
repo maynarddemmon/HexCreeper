@@ -14,9 +14,12 @@
 	// given; "none" leaves nothing but what it had). "butchered": {"difficulty":n,
 	// "items":[...]}: what butchering its corpse gives on a success (a Butchering check
 	// against difficulty: see js/hc/model/SkillUses.js), as an enemy's "items"; one without it
-	// can't be butchered.
+	// can't be butchered. "body": what's in its body, as an enemy's "items" (see
+	// js/hc/model/Liquids.js, Bodies): its blood, milliliters of it (5000 for a human), which
+	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
 	"species":{
 		"human":{
+			"body":[{"kind":"blood", "count":5000}],
 			"name":"Human",
 			"description":"Adaptable, curious and stubborn.",
 			"damage":[1, 2],
@@ -34,6 +37,7 @@
 			"slots":10
 		},
 		"dwarf":{
+			"body":[{"kind":"blood", "count":5000}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
 			"damage":[1, 2],
@@ -63,6 +67,7 @@
 			"slots":10
 		},
 		"elf":{
+			"body":[{"kind":"blood", "count":4500}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
 			"damage":[1, 2],
@@ -104,6 +109,7 @@
 			"slots":9
 		},
 		"halfling":{
+			"body":[{"kind":"blood", "count":2500}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
 			"corpse":"small_corpse",
@@ -122,6 +128,7 @@
 			"slots":7
 		},
 		"gnome":{
+			"body":[{"kind":"blood", "count":2000}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
 			"corpse":"small_corpse",
@@ -140,6 +147,7 @@
 			"slots":8
 		},
 		"half_elf":{
+			"body":[{"kind":"blood", "count":4800}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
 			"damage":[1, 2],
@@ -157,6 +165,7 @@
 			"slots":10
 		},
 		"half_orc":{
+			"body":[{"kind":"blood", "count":5500}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
 			"damage":[1, 2],
@@ -174,6 +183,7 @@
 			"slots":10
 		},
 		"goblin":{
+			"body":[{"kind":"blood", "count":2500}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
@@ -193,6 +203,7 @@
 			"slots":5
 		},
 		"hobgoblin":{
+			"body":[{"kind":"blood", "count":5500}],
 			"extends":"goblin",
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
@@ -209,6 +220,7 @@
 			"slots":8
 		},
 		"kobold":{
+			"body":[{"kind":"blood", "count":2000}],
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
@@ -228,6 +240,7 @@
 			"slots":5
 		},
 		"orc":{
+			"body":[{"kind":"blood", "count":6500}],
 			"name":"Orc",
 			"description":"Big, fierce and brutal raiders.",
 			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":[2, 4]}]},
@@ -245,6 +258,7 @@
 			"slots":10
 		},
 		"ogre":{
+			"body":[{"kind":"blood", "count":15000}],
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
@@ -263,6 +277,7 @@
 			"slots":12
 		},
 		"creeper":{
+			"body":[{"kind":"ichor", "count":2000}],
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
 			"corpse":"husk",

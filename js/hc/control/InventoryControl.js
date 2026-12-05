@@ -79,7 +79,7 @@
                             actions.fill = why(game.fillProblem(p, it.id));
                         }
                         // Food, a drink, or a flask (to drink what's in it)
-                        if (game.isConsumable(kind) || kind.inventory?.fluids) {
+                        if (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids) {
                             actions.consume = why(game.consumeProblem(p, it.id));
                         }
                         // What it carries itself can be equipped (or unequipped), and what's worn
@@ -158,20 +158,20 @@
                     // A stream or pool's section: something to drink, or fill a flask from
                     sourceSection = s => ({
                         ref:s.ref, title:where(s.floor.name, s.dir), totals:null, open:true, expanded:null, rows:[],
-                        note:['inv-source', pkg.items.get(s.fluid)?.name ?? s.fluid], drink:why(game.drinkProblem(p, s.ref))
+                        note:['inv-source', game.liquidName(game.liquidOf(s.fluid, 1))], drink:why(game.drinkProblem(p, s.ref))
                     }),
-                    // What eating or drinking a dose of a kind would do for p, in words ("thirst
-                    // +25, HP +2.5"), or that it does nothing (see Items.consumeEffects)
+                    // What eating or drinking a dose of a kind (or a liquid) would do for p, in
+                    // words ("thirst +25, HP +2.5"), or that it does nothing (see
+                    // Items.consumeEffects)
                     consumeWords = kind => {
                         const words = Object.entries(game.consumeEffects(p, kind)).filter(([, v]) => v)
                             .map(([e, v]) => i18n('consume-' + e, (v > 0 ? '+' : '') + Number(v.toFixed(2))));
                         return words.length ? words.join(', ') : i18n('consume-nothing');
                     },
                     consumeTip = (key, what, it) =>
-                        i18n(key, what, cost(game.consumeCostOf(p, it)), consumeWords(game.itemKind(it))),
+                        i18n(key, what, cost(game.consumeCostOf(p, it)), consumeWords(game.consumedAs(it))),
                     sourceTip = (what, ref) => {
-                        const fluid = game.fluidSources(p).find(s => s.ref === ref)?.fluid;
-                        return consumeTip('tip-drink-from', what, {kind:fluid});
+                        return consumeTip('tip-drink-from', what, game.sourceDrink(p, ref) ?? {kind:''});
                     },
                     cost = n => formatAp(n),
                     qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '';

@@ -469,8 +469,8 @@
             if (!this.weariness(p) && stat.isFull()) this.wake(p);
         },
         
-        /*  Piece p wakes, if it's asleep (and not passed out: that wakes it only when it
-            wears off; see Effects.js). */
+        /*  Piece p wakes, if it's asleep (and not passed out: that wakes it only when its
+            blood alcohol is down far enough; see Liquids.updateDrink). */
         wake: function(p) {
             if (this.isAsleep(p) && !this.isPassedOut(p)) {
                 this.removeEffect(p, EFFECT_NODDING_OFF);
@@ -486,11 +486,12 @@
             return this.piecesOf('enemy').some(e => this.cellDist(p, e) <= r && this.canSee(p, e));
         },
         
-        /*  Whether piece p of yours can rouse piece q: q's yours and asleep (not passed
-            out), next to it, and p has the points. */
+        /*  Whether piece p of yours can rouse piece q: q's yours and asleep (passed out,
+            only once its blood alcohol is down far enough: see Liquids.drinkRousable), next
+            to it, and p has the points. */
         canRouse: function(p, q) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
-                !this.isPassedOut(q) && this.adjacent(p, q) && this.canAfford(p);
+                (!this.isPassedOut(q) || this.drinkRousable(q)) && this.adjacent(p, q) && this.canAfford(p);
         },
         
         /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it
@@ -498,7 +499,11 @@
         playerRouse: function(p, q) {
             const done = this.canRouse(p, q);
             if (done) {
-                this.wake(q);
+                if (this.isPassedOut(q)) {
+                    this.updateDrink(q, true);
+                } else {
+                    this.wake(q);
+                }
                 this.spend(p);
                 this.afterPlayerAction();
             }

@@ -21,7 +21,8 @@
             cfg,
             STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
-            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS
+            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
+            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -202,7 +203,8 @@
             // turns it rested or slept (restTurns, sleepTurns: see Needs.startCooldowns)
             rexpr('restCooldown', COOLDOWN_VARS),
             rexpr('sleepCooldown', COOLDOWN_VARS),
-            rexpr('intoxicationTurns', STAT_VARS), // each stage of drink (see Effects.intoxicate)
+            rexpr('bloodAlcohol', BLOOD_ALCOHOL_VARS), // how drunk a piece is (see Liquids.js: Bodies)
+            rexpr('alcoholBurn', ALCOHOL_BURN_VARS),
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),

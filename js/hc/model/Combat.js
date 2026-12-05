@@ -140,15 +140,17 @@
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
             typical:{stat:n}, damage:[min, max], slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null}), or null if it isn't. */
+            null, body: an item list, what's in its body: see Liquids.js}), or null if it
+            isn't. */
         parseSpecies = entry => {
             const ranges = {},
                 typical = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE,
                 butchered = entry.butchered === undefined ? null : isObj(entry.butchered) &&
                     isNatNum(entry.butchered.difficulty ?? 0) && parseItemList(entry.butchered.items) ?
-                    {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined;
-            let ok = isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
+                    {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
+                body = parseItemList(entry.body);
+            let ok = !!body && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
                 (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
                 (entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill));
@@ -165,7 +167,7 @@
             return ok ? {
                 ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered
+                attackSkill:entry.attackSkill ?? null, butchered, body
             } : null;
         },
         
@@ -513,6 +515,7 @@
             p.ap = 0;
             p.effects = [];
             p.inventory = {items:[]};
+            this.giveBody(p); // (its blood: see Liquids.js)
             if (enemy) {
                 this.rollItems(p, profile.items, this.rngFor('items', p.id));
                 this.equipAll(p);

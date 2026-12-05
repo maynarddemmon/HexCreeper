@@ -19,7 +19,7 @@ JS.Packages(file => {
         'hc.STAT_VARS','hc.SLEEP_VARS','hc.COOLDOWN_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.CAPACITY_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
         'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
-        'hc.COST_VARS',
+        'hc.COST_VARS','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE'
     );
     
@@ -74,7 +74,11 @@ JS.Packages(file => {
     file(MAP_ENEMY_AI_ROOT + 'SquadAI.js').provides('hc.SquadAI').requires('hc.EnemyAI','hc.hex','hc.PIECE_TYPES');
     
     file(MODEL_ROOT + 'Effects.js').provides('hc.Effects','hc.effects').requires(
-        'hc.Subtypes','hc.STATS','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF','hc.EFFECT_RESTING','hc.EFFECT_SLEEPING'
+        'hc.Subtypes','hc.STATS','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF'
+    );
+    file(MODEL_ROOT + 'Liquids.js').provides('hc.Liquids','hc.liquids').requires(
+        'hc.attrs','hc.items','hc.effects','hc.species','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS',
+        'hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
         'hc.Subtypes','hc.attrs','hc.Items','hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED'
@@ -115,11 +119,12 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
-        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS'
+        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
+        'hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS'
     );
     file(MODEL_ROOT + 'Persistence.js').provides('hc.PersistenceManager').requires('hc.Game');
     

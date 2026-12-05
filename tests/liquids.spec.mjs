@@ -1,175 +1,266 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putTile, readData} from './helpers.mjs';
 
-/*  Liquids: what holds which (a fluid's traits, a container's withstands), what mixes
-    (fluidMixes: see js/hc/model/Items.js), pools and lava to fill from, and drink (the
-    intoxication effects: see js/hc/model/Effects.js). */
+/*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
+    drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
+    js/hc/model/Liquids.js. */
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
 });
 
-test('the data: the liquids, what they mix into, the drink effects and the salt', () => {
-    const {items, fluidMixes} = readData('items.json5', {real:true}),
-        {materials, solids, holes, floors} = readData('environs.json5', {real:true}),
-        {effects, rules} = readData('rules.json5', {real:true});
-    for (const id of ['water', 'salt_water', 'brackish_water', 'blood', 'oil', 'slime', 'wine', 'ale', 'mead', 'whisky',
-        'lava', 'honey', 'vinegar', 'milk', 'sap', 'tar', 'fat', 'ichor', 'quicksilver']) {
+test('the data: fluids, mixes, names, traits, the drink effects, blood and salt', () => {
+    const {items, liquidMixes, liquidNames, liquidTraits} = readData('items.json5', {real:true}),
+        {effects, rules} = readData('rules.json5', {real:true}),
+        {species} = readData('entities.json5', {real:true});
+    for (const id of ['water', 'alcohol', 'malt', 'grape', 'blood', 'oil', 'slime', 'honey', 'milk', 'sap', 'vinegar',
+        'tar', 'fat', 'ichor', 'quicksilver', 'lava', 'liquid']) {
         expect(items[id]?.fluid, id).toBe(true);
     }
-    expect(items.lava.traits).toEqual(['hot']);
-    expect(items.vial.inventory).toMatchObject({fluids:true, volume:50});
-    expect(items.vial.inventory.withstands).toBeUndefined();
+    // (Drinks are mixes now, not items)
+    for (const id of ['wine', 'ale', 'mead', 'whisky', 'salt_water', 'brackish_water']) {
+        expect(items[id], id).toBeUndefined();
+        expect(liquidMixes[id], id).toBeTruthy();
+    }
+    expect(liquidMixes.ale).toEqual({water:93, alcohol:5, malt:2});
+    expect(liquidNames.at(-1)).toMatchObject({when:'*', name:'mystery liquid'});
+    expect(liquidTraits).toEqual({hot:'lava > 0.5'});
+    expect([items.alcohol.absorbed, items.lava.mixes, items.salt_granules.dissolves, items.salt_crystal.dissolves])
+        .toEqual([true, false, 'salt_granules', 'salt_granules']);
     expect(items.ceramic_vessel.inventory.withstands).toEqual(['hot']);
-    for (const {mix, into} of fluidMixes) {
-        for (const id of [...mix, into]) expect(items[id], id).toBeTruthy();
-        expect(items[into].fluid).toBe(true);
-    }
-    for (const id of ['wine', 'ale', 'mead', 'whisky']) expect(items[id].intoxicates, id).toBe('tipsy');
-    expect([effects.tipsy.worse, effects.drunk.worse, effects.smashed.worse]).toEqual(['drunk', 'smashed', 'passed_out']);
-    expect([effects.drunk.wearsInto, effects.smashed.wearsInto, effects.passed_out.wearsInto]).toEqual(['tipsy', 'drunk', 'tipsy']);
-    expect(effects.passed_out.sleeps).toBe(true);
-    expect(rules.intoxicationTurns).toBe('100 - con');
-    expect(materials.halite.debris.map(d => d.kind)).toEqual(['salt_crystal', 'salt_granules']);
-    expect([solids.halite_wall.composition, solids.salt_formation.composition]).toEqual(['halite', 'halite']);
-    expect(holes.lava_pool.fluid).toBe('lava');
-    for (const id of ['brine_pool', 'brackish_pool', 'blood_pool', 'oil_pool', 'slime_pool', 'tar_pool']) {
-        expect(floors[id].extends, id).toBe('pool');
-        expect(items[floors[id].fluid]?.fluid, id).toBe(true);
-    }
-});
-
-test('a vial holds any liquid but lava; a ceramic vessel holds lava too; one liquid at a time', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, vial = g.makeItem('vial'), pot = g.makeItem('ceramic_vessel'),
-            lava = () => g.makeItem('lava', 10), out = [];
-        out.push(g.addProblem(vial, lava()), g.addProblem(pot, lava()), g.addProblem(vial, g.makeItem('wine', 10)));
-        out.push(g.addItem(pot, lava()), g.addProblem(pot, g.makeItem('wine', 10)), g.addProblem(pot, g.makeItem('salt_granules')));
-        return out;
-    });
-    expect(r).toEqual(['hot', '', '', '', 'unmixable', 'solid']);
-});
-
-test('what mixes: salt in water makes brine (one at a time, used up); slime in water, brackish water', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, vial = g.makeItem('vial'), out = [],
-            salt = g.makeItem('salt_granules', 10);
-        // (Nothing to mix with: only a fluid goes in)
-        out.push(g.addProblem(vial, salt));
-        g.addItem(vial, g.makeItem('water', 30));
-        out.push(g.fitCount(vial, salt), g.addProblem(vial, salt, 1), g.addProblem(vial, salt));
-        out.push(g.addItem(vial, g.makeItem('salt_granules', 1)), vial.inventory.items.map(i => [i.kind, i.count]));
-        // Brine and salt don't mix again
-        out.push(g.addProblem(vial, salt, 1));
-        const flask = g.makeItem('flask');
-        g.addItem(flask, g.makeItem('water', 100));
-        out.push(g.addProblem(flask, g.makeItem('slime', 20)), g.addItem(flask, g.makeItem('slime', 20)));
-        out.push(flask.inventory.items.map(i => [i.kind, i.count]));
-        // Either way round
-        const flask2 = g.makeItem('flask');
-        g.addItem(flask2, g.makeItem('slime', 20));
-        g.addItem(flask2, g.makeItem('water', 5));
-        out.push(flask2.inventory.items.map(i => [i.kind, i.count]));
-        return out;
-    });
-    expect(r).toEqual([
-        'solid', 1, '', 'capacity', '', [['salt_water', 30]], 'solid',
-        '', '', [['brackish_water', 120]], [['brackish_water', 25]]
+    const drink = ['tipsy', 'drunk', 'smashed', 'passed_out', 'alcohol_poisoning'];
+    expect(drink.map(id => effects[id].bloodAlcohol)).toEqual([0.02, 0.08, 0.11, 0.16, 0.3]);
+    expect(drink.map(id => !!effects[id].sleeps)).toEqual([false, false, false, true, true]);
+    expect([effects.passed_out.wakesAt, effects.passed_out.rousableAt, effects.alcohol_poisoning.hurts])
+        .toEqual(['tipsy', 'drunk', 1]);
+    expect([rules.bloodAlcohol, rules.alcoholBurn]).toEqual(['alcohol / blood * 8', 'blood * con / 400000']);
+    expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([
+        [{kind:'blood', count:5000}], [{kind:'blood', count:15000}], [{kind:'ichor', count:2000}]
     ]);
 });
 
-test('moving salt into a flask of water uses up one, and the water is brine', async ({page}) => {
+test('a liquid is named for its one fluid, or by the first name whose formula holds', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, name = (...parts) => {
+                const it = g.makeItem(parts[0][0], parts[0][1]);
+                for (const [id, ml] of parts.slice(1)) g.mixInto(it, g.makeItem(id, ml));
+                return [g.itemName(it), g.liquidDose(it)];
+            };
+        return {
+            water:name(['water', 250]),
+            ale:name(['ale', 250]),
+            wine:name(['wine', 250]),
+            mead:name(['mead', 250]),
+            whisky:name(['whisky', 50]),
+            brine:name(['salt_water', 250]),
+            brackish:name(['brackish_water', 250]),
+            watered:name(['water', 200], ['wine', 200]),
+            cloudy:name(['water', 990], ['blood', 10]),
+            mystery:name(['oil', 100], ['water', 100]),
+            aleParts:g.makeItem('ale', 250).parts
+        };
+    });
+    expect(r).toEqual({
+        water:['water', 250], ale:['ale', 250], wine:['wine', 250], mead:['mead', 250], whisky:['whisky', 50],
+        brine:['salt water', 250], brackish:['brackish water', 250], watered:['watered-down drink', 250],
+        cloudy:['cloudy water', 250], mystery:['mystery liquid', 250],
+        aleParts:{water:232.5, alcohol:12.5, malt:5}
+    });
+});
+
+test('what holds a liquid: any mix that doesn\'t have a trait it can\'t withstand; lava mixes with nothing', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, vial = g.makeItem('vial'), pot = g.makeItem('ceramic_vessel'), pouch = g.makeItem('flask'),
+            out = [];
+        out.push(g.addProblem(vial, g.makeItem('lava', 10)), g.addProblem(pot, g.makeItem('lava', 10)),
+            g.addProblem(vial, g.makeItem('ale', 10)), g.addProblem(vial, g.makeItem('salt_granules')));
+        g.addItem(pot, g.makeItem('lava', 100));
+        out.push(g.addProblem(pot, g.makeItem('water', 10)), g.addProblem(pot, g.makeItem('salt_granules')));
+        // (Wine in water: the two together)
+        g.addItem(pouch, g.makeItem('water', 100));
+        out.push(g.addProblem(pouch, g.makeItem('wine', 100)), g.addItem(pouch, g.makeItem('wine', 100)),
+            pouch.inventory.items.length, g.itemName(pouch.inventory.items[0]), pouch.inventory.items[0].count);
+        return out;
+    });
+    expect(r).toEqual(['hot', '', '', 'solid', 'unmixable', 'unmixable', '', '', 1, 'watered-down drink', 200]);
+});
+
+test('salt dissolves into what holds a liquid, all that fits, as so much of it; then it\'s salt water', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), salt = g.makeItem('salt_granules', 5);
-        g.gameMap.rules.placeCost = '0';
         g.addItem(c, flask);
         g.addItem(c, salt);
-        g.addItem(flask, g.makeItem('water', 100));
+        g.addItem(flask, g.makeItem('water', 240));
         c.ap = g.apMax(c);
         const out = [g.moveCount(c, salt.id, flask.id)];
         g.playerTransfer(c, salt.id, flask.id);
-        out.push(g.countOf(c, 'salt_granules'), flask.inventory.items.map(i => [i.kind, i.count]));
+        const liquid = flask.inventory.items[0];
+        out.push(g.countOf(c, 'salt_granules'), liquid.count, liquid.parts, g.itemName(liquid));
         return out;
     });
-    expect(r).toEqual([{count:5, fits:1}, 4, [['salt_water', 100]]]);
+    expect(r).toEqual([{count:5, fits:5}, 0, 250, {water:240, salt_granules:10}, 'salt water']);
 });
 
-test('a lava pool is a source: a flask fills from the water beside it, a ceramic vessel from the lava', async ({page}) => {
-    await putTile(page, 1, 0, 'hole', 'lava_pool');
+test('some of a liquid poured into something else takes each fluid in its share', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), pot = g.makeItem('ceramic_vessel'), out = [];
-        g.gameMap.rules.apPool = '10';
-        c.ap = g.apMax(c);
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), vial = g.makeItem('vial');
         g.addItem(c, flask);
-        g.addItem(c, pot);
-        out.push(g.fluidSources(c).map(s => s.fluid), g.fillProblem(c, flask.id), g.drinkProblem(c, 'source:1,0'));
-        g.gameMap.tiles.set(g.key(0, 1), {x:0, y:1, kind:'floor', subtype:'pool'});
-        out.push(g.fillProblem(c, flask.id), g.playerFill(c, flask.id), g.countOf(flask, 'water'));
+        g.addItem(c, vial);
+        g.addItem(flask, g.makeItem('ale', 200));
+        const ale = flask.inventory.items[0];
         c.ap = g.apMax(c);
-        out.push(g.playerFill(c, pot.id), g.countOf(pot, 'lava'));
-        return out;
-    });
-    expect(r).toEqual([['lava'], 'hot', 'inedible', '', true, 250, true, 1000]);
-});
-
-test('drink: tipsy, drunk, smashed, passed out, each worse and for 100 - con turns; it wears off a stage at a time', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = [], wine = hc.items.get('wine'),
-            turns = 100 - c.stats.con,
-            stage = () => {
-                const e = g.intoxicationOn(c);
-                return e ? [e.id, e.countdown === turns ? 'turns' : e.countdown] : null;
-            },
-            dex = () => g.statVars(c).dex - c.stats.dex,
-            tickTo = () => {
-                g.intoxicationOn(c).countdown = 1;
-                g.tickEffects();
-                return [stage()?.[0] ?? null, g.isAsleep(c)];
-            };
-        if (!g.hasNeeds(c)) g.giveNeeds(c);
-        out.push(g.isConsumable(wine), turns > 1);
-        for (let i = 0; i < 4; i++) {
-            g._consume(c, wine, 250);
-            out.push([...stage(), dex()]);
-        }
-        // Passed out: asleep, and nothing wakes it
-        out.push(g.isAsleep(c), g.isSleeping(c), g.canAfford(c, 0));
-        g.breakRest(c);
-        g.wake(c);
-        out.push(g.isAsleep(c));
-        // Drinking more, passed out, is more of the same
-        g._consume(c, wine, 250);
-        out.push(stage()[0]);
-        // Wearing off: passed out → tipsy (awake) → gone; smashed → drunk
-        out.push(tickTo(), tickTo());
-        g.intoxicate(c, 'tipsy');
-        g.intoxicate(c, 'tipsy');
-        g.intoxicate(c, 'tipsy');
-        out.push(tickTo(), dex());
+        const out = [g.moveCount(c, ale.id, vial.id)];
+        g.playerTransfer(c, ale.id, vial.id);
+        out.push(ale.count, ale.parts, vial.inventory.items[0].parts, g.countOf(c, 'alcohol'));
         return out;
     });
     expect(r).toEqual([
-        true, true,
-        ['tipsy', 'turns', -1], ['drunk', 'turns', -2], ['smashed', 'turns', -4], ['passed_out', 'turns', -4],
-        true, true, false, true, 'passed_out',
-        ['tipsy', false], [null, false],
-        ['drunk', false], -2
+        {count:200, fits:50}, 150, {water:139.5, alcohol:7.5, malt:3}, {water:46.5, alcohol:2.5, malt:1}, 10
     ]);
 });
 
-test('a rouse can\'t wake a passed-out piece', async ({page}) => {
+test('drinking a liquid does what each of its fluids does for its share; its alcohol goes into the blood', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('canteen');
+        g.addItem(c, flask);
+        g.addItem(flask, g.makeItem('ale', 500));
+        // (Points to spare, so drinking doesn't end the turn, when some alcohol would go)
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        const effects = what => Object.fromEntries(Object.entries(g.consumeEffects(c, g.liquidOf(what, 250)))
+                .map(([e, v]) => [e, Math.round(v * 100) / 100])),
+            out = [{...g.bloodOf(c).parts}, effects('ale'), effects('whisky').quench];
+        out.push(g.playerConsume(c, flask.id), flask.inventory.items[0].count, g.bloodOf(c).parts.alcohol,
+            g.bloodAlcohol(c), g.intoxicationOn(c)?.id);
+        return out;
+    });
+    // (Thirst and hunger are full in a new game, so what they gain counts for less: see
+    // Needs.consumedGain)
+    expect(r[0]).toEqual({blood:5000});
+    expect(r[1].satiates).toBeGreaterThan(0);
+    expect(r[1].quench).toBeGreaterThan(r[2]);
+    expect(r.slice(3)).toEqual([true, 250, 12.5, 0.02, 'tipsy']);
+});
+
+test('blood alcohol: tipsy, drunk, smashed, passed out (asleep, and nothing wakes it), alcohol poisoning', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            set = ml => {
+                g.bloodOf(c).parts.alcohol = ml;
+                g.updateDrink(c);
+                return [g.bloodAlcohol(c), g.intoxicationOn(c)?.id ?? null, g.isAsleep(c)];
+            };
+        out.push(set(5), set(15), set(55), set(72), set(105));
+        // Out cold: being hurt, or rested, doesn't wake it; nor does its blood alcohol
+        // coming down to drunk (but a rouse could)
+        g.breakRest(c);
+        g.wake(c);
+        out.push(g.isAsleep(c), set(60), g.drinkRousable(c), set(72), g.drinkRousable(c));
+        // Down to tipsy, it wakes
+        out.push(set(45));
+        // Poisoned: it loses HP each turn (see tickBodies), and is out cold
+        out.push(set(200));
+        const hp = g.hpShown(c);
+        g.tickBodies();
+        out.push(hp - g.hpShown(c), set(180));
+        return out;
+    });
+    expect(r).toEqual([
+        [0.008, null, false], [0.024, 'tipsy', false], [0.088, 'drunk', false], [0.1152, 'smashed', false],
+        [0.168, 'passed_out', true],
+        true, [0.096, 'passed_out', true], true, [0.1152, 'passed_out', true], false,
+        [0.072, 'tipsy', false],
+        [0.32, 'alcohol_poisoning', true],
+        1, [0.288, 'passed_out', true]
+    ]);
+});
+
+test('each turn the alcoholBurn rule\'s alcohol goes; a drink effect lasts till its blood alcohol drops below it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), blood = g.bloodOf(c);
+        blood.parts.alcohol = 20;
+        g.updateDrink(c);
+        const burn = g.alcoholBurn(c), out = [burn === 5000 * g.statVars(c).con / 400000, g.intoxicationOn(c).countdown];
+        g.tickBodies();
+        out.push(Math.round((20 - blood.parts.alcohol) * 1e6) / 1e6 === Math.round(burn * 1e6) / 1e6);
+        // (Till it's gone)
+        for (let i = 0; i < 1000 && g.intoxicationOn(c); i++) {
+            g.tickBodies();
+            g.tickEffects();
+        }
+        // (Not all of it: the last of it is too little to count)
+        out.push(g.intoxicationOn(c) ?? null, blood.parts.alcohol > 0 && blood.parts.alcohol < 12.5);
+        // Its countdown, then: how long till 0.02% (12.5 ml) at that rate, plus the turn
+        return {out, expected:Math.max(2, Math.ceil(7.5 / burn) + 1)};
+    });
+    expect(r.out[0]).toBe(true);
+    expect(r.out[1]).toBe(r.expected);
+    expect(r.out.slice(2)).toEqual([true, null, true]);
+});
+
+test('alcohol poisoning can kill', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.bloodOf(c).parts.alcohol = 250;
+        g.updateDrink(c);
+        g.changeHp(c, -(g.hpShown(c) - 1));
+        g.tickBodies();
+        return [g.pieces.has(c.id), g.bloodOf(c) !== null];
+    });
+    expect(r).toEqual([false, true]);
+});
+
+test('a piece passed out can be roused once its blood alcohol is down to drunk', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.setGold(100);
         g.playerPlace(1, 0, c);
         const q = g.pieceAt(1, 0);
         g.playerWait();
-        g.intoxicate(q, 'tipsy');
-        g.intoxicate(q, 'tipsy');
-        g.intoxicate(q, 'tipsy');
-        g.intoxicate(q, 'tipsy');
-        return [g.isAsleep(q), g.canRouse(c, q), g.useActions(c, 1, 0)];
+        g.bloodOf(q).parts.alcohol = 105;
+        g.updateDrink(q);
+        const out = [g.intoxicationOn(q).id, g.canRouse(c, q)];
+        g.bloodOf(q).parts.alcohol = 60;
+        g.updateDrink(q);
+        c.ap = g.apMax(c);
+        out.push(g.intoxicationOn(q).id, g.canRouse(c, q), g.playerRouse(c, q), g.isAsleep(q), g.intoxicationOn(q).id);
+        return out;
     });
-    expect(r).toEqual([true, false, []]);
+    expect(r).toEqual(['passed_out', false, 'passed_out', true, true, false, 'drunk']);
+});
+
+test('pools and lava pools are sources of their liquids: what will go in a flask, or a ceramic vessel', async ({page}) => {
+    await putTile(page, 1, 0, 'hole', 'lava_pool');
+    await putTile(page, 0, 1, 'floor', 'brine_pool');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), pot = g.makeItem('ceramic_vessel'), out = [];
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        g.addItem(c, flask);
+        g.addItem(c, pot);
+        out.push(g.fluidSources(c).map(s => s.fluid).sort(), g.drinkProblem(c, 'source:1,0'), g.drinkProblem(c, 'source:0,1'));
+        out.push(g.playerFill(c, flask.id), g.itemName(flask.inventory.items[0]), g.countOf(flask, 'water'));
+        c.ap = g.apMax(c);
+        // (The vessel fills from the first source in reach whose liquid it could take:
+        // the lava, next to it that way first)
+        out.push(g.playerFill(c, pot.id), g.itemName(pot.inventory.items[0]));
+        return out;
+    });
+    expect(r).toEqual([['lava', 'salt_water'], 'inedible', '', true, 'salt water', 241.25, true, 'lava']);
+});
+
+test('a piece\'s body is its own: its blood, saved with it, and left in its remains', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [{...g.bloodOf(c).parts}, g.countOf(c, 'blood')];
+        g.bloodOf(c).parts.alcohol = 10;
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        const again = g.getPlayerCore();
+        out.push(g.bloodOf(again).parts);
+        g.changeHp(again, -1000);
+        const corpse = g.groundAt(again.x, again.y)?.inventory.items.find(it => it.body);
+        out.push(corpse?.body.inventory.items[0].parts.blood);
+        return out;
+    });
+    expect(r).toEqual([{blood:5000}, 0, {blood:5000, alcohol:10}, 5000]);
 });

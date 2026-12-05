@@ -119,6 +119,10 @@
         SLEEP_VARS: [VAR_LEVEL, ...STATS, 'fatigue', 'lowerFatigue', 'upperFatigue'],
         // the cooldown rules' (see Needs.startCooldowns): turns rested and slept
         COOLDOWN_VARS: [VAR_LEVEL, ...STATS, 'restTurns', 'sleepTurns'],
+        // the bloodAlcohol rule's (see Liquids.js: Bodies): alcohol and blood, in milliliters
+        BLOOD_ALCOHOL_VARS: ['alcohol', 'blood'],
+        // the alcoholBurn rule's: blood, and the piece's level and stats
+        ALCOHOL_BURN_VARS: ['blood', VAR_LEVEL, ...STATS],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
         // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its

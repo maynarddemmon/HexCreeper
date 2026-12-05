@@ -8,7 +8,7 @@
 		"backgrounds":[[1,"*"]]
 	},
 	"species":{
-		"human":{"name":"Human","description":"Adaptable, curious and stubborn.","damage":[1,2],"playable":true,"stats":{"str":[3,10,18],"agl":[3,10,18],"con":[3,10,18],"dex":[3,10,18],"int":[3,10,18],"wis":[3,10,18],"wil":[3,10,18],"cha":[3,10,18]}},
+		"human":{"name":"Human","description":"Adaptable, curious and stubborn.","damage":[1,2],"playable":true,"body":[{"kind":"blood","count":5000}],"stats":{"str":[3,10,18],"agl":[3,10,18],"con":[3,10,18],"dex":[3,10,18],"int":[3,10,18],"wis":[3,10,18],"wil":[3,10,18],"cha":[3,10,18]}},
 		"goblin":{"name":"Goblin","description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.","stats":{"str":[4,8,14],"agl":[6,12,18],"con":[4,8,14],"dex":[4,10,16],"int":[3,6,12],"wis":[3,8,14],"wil":[3,6,12],"cha":[3,6,12]},"damage":[1,4],"corpse":"small_corpse"}
 	},
 	"backgrounds":{

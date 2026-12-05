@@ -170,8 +170,12 @@
                         if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);
                         }
-                        if (!pkg.Items.defineMixes(data.fluidMixes ?? [])) {
-                            console.warn('fluidMixes should be a list of {"mix":[a, b], "into":c}:', data.fluidMixes);
+                        // Liquids (see Liquids.js: after the items, their fluids)
+                        for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
+                        for (const it of pkg.items.list()) {
+                            if (it.dissolves && !pkg.items.get(it.dissolves)) {
+                                console.warn('Item', it.id, 'dissolves as', it.dissolves, 'which there is none of');
+                            }
                         }
                         // What decays where (see Decayable.js: insideOf): each item category or
                         // kind, fixture type or kind named, there is.
@@ -195,22 +199,11 @@
                             if (it.category && !pkg.Items.categories().includes(it.category)) {
                                 console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
                             }
-                            if (it.intoxicates && !pkg.effects.get(it.intoxicates)?.intoxication) {
-                                console.warn('Item', it.id, 'intoxicates with', it.intoxicates, 'which is no drink effect');
-                            }
-                        }
-                        for (const {mix, into} of pkg.Items.mixes()) {
-                            for (const id of [...mix, into]) {
-                                if (!pkg.items.get(id)) console.warn('Fluid mix', mix.join(' + '), 'has item', id, 'which there is none of');
-                            }
-                            if (pkg.items.get(into) && !pkg.items.get(into).fluid) {
-                                console.warn('Fluid mix', mix.join(' + '), 'makes', into, 'which is no fluid');
-                            }
                         }
                         for (const e of pkg.effects.list()) {
-                            for (const id of [e.worse, e.wearsInto].filter(Boolean)) {
-                                if (!pkg.effects.get(id)?.intoxication) {
-                                    console.warn('Effect', e.id, 'leads to', id, 'which is no drink effect');
+                            for (const id of [e.wakesAt, e.rousableAt].filter(Boolean)) {
+                                if ((pkg.effects.get(id)?.bloodAlcohol ?? null) === null) {
+                                    console.warn('Effect', e.id, 'wakes at', id, 'which is no drink effect');
                                 }
                             }
                         }
@@ -244,8 +237,8 @@
                         }
                         for (const [what, list] of [['Floor', pkg.floors.list()], ['Hole', pkg.holes.list()]]) {
                             for (const f of list) {
-                                if (f.fluid && !pkg.items.get(f.fluid)?.fluid) {
-                                    console.warn(what, f.id, 'has fluid', f.fluid, 'which is no fluid item');
+                                if (f.fluid && !pkg.liquids.isLiquidId(f.fluid)) {
+                                    console.warn(what, f.id, 'has fluid', f.fluid, 'which is no fluid or liquid mix');
                                 }
                             }
                         }
@@ -264,6 +257,13 @@
                         // Entities
                         pkg.species.define(data.species);
                         pkg.backgrounds.define(data.backgrounds);
+                        for (const sp of pkg.species.list()) {
+                            for (const {kind} of sp.body ?? []) {
+                                if (!pkg.items.get(kind)) {
+                                    console.warn('Species', sp.id, 'has in its body', kind, 'which there is none of');
+                                }
+                            }
+                        }
                         for (const s of pkg.species.list()) {
                             for (const b of s.backgrounds ?? []) {
                                 if (!pkg.backgrounds.get(b)) console.warn('Species', s.id, 'allows background', b, 'which there is none of');

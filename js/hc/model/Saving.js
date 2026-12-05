@@ -77,7 +77,8 @@
                 lootOpened:this.lootOpened,
                 lootTaken:this.lootTaken,
                 pieces:[...this.pieces.values()].map(p => ({
-                    ...p, inventory:structuredClone(p.inventory), skills:structuredClone(p.skills ?? {}),
+                    ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
+                    skills:structuredClone(p.skills ?? {}),
                     vitals:this.vitalsToData(p)
                 })),
                 lastSaveTurn:this.lastSaveTurn,
@@ -234,6 +235,7 @@
                         ...p, trail, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
                         skillPoints:{...p.skillPoints},
                         inventory:structuredClone(p.inventory),
+                        body:structuredClone(p.body ?? {inventory:{items:[]}}),
                         // (Skills there are none of now are dropped)
                         skills:Object.fromEntries(Object.entries(p.skills).filter(([id]) => pkg.skills.get(id))
                             .map(([id, s]) => [id, {...s}]))

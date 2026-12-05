@@ -9,6 +9,7 @@
         Combat.js     stats, levels, attacks, action points, rally
         Effects.js    status effects
         Items.js      items, inventories and equipment
+        Liquids.js    liquids (mixes of fluids), and bodies: blood, and drink
         Needs.js      thirst, hunger, fatigue and rest
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, loot, doors and other fixtures
@@ -29,7 +30,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
             pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
+            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals, pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -655,6 +656,7 @@
                 this.gameMap.spawnGenerator.turnEnded();
                 this.tickVitals();
                 this.tickNeeds();
+                this.tickBodies();
             })) return;
             each(() => {
                 this.recoverAp();

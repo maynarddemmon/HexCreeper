@@ -21,9 +21,9 @@ test('the data is init.json5\'s tables and those of the files it includes: rules
     }))));
     expect(r).toEqual({
         tables:[
-            'backgrounds', 'character', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures', 'floors', 'fluidMixes',
-            'holes', 'itemCategories', 'items', 'maps', 'materials', 'rules', 'shadow', 'skillGroups', 'skills', 'solids',
-            'species'
+            'backgrounds', 'character', 'defaultMap', 'effects', 'enemies', 'enemyGroups', 'fixtures', 'floors',
+            'holes', 'itemCategories', 'items', 'liquidMixes', 'liquidNames', 'liquidTraits', 'maps', 'materials', 'rules',
+            'shadow', 'skillGroups', 'skills', 'solids', 'species'
         ],
         maps:true, rules:'number', species:true, solids:true
     });

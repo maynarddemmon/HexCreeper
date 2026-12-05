@@ -16,9 +16,10 @@
 	//   inventory: if things can be put in it: {"capacity", "weight", "volume"}, the most
 	//              it can hold (each without limit if not given). One that holds things
 	//              doesn't stack. Its own volume should allow for what it holds.
-	//              "fluids":true: it holds fluids (a flask), and only them (one at a time:
-	//              see "fluidMixes"); "withstands":[traits]: the fluid traits it can hold
-	//              (none if not given: lava's "hot" only goes in what withstands it).
+	//              "fluids":true: it holds a liquid (a flask), and only that (any mix of
+	//              fluids: see "liquidMixes"); "withstands":[traits]: the liquid traits it
+	//              can hold (none if not given: what's "hot" goes only in what withstands
+	//              it; see "liquidTraits").
 	//   equip:     if a piece can equip it, or use it as a weapon: {"slot", "damage",
 	//              "penetration", "armor"}. slot: "weapon", "offhand", "body", "head",
 	//              "hands" or "feet", or none (it can't be equipped, but it can be thrown:
@@ -62,13 +63,18 @@
 	//              shorter by its weight (see js/hc/model/Animation.js)
 	//   dose:      how many of it a drink or a bite is (1 if not given)
 	//   consumeCost: what eating or drinking it costs (the consumeCost rule's if not given)
-	//   fluid:     true for a fluid (water): it goes only in what holds fluids, and is
-	//              counted in milliliters (its volume is 1)
-	//   traits:    a fluid's traits, ["hot"] (lava): it goes only in what withstands all of
-	//              them (see inventory)
-	//   intoxicates: drinking it makes a piece this status effect (an alcohol's "tipsy"),
-	//              or the next worse one if it's already in that chain (see rules.json5:
-	//              effects, "worse")
+	//   fluid:     true for a fluid (water, alcohol): one of what a liquid is made of (see
+	//              js/hc/model/Liquids.js). There are no items of a fluid: one made (a
+	//              canteen's water, say) is a liquid of it alone, which goes only in what
+	//              holds fluids, counted in milliliters (its volume is 1). What a dose of
+	//              it does, a liquid does for the share of it there is.
+	//   absorbed:  true for a fluid that goes into the blood of whoever drinks it (alcohol:
+	//              see Liquids.js, Bodies)
+	//   mixes:     false for a fluid that mixes with nothing else (lava): what holds it holds
+	//              only it
+	//   dissolves: what it becomes in a liquid, a fluid's id ("salt_granules": salt): it
+	//              can go into what holds a liquid, becoming that much of it (its volume
+	//              in milliliters), and does what it does there
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
@@ -91,16 +97,39 @@
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
 	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
-	// What fluids make mixed (see js/hc/model/Items.js: fluidMix): {"mix":[a, b], "into":c}.
-	// Putting b in something holding a (or a in what holds b, both fluids) turns what's
-	// there into c: two fluids, their volumes together; a fluid and something that isn't
-	// (salt), all of the fluid, and one of the other used up. Fluids no mix names can't
-	// go in the same thing.
-	"fluidMixes":[
-		{"mix":["water", "salt_granules"], "into":"salt_water"},
-		{"mix":["water", "salt_crystal"], "into":"salt_water"},
-		{"mix":["water", "slime"], "into":"brackish_water"}
+	
+	// Liquids (see js/hc/model/Liquids.js): a liquid is a mix of fluids (the items with
+	// "fluid":true), so much of each, in milliliters. Pour two together and they mix.
+	// Mixes to make by name, as a fluid's id is (a canteen's contents, a pool's "fluid"):
+	// {"id":{"fluid":share, ...}}, the shares in any proportion.
+	"liquidMixes":{
+		"ale":{"water":93, "alcohol":5, "malt":2},
+		"wine":{"water":85, "alcohol":12, "grape":3},
+		"mead":{"water":78, "alcohol":12, "honey":10},
+		"whisky":{"water":60, "alcohol":40},
+		"salt_water":{"water":96.5, "salt_granules":3.5},
+		"brackish_water":{"water":70, "slime":30}
+	},
+	// What a liquid is called: the name of the fluid it's all of, if it is; else the first
+	// of these whose "when" holds (a formula of each fluid's share, 0 to 1, by its id: 0
+	// for one that isn't there; "*" for any), with what drinking it is ("dose", in
+	// milliliters: its main fluid's, if not given) and "description" (its fluids', if not).
+	"liquidNames":[
+		{"when":"alcohol > 0.3", "name":"whisky", "dose":50, "description":"Strong spirit: a shot is 50 ml."},
+		{"when":"alcohol > 0.08 && grape > 0.01", "name":"wine", "description":"Wine: a cup is a quarter of a liter."},
+		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "description":"Honey wine: a cup is a quarter of a liter."},
+		{"when":"alcohol > 0.03 && malt > 0.01", "name":"ale", "description":"Ale: a mug is a quarter of a liter."},
+		{"when":"water > 0.9 && salt_granules > 0.02", "name":"salt water", "description":"Sea-salty water: drinking it leaves you thirstier."},
+		{"when":"water > 0.5 && slime > 0.25", "name":"brackish water", "description":"Murky water: it quenches, a little."},
+		{"when":"water > 0.5 && alcohol > 0.005", "name":"watered-down drink"},
+		{"when":"water > 0.9", "name":"cloudy water"},
+		{"when":"*", "name":"mystery liquid", "description":"Who knows what's in it."}
 	],
+	// What a liquid is like, that what holds it must withstand (see "inventory"): a trait's
+	// id, and when the liquid has it (a formula of its fluids' shares, as for names).
+	"liquidTraits":{
+		"hot":"lava > 0.5"
+	},
 	
 	"items":{
 		// Money
@@ -470,30 +499,46 @@
 			"dose":250,
 			"quench":250
 		},
-		// More liquids (see "fluidMixes", below, for what they make mixed)
-		"salt_water":{
+		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
+		// goes into the blood (see js/hc/model/Liquids.js, Bodies), and its malt, grape
+		// or honey are a little food.
+		"alcohol":{
 			"category":"drink",
-			"name":"salt water",
-			"plural":"salt water",
-			"description":"Sea-salty water: drinking it leaves you thirstier.",
-			"material":"water",
+			"name":"alcohol",
+			"plural":"alcohol",
+			"description":"Pure spirit: it goes to your head, and leaves you thirstier.",
+			"material":"alcohol",
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
-			"dose":250,
-			"quench":-60
+			"absorbed":true,
+			"dose":50,
+			"quench":-40
 		},
-		"brackish_water":{
-			"category":"drink",
-			"name":"brackish water",
-			"plural":"brackish water",
-			"description":"Murky water: it quenches, a little.",
-			"material":"water",
+		"malt":{
+			"category":"food",
+			"name":"malt",
+			"plural":"malt",
+			"description":"Malted grain, steeped: what ale is brewed from.",
+			"material":"malt",
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
-			"dose":250,
-			"quench":100
+			"dose":5,
+			"satiates":10
+		},
+		"grape":{
+			"category":"food",
+			"name":"grape juice",
+			"plural":"grape juice",
+			"description":"Pressed grapes: what wine is made from.",
+			"material":"grape",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"dose":10,
+			"satiates":5,
+			"quench":10
 		},
 		"milk":{
 			"category":"drink",
@@ -533,59 +578,6 @@
 			"dose":250,
 			"quench":60,
 			"satiates":20
-		},
-		"wine":{
-			"category":"drink",
-			"name":"wine",
-			"plural":"wine",
-			"description":"Wine: a cup is a quarter of a liter. It goes to your head.",
-			"material":"wine",
-			"volume":1,
-			"stack":1000000,
-			"fluid":true,
-			"dose":250,
-			"quench":120,
-			"intoxicates":"tipsy"
-		},
-		"ale":{
-			"category":"drink",
-			"name":"ale",
-			"plural":"ale",
-			"description":"Ale: a mug is a quarter of a liter. It goes to your head.",
-			"material":"ale",
-			"volume":1,
-			"stack":1000000,
-			"fluid":true,
-			"dose":250,
-			"quench":160,
-			"intoxicates":"tipsy"
-		},
-		"mead":{
-			"category":"drink",
-			"name":"mead",
-			"plural":"mead",
-			"description":"Honey wine: a cup is a quarter of a liter. It goes to your head.",
-			"material":"mead",
-			"volume":1,
-			"stack":1000000,
-			"fluid":true,
-			"dose":250,
-			"quench":120,
-			"satiates":20,
-			"intoxicates":"tipsy"
-		},
-		"whisky":{
-			"category":"drink",
-			"name":"whisky",
-			"plural":"whisky",
-			"description":"Strong spirit: a shot is 50 ml. It goes to your head.",
-			"material":"whisky",
-			"volume":1,
-			"stack":1000000,
-			"fluid":true,
-			"dose":50,
-			"quench":-10,
-			"intoxicates":"tipsy"
 		},
 		"honey":{
 			"category":"food",
@@ -688,8 +680,20 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
-			"dose":250,
-			"traits":["hot"]
+			"mixes":false,
+			"dose":250
+		},
+		// What a liquid is, as an item: what holds fluids holds one, a mix of them (see
+		// js/hc/model/Liquids.js). Its name, description, weight and dose are its fluids'.
+		"liquid":{
+			"category":"drink",
+			"name":"liquid",
+			"plural":"liquid",
+			"description":"",
+			"material":"water",
+			"volume":1,
+			"stack":1000000000,
+			"fluid":true
 		},
 		
 		// Medical (see js/hc/model/SkillUses.js)
@@ -874,19 +878,23 @@
 		"salt_crystal":{
 			"category":"material",
 			"name":"salt crystal",
-			"description":"A chunk of rock salt.",
+			"description":"A chunk of rock salt: it dissolves in water.",
 			"material":"halite",
 			"volume":20,
-			"stack":20
+			"stack":20,
+			"dissolves":"salt_granules"
 		},
 		"salt_granules":{
 			"category":"material",
 			"name":"salt",
 			"plural":"salt",
-			"description":"A pinch of salt granules.",
+			"description":"A pinch of salt granules: they dissolve in water, and make you thirsty.",
 			"material":"halite",
 			"volume":2,
-			"stack":100
+			"stack":100,
+			"dissolves":"salt_granules",
+			"dose":5,
+			"quench":-350
 		},
 		
 		// Containers
