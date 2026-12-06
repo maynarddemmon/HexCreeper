@@ -32,9 +32,9 @@
         /*  Each section's columns, left to right: id, width (the least, for name, which
             takes what's left), and whether it sorts (sort). The rest hold buttons, with no
             heading but the section's own actions:
-                use       Eat or Drink, and Fill (something that holds fluids), from its
-                          left, between separators; for a stream or pool, Drink; Here, in a
-                          Transfer
+                use       Eat or Drink, and Fill and Pour (something that holds fluids),
+                          from its left, between separators; for a stream or pool, Drink;
+                          Here, in a Transfer, and Fill, choosing where to fill from
                 take      Take, or Equip or Unequip for what can be (icons)
                 drop      Drop (an icon)
                 transfer  Transfer (an icon)
@@ -44,7 +44,7 @@
             {id:'name', width:150, flex:1, sort:true},
             {id:'weight', width:120, sort:true},
             {id:'volume', width:120, sort:true},
-            {id:'use', width:112},
+            {id:'use', width:150},
             {id:'take', width:28},
             {id:'drop', width:28},
             {id:'transfer', width:28},
@@ -206,13 +206,16 @@
                     ''); eased: whether it's equipped, counting for less (shown green);
                     count: a container's count against its limit, in words, or null; rows:
                     what's in it, likewise; actions: {take,
-                    drop, transfer, equip, consume, fill, collect}, each why it can't be
-                    done, '' if it can, if it's offered: equip is Equip, or Unequip for
-                    what's equipped; consume Eat, or Drink for a fluid), in the order to
+                    drop, transfer, equip, consume, fill, pour, collect}, each why it can't
+                    be done, '' if it can, if it's offered: equip is Equip, or Unequip for
+                    what's equipped; consume Eat, or Drink for a fluid); fillFrom: the refs of
+                    the sources it could be filled from (Fill asks which, if there's more
+                    than one), in the order to
                     show them unsorted (see Items.inventoryOrder). A section for a stream
                     or pool (something to drink from, not to put things in) has drink (why
                     it can't be drunk from, or '') and note (what to say in place of its
-                    rows: an I18N key, or [key, ...its values]).
+                    rows: an I18N key, or [key, ...its values]); so does one below the
+                    piece (somewhere to put things, what's in it out of reach), shut or not.
                 onSheet()   switches to the piece's character sheet (Character, on the
                     left of the footer)
                 onEndTurn()  ends the turn (Space), the dialog staying open
@@ -221,16 +224,18 @@
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
-                    drinkFrom, fill}: each action's tooltip, of what it's for in words (and
-                    its id, or for drinkFrom the source's ref)
+                    drinkFrom, fill, fillFrom, pour}: each action's tooltip, of what it's for
+                    in words (and its id, or for drinkFrom the source's ref; for fillFrom,
+                    the source's title)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
+                fillProblem(id, ref)  why item id can't be filled from the source ref names
                 quantity(action, id, ref)  for take, drop or transfer (to holder ref):
                     {count, fits, label}, how many of item id there are, how many of them
                     can go, and what it is in words; or null (see move)
                 onAction(action, id, ref, count)  does an action (take, drop, transfer,
-                    equip, unequip, eat, drink, fill or drinkFrom): to item id (to holder
-                    ref, for transfer; no more than count of it, if given), or for
-                    drinkFrom, to ref */
+                    equip, unequip, eat, drink, fill, pour or drinkFrom): to item id (to
+                    holder ref, for transfer; from source ref, for fill, if given; no more
+                    than count of it, if given), or for drinkFrom, to ref */
         show: function(opts) {
             this.callSuper();
             this._opts = opts;
@@ -252,7 +257,7 @@
             const self = this,
                 scroller = self.getContentView().getIDE(),
                 scrollTop = scroller.scrollTop,
-                {describe, tips, hereProblem, onAction, onToggle, quantity} = self._opts,
+                {describe, tips, hereProblem, fillProblem, onAction, onToggle, quantity} = self._opts,
                 moving = self._moving,
                 sort = self._sort,
                 container = self._container,
@@ -308,7 +313,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, collect} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, pour, collect} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -328,7 +333,10 @@
                         if (row[id + 'Tip']) text.title = row[id + 'Tip'];
                     }
                     if (moving) {
-                        if (row.container && row.id !== moving.id) here(useGroup(cell('use')), row.id, item);
+                        // (Filling, nothing here: see the sections)
+                        if (!moving.fill && row.container && row.id !== moving.id) {
+                            here(useGroup(cell('use')), row.id, item);
+                        }
                         return;
                     }
                     // Equip or Unequip if it can be (Take would only say to unequip what's worn
@@ -343,13 +351,20 @@
                             cell('take'), 'take', tips.take(row.label, row.stack), take, move('take', row.id), item
                         );
                     }
-                    // Eat or Drink, and Fill
+                    // Eat or Drink, and Fill (choosing from where, if there's more than one) and
+                    // Pour
                     const uses = [];
                     if (consume != null) {
                         const action = row.fluid ? 'drink' : 'eat';
                         uses.push([action, tips[action](row.label, row.id), consume, act(action, row.id)]);
                     }
-                    if (fill != null) uses.push(['fill', tips.fill(row.label), fill, act('fill', row.id)]);
+                    if (fill != null) {
+                        uses.push(['fill', tips.fill(row.label), fill, (row.fillFrom ?? []).length > 1 ? () => {
+                            self._moving = {id:row.id, label:row.name, fill:true};
+                            self.refresh();
+                        } : act('fill', row.id)]);
+                    }
+                    if (pour != null) uses.push(['pour', tips.pour(row.label), pour, act('pour', row.id)]);
                     if (uses.length) {
                         const group = useGroup(cell('use'));
                         uses.forEach(([action, tip, problem, onClick], i) => {
@@ -427,7 +442,15 @@
                         {textColor:colorTextMuted}, ICON_SIZE
                     );
                     if (totals) for (const id of NUMERIC) hdrs[id].addText(CELL_PAD, totals[id], NUMBER, ICON_SIZE);
-                    if (moving) {
+                    if (moving?.fill) {
+                        // (Filling: from a stream or pool)
+                        if (section.drink != null) {
+                            actionBtn(
+                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title),
+                                fillProblem(moving.id, section.ref), act('fill', moving.id, section.ref), data, true
+                            );
+                        }
+                    } else if (moving) {
                         // (A stream isn't somewhere to put anything.)
                         if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);
                     } else if (section.drink != null) {
@@ -441,7 +464,7 @@
                     }
                     grid.setLocked(false);
                     if (!section.open) {
-                        note(box, 'inv-shut');
+                        note(box, section.note ?? 'inv-shut');
                     } else if (section.expanded !== false && !section.rows.length) {
                         note(box, section.note ?? 'inv-nothing');
                     }
@@ -455,12 +478,12 @@
             if (moving) {
                 new Text(top, {
                     x:MOVING_X, valign:'middle', width:GRID_WIDTH - MOVING_X - 64,
-                    text:i18n('inv-moving', moving.label),
+                    text:i18n(moving.fill ? 'inv-filling' : 'inv-moving', moving.label),
                     fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'
                 }).enableEllipsis();
                 const cancel = new UnderlineBtn(top, {
                     align:'right', alignOffset:padding, valign:'middle', fontSize:fontSizeMedium,
-                    text:i18n('btn-cancel'), tooltip:i18n('tip-cancel-transfer')
+                    text:i18n('btn-cancel'), tooltip:i18n(moving.fill ? 'tip-cancel-fill' : 'tip-cancel-transfer')
                 }, [{doActivated:() => {
                     self._moving = null;
                     self.refresh();
@@ -472,7 +495,8 @@
             scroller.scrollTop = scrollTop;
         },
 
-        /*  Esc (or ×) in a Transfer leaves it (then closes). */
+        /*  Esc (or ×) in a Transfer, or choosing where to fill from, leaves it (then
+            closes). */
         doClose: function() {
             if (this._moving) {
                 this._moving = null;

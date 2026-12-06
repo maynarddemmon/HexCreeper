@@ -6,8 +6,9 @@
 
     pkg.InventoryControl(deps) makes one, for the App: deps are appView (what the dialog
     goes in), logName(who, first) (a piece's name, as the log says it), openSheet(p) (its
-    character sheet: the dialog's Character), endTurn() (Space, in the dialog) and
-    afterTurn() (after an action: GameView.afterTurn). It gives open(p). */
+    character sheet: the dialog's Character), endTurn() (Space, in the dialog),
+    startPour(p, id) (Pour: where, on the board) and afterTurn() (after an action:
+    GameView.afterTurn). It gives open(p). */
 (pkg => {
     'use strict';
 
@@ -15,7 +16,7 @@
         {view:V, formatAp, formatWeight, formatVolume} = pkg,
         {game, draw} = V;
     
-    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, afterTurn}) => {
+    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn}) => {
         let inventoryDialog; // (made the first time it's opened)
         
         const
@@ -74,9 +75,11 @@
                                 carried ? (it.equipped ? {} : {drop:why(game.dropProblem(p, it.id))}) :
                                 {take:why(game.takeProblem(p, it.id))},
                             slot = kind.equip?.slot;
-                        // Something that holds fluids is filled.
+                        // Something that holds fluids is filled (from where, if there's a choice),
+                        // and poured out.
                         if (kind.inventory?.fluids) {
                             actions.fill = why(game.fillProblem(p, it.id));
+                            actions.pour = why(game.pourProblem(p, it.id));
                         }
                         // Food, a drink, or a flask (to drink what's in it)
                         if (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids) {
@@ -117,20 +120,22 @@
                             label:it.equipped ? i18n('item-equipped', name, i18n('slot-' + game.slotOf(it))) : name,
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
+                            fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
                             rows:rows(it, carried, party)
                         };
                     }),
                     // A row for another piece of yours next to p (top: see Items.reachHolders),
-                    // what it carries under it, its totals against its limits
-                    memberRow = ({ref, holder:q, dir}) => {
+                    // what it carries under it (not below p, where things can only be put),
+                    // its totals against its limits
+                    memberRow = ({ref, holder:q, dir, down}) => {
                         const t = game.inventoryTotals(q), shown = totals(q, true),
-                            name = where(logName(game.whoOf(q), true), dir);
+                            name = where(logName(game.whoOf(q), true), dir, down);
                         return {
                             id:ref, name, label:name, type:i18n('inv-party-member'), rank:categories.length + 1,
                             weight:t.weight, volume:t.volume, eased:false, count:shown.count,
                             weightText:shown.weight, volumeText:shown.volume, weightTip:'', volumeTip:'',
                             container:true, expanded:q.expanded !== false, equipped:false, fluid:false, actions:{},
-                            rows:rows(q, false, true)
+                            rows:down ? [] : rows(q, false, true)
                         };
                     },
                     // What holder holds, against its limits (but the ground's), in words
@@ -148,17 +153,19 @@
                             volume:part(t.volume, l.volume, formatVolume)
                         };
                     },
-                    // Something named, where it is: "Chest (here)", "Stream (east)"
-                    where = (name, dir) => dir < 0 ? i18n('inv-fixture-here', name) :
-                        i18n('inv-fixture-near', name, i18n('dir-' + dir)),
-                    title = ({ref, holder, dir}) => ref === 'piece' ? i18n('inv-carried') :
+                    // Something named, where it is: "Chest (here)", "Stream (east)", "On the
+                    // ground (east, below)" (too far down to reach: see Items.reachHolders)
+                    where = (name, dir, down = false) => dir < 0 ? i18n('inv-fixture-here', name) :
+                        i18n(down ? 'inv-fixture-below' : 'inv-fixture-near', name, i18n('dir-' + dir)),
+                    title = ({ref, holder, dir, down}) => ref === 'piece' ? i18n('inv-carried') :
                         ref === 'ground' ? i18n('inv-ground') :
-                        ref.startsWith('near:') ? where(i18n('inv-ground'), dir) :
-                        where(game.fixtureType(holder).name, dir),
+                        ref.startsWith('near:') ? where(i18n('inv-ground'), dir, down) :
+                        where(game.fixtureType(holder).name, dir, down),
                     // A stream or pool's section: something to drink, or fill a flask from
                     sourceSection = s => ({
-                        ref:s.ref, title:where(s.floor.name, s.dir), totals:null, open:true, expanded:null, rows:[],
-                        note:['inv-source', game.liquidName(game.liquidOf(s.fluid, 1))], drink:why(game.drinkProblem(p, s.ref))
+                        ref:s.ref, title:where(s.surface.name, s.dir), totals:null, open:true, expanded:null, rows:[],
+                        note:['inv-source', game.liquidName(game.liquidOfShares(s.shares, 1))],
+                        drink:why(game.drinkProblem(p, s.ref))
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
                     // words ("thirst +25, HP +2.5"), or that it does nothing (see
@@ -181,16 +188,20 @@
                     describe:() => {
                         const tops = game.reachHolders(p),
                             party = tops.filter(top => top.ref.startsWith('party:'));
+                        // (Below p, down a climb, somewhere to put things, what's there out of
+                        // reach: see Items.reachHolders)
                         return [
                             ...tops.filter(top => !party.includes(top)).map(top => ({
                                 ref:top.ref,
                                 title:title(top),
-                                totals:top.open ?
+                                totals:top.open && !top.down ?
                                     totals(top.holder, top.ref !== 'ground' && !top.ref.startsWith('near:')) : null,
                                 open:top.open,
-                                expanded:top.ref.startsWith('fixture:') ? top.holder.expanded !== false : null,
+                                expanded:top.ref.startsWith('fixture:') && !top.down ?
+                                    top.holder.expanded !== false : null,
                                 gold:top.ref === 'piece',
-                                rows:top.open ? rows(top.holder, top.ref === 'piece') : []
+                                rows:top.open && !top.down ? rows(top.holder, top.ref === 'piece') : [],
+                                ...top.down ? {note:top.open ? 'inv-below' : 'inv-below-shut'} : {}
                             })),
                             // Your pieces next to it, together (each with what it carries)
                             ...party.length ? [{
@@ -217,11 +228,14 @@
                         drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drinkFrom:sourceTip,
                         fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
+                        fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
+                        pour:what => i18n('tip-pour', what, cost(game.pourCost(p))),
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
                         ))
                     },
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
+                    fillProblem:(id, ref) => why(game.fillProblem(p, id, ref)),
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
@@ -238,6 +252,12 @@
                         afterAction();
                     },
                     onAction:(action, id, ref, count) => {
+                        // Pour asks where, on the board (see App: Pour), so the dialog goes.
+                        if (action === 'pour') {
+                            inventoryDialog.hide();
+                            startPour(p, id);
+                            return;
+                        }
                         const done = action === 'equip' || action === 'unequip' ?
                                 game.playerEquip(p, id, action === 'unequip') :
                             action === 'take' ? game.playerTake(p, id, count) :
@@ -247,7 +267,7 @@
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
-                            game.playerFill(p, id);
+                            game.playerFill(p, id, ref ?? null);
                         if (done) afterTurn();
                         afterAction();
                     }

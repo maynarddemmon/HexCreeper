@@ -3,7 +3,7 @@ import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T,
 
 const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
-// Plays a few turns so there's something worth saving: placed pieces, moves, tiles seen.
+// Plays a few turns so there's something worth saving: placed pieces, moves, cells seen.
 const playABit = page => page.evaluate(() => {
     const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs;
     g.setGold(100);
@@ -24,7 +24,7 @@ const snapshot = page => page.evaluate(() => {
     return {
         turn:g.turn, gold:g.goldHeld(), lootTaken:g.lootTaken, over:g.over, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius,
         pieces:[...g.pieces.values()].map(p => JSON.stringify(p)).sort(),
-        tiles:[...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort(),
+        terrain:[...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort(),
         components:[T.type, g.gameMap.spawnGenerator.type, g.gameMap.enemyAI.type, JSON.stringify(g.gameMap.enemyAI.attrs)], rules:JSON.stringify(g.gameMap.rules),
         terrainQuads:sorted(T.terrainQuads), tiledQuads:sorted(T.tiledQuads), visitedQuads:sorted(T.visitedQuads),
         seenCells:sorted(g.gameMap.seenCells), borders:[...T.borders].map(String).sort(), corePath:g.gameMap.corePath,
@@ -231,32 +231,32 @@ test('a save loaded carries its turn, so it can\'t be saved at once; saveLockout
     expect(r).toEqual([true, true, false, true, null, false, 10, true]);
 });
 
-test('a map\'s tiles and seen cells are saved small, and come back as they were, hp and all', async ({page}) => {
+test('a map\'s terrain and seen cells are saved small, and come back as they were, hp and all', async ({page}) => {
     await startGame(page);
     await playABit(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, m = g.gameMap;
         g.cellsInSight();
-        // A solid hit (less than its whole hp), and a floor with something of its own on it
-        const wall = g.makeTile(4, -3, 'solid', 'stone_wall'), mud = g.makeTile(-4, 2, 'floor', 'mud');
+        // A wall hit (less than its whole hp), and open ground with something of its own on it
+        const wall = g.makeWall(4, -3, 'stone_wall'), mud = g.makeGround(-4, 2, 'mud');
         wall.hp = Math.max(1, wall.hp - 1);
         mud.note = {a:1};
-        m.tiles.set(g.key(4, -3), wall);
-        m.tiles.set(g.key(-4, 2), mud);
+        m.terrain.set(g.key(4, -3), wall);
+        m.terrain.set(g.key(-4, 2), mud);
         const data = JSON.parse(JSON.stringify(g.exportToObj())), saved = data.maps[0],
             copy = new hc.Game();
         copy.importFromObj(data);
         const same = store => [...store.values()]
-                .every(t => JSON.stringify(copy.world.tiles.get(g.key(t.x, t.y))) === JSON.stringify(t)),
+                .every(t => JSON.stringify(copy.world.terrain.get(g.key(t.x, t.y))) === JSON.stringify(t)),
             seen = [...m.seenCells].sort((a, b) => a - b);
         return {
-            packed:[Array.isArray(saved.tiles.keys), saved.tiles.keys.length === m.tiles.size,
-                saved.tiles.hp.length >= 1, saved.tiles.more.length],
-            tiles:[copy.world.tiles.size === m.tiles.size, same(m.tiles)],
+            packed:[Array.isArray(saved.terrain.keys), saved.terrain.keys.length === m.terrain.size,
+                saved.terrain.hp.length >= 1, saved.terrain.more.length],
+            terrain:[copy.world.terrain.size === m.terrain.size, same(m.terrain)],
             seen:JSON.stringify([...copy.world.seenCells].sort((a, b) => a - b)) === JSON.stringify(seen),
-            // (Smaller by far than a list of the tiles: a few bytes a tile)
-            small:JSON.stringify(saved.tiles).length < 8 * m.tiles.size
+            // (Smaller by far than a list of the records)
+            small:JSON.stringify(saved.terrain).length < JSON.stringify([...m.terrain.values()]).length / 4
         };
     });
-    expect(r).toEqual({packed:[true, true, true, 1], tiles:[true, true], seen:true, small:true});
+    expect(r).toEqual({packed:[true, true, true, 1], terrain:[true, true], seen:true, small:true});
 });

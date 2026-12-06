@@ -62,15 +62,15 @@ test('a part of a point is the chance of one more', async ({page}) => {
     expect(r.wood_scraps).toBeLessThan(130);
 });
 
-test('a solid still standing drops its debris on the open cell next to it nearest the attacker; broken, on its own', async ({page}) => {
+test('a wall still standing drops its debris on the open cell next to it nearest the attacker; broken, on its own', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            wall = g.makeTile(2, 0, hc.TILE_TYPE_SOLID, 'stone_wall');
-        g.gameMap.tiles.set(g.key(2, 0), wall);
+            wall = g.makeWall(2, 0, 'stone_wall');
+        g.gameMap.terrain.set(g.key(2, 0), wall);
         g.gameMap.rules.damageRoll = '21';       // (granite's DR is 13: 8 a blow)
-        const out = [g.damageSolid(wall, c), window.groundKinds(1, 0), window.groundKinds(2, 0)];
+        const out = [g.damageWall(wall, c), window.groundKinds(1, 0), window.groundKinds(2, 0)];
         wall.hp = 8;
-        out.push(g.damageSolid(wall, c), window.groundKinds(2, 0));
+        out.push(g.damageWall(wall, c), window.groundKinds(2, 0));
         return out;
     });
     expect(r).toEqual([false, {rock:2, pebbles:8}, {}, true, {rock:2, pebbles:8}]);

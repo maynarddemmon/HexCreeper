@@ -1,9 +1,18 @@
 /*  Shared view state (pkg.view): the canvas and camera, the game being shown, the
-    current input mode, and helpers for drawing cells in either grid shape. */
+    current input mode, and helpers for drawing cells in either grid shape.
+    
+    The board is drawn flat, or in perspective (a preference: see cfg.PERSPECTIVE), as a
+    camera over the middle of the view would see it: what's higher drawn bigger, and
+    pushed out from the middle, what's lower smaller, drawn in toward it (see scaleAt),
+    the camera as high over the ground you're looking at (the focus) as the zoom has it.
+    Each cell is drawn as high as cellZ says, cut off where it'd come too near the camera
+    (see cutZ), and what's drawn on a cell (cellCenter, addCellPath) is on its top, as
+    drawn. */
 (pkg => {
     'use strict';
     
-    const {min:mathMin, max:mathMax, round:mathRound, hypot:mathHypot} = Math,
+    const {min:mathMin, max:mathMax, round:mathRound, hypot:mathHypot, floor:mathFloor, abs:mathAbs} = Math,
+        {cfg, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         // The canvas is made here and placed into the page by GameView.
         canvas = document.createElement('canvas'),
@@ -48,6 +57,8 @@
                 cam.x = x;
                 cam.y = y;
                 cam.size = size;
+                // (The focus there at once: see stepFocus)
+                focus.snap = true;
             }
             draw();
         },
@@ -98,24 +109,165 @@
             panTo((x0 + x1) / 2, (y0 + y1) / 2, true, mathMin(ZOOM_MAX, mathMax(ZOOM_MIN, size)), FRAME_MS);
         },
         
-        worldToScreen = (wx, wy) => {
-            return [
-                (wx - cam.x) * cam.size + V.W / 2,
-                (wy - cam.y) * cam.size + V.H / 2
-            ];
+        // ---- Perspective (see cfg.PERSPECTIVE) ----
+        /*  How high the camera is over the focus (see focus), in meters (a hex a meter
+            across): CAMERA times the view's diagonal, so the look is much the same at any
+            zoom (on a 1280 by 800 view, about 27 m at 56 px a hex, 11 m at 140). */
+        cameraHeight = () => cfg.PERSPECTIVE.CAMERA * mathHypot(V.W, V.H) / cam.size,
+        
+        /*  How much bigger what's z meters up is drawn than what's at the focus (smaller,
+            below it), with the board in perspective: as the camera over the middle of the
+            view sees it (see cameraHeight). 1 flat. */
+        scaleAt = z => {
+            if (!cfg.PERSPECTIVE.on) return 1;
+            const dz = z - focus.z;
+            if (!dz) return 1;
+            const h = cameraHeight();
+            return h / (h - mathMin(dz, 0.9 * h));
         },
         
-        screenToWorld = (sx, sy) => {
-            return [
-                (sx - V.W / 2) / cam.size + cam.x,
-                (sy - V.H / 2) / cam.size + cam.y
-            ];
+        /*  The focus: how high the ground you're looking at is, in meters, which the camera
+            is over (so the zoom holds there: see scaleAt), and the cut with it (see cutZ):
+            the mean of the tops of the open ground you know of among the 19 cells nearest the
+            middle of the view (FOCUS_REACH round it: not walls, holes or cells never seen),
+            or as it was, with none. It eases to a new one over PAN_MS (see stepFocus), but
+            goes straight there when the camera's put somewhere (panTo, not animated) or
+            stopped (stopPan). {z (now), from, to, t0 (when it set out), snap (to go straight
+            there next step)}. */
+        focus = {z:0, from:0, to:0, t0:0, snap:true},
+        FOCUS_REACH = 2,
+        focusTarget = () => {
+            const game = V.game,
+                seen = game.gameMap?.seenCells,
+                fog = cfg.VISION.fog;
+            if (!seen) return null;
+            const {x:cx, y:cy} = pkg.hex.cellAtWorld(cam.x, cam.y);
+            let sum = 0, n = 0;
+            for (const {x, y} of pkg.hex.disk(cx, cy, FOCUS_REACH)) {
+                if (fog && !seen.has(pkg.cellKey(x, y))) continue;
+                const t = game.terrainAt(x, y);
+                if ((game.mapAt(x, y) ?? game.gameMap).classOf(t) !== 'ground') continue;
+                sum += (t?.top ?? 0) / STEPS;
+                n++;
+            }
+            return n ? sum / n : null;
         },
         
-        // Screen position of a cell's center.
+        /*  Steps the focus (see focus) to time now, after the camera's pan (see stepPan).
+            Returns true while it's still easing. */
+        stepFocus = now => {
+            const f = focus, to = focusTarget();
+            if (to !== null && to !== f.to) Object.assign(f, {from:f.z, to, t0:now});
+            if (f.snap) Object.assign(f, {from:f.to, snap:false});
+            const t = mathMin(1, mathMax(0, (now - f.t0) / pkg.cfg.PAN_MS));
+            // (Fast, then settling, as a pan)
+            f.z = t >= 1 ? f.to : f.from + (f.to - f.from) * (1 - (1 - t) ** 3);
+            return t < 1 && f.from !== f.to;
+        },
+        
+        /*  How high the board is cut off, in meters: CUT (a fifth) of the camera's height
+            above the focus, so nothing nearer the camera than four fifths of that height is
+            drawn (see cellZ). Walls go up to their map's ceiling (6.3 m by default: see
+            GameMap.frame), so on a 1280 by 800 view they're cut about 2 m up zoomed all the
+            way in, 5.4 m at the default zoom, and whole once zoomed out past about 48 px a
+            hex. Flat too, for the shadows (see Render.drawTerrain). */
+        cutZ = () => focus.z + cfg.PERSPECTIVE.CUT * cameraHeight(),
+        
+        /*  The ground its map makes under wall or hole t, in meters (see GameMap.reliefAt),
+            worked out once for each record (records are replaced, not changed). */
+        groundUnder = new WeakMap(),
+        groundOf = t => {
+            let g = groundUnder.get(t);
+            if (g === undefined) {
+                const game = V.game;
+                groundUnder.set(t, g = (game.mapAt(t.x, t.y) ?? game.gameMap).reliefAt(t.x, t.y) / STEPS);
+            }
+            return g;
+        },
+        
+        /*  How high cell (x, y) is drawn, in meters (see heightOf), but none higher than the
+            cut (see cutZ): what's higher is drawn cut off there. */
+        cellZ = (x, y) => mathMin(heightOf(x, y), cutZ()),
+        
+        /*  How high cell (x, y) stands, in meters, as it's drawn, uncut (see cellZ): open
+            ground at its top (see Terrain.standingTop); a wall at its top too, its map's
+            ceiling (see GameMap.frame), but a level bridge's row at the ground its map makes
+            there (from in front, what's over there is drawn through it: see
+            Render.drawWindows); a hole HOLE_DEPTH below that ground (see cfg.PERSPECTIVE); a
+            cell you don't know (with fog of war, one never seen), at 0, so the fog gives
+            nothing away. Kept till what may change it does: what's on a cell, what's seen,
+            or the fog. */
+        heights = {cache:new Map(), world:null, version:-1, seen:-1, fog:null},
+        heightOf = (x, y) => {
+            const game = V.game,
+                world = game.world,
+                seen = game.gameMap.seenCells,
+                fog = cfg.VISION.fog,
+                h = heights;
+            if (h.world !== world || h.version !== world.version || h.seen !== seen.size || h.fog !== fog) {
+                h.cache.clear();
+                Object.assign(h, {world, version:world.version, seen:seen.size, fog});
+            }
+            const k = pkg.cellKey(x, y);
+            let z = h.cache.get(k);
+            if (z === undefined) {
+                z = 0;
+                const t = !fog || seen.has(k) ? game.terrainAt(x, y) : null;
+                if (t) {
+                    const kind = (game.mapAt(x, y) ?? game.gameMap).classOf(t);
+                    z = kind === 'hole' ? groundOf(t) - cfg.PERSPECTIVE.HOLE_DEPTH :
+                        kind === 'wall' && t.solid === pkg.bridges.BRIDGE_SOLID ? groundOf(t) : (t.top ?? 0) / STEPS;
+                }
+                h.cache.set(k, z);
+            }
+            return z;
+        },
+        
+        /*  How high a point is drawn, given as a cell's fractional (x, y) (a piece on its
+            way from one cell to the next, say): between the three cells round it, by how
+            near it is to each (on a line between two cells, between those two). */
+        pointZ = (x, y) => {
+            const q = mathFloor(x), r = mathFloor(y), fq = x - q, fr = y - r;
+            if (!fq && !fr) return cellZ(q, r);
+            return fq + fr <= 1 ?
+                (1 - fq - fr) * cellZ(q, r) + fq * cellZ(q + 1, r) + fr * cellZ(q, r + 1) :
+                (fq + fr - 1) * cellZ(q + 1, r + 1) + (1 - fq) * cellZ(q, r + 1) + (1 - fr) * cellZ(q + 1, r);
+        },
+        
+        /*  Where world point (wx, wy), z meters up (see scaleAt), is on the screen, and the
+            world point at screen point (sx, sy) that's z meters up. */
+        worldToScreen = (wx, wy, z = 0) => {
+            const s = cam.size * scaleAt(z);
+            return [(wx - cam.x) * s + V.W / 2, (wy - cam.y) * s + V.H / 2];
+        },
+        screenToWorld = (sx, sy, z = 0) => {
+            const s = cam.size * scaleAt(z);
+            return [(sx - V.W / 2) / s + cam.x, (sy - V.H / 2) / s + cam.y];
+        },
+        
+        // Screen position of a cell's center, on its top (see cellZ; a fractional cell's,
+        // see pointZ).
         cellCenter = (x, y) => {
             const [wx, wy] = pkg.hex.center(x, y);
-            return worldToScreen(wx, wy);
+            return worldToScreen(wx, wy, cfg.PERSPECTIVE.on ? pointZ(x, y) : 0);
+        },
+        
+        // Whether screen point (sx, sy) is inside the shape with count corners at buf[at]...
+        // ([x0, y0, x1, y1...]).
+        insideShape = (buf, at, count, sx, sy) => {
+            let inside = false;
+            for (let a = 0, b = count - 1; a < count; b = a++) {
+                const ax = buf[at + 2 * a], ay = buf[at + 2 * a + 1],
+                    bx = buf[at + 2 * b], by = buf[at + 2 * b + 1];
+                if ((ay > sy) !== (by > sy) && sx < (bx - ax) * (sy - ay) / (by - ay) + ax) inside = !inside;
+            }
+            return inside;
+        },
+        
+        // Screen positions of a cell's corners, on its top.
+        cellCorners = (x, y) => {
+            const z = cfg.PERSPECTIVE.on ? cellZ(x, y) : 0;
+            return pkg.hex.corners(x, y).map(([wx, wy]) => worldToScreen(wx, wy, z));
         },
         
         // Append a cell's outline to the current path, shrunk toward its center by
@@ -126,7 +278,7 @@
         // corner isn't joined, which at these widths doesn't show.)
         addCellPath = (x, y, insetPx = 0, scale = null) => {
             const [cx, cy] = cellCenter(x, y),
-                pts = pkg.hex.corners(x, y).map(([wx, wy]) => worldToScreen(wx, wy)),
+                pts = cellCorners(x, y),
                 rad = mathHypot(pts[0][0] - cx, pts[0][1] - cy) || 1,
                 f = scale != null ? scale : mathMax(0, 1 - insetPx / rad);
             pts.forEach(([px, py], i) => {
@@ -161,6 +313,7 @@
             throwChoice:false, // choosing what the selected piece throws (see App: Throw)
             useMode:false, // choosing the fixture next to the selected piece it does something to
             useChoice:null, // {x, y}: the fixture there, choosing which of its actions (see App: Use)
+            pouringId:null, // choosing where the selected piece pours out what's in item pouringId (see App: Pour)
             gotoMode:false, // choosing the cell the selected piece goes to (see App: Go to)
             shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)
@@ -244,12 +397,82 @@
                 the piece the camera's on (see reframe), for now. */
             framedOn: p => {framed.at = p ? {id:p.id, x:p.x, y:p.y, mapId:p.mapId} : null;},
             
-            /*  Stops a pan where it is, e.g. when the player drags or zooms. */
-            stopPan: () => {pan.current = null;},
+            /*  Stops a pan where it is, e.g. when the player drags or zooms, the focus
+                going straight where it's going (see stepFocus). */
+            stopPan: () => {
+                pan.current = null;
+                focus.snap = true;
+            },
+            stepFocus,
+            // How high the focus is now, in meters (see focus)
+            focusZ: () => focus.z,
+            cameraHeight,
+            cutZ,
             worldToScreen,
             screenToWorld,
+            scaleAt,
+            cellZ,
+            heightOf,
+            pointZ,
             cellCenter,
+            cellCorners,
+            
+            // How much bigger what's on cell (x, y) is drawn, on its top (fractional, a point
+            // between cells: see pointZ): 1 flat.
+            pointScale: (x, y) => cfg.PERSPECTIVE.on ? scaleAt(pointZ(x, y)) : 1,
+            
+            /*  While the board's being drawn, the marks on cells (highlights: see fillCell),
+                kept to be drawn with each cell (see Render.drawTerrain), by its key: [color,
+                alpha, inset (px)]... null between frames, when a mark is drawn as it's made. */
+            marks:null,
             addCellPath,
+            
+            /*  What the board was drawn as, last frame, for the pointer (see cellAt): each
+                cell's top and sides, as drawn, in the order drawn (see Render.drawTerrain):
+                n shapes, the ith from buf[off[i]]: x, y (the cell), the window it was drawn
+                through (0: none), its number of corners, then their screen positions. A
+                window is the other side of a bridge, drawn through it (see
+                Render.drawWindows): windows[w - 1], the shapes it's drawn in on the screen
+                (each [x0, y0, x1, y1...]); tag, the window being drawn (0: none). */
+            drawn:{buf:new Float64Array(1 << 15), off:new Int32Array(1 << 12), n:0, len:0, windows:[], tag:0},
+            
+            /*  Adds a shape the board was drawn as (see drawn): cell (x, y)'s, with corners
+                pts, [x0, y0, x1, y1...] on the screen. */
+            addDrawn: (x, y, pts) => {
+                const d = V.drawn, need = d.len + 4 + pts.length;
+                if (need > d.buf.length) {
+                    const buf = new Float64Array(Math.max(need, d.buf.length * 2));
+                    buf.set(d.buf);
+                    d.buf = buf;
+                }
+                if (d.n === d.off.length) {
+                    const off = new Int32Array(d.off.length * 2);
+                    off.set(d.off);
+                    d.off = off;
+                }
+                d.off[d.n++] = d.len;
+                d.buf[d.len++] = x;
+                d.buf[d.len++] = y;
+                d.buf[d.len++] = d.tag;
+                d.buf[d.len++] = pts.length / 2;
+                for (let i = 0; i < pts.length; i++) d.buf[d.len++] = pts[i];
+            },
+            
+            /*  The cell drawn at (sx, sy) on the screen last frame (the last shape drawn
+                there: see drawn; one drawn through a bridge, only inside the shapes the other
+                side is drawn in), {x, y, over (whether it was drawn through a bridge: it's
+                the cell over there)}, or null if none was. */
+            drawnAt: (sx, sy) => {
+                const {buf, off, n, windows} = V.drawn;
+                for (let i = n - 1; i >= 0; i--) {
+                    const o = off[i], tag = buf[o + 2];
+                    if (insideShape(buf, o + 4, buf[o + 3], sx, sy) &&
+                        (!tag || windows[tag - 1].some(w => insideShape(w, 0, w.length / 2, sx, sy)))) {
+                        return {x:buf[o], y:buf[o + 1], over:tag > 0};
+                    }
+                }
+                return null;
+            },
             
             // Is the cell's center on (or near) the screen?
             inView: (x, y, margin = cam.size) => {
@@ -265,16 +488,19 @@
                     through = V.portalFrom?.get(k),
                     [sx, sy] = cellCenter(x, y),
                     off = sx < 0 || sx > V.W || sy < 0 || sy > V.H;
-                return through && (off || V.portalCells?.has(k)) ? cellCenter(...through) : [sx, sy];
+                // (Through a bridge, as high as it is: see Render.drawWindows)
+                return through && (off || V.portalCells?.has(k)) ?
+                    worldToScreen(...pkg.hex.center(...through), cfg.PERSPECTIVE.on ? cellZ(x, y) : 0) : [sx, sy];
             },
             
-            // The cell at (sx, sy) on the screen: where the other side of a bridge is drawn
-            // (see Render.drawWindows), the cell over there.
+            // The cell at (sx, sy) on the screen: in perspective, the one drawn there (its top
+            // or a side: see drawnAt), else the one there at 0 (one you don't know, say); where
+            // the other side of a bridge is drawn (see Render.drawWindows), the cell over there.
             cellAt: (sx, sy) => {
-                const [wx, wy] = screenToWorld(sx, sy),
-                    c = pkg.hex.cellAtWorld(wx, wy),
-                    there = V.portalCells?.get(pkg.cellKey(c.x, c.y));
-                return there ? {x:there[0], y:there[1]} : c;
+                const drawn = cfg.PERSPECTIVE.on ? V.drawnAt(sx, sy) : null,
+                    c = drawn ?? pkg.hex.cellAtWorld(...screenToWorld(sx, sy)),
+                    there = drawn?.over ? null : V.portalCells?.get(pkg.cellKey(c.x, c.y));
+                return there ? {x:there[0], y:there[1]} : {x:c.x, y:c.y};
             },
             
             // A pointer event's position on the canvas.
@@ -328,31 +554,69 @@
             // Outline the region of cells within `range` steps of `c` (link range, a fixture's
             // area): steps through level bridges too (Terrain.step), each cell where it is, so
             // the part over there is drawn there, and through the bridge (see drawWindows),
-            // with no edge along the face.
+            // with no edge along the face. In perspective, unbroken where its cells' tops are
+            // drawn at different heights (see lineUpCorner).
             strokeRegion: (c, range, color) => {
-                const game = V.game, inR = V.regionCells(c, range);
+                const game = V.game, inR = V.regionCells(c, range),
+                    // (Whether cell (x, y)'s edge toward (dx, dy) is on the outline)
+                    out = (x, y, dx, dy) => !inR.has(pkg.cellKey(...game.step(x, y, dx, dy)));
                 ctx.beginPath();
                 for (const k of inR) {
                     const [x, y] = pkg.keyCell(k);
-                    const cs = pkg.hex.corners(x, y);
-                    for (const [dx, dy, a, b] of pkg.hex.edges) {
-                        const [nx, ny] = game.step(x, y, dx, dy);
-                        if (inR.has(pkg.cellKey(nx, ny))) continue;
-                        const [ax, ay] = worldToScreen(...cs[a]), [bx, by] = worldToScreen(...cs[b]);
-                        ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+                    const cs = cellCorners(x, y);
+                    for (let i = 0; i < 6; i++) {
+                        const [dx, dy, a, b] = pkg.hex.edges[i];
+                        if (!out(x, y, dx, dy)) continue;
+                        ctx.moveTo(...cs[a]); ctx.lineTo(...cs[b]);
+                        // (Where the outline goes on from corner b along the edge of the next
+                        // cell round it, toward the cell this edge faces)
+                        const [nx, ny] = pkg.hex.dirs[(i + 1) % 6], [fx, fy] = pkg.hex.dirs[(i + 5) % 6];
+                        if (inR.has(pkg.cellKey(x + nx, y + ny)) && out(x + nx, y + ny, fx, fy)) {
+                            V.lineUpCorner(x, y, b, x + nx, y + ny);
+                        }
                     }
                 }
                 ctx.strokeStyle = css(color); ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
                 ctx.stroke(); ctx.setLineDash([]);
             },
             
+            /*  In perspective, on from cell (x, y)'s corner c, as drawn on its top (where the
+                path is), to the same point on the top of cell (tx, ty), one of the two that
+                share it, if that's drawn higher or lower: up or down the corner between
+                them, so an outline round cells at different heights goes on unbroken (from
+                some points of view crossing itself). */
+            lineUpCorner: (x, y, c, tx, ty) => {
+                if (!cfg.PERSPECTIVE.on) return;
+                const z = cellZ(tx, ty);
+                if (mathAbs(z - cellZ(x, y)) < 0.01) return;
+                const [wx, wy] = pkg.hex.corners(x, y)[c];
+                ctx.lineTo(...worldToScreen(wx, wy, z));
+            },
+            
             sameCell: (a, b) => a && b && a.x === b.x && a.y === b.y,
             
+            // Fills a cell (a pixel in from its edges) in color: while the board's being
+            // drawn, a mark kept to be drawn with the cell (see marks).
             fillCell: (x, y, color) => {
-                ctx.beginPath();
-                addCellPath(x, y, 1);
-                ctx.fillStyle = css(color);
-                ctx.fill();
+                if (V.marks) {
+                    V.markCell(x, y, css(color));
+                } else {
+                    ctx.beginPath();
+                    addCellPath(x, y, 1);
+                    ctx.fillStyle = css(color);
+                    ctx.fill();
+                }
+            },
+            
+            // Keeps a mark on cell (x, y) (see marks): color, as see-through as alpha, inset
+            // px in from its edges.
+            markCell: (x, y, color, alpha = 1, inset = 1) => {
+                const k = pkg.cellKey(x, y), marks = V.marks;
+                if (marks.has(k)) {
+                    marks.get(k).push([color, alpha, inset]);
+                } else {
+                    marks.set(k, [[color, alpha, inset]]);
+                }
             }
         };
     

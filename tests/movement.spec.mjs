@@ -37,7 +37,7 @@ const go = (page, dx, dy, mode, who = 'core') => page.evaluate(([dx, dy, mode, w
 
 const solid = (page, x, y) => page.evaluate(([x, y]) => {
     const g = hc.app.game;
-    g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
+    g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
 }, [x, y]);
 
 test('fixed moves the whole subtree, so one blocked piece stops the move', async ({page}) => {
@@ -88,7 +88,7 @@ test('in follow, turning back onto your own swarm swaps with the piece you step 
         const g = hc.app.game;
         for (let x = -3; x <= 6; x++) {
             for (let y = -3; y <= 3; y++) {
-                if (y !== 0 || x < 0 || x > 3) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', g.gameMap.tileGenerator.attrs.clumpSolid));
+                if (y !== 0 || x < 0 || x > 3) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, g.gameMap.tileGenerator.attrs.clumpSolid));
             }
         }
     });
@@ -105,7 +105,7 @@ test('in follow the swarm sorts itself out where a piece is behind its own child
         // children d and e, as far from the lead as a link goes.
         for (let x = -8; x <= 5; x++) {
             for (let y = -2; y <= 2; y++) {
-                if (y !== 0 || x < -6 || x > 3) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+                if (y !== 0 || x < -6 || x > 3) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
             }
         }
         g.removePiece(g.getPlayerCore());
@@ -186,7 +186,7 @@ test('in follow only the lead breaks solids; the rest go round them', async ({pa
     await page.evaluate(() => {
         hc.solids.define({mud:{name:'mud', hardness:0}}, {mud_wall:{name:'Mud', composition:'mud', hp:3}});
         const g = hc.app.game;
-        g.gameMap.tiles.set(hc.cellKey(2, -1), g.makeTile(2, -1, 'solid', 'mud_wall'));    // where a would go in fixed
+        g.gameMap.terrain.set(hc.cellKey(2, -1), g.makeWall(2, -1, 'mud_wall'));    // where a would go in fixed
     });
     expect(await step(page, 1, -1, 'fixed')).toEqual({hits:['a']});
     expect(await step(page, 1, -1, 'follow')).toEqual({core:[1, -1], a:[0, 0], b:[1, 0]});
@@ -230,7 +230,7 @@ test('a squad far off that can\'t get through keeping its shape squeezes through
         for (const [dx, dy] of hc.hex.dirs) {
             for (const p of [root, kid]) {
                 const x = p.x + dx, y = p.y + dy;
-                if (!g.pieceAt(x, y) && !(x === 19 && y === 0)) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
+                if (!g.pieceAt(x, y) && !(x === 19 && y === 0)) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, hc.app.game.gameMap.tileGenerator.attrs.clumpSolid));
             }
         }
         const fixed = g.legalMoves(root, 'fixed').filter(m => !m.attack).length;

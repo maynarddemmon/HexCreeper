@@ -114,7 +114,7 @@ const teleporting = async page => {
             g.gameMap.tileGenerator.piecesMoved();
             g.arrival = null;
             for (const q of hc.hex.disk(x, y, 4)) {
-                g.gameMap.tiles.delete(g.key(q.x, q.y));
+                g.gameMap.terrain.delete(g.key(q.x, q.y));
                 g.gameMap.fixtures.delete(g.key(q.x, q.y));
             }
         }
@@ -136,10 +136,10 @@ test('a step into a teleporter lands beyond the other, the way it went; or on a 
         out.cell = [g.playerAct(c, -2, 0), c.x, c.y];
         // Nothing stands on a teleporter, or makes a solid, hole or fixture there
         const m = g.gameMap;
-        m.tiles.set(hc.cellKey(2, 0), g.makeTile(2, 0, hc.TILE_TYPE_SOLID, 'granite'));
-        m.tiles.set(hc.cellKey(-2, 0), g.makeTile(-2, 0, hc.TILE_TYPE_HOLE, 'pit'));
+        m.terrain.set(hc.cellKey(2, 0), g.makeWall(2, 0, 'granite'));
+        m.terrain.set(hc.cellKey(-2, 0), g.makeHole(-2, 0, 'pit'));
         m.fixtures.set(hc.cellKey(2, 0), {x:2, y:0, type:'feature', subtype:'chest'});
-        out.kept = [m.tiles.has(hc.cellKey(2, 0)), m.tiles.has(hc.cellKey(-2, 0)), m.fixtures.has(hc.cellKey(2,
+        out.kept = [m.terrain.has(hc.cellKey(2, 0)), m.terrain.has(hc.cellKey(-2, 0)), m.fixtures.has(hc.cellKey(2,
             0)), g.isOpen(2, 0), g.isOpen(3, 0)];
         return out;
     });
@@ -165,13 +165,13 @@ test('a piece goes alone, its links broken; somewhere taken, it lands beside; no
             g.playerAct(kid, 2, 0), kid.x, kid.y, kid.parentId, grandkid.parentId, [c.x, c.y], [grandkid.x, grandkid.y]
         ];
         // The core into c, going west, but (0, 15) is taken (a solid): it lands beside it, west
-        g.gameMap.tiles.set(hc.cellKey(0, 15), g.makeTile(0, 15, hc.TILE_TYPE_SOLID, 'granite'));
+        g.gameMap.terrain.set(hc.cellKey(0, 15), g.makeWall(0, 15, 'granite'));
         put(c, -1, 0);
         out.beside = [g.playerAct(c, -2, 0), c.x, c.y];
         // Everything round (0, 15) three rings out taken: it can't go, and it's had nothing
         put(c, -1, 0);
         for (const q of hc.hex.disk(0, 15, 3)) {
-            g.gameMap.tiles.set(g.key(q.x, q.y), g.makeTile(q.x, q.y, hc.TILE_TYPE_SOLID, 'granite'));
+            g.gameMap.terrain.set(g.key(q.x, q.y), g.makeWall(q.x, q.y, 'granite'));
         }
         const ap = c.ap;
         out.none = [g.playerAct(c, -2, 0), c.x, c.y, c.ap === ap];
@@ -270,7 +270,7 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the i
             places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on], to:t.to,
             linked:Object.keys(m.linked).sort(),
             // (On base floor, open; picked once the network had 1000 open cells)
-            open:g.isOpen(t.x, t.y) === false && !g.gameMap.tiles.has(k) && !g.gameMap.fixtures.has(k),
+            open:g.isOpen(t.x, t.y) === false && !g.gameMap.terrain.has(k) && !g.gameMap.fixtures.has(k),
             far:hc.hexDist(t, {x:0, y:0}) > 10,
             goal:g.getMapObjectives().map(o => [o.name, o.expression, o.ends, o.xp]),
             // (Saved and loaded: there still)

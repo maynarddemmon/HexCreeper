@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, cellOnPage, setComponentAttrs} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -8,31 +8,34 @@ test.beforeEach(async ({page}) => {
 
 // Mud costs 2 here, whatever init.json5 says.
 const mudCosts2 = page => page.evaluate(() => {
-    hc.floors.get('mud').moveCost = 2;
+    hc.surfaces.get('mud').moveCost = 2;
 });
 
-// Floor tiles of kind subtype at the cells given, [[x, y], ...]
+// Open ground with the surface subtype on it at the cells given, [[x, y], ...]
 const putFloors = (page, subtype, cells) => page.evaluate(([subtype, cells]) => {
     const g = hc.app.game;
-    for (const [x, y] of cells) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
+    for (const [x, y] of cells) g.gameMap.terrain.set(g.key(x, y), g.makeGround(x, y, subtype));
 }, [subtype, cells]);
 
-test('floor kinds come from init.json5, with a moveCost; bad ones are refused', async ({page}) => {
+test('surfaces come from init.json5, with a moveCost, in the order their whens are tried; bad ones are refused', async ({page}) => {
     const errors = [];
     page.on('console', m => {if (m.type() === 'error') errors.push(m.text());});
-    expect(await page.evaluate(() => hc.floors.list().map(f => [f.id, f.moveCost]))).toEqual([
-        ['stone_floor', 1], ['cave_floor', 1], ['dirt_floor', 1], ['frozen_floor', 1], ['loose_stone', 1.5], ['mud', 1.75], ['ice', 1.5], ['stream', 1.5], ['stream_frozen', 1.5], ['pool', 2],
-        ['brine_pool', 2], ['brackish_pool', 2], ['blood_pool', 2], ['oil_pool', 2], ['slime_pool', 2], ['tar_pool', 3]
+    expect(await page.evaluate(() => hc.surfaces.list().map(f => [f.id, f.moveCost, !!f.when]))).toEqual([
+        ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
+        ['brackish_pool', 2, true], ['pool', 2, true], ['stream', 1.5, true], ['stream_frozen', 1.5, true], ['ice', 1.5, true],
+        ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['ichor_puddle', 1, true],
+        ['bloodstain', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true], ['dirt_floor', 1, true],
+        ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
     ]);
     expect(await page.evaluate(() => {
-        hc.floors.define({ok:{name:'Ok'}, free:{name:'Free', moveCost:0}, odd:{name:'Odd', moveCost:'lots'}});
-        const out = hc.floors.list().map(f => [f.id, f.moveCost]);
+        hc.surfaces.define({ok:{name:'Ok'}, free:{name:'Free', moveCost:0}, odd:{name:'Odd', moveCost:'lots'}});
+        const out = hc.surfaces.list().map(f => [f.id, f.moveCost]);
         return new Promise(done => hc.maps.loadIndex(data => {
-            hc.floors.define(data.floors);
+            hc.surfaces.define(data.surfaces);
             done(out);
         }));
     })).toEqual([['ok', 1]]);
-    expect(errors.filter(e => /^Bad floor/.test(e)).sort()).toEqual(['Bad floor free', 'Bad floor odd']);
+    expect(errors.filter(e => /^Bad surface/.test(e)).sort()).toEqual(['Bad surface free', 'Bad surface odd']);
 });
 
 test('a floor blocks neither sight nor movement, and a fixture can sit on it', async ({page}) => {
@@ -89,9 +92,9 @@ test('enemies count dear going on their way to you', async ({page}) => {
     expect(await page.evaluate(() => {
         const g = hc.app.game;
         for (const {x, y} of hc.hex.disk(0, 0, 4)) {
-            if (y !== 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'stone_wall'));
+            if (y !== 0) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
         }
-        g.gameMap.tiles.set(hc.cellKey(1, 0), g.makeTile(1, 0, 'floor', 'mud'));
+        g.gameMap.terrain.set(hc.cellKey(1, 0), g.makeGround(1, 0, 'mud'));
         const field = g.distanceField(g.piecesOf('player'));
         // (1, 0) steps onto your core's plain cell: 1; (2, 0) onto the mud first: 2 more.
         return [field.get(hc.cellKey(1, 0)), field.get(hc.cellKey(2, 0)), field.get(hc.cellKey(3, 0))];
@@ -109,7 +112,7 @@ test('Go to goes round dear going when that\'s cheaper', async ({page}) => {
     expect(route.some(([x, y]) => y === 0 && x >= 1 && x <= 3)).toBe(false);
 });
 
-test('pointing at a floor says what it is and what a step onto it costs', async ({page}) => {
+test('pointing at a floor says what it is, what a step onto it costs and what lies on it', async ({page}) => {
     await mudCosts2(page);
     await putFloors(page, 'mud', [[2, 0]]);
     await page.evaluate(() => {
@@ -118,62 +121,127 @@ test('pointing at a floor says what it is and what a step onto it costs', async 
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(
-        'Mud (a step onto it costs ×2) · accuracy −3, defense −3, no jumping from it · Thick mud that sucks at your feet.'
+        'Mud (a step onto it costs ×2) · 8 mm of water, 4 cm of dirt · accuracy −3, defense −3, ' +
+        'no jumping from it · Thick mud that sucks at your feet.'
     )).toBeVisible();
 });
 
-test('a cell with no tile is the map\'s base floor, and costs what it does', async ({page}) => {
-    await mudCosts2(page);
+test('what lies on a cell is told by depth: its fluids as the liquid they make, then the rest', async ({page}) => {
+    await putFloors(page, 'pool', [[2, 0]]);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{blood:300, water:60, gravel:2000}}));
+        g.gameMap.terrain.set(g.key(3, 0), g.makeTerrain(3, 0, {mix:hc.surfaceMix('brine_pool')}));
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    await page.mouse.move(...await cellOnPage(page, 2, 0));
+    await expect(page.getByText(
+        'Pool (a step onto it costs ×2) · 40 cm of water · accuracy −8, defense −8, no jumping from it · ' +
+        'A pool of water.'
+    )).toBeVisible();
+    // (Blood and water have no name but the catch-all's ("mystery liquid"): each, the most first;
+    // salt water has one)
+    await page.mouse.move(...await cellOnPage(page, 1, 0));
+    await expect(page.getByText(
+        'Bloodstain · 0.3 mm of blood, 0.06 mm of water, 2 mm of gravel · Blood spilled on the ground.'
+    )).toBeVisible();
+    await page.mouse.move(...await cellOnPage(page, 3, 0));
+    await expect(page.getByText(/^Brine pool \(a step onto it costs ×2\) · 40 cm of salt water · /)).toBeVisible();
     expect(await page.evaluate(() => {
-        const g = hc.app.game, out = [g.baseFloor().id, g.moveCostAt(5, 5)];
-        g.gameMap.tileGenerator.attrs.baseFloor = 'mud';
-        out.push(g.baseFloor().id, g.moveCostAt(5, 5));
-        return out;
-    })).toEqual(['stone_floor', 1, 'mud', 2]);
+        hc.cfg.UNITS = 'imperial';
+        const out = [8, 400, 0.36].map(hc.formatDepth);
+        hc.cfg.UNITS = 'metric';
+        return [...out, ...[8, 400, 0.36, 10].map(hc.formatDepth)];
+    })).toEqual(['0.32 in', '15.7 in', '0.01 in', '8 mm', '40 cm', '0.36 mm', '1 cm']);
 });
 
-test('the proximity generator puts a clump of floor in each quadrant, which solids and holes may land on', async ({page}) => {
+test('a cell with no record is the map\'s plain ground: its base solid with its base mix on it, and costs what it does', async ({page}) => {
+    await mudCosts2(page);
+    const plain = () => page.evaluate(() => [hc.app.game.baseSurface().id, hc.app.game.moveCostAt(5, 5)]);
+    expect(await plain()).toEqual(['stone_floor', 1]);
+    await setComponentAttrs(page, {tile:{baseMix:'mud'}});
+    await page.evaluate(() => hc.app.game.reset());
+    await mudCosts2(page);
+    expect(await plain()).toEqual(['mud', 2]);
+    await setComponentAttrs(page, {tile:{baseSolid:'earth', baseMix:''}});
+    await page.evaluate(() => hc.app.game.reset());
+    expect(await plain()).toEqual(['dirt_floor', 1]);
+    await setComponentAttrs(page, {tile:{baseSolid:'cave_rock', baseMix:'frost'}});
+    await page.evaluate(() => hc.app.game.reset());
+    expect(await plain()).toEqual(['frozen_floor', 1]);
+});
+
+test('open ground\'s surface is the first whose when holds for what lies on it and what it\'s on', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, mm = n => n * hc.TERRAIN_CELL_AREA * 1000,
+            put = (x, y, fields) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, fields));
+        put(1, 0, {solid:'earth', mix:{water:mm(6)}});           // water on dirt
+        put(2, 0, {mix:{dirt:mm(40), water:mm(6)}});              // dirt and water, on the stone
+        put(3, 0, {mix:{water:mm(6)}});                           // a puddle on stone: no more than stone
+        put(4, 0, {mix:{gravel:mm(30)}});
+        put(5, 0, {mix:{ice:mm(2)}});
+        put(6, 0, {mix:{ice:mm(2), gravel:mm(30)}});              // gravel on frost: loose stone comes first
+        put(7, 0, {solid:'glass_wall'});                          // bare glass, which none is for: as plain ground
+        put(8, 0, {mix:hc.surfaceMix('brine_pool')});             // a mix of a liquid mix: its fluids
+        const brine = hc.surfaceMix('brine_pool');
+        return [[1, 2, 3, 4, 5, 6, 7, 8].map(x => g.surfaceAt(x, 0)?.id), Object.keys(brine).sort(),
+            Math.round(brine.salt_granules / (brine.water + brine.salt_granules) * 1000)];
+    })).toEqual([['mud', 'mud', 'stone_floor', 'loose_stone', 'frozen_floor', 'loose_stone', 'stone_floor', 'brine_pool'],
+        ['salt_granules', 'water'], 35]);
+});
+
+test('a surface whose when doesn\'t make sense is left out, as is a surface mix of what there isn\'t', async ({page}) => {
+    expect(await page.evaluate(() => {
+        hc.surfaces.define({ok:{name:'Ok', when:'water > 1'}, bad:{name:'Bad', when:'mystery > 1'}, hole:{name:'Hole'}});
+        const problems = hc.defineSurfaceMixes({surfaceMixes:{fine:{water:5}, odd:{cheese:1}}});
+        return [hc.surfaces.list().map(s => s.id), problems.length, hc.surfaceMix('fine'), hc.surfaceMix('odd')];
+    })).toEqual([['ok', 'hole'], 2, {water:5000}, null]);
+});
+
+test('the proximity generator puts a clump of a surface in each quadrant, which walls and holes may land on', async ({page}) => {
     expect(await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator.attrs, out = [];
-        Object.assign(T, {wallChance:0, floorMin:6, floorMax:6, floorType:'ice', solidMin:0, solidMax:0, holeMin:0, holeMax:0});
+        Object.assign(T, {wallChance:0, surfaceMin:6, surfaceMax:6, surfaceType:'ice', solidMin:0, solidMax:0, holeMin:0, holeMax:0});
         const make = () => {
-            g.gameMap.tiles.clear();
+            g.gameMap.terrain.clear();
             g.gameMap.fixtures.clear();
             g.gameMap.tileGenerator.borders.clear();
             g.gameMap.tileGenerator.terrainQuads.delete('0,0');
             g.gameMap.tileGenerator.generateTerrain(0, 0);
-            return [...g.gameMap.tiles.values()];
+            return [...g.gameMap.terrain.values()];
         };
-        const floors = make();
-        out.push(floors.length, floors.every(t => t.kind === 'floor' && t.subtype === 'ice'));
-        // Solids over all of it: on the floors too.
+        const surfaces = make();
+        out.push(surfaces.length, surfaces.every(t => g.surfaceOf(t)?.id === 'ice'));
+        // Walls over all of it: on the surfaces too.
         T.solidMin = T.solidMax = 1000;
-        out.push(make().filter(t => t.kind === 'floor').length);
+        out.push(make().filter(t => g.isGroundRecord(t)).length);
         return out;
     })).toEqual([6, true, 0]);
 });
 
-test('the caverns generator puts patches of floor on open cells, from its floorTable, under heals and the like', async ({page}) => {
+test('the caverns generator puts patches of a surface on open cells, from its surfaceTable, under heals and the like', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game;
-        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{floorFrequency:40, floorTable:{mud:1}, healFrequency:60}}};
+        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{surfaceFrequency:40, surfaceTable:{mud:1}, healFrequency:60}}};
         g.seed = 3;
         g.reset();
         for (const b of hc.hex.disk(0, 0, 3)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
-        const floors = [...g.gameMap.tiles.values()].filter(t => t.kind === 'floor');
+        const surfaces = [...g.gameMap.terrain.values()].filter(t => g.isGroundRecord(t)),
+            under = f => g.gameMap.terrain.get(g.key(f.x, f.y));
         return {
-            base:g.baseFloor().id,
-            some:floors.length > 20,
-            kinds:[...new Set(floors.map(t => t.subtype))],
-            onFloors:[...g.gameMap.fixtures.values()].some(f => g.gameMap.tiles.get(g.key(f.x, f.y))?.kind === 'floor'),
-            // (On open floor: what's under it, since a fixture may be in the way itself.)
-            fixturesOpen:[...g.gameMap.fixtures.values()].every(f => ['floor', undefined].includes(g.gameMap.tiles.get(g.key(f.x, f.y))?.kind))
+            base:g.baseSurface().id,
+            some:surfaces.length > 20,
+            kinds:[...new Set(surfaces.map(t => g.surfaceOf(t).id))],
+            onFloors:[...g.gameMap.fixtures.values()].some(f => under(f) && g.isGroundRecord(under(f))),
+            // (On open ground: what's under it, since a fixture may be in the way itself.)
+            fixturesOpen:[...g.gameMap.fixtures.values()].every(f => !under(f) || g.isGroundRecord(under(f)))
         };
     });
     expect(r).toEqual({base:'cave_floor', some:true, kinds:['mud'], onFloors:true, fixturesOpen:true});
 });
 
-test('pointing at plain ground says what the map\'s base floor is, with no cost when it\'s 1', async ({page}) => {
+test('pointing at plain ground says what the map\'s base surface is, with no cost when it\'s 1', async ({page}) => {
     await putFixture(page, 2, 0, 'loot', {pool:5});
     await page.evaluate(() => {
         hc.app.centerOn(false);

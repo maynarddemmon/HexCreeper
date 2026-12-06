@@ -33,6 +33,9 @@
         fluid      whether it's a fluid (water): it goes only in what holds fluids (an
                    inventory with "fluids":true: a flask), and nothing else goes there. It's
                    counted in its volume (a milliliter of water is one).
+        loose      (with fluid) whether it's a loose material (gravel, dirt, ice): it lies
+                   on the ground in what's on a cell, as a fluid does (see Solids.js:
+                   surfaceMixes), but isn't drunk or filled from it
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given
@@ -75,7 +78,9 @@
     A fixture can be a holder too: a container (a chest, a table: see Fixtures.js). What a
     piece of yours can get at (its reach: see reachHolders) is what it carries, the ground
     under it, and the containers you know of on its cell or next to it (what's in one only
-    while its access allows: an open chest), and what's in all those, all the way down.
+    while its access allows: an open chest), and what's in all those, all the way down;
+    only so far up and down (see Terrain.reachOf), but further down, it can put things
+    there.
     Whatever it can get at it can take (into what it carries), drop (onto the ground under
     it), or transfer (into any other holder it can get at), as much of it as fits, for the
     takeCost, dropCost and transferCost rules' action points; and it can take all that's in
@@ -89,8 +94,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
-            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, TILE_TYPE_FLOOR, TILE_TYPE_HOLE,
-            MAX_INCREMENT,
+            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween
         } = pkg,
@@ -130,7 +134,7 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false
                 } = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
@@ -143,19 +147,24 @@
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
                     decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
-                    typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid));
+                    typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
+                    typeof loose === 'boolean' && (!loose || fluid);
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
-                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves
+                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose
             } : null;
         },
         
         // What eating or drinking an item can do (see parseItem)
         CONSUME_EFFECTS = ['quench', 'satiates', 'heals', 'rests'],
+        
+        // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
+        // fluidAt)
+        SOURCE_DEPTH = 10,
         
         /*  One of them as the data has it, made usable: by species, {id:n, "*":n} (a
             number for any species is {"*":n}; none is {}), or null if it isn't. */
@@ -282,7 +291,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
-            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null
+            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
@@ -1014,48 +1023,60 @@
             of its state) isn't 0 (a shut chest's is). */
         fixtureOpen: function(f) {return !!this.fixtureValue(f, 'access');},
         
-        /*  The holders piece p can get at, each {ref, holder, open, dir}: itself (ref
+        /*  The holders piece p can get at, each {ref, holder, open, dir, down}: itself (ref
             'piece'), the ground under it ('ground': with nothing on it, one that isn't
             kept), and the fixtures you know of with an inventory on its cell or next to it
             ('fixture:x,y'), open if they can be got at now (see fixtureOpen), the ground
             next to it where there's something ('near:x,y': all of it), and your other pieces
             next to it ('party:id': what they carry; what they have equipped stays theirs,
             as what's worn on a corpse: see moveProblem). dir: where it is, an index into
-            hex.dirs, or -1 for p's own cell. */
+            hex.dirs, or -1 for p's own cell. Not on a cell next to it out of reach (see
+            Terrain.reachOf; a piece there by how tall it is, feet to head), but one too far
+            down's, with down: only somewhere to put things (nothing in it can be got at),
+            its ground too with nothing on it, if it's open (kept once something's put
+            there: see _move). */
         reachHolders: function(p) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
                 {ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}}}
             ];
-            const around = this.neighbors(p.x, p.y);
-            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...around.map((c, i) => [i, c])]) {
-                const f = this.fixtureAt(x, y);
+            // (The cells next to it, each with where it is, as a holder's dir and down, or
+            // null where p's hands don't reach: see Terrain.reachOf)
+            const where = (dir, reach) => reach ? {dir, ...reach === 'down' ? {down:true} : {}} : null,
+                around = this.neighbors(p.x, p.y)
+                    .map(([x, y], dir) => ({x, y, dir, at:where(dir, this.reachOf(p, x, y))}));
+            for (const {x, y, at} of [{x:p.x, y:p.y, at:{dir:-1}}, ...around]) {
+                const f = at ? this.fixtureAt(x, y) : null;
                 if (f?.inventory) {
-                    out.push({ref:'fixture:' + f.x + ',' + f.y, holder:f, open:this.fixtureOpen(f), dir});
+                    out.push({ref:'fixture:' + f.x + ',' + f.y, holder:f, open:this.fixtureOpen(f), ...at});
                 }
             }
             // What's on the ground next to it
-            around.forEach(([x, y], dir) => {
-                const g = this.groundAt(x, y);
-                if (g?.inventory.items.length) out.push({ref:'near:' + g.x + ',' + g.y, holder:g, open:true, dir});
-            });
-            // Your pieces next to it
+            for (const {x, y, at} of around) {
+                const g = at ? this.groundAt(x, y) : null;
+                if (at && (g?.inventory.items.length || (at.down && this.isOpen(x, y)))) {
+                    const holder = g ?? {x, y, inventory:{items:[]}};
+                    out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at});
+                }
+            }
+            // Your pieces next to it (each by how tall it is, feet to head)
             if (p.owner === 'player') {
-                around.forEach(([x, y], dir) => {
-                    const q = this.pieceAt(x, y);
-                    if (q?.owner === 'player') out.push({ref:'party:' + q.id, holder:q, open:true, dir});
-                });
+                for (const {x, y, dir} of around) {
+                    const q = this.pieceAt(x, y),
+                        at = q?.owner === 'player' ? where(dir, this.reachOf(p, x, y, this.heightOf(q))) : null;
+                    if (at) out.push({ref:'party:' + q.id, holder:q, open:true, ...at});
+                }
             }
             return out;
         },
         
-        /*  Item id, wherever piece p can get at it (not in a fixture that isn't open):
-            {item, holder (what holds it), top (the reachHolders entry it's in)}, or
-            null. */
+        /*  Item id, wherever piece p can get at it (not in a fixture that isn't open, nor
+            below it: see reachHolders): {item, holder (what holds it), top (the reachHolders
+            entry it's in)}, or null. */
         reachItem: function(p, id) {
             let retval = null;
             for (const top of this.reachHolders(p)) {
-                const found = top.open ? this.findItem(top.holder, id) : null;
+                const found = top.open && !top.down ? this.findItem(top.holder, id) : null;
                 if (found) {
                     retval = {...found, top};
                     break;
@@ -1066,15 +1087,16 @@
         
         /*  The holder ref names, that piece p can get at (see reachHolders): 'piece',
             'ground', 'fixture:x,y' (one that's open), or an item's id (one with an
-            inventory, wherever p can get at it); or null. */
-        reachHolder: function(p, ref) {
+            inventory, wherever p can get at it); or null. With taking, not one below it,
+            where things can only be put (see reachHolders). */
+        reachHolder: function(p, ref, taking = false) {
             let retval;
             if (typeof ref === 'number') {
                 const found = this.reachItem(p, ref);
                 retval = found?.item.inventory ? found.item : null;
             } else {
                 const top = this.reachHolders(p).find(t => t.ref === ref);
-                retval = top?.open ? top.holder : null;
+                retval = top?.open && !(taking && top.down) ? top.holder : null;
             }
             return retval;
         },
@@ -1158,7 +1180,9 @@
         _move: function(p, id, ref, cost, count = Infinity) {
             const found = this.reachItem(p, id),
                 {item, holder} = found,
-                to = ref === 'ground' ? this.groundAt(p.x, p.y, true) : this.reachHolder(p, ref),
+                at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
+                // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
+                to = at ? this.groundAt(at.x, at.y, true) : this.reachHolder(p, ref),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
             this._unequip(item); // (it's no longer carried as it was)
@@ -1214,7 +1238,7 @@
             'empty', 'worn' (all there is in it is: see moveProblem), 'ap', or why the first
             thing in it doesn't fit (see addProblem). What's worn it leaves. */
         takeAllProblem: function(p, ref) {
-            const from = p?.owner === 'player' && ref !== 'piece' ? this.reachHolder(p, ref) : null,
+            const from = p?.owner === 'player' && ref !== 'piece' ? this.reachHolder(p, ref, true) : null,
                 all = from?.inventory?.items ?? [],
                 items = all.filter(it => !it.equipped);
             let retval;
@@ -1258,22 +1282,24 @@
         },
         
         // ---- Eating and drinking ----
-        /*  The fluid on the floor at (x, y) (a stream's, a pool's), or in the hole there (a
-            lava pool's: see Solids.js): {floor (the floor or hole kind), fluid (its item
-            kind's id)}, or null. */
+        /*  The liquid at (x, y): the fluids of what lies there (see Terrain.mixAt: a stream's
+            water, a pool's, or a lava pool's lava, a hole's), not its loose materials, if
+            they're at least SOURCE_DEPTH deep: {surface (see Terrain.surfaceAt), shares (of
+            each fluid, {fluid:share})}; else null. */
         fluidAt: function(x, y) {
-            const t = this.gameMap.tiles.get(this.key(x, y)),
-                floor = t ? (t.kind === TILE_TYPE_FLOOR ? pkg.floors.get(t.subtype) :
-                    t.kind === TILE_TYPE_HOLE ? pkg.holes.get(t.subtype) : null) : this.baseFloor();
-            return floor?.fluid ? {floor, fluid:floor.fluid} : null;
+            const fluids = Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
+                ml = fluids.reduce((n, [, v]) => n + v, 0);
+            return ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000 ? null :
+                {surface:this.surfaceAt(x, y), shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml]))};
         },
         
-        /*  The fluids piece p can get at: on its cell and next to it, each {ref
-            ('source:x,y'), x, y, dir (as reachHolders'), floor, fluid}. */
+        /*  The fluids piece p can get at: on its cell and next to it, in reach (see
+            Terrain.reachOf), each {ref ('source:x,y'), x, y, dir (as reachHolders'), surface,
+            shares} (see fluidAt). */
         fluidSources: function(p) {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
-                const at = this.fluidAt(x, y);
+                const at = this.inReach(p, x, y) ? this.fluidAt(x, y) : null;
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
             }
             return out;
@@ -1405,8 +1431,8 @@
             dose of its liquid (see Liquids.liquidOf), or null if it isn't in reach. */
         sourceDrink: function(p, ref) {
             const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref) : null,
-                sample = source ? this.liquidOf(source.fluid, 1) : null;
-            return sample ? this.liquidOf(source.fluid, this.liquidDose(sample)) : null;
+                sample = source ? this.liquidOfShares(source.shares, 1) : null;
+            return sample ? this.liquidOfShares(source.shares, this.liquidDose(sample)) : null;
         },
         
         /*  Why piece p can't drink from the fluid source ref names (see fluidSources: a
@@ -1434,11 +1460,14 @@
         },
         
         /*  Piece p drinks a dose from the fluid source ref names, if it can (see
-            drinkProblem). Returns whether it did. */
+            drinkProblem), which takes it from what lies there (see Terrain.takeFluids).
+            Returns whether it did. */
         playerDrink: function(p, ref) {
             const done = !this.drinkProblem(p, ref);
             if (done) {
-                const drink = this.sourceDrink(p, ref);
+                const drink = this.sourceDrink(p, ref),
+                    {x, y} = this.fluidSources(p).find(s => s.ref === ref);
+                this.takeFluids(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this._consume(p, drink, drink.count);
@@ -1447,22 +1476,32 @@
             return done;
         },
         
-        /** @private The fluid source piece p would fill item from (see fluidSources): the
-            first whose liquid would go in it (see addProblem), else the first, or null if
-            there's none in reach. */
-        _fillSource: function(p, item) {
+        /*  The fluid sources piece p could fill item id from (see fluidSources): those in
+            reach whose liquid would go in it (see addProblem), [] if none (or it isn't in
+            reach). */
+        fillSources: function(p, id) {
+            const item = p?.owner === 'player' ? this.reachItem(p, id)?.item : null,
+                fits = s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1);
+            return item ? this.fluidSources(p).filter(fits) : [];
+        },
+        
+        /** @private The fluid source piece p would fill item from: the one ref names (see
+            fluidSources), or without one the first whose liquid would go in it (see
+            addProblem), else the first; or null if there's none in reach. */
+        _fillSource: function(p, item, ref = null) {
             const sources = this.fluidSources(p);
-            return sources.find(s => !this.addProblem(item, this.liquidOf(s.fluid, 1), 1)) ?? sources[0] ?? null;
+            return ref ? sources.find(s => s.ref === ref) ?? null :
+                sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
         },
         
         /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
-            get at) from a fluid source it can get at (see _fillSource): '' if
-            it can (with at least a milliliter), else 'over', 'player', 'missing', 'unfillable'
-            (it doesn't hold fluids), 'dry' (there's no source in reach), 'ap' (the fillCost
-            rule's), or why the liquid doesn't fit (see addProblem). */
-        fillProblem: function(p, id) {
+            get at) from the fluid source ref names, or one it can get at (see _fillSource):
+            '' if it can (with at least a milliliter), else 'over', 'player', 'missing',
+            'unfillable' (it doesn't hold fluids), 'dry' (there's no source in reach, or none
+            such), 'ap' (the fillCost rule's), or why the liquid doesn't fit (see addProblem). */
+        fillProblem: function(p, id, ref = null) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
-                source = found ? this._fillSource(p, found.item) : null;
+                source = found ? this._fillSource(p, found.item, ref) : null;
             let retval;
             if (this.over) {
                 retval = 'over';
@@ -1477,21 +1516,91 @@
             } else if (!this.canAfford(p, this.fillCost(p))) {
                 retval = 'ap';
             } else {
-                retval = this.addProblem(found.item, this.liquidOf(source.fluid, 1), 1);
+                retval = this.addProblem(found.item, this.liquidOfShares(source.shares, 1), 1);
             }
             return retval;
         },
         
-        /*  Piece p fills item id from a fluid source in reach (see _fillSource), as full as
-            it'll go, for the fillCost rule's action points, if it can (see fillProblem).
-            What's in it already mixes with what's put in. Returns whether it did. */
-        playerFill: function(p, id) {
-            const done = !this.fillProblem(p, id);
+        /*  Why piece p can't pour out what's in item id (a flask, or a liquid, that it can
+            get at: see consumeTarget) on cell (x, y), its own or one next to it, or without
+            one, on any of them (see pourTargets): '' if it can, else 'over', 'player',
+            'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the pourCost
+            rule's), 'nowhere' (a wall, or out of its reach) or 'unmixable' (it, or what's
+            there, has a fluid that doesn't mix: lava; without a cell, wherever it could). */
+        pourProblem: function(p, id, x = null, y = null) {
+            const found = p?.owner === 'player' ? this.consumeTarget(p, id) : null;
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!found) {
+                retval = 'missing';
+            } else if (!this.isLiquid(found.item)) {
+                retval = 'empty';
+            } else if (!this.canAfford(p, this.pourCost(p))) {
+                retval = 'ap';
+            } else if (x === null) {
+                const whys = this._pourCells(p).map(c => this._pourWhy(c.x, c.y, found.item));
+                retval = whys.includes('') ? '' : whys.includes('unmixable') ? 'unmixable' : 'nowhere';
+            } else {
+                const near = this._pourCells(p).some(c => c.x === x && c.y === y);
+                retval = near ? this._pourWhy(x, y, found.item) : 'nowhere';
+            }
+            return retval;
+        },
+        
+        /** @private The cells piece p can pour something out on: its own, then those next to
+            it, but not one too high to reach (any way down: see Terrain.reachOf). [{x, y}] */
+        _pourCells: function(p) {
+            return [{x:p.x, y:p.y}, ...this.neighbors(p.x, p.y).filter(([x, y]) => this.reachOf(p, x, y))
+                .map(([x, y]) => ({x, y}))];
+        },
+        
+        /** @private Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
+            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. */
+        _pourWhy: function(x, y, it) {
+            const there = this.mixAt(x, y);
+            return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
+        },
+        
+        /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
+            first: [{x, y}]. */
+        pourTargets: function(p, id) {
+            const it = this.pourProblem(p, id) ? null : this.consumeTarget(p, id).item;
+            return it ? this._pourCells(p).filter(c => !this._pourWhy(c.x, c.y, it)) : [];
+        },
+        
+        /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
+            own or one next to it, where it joins what lies there (see Terrain.addToMix), for
+            the pourCost rule's action points, if it can. Returns whether it did. */
+        playerPour: function(p, id, x, y) {
+            const done = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
+            if (done) {
+                const {item, holder} = this.consumeTarget(p, id);
+                this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
+                this.takeOut(holder, item);
+                this.addToMix(x, y, item.parts);
+                this.tidyAround(p);
+                this.spend(p, this.pourCost(p));
+                this.afterPlayerAction();
+            }
+            return done;
+        },
+        
+        /*  Piece p fills item id from the fluid source ref names, or one in reach (see
+            _fillSource), as full as it'll go, for the fillCost rule's action points, if it
+            can (see fillProblem): what it takes is gone from there (see
+            Terrain.takeFluids). What's in it already mixes with what's put in. Returns
+            whether it did. */
+        playerFill: function(p, id, ref = null) {
+            const done = !this.fillProblem(p, id, ref);
             if (done) {
                 const {item} = this.reachItem(p, id),
-                    {fluid} = this._fillSource(p, item),
-                    n = this.fitCount(item, this.liquidOf(fluid, 1e9)),
-                    added = this.makeLiquid(fluid, n);
+                    {x, y, shares} = this._fillSource(p, item, ref),
+                    parts = this.takeFluids(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts,
+                        count:Object.values(parts).reduce((n, v) => n + v, 0)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
                 this.spend(p, this.fillCost(p));

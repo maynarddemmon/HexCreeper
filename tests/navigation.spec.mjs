@@ -18,19 +18,19 @@ test.beforeEach(async ({page}) => {
 
 test('a route keeps off solids and harms you know of, and may go through cells you haven\'t seen', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, core = g.getPlayerCore(), put = (x, y, kind, subtype) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, kind, subtype));
+        const g = hc.app.game, core = g.getPlayerCore(), put = (x, y, solid) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, solid));
         // A wall across the way east, with a gap at (2, -2) on a harm and one at (2, 2).
-        for (let y = -2; y <= 2; y++) put(2, y, 'solid', 'boulder');
-        g.gameMap.tiles.delete(g.key(2, -2));
+        for (let y = -2; y <= 2; y++) put(2, y, 'boulder');
+        g.gameMap.terrain.delete(g.key(2, -2));
         g.gameMap.fixtures.set(g.key(2, -2), {...g.makeFixture(2, -2, 'harm'), revealedAt:1}); // known
-        g.gameMap.tiles.delete(g.key(2, 2));
+        g.gameMap.terrain.delete(g.key(2, 2));
         hc.cfg.VISION.fog = false;
         const around = g.routeTo(core, 4, 0),
             walled = (() => {
-                put(2, 2, 'solid', 'boulder');
-                put(2, -2, 'solid', 'boulder');
-                for (let y = -3; y >= -12; y--) put(2, y, 'solid', 'boulder');
-                for (let y = 3; y <= 12; y++) put(2, y, 'solid', 'boulder');
+                put(2, 2, 'boulder');
+                put(2, -2, 'boulder');
+                for (let y = -3; y >= -12; y--) put(2, y, 'boulder');
+                for (let y = 3; y <= 12; y++) put(2, y, 'boulder');
                 return g.routeTo(core, 4, 0);
             })(),
             onSolid = g.routeTo(core, 2, 0);
@@ -54,7 +54,7 @@ test('a route goes through the piece\'s own swarm, which makes way, but not othe
         // A tunnel east from the core, with a piece of its swarm in it.
         for (let x = -2; x <= 6; x++) {
             for (let y = -2; y <= 2; y++) {
-                if (y !== 0 || x < 0) g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+                if (y !== 0 || x < 0) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
             }
         }
         g.playerPlace(1, 0, core);
@@ -115,7 +115,7 @@ const tangle = page => page.evaluate(() => {
     for (let y = -3; y < 12; y++) {
         for (let x = -6; x <= 8; x++) {
             const ch = rows[y]?.[x + (y - (y & 1)) / 2] ?? (y < 3 ? 'S' : 'O');
-            if (ch === 'S') g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', 'boulder'));
+            if (ch === 'S') g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
             else if (ch !== 'O') at[ch] = [x, y];
             if (y < 6) g.gameMap.seenCells.add(g.key(x, y));
         }

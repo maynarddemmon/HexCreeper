@@ -31,9 +31,12 @@
         FIXTURE_LOOT = 'loot',
         FIXTURE_FEATURE = 'feature',
         
-        // Units: what weights (grams) and volumes (cubic centimeters) are shown in
+        // Units: what weights (grams), volumes (cubic centimeters), depths (millimeters) and
+        // heights (meters) are shown in
         GRAMS_PER_POUND = 453.59237,
         CM3_PER_GALLON = 3785.411784,
+        MM_PER_INCH = 25.4,
+        M_PER_FOOT = 0.3048,
         // n to 3 significant figures, but no more than 2 decimals (a whole number from 100),
         // as text: "<0.01" for less than that
         roughly = n => n > 0 && n < 0.005 ? '<0.01' :
@@ -123,6 +126,25 @@
         BLOOD_ALCOHOL_VARS: ['alcohol', 'blood'],
         // the alcoholBurn rule's: blood, and the piece's level and stats
         ALCOHOL_BURN_VARS: ['blood', VAR_LEVEL, ...STATS],
+        // the bloodLoss rule's (see Liquids.js: Bodies): HP lost (or healed), the piece's max
+        // HP, and its whole blood, in milliliters
+        BLOOD_LOSS_VARS: ['hp', 'maxHp', 'blood'],
+        // the climbCost and climbDifficulty rules' (see Terrain.js: Heights): the meters a
+        // step climbs up, or down (one of them 0)
+        CLIMB_VARS: ['up', 'down'],
+        // the fallDamage rule's (see SkillUses.js: Climbing): the meters a piece falls
+        FALL_VARS: ['height'],
+        // the eyeHeight rule's (see Sight.js): how tall a piece is, in meters
+        EYE_VARS: ['height'],
+        // the interactUp and interactDown rules' (see Terrain.reachOf): how tall a piece is,
+        // in meters
+        INTERACT_VARS: ['height'],
+        // the highGround rule's (see Combat.hitChance): the meters an attacker stands above
+        // its target (below: negative)
+        HIGH_GROUND_VARS: ['height'],
+        // the meleeHeightReach rule's (see Attacks.meleeReaches): the most hexes a piece's
+        // melee reaches (its weapon's; 1 without one), and how tall it is, in meters
+        MELEE_HEIGHT_VARS: ['reach', 'height'],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
         // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its
@@ -151,11 +173,16 @@
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
         COST_VARS: ['coreLevel', 'maxLevel', 'levels'], // the cost rules': your core's level, your highest, and your pieces' together (see Game.costRule)
         
-        // Tile Types (the terrain: a cell with none is plain floor; heals, harms and loot
-        // are fixtures: see Fixtures.js)
-        TILE_TYPE_FLOOR:'floor',
-        TILE_TYPE_HOLE:'hole',
-        TILE_TYPE_SOLID:'solid',
+        // Terrain heights (see Terrain.js): a cell's top is in steps of a tenth of a meter
+        // from its map's base (0). A map's frame is its bottom and its ceiling (its tile
+        // generator's attrs, in meters), by default these: a top at the ceiling is a wall,
+        // at the bottom a hole.
+        TERRAIN_STEPS_PER_METER:10,
+        TERRAIN_BOTTOM:-6.3, // About 20.5 feet.
+        TERRAIN_CEILING:6.3, // About 20.5 feet.
+        // A cell's area, in square meters: a millimeter deep on it is this many liters
+        // (what lies on a cell is a mix of so many milliliters: see Solids.js, surfaceMixes).
+        TERRAIN_CELL_AREA:1,
         
         // Fixture Types (see Fixtures.js)
         FIXTURE_HEAL,
@@ -195,6 +222,10 @@
             ZOOM_MIN:8,
             ZOOM_MAX:140,
             
+            // Open ground's grid lines (see Render.drawTerrain): only in sight, and none zoomed
+            // out past this (a hex this many px across), where they'd crowd the board.
+            GRID_MIN_SIZE:12,
+            
             // Whether the combat log shows (a preference; K toggles it).
             COMBAT_LOG:true,
             
@@ -212,19 +243,33 @@
             // and cubic centimeters.
             UNITS:'metric',
             
-            // Shadows of solids and holes (see Render.js), from one light: angle (degrees
-            // clockwise from pointing right, so 90 is straight down), color, blur (px) and
-            // length (in hexes, unless a solid or hole subtype says: its shadowLength).
+            // Shadows (see Render.drawTerrain), from one light: angle (degrees clockwise from
+            // pointing right, so 90 is straight down), color, and length: how far a shadow
+            // reaches, in hexes for each meter what casts it stands above where it falls (a
+            // wall or a hole as high or as deep as it's drawn: see PERSPECTIVE).
             // data/environs.json5's "shadow" goes over these. on: whether they're drawn (a
             // preference); minSize: zoomed out past this (a hex this many px across), they
-            // aren't (they'd hardly show, and with many solids they're slow).
+            // aren't (they'd hardly show).
             SHADOW:{
                 on:true,
                 minSize:12,
                 angle:90,
                 color:'#0003',
-                blur:2,
-                length:0.5
+                length:0.35
+            },
+            
+            // The board in perspective (see View.scaleAt): on, whether it's drawn so (a
+            // preference; else flat); CAMERA, how high the camera is over the ground you're
+            // looking at, in the view's diagonals (1: as high as the view is across, corner to
+            // corner); CUT, what share of that height up the board is cut off (a fifth: see
+            // View.cutZ), so walls, which go up to their map's ceiling, show cut faces; and
+            // HOLE_DEPTH, how far below the ground a hole is drawn, in meters (in the model it
+            // goes down to its map's bottom: see Terrain.js). Flat or not, for the shadows.
+            PERSPECTIVE:{
+                on:true,
+                CAMERA:1,
+                CUT:0.2,
+                HOLE_DEPTH:3
             },
             
             // Animation: a piece's step takes MOVE_MS and a jump JUMP_MS, during which it grows
@@ -292,7 +337,7 @@
             
             // Fog of war: you see enemies only on cells in sight of one of your pieces: within
             // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centers not
-            // blocked by solid tiles. Tiles stay shown once seen.
+            // blocked by walls. Terrain stays shown once seen.
             VISION:{
                 fog:true
             }
@@ -388,6 +433,11 @@
         formatWeight: g => pkg.hc.cfg.UNITS === 'imperial' ?
             roughly(g / GRAMS_PER_POUND) + ' lb' : roughly(g / 1000) + ' kg',
         formatVolume: cm3 => pkg.hc.cfg.UNITS === 'imperial' ?
-            roughly(cm3 / CM3_PER_GALLON) + ' gal' : roughly(cm3 / 1000) + ' L'
+            roughly(cm3 / CM3_PER_GALLON) + ' gal' : roughly(cm3 / 1000) + ' L',
+        // A depth (millimeters), likewise: "8 mm", "40 cm", "1.6 in"; and a height (meters):
+        // "1.2 m", "3.94 ft"
+        formatDepth: mm => pkg.hc.cfg.UNITS === 'imperial' ? roughly(mm / MM_PER_INCH) + ' in' :
+            mm < 10 ? roughly(mm) + ' mm' : roughly(mm / 10) + ' cm',
+        formatHeight: m => pkg.hc.cfg.UNITS === 'imperial' ? roughly(m / M_PER_FOOT) + ' ft' : roughly(m) + ' m'
     };
 })(window);

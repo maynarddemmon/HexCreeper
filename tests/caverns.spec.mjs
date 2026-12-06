@@ -16,8 +16,8 @@ const inCaverns = (page, attrs = {}, seed = 7) => page.evaluate(([attrs, seed]) 
             for (const b of hc.hex.disk(0, 0, r)) T.makeBlock(b.x, b.y);
         },
         cell: (x, y) => {
-            const t = g.gameMap.tiles.get(g.key(x, y));
-            return !t || t.kind === 'floor' ? 'open' : t.subtype === T.attrs.rockSolid ? 'rock' : t.subtype;
+            const t = g.gameMap.terrain.get(g.key(x, y));
+            return !t || g.isGroundRecord(t) ? 'open' : t.solid === T.attrs.rockSolid ? 'rock' : t.solid ?? t.surface;
         }
     };
 }, [attrs, seed]);
@@ -28,12 +28,12 @@ test('the start is open, and its cavern has tunnels to the neighboring caverns t
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator;
         window.caves.make(9);
-        // Walk from the start over every cell without a solid or hole tile.
+        // Walk from the start over every cell that's open ground (no wall or hole).
         const seen = new Set(['0,0']), todo = [[0, 0]];
         for (const [x, y] of todo) {
             for (const [dx, dy] of hc.hex.dirs) {
-                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
-                if (!seen.has(k) && Math.abs(x + dx) < 70 && Math.abs(y + dy) < 70 && (!t || t.kind === 'floor')) {
+                const k = (x + dx) + ',' + (y + dy), t = g.gameMap.terrain.get(hc.cellKey(x + dx, y + dy));
+                if (!seen.has(k) && Math.abs(x + dx) < 70 && Math.abs(y + dy) < 70 && (!t || g.isGroundRecord(t))) {
                     seen.add(k);
                     todo.push([x + dx, y + dy]);
                 }
@@ -49,21 +49,21 @@ test('the start is open, and its cavern has tunnels to the neighboring caverns t
             start:window.caves.cell(0, 0),
             children:children.length > 0,
             reached:children.every(([i, j]) => seen.has(center(T.site(i, j)))),
-            rock:[...g.gameMap.tiles.values()].filter(t => t.subtype === 'cave_rock').length > seen.size
+            rock:[...g.gameMap.terrain.values()].filter(t => t.solid === 'cave_rock').length > seen.size
         };
     });
     expect(r).toEqual({start:'open', children:true, reached:true, rock:true});
 });
 
-// From the start, walking over every made cell without a solid or hole tile: whether the
+// From the start, walking over every made cell that's open ground: whether the
 // center of every site within r of the start's on the lattice can be reached.
 const reachesSites = r => {
     const g = hc.app.game, T = g.gameMap.tileGenerator,
         seen = new Set(['0,0']), todo = [[0, 0]];
     for (const [x, y] of todo) {
         for (const [dx, dy] of hc.hex.dirs) {
-            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
-            if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
+            const k = (x + dx) + ',' + (y + dy), t = g.gameMap.terrain.get(hc.cellKey(x + dx, y + dy));
+            if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || g.isGroundRecord(t))) {
                 seen.add(k);
                 todo.push([x + dx, y + dy]);
             }
@@ -254,11 +254,12 @@ test('a cell comes out the same whatever order the blocks are made in', async ({
         await inCaverns(page, {stalagmiteFrequency:50, holeFrequency:50, healFrequency:20});
         return page.evaluate(order => {
             const g = hc.app.game, blocks = hc.hex.disk(0, 0, 4);
-            g.gameMap.tiles.clear();
+            g.gameMap.terrain.clear();
             g.gameMap.fixtures.clear();
             g.gameMap.tileGenerator.madeBlocks.clear();
             for (const b of order === 'out' ? blocks : blocks.reverse()) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
-            return [...g.gameMap.tiles.values(), ...g.gameMap.fixtures.values()].map(t => JSON.stringify([t.x, t.y, t.kind ?? t.type, t.subtype, t.pool])).sort();
+            return [...g.gameMap.terrain.values(), ...g.gameMap.fixtures.values()]
+                .map(t => JSON.stringify([t.x, t.y, t.type, t.subtype, t.solid, t.top, t.mix, t.surface, t.pool])).sort();
         }, order);
     };
     expect(await made('out')).toEqual(await made('in'));
@@ -306,7 +307,7 @@ test('with collapseChance, rubble blocks tunnels part way along, all the way acr
             ends = hc.hex.dirs.filter(d => T.hasTunnel([0, 0], d)),
             plugs = ends.map(d => T.tunnel(hc.CavernsTileGenerator.tunnelKey('0,0', d.join())).plug);
         window.caves.make(6);
-        const rubble = [...g.gameMap.tiles.values()].filter(t => t.subtype === 'rubble');
+        const rubble = [...g.gameMap.terrain.values()].filter(t => t.solid === 'rubble');
         return {
             plugged:ends.length > 0 && plugs.every(p => p.size > 0),
             across:ends.every((d, n) => joins([0, 0], d) && !joins([0, 0], d, plugs[n])),
@@ -377,9 +378,9 @@ test('stalagmites, stalactites and holes are only on cavern floor off the tunnel
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator;
         window.caves.make(4);
-        // (Holes are tiles; stalagmites and stalactites fixtures, features)
+        // (Holes are terrain; stalagmites and stalactites fixtures, features)
         const placed = [
-                ...[...g.gameMap.tiles.values()].filter(t => t.subtype !== 'cave_rock' && t.kind !== 'floor'),
+                ...[...g.gameMap.terrain.values()].filter(t => t.solid !== 'cave_rock' && !g.isGroundRecord(t)),
                 ...[...g.gameMap.fixtures.values()].filter(f => f.type === 'feature')
             ],
             offFloor = placed.filter(t => {
@@ -387,7 +388,7 @@ test('stalagmites, stalactites and holes are only on cavern floor off the tunnel
                 return !T.isCavernFloor(t.x, t.y, near);
             });
         return {
-            kinds:[...new Set(placed.map(t => t.subtype))].sort(),
+            kinds:[...new Set(placed.map(t => t.subtype ?? t.solid ?? t.surface))].sort(),
             offFloor:offFloor.length,
             some:placed.length > 10
         };
@@ -402,7 +403,7 @@ test('heals, harms and loot come at about their frequencies, from their tables',
         const g = hc.app.game;
         window.caves.make(6);
         const fixtures = [...g.gameMap.fixtures.values()], open = hc.hex.disk(0, 0, 6).flatMap(b => g.gameMap.tileGenerator.blocks.cells(b.x, b.y))
-            .filter(c => g.gameMap.tiles.get(g.key(c.x, c.y))?.subtype !== 'cave_rock').length,
+            .filter(c => g.gameMap.terrain.get(g.key(c.x, c.y))?.solid !== 'cave_rock').length,
             count = type => fixtures.filter(f => f.type === type).length;
         return {
             heal:count('heal') / open, harm:count('harm') / open, loot:count('loot'),
@@ -441,10 +442,10 @@ test('the Caverns map plays in caverns, and a saved game in it carries on the sa
         g.reset();
         const data = JSON.parse(JSON.stringify(g.exportToObj()));
         g.gameMap.tileGenerator.makeBlock(5, 5);
-        const later = [...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort();
+        const later = [...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort();
         g.importFromObj(data);
         g.gameMap.tileGenerator.makeBlock(5, 5);
-        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.tiles.has(hc.cellKey(0, 0)), JSON.stringify(later) === JSON.stringify([...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort())]);
+        done([g.gameMap.tileGenerator.type, g.getPlayerCore() && !g.gameMap.terrain.has(hc.cellKey(0, 0)), JSON.stringify(later) === JSON.stringify([...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort())]);
     })));
     expect(r).toEqual(['caverns', true, true]);
 });
@@ -460,8 +461,8 @@ test('with a maxSize, the network is grown from the seed to that many open cells
             const seen = new Set(['0,0']), todo = [[0, 0]];
             for (const [x, y] of todo) {
                 for (const [dx, dy] of hc.hex.dirs) {
-                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.tiles.get(hc.cellKey(x + dx, y + dy));
-                    if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || t.kind === 'floor')) {
+                    const k = (x + dx) + ',' + (y + dy), t = g.gameMap.terrain.get(hc.cellKey(x + dx, y + dy));
+                    if (!seen.has(k) && T.madeBlocks.has(T.blocks.key(x + dx, y + dy)) && (!t || g.isGroundRecord(t))) {
                         seen.add(k);
                         todo.push([x + dx, y + dy]);
                     }
@@ -519,7 +520,7 @@ test('growth is how much is grown at the start; the rest grows as you explore, a
             data = JSON.parse(JSON.stringify(g.exportToObj())),
             more = () => {
                 for (const b of hc.hex.disk(0, 0, 10)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
-                return [...g.gameMap.tiles.values()].map(t => JSON.stringify(t)).sort().join();
+                return [...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort().join();
             },
             explored = more(),
             size = n.cells.size;
@@ -536,11 +537,11 @@ test('places: the start cavern\'s, and the first cavern past a size (nearest its
         console.warn = (...args) => warnings.push(args.join(' '));
         const places = hc.CavernsTileGenerator.parsePlaces({
             home:{cavern:'start'},
-            deep:{cavern:'next', when:'size >= 1500', floors:['cave_floor', 'mud']},
+            deep:{cavern:'next', when:'size >= 1500', surfaces:['cave_floor', 'mud']},
             bad1:{cavern:'last'},
             bad2:{cavern:'next'},                       // needs a when
             bad3:{cavern:'next', when:'depth > 2'},      // not a value it has
-            bad4:{cavern:'start', floors:['lava_lake']}
+            bad4:{cavern:'start', surfaces:['lava_lake']}
         }, 'Test');
         const none = hc.TileGenerator.parsePlaces({a:{}}, 'Test');
         console.warn = warn;

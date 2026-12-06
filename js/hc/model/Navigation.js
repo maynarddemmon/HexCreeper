@@ -57,7 +57,7 @@
                         if (d < radius * TENTHS) {
                             for (const [nx, ny] of this.neighbors(x, y)) {
                                 const nk = key(nx, ny),
-                                    step = costOf(nx, ny, nk),
+                                    step = costOf(nx, ny, nk, x, y, k),
                                     next = d + step;
                                 if (step && next <= radius * TENTHS && !(cost.get(nk) <= next)) {
                                     cost.set(nk, next);
@@ -73,8 +73,10 @@
         },
         
         /*  What a step onto each cell costs piece p going somewhere by itself, in tenths, as
-            costOf(x, y, nk), nk its key from keysNear(p.x, p.y), worked out once for each
-            cell: its moveCost (see Game.moveCostAt) for a cell you've seen that's open, with
+            costOf(x, y, nk, fx, fy, fk), nk its key from keysNear(p.x, p.y), from (fx, fy)
+            (fk its key; with neither, before any climb), worked out once for each cell
+            (and the climb from there, if you've seen both: see Terrain.stepCost; a cell you
+            haven't seen may be anything): its moveCost (see Game.moveCostAt) for a cell you've seen that's open, with
             no harm you know of and no piece on it (swarmCost times that if one of p's swarm
             is: its whole tree, which makes way for it in Follow), or a door a step would
             open (a step more, for opening it); UNSEEN_COST for one you haven't seen, if
@@ -90,15 +92,23 @@
                         step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y)));
                     return id === undefined ? step : topOf(this.pieces.get(id)) === top ? swarmCost * step : 0;
                 },
-                costs = new Map();
-            return (x, y, nk) => {
+                costs = new Map(),
+                // (The keys of cells you've seen, as costs has worked them out, and p's own)
+                known = new Set([pkg.hex.keysNear(p.x, p.y).key(p.x, p.y)]);
+            return (x, y, nk, fx, fy, fk) => {
                 let v = costs.get(nk);
                 if (v === undefined) {
-                    const k = this.key(x, y);
-                    v = this.hasSeen(k) ? (this.isOpen(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) :
+                    const k = this.key(x, y), seen = this.hasSeen(k);
+                    if (seen) known.add(nk);
+                    // (Not where there's no room for p: see Terrain.roomFor)
+                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && this.roomFor(p, x, y) ? pieceCost(k, x, y) :
                         this.stepOpens(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
                         unseen && this.mapAt(x, y) ? UNSEEN_COST * TENTHS : 0;
                     costs.set(nk, v);
+                }
+                if (v && fk !== undefined && known.has(nk) && known.has(fk)) {
+                    const rise = this.riseOf(fx, fy, x, y);
+                    if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
                 }
                 return v;
             };
@@ -120,7 +130,8 @@
         /*  Where piece p, exploring, heads next: {isGoal(x, y), radius}. A detour, if
             there's one within the exploreDetour rule's steps: a loot tile you know of, a cell
             on or next to ground you've seen with something it would collect (see
-            _collectOn), or, while any of its swarm (its whole tree) is hurt, a heal tile
+            _collectOn; next to it, only one it would be in reach of from there: see
+            Terrain.reachOf), or, while any of its swarm (its whole tree) is hurt, a heal tile
             you know of with something left in it. Else the nearest cell you've seen that's
             next to one you haven't (where there's more to see). */
         exploreGoal: function(p) {
@@ -140,7 +151,9 @@
                 const stacks = this.collectingStacks(p);
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
-                        for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) goals.add(this.key(x, y));
+                        for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) {
+                            if (this.reachOf(p, g.x, g.y, 0, {x, y}) === 'hand') goals.add(this.key(x, y));
+                        }
                     }
                 }
             }
@@ -181,9 +194,11 @@
                             const x = cells[i], y = cells[i + 1];
                             if (cost.get(key(x, y)) === d && onCell(x, y, d)) {
                                 for (const [nx, ny] of this.neighbors(x, y)) {
-                                    const nk = key(nx, ny),
-                                        // out: the step onto the cell; back: onto this one
-                                        step = back ? (reached.has(nk) || (nx === p.x && ny === p.y) ? costOf(x, y, key(x, y)) || UNSEEN_COST * TENTHS : 0) : costOf(nx, ny, nk),
+                                    const nk = key(nx, ny), k = key(x, y),
+                                        // out: the step onto the cell; back: from it onto this one
+                                        step = !back ? costOf(nx, ny, nk, x, y, k) :
+                                            reached.has(nk) || (nx === p.x && ny === p.y) ?
+                                                costOf(x, y, k, nx, ny, nk) || UNSEEN_COST * TENTHS : 0,
                                         next = d + step;
                                     if (step && !(cost.get(nk) <= next)) {
                                         cost.set(nk, next);
@@ -252,7 +267,7 @@
                         trailOf: id => this.pieces.get(id).trail,
                         target: (id, x, y) => {
                             const o = this.pieceAt(x, y);
-                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.gameMap.tiles.get(this.key(x, y))) ||
+                            return (o && !inTree.has(o.id) && o.owner !== p.owner) || this.canBreak(this.pieces.get(id), this.wallAt(x, y)) ||
                                 this.fixtureBlocks(x, y) &&
                                     this.canBreakFixture(this.pieces.get(id), this.gameMap.fixtures.get(this.key(x, y))) ? {} : null;
                         }
@@ -296,9 +311,10 @@
                         const pos = new Map(base.pos);
                         for (const [gid, mx, my] of moves) pos.set(gid, [mx, my]);
                         const k = keyOf(pos),
-                            // A step costs more onto dear going (see Combat.moveCost).
+                            // A step costs more onto dear going, or climbing, from where each
+                            // piece is in this position (see Combat.moveCost).
                             spent = kind === 'jump' || kind === 'swap' ? costs.get(id) :
-                                this.moveCost(this.pieces.get(id), {moves}),
+                                this.moveCost(this.pieces.get(id), {moves}, gid => base.pos.get(gid)),
                             // a jump's exhaustion: the points it won't get back
                             tiring = kind === 'jump' ? exhaustion.get(id) : 0;
                         if (!seen.has(k) && base.ap.get(id) >= spent) {

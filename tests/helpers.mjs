@@ -20,12 +20,19 @@ export const TEST_RULES = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/tes
     TEST_DATA = JSON5.parse(fs.readFileSync(path.join(ROOT, 'tests/test-data.json5'), 'utf8'));
 
 /*  A data file's tables as the tests have them: TEST_DATA's entries in place of its own,
-    and in rules.json5, TEST_RULES in place of its rules. */
+    and in rules.json5, TEST_RULES in place of its rules; and pits and sinkholes holes, as
+    they were, not hollows (no depth: see Terrain.makeHole), and boulders and rubble walls,
+    not columns (no height: see Terrain.makeWall), so the tests don't move with them. (A
+    test of hollows or columns gives a depth or a height.) */
 const asTested = (file, data) => {
     for (const [table, entries] of Object.entries(TEST_DATA)) {
         if (data[table]) Object.assign(data[table], structuredClone(entries));
     }
     if (file === 'rules.json5') data.rules = {...data.rules, ...TEST_RULES};
+    if (file === 'environs.json5') {
+        for (const s of Object.values(data.surfaces ?? {})) delete s.depth;
+        for (const s of Object.values(data.solids ?? {})) delete s.height;
+    }
     return data;
 };
 
@@ -80,7 +87,7 @@ const hashString = str => {
     Requests to other origins (e.g. the Font Awesome CDN
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
-    the tests don't change with it. */
+    the tests don't change with it; and the maps are flat (no relief) unless realData. */
 export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
@@ -110,6 +117,22 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
             }
             route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
         });
+        // The maps as the tests have them: flat, with no relief (see the tile generators'
+        // reliefAt), so the tests don't move with it. (A test of relief gives it. A test
+        // that serves a map file of its own routes it after this, so its route comes first.)
+        await page.route('**/data/gamemap/*.json5', route => {
+            const file = 'gamemap/' + new URL(route.request().url()).pathname.split('/').pop();
+            if (!fs.existsSync(path.join(ROOT, 'data', file))) return route.fallback();
+            if (!AS_TESTED.has(file)) {
+                const map = readData(file, {real:true});
+                if (map.tileGenerator) {
+                    delete map.tileGenerator.reliefHeight;
+                    delete map.tileGenerator.reliefRoughness;
+                }
+                AS_TESTED.set(file, JSON.stringify(map));
+            }
+            route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
+        });
     }
     // Math.random seeded from the test's title (mulberry32, as hc.makeRng), so every run of
     // a test plays the same: waves, the AI, decay, item counts... A test that fails, fails
@@ -134,6 +157,9 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
     
     await page.goto('/index.html');
     await waitForGame(page);
+    // The board flat (see cfg.PERSPECTIVE): the tests point at cells where they are, flat,
+    // and look at the colors there. (Perspective's own tests turn it on.)
+    await page.evaluate(() => hc.settings.set('perspective', false));
     if (!animate) await noAnimation(page);
     return problems;
 };
@@ -245,7 +271,7 @@ export const framing = async (page, cells) => {
     }, cells);
 };
 
-/*  Clears the board for a rules test: no enemies, no tiles, and no waves, so a test can
+/*  Clears the board for a rules test: no enemies, no terrain, and no waves, so a test can
     place exactly what it needs. Combat is made sure, so rules tests don't depend on the
     dice (see Combat.js; combat.spec tests the rolls): every attack hits and does 1 damage,
     a piece of yours has 2 HP and a creeper (an enemy without a name) 1. And every
@@ -256,7 +282,7 @@ export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
         sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:[1, 1], penetration:0, armor:0, hp});
     for (const e of g.piecesOf('enemy')) g.removePiece(e);
-    g.gameMap.tiles.clear();
+    g.gameMap.terrain.clear();
     g.gameMap.fixtures.clear();
     g.gameMap.ground.clear();
     g.gameMap.spawnGenerator.spawnWave = () => {};
@@ -299,14 +325,15 @@ export const setComponentAttrs = (page, {tile = {}, spawn = {}, ai = {}}) => pag
     Object.assign(g.gameMap.enemyAI.attrs, ai);
 }, [tile, spawn, ai]);
 
-/*  Puts a tile (a solid or hole) at (x, y), made as the game makes them (Game.makeTile),
-    with props on top. Returns it. */
-export const putTile = (page, x, y, kind, subtype, props = {}) => page.evaluate(([x, y, kind, subtype, props]) => {
+/*  Puts terrain at (x, y), made as the game makes it (see Terrain.makeWall): what is 'wall'
+    (id a solid), 'hole' or 'ground' (id a surface), with props on top. Returns its record. */
+export const putTerrain = (page, x, y, what, id, props = {}) => page.evaluate(([x, y, what, id, props]) => {
     const g = hc.app.game,
-        t = {...g.makeTile(x, y, kind, subtype), ...props};
-    g.gameMap.tiles.set(g.key(x, y), t);
+        make = {wall:g.makeWall, hole:g.makeHole, ground:g.makeGround}[what],
+        t = {...make.call(g, x, y, id), ...props};
+    g.gameMap.terrain.set(g.key(x, y), t);
     return t;
-}, [x, y, kind, subtype, props]);
+}, [x, y, what, id, props]);
 
 /*  Puts a fixture (heal, harm or loot) of kind subtype at (x, y), made as the game makes
     them (Game.makeFixture), already revealed, with its magnitude shown, and props on top.

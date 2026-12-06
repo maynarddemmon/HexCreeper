@@ -82,7 +82,7 @@ test('the other map is laid out the same for the game\'s seed', async ({page}) =
         const g = hc.app.game;
         g.playerAct(g.getPlayerCore(), 2, 0);
         const b = g.maps.get('b'), [ox, oy] = b.origin;
-        return [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';');
+        return [...b.own(b.terrain)].map(t => `${t.x - ox},${t.y - oy},${t.solid},${t.top},${t.surface}`).sort().join(';');
     });
     const first = await layout();
     expect(first.length).toBeGreaterThan(0);
@@ -98,7 +98,7 @@ test('a map is laid out the same wherever it is in the world (its slot: see Game
         while (g.world.maps.length < slot) g.world.maps.push({});
         g.playerAct(g.getPlayerCore(), 2, 0);
         const b = g.maps.get('b'), [ox, oy] = b.origin;
-        return [b.slot, [...b.own(b.tiles)].map(t => `${t.x - ox},${t.y - oy},${t.subtype}`).sort().join(';')];
+        return [b.slot, [...b.own(b.terrain)].map(t => `${t.x - ox},${t.y - oy},${t.solid},${t.top},${t.surface}`).sort().join(';')];
     }, slot);
     const [s1, first] = await layout(1);
     await twoMaps(page);

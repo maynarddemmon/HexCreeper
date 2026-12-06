@@ -122,7 +122,8 @@
             VAR_LEVEL, STAT_VARS, DAMAGE_VARS,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
-            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100
+            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100,
+            HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER
         } = pkg,
         
         HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
@@ -152,6 +153,7 @@
                 body = parseItemList(entry.body);
             let ok = !!body && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
+                (entry.height === undefined || (Number.isFinite(entry.height) && entry.height > 0)) &&
                 (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
                 (entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill));
             for (const s of STATS) {
@@ -167,7 +169,7 @@
             return ok ? {
                 ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body
+                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT
             } : null;
         },
         
@@ -201,6 +203,7 @@
         DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
         DEFAULT_DAMAGE = [1, 4],    // a species' base damage, if it doesn't give one
         DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
+        DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
         FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({})},
         
@@ -555,13 +558,18 @@
         },
         
         /*  What piece p spends on move m (from legalMoves or resolveStep): an action for an
-            attack; for a step, an action times the dearest moveCost of the cells the
-            pieces it moves land on (Game.moveCostAt: a group goes at its slowest), but
-            never more than its pool, so dear going is slow but never a wall. */
-        moveCost: function(p, m) {
+            attack; for a step, an action times the dearest step of the pieces it moves (see
+            Terrain.stepCost: onto dear going, and climbing; a group goes at its slowest), but
+            never more than its pool, so dear going and climbs are slow but never a wall.
+            posOf(id): where each piece steps from, [x, y] (where it is, if not given: the
+            enemies' planning gives where it would be). */
+        moveCost: function(p, m, posOf = id => {
+            const q = this.pieces.get(id);
+            return [q.x, q.y];
+        }) {
             const action = this.actionCost(p);
             if (m.attack || !m.moves?.length) return action;
-            const mult = Math.max(...m.moves.map(([, x, y]) => this.moveCostAt(x, y)));
+            const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y)));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
         
@@ -618,12 +626,13 @@
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
         // one (at least MIN_COST), else the consumeCost rule's; and what filling a flask
-        // costs (the fillCost rule's).
+        // costs (the fillCost rule's), and pouring one out (pourCost's).
         consumeCostOf: function(p, it) {
             const cost = this.itemKind(it).consumeCost;
             return this.burdened(p, cost == null ? this.apRule('consumeCost', p) : cost * AP_UNIT);
         },
         fillCost: function(p) {return this.burdened(p, this.apRule('fillCost', p));},
+        pourCost: function(p) {return this.burdened(p, this.apRule('pourCost', p));},
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
             return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
@@ -680,34 +689,46 @@
             a's and d's own, if they're known already; and attack, a's reach, throw or shot:
             see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
-            // (Each with what the floor it's on adds: see Solids.js, floors; and d's defense
-            // with what being flanked takes: see flanking.)
+            // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
+            // with what standing higher adds, see highGroundAdj; and d's defense with what
+            // being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
                     accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
-                        (this.floorAt(ax, ay)?.offenseAdj ?? 0),
-                    defense:(at?.defense ?? this.defenseOf(d)) + (this.floorAt(dx, dy)?.defenseAdj ?? 0) +
+                        (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy),
+                    defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
         },
         
-        /*  Flanking: piece d with two or more hostile pieces next to it is
-            flanked, and loses defense for each of them (any hostile piece next to it, acting
-            or not; its own side's next to it don't help): the flankAdjacent rule's (3) if
-            they're all side by side, the flankSplit rule's (4) if two of them have a cell
-            between them round it, and the flankOpposite rule's (5) if two are on opposite
-            sides of it. So from 2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next
-            to it), per (what each takes), adj (what's added to its defense: 0, or below)}.
-            With where ({x, y, hostileAt(x, y)}), as it would be at (x, y), with hostile
-            pieces where hostileAt says (for the enemies' planning: see SquadAI.js). */
+        /*  What an attacker at (ax, ay) gains in accuracy against (dx, dy) by where it stands:
+            the highGround rule's, of how many meters higher it stands (see
+            Terrain.standingTop; lower, negative); nothing against a wall, which goes up to the
+            ceiling. */
+        highGroundAdj: function(ax, ay, dx, dy) {
+            if (this.isWall(dx, dy)) return 0;
+            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER;
+            return evaluate(this.gameMap.rules.highGround, HIGH_GROUND_VARS, {height}) || 0;
+        },
+        
+        /*  Flanking: piece d with two or more hostile pieces next to it is flanked, and
+            loses defense for each of them (any hostile piece next to it, acting or not, that
+            could reach it in melee for their heights: see Attacks.meleeReaches; its own
+            side's next to it don't help): the flankAdjacent rule's (3) if they're all side
+            by side, the flankSplit rule's (4) if two of them have a cell between them round
+            it, and the flankOpposite rule's (5) if two are on opposite sides of it. So from
+            2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next to it), per (what each
+            takes), adj (what's added to its defense: 0, or below)}. With where ({x, y,
+            hostileAt(x, y)}), as it would be at (x, y), with hostile pieces where hostileAt
+            says (for the enemies' planning: see SquadAI.js). */
         flanking: function(d, where = {}) {
             const dirs = pkg.hex.dirs,
                 {x = d.x, y = d.y} = where,
                 hostileAt = where.hostileAt ?? ((hx, hy) => {
                     const q = this.pieceAt(hx, hy);
-                    return !!q && q.owner !== d.owner;
+                    return !!q && q.owner !== d.owner && this.meleeReaches(q, hx, hy, d, x, y);
                 }),
                 // (Next to it through a bridge too: see Terrain.step)
                 at = this.neighbors(x, y).map(([hx, hy], i) => hostileAt(hx, hy) ? i : -1).filter(i => i >= 0),
@@ -885,6 +906,16 @@
         /*  The range piece p's stat can be in: [min, max], from its species. */
         statRange: function(p, stat) {
             return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).ranges[stat];
+        },
+        
+        /*  How tall piece p stands (anything with a species: an id), in meters: its
+            species' height (see Terrain.js, Heights). And an enemy of profile id's (the
+            default's, without one), as it would be made: its first species' (see
+            giveProfile). */
+        heightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
+        enemyHeight: function(id) {
+            const profile = pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK;
+            return (pkg.species.get(profile.species[0]) ?? FALLBACK_SPECIES).height;
         },
         
         /*  Piece p as it would be with the points of adds ({stat:n}) put into its stats: a

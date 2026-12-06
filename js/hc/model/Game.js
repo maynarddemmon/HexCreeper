@@ -124,7 +124,7 @@
             Movement.teleportStep) or that's bridged to one (see makeBridged), each made the
             first time (makeMap) and kept (maps). They're side by side in the world (see
             GameMap.js, World), so every cell is where it is there, whatever map it's in:
-            what's on it is the world's (its tiles, fixtures, ground, the piece there and
+            what's on it is the world's (its terrain, fixtures, ground, the piece there and
             whether it's been seen), and a level bridge to another map is one as on the same
             map (see Bridges.js). Pieces are the game's, each in the map its cell is in
             (piece.mapId: see placed). The current map (gameMap) is the selected piece's (the
@@ -368,10 +368,11 @@
         },
         
         // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
-        // optionally refuse to step any piece that moves onto an active harm tile.
-        canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed') {
+        // optionally refuse to step any piece that moves onto an active harm tile, or (not
+        // climbing) to make a climb (see Terrain.hardestClimb).
+        canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed', climbing = true) {
             const r = this.resolveStep(this.boardView(avoidHarm), piece.id, dx, dy, mode);
-            return !!r && !r.attack;
+            return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
         findMove: function(piece, x, y, mode = 'fixed', afford = true) {
@@ -385,13 +386,25 @@
                 const {kills, broken} = this.applyHits(piece, m.hits);
                 // Your piece advances into the space cleared, if a piece was destroyed or a
                 // solid or fixture broken, and the whole group can step there (not onto harm
-                // you know of). (To attack without moving, there's Attack: playerAttack.)
-                if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) && this.canStep(piece, m.dx, m.dy, true, mode)) {
+                // you know of, nor a climb). (To attack without moving, there's Attack:
+                // playerAttack.)
+                if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) &&
+                    this.canStep(piece, m.dx, m.dy, true, mode, false)) {
                     this.moveGroup(piece, m.dx, m.dy, mode);
                 }
             } else {
-                this.applyMoves(piece, m.moves);
-                this.breakLinks(m.breaks);
+                // A climb is a Climbing check (the step's hardest, if more than one of its
+                // pieces climbs: see SkillUses.climbCheck): failing it up, nothing moves (the
+                // step's points are spent all the same); failing it down, the piece falls.
+                const climb = this.hardestClimb(m.moves),
+                    check = climb && this.climbCheck(climb);
+                if (!check || check.success || climb.rise < 0) {
+                    this.applyMoves(piece, m.moves);
+                    this.breakLinks(m.breaks);
+                }
+                if (check && !check.success && climb.rise < 0 && this.pieces.has(climb.id)) {
+                    this.fall(this.pieces.get(climb.id), -climb.rise, check);
+                }
             }
             return true;
         },
@@ -405,7 +418,7 @@
                 if (this.pieces.has(h.attacker.id)) {
                     if (h.solid || h.fixture) {
                         // (A hit roll first, as at a piece: see Attacks.strikeThing)
-                        const still = h.solid ? this.gameMap.tiles.get(this.key(h.target.x, h.target.y)) === h.target :
+                        const still = h.solid ? this.terrainAt(h.target.x, h.target.y) === h.target :
                             this.gameMap.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
                         if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
                     } else if (this.pieces.has(h.target.id)) {
@@ -432,12 +445,14 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece: it loses dmg HP points (see hurt). With skill (the id of the
-        // skill attacker hit it with), a piece of yours earns of an enemy's damage share,
-        // by the HP it took (see Skills.damaged).
+        // Damage a piece: it loses dmg HP points (see hurt), and bleeds for those it had
+        // (see Liquids.bleed). With skill (the id of the skill attacker hit it with), a
+        // piece of yours earns of an enemy's damage share, by the HP it took (see
+        // Skills.damaged).
         damage: function(target, dmg, attacker, skill = null) {
             const hp = target.vitals.hp, was = hp.value;
             hp.adjValue(-Math.round(VITAL_UNIT * dmg));
+            this.bleed(target, (was - hp.value) / VITAL_UNIT);
             if (skill) this.damaged(attacker, target, skill, (was - hp.value) / Math.max(1, hp.effectiveMax - hp.min));
             return this.hurt(target, dmg, attacker, skill);
         },
@@ -519,7 +534,7 @@
         
         // ---- Attack ----
         // A piece of yours can attack a cell next to it, for an action, without stepping:
-        // an enemy piece there, a solid it can break, or a fixture you know of with HP that
+        // an enemy piece there, a wall it can break, or a fixture you know of with HP that
         // it can damage, in the way or not (see Fixtures.canBreakFixture). Only it attacks
         // (not what's linked below it), and it doesn't advance after.
         
@@ -527,13 +542,13 @@
             there's nothing there it can attack. */
         attackAt: function(p, x, y) {
             const t = this.pieceAt(x, y),
-                tile = this.gameMap.tiles.get(this.key(x, y)),
+                wall = this.wallAt(x, y),
                 f = this.fixtureAt(x, y);
             let hit = null;
             if (t && t.owner !== p.owner) {
                 hit = {attacker:p, target:t};
-            } else if (this.canBreak(p, tile)) {
-                hit = {attacker:p, target:tile, solid:true};
+            } else if (this.canBreak(p, wall)) {
+                hit = {attacker:p, target:wall, solid:true};
             } else if (this.canBreakFixture(p, f)) {
                 hit = {attacker:p, target:f, fixture:true};
             }

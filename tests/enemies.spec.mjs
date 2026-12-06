@@ -32,19 +32,20 @@ test.describe('waves', () => {
     });
 });
 
-for (const kind of ['harm', 'solid', 'hole']) {
-    test(`enemies path around a wall of ${kind} tiles`, async ({page}) => {
+for (const kind of ['harm', 'wall', 'hole']) {
+    test(`enemies path around a line of ${kind}s`, async ({page}) => {
         const r = await page.evaluate(kind => {
             const g = hc.app.game;
-            // (A harm is a fixture; solids and holes are tiles.)
-            const layer = kind === 'harm' ? g.gameMap.fixtures : g.gameMap.tiles,
-                make = x => kind === 'harm' ? g.makeFixture(x, -2, 'harm') : g.makeTile(x, -2, kind);
+            // (A harm is a fixture; walls and holes are terrain.)
+            const layer = kind === 'harm' ? g.gameMap.fixtures : g.gameMap.terrain,
+                make = x => kind === 'harm' ? g.makeFixture(x, -2, 'harm') :
+                    kind === 'wall' ? g.makeWall(x, -2) : g.makeHole(x, -2);
             for (let x = -4; x <= 4; x++) layer.set(g.key(x, -2), {...make(x), revealedAt:g.turn});
             const e = g.addPiece('core', 'enemy', 1, -6);
             let stepped = false, hit = false;
             for (let i = 0; i < 20 && !hit; i++) {
                 g.playerWait();
-                if (g.pieces.has(e.id) && (layer.get(g.key(e.x, e.y))?.type ?? layer.get(g.key(e.x, e.y))?.kind) === kind) stepped = true;
+                if (g.pieces.has(e.id) && e.y === -2 && e.x >= -4 && e.x <= 4) stepped = true;
                 hit = g.over || g.hpOf(g.getPlayerCore()) < g.maxHpOf(g.getPlayerCore());
             }
             return {stepped, hit};
@@ -143,7 +144,7 @@ test('a squad won\'t step into a stream to fight; on stone it does', async ({pag
         // (0, -1) is the only cell next to both the creeper and your core.
         for (const floor of ['stone_floor', 'stream']) {
             for (const e of g.piecesOf('enemy')) g.removePiece(e);
-            g.gameMap.tiles.set(hc.cellKey(0, -1), g.makeTile(0, -1, 'floor', floor));
+            g.gameMap.terrain.set(hc.cellKey(0, -1), g.makeGround(0, -1, floor));
             const e = g.addPiece('core', 'enemy', 0, -2);
             g.playerWait();
             out.push([e.x, e.y]);
@@ -173,7 +174,7 @@ test('a planned strike\'s odds go by where the plan has the striker, and the fla
         Object.assign(g.gameMap.rules, {hitChance:'50 + 3 * (accuracy - defense)', hitMin:0, hitMax:100});
         const here = g.hitChance(e, c),
             inStream = (() => {
-                g.gameMap.tiles.set(hc.cellKey(5, 5), g.makeTile(5, 5, 'floor', 'stream'));
+                g.gameMap.terrain.set(hc.cellKey(5, 5), g.makeGround(5, 5, 'stream'));
                 return g.hitChance(e, c, {a:[5, 5], d:[c.x, c.y], flank:0});
             })(),
             flanked = g.hitChance(e, c, {a:[e.x, e.y], d:[c.x, c.y], flank:-10});
@@ -191,7 +192,7 @@ test('a barrier: a solid, a barricade or a barred door; not a chest, nor a door 
                 if (state) f.state = {...f.state, ...state};
                 g.gameMap.fixtures.set(g.key(x, 5), f);
             };
-        g.gameMap.tiles.set(hc.cellKey(0, 5), g.makeTile(0, 5, 'solid', 'boulder'));
+        g.gameMap.terrain.set(hc.cellKey(0, 5), g.makeWall(0, 5, 'boulder'));
         put(1, 'barricade');
         put(2, 'wooden_door', {barred:true});
         put(3, 'wooden_door');
@@ -209,8 +210,8 @@ const walledIn = (page, coreX) => page.evaluate(coreX => {
     c.x = coreX;
     g.gameMap.board.set(g.key(c.x, c.y), c.id);
     g.fixMaxHp(c, 100);
-    for (const [dx, dy] of hc.hex.dirs) g.gameMap.tiles.set(g.key(5 + dx, dy), g.makeTile(5 + dx, dy, 'solid', 'wall_of_iron'));
-    g.gameMap.tiles.delete(hc.cellKey(4, 0));
+    for (const [dx, dy] of hc.hex.dirs) g.gameMap.terrain.set(g.key(5 + dx, dy), g.makeWall(5 + dx, dy, 'wall_of_iron'));
+    g.gameMap.terrain.delete(hc.cellKey(4, 0));
     const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');
     g.gameMap.fixtures.set(hc.cellKey(4, 0), f);
     const e = g.addPiece('core', 'enemy', 5, 0);

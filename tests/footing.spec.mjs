@@ -9,13 +9,13 @@ test.beforeEach(async ({page}) => {
 
 const floor = (page, x, y, subtype) => page.evaluate(([x, y, subtype]) => {
     const g = hc.app.game;
-    g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'floor', subtype));
+    g.gameMap.terrain.set(g.key(x, y), g.makeGround(x, y, subtype));
 }, [x, y, subtype]);
 
 test('the data: mud and water can\'t be jumped from; bad footing takes from accuracy and defense', async ({page}) => {
     const r = await page.evaluate(() => Object.fromEntries(
         ['stone_floor', 'loose_stone', 'frozen_floor', 'mud', 'ice', 'stream_frozen', 'stream', 'pool']
-            .map(id => [id, [hc.floors.get(id).noJump, hc.floors.get(id).offenseAdj, hc.floors.get(id).defenseAdj]])
+            .map(id => [id, [hc.surfaces.get(id).noJump, hc.surfaces.get(id).offenseAdj, hc.surfaces.get(id).defenseAdj]])
     ));
     expect(r).toEqual({
         stone_floor:[false, 0, 0], loose_stone:[false, -1, -1], frozen_floor:[false, -1, -1], mud:[true, -3, -3],
@@ -30,7 +30,7 @@ test('a piece on a noJump floor can\'t jump', async ({page}) => {
         g.gameMap.rules.apPool = '2';
         c.ap = 200;
         const stuck = g.jumpTargets(c).length;
-        g.gameMap.tiles.delete(hc.cellKey(0, 0));
+        g.gameMap.terrain.delete(hc.cellKey(0, 0));
         return [stuck, g.jumpTargets(c).length > 0];
     });
     expect(r).toEqual([0, true]);
@@ -43,9 +43,9 @@ test('the floor a piece stands on adds its offenseAdj to its accuracy and its de
         g.gameMap.rules.hitMin = 0;
         g.gameMap.rules.hitMax = 100;
         const base = [g.hitChance(c, e), g.hitChance(e, c)];
-        g.gameMap.tiles.set(hc.cellKey(0, 0), g.makeTile(0, 0, 'floor', 'mud'));            // c: -3 both
+        g.gameMap.terrain.set(hc.cellKey(0, 0), g.makeGround(0, 0, 'mud'));            // c: -3 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
-        g.gameMap.tiles.set(hc.cellKey(1, 0), g.makeTile(1, 0, 'floor', 'stream'));         // e: -8 both
+        g.gameMap.terrain.set(hc.cellKey(1, 0), g.makeGround(1, 0, 'stream'));         // e: -8 both
         out.push(g.hitChance(c, e) - base[0], g.hitChance(e, c) - base[1]);
         return out;
     });
@@ -57,5 +57,8 @@ test('pointing at a floor says what its footing does', async ({page}) => {
     await floor(page, 1, 0, 'mud');
     await page.evaluate(() => hc.app.centerOn(false));
     await page.mouse.move(...await cellOnPage(page, 1, 0));
-    await expect(page.getByText(/Mud \(a step onto it costs ×1\.75\) · accuracy −3, defense −3, no jumping from it/)).toBeVisible();
+    // (After what lies on it)
+    await expect(page.getByText(
+        /Mud \(a step onto it costs ×1\.75\) · 8 mm of water, 4 cm of dirt · accuracy −3, defense −3, no jumping from it/
+    )).toBeVisible();
 });

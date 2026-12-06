@@ -23,6 +23,9 @@
     every piece of the subtree that would land on a target hits it (a group attack); in
     free and follow only the piece itself attacks.
     
+    A piece can't land where the ceiling is lower above the ground than it is tall (see
+    Terrain.roomFor), whatever moves it: a step, a jump, a swap or a teleport.
+    
     A piece that's overloaded (see Items.isOverloaded: view.pinned) can't move: it can't
     step, jump or swap, but it can still attack. One that's sleeping (see Needs.js, Sleep)
     is pinned too (and can't attack either); one nodding off is moved, which wakes it. In
@@ -208,7 +211,8 @@
                 if (moving.has(gid)) {
                     const [x, y] = dest(gid),
                         o = occupant(x, y);
-                    if (!open(x, y) || (o !== undefined && !moving.has(o))) return null;
+                    if (!open(x, y) || !this.roomFor(this.pieces.get(gid), x, y) ||
+                        (o !== undefined && !moving.has(o))) return null;
                 }
             }
             return after;
@@ -252,7 +256,8 @@
                 };
             {
                 const o = occupant(...to);
-                if (!open(...to) || (o !== undefined && o !== lead && !inTree.has(o))) return null;
+                if (!open(...to) || !this.roomFor(this.pieces.get(lead), ...to) ||
+                    (o !== undefined && o !== lead && !inTree.has(o))) return null;
             }
             
             // The order: out from the lead along links, each with its guide
@@ -285,7 +290,8 @@
                     [[0, 0], ...pkg.hex.dirs].forEach(([dx, dy], i) => {
                         const c = i ? this._stepOn(view, here[0], here[1], dx, dy) : here,
                             o = occupant(...c);
-                        if (open(...c) && (i === 0 || !harm(...c)) && (o === undefined || inTree.has(o)) && !same(c, to)) {
+                        if (open(...c) && (i === 0 || (!harm(...c) && this.roomFor(this.pieces.get(gid), ...c))) &&
+                            (o === undefined || inTree.has(o)) && !same(c, to)) {
                             const step = stepOf(c);
                             out.push({c, key:[
                                 linkOk(here, from, c, gto) ? 0 : 1,
@@ -342,7 +348,8 @@
         },
         
         /*  Whether pieces a and b (ids), next to each other and on the same side, can swap
-            cells on view: every link either has ends in range after, or got shorter. What's
+            cells on view: every link either has ends in range after, or got shorter, and it
+            isn't a climb (see Terrain.isClimb: it would be one without a check). What's
             linked to them stays where it is. */
         swapOk: function(view, a, b) {
             const {posOf, kidsOf, parentOf} = view,
@@ -351,7 +358,9 @@
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move.)
-            if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b)) return false;
+            if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
+                this.isClimb(this.riseOf(...pa, ...pb)) ||
+                !this.roomFor(this.pieces.get(a), ...pb) || !this.roomFor(this.pieces.get(b), ...pa)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
                 for (const other of [...kidsOf(id), ...(par != null ? [par] : [])]) {
@@ -413,27 +422,31 @@
         // ---- Jump ----
         /*  The cells piece id could jump to on view, [{x, y}]: the twelve two steps away,
             straight over one cell or between two. It may jump over holes and pieces, but not
-            over a solid: the cell it passes over, or one of the two, mustn't be solid. It
-            must be able to stand where it lands (open, with no piece there), and since
-            nothing linked to it moves, each of its links must end in range. With
+            over a wall: the cell it passes over, or one of the two, mustn't be a wall (or a
+            fixture in the way: see Terrain.blocksJumps). It
+            must be able to stand where it lands (open, with no piece there), no more than the
+            stepHeight rule's higher or lower than where it starts (see Terrain.js: Heights;
+            with drops, any lower, into a pit or off a ledge, which hurts: see jumpDamage),
+            and since nothing linked to it moves, each of its links must end in range. With
             overGaps, only jumps over cells it couldn't stand on (not open: holes, say),
             where walking would take the long way round: enemies jump only those, since in
             open ground a jump is no quicker and leaves the piece sitting out a turn. */
-        jumpCells: function(view, id, overGaps = false) {
+        jumpCells: function(view, id, overGaps = false, drops = false) {
             const {posOf, kidsOf, parentOf, occupant, open} = view,
                 range = this.gameMap.rules.linkRange,
                 dist = (a, b) => this._dist(a, b),
                 [px, py] = posOf(id),
-                // (Not from a floor that says so: mud, water. See Solids.js, floors. Nor an
+                // (Not from a surface that says so: mud, water. See Terrain.surfaceAt. Nor an
                 // overloaded piece.)
-                stuck = this.floorAt(px, py)?.noJump || view.pinned?.(id),
+                stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id),
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
-                    linked.every(q => dist([x, y], q) <= range)) {
+                    (rise => !this.isClimb(rise) || (drops && rise < 0))(this.riseOf(px, py, x, y)) &&
+                    this.roomFor(this.pieces.get(id), x, y) && linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }
             }
@@ -475,37 +488,52 @@
             return out;
         },
         
-        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over a solid, so
-            one of them mustn't be solid. */
+        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over walls only,
+            so one of them mustn't be one (see Terrain.blocksJumps). */
         canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
         
-        /*  Jumps piece p to (x, y), if it can (jumpCells; an enemy won't land on harm). It
-            lands on the tiles there, and is exhausted for the jumpExhaustion rule's turns
-            more (see Effects.js). (Its action is the caller's to spend.) */
-        jumpPiece: function(p, x, y) {
+        /*  Jumps piece p to (x, y), if it can (jumpCells, with drops if given; an enemy won't
+            land on harm). It lands on the tiles there, and is exhausted for the
+            jumpExhaustion rule's turns more (see Effects.js); dropping more than a step, it
+            takes the fall's damage (see jumpDamage), logged. (Its action is the caller's to
+            spend.) */
+        jumpPiece: function(p, x, y, drops = false) {
             let done = false;
-            if (this.jumpCells(this.boardView(p.owner !== 'player'), p.id).some(c => c.x === x && c.y === y)) {
+            const cells = this.jumpCells(this.boardView(p.owner !== 'player'), p.id, false, drops);
+            if (cells.some(c => c.x === x && c.y === y)) {
+                const hp = this.jumpDamage(p, x, y), height = -this.riseOf(p.x, p.y, x, y);
                 this.applyMoves(p, [[p.id, x, y]], true);
                 this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
                 this.fx(x, y, 'jump', '--place-ink', {});
+                if (hp > 0) {
+                    this.logCombat({kind:'jump-down', a:this.whoOf(p), height, hp});
+                    this.damage(p, hp, null);
+                }
                 done = true;
             }
             return done;
         },
         
-        // A piece of yours can jump, for an action (see Combat.js). Enemies can jump too
-        // (see planSquad).
+        /*  The HP piece p would lose jumping to (x, y): the fallDamage rule's, of how far it
+            drops (see Terrain.fallDamage), if that's more than a step, else 0. */
+        jumpDamage: function(p, x, y) {
+            const rise = this.riseOf(p.x, p.y, x, y);
+            return this.isClimb(rise) && rise < 0 ? this.fallDamage(-rise) : 0;
+        },
+        
+        // A piece of yours can jump, for an action (see Combat.js), down any way too (see
+        // jumpCells: drops). Enemies can jump too (see planSquad), not down past a step.
         jumpTargets: function(p) {
             let out = [];
             if (p?.owner === 'player' && this.canAfford(p)) {
-                out = this.jumpCells(this.boardView(), p.id);
+                out = this.jumpCells(this.boardView(), p.id, false, true);
             }
             return out;
         },
         canJump: function(p) {return this.jumpTargets(p).length > 0;},
         playerJump: function(p, x, y) {
             let done = false;
-            if (this.jumpTargets(p).some(c => c.x === x && c.y === y) && this.jumpPiece(p, x, y)) {
+            if (this.jumpTargets(p).some(c => c.x === x && c.y === y) && this.jumpPiece(p, x, y, true)) {
                 this.spend(p);
                 this.afterPlayerAction();
                 done = true;
@@ -540,15 +568,16 @@
                 open: (x, y) => this.isOpen(x, y) && !(avoidHarm && this.isHarm(x, y)),
                 harm: (x, y) => this.isHarm(x, y),
                 target: (id, x, y) => {
-                    // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture.)
+                    // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture. Not
+                    // a piece too far up or down to reach: see Attacks.meleeReaches.)
                     const g = this.pieces.get(id),
                         t = this.pieceAt(x, y),
-                        tile = this.gameMap.tiles.get(this.key(x, y));
+                        wall = this.wallAt(x, y);
                     let hit = null;
                     if (t && t.owner !== g.owner) {
-                        hit = {attacker:g, target:t};
-                    } else if (this.canBreak(g, tile)) {
-                        hit = {attacker:g, target:tile, solid:true};
+                        if (this.meleeReaches(g, g.x, g.y, t)) hit = {attacker:g, target:t};
+                    } else if (this.canBreak(g, wall)) {
+                        hit = {attacker:g, target:wall, solid:true};
                     }
                     return hit;
                 }
@@ -594,22 +623,24 @@
             const group = t.carries === 'tree' ? this.group(p) : [p],
                 leaving = new Set(group.map(q => this.key(q.x, q.y))),
                 landed = new Map(),
-                free = (cx, cy) => {
+                // (Where q could land: room for it, see Terrain.roomFor)
+                free = q => (cx, cy) => {
                     const k = this.key(cx, cy);
-                    return this.isOpen(cx, cy) && ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
+                    return this.isOpen(cx, cy) && this.roomFor(q, cx, cy) &&
+                        ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
                         (!this.pieceAt(cx, cy) || leaving.has(k));
                 };
             this.withMap(target, () => {
                 this.arrival = {...dest, piece:p};
                 this.gameMap.tileGenerator.piecesMoved();
                 this.arrival = null;
-                const at = pkg.teleporters.landing(dest, dx, dy, free);
+                const at = pkg.teleporters.landing(dest, dx, dy, free(p));
                 if (!at) return;
                 landed.set(p, at);
                 for (const q of group.slice(1)) {
                     const seen = this.wayTo(p, q).to,
                         there = {x:at[0] + seen.x - p.x, y:at[1] + seen.y - p.y},
-                        spot = pkg.teleporters.landing(there, dx, dy, free);
+                        spot = pkg.teleporters.landing(there, dx, dy, free(q));
                     if (spot) landed.set(q, spot);
                 }
             });

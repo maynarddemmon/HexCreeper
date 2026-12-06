@@ -1,11 +1,19 @@
 /*  Fog of war (a module included in Game): which cells your pieces can see, worked
-    out again only when something it depends on changes, and which cells they've seen. */
+    out again only when something it depends on changes, and which cells they've seen.
+    
+    Sight goes over the ground (terrain stage 3d): a cell is seen if the line from a
+    piece's eyes (see Terrain.eyeOf: how tall its species is, the eyeHeight rule) to its
+    ground passes above the ground of every cell between (see canSee). So a rise hides
+    what's behind it, and what's on it; a hollow hides what's in it from afar; and high
+    ground sees over lower ground. Walls (tall) are seen over it, and block by their
+    opacity as ever; holes don't block it. A line of fire goes over the ground the same
+    way, to the middle of what it's aimed at (see lineOfFire). */
 (pkg => {
     'use strict';
     
     const {
         cfg:{VISION},
-        TILE_TYPE_SOLID, STATS, NEEDS,
+        STATS, NEEDS, TERRAIN_STEPS_PER_METER:STEPS,
         hex:{keysNear, lineCellInto, dist:hexDist}
     } = pkg,
         
@@ -16,7 +24,10 @@
         
         // Cells along the two sides of a line of sight (see canSee), filled in each time.
         LEFT = [0, 0],
-        RIGHT = [0, 0];
+        RIGHT = [0, 0],
+        
+        // How high a line of fire at a fixture aims, above its ground (see aimTop), meters
+        FIXTURE_AIM = 0.5;
     
     pkg.Sight = new JS.Module('Sight', {
         // Keys of the cells in sight of a player piece, or null when fog of war is off.
@@ -24,7 +35,7 @@
         // board you'd found can be seen at the end (and Render shows every enemy). Cells in
         // sight are added to seenCells, so what's on them stays shown after. Worked out
         // again only when something it depends on changes: piece positions, which of your
-        // pieces are awake, how far each sees, or the tiles and fixtures (World.version).
+        // pieces are awake, how far each sees, or the terrain and fixtures (World.version).
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.gameMap.seenCells;
@@ -33,29 +44,30 @@
             const players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
-                // sees is in it, which its map's rules may say)
-                sightKey = [this.world.version,
-                    ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
+                // sees is in it, which its map's rules may say, and how high its eyes are)
+                sightKey = [this.world.version, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) +
+                    ':' + this.eyeHeightOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
-                    // How much sight gets through each cell, worked out once.
-                    throughs = new Map(),
+                    // How much sight gets through each cell and how high its ground is
+                    // ({through, ground}: see lookOf), worked out once.
+                    cells = new Map(),
                     {key:numKey} = keysNear(players[0]?.x ?? 0, players[0]?.y ?? 0),
-                    through = (x, y) => {
+                    cell = (x, y) => {
                         const nk = numKey(x, y);
-                        let v = throughs.get(nk);
+                        let v = cells.get(nk);
                         if (v === undefined) {
-                            v = this.seeThrough(x, y);
-                            throughs.set(nk, v);
+                            v = {through:this.seeThrough(x, y), ground:this.sightTop(x, y)};
+                            cells.set(nk, v);
                         }
                         return v;
                     };
                 for (const p of players) {
-                    const range = this.visionOf(p);
+                    const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell};
                     // (Straight, and through bridges: see Terrain.cellsNear)
-                    for (const c of this.cellsNear(p, range)) {
+                    for (const c of this.cellsNear(p, look.vision)) {
                         const k = this.key(c.x, c.y);
-                        if (!sight.has(k) && this.canSee(p, c, through, c.way, range)) sight.add(k);
+                        if (!sight.has(k) && this.canSee(p, c, c.way, look)) sight.add(k);
                     }
                 }
                 for (const k of sight) this.gameMap.seenCells.add(k);
@@ -81,13 +93,13 @@
                 const via = new Map(),
                     direct = sight ? new Set() : null;
                 for (const p of players) {
-                    const range = this.visionOf(p);
-                    for (const c of this.cellsNear(p, range)) {
+                    const look = this.lookOf(p);
+                    for (const c of this.cellsNear(p, look.vision)) {
                         const k = this.key(c.x, c.y);
                         if (sight && !sight.has(k)) continue;
                         if (!c.way.bridge) {
                             direct?.add(k);
-                        } else if (this.canSee(p, c, undefined, c.way, range)) {
+                        } else if (this.canSee(p, c, c.way, look)) {
                             if (!via.has(c.way.bridge)) via.set(c.way.bridge, new Set());
                             via.get(c.way.bridge).add(k);
                         }
@@ -142,50 +154,102 @@
             return radius;
         },
         
-        // Can piece a see cell b, within its vision radius (see visionOf)? Solids along the line
+        // Can piece a see cell b, within its vision radius (see visionOf)? Walls along the line
         // between them shorten the sight past them: what's left of it (the radius less the
-        // distance to the solid) is cut to the share the solid lets through (seeThrough).
-        // So an opaque solid blocks it; one 50% opaque halves what's left. Along an edge
-        // the clearer of the cells on either side counts. The end cells don't count, so
-        // solid cells themselves can be seen. through(x, y) is seeThrough, or the same
-        // remembered (see cellsInSight). way: the way from a to b (see Terrain.wayTo: through a
-        // bridge, the cells past its face are on its twin's side). vision: visionOf(a), given
-        // by those that ask cell after cell (working it out costs: see visionOf).
-        canSee: function(a, b, through = (x, y) => this.seeThrough(x, y), way = this.wayTo(a, b),
-            vision = this.visionOf(a)) {
-            const dist = way.dist;
-            let range = vision;
+        // distance to the wall) is cut to the share the wall lets through (seeThrough).
+        // So an opaque wall blocks it; one 50% opaque halves what's left. And the line
+        // from a's eyes to b's ground (see lineEnd) must pass above the ground of each
+        // cell between (sightTop). Along an edge the clearer of the cells on either side
+        // counts. The end cells don't count, so walls themselves can be seen. way: the way
+        // from a to b (see Terrain.wayTo: through a bridge, the cells past its face are on
+        // its twin's side). look: how a sees (see lookOf), given by those that ask cell
+        // after cell, with what's worked out for each cell remembered (see
+        // cellsInSight).
+        canSee: function(a, b, way = this.wayTo(a, b), look = this.lookOf(a)) {
+            const dist = way.dist,
+                {cell, eye} = look,
+                end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
+            let range = look.vision;
             for (let i = 1; i < dist && range >= dist; i++) {
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);
-                range = i + (range - i) * Math.max(through(LEFT[0], LEFT[1]), through(RIGHT[0], RIGHT[1]));
+                const l = cell(LEFT[0], LEFT[1]),
+                    r = LEFT[0] === RIGHT[0] && LEFT[1] === RIGHT[1] ? l : cell(RIGHT[0], RIGHT[1]);
+                if (Math.min(l.ground, r.ground) > eye + (end - eye) * i / dist) return false;
+                range = i + (range - i) * Math.max(l.through, r.through);
             }
             return range >= dist;
+        },
+        
+        /*  How piece a sees, for canSee: {vision (see visionOf), eye (how high its eyes are:
+            see Terrain.eyeOf), cell(x, y) ({through (see seeThrough), ground (see
+            sightTop)})}. */
+        lookOf: function(a) {
+            return {
+                vision:this.visionOf(a), eye:this.eyeOf(a),
+                cell:(x, y) => ({through:this.seeThrough(x, y), ground:this.sightTop(x, y)})
+            };
+        },
+        
+        /*  How high the ground on (x, y) is, for lines of sight and fire, in meters from its
+            map's base: open ground's top; none (-Infinity) on a wall or a hole, which a line
+            passes as its opacity lets it (see seeThrough). */
+        sightTop: function(x, y) {
+            const t = this.terrainAt(x, y);
+            if (!t) return 0;
+            return (this.mapAt(x, y) ?? this.gameMap).classOf(t) === 'ground' ? (t.top ?? 0) / STEPS : -Infinity;
+        },
+        
+        /** @private How high the end of a line from piece a to cell b is (way: see canSee),
+            in meters from its map's base: b's ground (ground(x, y): see sightTop); a wall's
+            above anything (it's tall); a hole's, its rim nearest a (the lower of the cells
+            before it along the line, if either is open ground; else above anything). */
+        lineEnd: function(a, b, way, ground) {
+            const top = ground(b.x, b.y);
+            if (top > -Infinity) return top;
+            if (!this.isHole(b.x, b.y)) return Infinity;
+            lineCell(way, a, way.dist - 1, 1, LEFT);
+            lineCell(way, a, way.dist - 1, -1, RIGHT);
+            return Math.min(...[ground(LEFT[0], LEFT[1]), ground(RIGHT[0], RIGHT[1])].filter(v => v > -Infinity));
+        },
+        
+        /** @private How high a line of fire from piece a aims at cell b (way: see canSee),
+            in meters from its map's base: the end of the line (see lineEnd), and the middle
+            of the piece on it (b itself, if it's one: see Combat.heightOf), or a fixture's,
+            FIXTURE_AIM up. */
+        aimTop: function(a, b, way, ground) {
+            const end = this.lineEnd(a, b, way, ground),
+                q = b.species !== undefined ? b : this.pieceAt(b.x, b.y);
+            return end + (q ? this.heightOf(q) / 2 : this.gameMap.fixtures.has(this.key(b.x, b.y)) ? FIXTURE_AIM : 0);
         },
         
         // The line of fire from piece a to cell b (a shot, a throw, or a reach past the
         // cells next to it: see Attacks.js): null if it's blocked, else {pieces, cover},
         // the pieces in the way and the cover of the fixtures in the way (see
-        // Fixtures.js: cover). A cell blocks it if it's a solid, or nothing can be seen
-        // through it (a shut door); along an edge the better of the cells on either side
-        // counts (one not blocking, then one with less in the way). The end cells don't
-        // count. way: as canSee's.
+        // Fixtures.js: cover). A cell blocks it if it's a wall, nothing can be seen
+        // through it (a shut door), or its ground is above the line from a's eyes to the
+        // middle of what's on b (see aimTop); along an edge the better of the cells on
+        // either side counts (one not blocking, then one with less in the way). The end
+        // cells don't count. way: as canSee's.
         lineOfFire: function(a, b, way = this.wayTo(a, b)) {
             const dist = way.dist,
-                cell = ([x, y]) => {
-                    const tile = this.gameMap.tiles.get(this.key(x, y)),
-                        q = this.pieceAt(x, y),
+                ground = (x, y) => this.sightTop(x, y),
+                eye = this.eyeOf(a),
+                aim = dist > 1 ? this.aimTop(a, b, way, ground) : 0,
+                cell = ([x, y], over) => {
+                    const q = this.pieceAt(x, y),
                         f = this.gameMap.fixtures.get(this.key(x, y));
-                    return tile?.kind === TILE_TYPE_SOLID || this.seeThrough(x, y) <= 0 ? null : {
+                    return this.isWall(x, y) || this.seeThrough(x, y) <= 0 || ground(x, y) > over ? null : {
                         pieces:q && q.id !== a.id ? 1 : 0, cover:f ? Math.max(0, this.fixtureValue(f, 'cover') || 0) : 0
                     };
                 },
                 worse = c => c ? c.pieces * 1000 + c.cover : Infinity;
             let pieces = 0, cover = 0;
             for (let i = 1; i < dist; i++) {
+                const over = eye + (aim - eye) * i / dist;
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);
-                const l = cell(LEFT), r = cell(RIGHT), c = worse(l) <= worse(r) ? l : r;
+                const l = cell(LEFT, over), r = cell(RIGHT, over), c = worse(l) <= worse(r) ? l : r;
                 if (!c) return null;
                 pieces += c.pieces;
                 cover += c.cover;
@@ -193,14 +257,13 @@
             return {pieces, cover};
         },
         
-        // The share of sight that gets through (x, y): 1, or for a solid, 1 less its
-        // opacity (Solids.js); none for a solid of an unknown subtype. A fixture there lets
+        // The share of sight that gets through (x, y): 1, or for a wall, 1 less its solid's
+        // opacity (Solids.js); none for a wall of an unknown solid. A fixture there lets
         // through 1 less its opacity of that (Fixtures.fixtureOpacity).
         seeThrough: function(x, y) {
-            const tile = this.gameMap.tiles.get(this.key(x, y)),
+            const wall = this.wallAt(x, y),
                 f = this.gameMap.fixtures.get(this.key(x, y));
-            return (tile?.kind === TILE_TYPE_SOLID ? 1 - (pkg.solids.get(tile.subtype)?.opacity ?? 100) / 100 : 1) *
-                (f ? 1 - this.fixtureOpacity(f) / 100 : 1);
+            return (wall ? 1 - (this.solidOf(wall)?.opacity ?? 100) / 100 : 1) * (f ? 1 - this.fixtureOpacity(f) / 100 : 1);
         },
         
         // Whether cell (x, y) is in your sight (everything is, without fog).

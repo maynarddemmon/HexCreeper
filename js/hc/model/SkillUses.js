@@ -34,7 +34,14 @@
     harvest (see Fixtures.js) that's grown, on its cell or next to it, for an action: a
     check against its difficulty, and on a success, what its items roll to, given to the
     piece. Either way it's picked (not grown), and grows back regrow turns later (rolled:
-    regrowAt); only its first harvest earns XP (harvested). */
+    regrowAt); only its first harvest earns XP (harvested).
+    
+    Climbing (any piece's step that's a climb: see Terrain.js, Heights, and Game.act): a
+    check against the climbDifficulty rule's, harder the higher, by the piece making the
+    step's hardest climb (one check for all its pieces: see Terrain.hardestClimb). A
+    failure can be tried again, so only a success earns XP. Failing one up, nothing moves,
+    and the step's points are spent all the same; failing one down, the step happens, and
+    the piece falls: the fallDamage rule's HP, of the meters fallen (see fall). */
 (pkg => {
     'use strict';
     
@@ -49,11 +56,12 @@
         SKILL_LOCKPICKING = 'lockpicking',
         SKILL_BUTCHERING = 'butchering',
         SKILL_HARVESTING = 'harvesting',
+        SKILL_CLIMBING = 'climbing',
         BUTCHER = 'butcher:'; // a Use action's name's start: then the corpse's item id
     
     pkg.SkillUses = new JS.Module('SkillUses', {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, BUTCHER},
+        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER},
         
         // ---- Checks ----
         /*  How likely (in %) piece p is to succeed at a task of difficulty with the skill with
@@ -102,10 +110,12 @@
         },
         
         // ---- First Aid ----
-        /*  Whether piece p (yours) can bandage piece q: q is yours, it or next to it, hurt
-            and not bandaged; p has a bandage and the points, and isn't asleep. */
+        /*  Whether piece p (yours) can bandage piece q: q is yours, it or next to it (in
+            reach, any of it, feet to head: see Terrain.reachOf), hurt and not bandaged; p has
+            a bandage and the points, and isn't asleep. */
         canBandage: function(p, q) {
-            return !this.over && p?.owner === 'player' && q?.owner === 'player' && (q === p || this.adjacent(p, q)) &&
+            return !this.over && p?.owner === 'player' && q?.owner === 'player' &&
+                this.inReach(p, q.x, q.y, this.heightOf(q)) &&
                 this.isHurt(q) && !q.bandaged && this.countOf(p, ITEM_BANDAGE) > 0 && this.canAfford(p);
         },
         
@@ -138,10 +148,12 @@
         
         // ---- Lockpicking ----
         /*  Whether piece p (yours) can pick fixture f's lock: f is one you know of next to
-            it, locked; p is trained in Lockpicking, has a lock pick and the points. */
+            it (in reach: see Terrain.reachOf), locked; p is trained in Lockpicking, has a
+            lock pick and the points. */
         canPickLock: function(p, f) {
             return !this.over && p?.owner === 'player' && f?.revealedAt != null && !!f.state?.locked &&
-                this.adjacent(p, f) && this.canUseSkill(p, SKILL_LOCKPICKING) && this.countOf(p, ITEM_LOCK_PICK) > 0 &&
+                this.adjacent(p, f) && this.inReach(p, f.x, f.y) && this.canUseSkill(p, SKILL_LOCKPICKING) &&
+                this.countOf(p, ITEM_LOCK_PICK) > 0 &&
                 this.canAfford(p);
         },
         
@@ -174,11 +186,10 @@
         
         // ---- Butchering ----
         /*  The corpses piece p (yours) could butcher on the ground at (x, y), its cell or one
-            next to it: items with remainsOf.species, not butchered, whose species has a
-            butchered table, if p has the points. */
+            next to it (in reach: see Terrain.reachOf): items with remainsOf.species, not
+            butchered, whose species has a butchered table, if p has the points. */
         butcherables: function(p, x, y) {
-            if (this.over || p?.owner !== 'player' || !this.canAfford(p) ||
-                !((x === p.x && y === p.y) || this.adjacent(p, {x, y}))) return [];
+            if (this.over || p?.owner !== 'player' || !this.canAfford(p) || !this.inReach(p, x, y)) return [];
             return (this.groundAt(x, y)?.inventory.items ?? [])
                 .filter(it => !it.butchered && pkg.species.get(it.remainsOf?.species)?.butchered);
         },
@@ -204,10 +215,11 @@
         
         // ---- Harvesting ----
         /*  Whether piece p (yours) can harvest fixture f: one you know of with a harvest
-            (see Fixtures.js), grown, on its cell or next to it, and p has the points. */
+            (see Fixtures.js), grown, on its cell or next to it (in reach: see
+            Terrain.reachOf), and p has the points. */
         canHarvest: function(p, f) {
             return !this.over && p?.owner === 'player' && f?.revealedAt != null && !!this.fixtureType(f).harvest &&
-                !!f.state?.grown && ((f.x === p.x && f.y === p.y) || this.adjacent(p, f)) && this.canAfford(p);
+                !!f.state?.grown && this.inReach(p, f.x, f.y) && this.canAfford(p);
         },
         
         /*  Piece p of yours harvests fixture f (see canHarvest), for an action: a check
@@ -230,6 +242,34 @@
                     got.length ? got.join(', ') : i18n('fx-nothing'));
             }
             return done;
+        },
+        
+        // ---- Climbing ----
+        /*  How likely (in %) piece p is to make a climb of rise meters (see above). */
+        climbChance: function(p, rise) {return this.checkChance(p, SKILL_CLIMBING, this.climbDifficulty(rise));},
+        
+        /*  The Climbing check for climb, a step's hardest ({id, rise, difficulty}: see
+            Terrain.hardestClimb), by the piece making it, which earns XP only if it makes
+            it. Returns {success, roll, chance}. Logged, but for a failure down, which is a
+            fall (see fall); a failure up is shown over the piece, which stays. */
+        climbCheck: function(climb) {
+            const p = this.pieces.get(climb.id),
+                check = this.skillCheck(p, SKILL_CLIMBING, climb.difficulty, 'success');
+            if (check.success || climb.rise > 0) {
+                this.logCombat({kind:'climb', a:this.whoOf(p), rise:climb.rise, ...check});
+            }
+            if (!check.success && climb.rise > 0) this.fx(p.x, p.y, i18n('fx-slipped'), '--miss', {});
+            return check;
+        },
+        
+        /*  Piece p has fallen height meters, failing a climb down (check, its Climbing check:
+            see climbCheck) where it is now: it takes the fallDamage rule's HP (see
+            Terrain.fallDamage, Game.damage), shown and logged. */
+        fall: function(p, height, check) {
+            const hp = this.fallDamage(height);
+            this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});
+            this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
+            if (hp > 0) this.damage(p, hp, null);
         }
     });
 })(hc);

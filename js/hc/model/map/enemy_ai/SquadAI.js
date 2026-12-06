@@ -7,7 +7,7 @@
     That lets them carry a piece into reach, strike with it, then pull it back out of
     reach by moving an ancestor. Shut doors they can open (Fixtures.stepOpens: not barred
     ones) are on their paths, and opening one is an action they plan. So are barriers
-    they can break (see Game.barrierAt: a solid tile, a barricade, a barred
+    they can break (see Game.barrierAt: a wall, a barricade, a barred
     door; not a chest), at the cost of the hits it would take, and striking one on the way
     is an action they plan (and do, marching, when nothing else gets them closer).
     
@@ -30,10 +30,15 @@
     or next to it, is an action they plan (pickup for each, and rearm more for a piece that
     has run out), and a piece that has run out goes after the nearest within scavenge.
     
+    A climb (see SkillUses.climbCheck) can fail, so a step that climbs costs a plan the
+    chance of failing it times climbFail (the step lost), and going down, the fall's HP
+    too, at exposeHit (see climbRisk).
+    
     A plan that goes stale as it's carried out (a strike kills its target, so the next
-    attack there would be a step) is made again from there. Far-away squads just march as
-    a block, unless one of their pieces could shoot (or throw at) one of your pieces, or
-    one that has run out has missiles to go after. */
+    attack there would be a step; a climb fails, so the piece isn't where the plan has it)
+    is made again from there. Far-away squads just march as a block, unless one of their
+    pieces could shoot (or throw at) one of your pieces, or one that has run out has
+    missiles to go after. */
 (pkg => {
     'use strict';
     
@@ -68,6 +73,7 @@
                 num('poise', 1, 0, 10, 0.1),       // bonus for a piece ending exactly 2 steps away (can strike next turn, can't be hit)
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
+                num('climbFail', 1, 0, 10, 0.1),   // cost of failing a climb, times the chance (see climbRisk)
                 num('jumpClose', 1, 0, 10),        // pieces this close (steps) to a player piece don't jump
                 // a share of the best strike past the cells next to it that a piece out of
                 // reach could make next turn, from where it ends
@@ -141,6 +147,15 @@
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
                                     if (ok) this.game.endAction();
+                                    // (A climb failed, so the piece isn't where the plan has it:
+                                    // the rest of the turn is planned again, from here)
+                                    if (ok && m && !m.attack && this.game.pieces.has(pc.id) &&
+                                        this.game.pieces.has(root.id) && (pc.x !== m.x || pc.y !== m.y)) {
+                                        const rest = this.game.group(root);
+                                        plan = this.planSquad(rest, budgetOf(rest), field, caution);
+                                        next = 0;
+                                        fresh = true;
+                                    }
                                 }
                             }
                             if (this.game.over) return;
@@ -185,6 +200,18 @@
                 if (done && this.game.pieces.has(pc.id)) this.game.spend(pc, cost);
             }
             return !!done;
+        },
+        
+        /*  What step r risks, if it climbs (see SkillUses.climbCheck), each piece going from
+            where posOf(id) has it: the chance of failing its hardest climb (see
+            Terrain.hardestClimb) times climbFail (the step lost) and, going down, the fall's
+            HP (see Terrain.fallDamage) at exposeHit. 0 for a step that doesn't climb. */
+        climbRisk: function(r, posOf) {
+            const climb = this.game.hardestClimb(r.moves, posOf);
+            if (!climb) return 0;
+            const fail = 1 - this.game.climbChance(this.game.pieces.get(climb.id), climb.rise) / 100,
+                hp = climb.rise < 0 ? this.game.fallDamage(-climb.rise) : 0;
+            return fail * (this.attrs.climbFail + this.attrs.exposeHit * hp);
         },
         
         /*  Whether a piece of squad could strike one of players past the cells next to it
@@ -356,6 +383,14 @@
                     return n;
                 },
                 pAt = new Map(players.map(p => [nk(p.x, p.y), p])),
+                // Whether piece a, at (ax, ay), could reach t at (tx, ty) in melee for their
+                // heights (see Attacks.meleeReaches; how far each piece reaches, once)
+                heightReach = new Map(),
+                reaches = (a, ax, ay, t, tx, ty) => {
+                    let by = heightReach.get(a.id);
+                    if (by === undefined) heightReach.set(a.id, by = this.game.meleeHeightReachOf(a));
+                    return this.game.meleeReaches(a, ax, ay, t, tx, ty, by);
+                },
                 pLine = new Map(players.map(p => {
                     const line = [];
                     for (let q = p; q; q = this.game.parent(q)) line.push(q.id);
@@ -385,27 +420,33 @@
                     for (const [id, [x, y]] of st.pos) m.set(x + ',' + y, id);
                     return m;
                 },
-                // The enemy piece at (x, y) in state st: the squad's where the plan has them,
-                // the others where they are (for flanking a player piece)
+                // The enemy piece at (x, y) in state st, or undefined: the squad's where the
+                // plan has them, the others where they are (for flanking a player piece)
                 // (The others' cells, once; the squad's, once for each state's positions.)
-                others = new Set(this.game.piecesOf('enemy').filter(q => !inSquad.has(q.id)).map(q => nk(q.x, q.y))),
-                squadCells = new WeakMap(), // st.pos -> the keys of the cells the squad is on
+                others = new Map(this.game.piecesOf('enemy').filter(q => !inSquad.has(q.id))
+                    .map(q => [nk(q.x, q.y), q])),
+                squadCells = new WeakMap(), // st.pos -> the squad's pieces by the cells they're on
                 enemyAt = (st, x, y) => {
                     let cells = squadCells.get(st.pos);
                     if (!cells) {
-                        cells = new Set([...st.pos.values()].map(([cx, cy]) => nk(cx, cy)));
+                        cells = new Map([...st.pos].map(([id, [cx, cy]]) => [nk(cx, cy), byId.get(id)]));
                         squadCells.set(st.pos, cells);
                     }
                     const k = nk(x, y);
-                    return cells.has(k) || others.has(k);
+                    return cells.get(k) ?? others.get(k);
                 },
                 // What being flanked by the enemies takes from player piece t's defense in st
-                // (once for each state's positions)
+                // (once for each state's positions; only by those that could reach it)
                 flanks = new WeakMap(), // st.pos -> Map(t.id -> adj)
                 flankOf = (st, t) => {
                     let m = flanks.get(st.pos);
                     if (!m) flanks.set(st.pos, m = new Map());
-                    if (!m.has(t.id)) m.set(t.id, this.game.flanking(t, {hostileAt:(x, y) => enemyAt(st, x, y)}).adj);
+                    if (!m.has(t.id)) {
+                        m.set(t.id, this.game.flanking(t, {hostileAt:(x, y) => {
+                            const e = enemyAt(st, x, y);
+                            return !!e && reaches(e, x, y, t, t.x, t.y);
+                        }}).adj);
+                    }
                     return m.get(t.id);
                 },
                 // Hit chances (0 to 1), by who strikes whom from where, with what flanking
@@ -596,11 +637,15 @@
                 },
                 takeCosts = new Map(squad.map(p => [p.id, this.game.takeCost(p)])),
                 // The damage the player pieces next to squad piece id at (x, y) in state st
-                // could be expected to do to it next turn (each once, as likely as it's still
-                // there), with its footing and their flanking of it there
+                // (those that could reach it) could be expected to do to it next turn (each
+                // once, as likely as it's still there), with its footing and their flanking of
+                // it there
                 threatTo = (st, id, x, y, near) => {
                     const pc = byId.get(id),
-                        flank = this.game.flanking(pc, {x, y, hostileAt:(hx, hy) => !!livePlayerAt(st, hx, hy)}).adj;
+                        flank = this.game.flanking(pc, {x, y, hostileAt:(hx, hy) => {
+                            const q = livePlayerAt(st, hx, hy);
+                            return !!q && reaches(q, hx, hy, pc, x, y);
+                        }}).adj;
                     return near.reduce((v, q) => v + there(st, q.id) *
                         chanceOf(q, pc, {a:[q.x, q.y], d:[x, y], flank}) * oddsOf(q, pc).mean, 0);
                 },
@@ -623,9 +668,10 @@
                         const [x, y] = st.pos.get(id),
                             near = [];
                         let shot;
+                        // (Those next to it that could reach it, for their heights)
                         for (const [nx, ny] of neighborsOf(x, y)) {
                             const p = livePlayerAt(st, nx, ny);
-                            if (p) near.push(p);
+                            if (p && reaches(p, nx, ny, byId.get(id), x, y)) near.push(p);
                         }
                         if (near.length) {
                             // What the player can be expected to do to it next turn, and the
@@ -637,7 +683,7 @@
                             );
                         } else {
                             const d = fdist(x, y),
-                                footing = d <= 2 ? Math.max(0, -(this.game.floorAt(x, y)?.defenseAdj ?? 0)) : 0,
+                                footing = d <= 2 ? Math.max(0, -(this.game.surfaceAt(x, y)?.defenseAdj ?? 0)) : 0,
                                 r = reachIn(st, id),
                                 stash = outOf(st, id) ? stashDist(id, x, y) : Infinity;
                             if (stash < Infinity) {
@@ -684,7 +730,11 @@
                             open: (x, y) => isOpenIn(st, x, y) && !this.game.isHarm(x, y),
                             passable: (x, y) => isOpenIn(st, x, y),
                             harm: (x, y) => this.game.isHarm(x, y),
-                            target: (id, x, y) => livePlayerAt(st, x, y)
+                            // (Not a player piece too far up or down to reach)
+                            target: (id, x, y) => {
+                                const t = livePlayerAt(st, x, y);
+                                return t && reaches(byId.get(id), ...st.pos.get(id), t, x, y) ? t : null;
+                            }
                         };
                     for (const id of ids) {
                         if (!can(st, id)) continue;
@@ -712,9 +762,12 @@
                             const seen = new Set();
                             for (const mode of PLAN_MODES) {
                                 const r = this.game.resolveStep(view, id, dx, dy, mode),
-                                    sig = r ? (r.attack ? 'a' + r.hits.map(t => t.id).sort() : 'm' + r.moves.map(m => m.join(',')).sort().join(';')) : null;
-                                // (a step onto dear going costs more: see Combat.moveCost)
-                                if (r && !seen.has(sig) && can(st, id, r.attack ? costs.get(id) : this.game.moveCost(pc, r))) {
+                                    sig = r ? (r.attack ? 'a' + r.hits.map(t => t.id).sort() : 'm' + r.moves.map(m => m.join(',')).sort().join(';')) : null,
+                                    // (a step onto dear going, or a climb, costs more, from where
+                                    // each piece is in st: see Combat.moveCost)
+                                    cost = !r || seen.has(sig) ? 0 : r.attack ? costs.get(id) :
+                                        this.game.moveCost(pc, r, gid => st.pos.get(gid));
+                                if (r && !seen.has(sig) && can(st, id, cost)) {
                                     seen.add(sig);
                                     const action = {id, dx, dy, mode};
                                     if (r.attack) {
@@ -743,12 +796,13 @@
                                         for (const [gid, x, y] of r.moves) pos.set(gid, [x, y]);
                                         out.push({
                                             pos,
-                                            ap:spent(st, id, this.game.moveCost(pc, r)),
+                                            ap:spent(st, id, cost),
                                             hp:st.hp,
                                             opened:st.opened,
                                             used:st.used,
                                             picked:st.picked,
-                                            gain:st.gain,
+                                            // (Less what a climb risks: see climbRisk)
+                                            gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)),
                                             actions:[...st.actions, action]
                                         });
                                     }
@@ -867,7 +921,7 @@
                                 let b = bestShot(st, id, x, y);
                                 for (const [nx, ny] of neighborsOf(x, y)) {
                                     const t = livePlayerAt(st, nx, ny);
-                                    if (t) {
+                                    if (t && reaches(byId.get(id), x, y, t, nx, ny)) {
                                         const s = strikeOn(st, id, t);
                                         b = Math.max(b, s.chance * s.mean);
                                     }

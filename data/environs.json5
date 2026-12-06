@@ -1,11 +1,13 @@
 {
-	// The light that solids and holes cast shadows from (see js/hc/model/tile/Solids.js):
-	// "angle" (degrees clockwise from pointing right: 90 is straight down), "color", "blur"
-	// (px) and "length" (in hexes: a solid or hole subtype's "shadowLength" goes over it);
-	// "minSize": zoomed out past this (a hex this many px across), none are drawn.
-	"shadow":{"angle":120, "color":"#0002", "blur":0, "length":0.35, "minSize":12},
+	// The light shadows fall from (see js/hc/model/tile/Solids.js): "angle" (degrees
+	// clockwise from pointing right: 90 is straight down), "color" and "length" (how far a
+	// shadow reaches, in hexes for each meter what casts it stands above where it falls, as
+	// they're drawn: a wall up to where the board's cut off, about 5 m at the default zoom, a
+	// hole 3 m below the ground; see js/hc/view/View.js, cutZ); "minSize": zoomed out past
+	// this (a hex this many px across), none are drawn.
+	"shadow":{"angle":120, "color":"#0000004d", "length":0.2, "minSize":12},
 	
-	// What the maps are made of: materials, solids, the light, holes, floors, fixtures, and
+	// What the maps are made of: materials, solids, the light, surfaces, fixtures, and
 	// status effects. Included by init.json5.
 	
 	// Materials solids are made of. hardness is the damage reduction (DR) of a solid made of
@@ -23,6 +25,7 @@
 		"bone":     {"name":"bone",      "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
 		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "description":""},
 		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "description":""},
+		"dirt":     {"name":"dirt",      "hardness":1, "density":1.3,  "description":"Earth: soil, sand and clay"},
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
 		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
@@ -90,93 +93,126 @@
 		"rope":{"name":"rope", "hardness":1, "density":0.9, "description":""}
 	},
 	
-	// Kinds of solid tile: what each is made of ("composition", a material above) and its
-	// hit points, and optionally the colors it's drawn in ("fillColor" and "borderColor":
-	// any CSS color, or a --variable from index.html); without them it's the usual gray.
-	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. bars
-	// or a net: its opacity is its material's times its coverage. "defense" (default 0) is
-	// how hard it is to hit, as a piece's defense. A solid that can be seen
-	// through is drawn see-through too. "floor" is the floor it leaves when it's broken
-	// (else the map's base floor). "shadowLength" is how far its shadow reaches, in
-	// hexes (else the shadow's length): how tall it is. Its shadow is as dark as its
-	// coverage.
-	// Maps choose which kinds walls, clumps and cave rock are made of (their tile
+	// Solids: what a cell's column is made of, a wall's (see js/hc/model/Terrain.js): what
+	// each is made of ("composition", a material above) and its hit points, and optionally
+	// the colors it's drawn in ("fillColor" and "borderColor": any CSS color, or a
+	// --variable from index.html); without them it's the usual gray. A wall is only ever
+	// something solid (bars, nets and hedges are fixtures: see below).
+	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. a
+	// pile of rubble: its opacity is its material's times its coverage. "defense" (default
+	// 0) is how hard it is to hit, as a piece's defense. A wall that can be seen through is
+	// drawn see-through too. "leaves" is the surface it leaves when it's broken (else the
+	// map's base surface). Its shadow is as dark as its coverage. "height" (in meters) makes
+	// a column instead of a wall: open ground that high, climbed onto, never broken, drawn
+	// in the solid's colors (see js/hc/model/Terrain.js, makeWall).
+	// Maps choose which solids walls, clumps and cave rock are made of (their tile
 	// generator's attrs; see js/hc/model/map/tile/ProximityTileGenerator.js and
 	// CavernsTileGenerator.js).
 	"solids":{
-		"stone_wall":      {"name":"Granite wall",     "composition":"granite",   "hp":30, "floor":"loose_stone"},
+		"stone_wall":      {"name":"Granite wall",     "composition":"granite",   "hp":30, "leaves":"loose_stone"},
 		// A level bridge's row (see js/hc/model/Bridges.js): it can't be broken, and is opaque but
 		// for its portal face, which opens onto another place.
 		"level_bridge":    {"name":"Vithrael",         "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
-		"boulder":         {"name":"Boulder",          "composition":"basalt",    "hp":12, "floor":"loose_stone"},
-		"wall_of_stone":   {"name":"Stone wall",       "composition":"basalt",    "hp":12, "floor":"loose_stone"},
-		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite", "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "floor":"loose_stone"},
-		"salt_formation":  {"name":"Salt formation",   "composition":"halite",  "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2"},
-		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "floor":"loose_stone"},
-		"wooden_barricade":{"name":"Wooden barricade", "composition":"pinewood",  "hp":8,  "fillColor":"#7a5a3c", "borderColor":"#92704f"},
+		"boulder":         {"name":"Boulder",          "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
+		"wall_of_stone":   {"name":"Stone wall",       "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
+		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite", "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
+		"salt_formation":  {"name":"Salt formation",   "composition":"halite",  "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2", "height":2},
+		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "leaves":"loose_stone"},
 		"wall_of_iron":    {"name":"Wall of iron",     "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
-		"wall_of fungus":  {"name":"Wall of fungus",   "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
+		"wall_of_fungus":  {"name":"Wall of fungus",   "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
 		"wall_of_flesh":   {"name":"Wall of flesh",    "composition":"flesh",     "hp":6,  "fillColor":"#9c5058", "borderColor":"#b6666f"},
-		"hedge":           {"name":"Hedge",            "composition":"vegetable", "hp":4,  "fillColor":"#3e6a3a", "borderColor":"#518447", "floor":"dirt_floor"},
 		"glass_wall":      {"name":"Glass wall",       "composition":"glass",     "hp":4,  "fillColor":"#9cc8d8", "borderColor":"#c4e4ee"},
-		"ice_wall":        {"name":"Ice wall",         "composition":"ice",       "hp":6,  "fillColor":"#9cf", "borderColor":"#e8f4f8", "floor":"ice"},
+		"ice_wall":        {"name":"Ice wall",         "composition":"ice",       "hp":6,  "fillColor":"#9cf", "borderColor":"#e8f4f8", "leaves":"ice"},
 		"crystal_wall":    {"name":"Crystal wall",     "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
+		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
+		"earth":           {"name":"Earth",            "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
 		"plastic_wall":    {"name":"Plastic wall",     "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
-		"iron_bars":       {"name":"Iron bars",        "composition":"iron",      "hp":10, "coverage":20, "fillColor":"#5c6168", "borderColor":"#7c838c"},
-		"net":             {"name":"Net",              "composition":"rope",      "hp":3,  "coverage":30, "fillColor":"#8a7a5a", "borderColor":"#a8966e"},
-		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). You can see over a pile of
-		// rubble a little. (Stalagmites, stalactites and icicles are fixtures: see below.)
-		"cave_rock":       {"name":"Cave rock",        "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "floor":"loose_stone"},
-		"rubble":          {"name":"Rubble",           "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "floor":"loose_stone"},
-		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall"}
+		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
+		// column you climb over. (Stalagmites, stalactites and icicles are fixtures: see below.)
+		"cave_rock":       {"name":"Cave rock",        "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
+		"rubble":          {"name":"Rubble",           "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
+		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
 	},
 	
-	// Kinds of hole tile: a name, a description and optionally the color it's filled with
-	// ("fillColor": any CSS color, or a --variable from index.html); without it it's the
-	// usual near-black. "shadowLength" is how far its near rim's shadow reaches into it,
-	// in hexes (else the shadow's length).
-	"holes":{
-		"pit":     {"name":"Pit",      "description":"A deep pit. Nothing can cross it, but you can see over it.", "fillColor":"#333"},
-		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
-		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838"},
-		// A hole of lava: nothing crosses it, what falls in is lost, and a piece next to it can
-		// fill something that withstands heat from it ("fluid": see floors)
-		"lava_pool":{"name":"Lava pool", "description":"A pit of molten rock.",                 "fillColor":"#c2410c", "fluid":"lava"}
-	},
-	
-	// Kinds of floor tile: open floor that's harder going. Nothing is blocked (sight,
+	// Surfaces: what a cell that isn't a wall is like (see js/hc/model/Terrain.js). On open
+	// ground, what's underfoot, which may be harder going. Nothing is blocked (sight,
 	// movement), but a step onto one costs "moveCost" (default 1, at least 0.1) times an
 	// action, and a group steps at the cost of the dearest cell any of it lands on, never
 	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS color, or a
-	// --variable from index.html) is what it's drawn in; without it it's the usual floor. A
-	// cell with no tile is its map's base floor (its tile generator's "baseFloor"), drawn
-	// under everything. "noJump":true: a piece standing on it can't jump (mud, water).
-	// "offenseAdj" and "defenseAdj": what a piece standing on it adds to its melee accuracy
-	// and its defense (below 0, for bad footing: so where a fight happens matters).
-	"floors":{
-		// Base floors
-		"stone_floor": {"name":"Stone floor",  "description":"Plain stone.",                   "fillColor":"--bg"},
-		"cave_floor":  {"name":"Cave floor",   "description":"The rock floor of the caves.",   "fillColor":"#46423e"},
-		"dirt_floor":  {"name":"Dirt floor",   "description":"Packed earth.",                  "fillColor":"#48413a"},
-		"frozen_floor":{"name":"Frozen floor", "description":"Rock under a crust of frost.",   "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
-		// Harder going
-		"loose_stone":{"name":"Loose stone", "description":"Rocks that shift underfoot.",        "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
-		"mud":        {"name":"Mud",         "description":"Thick mud that sucks at your feet.", "moveCost":1.75,"fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
-		"ice":        {"name":"Ice",         "description":"Slick ice.",                         "moveCost":1.5, "fillColor":"#8ac",    "offenseAdj":-3, "defenseAdj":-3},
+	// --variable from index.html) is what it's drawn in; without it it's the usual floor.
+	// "noJump":true: a piece standing on it can't jump (mud, water). "offenseAdj" and
+	// "defenseAdj": what a piece standing on it adds to its melee accuracy and its defense
+	// (below 0, for bad footing: so where a fight happens matters).
+	// Open ground's surface is the first here whose "when" holds, in this order, as
+	// items.json5's "liquidNames" name a liquid: a formula of what lies on the cell (each
+	// part's depth in millimeters, by its id: water, gravel, salt_granules...; "depth",
+	// "liquid" and "loose", the whole mix's, its fluids' and its loose materials'; see
+	// "surfaceMixes") and of what it's on ("on_granite", "on_dirt": 1 if the column is made
+	// of that material), or "*" for any. If none holds, it's like its map's plain ground
+	// (its tile generator's "baseSolid", with its "baseMix" on it).
+	// A surface without a "when" is what a hole can be (until holes have depth): a name, a
+	// description, a "fillColor" (else the usual near-black) and "mix" (what one is made
+	// holding: a surface mix).
+	"surfaces":{
+		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm)
+		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "fillColor":"#151210", "moveCost":3.0},
+		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up.", "fillColor":"#1e1a14"},
+		"blood_pool":   {"when":"blood >= 50", "name":"Blood pool", "extends":"pool", "description":"A pool of blood.", "fillColor":"#6a0f14"},
+		"slime_pool":   {"when":"slime >= 50 && slime > water", "name":"Slime pool", "extends":"pool", "description":"A pool of green slime.", "fillColor":"#4a6a1a"},
+		"brine_pool":   {"when":"water >= 50 && salt_granules > water * 0.02", "name":"Brine pool", "extends":"pool", "description":"A pool of salt water.", "fillColor":"#2a5a7a"},
+		"brackish_pool":{"when":"water >= 50 && slime > water * 0.25", "name":"Brackish pool", "extends":"pool", "description":"A pool of murky water.", "fillColor":"#3a5a4a"},
 		// Water
-		"stream":       {"name":"Stream",        "description":"Shallow running water.",         "moveCost":1.5, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
-		"stream_frozen":{"name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
-		"pool":         {"name":"Pool",          "description":"A pool of water.",               "moveCost":2.0, "fillColor":"#039", "fluid":"water", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
-		// Pools of other liquids (lava's is a hole: see holes)
-		"brine_pool":   {"name":"Brine pool",    "extends":"pool", "description":"A pool of salt water.",      "fillColor":"#2a5a7a", "fluid":"salt_water"},
-		"brackish_pool":{"name":"Brackish pool", "extends":"pool", "description":"A pool of murky water.",     "fillColor":"#3a5a4a", "fluid":"brackish_water"},
-		"blood_pool":   {"name":"Blood pool",    "extends":"pool", "description":"A pool of blood.",           "fillColor":"#6a0f14", "fluid":"blood"},
-		"oil_pool":     {"name":"Oil seep",      "extends":"pool", "description":"Black oil welling up.",      "fillColor":"#1e1a14", "fluid":"oil"},
-		"slime_pool":   {"name":"Slime pool",    "extends":"pool", "description":"A pool of green slime.",     "fillColor":"#4a6a1a", "fluid":"slime"},
-		"tar_pool":     {"name":"Tar pit",       "extends":"pool", "description":"Thick, sticky tar.",         "fillColor":"#151210", "fluid":"tar", "moveCost":3.0}
+		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "moveCost":2.0, "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		"stream":       {"when":"water >= 100", "name":"Stream", "description":"Shallow running water.", "moveCost":1.5, "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		// Ice
+		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
+		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
+		// Harder going
+		"mud":          {"when":"water >= 1 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
+		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
+		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
+		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is
+		// ichor)
+		"ichor_puddle": {"when":"ichor >= 0.5", "name":"Ichor puddle", "description":"A puddle of foul ichor.", "fillColor":"#3b3566"},
+		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground.", "fillColor":"#5c1a1a"},
+		// Bare ground, by what it's made of
+		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
+		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
+		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
+		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
+		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
+		// told by its depth (see js/hc/model/tile/Solids.js)
+		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
+		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
+		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5},
+		// A hole of lava: nothing crosses it, what falls in is lost, and a piece next to it can
+		// fill something that withstands heat from it
+		"lava_pool":{"name":"Lava pool", "description":"A pit of molten rock.",                 "fillColor":"#c2410c", "mix":"lava_pool"}
+	},
+	// Surface mixes: what's put down on a cell, by name (a tile generator's surfaceType,
+	// surfaceTable, streamSurface, poolSurface and baseMix; what a solid or a fixture leaves;
+	// what a hole is made holding): {"id":{"part":mm}}, each part a fluid, a loose material
+	// or a liquid mix (see items.json5), so many millimeters deep. A cell is a square meter,
+	// so a millimeter deep is a liter. Each makes the surface of its id, but frost (frozen
+	// floor).
+	"surfaceMixes":{
+		"loose_stone":{"gravel":30},
+		"mud":{"dirt":40, "water":8},
+		"ice":{"ice":30},
+		"stream_frozen":{"ice":100},
+		"frost":{"ice":2},
+		"stream":{"water":150},
+		"pool":{"water":400},
+		"brine_pool":{"salt_water":400},
+		"brackish_pool":{"brackish_water":400},
+		"blood_pool":{"blood":400},
+		"oil_pool":{"oil":400},
+		"slime_pool":{"slime":400},
+		"tar_pool":{"tar":200},
+		"lava_pool":{"lava":1000}
 	},
 	
-	// Fixtures: what sits on the ground of a cell (over its open floor), and may do something
+	// Fixtures: what sits on the ground of a cell (on its open ground), and may do something
 	// when a piece of yours enters it. Each has a name, a description, a "type" ("heal":
 	// heals your pieces, "harm": hurts, "loot": gold, "feature": nothing, but it may be in
 	// the way; the game goes by the type, e.g. pieces keep off harm) and how it works (see
@@ -196,9 +232,9 @@
 	//     {"count":n} (after n uses) or {"countdown":n} (n turns after it's revealed).
 	//   state: {"name":value} (true, false or a number): what each one keeps, its formulas'
 	//     variables (with "hp", what it has left).
-	//   composition, hp, coverage, floor: as for solids (DR and opacity from the material;
-	//     with hp it can be broken, when it's in the way; floor is left under it when it's
-	//     gone); coverage may be a formula.
+	//   composition, hp, coverage, leaves: as for solids (DR and opacity from the material;
+	//     with hp it can be broken, when it's in the way; leaves is the surface left under
+	//     it when it's gone); coverage may be a formula.
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
@@ -324,6 +360,44 @@
 			"moveCost":1.5,
 			"fillColor":"#7a5a3a",
 			"borderColor":"#5a4028"
+		},
+		// Thin barriers: in the way, but you can see, throw and shoot past them (a wall is
+		// only ever something solid)
+		"iron_bars":{
+			"type":"feature",
+			"name":"Iron bars",
+			"description":"A grate of iron bars: you can see and shoot between them, but not get through.",
+			"composition":"iron",
+			"hp":10,
+			"coverage":20,
+			"cover":2,
+			"moveCost":0,
+			"fillColor":"#5c6168",
+			"borderColor":"#7c838c"
+		},
+		"net":{
+			"type":"feature",
+			"name":"Net",
+			"description":"A net of knotted rope strung across the way.",
+			"composition":"rope",
+			"hp":3,
+			"coverage":30,
+			"cover":3,
+			"moveCost":0,
+			"fillColor":"#8a7a5a",
+			"borderColor":"#a8966e"
+		},
+		// A hedge: in the way and opaque, on whatever ground it grows on (the Hedge Maze's
+		// walls: see wallFixture in js/hc/model/map/tile/ProximityTileGenerator.js)
+		"hedge":{
+			"type":"feature",
+			"name":"Hedge",
+			"description":"A thick hedge, too dense to see or push through.",
+			"composition":"vegetable",
+			"hp":4,
+			"moveCost":0,
+			"fillColor":"#3e6a3a",
+			"borderColor":"#518447"
 		},
 		"wooden_door":{
 			"type":"feature",
@@ -486,7 +560,7 @@
 			"composition":"calcite",
 			"hp":8,
 			"moveCost":0,
-			"floor":"loose_stone",
+			"leaves":"loose_stone",
 			"breaksInto":["stalagmite"],
 			"fillColor":"#9a8f7e",
 			"borderColor":"#b3a894"
@@ -508,7 +582,7 @@
 			"hp":3,
 			"moveCost":0,
 			"cover":6,
-			"floor":"ice",
+			"leaves":"ice",
 			"breaksInto":["icicle"],
 			"fillColor":"#9cf",
 			"borderColor":"#e8f4f8"

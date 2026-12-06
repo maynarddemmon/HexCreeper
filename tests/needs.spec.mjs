@@ -157,7 +157,7 @@ test('fluids go only in what holds fluids; flasks fill from a stream or pool, an
         g.addItem(c, pouch);
         out.push(g.addProblem(c, water), g.addProblem(pouch, water), g.addProblem(flask, g.makeItem('dagger')), g.addProblem(flask, water));
         out.push(g.fillProblem(c, flask.id), g.fillProblem(c, pouch.id));
-        g.gameMap.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'pool'});
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'pool'));
         out.push(g.fluidSources(c).map(s => s.ref + '@' + s.dir));
         out.push(g.playerFill(c, flask.id), g.countOf(flask, 'water'), g.itemLabel(flask.inventory.items[0]));
         g.setNeed(c, 'thirst', 1000);
@@ -199,7 +199,7 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
         g.addItem(c, flask);
         g.addItem(c, jerky);
         flask.expanded = true;
-        g.gameMap.tiles.set(g.key(1, 0), {x:1, y:0, kind:'floor', subtype:'stream'});
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'stream'));
         g.setNeed(c, 'thirst', 2000);
         return {flask:flask.id, jerky:jerky.id};
     });

@@ -488,10 +488,12 @@
         
         /*  Whether piece p of yours can rouse piece q: q's yours and asleep (passed out,
             only once its blood alcohol is down far enough: see Liquids.drinkRousable), next
-            to it, and p has the points. */
+            to it (in reach, any of it, feet to head: see Terrain.reachOf), and p has the
+            points. */
         canRouse: function(p, q) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
-                (!this.isPassedOut(q) || this.drinkRousable(q)) && this.adjacent(p, q) && this.canAfford(p);
+                (!this.isPassedOut(q) || this.drinkRousable(q)) && this.adjacent(p, q) &&
+                this.inReach(p, q.x, q.y, this.heightOf(q)) && this.canAfford(p);
         },
         
         /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it

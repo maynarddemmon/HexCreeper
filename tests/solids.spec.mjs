@@ -14,8 +14,8 @@ const useTestSolids = page => page.evaluate(() => {
     }, {
         stone_wall:{name:'Stone wall', composition:'granite', hp:30},
         boulder:{name:'Boulder', composition:'basalt', hp:12},
-        wooden_barricade:{name:'Wooden barricade', composition:'pine', hp:8},
-        iron_bars:{name:'Iron bars', composition:'iron', hp:15},
+        wooden_wall:{name:'Wooden wall', composition:'pine', hp:8},
+        wall_of_iron:{name:'Wall of iron', composition:'iron', hp:15},
         fungus:{name:'Fungus', composition:'fungus', hp:3},
         wall_of_flesh:{name:'Wall of flesh', composition:'flesh', hp:6},
         painted_wall:{name:'Painted wall', composition:'granite', hp:30, fillColor:'#ff0000', borderColor:'--heal'}
@@ -25,7 +25,7 @@ const useTestSolids = page => page.evaluate(() => {
 // Puts a solid of the given subtype at (x, y).
 const putSolid = (page, x, y, subtype) => page.evaluate(([x, y, subtype]) => {
     const g = hc.app.game;
-    g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', subtype));
+    g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, subtype));
 }, [x, y, subtype]);
 
 test('materials and solid subtypes come from init.json5; a subtype\'s DR is its material\'s hardness', async ({page}) => {
@@ -36,20 +36,21 @@ test('materials and solid subtypes come from init.json5; a subtype\'s DR is its 
             some:list.length > 0,
             made:list.every(s => s.material === hc.solids.getMaterial(s.composition) && s.dr === s.material.hardness && s.hp > 0),
             defaults:[T.wallSolid, T.clumpSolid].every(id => hc.solids.get(id)),
-            holes:hc.holes.list().length > 0 && hc.holes.list().every(h => h.name && typeof h.description === 'string'),
-            holeDefaults:[T.wallHole, T.clumpHole].every(id => hc.holes.get(id)),
-            holeTile:hc.app.game.makeTile(0, 0, 'hole', T.clumpHole).subtype === T.clumpHole
+            surfaces:hc.surfaces.list().length > 0 &&
+                hc.surfaces.list().every(s => s.name && typeof s.description === 'string'),
+            holeDefaults:[T.wallHole, T.clumpHole].every(id => hc.surfaces.get(id)),
+            holeRecord:hc.app.game.makeHole(0, 0, T.clumpHole).surface === T.clumpHole
         };
     });
-    expect(r).toEqual({some:true, made:true, defaults:true, holes:true, holeDefaults:true, holeTile:true});
-    expect(problems.errors.filter(e => /^Bad (material|solid|hole)/.test(e))).toEqual([]);
+    expect(r).toEqual({some:true, made:true, defaults:true, surfaces:true, holeDefaults:true, holeRecord:true});
+    expect(problems.errors.filter(e => /^Bad (material|solid|surface)/.test(e))).toEqual([]);
     
     await useTestSolids(page);
     expect(await page.evaluate(() => {
         const s = hc.solids.get('stone_wall');
         return [hc.solids.list().map(t => t.id), s.name, s.composition, s.hp, s.dr, s.material.name];
     })).toEqual([
-        ['stone_wall', 'boulder', 'wooden_barricade', 'iron_bars', 'fungus', 'wall_of_flesh', 'painted_wall'],
+        ['stone_wall', 'boulder', 'wooden_wall', 'wall_of_iron', 'fungus', 'wall_of_flesh', 'painted_wall'],
         'Stone wall', 'granite', 30, 13, 'granite'
     ]);
 });
@@ -73,14 +74,14 @@ test('a material or subtype that isn\'t usable is left out', async ({page}) => {
 test('walls and clumps are made of the subtypes the tile generator\'s attrs choose, with their HP', async ({page}) => {
     await startGame(page);
     await useTestSolids(page);
-    await setComponentAttrs(page, {tile:{wallChance:100, wallHoleChance:0, solidMin:4, solidMax:4, holeMax:0, wallSolid:'iron_bars', clumpSolid:'fungus'}});
+    await setComponentAttrs(page, {tile:{wallChance:100, wallHoleChance:0, solidMin:4, solidMax:4, holeMax:0, wallSolid:'wall_of_iron', clumpSolid:'fungus'}});
     const kinds = await page.evaluate(() => {
         const g = hc.app.game;
         g.reset();
-        const solids = [...g.gameMap.tiles.values()].filter(t => t.kind === 'solid');
-        return [...new Set(solids.map(t => t.subtype + ':' + t.hp))].sort();
+        const walls = [...g.gameMap.terrain.values()].filter(t => g.isWallRecord(t));
+        return [...new Set(walls.map(t => t.solid + ':' + t.hp))].sort();
     });
-    expect(kinds).toEqual(['fungus:3', 'iron_bars:15']);
+    expect(kinds).toEqual(['fungus:3', 'wall_of_iron:15']);
 });
 
 test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR at a time, then advances', async ({page}) => {
@@ -92,7 +93,7 @@ test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR
         const g = hc.app.game, core = g.getPlayerCore(), move = g.legalMoves(core).find(m => m.x === 1 && m.y === 0);
         g.playerAct(core, 1, 0);
         core.ap = 100;
-        return [move?.attack, g.gameMap.tiles.get(hc.cellKey(1, 0))?.hp ?? null, core.x];
+        return [move?.attack, g.gameMap.terrain.get(hc.cellKey(1, 0))?.hp ?? null, core.x];
     });
     expect(await hit()).toEqual([true, 2, 0]);
     expect(await hit()).toEqual([true, 1, 0]);
@@ -103,7 +104,7 @@ test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR
     expect((await page.evaluate(() => {
         const g = hc.app.game;
         g.playerAct(g.getPlayerCore(), 2, 0);
-        return g.gameMap.tiles.get(hc.cellKey(2, 0)).hp;
+        return g.gameMap.terrain.get(hc.cellKey(2, 0)).hp;
     }))).toBe(3);
 });
 
@@ -111,7 +112,7 @@ test('a solid whose DR is at least the most damage the piece can do blocks it', 
     await startGame(page);
     await useTestSolids(page);
     await clearBoard(page);
-    await putSolid(page, 1, 0, 'wooden_barricade'); // pine: DR 4
+    await putSolid(page, 1, 0, 'wooden_wall'); // pine: DR 4
     const moves = () => page.evaluate(() => {
         const g = hc.app.game;
         return g.legalMoves(g.getPlayerCore()).some(m => m.x === 1 && m.y === 0);
@@ -133,7 +134,7 @@ test('enemies can\'t attack solids', async ({page}) => {
     await putSolid(page, 6, 0, 'fungus');
     expect(await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 5, 0);
-        return [g.canBreak(e, g.gameMap.tiles.get(hc.cellKey(6, 0))),
+        return [g.canBreak(e, g.gameMap.terrain.get(hc.cellKey(6, 0))),
             g.legalMoves(e).some(m => m.x === 6 && m.y === 0)];
     })).toEqual([false, false]);
 });
@@ -148,9 +149,9 @@ test('a damaged solid keeps its HP through a save', async ({page}) => {
         g.playerAct(g.getPlayerCore(), 1, 0);
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        return copy.gameMap.tiles.get(hc.cellKey(1, 0));
+        return copy.gameMap.terrain.get(hc.cellKey(1, 0));
     });
-    expect(kept).toMatchObject({kind:'solid', subtype:'fungus', hp:2});
+    expect(kept).toMatchObject({solid:'fungus', hp:2});
 });
 
 test('pointing at a solid says what it is and how tough', async ({page}) => {
@@ -166,10 +167,10 @@ test('a map chooses what walls and clumps are made of, from the solid subtypes',
     const problems = await startGame(page);
     await useTestSolids(page);
     expect(await page.evaluate(() => {
-        const clean = hc.TileGenerator.cleanAttrs('proximity', {wallSolid:'wooden_barricade', clumpSolid:'no_such_solid'}, 'Test'),
+        const clean = hc.TileGenerator.cleanAttrs('proximity', {wallSolid:'wooden_wall', clumpSolid:'no_such_solid'}, 'Test'),
             gen = hc.TileGenerator.make('proximity', hc.app.game, clean);
         return [clean, gen.attrs.wallSolid, gen.attrs.clumpSolid];
-    })).toEqual([{wallSolid:'wooden_barricade'}, 'wooden_barricade', 'boulder']);
+    })).toEqual([{wallSolid:'wooden_wall'}, 'wooden_wall', 'boulder']);
     expect(problems.warnings.some(w => /^Test attr clumpSolid cannot be no_such_solid/.test(w))).toBe(true);
 });
 
@@ -200,28 +201,31 @@ test('a solid subtype with colors is drawn in them; one without, in the usual so
 });
 
 /*  See-through materials and solids of the tests' own: glass (10% opaque), ice (50%), and
-    iron (opaque) as a wall and as bars (20% coverage). */
+    granite (opaque) as a wall and as a low pile of rubble (20% coverage). */
 const useSeeThroughSolids = page => page.evaluate(() => {
     hc.solids.define({
         granite:{name:'granite', hardness:13},
         glass:{name:'glass', hardness:3, opacity:10},
-        ice:{name:'ice', hardness:2, opacity:50},
-        iron:{name:'iron', hardness:17}
+        ice:{name:'ice', hardness:2, opacity:50}
     }, {
         stone_wall:{name:'Stone wall', composition:'granite', hp:30},
         glass_wall:{name:'Glass wall', composition:'glass', hp:4},
         ice_wall:{name:'Ice wall', composition:'ice', hp:6},
-        iron_bars:{name:'Iron bars', composition:'iron', hp:10, coverage:20}
+        rubble:{name:'Rubble', composition:'granite', hp:6, coverage:20}
     });
 });
 
 test('a material has an opacity (default 100) and a solid a coverage (default 100); the solid\'s opacity is the two multiplied', async ({page}) => {
     const problems = await startGame(page);
-    // The game's own see-through solids load.
-    expect(await page.evaluate(() => ['glass_wall', 'ice_wall', 'iron_bars', 'net'].map(id => hc.solids.get(id)?.opacity))).toEqual([10, 50, 20, 30]);
+    // The game's own see-through solids load, and its thin barriers, which are fixtures.
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        return [['glass_wall', 'ice_wall', 'rubble'].map(id => hc.solids.get(id)?.opacity),
+            ['iron_bars', 'net'].map(id => [hc.solids.get(id) ?? null, g.fixtureOpacity(g.makeFixture(0, 0, id))])];
+    })).toEqual([[10, 50, 70], [[null, 20], [null, 30]]]);
     await useSeeThroughSolids(page);
     const r = await page.evaluate(() => {
-        const out = ['stone_wall', 'glass_wall', 'ice_wall', 'iron_bars'].map(id => [hc.solids.get(id).coverage, hc.solids.get(id).opacity]);
+        const out = ['stone_wall', 'glass_wall', 'ice_wall', 'rubble'].map(id => [hc.solids.get(id).coverage, hc.solids.get(id).opacity]);
         hc.solids.define({a:{name:'a', hardness:1, opacity:150}, b:{name:'b', hardness:1}}, {c:{name:'c', composition:'b', hp:1, coverage:-5}});
         out.push([hc.solids.getMaterial('a') ?? null, hc.solids.get('c') ?? null]);
         return out;
@@ -236,7 +240,7 @@ test('sight past a see-through solid is what\'s left of it, cut to the share the
     await useSeeThroughSolids(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(),
-            put = (x, y, s) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', s)),
+            put = (x, y, s) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, s)),
             // How far straight up the core sees.
             reach = () => {
                 let d = 0;
@@ -248,18 +252,18 @@ test('sight past a see-through solid is what\'s left of it, cut to the share the
         out.clear = reach();
         put(0, -2, 'stone_wall');
         out.opaque = reach();          // the wall itself, no further
-        put(0, -2, 'iron_bars');
-        out.bars = reach();            // 2 + 10 x 0.8 = 10
+        put(0, -2, 'rubble');
+        out.rubble = reach();          // 2 + 10 x 0.8 = 10
         put(0, -2, 'ice_wall');
         out.ice = reach();             // 2 + 10 x 0.5 = 7
         put(0, -4, 'ice_wall');
         out.twoIce = reach();          // 4 + (7 - 4) x 0.5 = 5.5
-        g.gameMap.tiles.clear();
+        g.gameMap.terrain.clear();
         put(0, -6, 'glass_wall');
         out.glass = reach();           // 6 + 6 x 0.9 = 11.4
         return out;
     });
-    expect(r).toEqual({clear:12, opaque:2, bars:10, ice:7, twoIce:5, glass:11});
+    expect(r).toEqual({clear:12, opaque:2, rubble:10, ice:7, twoIce:5, glass:11});
 });
 
 test('along an edge, the clearer of the two solids beside the line counts', async ({page}) => {
@@ -268,7 +272,7 @@ test('along an edge, the clearer of the two solids beside the line counts', asyn
     await useSeeThroughSolids(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(),
-            put = (x, y, s) => g.gameMap.tiles.set(g.key(x, y), g.makeTile(x, y, 'solid', s)),
+            put = (x, y, s) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, s)),
             // The line from the core to (k, -2k) runs along the edge between (0, -1) and (1, -1) first.
             reach = () => {
                 let k = 0;
@@ -288,28 +292,32 @@ test('along an edge, the clearer of the two solids beside the line counts', asyn
     expect(r).toEqual({oneSide:6, bothSides:0, iceBeside:3});
 });
 
-test('a broken solid leaves the floor its kind names, or the base floor', async ({page}) => {
+test('a broken wall leaves open ground of its solid, with the surface mix its solid leaves, or like plain ground', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         c.damage = [99, 99];
         // (With Attack, so the core stays where it is.)
-        for (const [subtype, x] of [['boulder', 1], ['wooden_barricade', -1]]) {
-            g.gameMap.tiles.set(g.key(x, 0), g.makeTile(x, 0, 'solid', subtype));
+        for (const [subtype, x] of [['boulder', 1], ['glass_wall', -1]]) {
+            g.gameMap.terrain.set(g.key(x, 0), g.makeWall(x, 0, subtype));
             c.ap = 100;
             g.playerAttack(c, x, 0);
-            const t = g.gameMap.tiles.get(g.key(x, 0));
-            out.push([hc.solids.get(subtype).floor, t ? [t.kind, t.subtype] : null, g.isOpen(x, 0)]);
+            const t = g.gameMap.terrain.get(g.key(x, 0));
+            out.push([hc.solids.get(subtype).leaves, [t.solid, t.top ?? 0, t.mix ?? null],
+                g.surfaceAt(x, 0).id, g.isOpen(x, 0)]);
         }
         return out;
     });
-    expect(r).toEqual([['loose_stone', ['floor', 'loose_stone'], true], [null, null, true]]);
+    expect(r).toEqual([
+        ['loose_stone', ['boulder', 0, {gravel:30000}], 'loose_stone', true],
+        [null, ['glass_wall', 0, null], 'stone_floor', true]
+    ]);
 });
 
-test('kinds of solid that extend another leave its floor too', async ({page}) => {
+test('solids that extend another leave its surface too', async ({page}) => {
     await startGame(page);
-    expect(await page.evaluate(() => ['ice_wall', 'ice_boulder'].map(id => hc.solids.get(id).floor))).toEqual(['ice', 'ice']);
+    expect(await page.evaluate(() => ['ice_wall', 'ice_boulder'].map(id => hc.solids.get(id).leaves))).toEqual(['ice', 'ice']);
     // (Fixtures too: a stalactite extends a stalagmite)
-    expect(await page.evaluate(() => hc.fixtures.get('stalactite').floor)).toBe('loose_stone');
+    expect(await page.evaluate(() => hc.fixtures.get('stalactite').leaves)).toBe('loose_stone');
 });

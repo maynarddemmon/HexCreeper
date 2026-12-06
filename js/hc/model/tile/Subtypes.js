@@ -1,5 +1,5 @@
-/*  A set of subtypes from the game's data (data/environs.json5, entities.json5): the kinds of a kind of tile (solid, hole,
-    heal, harm and loot tiles), or the materials solids are made of. Every entry has a
+/*  A set of subtypes from the game's data (data/environs.json5, entities.json5): the kinds of a kind of thing (solids,
+    surfaces, fixtures), or the materials solids are made of. Every entry has a
     name and optionally a description; parse(entry, id) makes the rest of it usable, or
     gives null if it isn't, and the entry is left out with a console error ("Bad <kind>
     <id>"). Solids.js and Fixtures.js make the sets (and Combat.js and Enemies.js, for
