@@ -77,6 +77,8 @@ npm run sim -- --level 3 --background hunter --stat dex=13 --groups goblin_skirm
 
 Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (the hero's gear: hunter a bow, soldier a spear, thief darts, farmhand a sling; urchin if not given), `--stat name=value` (repeatable, over its baseline), `--train` and `--favor` (the skill its character trains and favors: its weapon's if not given; its skills are built from its level, as an enemy's are), `--items` (what it carries in place of its background's gear, e.g. `long_sword,leather_armor,iron_helm,dart:8`: gear for its level), `--tiers` or `--groups`, `--swarm n`, `--terrain open|mixed`, `--ai name=value`, `--fights` (200), `--distance` (4), `--max-turns` (100), `--seed` (1), `--rule name=formula` (repeatable), `--json`. In the browser, open `index.html?dev` and call `hc.simulate({...}, rows => console.table(rows))`. A simple bot plays the hero (it attacks the weakest enemy next to it, else makes its best reach, shot or throw, else steps toward the nearest; it doesn't throw its weapon, pick anything up or keep its distance), so the numbers are on the hard side; see `js/hc/dev/Simulate.js`.
 
+**God mode**, for looking into a game from the browser's console: open `index.html?dev` and use `gm` (`js/hc/dev/GodMode.js`; `gm.help()` lists them). `gm.revealMap("caverns_2")` makes a map's whole cave network and shows it (the current map if no id); `gm.dumpObj("map", "caverns_2")` logs an object to inspect and returns it (`map`, `def`, `generator`, `spawner`, `rules`, `piece`, `bridge`, `game`); `gm.checkReach("caverns_2")` lists a map's bridges, teleporters and places, and whether each can be reached on foot from your pieces there (or its start), as a table.
+
 `npm run setup-hooks` turns on a pre-commit hook that runs the linter and the startup tests. `npx playwright test --headed` shows the browser while they run, and `npx playwright test combat` runs a single file.
 
 ## Project layout
@@ -101,7 +103,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | `docs/CHANGELOG.md` | What changed when, and what it replaced |
 | `docs/PLAYTESTS.md` | The playtest log |
 | `tests/` | Playwright tests (`npm test`) and their static server |
-| `tools/sim.mjs`, `js/hc/dev/` | The combat simulator (`npm run sim`), loaded in the game only with `?dev` |
+| `tools/sim.mjs`, `js/hc/dev/` | The combat simulator (`npm run sim`) and god mode (`gm`), loaded in the game only with `?dev` |
 
 ### Code conventions
 

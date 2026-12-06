@@ -1,0 +1,189 @@
+/*  God mode, for development: tools for the browser's console, as gm, with nothing in the
+    game's own UI. Only loaded with ?dev in the page's address (see index.html).
+    
+    gm.help()                 lists these
+    gm.revealMap(id)          map id (the current one if not given) all seen: in the caves,
+                              their whole network, made and seen, and every fixture in it
+                              revealed; elsewhere, everything within REVEAL_RADIUS of your
+                              pieces there (or its start). Puts it in play if it isn't.
+    gm.dumpObj(kind, id)      logs one of the game's objects (console.dir), and returns it,
+                              to look into: "map" (a map in play, by id; the current one if
+                              not given), "def" (its definition), "generator" (its tile
+                              generator), "spawner" (its spawn generator), "rules" (its
+                              rules), "piece" (by id; your core if not given), "bridge"
+                              ("map/id", or an id on the current map), "game"
+    gm.checkReach(id)         what of map id (the current one if not given) can't be reached
+                              on foot from where your pieces are on it (or its start), walls
+                              and holes in the way (doors, barricades and climbs aren't): its
+                              bridges, teleporters and places, as a table, and returned. Makes
+                              the cells it needs (see revealMap), without showing them. */
+(pkg => {
+    'use strict';
+    
+    const REVEAL_RADIUS = 60,
+        
+        game = () => pkg.app.game,
+        
+        // Map id in play (made if it isn't: see Game.mapFor), or the current one; or null,
+        // with a warning.
+        mapOf = id => {
+            const g = game(),
+                m = id == null ? g.gameMap : g.mapFor(id);
+            if (!m) console.warn('gm: no map', id);
+            return m;
+        },
+        
+        // Where to start from on map m: your pieces there, or its cell (0, 0).
+        startsOf = m => {
+            const g = game(),
+                mine = g.allPiecesOf('player').filter(p => p.mapId === m.id).map(p => [p.x, p.y]);
+            return mine.length ? mine : [m.mapCells.at(0, 0)];
+        },
+        
+        // Makes map m's cells (in the caves, every block over its whole network; elsewhere
+        // as they're read) and returns the keys of those to look at.
+        cellsOf = m => {
+            const g = game(),
+                T = m.tileGenerator,
+                [ox, oy] = m.origin,
+                keys = new Set();
+            if (T.network) {
+                let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+                for (const site of T.network.sites.keys()) {
+                    for (const k of T.cavern(...site.split(',').map(Number))) {
+                        const [x, y] = k.split(',').map(Number);
+                        [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+                    }
+                }
+                // (Past the caverns, for the tunnels and bridges round them)
+                const pad = 16,
+                    blocks = new Set();
+                for (let x = x0 - pad; x <= x1 + pad; x++) {
+                    for (let y = y0 - pad; y <= y1 + pad; y++) blocks.add(T.blocks.of(x, y).join());
+                }
+                g.withMap(m, () => {
+                    for (const b of blocks) T.makeBlock(...b.split(',').map(Number));
+                });
+                for (const b of blocks) {
+                    for (const {x, y} of T.blocks.cells(...b.split(',').map(Number))) keys.add(g.key(x + ox, y + oy));
+                }
+            } else {
+                for (const [sx, sy] of startsOf(m)) {
+                    for (const {x, y} of pkg.hex.disk(sx, sy, REVEAL_RADIUS)) keys.add(g.key(x, y));
+                }
+            }
+            return keys;
+        },
+        
+        pieceOf = id => {
+            const g = game();
+            return id == null ? g.getPlayerCore() : g.pieces.get(Number(id)) ?? null;
+        },
+        
+        bridgeOf = id => {
+            const g = game();
+            if (typeof id === 'string' && id.includes('/')) return g.world.bridges.byId.get(id) ?? null;
+            return g.gameMap.bridges.byId.get(id) ?? null;
+        },
+        
+        kinds = {
+            map:id => mapOf(id),
+            def:id => mapOf(id)?.def,
+            generator:id => mapOf(id)?.tileGenerator,
+            spawner:id => mapOf(id)?.spawnGenerator,
+            rules:id => mapOf(id)?.rules,
+            piece:pieceOf,
+            bridge:bridgeOf,
+            game:() => game()
+        };
+    
+    pkg.godMode = {
+        help: () => {
+            console.log([
+                'gm.revealMap(id)      map id (the current one if not given) all made and seen',
+                'gm.dumpObj(kind, id)  logs and returns: ' + Object.keys(kinds).join(', '),
+                'gm.checkReach(id)     what of map id can\'t be reached on foot from your pieces (or its start)'
+            ].join('\n'));
+        },
+        
+        revealMap: id => {
+            const g = game(),
+                m = mapOf(id);
+            if (!m) return;
+            const keys = cellsOf(m);
+            for (const k of keys) m.seenCells.add(k);
+            for (const f of m.fixtures.values()) {
+                if (!keys.has(g.key(f.x, f.y)) || g.mapAt(f.x, f.y) !== m) continue;
+                f.revealedAt ??= g.turn;
+                f.shown = true;
+            }
+            g._sightKey = null;
+            g.world.changed();
+            pkg.view?.draw?.();
+            console.log('gm: revealed', keys.size, 'cells of', m.id);
+        },
+        
+        dumpObj: (kind = 'game', id) => {
+            const get = kinds[kind];
+            if (!get) {
+                console.warn('gm: no such kind', kind, '(' + Object.keys(kinds).join(', ') + ')');
+                return undefined;
+            }
+            const obj = get(id);
+            if (obj == null) console.warn('gm: no', kind, id ?? '');
+            else console.dir(obj);
+            return obj;
+        },
+        
+        checkReach: id => {
+            const g = game(),
+                m = mapOf(id);
+            if (!m) return [];
+            const keys = cellsOf(m),
+                passable = (x, y) => keys.has(g.key(x, y)) && g.mapAt(x, y) === m &&
+                    g.withMap(m, () => !g.isWall(x, y) && !g.isHole(x, y)),
+                reached = new Set(),
+                todo = [];
+            for (const [x, y] of startsOf(m)) {
+                reached.add(g.key(x, y));
+                todo.push([x, y]);
+            }
+            // (Step by step, in this map, not through its bridges)
+            while (todo.length) {
+                const [x, y] = todo.pop();
+                for (const [dx, dy] of pkg.hex.dirs) {
+                    const nx = x + dx, ny = y + dy, k = g.key(nx, ny);
+                    if (reached.has(k) || !passable(nx, ny)) continue;
+                    reached.add(k);
+                    todo.push([nx, ny]);
+                }
+            }
+            const near = cells => cells.some(([x, y]) => reached.has(g.key(x, y))),
+                around = (x, y) => pkg.hex.dirs.map(([dx, dy]) => [x + dx, y + dy]),
+                rows = [];
+            for (const b of m.bridges.byId.values()) {
+                // (Its opening: the cells in front of it, next to its row)
+                const front = b.cells.flatMap(c => around(c.x, c.y))
+                    .filter(([x, y]) => pkg.bridges.acrossOf(b, x, y) === 1);
+                rows.push({
+                    what:'bridge', id:b.id, x:b.cells[0].x, y:b.cells[0].y, joined:!!b.twin, reached:near(front)
+                });
+            }
+            for (const t of m.teleporters.byId.values()) {
+                if (t.x === null) continue;
+                rows.push({what:'teleporter', id:t.id, x:t.x, y:t.y, reached:near([[t.x, t.y], ...around(t.x, t.y)])});
+            }
+            for (const name of m.tileGenerator.placesFound?.keys() ?? []) {
+                const c = m.placeOf(name);
+                if (!c || c.from) continue;
+                rows.push({what:'place', id:name, x:c.x, y:c.y, reached:near([[c.x, c.y], ...around(c.x, c.y)])});
+            }
+            console.log('gm:', reached.size, 'cells of', m.id, 'reached on foot,', rows.filter(r => !r.reached).length,
+                'not reached');
+            console.table(rows);
+            return rows;
+        }
+    };
+    
+    globalThis.gm = pkg.godMode;
+})(hc);

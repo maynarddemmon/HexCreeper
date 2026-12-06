@@ -231,7 +231,8 @@ writeScript('js/hc/manifest');
 </head><body><div id="appDiv"></div>
 <script>
 JS.require('hc.App', () => {new hc.App(document.getElementById('appDiv'));});
-// Development tools (the combat simulator, hc.simulate), with ?dev in the URL
-if (/[?&]dev\b/.test(location.search)) JS.require('hc.simulate');
+// Development tools (the combat simulator, hc.simulate; god mode in the console, gm: see
+// js/hc/dev/GodMode.js), with ?dev in the URL
+if (/[?&]dev\b/.test(location.search)) JS.require('hc.simulate', 'hc.godMode');
 </script>
 </body></html>

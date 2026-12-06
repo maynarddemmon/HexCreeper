@@ -556,6 +556,13 @@
                     return start([x, y]) || this.forced.has(k) || a.tunnels.some(t => t.spine.has(k)) ? 1000 :
                         a.caverns.some(c => c.has(k)) || a.tunnels.some(t => t.cells.has(k)) ? 1 : 0;
                 };
+            // Whether cell key k is on a tunnel's path (see above)
+            const onPath = k => {
+                const [x, y] = cellOf(k),
+                    sk = this.siteOf(x, y).join();
+                if (!around.has(sk)) around.set(sk, this.around(...this.siteOf(x, y)));
+                return around.get(sk).tunnels.some(t => t.spine.has(k));
+            };
             let best = null;
             for (const t of tries) {
                 t.cost = [...t.row, ...t.rock].reduce((sum, k) => sum + cost(k), 0);
@@ -572,7 +579,9 @@
             }
             for (const k of rock) {
                 const [x, y] = cellOf(k);
-                if (start([x, y]) || this.forced.has(k)) continue;
+                // (Never a tunnel's path, so the network stays joined: one made already
+                // would be cut, see makeBlock, which keeps the rest open)
+                if (start([x, y]) || this.forced.has(k) || onPath(k)) continue;
                 this.sealed.add(k);
                 // (Made already, and open with nothing on it: rock now)
                 if (this.isMade(x, y) && cells.isOpen(x, y) && !cells.hasFixture(x, y) && !cells.hasGround(x, y) &&
@@ -582,7 +591,10 @@
             }
             for (const k of way) {
                 const [x, y] = cellOf(k);
-                if (start([x, y]) || row.has(k) || this.sealed.has(k)) continue;
+                // (Through another bridge's rock too, so its way in isn't cut off: open
+                // there, not rock)
+                if (start([x, y]) || row.has(k) || rock.has(k)) continue;
+                this.sealed.delete(k);
                 this.forced.add(k);
                 // (Made already: opened now, as high as open ground's made there)
                 if (cells.isWall(x, y)) {
@@ -1477,7 +1489,15 @@
                                     k = (door.x + dx) + ',' + (door.y + dy);
                                 return !walls.has(k) && (t.cells.has(k) || cavern.has(k));
                             }),
-                            ok = t.cells.has(doorKey) && [doorKey, ...walls, ...beyond].every(k => {
+                            // Where its path goes through the wall or the door: only once, at
+                            // the door (a tunnel that winds back on itself could run into the
+                            // wall again further on, with no door there, and be shut)
+                            through = path.map((q, m) => {
+                                const k = cellKey(q.x, q.y);
+                                return walls.has(k) || k === doorKey ? m : -1;
+                            }).filter(m => m >= 0),
+                            once = through.includes(n) && through.at(-1) - through[0] === through.length - 1,
+                            ok = once && t.cells.has(doorKey) && [doorKey, ...walls, ...beyond].every(k => {
                                 const [x, y] = k.split(',').map(Number);
                                 return !elsewhere(k) && hexDist({x, y}, {x:0, y:0}) > 1;
                             }) && neighborOpen([0, 1]) && neighborOpen([3, 4]);

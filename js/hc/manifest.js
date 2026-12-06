@@ -171,6 +171,7 @@ JS.Packages(file => {
     
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).
     file(HC_ROOT + 'dev/Simulate.js').provides('hc.simulate').requires('hc.Game','hc.maps','hc.settings','hc.SpawnGenerator','hc.attrs','hc.hexDist');
+    file(HC_ROOT + 'dev/GodMode.js').provides('hc.godMode').requires('hc.Game','hc.bridges','hc.hex');
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
