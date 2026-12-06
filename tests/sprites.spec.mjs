@@ -43,7 +43,7 @@ test('a species\' image: its pictures numbered from 0 with a count, one with no 
     expect(r.errors).toBe(3);
 });
 
-test('each piece shows one of its species\' pictures, always the same one, by its id; the goblins have 4, the hobgoblins none of their own', async ({page}) => {
+test('each piece shows one of its species\' pictures, always the same one, by its id; the goblins and hobgoblins have 4 each, their own', async ({page}) => {
     const r = await page.evaluate(species => {
         const paths = ['p_0', 'p_1', 'p_2', 'p_3'], counts = [0, 0, 0, 0];
         for (let id = 1; id <= 200; id++) counts[paths.indexOf(hc.pickImage(paths, id))]++;
@@ -58,7 +58,7 @@ test('each piece shows one of its species\' pictures, always the same one, by it
     expect(r.same).toBe(true);
     expect(r.none).toBe(null);
     expect(r.goblin).toEqual(['creature/goblin_0', 'creature/goblin_1', 'creature/goblin_2', 'creature/goblin_3']);
-    expect(r.hobgoblin).toEqual([]);
+    expect(r.hobgoblin).toEqual(['creature/hobgoblin_0', 'creature/hobgoblin_1', 'creature/hobgoblin_2', 'creature/hobgoblin_3']);
 });
 
 test('a picture is made the size it\'s drawn at (in steps), halving down from the full size; no bigger than that', async ({page}) => {

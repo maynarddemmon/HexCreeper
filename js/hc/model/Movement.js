@@ -706,7 +706,9 @@
             jump; or goes through a teleporter to, with jump 'teleport'), to be animated.
             Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
-            const moved = moves.map(([gid]) => this.pieces.get(gid));
+            const moved = moves.map(([gid]) => this.pieces.get(gid)),
+                // (The maps they were in: see below)
+                wasIn = new Map(moved.map(g => [g, g.mapId]));
             for (const g of moved) {
                 if (this.gameMap.board.get(this.key(g.x, g.y)) === g.id) this.gameMap.board.delete(this.key(g.x, g.y));
             }
@@ -728,6 +730,10 @@
                 const core = this.getPlayerCore();
                 this.extendCorePath(core.x, core.y, jump === 'teleport' ? null : coreFrom);
             }
+            // (A piece of yours through a bridge (or a teleporter) into another map: the maps
+            // bridged to that one are in play now, see Game.makeBridged, so a bridge there to a
+            // map not in play yet has its twin)
+            if (moved.some(g => g.owner === 'player' && g.mapId !== wasIn.get(g))) this.makeBridged();
             if (piece.owner === 'player') {
                 this.landOnFixtures(moved);
                 this.piecesMoved();

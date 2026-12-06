@@ -91,6 +91,8 @@
             this.recomputeRanks();
             this.setHp(p, Infinity);
             this.fx(x, y, `-${cost} gold`, '--place-ink', { spawn: true });
+            // (Put through a bridge into another map: the maps bridged to it are in play now)
+            if (p.mapId !== parent.mapId) this.makeBridged();
             this.landOnFixtures([p]);
             this.piecesMoved();
             this.afterPlayerAction();

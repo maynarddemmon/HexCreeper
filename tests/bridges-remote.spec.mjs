@@ -13,7 +13,7 @@ test.beforeEach(async ({page}) => {
 // Map 'a' (caverns, 1500 cells), with a bridge, 4 long, facing se, at its place 'bd' (the
 // first cavern past 300 cells), to map 'b''s place 'bu' (its start cavern). No enemies
 // spawn. Your core 3 in front of a's bridge's second cell. window.br: {a, b, ab, bb}.
-const bridged = async page => page.evaluate(() => {
+const bridged = async (page, {chain = false} = {}) => page.evaluate(chain => {
     const g = hc.app.game, base = g.mapDef,
         none = {type:'caverns', attrs:{cavernSpawnChance:0, tunnelSpawnChance:0}},
         cav = places => ({
@@ -24,6 +24,14 @@ const bridged = async page => page.evaluate(() => {
         bridges:hc.bridges.parse([{id:'down', at:{place:'bd'}, length:4, face:'se', to:{map:'b', place:'bu'}}], 'A'),
     };
     g.mapDefs = {b:{...base, id:'b', name:'B', tileGenerator:cav({bu:{cavern:'start'}}), spawnGenerator:none}};
+    // (With chain, b has a bridge on to map c, off its start cavern too)
+    if (chain) {
+        Object.assign(g.mapDefs.b, {
+            tileGenerator:cav({bu:{cavern:'start'}, bc:{cavern:'start'}}),
+            bridges:hc.bridges.parse([{id:'on', at:{place:'bc'}, length:3, face:'e', to:{map:'c', place:'cu'}}], 'B')
+        });
+        g.mapDefs.c = {...base, id:'c', name:'C', tileGenerator:cav({cu:{cavern:'start'}}), spawnGenerator:none};
+    }
     g.seed = 3;
     g.reset();
     const a = g.maps.get('a'), b = g.maps.get('b'), ab = a.bridges.byId.get('down'), bb = b?.bridges.byId.get('a:down'),
@@ -35,7 +43,7 @@ const bridged = async page => page.evaluate(() => {
     c.ap = 900;
     g.piecesMoved();
     window.br = {a, b, ab, bb};
-});
+}, chain);
 
 test('a bridge at a place: room made for it on its map, its twin made on the other, joined', async ({page}) => {
     await bridged(page);
@@ -114,8 +122,8 @@ test('a bridge at a place may have a range of lengths, and no face: each game ro
     expect(r.twins).toBe(true);
 });
 
-test('the Caverns\' bridge is down a tunnel on both maps: rock all round its row but its opening, and the tunnel\'s first rows as wide, rock either side', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('the Lower Caverns\' bridge is down a tunnel on both maps: rock all round its row but its opening, and the tunnel\'s first rows as wide, rock either side', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, B = hc.bridges, key = g.key, out = [];
         for (let seed = 1; seed <= 6; seed++) {
             hc.app.startMap(m, seed, null);
@@ -190,6 +198,49 @@ test('a step through the face goes to the other map, in front of the twin; the c
     expect(r.core).toEqual(['b', ...r.expected]);
     expect(r.current).toBe('b');
     expect(r.cam).toEqual([0, 0]);
+});
+
+test('stepping through a bridge into a map, the maps bridged to that one are in play, their bridges joined', async ({page}) => {
+    await bridged(page, {chain:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {b} = br,
+            // (b's bridge on to c, and its twin there)
+            on = () => {
+                const bc = b.bridges.byId.get('on');
+                return [!!bc, g.maps.get('c')?.bridges.byId.get('b:on') === bc?.twin && !!bc?.twin];
+            },
+            before = {maps:[...g.maps.keys()], on:on()};
+        // (Up to the face and through it, into b)
+        g.playerAct(c, c.x, c.y - 1);
+        g.playerAct(c, c.x, c.y - 1);
+        g.playerAct(c, ...g.step(c.x, c.y, 0, -1));
+        return {before, core:c.mapId, maps:[...g.maps.keys()], live:g.liveMaps().map(m => m.id).sort(), on:on()};
+    });
+    expect(r.before).toEqual({maps:['a', 'b'], on:[true, false]});
+    expect(r.core).toBe('b');
+    expect(r.maps).toEqual(['a', 'b', 'c']);
+    expect(r.live).toEqual(['a', 'b', 'c']);
+    expect(r.on).toEqual([true, true]);
+});
+
+test('a game saved in a map whose bridged maps weren\'t in play has them once it\'s loaded', async ({page}) => {
+    await bridged(page, {chain:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {b} = br;
+        // (Your core put in b as a game could be, before a step through a bridge made c)
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = b.origin;
+        g.placed(c);
+        g.gameMap.board.set(g.key(c.x, c.y), c.id);
+        const data = JSON.parse(JSON.stringify(g.exportToObj())), copy = new hc.Game();
+        copy.importFromObj(data);
+        const bc = copy.maps.get('b').bridges.byId.get('on');
+        return {saved:data.maps.map(m => m.def.id), maps:[...copy.maps.keys()],
+            joined:!!bc?.twin && copy.maps.get('c').bridges.byId.get('b:on') === bc.twin};
+    });
+    expect(r.saved).toEqual(['a', 'b']);
+    expect(r.maps).toEqual(['a', 'b', 'c']);
+    expect(r.joined).toBe(true);
 });
 
 test('a link across the face holds, and a group steps through together', async ({page}) => {
@@ -336,8 +387,8 @@ test('from in front, a bridge\'s row is drawn as the way through, all of it, tho
     expect(r.behind).toBe(0);
 });
 
-test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not the Caverns\'', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles, not the Caverns\'', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
@@ -379,8 +430,8 @@ test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not 
     expect(r.brown).toBe(r.here);
 });
 
-test('through the Caverns\' bridge, what you haven\'t seen of the Ice Caverns shows as never seen, not the Caverns behind its row, however far; what you have, dimmed', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Caverns shows as never seen, not the Caverns behind its row, however far; what you have, dimmed', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
@@ -455,8 +506,8 @@ test('through the Caverns\' bridge, what you haven\'t seen of the Ice Caverns sh
     expect(r.clearFogged).toBe(r.clear);
 });
 
-test('in perspective, through the Caverns\' bridge, a wall on this side next to where the Ice Caverns are drawn covers what\'s behind it over there, as on one map', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('in perspective, through the Lower Caverns\' bridge, a wall on this side next to where the Ice Caverns are drawn covers what\'s behind it over there, as on one map', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
@@ -530,8 +581,8 @@ test('in perspective, through the Caverns\' bridge, a wall on this side next to 
     expect(r.unordered).toBe(0);
 });
 
-test('in perspective, through the Caverns\' bridge, only what\'s seen through it is drawn there, and nothing of this side: walls behind or beside a row don\'t lean into it, or out of it', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('in perspective, through the Lower Caverns\' bridge, only what\'s seen through it is drawn there, and nothing of this side: walls behind or beside a row don\'t lean into it, or out of it', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)

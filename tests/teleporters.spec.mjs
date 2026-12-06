@@ -259,8 +259,8 @@ test('a switchable teleporter: Use turns it on and off, for an action; off, it\'
     expect(r.offAgain).toEqual([true, false]);
 });
 
-test('the Caverns map\'s way down: at a place deep in the caverns, off, to the ice caverns; a goal', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to the ice caverns; a goal', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         g.mapDef = m;
         g.reset();
@@ -269,7 +269,7 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the i
         done({
             places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on], to:t.to,
             linked:Object.keys(m.linked).sort(),
-            // (On base floor, open; picked once the network had 1000 open cells)
+            // (On base floor, open; picked once the network had 1500 open cells)
             open:g.isOpen(t.x, t.y) === false && !g.gameMap.terrain.has(k) && !g.gameMap.fixtures.has(k),
             far:hc.hexDist(t, {x:0, y:0}) > 10,
             goal:g.getMapObjectives().map(o => [o.name, o.expression, o.ends, o.xp]),
@@ -281,19 +281,19 @@ test('the Caverns map\'s way down: at a place deep in the caverns, off, to the i
             })()
         });
     })));
-    expect(r.places).toEqual(['downstairs', 'ice_bridge']);
+    expect(r.places).toEqual(['downstairs', 'bridge_up_a', 'bridge_up_b', 'ice_bridge']);
     expect(r.t).toEqual([r.at.x, r.at.y, false]);
     expect(r.to).toEqual({map:'ice_caverns', place:'entry'});
     // (The maps it may go to, loaded with it: the ice caverns, and back)
-    expect(r.linked).toEqual(['caverns', 'ice_caverns']);
+    expect(r.linked).toEqual(['caverns_2', 'ice_caverns']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
     expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
     expect(r.loaded).toEqual([r.at.x, r.at.y, true]);
 });
 
-test('down from the caverns to the ice caverns and back, by their teleporters', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('down from the lower caverns to the ice caverns and back, by their teleporters', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), down = g.gameMap.teleporters.byId.get('way_down'),
@@ -324,17 +324,17 @@ test('down from the caverns to the ice caverns and back, by their teleporters', 
         out.back = [g.gameMap.id, c.mapId, hc.hexDist(c, down) === 1, [...g.maps.keys()].sort()];
         done(out);
     })));
-    expect(r.defs).toEqual(['caverns', 'ice_caverns']);
+    expect(r.defs).toEqual(['caverns_2', 'ice_caverns']);
     expect(r.off).toBe(false);
     expect(r.goal).toBe(true);
     expect(r.down).toBe(true);
     expect(r.ice).toEqual(['ice_caverns', 'ice_caverns', true, true, true]);
     expect(r.up).toBe(true);
-    expect(r.back).toEqual(['caverns', 'caverns', true, ['caverns', 'ice_caverns']]);
+    expect(r.back).toEqual(['caverns_2', 'caverns_2', true, ['caverns_2', 'ice_caverns']]);
 });
 
-test('in the ice caverns, the info panel shows their seed; the caverns\' goal only with the preference', async ({page}) => {
-    await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('in the ice caverns, the info panel shows their seed; the lower caverns\' goal only with the preference', async ({page}) => {
+    await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), down = g.gameMap.teleporters.byId.get('way_down'),
@@ -355,7 +355,7 @@ test('in the ice caverns, the info panel shows their seed; the caverns\' goal on
     expect(r[0]).toBe('ice_caverns');
     expect(r[2]).toBe(true);
     await expect(page.getByText(`Ice Caverns · seed ${r[1]}`, {exact:true}).filter({visible:true})).toBeVisible();
-    const elsewhere = page.getByText(/^Caverns: .*The Way Down/).filter({visible:true});
+    const elsewhere = page.getByText(/^Lower Caverns: .*The Way Down/).filter({visible:true});
     await expect(elsewhere).toHaveCount(0);
     await page.evaluate(() => hc.settings.set('otherMapsGoals', true));
     await expect(elsewhere).toBeVisible();

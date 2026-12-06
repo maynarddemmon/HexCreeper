@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-06
+- **A bridge two maps on had no twin** (Maynard, playing the Caverns → Lower Caverns → Ice Caverns): the maps bridged to one were made only when a game started or a piece went through a teleporter, so stepping through the Caverns' bridge into the Lower Caverns never made the Ice Caverns, and the Lower Caverns' bridge there led nowhere. Now a piece of yours going into a map any way (a step or a jump through a bridge, being put there) makes them, and so does loading a game saved like that.
 - **Pictures on tokens, first part** (Maynard; on `bitmap`, see claude/sprites.md): a species can have pictures (`"image":{"count":4}` in `entities.json5`: `img/sprites/creature/goblin_0.webp` to `_3`; with no count, one with no number), and each of its pieces' tokens shows one, picked by a hash of the piece's id, inside its border, in place of the level symbol (`view/Sprites.js` loads each once and keeps it at each size it's drawn, halving down from 512 px). The goblins have Maynard's 4; the hobgoblins, which extend them, none of their own yet (`"image":null`). Pieces with no picture are drawn as before.
 
 ## 2026-12-05

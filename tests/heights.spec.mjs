@@ -451,8 +451,8 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
     expect(r.offLevel).toBeLessThanOrEqual(6);
 });
 
-test('relief: the Caverns\' caverns with places at 0, the bridge\'s row level, no climbs', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row level, no climbs', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         Object.assign(m.tileGenerator.attrs, {reliefHeight:2, reliefRoughness:0.3});
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
@@ -485,8 +485,8 @@ test('relief: the Caverns\' caverns with places at 0, the bridge\'s row level, n
             varied:new Set(tops).size > 8, climbs
         });
     })));
-    expect(r.names).toEqual(['downstairs', 'ice_bridge']);
-    expect(r.levels).toEqual([0, 0]);
+    expect(r.names).toEqual(['bridge_up_a', 'bridge_up_b', 'downstairs', 'ice_bridge']);
+    expect(r.levels).toEqual([0, 0, 0, 0]);
     expect(r.faces.length).toBe(10);
     expect(r.faces.every(top => top === 0)).toBe(true);
     expect(r.varied).toBe(true);

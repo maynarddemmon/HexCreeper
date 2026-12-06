@@ -570,7 +570,7 @@
 			"name":"Goblin Reaver",
 			"backgrounds":[[1, "reaver"]],
 			"description":"A goblin with a cruel blade.",
-			"stats":{"str":12, "con":12},
+			"stats":{"str":14, "con":12},
 			"hp":8,
 			"xp":10,
 			"items":[
@@ -598,6 +598,7 @@
 		"hobgoblin_reaver":{
 			"name":"Hobgoblin Reaver",
 			"description":"A big goblin with a cruel blade.",
+			"stats":{"str":15, "con":13},
 			"species":"hobgoblin",
 			"backgrounds":[[1, "reaver"]],
 			"level":2,
@@ -676,7 +677,7 @@
 			"name":"Orc Reaver",
 			"description":"An orc with a greatsword and a taste for blood.",
 			"backgrounds":[[1, "reaver"]],
-			"stats":{"str":15},
+			"stats":{"str":16},
 			"hp":20,
 			"xp":30,
 			"items":[
