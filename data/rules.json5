@@ -201,6 +201,12 @@
 		// wall): of height, the meters the attacker stands above it (below: negative). +1 for
 		// each 25 cm, up to +5. See js/hc/model/Combat.js: hitChance.
 		"highGround":"min(5, max(0, floor(height / 0.25)))",
+		// What a melee weapon that reaches past the cell next to you (a spear, a pike) loses
+		// in accuracy while something next to the wielder is at least half as tall as it (a
+		// wall, a column, a ledge or a fixture): of skill, its accuracy, a quarter of it, at
+		// least 1 (so a negative skill drops too). See js/hc/model/Attacks.js:
+		// reachCrowdingAdj.
+		"reachCrowdingPenalty":"Math.min(-1, -Math.ceil(Math.abs(skill * 0.25)))",
 		// Melee by height (see js/hc/model/Attacks.js: meleeReaches): the most a melee attack
 		// bridges, in meters, between the attacker's body and its target's (each from the
 		// ground it stands on up as tall as it is; a wall's the whole way up), of reach, the

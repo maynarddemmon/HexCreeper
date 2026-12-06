@@ -697,13 +697,15 @@
             see Attacks.js, accuracyOf). */
         hitChance: function(a, d, at = null) {
             // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
-            // with what standing higher adds, see highGroundAdj; and d's defense with what
+            // with what standing higher adds, see highGroundAdj, and what being crowded with
+            // a reach weapon takes, see Attacks.reachCrowdingAdj; and d's defense with what
             // being flanked takes: see flanking.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
+                accuracy = at?.accuracy ?? this.accuracyOf(a, at?.attack),
                 chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
-                    accuracy:(at?.accuracy ?? this.accuracyOf(a, at?.attack)) +
-                        (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy),
+                    accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy) +
+                        this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d).adj)
                 })) || 0;

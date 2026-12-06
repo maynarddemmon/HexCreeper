@@ -260,7 +260,8 @@
                     access:parseFormula(e.access, 1, names),
                     decay:parseDecay(e.decay),
                     lock:parseLock(e.lock),
-                    harvest:parseHarvest(e.harvest)
+                    harvest:parseHarvest(e.harvest),
+                    height:e.height ?? 0
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
                     typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
@@ -272,7 +273,8 @@
                     ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
-                    own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean');
+                    own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
+                    typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
         

@@ -23,7 +23,7 @@
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS
+            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -109,6 +109,7 @@
             rnum('hitMax', 0, 100),
             rexpr('highGround', HIGH_GROUND_VARS), // what standing above its target adds to accuracy
             rexpr('meleeHeightReach', MELEE_HEIGHT_VARS), // how far up or down a melee attack reaches
+            rexpr('reachCrowdingPenalty', REACH_CROWDING_VARS), // what a reach weapon loses, crowded
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
             // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.

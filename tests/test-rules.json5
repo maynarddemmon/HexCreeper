@@ -21,6 +21,7 @@
 	"hitMin":5,
 	"hitMax":95,
 	"highGround":"min(5, max(0, floor(height / 0.25)))",
+	"reachCrowdingPenalty":"0",
 	"meleeHeightReach":"reach",
 	"flankAdjacent":3,
 	"flankSplit":4,

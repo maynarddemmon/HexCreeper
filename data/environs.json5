@@ -239,6 +239,10 @@
 	//   composition, hp, coverage, leaves: as for solids (DR and opacity from the material;
 	//     with hp it can be broken, when it's in the way; leaves is the surface left under
 	//     it when it's gone); coverage may be a formula.
+	//   height: how tall it stands, in meters (0 if not given): one next to a piece at least
+	//     half as tall as it, with the ground it's on, crowds a weapon that reaches past the
+	//     cells next to it (see the reachCrowdingPenalty rule). One that hangs low into the
+	//     way (a stalactite) counts as standing that tall.
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
@@ -327,6 +331,7 @@
 			"type":"feature",
 			"name":"Barricade",
 			"description":"Planks nailed across the way.",
+			"height":1.2,
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":80,
@@ -341,6 +346,7 @@
 			"type":"feature",
 			"name":"Broken barricade",
 			"description":"What's left of a barricade: slow going.",
+			"height":0.5,
 			"composition":"pinewood",
 			"hp":5,
 			"coverage":20,
@@ -355,6 +361,7 @@
 			"type":"feature",
 			"name":"Iron bars",
 			"description":"A grate of iron bars: you can see and shoot between them, but not get through.",
+			"height":3,
 			"composition":"iron",
 			"hp":10,
 			"coverage":20,
@@ -367,6 +374,7 @@
 			"type":"feature",
 			"name":"Net",
 			"description":"A net of knotted rope strung across the way.",
+			"height":2,
 			"composition":"rope",
 			"hp":3,
 			"coverage":30,
@@ -381,6 +389,7 @@
 			"type":"feature",
 			"name":"Hedge",
 			"description":"A thick hedge, too dense to see or push through.",
+			"height":2,
 			"composition":"vegetable",
 			"hp":4,
 			"moveCost":0,
@@ -391,6 +400,7 @@
 			"type":"feature",
 			"name":"Wooden door",
 			"description":"A heavy oak door. It can be barred from behind.",
+			"height":2.1,
 			"shape":"door",
 			"orientable":true,
 			"composition":"oakwood",
@@ -418,6 +428,7 @@
 			"type":"feature",
 			"name":"Broken door",
 			"description":"Splintered oak: slow going.",
+			"height":0.4,
 			"composition":"oakwood",
 			"coverage":20,
 			"moveCost":1.5,
@@ -432,6 +443,7 @@
 			"type":"feature",
 			"name":"Chest",
 			"description":"A heavy oak chest. Open it to get at what's inside.",
+			"height":0.6,
 			"composition":"oakwood",
 			"hp":20,
 			"coverage":40,
@@ -463,6 +475,7 @@
 			"type":"feature",
 			"name":"Cabinet",
 			"description":"A tall oak cabinet with doors.",
+			"height":1.8,
 			"composition":"oakwood",
 			"hp":15,
 			"coverage":70,
@@ -497,6 +510,7 @@
 			"type":"feature",
 			"name":"Table",
 			"description":"A rough pine table: slow to climb over. What's on it is there for the taking.",
+			"height":0.8,
 			"composition":"pinewood",
 			"hp":10,
 			"coverage":30,
@@ -518,6 +532,7 @@
 			"type":"feature",
 			"name":"Mushroom patch",
 			"description":"Pale cave mushrooms, growing in the damp. They come back.",
+			"height":0.2,
 			"coverage":0,
 			"state":{"grown":true},
 			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
@@ -529,6 +544,7 @@
 			"type":"feature",
 			"name":"Crawler-stalk clump",
 			"description":"Fleshy stalks where crawlers nest, slow to come back.",
+			"height":0.6,
 			"coverage":0,
 			"state":{"grown":true},
 			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
@@ -545,6 +561,7 @@
 			"type":"feature",
 			"name":"Stalagmite",
 			"description":"A spire of calcite, built up from the floor drip by drip.",
+			"height":1.5,
 			"composition":"calcite",
 			"hp":8,
 			"moveCost":0,
@@ -557,6 +574,7 @@
 			"extends":"stalagmite",
 			"name":"Stalactite",
 			"description":"A spike of calcite hanging from the ceiling, low enough to bar the way.",
+			"height":2,
 			"hp":6,
 			"coverage":40,
 			"cover":4,
@@ -566,6 +584,7 @@
 			"type":"feature",
 			"name":"Icicle",
 			"description":"A thick spike of ice, floor to ceiling.",
+			"height":3,
 			"composition":"ice",
 			"hp":3,
 			"moveCost":0,

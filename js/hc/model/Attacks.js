@@ -44,7 +44,7 @@
     
     const {
             attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, rollD100
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -188,6 +188,31 @@
             const rise = this.riseOf(ax, ay, tx, ty),
                 tall = t?.owner != null ? this.heightOf(t) : 0;
             return Math.max(0, rise - this.heightOf(p), -(rise + tall)) <= by + 1e-9;
+        },
+        
+        /*  What piece p loses in accuracy, at (x, y), attacking in melee (attack: see
+            attackOption; melee if not given) with a weapon that reaches past the cells next
+            to it (its melee range's far end past 1: see weaponAttacks), crowded (see
+            crowdedAt): the reachCrowdingPenalty rule's, of skill (its accuracy otherwise);
+            0 if it isn't. */
+        reachCrowdingAdj: function(p, x, y, attack, skill) {
+            if ((attack?.kind ?? 'melee') !== 'melee' || !((this.weaponAttacks(p).melee?.range[1] ?? 1) > 1) ||
+                !this.crowdedAt(p, x, y)) return 0;
+            return evaluate(this.gameMap.rules.reachCrowdingPenalty, REACH_CROWDING_VARS, {skill}) || 0;
+        },
+        
+        /*  Whether piece p, at (x, y), has something next to it at least half as tall as it
+            (see Combat.heightOf), from the ground it stands on: a wall; a cell whose ground
+            is that much higher (a column, a ledge: see Terrain.riseOf); or a fixture that
+            tall (its kind's height: see Fixtures.js), with the ground it's on. Next to it
+            through a bridge too (see Terrain.neighbors). */
+        crowdedAt: function(p, x, y) {
+            const half = this.heightOf(p) / 2 - 1e-9;
+            return this.neighbors(x, y).some(([nx, ny]) => {
+                if (this.isWall(nx, ny)) return true;
+                const f = this.gameMap.fixtures.get(this.key(nx, ny));
+                return this.riseOf(x, y, nx, ny) + (f ? this.fixtureType(f).height : 0) >= half;
+            });
         },
         
         /*  Piece p's accuracy with attack (see attackOption; melee if none), before the

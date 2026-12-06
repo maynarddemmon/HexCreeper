@@ -144,6 +144,9 @@
         // the meleeHeightReach rule's (see Attacks.meleeReaches): the most hexes a piece's
         // melee reaches (its weapon's; 1 without one), and how tall it is, in meters
         MELEE_HEIGHT_VARS: ['reach', 'height'],
+        // the reachCrowdingPenalty rule's (see Attacks.reachCrowdingAdj): the attacker's
+        // accuracy, its skill's value with what it adds
+        REACH_CROWDING_VARS: ['skill'],
         // the rangePenalty rule's (see Attacks.js): which range increment a target is in
         RANGE_VARS: ['rangeIncrement'],
         // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its

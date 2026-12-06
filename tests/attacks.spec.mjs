@@ -69,6 +69,60 @@ test('reach: a pike from 2 to 3 hexes, at -6 next to it; a greatsword at 1 or 2;
     expect(await page.evaluate(() => opt(hc.app.game.pieceAt(2, 0)))).toBe(null);
 });
 
+test('a weapon reaching past the cells next to you, crowded (next to something at least half your height), loses a quarter of its accuracy, at least 1', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = foe(2), key = g.key(0, -1),
+            spear = give('spear', 1, 'weapon');
+        g.gameMap.rules.reachCrowdingPenalty = 'Math.min(-1, -Math.ceil(Math.abs(skill * 0.25)))';
+        const acc = g.accuracyOf(c),
+            // (What it loses, attacking e, with what's north-west of it; and how its chance changes)
+            loses = (attack = null) => g.reachCrowdingAdj(c, c.x, c.y, attack, acc),
+            put = (t, f = null) => {
+                g.gameMap.terrain.delete(key);
+                g.gameMap.fixtures.delete(key);
+                if (t) g.gameMap.terrain.set(key, t);
+                if (f) g.gameMap.fixtures.set(key, {...g.makeFixture(0, -1, f), revealedAt:g.turn, shown:true});
+            },
+            out = {acc, spear:g.equippedIn(c, 'weapon') === spear, open:[loses(), g.hitChance(c, e)]};
+        put(g.makeWall(0, -1, 'stone_wall'));
+        out.wall = [loses(), g.hitChance(c, e)];
+        // (A ledge: Tess is 1.7 m, so 0.9 m up crowds her, 0.8 m doesn't)
+        out.ledge = [9, 8].map(top => {
+            put(g.makeTerrain(0, -1, {top}));
+            return loses();
+        });
+        // (Fixtures by their height (the tests' have none): a chest 0.6 m, a barricade 1.2 m)
+        hc.fixtures.get('chest').height = 0.6;
+        hc.fixtures.get('barricade').height = 1.2;
+        out.fixtures = ['chest', 'barricade'].map(f => {
+            put(null, f);
+            return loses();
+        });
+        // (Of what skill it has: a quarter, rounded up, at least 1, below 0 too)
+        out.skills = [2, 9, -6].map(skill => g.reachCrowdingAdj(c, c.x, c.y, null, skill));
+        // (Crowded: thrown, nothing lost; a pike, as a spear; a dagger, nothing)
+        out.thrown = loses({kind:'thrown'});
+        give('pike', 1, 'weapon');
+        out.pike = [g.equippedIn(c, 'weapon')?.kind, loses()];
+        give('dagger', 1, 'weapon');
+        out.dagger = [g.equippedIn(c, 'weapon')?.kind, loses()];
+        return out;
+    });
+    const lose = -Math.max(1, Math.ceil(Math.abs(r.acc * 0.25)));
+    expect(r.open[0]).toBe(0);
+    expect(r.wall[0]).toBe(lose);
+    // (The tests' hitChance: 3 a point of accuracy)
+    expect(r.wall[1]).toBe(r.open[1] + 3 * lose);
+    expect(r.ledge).toEqual([lose, 0]);
+    expect(r.fixtures).toEqual([0, lose]);
+    expect(r.thrown).toBe(0);
+    expect(r.spear).toBe(true);
+    expect(r.pike).toEqual(['pike', lose]);
+    expect(r.dagger).toEqual(['dagger', 0]);
+    expect(r.skills).toEqual([-1, -3, -2]);
+});
+
 test('throwing (T): what it carries, as far as its increment times throwIncrements, less each increment', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
