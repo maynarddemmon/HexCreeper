@@ -330,10 +330,10 @@
                 component.mapCells = this.mapCells;
                 if (Base === pkg.TileGenerator) {
                     component.places = c.places ?? {};
-                    // (Its places for bridges, as long as theirs and facing their way: see
-                    // TileGenerator.parsePlaces)
+                    // (Its places for bridges, as long as theirs, running and facing their way:
+                    // see TileGenerator.parsePlaces)
                     component.bridgePlaces = Object.fromEntries(this.bridges.waiting
-                        .map(b => [b.place, {length:b.length, face:b.face}]));
+                        .map(b => [b.place, {length:b.length, face:b.face, dir:b.dir ?? pkg.bridges.dirFor(b.face)}]));
                 }
                 if (c.state !== undefined) component.importState(c.state);
                 return component;

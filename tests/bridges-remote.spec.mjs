@@ -63,6 +63,111 @@ test('a bridge at a place: room made for it on its map, its twin made on the oth
     expect(r.where).toEqual([true, true]);
 });
 
+test('a bridge at a place may have a range of lengths, and no face: each game rolls them, the same for its twin', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const B = hc.bridges, warnings = [], warn = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        const ok = {id:'a', at:{place:'p'}, length:[1, 5], to:{map:'q', place:'p'}},
+            parsed = B.parse([
+                ok,
+                {...ok, id:'b', length:3, face:'sw'},
+                {...ok, id:'c', length:[3, 2]},
+                {...ok, id:'d', length:[0, 2]},
+                {...ok, id:'e', length:[1, 2, 3]},
+                {...ok, id:'f', face:'up'}
+            ], 'Map test');
+        console.warn = warn;
+        // Over 300 games: the lengths a comes out, and the ways its row runs (its axis, and
+        // which side its face is), b as it is; each game's the same again; and their twins on
+        // map q (see Bridges.incoming) as long, along the same axis, facing the other way
+        const def = {id:'m', bridges:parsed},
+            way = b => {
+                const {d, sign} = B.shape({...b, from:[0, 0], dir:b.dir ?? B.dirFor(b.face), to:{}});
+                return [d, sign];
+            },
+            lengths = new Set(),
+            ways = new Set(),
+            out = {same:true, kept:true, twins:true};
+        for (let seed = 1; seed <= 300; seed++) {
+            const rolled = B.resolve(def, seed),
+                [a, b] = rolled.bridges,
+                twins = B.incoming({m:rolled, q:{id:'q'}}, 'q');
+            lengths.add(a.length);
+            ways.add(way(a).join());
+            out.same &&= JSON.stringify(B.resolve(def, seed)) === JSON.stringify(rolled);
+            out.kept &&= b === parsed[1];
+            out.twins &&= twins.length === 2 && twins.every((t, i) => {
+                const [d, sign] = way([a, b][i]), [td, tsign] = way(t);
+                return t.length === [a, b][i].length && td === d && tsign === -sign;
+            });
+        }
+        return {ids:parsed.map(b => b.id), a:parsed[0], warnings:warnings.length, lengths:[...lengths].sort(),
+            ways:ways.size, ...out};
+    });
+    expect(r.ids).toEqual(['a', 'b']);
+    expect(r.a).toEqual({id:'a', place:'p', length:[1, 5], face:null, to:{map:'q', place:'p'}});
+    expect(r.warnings).toBe(4);
+    expect(r.lengths).toEqual([1, 2, 3, 4, 5]);
+    expect(r.ways).toBe(6);
+    expect(r.same).toBe(true);
+    expect(r.kept).toBe(true);
+    expect(r.twins).toBe(true);
+});
+
+test('the Caverns\' bridge is down a tunnel on both maps: rock all round its row but its opening, and the tunnel\'s first rows as wide, rock either side', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game, B = hc.bridges, key = g.key, out = [];
+        for (let seed = 1; seed <= 6; seed++) {
+            hc.app.startMap(m, seed, null);
+            const ab = g.gameMap.bridges.byId.get('ice_bridge');
+            for (const [b, place] of [[ab, 'ice_bridge'], [ab.twin, 'bridge_up']]) {
+                const map = g.mapAt(b.cells[0].x, b.cells[0].y), gen = map.tileGenerator, [ox, oy] = map.origin;
+                // (Made round it)
+                g.withMap(map, () => gen.makeRegion({
+                    cells:b.cells.flatMap(c => hc.hex.disk(c.x - ox, c.y - oy, 12).map(q => q.x + ',' + q.y))
+                }));
+                const [mx, my] = b.move, n = b.cells.length,
+                    has = (cells, q) => cells.some(c => c.x === q.x && c.y === q.y),
+                    rock = q => map.terrain.get(key(q.x, q.y))?.solid === gen.attrs.rockSolid,
+                    open = q => g.withMap(map, () => g.isOpen(q.x, q.y)),
+                    across = q => B.acrossOf(b, q.x, q.y),
+                    along = q => B.alongOf(b, ...hc.hex.center(q.x, q.y)),
+                    // Round its row; its opening, those in front of it with an edge through its
+                    // face (see Bridges.cross)
+                    round = [...new Map(b.cells.flatMap(c => hc.hex.disk(c.x, c.y, 1)).map(q => [key(q.x, q.y), q]))
+                        .values()].filter(q => !has(b.cells, q)),
+                    opening = round.filter(q => across(q) === 1 && has(b.twin.cells, {x:q.x + mx, y:q.y + my})),
+                    mid = opening.reduce((sum, q) => sum + along(q), 0) / opening.length,
+                    // Its tunnel's first rows, straight back from its opening, as wide (see
+                    // CavernsTileGenerator.placeBridge), and those either side
+                    rows = q => across(q) >= 1 && across(q) <= 2,
+                    tunnel = hc.hex.disk(b.cells[0].x, b.cells[0].y, n + 4)
+                        .filter(q => rows(q) && Math.abs(along(q) - mid) <= n / 2 + 1e-6),
+                    sides = tunnel.flatMap(q => hc.hex.disk(q.x, q.y, 1)).filter(q => rows(q) && !has(tunnel, q)),
+                    // How many steps on from its opening its cavern is, through open cells
+                    site = gen.placesFound.get(place).site.split(',').map(Number),
+                    cavern = new Set([...gen.cavern(...site)].map(k => k.split(',').map(Number))
+                        .map(([x, y]) => key(x + ox, y + oy))),
+                    reached = new Set(opening.map(q => key(q.x, q.y)));
+                let ring = opening, steps = 0;
+                while (ring.length && !ring.some(q => cavern.has(key(q.x, q.y))) && steps < 40) {
+                    ring = ring.flatMap(q => hc.hex.disk(q.x, q.y, 1)).filter(q => !reached.has(key(q.x, q.y)) &&
+                        !has(b.cells, q) && open(q) && reached.add(key(q.x, q.y)));
+                    steps++;
+                }
+                out.push({opening:opening.length === n, rock:round.every(q => has(opening, q) || rock(q)),
+                    tunnel:tunnel.length > n && tunnel.every(open), sides:sides.length > 0 && sides.every(rock), steps});
+            }
+        }
+        done(out);
+    })));
+    expect(r.length).toBe(12);
+    for (const side of r) expect(side).toMatchObject({opening:true, rock:true, tunnel:true, sides:true});
+    // (Not in its cavern, nor by it: down a tunnel at least its first rows long)
+    expect(Math.min(...r.map(side => side.steps))).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...r.map(side => side.steps))).toBeLessThan(40);
+});
+
 test('a step through the face goes to the other map, in front of the twin; the camera moves', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {
@@ -92,9 +197,10 @@ test('a link across the face holds, and a group steps through together', async (
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.setGold(100);
-        // A piece linked behind your core (south-east of it), then up to the face and through
-        g.playerPlace(c.x, c.y + 1, c);
-        const kid = g.pieceAt(c.x, c.y + 1);
+        // A piece linked behind your core (east of it, down the tunnel), then up to the face
+        // and through
+        g.playerPlace(c.x + 1, c.y, c);
+        const kid = g.pieceAt(c.x + 1, c.y);
         g.playerAct(c, c.x, c.y - 1);
         g.playerAct(c, c.x, c.y - 1);
         const through = g.playerAct(c, ...g.step(c.x, c.y, 0, -1)),
@@ -162,12 +268,14 @@ test('a game with bridged maps is saved and loaded with its bridges joined, each
         const ab = copy.maps.get('a').bridges.byId.get('down'), bb = copy.maps.get('b').bridges.byId.get('a:down'),
             saved = data.pieces.find(p => p.id === c.id);
         return {cells:ab.cells, was:br.ab.cells, joined:[ab.twin === bb, bb.twin === ab],
-            forced:copy.maps.get('a').tileGenerator.forced.size === br.a.tileGenerator.forced.size,
+            // (The cells kept open, a way in to its bridge, and those kept rock round it)
+            kept:['forced', 'sealed'].map(set => br.a.tileGenerator[set].size > 0 &&
+                copy.maps.get('a').tileGenerator[set].size === br.a.tileGenerator[set].size),
             core:[saved.mapId, copy.mapAt(saved.x, saved.y)?.id, saved.x === c.x && saved.y === c.y]};
     });
     expect(r.cells).toEqual(r.was);
     expect(r.joined).toEqual([true, true]);
-    expect(r.forced).toBe(true);
+    expect(r.kept).toEqual([true, true]);
     expect(r.core).toEqual(['b', 'b', true]);
 });
 
@@ -196,9 +304,43 @@ test('an enemy on the other map sees your piece through the face, and comes at i
     expect(r.hurt).toBe(true);
 });
 
+test('from in front, a bridge\'s row is drawn as the way through, all of it, though nothing\'s seen through it; from behind, it isn\'t', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), {a, ab} = br, seenThrough = g.seenThrough,
+            // How many of its row's cells are drawn as the cells over there (see
+            // Render.drawWindows), your core where it is
+            drawn = () => {
+                g.piecesMoved();
+                V.panTo(...hc.hex.center(c.x, c.y), false, 30);
+                V.stopPan();
+                V.render(performance.now());
+                return ab.cells.filter(q => V.portalCells.has(g.key(q.x, q.y))).length;
+            };
+        // (Seeing nothing through it, its row known)
+        g.seenThrough = function() {
+            return {...seenThrough.call(this), from:new Map()};
+        };
+        for (const q of ab.cells) a.seenCells.add(g.key(q.x, q.y));
+        const front = drawn();
+        // Behind it (in the rock there)
+        a.board.delete(g.key(c.x, c.y));
+        c.y -= 6;
+        a.board.set(g.key(c.x, c.y), c.id);
+        const behind = drawn();
+        g.seenThrough = seenThrough;
+        return {n:ab.cells.length, across:hc.bridges.acrossOf(ab, c.x, c.y), front, behind};
+    });
+    expect(r.front).toBe(r.n);
+    expect(r.across).toBe(-3);
+    expect(r.behind).toBe(0);
+});
+
 test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not the Caverns\'', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
         const g = hc.app.game, V = hc.view;
+        // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
+        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'),
             x = ab.cells[2].x, y = ab.cells[2].y + 2;
@@ -235,6 +377,203 @@ test('through the Caverns\' bridge, the Ice Caverns are drawn: their tiles, not 
     expect(r.blue).toBe(r.n);
     expect(r.here).toBeGreaterThan(20);
     expect(r.brown).toBe(r.here);
+});
+
+test('through the Caverns\' bridge, what you haven\'t seen of the Ice Caverns shows as never seen, not the Caverns behind its row, however far; what you have, dimmed', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game, V = hc.view;
+        hc.cfg.VISION.fog = true;
+        // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
+        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        hc.app.startMap(m, 5, null);
+        const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), [mx, my] = ab.move,
+            x = ab.cells[2].x, y = ab.cells[2].y + 2,
+            seen = (sx, sy) => g.gameMap.seenCells.has(g.key(sx, sy));
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        c.x = x;
+        c.y = y;
+        g.gameMap.board.set(g.key(x, y), c.id);
+        g.piecesMoved();
+        g.cellsInSight();
+        // As if you'd been round behind its row here, and seen a few cells over there, out of
+        // sight now: 10 behind its face from the core, 9 to 12 away
+        const behind = q => hc.bridges.acrossOf(ab, q.x, q.y) <= 0 && hc.bridges.route(ab, c, {x:q.x + mx, y:q.y + my}),
+            far = hc.hex.disk(x, y, 12).filter(q => hc.hexDist(q, c) >= 9 && behind(q) && !seen(q.x + mx, q.y + my))
+                .slice(0, 10);
+        for (const q of hc.hex.disk(x, y, 30)) {
+            if (hc.bridges.acrossOf(ab, q.x, q.y) < 0) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        }
+        for (const q of far) g.gameMap.seenCells.add(g.key(q.x + mx, q.y + my));
+        g._sightKey = null;
+        V.panTo(...hc.hex.center(x, y), false, 30);
+        V.stopPan();
+        V.render(performance.now());
+        const ctx = V.canvas.getContext('2d'),
+            color = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
+            // (Clear of the arrows at its edges)
+            onScreen = ([sx, sy]) => sx > 60 && sx < V.W - 60 && sy > 60 && sy < V.H - 60,
+            same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2),
+            // (Never seen on either side: as the fog is drawn)
+            fog = color(V.cellCenter(...hc.hex.disk(x, y, 30).map(q => [q.x, q.y]).find(([qx, qy]) =>
+                !seen(qx, qy) && !V.portalCells.has(g.key(qx, qy)) && onScreen(V.cellCenter(qx, qy))))),
+            // Behind its face from the core, on the screen, here known, over there never seen
+            hidden = hc.hex.disk(x, y, 25).filter(q => behind(q) && seen(q.x, q.y) && !seen(q.x + mx, q.y + my) &&
+                !g.pieceAt(q.x, q.y) && onScreen(V.cellCenter(q.x, q.y)));
+        const out = {
+            hidden:hidden.length, fogged:hidden.filter(q => same(color(V.cellCenter(q.x, q.y)), fog)).length,
+            // (The pointer there means the cell over there)
+            pointer:hidden.every(q => {
+                const at = V.cellAt(...V.cellCenter(q.x, q.y));
+                return at.x === q.x + mx && at.y === q.y + my;
+            }),
+            // Seen over there before: dimmed, the Ice Caverns' blue (not fog, nor the Caverns' brown)
+            far:far.length, blue:far.map(q => color(V.cellCenter(q.x, q.y))).filter(([cr, , cb]) => cb > cr + 8).length
+        };
+        // In perspective too, where those are at the ground (those with nothing seen over
+        // there within 2, which might stand over it, nor a wall on this side by its middle,
+        // in front of it: see Render.drawWithNear)
+        hc.settings.set('perspective', true);
+        V.render(performance.now());
+        const inFront = q => {
+            const [sx, sy] = V.worldToScreen(...hc.hex.center(q.x, q.y));
+            return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([ox, oy]) => {
+                const d = V.drawnAt(sx + ox, sy + oy);
+                return d && !d.over && !V.portalCells.has(g.key(d.x, d.y));
+            });
+        };
+        const clear = hidden.filter(q => hc.hex.disk(q.x + mx, q.y + my, 2).every(n => !seen(n.x, n.y)) && !inFront(q));
+        out.clear = clear.length;
+        out.clearFogged = clear.filter(q => same(color(V.worldToScreen(...hc.hex.center(q.x, q.y))), fog)).length;
+        done(out);
+    })));
+    expect(r.hidden).toBeGreaterThan(50);
+    expect(r.fogged).toBe(r.hidden);
+    expect(r.pointer).toBe(true);
+    expect(r.far).toBe(10);
+    expect(r.blue).toBe(10);
+    expect(r.clear).toBeGreaterThan(30);
+    expect(r.clearFogged).toBe(r.clear);
+});
+
+test('in perspective, through the Caverns\' bridge, a wall on this side next to where the Ice Caverns are drawn covers what\'s behind it over there, as on one map', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game, V = hc.view;
+        hc.cfg.VISION.fog = true;
+        // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
+        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        hc.app.startMap(m, 5, null);
+        hc.settings.set('perspective', true);
+        const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), [mx, my] = ab.move,
+            x = ab.cells[2].x, y = ab.cells[2].y + 2;
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        c.x = x;
+        c.y = y;
+        g.gameMap.board.set(g.key(x, y), c.id);
+        g.piecesMoved();
+        // As if you'd been round behind its row here, so its walls are known all along it
+        for (const q of hc.hex.disk(x, y, 30)) {
+            if (hc.bridges.acrossOf(ab, q.x, q.y) < 0) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        }
+        g._sightKey = null;
+        const seenThrough = g.seenThrough,
+            // How far off from the camera a cell's drawn (one over there, where it's drawn here)
+            far = q => {
+                const here = q.over ? V.portalFrom.get(g.key(q.x, q.y)) ?? [q.x - mx, q.y - my] : [q.x, q.y],
+                    [wx, wy] = hc.hex.center(...here);
+                return (wx - V.cam.x) ** 2 + (wy - V.cam.y) ** 2;
+            },
+            out = {kept:0, covered:0, unordered:0};
+        for (const [dx, dy, zoom] of [[0, 0, 56], [-4, 3, 80], [6, 2, 40]]) {
+            V.panTo(...hc.hex.center(x + dx, y + dy), false, zoom);
+            V.stopPan();
+            // The cell on top at each point (clear of the arrows at the edges) with nothing seen
+            // through it...
+            g.seenThrough = function() {
+                return {...seenThrough.call(this), from:new Map()};
+            };
+            V.render(performance.now());
+            const alone = [];
+            for (let sx = 60; sx < V.W - 60; sx += 8) {
+                for (let sy = 60; sy < V.H - 60; sy += 8) alone.push([sx, sy, V.drawnAt(sx, sy)]);
+            }
+            g.seenThrough = seenThrough;
+            V.render(performance.now());
+            // ...where that's a wall or a rise on this side (not a cell the other side's drawn
+            // in): with it, still on top (counted where the other side's drawn), unless what's
+            // on top is nearer
+            for (const [sx, sy, h] of alone) {
+                if (!h || V.portalCells.has(g.key(h.x, h.y)) || !(V.heightOf(h.x, h.y) > 0)) continue;
+                const top = V.drawnAt(sx, sy),
+                    ground = hc.hex.cellAtWorld(...V.screenToWorld(sx, sy));
+                if (top?.over) {
+                    if (far(top) >= far(h)) out.covered++;
+                } else if (top?.x === h.x && top.y === h.y && V.portalCells.has(g.key(ground.x, ground.y))) {
+                    out.kept++;
+                }
+            }
+            // And where what's over there is drawn, what is, from both sides, is drawn far to
+            // near (see View.drawn: its tag, the window it's drawn in, below 0 for this side's)
+            const {buf, off, n} = V.drawn;
+            let last = Infinity;
+            for (let i = 0; i < n; i++) {
+                const o = off[i], tag = buf[o + 2];
+                if (!tag) continue;
+                const d = far({x:buf[o], y:buf[o + 1], over:tag > 0});
+                if (d > last + 1e-6) out.unordered++;
+                last = d;
+            }
+        }
+        done(out);
+    })));
+    expect(r.kept).toBeGreaterThan(100);
+    expect(r.covered).toBe(0);
+    expect(r.unordered).toBe(0);
+});
+
+test('in perspective, through the Caverns\' bridge, only what\'s seen through it is drawn there, and nothing of this side: walls behind or beside a row don\'t lean into it, or out of it', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        const g = hc.app.game, V = hc.view;
+        hc.cfg.VISION.fog = true;
+        // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
+        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        hc.app.startMap(m, 5, null);
+        hc.settings.set('perspective', true);
+        const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), tw = ab.twin,
+            x = ab.cells[2].x, y = ab.cells[2].y + 2;
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        c.x = x;
+        c.y = y;
+        g.gameMap.board.set(g.key(x, y), c.id);
+        g.piecesMoved();
+        // As if you'd been round behind its row here, and over there round its twin's
+        for (const q of hc.hex.disk(x, y, 30)) {
+            if (hc.bridges.acrossOf(ab, q.x, q.y) < 0) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        }
+        for (const q of hc.hex.disk(tw.cells[2].x, tw.cells[2].y, 14)) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        g._sightKey = null;
+        const out = {over:0, stray:0, under:0};
+        for (const [dx, dy, zoom] of [[6, 1, 45], [3, -4, 70], [4, -6, 90], [-4, 2, 90]]) {
+            V.panTo(...hc.hex.center(x + dx, y + dy), false, zoom);
+            V.stopPan();
+            V.render(performance.now());
+            // Each top and side drawn (see View.drawn): through it, of a cell seen through it
+            // (not a stray); on this side, not one it's drawn in (under it)
+            const {buf, off, n} = V.drawn;
+            for (let i = 0; i < n; i++) {
+                const o = off[i], tag = buf[o + 2], k = g.key(buf[o], buf[o + 1]);
+                if (tag > 0) {
+                    out.over++;
+                    if (!V.portalFrom.has(k)) out.stray++;
+                } else if (V.portalCells.has(k)) {
+                    out.under++;
+                }
+            }
+        }
+        done(out);
+    })));
+    expect(r.over).toBeGreaterThan(100);
+    expect(r.stray).toBe(0);
+    expect(r.under).toBe(0);
 });
 
 test('throws and shots reach across: a solid on the other map a target, what lands on its ground', async ({page}) => {

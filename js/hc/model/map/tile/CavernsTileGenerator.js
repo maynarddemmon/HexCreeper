@@ -50,9 +50,10 @@
     A place is picked when its cavern is added (or the game starts, for the start's), from
     the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
     it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
-    bridge at a place) is a row as long as the bridge, its face that way, out in the rock
-    past the cavern's edge, the way its face looks back at the cavern, with a way in to it:
-    the cells between it and the cavern are open (see placeBridge).
+    bridge at a place) is a row as long as the bridge, running and facing its way, out in
+    the rock past the cavern's edge, its face looking back at the cavern down a tunnel its
+    opening spans, with rock behind it and all round it, so nothing shows of it but its
+    face, down the tunnel (see placeBridge).
     
     Relief (reliefHeight and reliefRoughness, 0: flat): each site has its own level, up
     to reliefHeight above or below 0 (the start's, and a place's: 0), and open ground is
@@ -96,6 +97,17 @@
         DEAD_END_KINDS = () => ['simple', 'lasso', 'fork', 'knot'].map(value => ({value, label:value})),
         DEAD_END_REACH = 16,
         DOOR_SETBACK = 6,        // how far past a cavern's edge a doorway is, in steps along the tunnel's path (MAX_STEP each)
+        // A level bridge's place (see placeBridge): how far down its tunnel its face is from
+        // its cavern's edge, in rows (at least, and at most, but for moving it to fit), and
+        // how many rows of the tunnel run straight back from its face, as wide as its opening
+        BRIDGE_DEPTH_MIN = 3,
+        BRIDGE_DEPTH_MAX = 6,
+        BRIDGE_ROWS = 2,
+        // ...and how far round from straight behind the cavern it may be, to fit (radians),
+        // and how much farther down its tunnel than BRIDGE_DEPTH_MAX
+        BRIDGE_TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3],
+        BRIDGE_DEPTH_MORE = 8,
+        ROW = sqrt(3) / 2,       // how far apart rows of cells are (world units)
         DOOR_WALL_MAX = 8,       // the most cells of wall either side of a door
         // Relief (see reliefAt): how far a site's level reaches (of the spacing), how close
         // to the start and the places found open ground is level and over how many cells
@@ -120,6 +132,36 @@
                 y += sin(heading) * MAX_STEP;
                 points.push([x, y]);
             }
+            return points;
+        },
+        
+        // The points of a walk from (x, y), heading off at heading, to (tx, ty): turning in
+        // two waves as tunnels do (more with tangle, 0 to 1), pulled toward it the harder the
+        // farther it's gone, and straight for it once it's gone on too long or it's nearly
+        // there, so it always gets there. [[x, y]].
+        approach = (rng, x, y, heading, tx, ty, tangle) => {
+            const turn = 0.5 * sqrt(tangle),
+                wave1 = 6 + rng() * 6,
+                wave2 = 2.5 + rng() * 2,
+                p1 = rng() * TAU,
+                p2 = rng() * TAU,
+                length = hypot(tx - x, ty - y),
+                points = [[x, y]];
+            for (let s = 0; hypot(tx - x, ty - y) > MAX_STEP; s += MAX_STEP) {
+                const toward = atan2(ty - y, tx - x);
+                if (s > 3 * length + 4 || hypot(tx - x, ty - y) < 2) {
+                    heading = toward;
+                } else {
+                    const pull = 0.15 * (1 + 4 * (s / max(1, length)) ** 2),
+                        diff = atan2(sin(toward - heading), cos(toward - heading));
+                    heading += diff * Math.min(1, pull * MAX_STEP) +
+                        turn * MAX_STEP * (sin(TAU * s / wave1 + p1) + 0.6 * sin(TAU * s / wave2 + p2));
+                }
+                x += cos(heading) * MAX_STEP;
+                y += sin(heading) * MAX_STEP;
+                points.push([x, y]);
+            }
+            points.push([tx, ty]);
             return points;
         },
         
@@ -324,6 +366,9 @@
             this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
             this.placesFound = new Map(); // place name -> {x, y, site} (and from and dir, a bridge's: see findPlaces)
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
+            this.sealed = new Set();      // keys of the cells kept rock, round a bridge (see placeBridge)
+            this.pendingBridges = new Map(); // place name -> [i, j], a bridge's, till it's put there (see placePending)
+            this.placing = false;         // whether it's putting those there now (see placePending)
             
             // What's worked out from the seed, kept since it's asked for again and again.
             this.bases = new Map();       // site key -> {i, j, key, junction, wx, wy, radius, wobble} (see siteBase)
@@ -360,6 +405,7 @@
             } else {
                 this.findPlaces(0, 0);
             }
+            this.placePending();
             this.piecesMoved();
         },
         
@@ -368,60 +414,185 @@
         // ---- Places ----
         // Picks the places site (i, j)'s cavern is for (see above), just added to the
         // network (or the start's, without one), with the network as it was before it
-        // (size: its open cells; caverns: how many), telling the map (GameMap.placeFound).
+        // (size: its open cells; caverns: how many), telling the map (GameMap.placeFound);
+        // a bridge's, once the network's grown (see placePending).
         findPlaces: function(i, j, size = 0, caverns = 0) {
             const scope = {value:name => name === 'size' ? size : caverns, call:() => 0},
                 start = i === 0 && j === 0,
                 when = spec => pkg.expr.compile(spec.when, pkg.CavernsTileGenerator.PLACE_VALUES, [])(scope);
             for (const [name, spec] of Object.entries(this.places ?? {})) {
-                if (this.placesFound.has(name)) continue;
-                const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec),
-                    bridge = this.bridgePlaces?.[name],
-                    cell = !fits ? null : bridge ? this.placeBridge(i, j, bridge) :
-                        this.placeIn(i, j, spec.surfaces);
-                if (cell) {
-                    // (With its site, whose level is 0: see levelOf)
-                    this.placesFound.set(name, {...cell, site:i + ',' + j});
-                    this.mapCells.placeFound(name);
+                if (this.placesFound.has(name) || this.pendingBridges.has(name)) continue;
+                const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec);
+                if (fits && this.bridgePlaces?.[name]) {
+                    // (Not a junction: it needs a cavern)
+                    if (this.cavern(i, j).size) this.pendingBridges.set(name, [i, j]);
+                } else if (fits) {
+                    this.found(name, i, j, this.placeIn(i, j, spec.surfaces));
                 }
             }
         },
         
-        // A place for a level bridge {length, face} at site (i, j)'s cavern (see above): the
-        // row's middle the cavern's reach (its radius at its widest, and 3) from its center,
-        // the other way from its face; the cells out from the row both ways its face looks,
-        // that far and a cell more, open (forced: see makeBlock), unless they're the start's
-        // or next to it. {x, y, from ([x, y], its first cell), dir (the way the row runs)},
-        // or null for a junction.
-        placeBridge: function(i, j, {length, face}) {
-            if (!this.cavern(i, j).size) return null;
-            const s = this.site(i, j),
-                {bridges:B, hex:{dirs}} = pkg,
-                c = hex.cellAtWorld(s.wx, s.wy),
-                dir = B.dirFor(face),
-                [fx, fy] = dirs[B.DIR_NAMES.indexOf(face)],
-                [dx, dy] = dirs[B.DIR_NAMES.indexOf(dir)],
-                reach = ceil(s.radius * (1 + WOBBLE_MAX)) + 3,
-                back = Math.floor((length - 1) / 2),
-                from = [c.x - fx * reach - dx * back, c.y - fy * reach - dy * back],
-                out = B.shape({id:'', from, dir, length, face, to:{}}),
-                cells = this.mapCells;
-            for (const r of out.cells) {
-                for (const f of out.face) {
-                    for (let k = 1; k <= reach + 1; k++) {
-                        const x = r.x + dirs[f][0] * k, y = r.y + dirs[f][1] * k, key = x + ',' + y;
-                        if (hexDist({x, y}, {x:0, y:0}) <= 1 || this.forced.has(key)) continue;
-                        this.forced.add(key);
-                        // (Made already: opened now, as high as open ground's made there)
-                        if (cells.isWall(x, y)) {
-                            cells.clearTerrain(x, y);
-                            const top = this.reliefAt(x, y);
-                            if (top) cells.setTop(x, y, top);
+        // Place name is cell (a place: {x, y}, a bridge's with from and dir), in site (i,
+        // j)'s cavern, if it's found (not null), telling the map.
+        found: function(name, i, j, cell) {
+            if (cell) {
+                // (With its site, whose level is 0: see levelOf)
+                this.placesFound.set(name, {...cell, site:i + ',' + j});
+                this.mapCells.placeFound(name);
+            }
+        },
+        
+        // Puts the bridges whose caverns have been found for their places there (see
+        // findPlaces, placeBridge), once the network's grown, as far as it does then (at the
+        // start, or before a block's made: see settleNear), so the rock round each can be
+        // where nothing's open. Not again while it's doing it (placing one settles the
+        // network round it).
+        placePending: function() {
+            if (this.placing) return;
+            this.placing = true;
+            try {
+                for (const [name, [i, j]] of this.pendingBridges) {
+                    this.pendingBridges.delete(name);
+                    this.found(name, i, j, this.placeBridge(i, j, name, this.bridgePlaces[name]));
+                }
+            } finally {
+                this.placing = false;
+            }
+        },
+        
+        // Place name for a level bridge {length, face, dir} at site (i, j)'s cavern (see
+        // above): the row out in the rock past the cavern's edge, its face looking back at
+        // it, BRIDGE_DEPTH_MIN to BRIDGE_DEPTH_MAX rows down a tunnel to it, kept open
+        // (forced: see makeBlock). The tunnel's first BRIDGE_ROWS rows run straight back from
+        // the face, as wide as its opening (the cells in front of it with an edge through it:
+        // see Bridges.js); every cell round them and the row is rock (sealed: see makeBlock),
+        // so nothing shows of it but its face, down the tunnel; from there the tunnel winds
+        // to the cavern's middle, as wide (but at least MIN_REACH either side). It's straight
+        // behind the cavern from its face, or if the rock round it would take in what's open
+        // (a cavern or a tunnel), farther down its tunnel, or round to one side
+        // (BRIDGE_TURNS); failing that, where it takes in least, and never (if it can help it)
+        // a tunnel's path (the row would block it, and the rock's left open there), another
+        // bridge's way in, or the start. (With a network, what may reach any of those is
+        // settled first: see settleNear.) {x, y, from ([x, y], its first cell), dir (the way
+        // the row runs)}, or null for a junction.
+        placeBridge: function(i, j, name, {length, face, dir}) {
+            const cavern = this.cavern(i, j);
+            if (!cavern.size) return null;
+            const B = pkg.bridges,
+                s = this.site(i, j),
+                cells = this.mapCells,
+                d = B.DIR_NAMES.indexOf(dir),
+                start = ([x, y]) => hexDist({x, y}, {x:0, y:0}) <= 1,
+                cellOf = k => k.split(',').map(Number),
+                // (World units: along the row, and out of its face)
+                vec = e => hex.center(...hex.dirs[e % 6]),
+                sign = B.shape({id:'', from:[0, 0], dir, length, face, to:{}}).sign,
+                [ex, ey] = vec(d),
+                [px, py] = sign > 0 ? [vec(d + 1), vec(d + 2)] : [vec(d + 4), vec(d + 5)],
+                [nx, ny] = [(px[0] + py[0]) / sqrt(3), (px[1] + py[1]) / sqrt(3)],
+                // The bridge depth rows down its tunnel from the cavern, turned turn round from
+                // straight behind it: {out (its row, as Bridges.shape makes it), row (its
+                // cells' keys), tunnel (those of its tunnel's first rows), rock (of those round
+                // them and the row), mouth (where the rest of its tunnel starts, [wx, wy])}
+                at = (depth, turn) => {
+                    const ux = -nx * cos(turn) + ny * sin(turn),
+                        uy = -ny * cos(turn) - nx * sin(turn),
+                        // (How far the cavern reaches that way)
+                        reach = max(...[...cavern].map(k => {
+                            const [wx, wy] = hex.center(...cellOf(k));
+                            return (wx - s.wx) * ux + (wy - s.wy) * uy;
+                        })) + (depth + 0.5) * ROW,
+                        first = hex.cellAtWorld(s.wx + ux * reach - ex * (length - 1) / 2,
+                            s.wy + uy * reach - ey * (length - 1) / 2),
+                        out = B.shape({id:'', from:[first.x, first.y], dir, length, face, to:{}}),
+                        row = new Set(out.cells.map(c => c.x + ',' + c.y)),
+                        across = (x, y) => B.acrossOf(out, x, y),
+                        along = (x, y) => B.alongOf(out, ...hex.center(x, y)),
+                        // (The cell in front of the edge of its face with no partner: at its last
+                        // cell, if its face is at d + 1 and d + 2, else at its first)
+                        [dc, de] = out.sign > 0 ? [out.cells[length - 1], d + 1] : [out.cells[0], d + 4],
+                        dead = (dc.x + hex.dirs[de % 6][0]) + ',' + (dc.y + hex.dirs[de % 6][1]),
+                        opening = [...new Set(out.cells.flatMap(c => out.face.map(f => (c.x + hex.dirs[f][0]) + ',' +
+                            (c.y + hex.dirs[f][1]))))].filter(k => k !== dead),
+                        mid = opening.reduce((sum, k) => sum + along(...cellOf(k)), 0) / opening.length,
+                        // (Straight back from its opening, as wide, up to rows rows out)
+                        within = (x, y, rows) => across(x, y) >= 1 && across(x, y) <= rows &&
+                            Math.abs(along(x, y) - mid) <= length / 2 + 1e-6,
+                        middle = out.cells[(length - 1) >> 1],
+                        tunnel = new Set(hex.disk(middle.x, middle.y, length + BRIDGE_ROWS + 2)
+                            .filter(q => within(q.x, q.y, BRIDGE_ROWS)).map(q => q.x + ',' + q.y)),
+                        rock = new Set();
+                    for (const k of [...row, ...tunnel]) {
+                        const [x, y] = cellOf(k);
+                        for (const [dx, dy] of hex.dirs) {
+                            const q = (x + dx) + ',' + (y + dy);
+                            if (!row.has(q) && !tunnel.has(q) && !within(x + dx, y + dy, BRIDGE_ROWS + 1)) rock.add(q);
                         }
                     }
+                    const [wx, wy] = hex.center(out.cells[0].x, out.cells[0].y),
+                        ahead = BRIDGE_ROWS * ROW;
+                    return {out, row, tunnel, rock, mouth:[wx + ex * mid + nx * ahead, wy + ey * mid + ny * ahead]};
+                },
+                rng = this.game.rngFor('cave-bridge', name),
+                depth0 = BRIDGE_DEPTH_MIN + floor(rng() * (BRIDGE_DEPTH_MAX - BRIDGE_DEPTH_MIN + 1)),
+                tries = [];
+            for (let depth = depth0; depth <= BRIDGE_DEPTH_MAX + BRIDGE_DEPTH_MORE; depth++) {
+                for (const turn of BRIDGE_TURNS) tries.push(at(depth, turn));
+            }
+            // (What may reach them settled first, so what's open round each is as it'll be)
+            if (this.network) {
+                const blocks = new Set(tries.flatMap(t => [...t.row, ...t.rock])
+                    .map(k => this.blocks.of(...cellOf(k)).join()));
+                for (const bk of blocks) this.settleNear(...bk.split(',').map(Number));
+            }
+            // How bad it is for cell key k to be the row or rock round it: 1 if it's open
+            // already, far more if it's a tunnel's path, another bridge's way in or the start
+            const around = new Map(),
+                cost = k => {
+                    const [x, y] = cellOf(k),
+                        sk = this.siteOf(x, y).join();
+                    if (!around.has(sk)) around.set(sk, this.around(...this.siteOf(x, y)));
+                    const a = around.get(sk);
+                    return start([x, y]) || this.forced.has(k) || a.tunnels.some(t => t.spine.has(k)) ? 1000 :
+                        a.caverns.some(c => c.has(k)) || a.tunnels.some(t => t.cells.has(k)) ? 1 : 0;
+                };
+            let best = null;
+            for (const t of tries) {
+                t.cost = [...t.row, ...t.rock].reduce((sum, k) => sum + cost(k), 0);
+                if (!best || t.cost < best.cost) best = t;
+                if (!t.cost) break;
+            }
+            // The rest of the tunnel, winding from its first rows to the cavern's middle
+            const {out, row, rock} = best,
+                way = new Set(best.tunnel),
+                reach = max(MIN_REACH, length / 2);
+            for (const [x, y] of approach(this.game.rngFor('cave-bridge-tunnel', name), ...best.mouth, atan2(ny, nx),
+                s.wx, s.wy, this.attrs.tangle / 200)) {
+                sweep(x, y, reach, way);
+            }
+            for (const k of rock) {
+                const [x, y] = cellOf(k);
+                if (start([x, y]) || this.forced.has(k)) continue;
+                this.sealed.add(k);
+                // (Made already, and open with nothing on it: rock now)
+                if (this.isMade(x, y) && cells.isOpen(x, y) && !cells.hasFixture(x, y) && !cells.hasGround(x, y) &&
+                    !cells.pieceAt(x, y)) {
+                    cells.setWall(x, y, this.attrs.rockSolid);
                 }
             }
-            return {x:from[0], y:from[1], from, dir};
+            for (const k of way) {
+                const [x, y] = cellOf(k);
+                if (start([x, y]) || row.has(k) || this.sealed.has(k)) continue;
+                this.forced.add(k);
+                // (Made already: opened now, as high as open ground's made there)
+                if (cells.isWall(x, y)) {
+                    cells.clearTerrain(x, y);
+                    const top = this.reliefAt(x, y);
+                    if (top) cells.setTop(x, y, top);
+                }
+            }
+            const [first] = out.cells;
+            return {x:first.x, y:first.y, from:[first.x, first.y], dir};
         },
         
         // The cell of site (i, j)'s cavern nearest its center whose surface (as the seed
@@ -464,6 +635,7 @@
                 madeBlocks:[...this.madeBlocks],
                 places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, c.site, ...c.from ? [c.dir] : []]),
                 forced:[...this.forced],
+                sealed:[...this.sealed],
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
@@ -489,6 +661,7 @@
                 }
             }
             this.forced = new Set(Array.isArray(state.forced) ? state.forced.filter(k => typeof k === 'string') : []);
+            this.sealed = new Set(Array.isArray(state.sealed) ? state.sealed.filter(k => typeof k === 'string') : []);
             if (n) {
                 for (const [key, parent, deadEnd, stream] of saved.sites) {
                     n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd, stream});
@@ -664,6 +837,7 @@
                 for (const key of keys) {
                     if (!this.isSettled(key)) n.excluded.add(key);
                 }
+                this.placePending();
             }
         },
         
@@ -1635,9 +1809,10 @@
             return Math.round((level + rough) * t * t * (3 - 2 * t) * STEPS);
         },
         
-        // Makes block (bi, bj)'s cells, once: their terrain (tileOf), and fixtures on the open
-        // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf, or
-        // its gold, on the ground).
+        // Makes block (bi, bj)'s cells, once: their terrain (tileOf; rock round a bridge,
+        // but where a tunnel's path runs, and open where its way in is: see placeBridge), and
+        // fixtures on the open ones (a doorway's door, a stalagmite or stalactite:
+        // formationOf, or fixtureOf, or its gold, on the ground).
         // Cells with terrain, a fixture or a piece already are left as they are. Then its
         // open ground raised or lowered as its relief makes it (see reliefAt), a hollow too,
         // what's on it kept.
@@ -1652,8 +1827,9 @@
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = x + ',' + y;
                     if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
-                        // (Kept open, a way in to a bridge: see placeBridge)
-                        const terrain = this.forced.has(k) ? null : this.tileOf(x, y, near);
+                        const sealed = this.sealed.has(k) && !near.tunnels.some(t => t.spine.has(k)),
+                            terrain = sealed ? {wall:this.attrs.rockSolid} : this.forced.has(k) ? null :
+                                this.tileOf(x, y, near);
                         if (terrain?.wall) {
                             cells.setWall(x, y, terrain.wall);
                         } else if (terrain?.hole) {
@@ -1661,8 +1837,8 @@
                         } else if (terrain?.surface) {
                             cells.setSurface(x, y, terrain.surface);
                         }
-                        const door = near.doors.get(k),
-                            formation = this.forced.has(k) ? null : this.formationOf(x, y, near);
+                        const door = sealed ? null : near.doors.get(k),
+                            formation = sealed || this.forced.has(k) ? null : this.formationOf(x, y, near);
                         if (door) {
                             // A doorway's door (see doorway)
                             cells.setFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE,

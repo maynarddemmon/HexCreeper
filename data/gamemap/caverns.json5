@@ -30,10 +30,11 @@
 		}
 	],
 	// A level bridge to the ice caverns (see js/hc/model/Bridges.js): its twin there, facing
-	// the other way, off their start cavern
+	// the other way, off their start cavern. Each game rolls how long it is and which way
+	// it faces; each side is down a tunnel off its cavern.
 	"bridges":[
 		{
-			"id":"ice_bridge", "at":{"place":"ice_bridge"}, "length":5, "face":"se",
+			"id":"ice_bridge", "at":{"place":"ice_bridge"}, "length":[1, 5],
 			"to":{"map":"ice_caverns", "place":"bridge_up"}
 		}
 	],

@@ -21,7 +21,9 @@
     TileGenerator.parsePlaces: a row as long, its face that way, with a way in to it; until
     then it isn't there), joined to a twin on another map, which that map's generator puts
     at its place, its face the other way (so it's declared once, on one side: see
-    incoming). A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
+    incoming). Its length may be a range, [least, most], and its face left out: each game
+    rolls them, the same for both sides (see resolve), the face one of the six a row can
+    have. A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
     where they are in the world (see GameMap.js, World), every map's side by side, so one
     to another map is joined to its twin there (see join) and works as one on the same map
     does: the functions below take the world's bridges (see World.bridges).
@@ -48,20 +50,25 @@
         uidOf = (mapId, id) => (mapId ?? '') + '/' + id,
         
         /*  A bridge as a map file has it (see above), made usable ({id, from, dir, length,
-            face, to:{map, bridge}}: map null for this one; or at a place, {id, place, length,
-            face, to:{map, place}}), or the reason it isn't. */
+            face, to:{map, bridge}}: map null for this one; or at a place, {id, place, length
+            (or [least, most]), face (or null: any), to:{map, place}}), or the reason it isn't. */
         parseOne = b => {
             let why = '';
             if (isObj(b) && isObj(b.at)) {
+                const isLength = v => isInt(v) && v >= 1,
+                    range = Array.isArray(b.length) && b.length.length === 2 && b.length.every(isLength),
+                    length = isLength(b.length) || range && b.length[0] <= b.length[1];
                 if (!isText(b.id)) {
                     why = 'it needs an id';
-                } else if (!isText(b.at.place) || !DIR_NAMES.includes(b.face) || !isInt(b.length) || b.length < 1) {
-                    why = 'at a place, it needs at {"place"}, a face and a length (1 or more)';
+                } else if (!isText(b.at.place) || !(b.face === undefined || DIR_NAMES.includes(b.face)) || !length) {
+                    why = 'at a place, it needs at {"place"}, a length (1 or more, or [least, most]) and a face, ' +
+                        'if any, one of ' + DIR_NAMES.join(', ');
                 } else if (!isObj(b.to) || !isText(b.to.map) || !isText(b.to.place)) {
                     why = 'at a place, to must be {"map", "place"}, on another map';
                 }
                 return why || {
-                    id:b.id, place:b.at.place, length:b.length, face:b.face, to:{map:b.to.map, place:b.to.place}
+                    id:b.id, place:b.at.place, length:Array.isArray(b.length) ? [...b.length] : b.length,
+                    face:b.face ?? null, to:{map:b.to.map, place:b.to.place}
                 };
             }
             if (!isObj(b) || !isText(b.id)) {
@@ -117,6 +124,22 @@
                 dx = second.cells[0].x + ux - first.cells[0].x,
                 dy = second.cells[0].y + uy - first.cells[0].y;
             return b.sign > 0 ? [dx, dy] : [-dx, -dy];
+        },
+        
+        /*  Bridge b at a place (as parse makes it), as rng rolls it for a game: its length,
+            from its range if it's one; and with no face, one of the six faces a row can have:
+            the way it runs (dir, its axis), and which side. Its dir is its face's (see dirFor)
+            if it has one. */
+        roll = (b, rng) => {
+            const [least, most] = Array.isArray(b.length) ? b.length : [b.length, b.length],
+                length = least + Math.floor(rng() * (most - least + 1));
+            let {face, dir} = b;
+            if (!face) {
+                const d = Math.floor(rng() * 3);
+                dir = DIR_NAMES[d];
+                face = DIR_NAMES[rng() < 0.5 ? d + 1 : (d + 5) % 6];
+            }
+            return {...b, length, face, dir:dir ?? pkg.bridges.dirFor(face)};
         },
         
         /*  How many rows (x, y) is out from bridge b's row, towards its face: 0 in the row,
@@ -229,15 +252,28 @@
         opposite: dir => DIR_NAMES[(DIR_NAMES.indexOf(dir) + 3) % 6],
         
         /*  The bridges others link to on map mapId, from defs (id -> map, as Maps.js has
-            them): for each bridge at a place to a place on it (see above), its twin there,
-            {id (the other map's id and its id, "map:id"), place, length, face (the other
-            way), to:{map, bridge}}. */
+            them, rolled for the game: see resolve): for each bridge at a place to a place on
+            it (see above), its twin there, {id (the other map's id and its id, "map:id"),
+            place, length, face (the other way), dir (the same, if it has one), to:{map,
+            bridge}}. */
         incoming: (defs, mapId) => Object.values(defs).flatMap(d => (d?.bridges ?? [])
             .filter(b => b.place && b.to.map === mapId && d.id !== mapId)
             .map(b => ({
                 id:d.id + ':' + b.id, place:b.to.place, length:b.length, face:pkg.bridges.opposite(b.face),
-                to:{map:d.id, bridge:b.id}
+                ...b.dir ? {dir:b.dir} : {}, to:{map:d.id, bridge:b.id}
             }))),
+        
+        /*  Map def (as Maps.js has it) with its bridges at places rolled for the game whose
+            seed is seed (see roll): each from the seed, its map's id and its own, so it comes
+            out the same for its twin (see incoming), and in a game saved and loaded. The def
+            itself if none needs rolling. */
+        resolve: (def, seed) => {
+            const rolls = b => b.place && (Array.isArray(b.length) || !b.face);
+            return def?.bridges?.some(rolls) ? {
+                ...def, bridges:def.bridges.map(b => rolls(b) ?
+                    roll(b, pkg.makeRng(pkg.hashString(seed + '|bridge|' + def.id + '/' + b.id))) : b)
+            } : def;
+        },
         
         /*  Puts bridge b, waiting for its place (as parse or incoming makes it), at from
             (its first cell, [x, y], in the world), running dir, in index (see index): false

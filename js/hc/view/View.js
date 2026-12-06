@@ -430,10 +430,12 @@
             /*  What the board was drawn as, last frame, for the pointer (see cellAt): each
                 cell's top and sides, as drawn, in the order drawn (see Render.drawTerrain):
                 n shapes, the ith from buf[off[i]]: x, y (the cell), the window it was drawn
-                through (0: none), its number of corners, then their screen positions. A
-                window is the other side of a bridge, drawn through it (see
-                Render.drawWindows): windows[w - 1], the shapes it's drawn in on the screen
-                (each [x0, y0, x1, y1...]); tag, the window being drawn (0: none). */
+                through (0: none; below 0, a cell on this side drawn again inside that window,
+                among what's drawn through it: see Render.drawWithNear), its number of corners,
+                then their screen positions. A window is the other side of a bridge, drawn
+                through it (see Render.drawWindows): windows[w - 1], the shapes it's drawn in
+                on the screen ({loops, hulls}, each [x0, y0, x1, y1...]); tag, the window being
+                drawn (0: none). */
             drawn:{buf:new Float64Array(1 << 15), off:new Int32Array(1 << 12), n:0, len:0, windows:[], tag:0},
             
             /*  Adds a shape the board was drawn as (see drawn): cell (x, y)'s, with corners
@@ -459,15 +461,18 @@
             },
             
             /*  The cell drawn at (sx, sy) on the screen last frame (the last shape drawn
-                there: see drawn; one drawn through a bridge, only inside the shapes the other
-                side is drawn in), {x, y, over (whether it was drawn through a bridge: it's
-                the cell over there)}, or null if none was. */
+                there: see drawn; one drawn through a bridge, or drawn again among that, only
+                inside the shapes the other side is drawn in), {x, y, over (whether it was
+                drawn through a bridge: it's the cell over there)}, or null if none was. */
             drawnAt: (sx, sy) => {
-                const {buf, off, n, windows} = V.drawn;
+                const {buf, off, n, windows} = V.drawn,
+                    // (Inside the other side's shapes: its outline, a loop inside another a
+                    // hole in it, or a column over there: see Render.drawWindows)
+                    inside = w => insideShape(w, 0, w.length / 2, sx, sy),
+                    inWindow = ({loops, hulls}) => loops.filter(inside).length % 2 === 1 || hulls.some(inside);
                 for (let i = n - 1; i >= 0; i--) {
                     const o = off[i], tag = buf[o + 2];
-                    if (insideShape(buf, o + 4, buf[o + 3], sx, sy) &&
-                        (!tag || windows[tag - 1].some(w => insideShape(w, 0, w.length / 2, sx, sy)))) {
+                    if (insideShape(buf, o + 4, buf[o + 3], sx, sy) && (!tag || inWindow(windows[Math.abs(tag) - 1]))) {
                         return {x:buf[o], y:buf[o + 1], over:tag > 0};
                     }
                 }

@@ -78,34 +78,42 @@
         },
         
         /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge -> the
-            keys of the cells seen through it, on its twin's side), direct (the keys of
-            those seen straight, or null with fog of war off)}, for drawing the other side
-            through a bridge (see Render.js). Worked out again only when where your pieces
-            are, or what they see, changes. */
+            keys of the cells seen through it, on its twin's side), from (bridge -> where
+            the pieces that see through it are, [{x, y}]), direct (the keys of those seen
+            straight, or null with fog of war off)}, for drawing the other side through a
+            bridge (see Render.js). Worked out again only when where your pieces are, or
+            what they see, changes. */
         seenThrough: function() {
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
                 key = [this.world.version,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
-            if (!bridges.byId.size) return {via:new Map(), direct:sight};
+            if (!bridges.byId.size) return {via:new Map(), from:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
                 const via = new Map(),
+                    from = new Map(),
                     direct = sight ? new Set() : null;
                 for (const p of players) {
                     const look = this.lookOf(p);
                     for (const c of this.cellsNear(p, look.vision)) {
-                        const k = this.key(c.x, c.y);
+                        const k = this.key(c.x, c.y),
+                            b = c.way.bridge;
                         if (sight && !sight.has(k)) continue;
-                        if (!c.way.bridge) {
+                        if (!b) {
                             direct?.add(k);
                         } else if (this.canSee(p, c, c.way, look)) {
-                            if (!via.has(c.way.bridge)) via.set(c.way.bridge, new Set());
-                            via.get(c.way.bridge).add(k);
+                            if (!via.has(b)) {
+                                via.set(b, new Set());
+                                from.set(b, []);
+                            }
+                            via.get(b).add(k);
+                            if (from.get(b).at(-1) !== p) from.get(b).push(p);
                         }
                     }
                 }
-                this._through = {via, direct};
+                for (const [b, seers] of from) from.set(b, seers.map(p => ({x:p.x, y:p.y})));
+                this._through = {via, from, direct};
                 this._throughKey = key;
                 this._throughSight = sight;
             }

@@ -86,7 +86,7 @@
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
             // (The world's first: its cell (0, 0) is the world's)
-            this.gameMap = new pkg.GameMap(this.mapDef,
+            this.gameMap = new pkg.GameMap(pkg.bridges.resolve(this.mapDef, this.seed),
                 pkg.bridges.incoming(this.allMapDefs(), this.mapDef?.id ?? null), this.world);
             this.maps.set(this.gameMap.id, this.gameMap);
             this.gameMap.stampFixed(this);
@@ -212,11 +212,12 @@
         },
         
         /*  Every map's def the game knows of (id -> def): mapDefs, the map it began in, and
-            the maps in play. */
+            the maps in play; their bridges rolled for the game (see Bridges.resolve). */
         allMapDefs: function() {
             const out = {...this.mapDefs ?? {}};
             if (this.mapDef?.id) out[this.mapDef.id] = this.mapDef;
             for (const m of this.maps?.values() ?? []) if (m.def?.id) out[m.def.id] = m.def;
+            for (const [id, def] of Object.entries(out)) out[id] = pkg.bridges.resolve(def, this.seed);
             return out;
         },
         
@@ -254,7 +255,8 @@
             (see reset), but with no piece of yours yet. Returns it, or null if there's no
             def for it. */
         makeMap: function(id) {
-            const def = this.mapDefs?.[id] ?? (this.mapDef?.id === id ? this.mapDef : null);
+            const def = pkg.bridges.resolve(this.mapDefs?.[id] ?? (this.mapDef?.id === id ? this.mapDef : null),
+                this.seed);
             if (!def) return null;
             // (In the next slot in the world: see GameMap.js, World)
             const m = new pkg.GameMap(def, pkg.bridges.incoming(this.allMapDefs(), id), this.world);

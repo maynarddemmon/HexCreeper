@@ -215,11 +215,12 @@
                         (pkg.isObj(p.xpPaid) && isNum(p.xpPaid.damage) && isNum(p.xpPaid.defend))))
             ) throw new Error('Malformed game data');
             // The maps in play, in a world of their own (made before anything here changes),
-            // the current one first: each piece in one of them
-            const allDefs = {
+            // the current one first: each piece in one of them (and their bridges as rolled
+            // for the game: see Bridges.resolve)
+            const allDefs = Object.fromEntries(Object.entries({
                     ...pkg.isObj(o.mapDefs) ? o.mapDefs : {},
                     ...Object.fromEntries(o.maps.filter(m => m?.def?.id).map(m => [m.def.id, m.def]))
-                },
+                }).map(([id, def]) => [id, pkg.bridges.resolve(def, Number.isInteger(o.seed) ? o.seed : null)])),
                 world = new pkg.World(),
                 maps = o.maps.map(m => this.mapFromObj(m, allDefs, world)),
                 byId = new Map(maps.map(m => [m.id, m]));

@@ -454,6 +454,8 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
 test('relief: the Caverns\' caverns with places at 0, the bridge\'s row level, no climbs', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
         Object.assign(m.tileGenerator.attrs, {reliefHeight:2, reliefRoughness:0.3});
+        // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
+        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
         hc.app.startMap(m, 3, null);
         const g = hc.app.game, T = g.gameMap.tileGenerator, {dirs} = hc.hex,
             b = g.gameMap.bridges.byId.get('ice_bridge'),
