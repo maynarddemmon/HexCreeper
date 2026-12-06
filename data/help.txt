@@ -28,7 +28,7 @@ Click the selected piece again, or press Enter, for its menu: Character, Invento
 
 <span style="font-size:16px;">LEVELS AND RANK</span>
 Each new game starts with creating your character: a name, a description, a species, a background (which gives it its starting gear and skills; every character is an adventurer too, with a canteen and some food), a skill to train and one to favor (see Skills, below), and a couple of stat points to spend (lower a stat to raise another). Each piece has a level, stats, skills and XP. Its XP is what its skills have earned, all told, and enough raises its level, and its max HP with it. Each level also gives a stat point, and skill points (see Skills): a piece with stat points to spend (or a skill to favor) has a gold arrow over it, and its Character menu item pulses. Spend them in its character sheet with + and −, then Confirm.
-A piece shows its level as a symbol: level 1 is a plain circle, 2 a line, 3 a triangle, 4 a cross, 5 a star, 6 three lines, 7 a seven-point star, 8 four lines, and from 9 a star with that many points.
+A piece with a picture (a goblin's face, say) shows that; one without shows its level as a symbol: level 1 is a plain circle, 2 a line, 3 a triangle, 4 a cross, 5 a star, 6 three lines, 7 a seven-point star, 8 four lines, and from 9 a star with that many points.
 A piece's rank is 1, or 1 + the lower of its two highest-ranked children, so a piece needs two children to rank up. A piece that earns XP gets more for its parent's rank, and passes some up to its parent (more for its own rank), which passes some of that on up.
 
 <span style="font-size:16px;">SKILLS</span>

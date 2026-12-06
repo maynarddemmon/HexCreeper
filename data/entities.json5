@@ -19,7 +19,11 @@
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
 	// "height": how tall it stands, in meters (1.7 if not given): its eyes are near the top
 	// (see the eyeHeight rule), so it sees over what's lower, and it can't stand where the
-	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights).
+	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights). "image": the
+	// picture its pieces' tokens show, {"name", "count"}: files in img/sprites/creature/,
+	// name (its id if not given) then, with a count, "_0" to one less than count
+	// ("goblin_0.webp"...), or without one, nothing more ("goblin.webp"); one is picked for
+	// each piece by its id. A sub-species has its parent's unless it says (null for none).
 	"species":{
 		"human":{
 			"body":[{"kind":"blood", "count":5000}],
@@ -196,6 +200,7 @@
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
+			"image":{"count":4},
 			"height":1.1,
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
@@ -218,6 +223,7 @@
 			"extends":"goblin",
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
+			"image":{"count":4},
 			"height":1.8,
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"corpse",

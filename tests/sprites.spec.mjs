@@ -1,0 +1,117 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, readData} from './helpers.mjs';
+
+/*  Pictures on the board (see Sprites.js): a species' "image" (Combat.js), the picture
+    each of its pieces' tokens shows (PieceTypes.js). */
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+});
+
+// Waits (in the page) till the pictures at paths are loaded, or can't be.
+const loaded = paths => new Promise(done => {
+    const wait = () => paths.every(p => hc.sprites.get(p, 64) || window.missing?.includes(p)) ?
+        done() : setTimeout(wait, 20);
+    wait();
+});
+
+test('a species\' image: its pictures numbered from 0 with a count, one with no number without; a sub-species has its parent\'s, or none with null', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const errors = [], error = console.error;
+        console.error = (...args) => errors.push(args.join(' '));
+        hc.species.define({
+            a:{name:'A', image:{count:3}},
+            b:{name:'B', image:true},
+            c:{name:'C', image:{name:'shared'}},
+            d:{name:'D', extends:'a'},                    // (a's count, its own name)
+            e:{name:'E', extends:'a', image:{name:'a'}},  // (a's pictures)
+            f:{name:'F', extends:'a', image:null},
+            g:{name:'G'},
+            zero:{name:'X', image:{count:0}},
+            text:{name:'X', image:'a'},
+            blank:{name:'X', image:{name:''}}
+        });
+        console.error = error;
+        return {
+            images:Object.fromEntries(hc.species.list().map(s => [s.id, s.images])),
+            errors:errors.filter(e => e.startsWith('Bad species')).length
+        };
+    });
+    const a = ['creature/a_0', 'creature/a_1', 'creature/a_2'];
+    expect(r.images).toEqual({
+        a, b:['creature/b'], c:['creature/shared'], d:['creature/d_0', 'creature/d_1', 'creature/d_2'], e:a, f:[], g:[]
+    });
+    expect(r.errors).toBe(3);
+});
+
+test('each piece shows one of its species\' pictures, always the same one, by its id; the goblins have 4, the hobgoblins none of their own', async ({page}) => {
+    const r = await page.evaluate(species => {
+        const paths = ['p_0', 'p_1', 'p_2', 'p_3'], counts = [0, 0, 0, 0];
+        for (let id = 1; id <= 200; id++) counts[paths.indexOf(hc.pickImage(paths, id))]++;
+        // (The data's, not the tests')
+        hc.species.define(species);
+        return {
+            counts, same:hc.pickImage(paths, 17) === hc.pickImage(paths, 17), none:hc.pickImage([], 17),
+            goblin:hc.species.get('goblin').images, hobgoblin:hc.species.get('hobgoblin').images
+        };
+    }, readData('entities.json5', {real:true}).species);
+    expect(Math.min(...r.counts)).toBeGreaterThan(30);
+    expect(r.same).toBe(true);
+    expect(r.none).toBe(null);
+    expect(r.goblin).toEqual(['creature/goblin_0', 'creature/goblin_1', 'creature/goblin_2', 'creature/goblin_3']);
+    expect(r.hobgoblin).toEqual([]);
+});
+
+test('a picture is made the size it\'s drawn at (in steps), halving down from the full size; no bigger than that', async ({page}) => {
+    const r = await page.evaluate(async () => {
+        const path = 'creature/goblin_0';
+        hc.sprites.get(path, 64);
+        while (!hc.sprites.isLoaded(path)) await new Promise(done => setTimeout(done, 20));
+        const at = px => {
+            const s = hc.sprites.get(path, px);
+            return [s.constructor.name, s.width];
+        };
+        return {small:at(3), mid:at(50), again:hc.sprites.get(path, 50) === hc.sprites.get(path, 49), big:at(600)};
+    });
+    expect(r.small).toEqual(['HTMLCanvasElement', 8]);
+    expect(r.mid).toEqual(['HTMLCanvasElement', 56]);
+    expect(r.again).toBe(true);
+    expect(r.big).toEqual(['HTMLImageElement', 512]);
+});
+
+test('a token shows its species\' picture inside its border; without one, or if it can\'t be loaded, it\'s as it was', async ({page}) => {
+    await clearBoard(page);
+    const r = await page.evaluate(async loaded => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), error = console.error;
+        window.missing = [];
+        console.error = (...args) => {
+            if (args[0] === 'Missing picture') window.missing.push('creature/none');
+        };
+        hc.species.get('goblin').images = ['creature/goblin_0'];
+        hc.species.get('creeper').images = ['creature/none'];
+        // A goblin, a creeper (its picture missing) and a kobold (none), level 1 (no symbol)
+        const pieces = ['goblin', 'creeper', 'kobold'].map((species, i) => {
+            const p = g.addPiece('core', 'enemy', c.x + 2 + i, c.y);
+            p.species = species;
+            p.level = 1;
+            return p;
+        });
+        hc.cfg.VISION.fog = false;
+        g.piecesMoved();
+        await new Function('return (' + loaded + ')')()(['creature/goblin_0', 'creature/none']);
+        V.panTo(...hc.hex.center(c.x + 3, c.y), false, 80);
+        V.stopPan();
+        V.render(performance.now());
+        console.error = error;
+        const ctx = V.canvas.getContext('2d'),
+            color = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
+            [goblin, creeper, kobold] = pieces.map(p => color(V.cellCenter(p.x, p.y)));
+        return {goblin, creeper, kobold, missing:window.missing.length};
+    }, loaded.toString());
+    const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+    // (The plain token's fill, the enemies' blue; the goblin's picture, green)
+    expect(same(r.creeper, r.kobold)).toBe(true);
+    expect(r.kobold[2]).toBeGreaterThan(r.kobold[0]);
+    expect(same(r.goblin, r.kobold)).toBe(false);
+    expect(r.goblin[1]).toBeGreaterThan(r.goblin[2]);
+    expect(r.missing).toBe(1);
+});

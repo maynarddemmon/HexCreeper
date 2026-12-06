@@ -15,7 +15,12 @@
     with (any, if not given), and "corpse", the item kind it leaves when it dies ("corpse"
     if not given; "none" for nothing: see Items.js). Entries can extend others (a sub-species: see
     Subtypes.js), a stat's whole entry replacing the other's. Stats can't go outside the
-    range (spending stat points can't raise one above its max).
+    range (spending stat points can't raise one above its max). It may have an "image",
+    the picture its pieces' tokens show (see PieceTypes.js): {"name", "count"}, or true for
+    {}: name, the file's, in img/sprites/creature/ (its id if not given); count, how many
+    there are, numbered from 0 after an underscore ("goblin_0.webp" to "goblin_3.webp" for
+    4), or if not given, one with no number ("goblin.webp"). A sub-species has its parent's
+    unless it says otherwise (null for none), its own id the name if it doesn't give one.
     
     A background (`backgrounds`) is where a creature comes from: for now a name and a
     description, "playable" (false if not given) if you can choose it for a character,
@@ -141,17 +146,19 @@
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
             typical:{stat:n}, damage:[min, max], slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null, body: an item list, what's in its body: see Liquids.js}), or null if it
-            isn't. */
-        parseSpecies = entry => {
+            null, body: an item list, what's in its body: see Liquids.js}, images: the paths
+            of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't. */
+        parseSpecies = (entry, id) => {
             const ranges = {},
                 typical = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE,
                 butchered = entry.butchered === undefined ? null : isObj(entry.butchered) &&
                     isNatNum(entry.butchered.difficulty ?? 0) && parseItemList(entry.butchered.items) ?
                     {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
-                body = parseItemList(entry.body);
-            let ok = !!body && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) && butchered !== undefined &&
+                body = parseItemList(entry.body),
+                images = pkg.imagePaths(entry.image, 'creature/', id);
+            let ok = !!body && !!images && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
+                butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
                 (entry.height === undefined || (Number.isFinite(entry.height) && entry.height > 0)) &&
                 (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
@@ -169,7 +176,7 @@
             return ok ? {
                 ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT
+                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images
             } : null;
         },
         

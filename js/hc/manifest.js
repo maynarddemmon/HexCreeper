@@ -138,7 +138,8 @@ JS.Packages(file => {
     
     
     // View //
-    file(VIEW_ROOT + 'View.js').provides('hc.view').requires('hc.Game','hc.settings');
+    file(VIEW_ROOT + 'Sprites.js').provides('hc.sprites').requires('hc');
+    file(VIEW_ROOT + 'View.js').provides('hc.view').requires('hc.Game','hc.settings','hc.sprites');
     file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.view');
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
     file(VIEW_ROOT + 'SettingsDialog.js').provides('hc.SettingsDialog','hc.SettingsList').requires(

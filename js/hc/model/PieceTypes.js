@@ -6,6 +6,13 @@
         {PI, sin:mathSin, cos:mathCos, max:mathMax} = Math,
         TWO_PI = 2*PI,
         
+        FACE_BORDER = 0.05, // the border round a piece's picture (of a cell), so its owner's color shows
+        
+        /*  The picture piece's token shows (a path: see Sprites.js), if its species has any
+            (see Combat.js, a species' "image"): one of them, picked by a hash of its id, so
+            it's always the same one; or null. */
+        imageOf = piece => pkg.pickImage(pkg.species?.get(piece.species)?.images, piece.id),
+        
         /*  Draws a piece's rank as a symbol inside a circle of radius R (the inside of its
             border), centered on (cx, cy), in the current fill and stroke styles:
                 1: nothing          2: a vertical line   3: a triangle, point up
@@ -64,25 +71,44 @@
                     };
                 
                 // Without the action points to act (opts.spent): inverted (light fill,
-                // colored ring and level symbol).
-                const inv = opts.spent && !opts.ghost;
-                ctx.globalAlpha = opts.ghost ? 0.3 : 1;
+                // colored ring and level symbol; its picture faded).
+                const inv = opts.spent && !opts.ghost,
+                    alpha = opts.ghost ? 0.3 : 1,
+                    // Its picture, if its species has one (see imageOf), as big as it's drawn
+                    // here (in device pixels: the canvas may be scaled), once it's loaded
+                    t = ctx.getTransform(),
+                    path = imageOf(piece),
+                    face = path ? pkg.sprites?.get(path, 2 * r * Math.hypot(t.a, t.b)) : null;
+                ctx.globalAlpha = alpha;
                 ctx.fillStyle = pkg.view.css(inv ? '--bg' : o.fill);
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, TWO_PI); ctx.fill();
                 
-                // The border: thick on your core, thin on everything else, and a little thicker
-                // when inverted so the ring still reads. It's drawn inside the edge.
-                const border = opts.root ? mathMax(3, size * CORE_BORDER) : mathMax(1, size * (inv ? 0.045 : 0.03));
+                // The border: thick on your core, thin on everything else, a little thicker
+                // when inverted so the ring still reads, and round a picture, so its owner's
+                // color does. It's drawn inside the edge.
+                const border = opts.root ? mathMax(3, size * CORE_BORDER) :
+                    mathMax(1, size * (face ? FACE_BORDER : inv ? 0.045 : 0.03));
+                if (face) {
+                    // Its picture, filling the circle (no level: it'll be in a tooltip)
+                    ctx.save();
+                    ctx.beginPath(); ctx.arc(cx, cy, r - border / 2, 0, TWO_PI); ctx.clip();
+                    ctx.globalAlpha = alpha * (inv ? 0.45 : 1);
+                    ctx.drawImage(face, cx - r, cy - r, 2 * r, 2 * r);
+                    ctx.restore();
+                }
                 ctx.lineWidth = border;
                 ctx.strokeStyle = pkg.view.css(inv ? o.fill : o.stroke);
                 ctx.beginPath(); ctx.arc(cx, cy, r - border / 2, 0, TWO_PI); ctx.stroke();
                 
-                // The level, as a symbol filling the inside of the border (see drawRankSymbol).
-                ctx.fillStyle = ctx.strokeStyle = pkg.view.css(inv ? o.stroke : '--bg');
-                ctx.lineWidth = mathMax(1, size * 0.035);
-                ctx.lineJoin = 'round';
-                drawRankSymbol(ctx, cx, cy, r - border, piece.level);
-                ctx.lineJoin = 'miter';
+                // The level, as a symbol filling the inside of the border (see drawRankSymbol),
+                // if it has no picture.
+                if (!face) {
+                    ctx.fillStyle = ctx.strokeStyle = pkg.view.css(inv ? o.stroke : '--bg');
+                    ctx.lineWidth = mathMax(1, size * 0.035);
+                    ctx.lineJoin = 'round';
+                    drawRankSymbol(ctx, cx, cy, r - border, piece.level);
+                    ctx.lineJoin = 'miter';
+                }
                 
                 ctx.globalAlpha = 1;
                 if (opts.selected) ring(o.stroke, mathMax(2, size * 0.045));

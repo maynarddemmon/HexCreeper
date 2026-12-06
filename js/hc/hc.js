@@ -349,6 +349,10 @@
         ICON_OPEN:'○',      // a goal not met yet, or a penalty not incurred
         ICON_ALERT:'!',     // a penalty incurred
         ICON_DIR:'./img/icons/', // the icons (Lucide SVGs) buttons and the board use, by name
+        // The pictures drawn on the board (see Sprites.js), by path under SPRITE_DIR, of the
+        // SPRITE_EXT kind
+        SPRITE_DIR:'./img/sprites/',
+        SPRITE_EXT:'.webp',
         
         // What's kept in localStorage, under these keys (shared with TimeCorps on GitHub
         // Pages, so all start with "hc."): the saved game (see Persistence.js), the
@@ -400,6 +404,23 @@
             for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
             return h >>> 0;
         },
+        
+        /*  The pictures an "image" in the data names, as paths under SPRITE_DIR (see
+            Sprites.js): v, {"name", "count"} (or true for {}: name id if not given; count, how
+            many, numbered from 0 after an underscore, or one with no number if not given), in
+            dir ("creature/"); undefined or null for none ([]). Or null if v isn't one. */
+        imagePaths: (v, dir, id) => {
+            if (v === undefined || v === null) return [];
+            const {name = id, count} = v === true ? {} : pkg.hc.isObj(v) ? v : {name:null};
+            if (typeof name !== 'string' || !name || !(count === undefined || (Number.isInteger(count) && count >= 1))) {
+                return null;
+            }
+            return count === undefined ? [dir + name] : Array.from({length:count}, (_, i) => dir + name + '_' + i);
+        },
+        
+        /*  One of paths (see imagePaths) for the thing whose id is id, always the same one: by
+            a hash of its id. Null if there are none. */
+        pickImage: (paths, id) => paths?.length ? paths[pkg.hc.hashString(String(id)) % paths.length] : null,
         
         /*  A new seed for a map: a random whole number below a million, easy to note down. */
         randomSeed: () => Math.floor(Math.random() * 1000000),
