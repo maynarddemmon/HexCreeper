@@ -43,6 +43,10 @@
             the map when it does: GameMap.placeFound), or null. */
         placeOf: () => null, // function(_name) {}
         
+        /*  Whether its map's cell (x, y) has been made (its terrain placed: liquid doesn't
+            run onto a cell before then, see Flow.js). Yes, unless the type says. */
+        isMade: () => true, // function(_x, _y) {}
+        
         /*  How high open ground is made on its map's cell (x, y), in steps from its base
             (see Terrain.js): the cells it makes, and what's left where a wall's broken
             (see GameMap.reliefAt). Flat (0), unless the type has relief. */

@@ -121,7 +121,8 @@
         },
         
         /*  An item kind as the data has it, made usable ({plural, material, volume,
-            weight, capacity, stack, inventory}: inventory null if it holds nothing), or
+            weight, capacity, stack, inventory}: inventory null if it holds nothing; for a
+            fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js), or
             null if it isn't. */
         parseItem = entry => {
             const material = entry.material === undefined ? null : pkg.solids.getMaterial(entry.material) ?? undefined,
@@ -134,7 +135,9 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false,
+                    flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
+                    soaks = FLUID_FLOW.soaks
                 } = entry,
                 decay = parseDecay(entry.decay),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
@@ -148,16 +151,25 @@
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
                     decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
                     typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
-                    typeof loose === 'boolean' && (!loose || fluid);
+                    typeof loose === 'boolean' && (!loose || fluid) && isNum(flow) && flow >= 0 && flow <= 1 &&
+                    [film, evaporates].every(v => isNum(v) && v >= 0) && isNum(soaks) && soaks >= 0 && soaks <= 1;
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
-                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose
+                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
+                flow, film, evaporates, soaks
             } : null;
         },
+        
+        // How a fluid lying on the ground runs, wets it and dries, and how much of a liquid a
+        // loose material soaks up, if its kind doesn't say (see Flow.js): flow, the share of
+        // the way to level it runs in a turn (as water); film, the mm it leaves on a cell
+        // (that doesn't run); evaporates, the mm that dries off a cell in a hundred turns
+        // (it stays); soaks, the share of a loose material's depth of liquid it holds
+        FLUID_FLOW = {flow:1, film:0.2, evaporates:0, soaks:0},
         
         // What eating or drinking an item can do (see parseItem)
         CONSUME_EFFECTS = ['quench', 'satiates', 'heals', 'rests'],
@@ -291,7 +303,8 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
-            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false
+            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
+            ...FLUID_FLOW
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.

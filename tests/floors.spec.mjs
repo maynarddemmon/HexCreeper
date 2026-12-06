@@ -24,7 +24,8 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
         ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
         ['brackish_pool', 2, true], ['pool', 2, true], ['stream', 1.5, true], ['stream_frozen', 1.5, true], ['ice', 1.5, true],
         ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['ichor_puddle', 1, true],
-        ['bloodstain', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true], ['dirt_floor', 1, true],
+        ['bloodstain', 1, true], ['wet_floor', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true],
+        ['dirt_floor', 1, true],
         ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
     ]);
     expect(await page.evaluate(() => {
@@ -178,7 +179,7 @@ test('open ground\'s surface is the first whose when holds for what lies on it a
             put = (x, y, fields) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, fields));
         put(1, 0, {solid:'earth', mix:{water:mm(6)}});           // water on dirt
         put(2, 0, {mix:{dirt:mm(40), water:mm(6)}});              // dirt and water, on the stone
-        put(3, 0, {mix:{water:mm(6)}});                           // a puddle on stone: no more than stone
+        put(3, 0, {mix:{water:mm(6)}});                           // a puddle on stone: wet floor
         put(4, 0, {mix:{gravel:mm(30)}});
         put(5, 0, {mix:{ice:mm(2)}});
         put(6, 0, {mix:{ice:mm(2), gravel:mm(30)}});              // gravel on frost: loose stone comes first
@@ -187,7 +188,7 @@ test('open ground\'s surface is the first whose when holds for what lies on it a
         const brine = hc.surfaceMix('brine_pool');
         return [[1, 2, 3, 4, 5, 6, 7, 8].map(x => g.surfaceAt(x, 0)?.id), Object.keys(brine).sort(),
             Math.round(brine.salt_granules / (brine.water + brine.salt_granules) * 1000)];
-    })).toEqual([['mud', 'mud', 'stone_floor', 'loose_stone', 'frozen_floor', 'loose_stone', 'stone_floor', 'brine_pool'],
+    })).toEqual([['mud', 'mud', 'wet_floor', 'loose_stone', 'frozen_floor', 'loose_stone', 'stone_floor', 'brine_pool'],
         ['salt_granules', 'water'], 35]);
 });
 

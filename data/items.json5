@@ -75,6 +75,14 @@
 	//   dissolves: what it becomes in a liquid, a fluid's id ("salt_granules": salt): it
 	//              can go into what holds a liquid, becoming that much of it (its volume
 	//              in milliliters), and does what it does there
+	//   flow, film, evaporates: how a fluid lying on the ground runs, wets it and dries
+	//              (see js/hc/model/Flow.js): flow, the share of the way to level it runs
+	//              in a turn (1 if not given: water; thicker, less); film, the mm it leaves
+	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
+	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
+	//              it stays)
+	//   soaks:     for a loose material, the share of its depth of liquid it soaks up
+	//              (gravel a tenth), which doesn't run (see Flow.js)
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
@@ -496,6 +504,7 @@
 			"stack":1000000,
 			"autocollect":true,
 			"fluid":true,
+			"evaporates":0.2,
 			"dose":250,
 			"quench":250
 		},
@@ -511,6 +520,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"evaporates":0.4,
 			"absorbed":true,
 			"dose":50,
 			"quench":-40
@@ -524,6 +534,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.5, "film":0.5,
 			"dose":5,
 			"satiates":10
 		},
@@ -536,6 +547,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.5, "film":0.5,
 			"dose":10,
 			"satiates":5,
 			"quench":10
@@ -575,6 +587,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.5, "film":0.5,
 			"dose":250,
 			"quench":60,
 			"satiates":20
@@ -588,6 +601,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.1, "film":2,
 			"dose":50,
 			"satiates":80,
 			"quench":-10
@@ -601,6 +615,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.25, "film":1,
 			"dose":50,
 			"satiates":60,
 			"quench":-20
@@ -614,6 +629,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"evaporates":0.2,
 			"dose":250
 		},
 		"oil":{
@@ -625,6 +641,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.5, "film":0.3,
 			"dose":250
 		},
 		"tar":{
@@ -636,6 +653,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.1, "film":2,
 			"dose":250
 		},
 		"slime":{
@@ -647,6 +665,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.25, "film":1,
 			"dose":250
 		},
 		"ichor":{
@@ -658,6 +677,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.5, "film":0.5,
 			"dose":250
 		},
 		"quicksilver":{
@@ -680,6 +700,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"flow":0.1, "film":5,
 			"mixes":false,
 			"dose":250
 		},
@@ -696,8 +717,8 @@
 			"fluid":true
 		},
 		// Loose materials ("loose":true): they lie on the ground in what's on a cell, as fluids
-		// do (see environs.json5's "surfaceMixes"), but they don't flow, and nothing holds them
-		// yet.
+		// do (see environs.json5's "surfaceMixes"), but they don't flow (they soak up some of
+		// what does: "soaks"), and nothing holds them yet.
 		"gravel":{
 			"category":"material",
 			"name":"gravel",
@@ -707,6 +728,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"soaks":0.1,
 			"loose":true
 		},
 		"dirt":{
@@ -718,6 +740,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"soaks":0.25,
 			"loose":true
 		},
 		"ice":{

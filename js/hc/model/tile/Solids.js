@@ -52,11 +52,15 @@
             v.every(d => isObj(d) && isText(d.kind) && d.kind && isNum(d.perDamage) && d.perDamage > 0) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
-        // {id:{name, hardness, density, opacity, debris, description}}
+        // {id:{name, hardness, density, opacity, debris, soaks, description}}: soaks, the mm
+        // of liquid a floor of it soaks up (see Flow.js)
         materials = new Subtypes('material', m => {
             const debris = parseDebris(m.debris);
-            return isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity) && debris ?
-                {hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris} : null;
+            const ok = isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity) &&
+                debris && (m.soaks === undefined || (isNum(m.soaks) && m.soaks >= 0));
+            return ok ? {
+                hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris, soaks:m.soaks ?? 0
+            } : null;
         }),
         
         // {id:{name, composition, hp, coverage, defense, description, fillColor, borderColor, leaves, height}}:

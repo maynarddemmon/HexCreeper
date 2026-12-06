@@ -260,7 +260,7 @@ test('drinking and filling take what lies on the cell, till there\'s too little 
         c.ap = g.apMax(c);
         g.addItem(c, flask);
         g.addItem(c, other);
-        // (12 mm: a puddle on stone, no more than stone, but a source)
+        // (12 mm: a puddle on stone, wet floor, and a source)
         g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:12000}}));
         out.push(g.surfaceAt(1, 0).id, g.playerFill(c, flask.id), water());
         const dose = g.sourceDrink(c, 'source:1,0').count;
@@ -270,7 +270,7 @@ test('drinking and filling take what lies on the cell, till there\'s too little 
         return out;
     });
     // (Under 10 mm, 10,000 mL, it isn't a source.)
-    expect(r).toEqual(['stone_floor', true, 11750, true, true, true, 9850, 0, 'nowhere']);
+    expect(r).toEqual(['wet_floor', true, 11750, true, true, true, 9850, 0, 'nowhere']);
 });
 
 test('with more than one source in reach, a flask fills from the one chosen', async ({page}) => {

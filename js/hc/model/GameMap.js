@@ -84,6 +84,8 @@
             board       key -> the id of the piece there (the pieces themselves are the
                         game's: see Game.pieces)
             seenCells   the keys of the cells that have been in sight (fog of war)
+            settling    the keys of the cells with spilled liquid still running or drying
+                        (see Flow.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
                         (key -> {bridge, k})}, as a map's (see Bridges.index)
             teleporters every map's placed teleporters: key -> teleporter
@@ -113,6 +115,7 @@
             this.ground = new Fixed(this.fixedCells);
             this.board = new Map();
             this.seenCells = new Set();
+            this.settling = new Set();
         }
         
         /*  What may change what's seen has changed (see version): a fixture's state, say. */
@@ -189,6 +192,13 @@
         
         /*  What of the world's store (terrain, fixtures or ground) is in it (see World.of). */
         own: function(store) {return this.world.of(store, this);},
+        
+        /*  Whether its cell (x, y) (in the world) has been made (see
+            TileGenerator.isMade): yes, without a tile generator. */
+        isMade: function(x, y) {
+            const gen = this.tileGenerator, [ox, oy] = this.origin;
+            return !gen || gen.isMade(x - ox, y - oy);
+        },
         
         /*  How high its bottom and its ceiling are (its tile generator's attrs, in meters,
             or its file's before it has one, as when its bridges are stamped: see stampFixed;

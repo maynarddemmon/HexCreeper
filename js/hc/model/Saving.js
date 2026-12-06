@@ -24,7 +24,8 @@
         },
         
         /*  Terrain records (see Terrain.js), kept small: {types ([solid, top, mix, surface,
-            hp], each once: null for what one hasn't, and hp 1 if it has HP, a wall), keys
+            hp, still], each once: null for what one hasn't, hp 1 if it has HP, a wall, and
+            still 1 if it's still), keys
             (their cells', packed: see packKeys), of (for each, its type's index), hp ([i,
             hp] for each whose HP isn't its solid's whole: see Solids.js), more ([i, {...}]
             for anything else one has)}, and back (made by makeTerrain: see game), or null if
@@ -34,8 +35,8 @@
                     .sort((a, b) => a[0] - b[0]),
                 of = [], hp = [], more = [];
             sorted.forEach(([, t], i) => {
-                const {x:_x, y:_y, solid = null, top = null, hp:h, mix = null, surface = null, ...rest} = t,
-                    type = [solid, top, mix, surface, h === undefined ? 0 : 1],
+                const {x:_x, y:_y, solid = null, top = null, hp:h, mix = null, surface = null, still, ...rest} = t,
+                    type = [solid, top, mix, surface, h === undefined ? 0 : 1, still ? 1 : 0],
                     key = JSON.stringify(type);
                 if (!index.has(key)) {
                     index.set(key, types.length);
@@ -52,16 +53,18 @@
                 isId = v => v === null || (typeof v === 'string' && v !== ''),
                 isMix = v => v === null ||
                     (pkg.isObj(v) && Object.values(v).every(ml => Number.isFinite(ml) && ml >= 0)),
-                isType = t => isArr(t) && t.length === 5 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
-                    isMix(t[2]) && isId(t[3]) && (t[4] === 0 || t[4] === 1);
+                isFlag = v => v === 0 || v === 1,
+                isType = t => isArr(t) && t.length === 6 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
+                    isMix(t[2]) && isId(t[3]) && isFlag(t[4]) && isFlag(t[5]);
             if (!pkg.isObj(o) || ![o.types, o.keys, o.of, o.hp, o.more].every(isArr) || o.keys.length !== o.of.length ||
                 !o.types.every(isType) || !o.keys.every(isInt) || !o.of.every(i => isInt(i) && o.types[i]) ||
                 !o.hp.every(e => isArr(e) && isInt(e[0]) && Number.isFinite(e[1])) ||
                 !o.more.every(e => isArr(e) && isInt(e[0]) && pkg.isObj(e[1]))) return null;
             const records = unpackKeys(o.keys).map((k, i) => {
-                const [solid, top, mix, surface, walled] = o.types[o.of[i]];
+                const [solid, top, mix, surface, walled, still] = o.types[o.of[i]];
                 return game.makeTerrain(...keyCell(k), {
-                    solid, top, mix:mix ? {...mix} : null, surface, hp:walled ? pkg.solids.get(solid)?.hp ?? 1 : null
+                    solid, top, mix:mix ? {...mix} : null, surface, hp:walled ? pkg.solids.get(solid)?.hp ?? 1 : null,
+                    still:still === 1 || null
                 });
             });
             for (const [i, h] of o.hp) if (records[i]) records[i].hp = h;
@@ -117,6 +120,8 @@
                 fixtures:[...m.own(m.fixtures)].map(f => structuredClone(f)),
                 ground:[...m.own(m.ground)].map(g => structuredClone(g)),
                 seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
+                // (What's spilled there still running or drying: see Flow.js)
+                settling:packKeys([...this.world.settling].filter(k => m.has(...keyCell(k)))),
                 objectives:m.objectives.map(s => ({...s})),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
@@ -134,7 +139,8 @@
                 {isInventory} = pkg.Items,
                 terrain = unpackTerrain(o?.terrain, this);
             if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !terrain ||
-                ![o.seenCells, o.corePath].every(isArr) || !o.seenCells.every(Number.isInteger) ||
+                ![o.seenCells, o.settling, o.corePath].every(isArr) ||
+                ![o.seenCells, o.settling].every(ks => ks.every(Number.isInteger)) ||
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
@@ -167,6 +173,7 @@
             world.ground.load(mine(o.ground).filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
             for (const k of unpackKeys(o.seenCells)) world.seenCells.add(k);
+            for (const k of unpackKeys(o.settling)) world.settling.add(k);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];
                 return {

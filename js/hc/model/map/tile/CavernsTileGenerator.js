@@ -498,6 +498,9 @@
             }
         },
         
+        // Whether its map's cell (x, y) has been made: its block's cells.
+        isMade: function(x, y) {return this.madeBlocks.has(this.blocks.of(x, y).join(','));},
+        
         // Makes the blocks within reach of your pieces: every cell they could see, through
         // level bridges too (from where each would be over there: see Sight.lookouts), in
         // its map.

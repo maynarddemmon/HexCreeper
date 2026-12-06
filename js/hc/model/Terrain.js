@@ -27,11 +27,12 @@
     makeHole).
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
-    hp, mix, surface} (each only if it has one), is how it differs from its map's plain
-    ground (a top of 0, a column of its base solid with its base mix on it: see
+    hp, mix, surface, still} (each only if it has one), is how it differs from its map's
+    plain ground (a top of 0, a column of its base solid with its base mix on it: see
     baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
-    and a broken wall's solid still); and what a hole is (its surface: a chasm, a lava
-    pool) and what it holds (a lava pool's mix). A record is replaced, not changed, when
+    and a broken wall's solid still), and whether what's liquid there was laid down by its
+    map's generator (still: it never runs or dries, see Flow.js); and what a hole is (its
+    surface: a chasm, a lava pool) and what it holds (a lava pool's mix). A record is replaced, not changed, when
     any of that changes, so what's worked out from one is kept for it (see surfaceOf).
     Everything asks what a cell is through the methods here (terrainAt, isWall, isHole,
     wallAt, solidOf, surfaceOf, surfaceAt, mixAt), not the records themselves; and
@@ -48,7 +49,7 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still'];
     
     // What's worked out from the records (see surfaceOf): open ground's surface, for each
     // record; plain ground's, for each map (and its tile generator); both afresh once the
@@ -393,7 +394,8 @@
             depth (a pit, a sinkhole), a hollow: open ground that many meters below m's base
             (above its bottom), its floor m's plain ground (a tile generator's relief is added
             to it: see TileGenerator.reliefAt); and open ground with the surface mix mix on
-            it. */
+            it, still if any of it is liquid (laid down by a generator, it never runs or
+            dries: see Flow.js). */
         makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
             const s = pkg.solids.get(solid), {ceiling} = m.frame();
             return s?.height ?
@@ -412,19 +414,25 @@
             return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :
                 this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix)});
         },
-        makeGround: function(x, y, mix) {return this.makeTerrain(x, y, {mix:pkg.surfaceMix(mix)});},
+        makeGround: function(x, y, mix) {
+            const parts = pkg.surfaceMix(mix),
+                still = Object.entries(parts ?? {}).some(([part, ml]) => ml > 0 && !pkg.items.get(part)?.loose);
+            return this.makeTerrain(x, y, {mix:parts, still:still || null});
+        },
         
         /*  The surface mix mix is put down on open ground at (x, y), on top of what's there
             (see addToMix: what a fixture leaves, see Fixtures.removeFixture). */
         putSurface: function(x, y, mix) {this.addToMix(x, y, pkg.surfaceMix(mix) ?? {});},
         
         /*  parts ({part:mL}) join what lies on (x, y) (see mixAt; not a wall), its record
-            replaced (its solid, top and surface kept: see above). */
+            replaced (its solid, top, surface and stillness kept: see above), and what's
+            liquid there runs and dries from now on, unless it's still (see Flow.settle). */
         addToMix: function(x, y, parts) {
             const there = this.mixAt(x, y);
             if (!there) return;
             for (const [part, ml] of Object.entries(parts)) if (ml > 0) there[part] = (there[part] ?? 0) + ml;
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
+            this.settle(x, y);
         },
         
         /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:
@@ -463,7 +471,8 @@
             (see dropDebris). Returns whether that broke it, leaving open ground of its solid
             (a new record: see Game.applyHits) as high as its map makes open ground there
             (see GameMap.reliefAt), with the surface mix its solid leaves on it
-            (Solids.js), if there is one. */
+            (Solids.js), if there is one; what's spilled round it can run there (see
+            Flow.settleAround). */
         damageWall: function(wall, attacker, attack = null) {
             const solid = this.solidOf(wall),
                 dmg = this.rollDamage(attacker, attack) - this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
@@ -477,6 +486,7 @@
                     this.gameMap.terrain.set(this.key(wall.x, wall.y),
                         this.makeTerrain(wall.x, wall.y, {solid:wall.solid, top, mix:pkg.surfaceMix(solid?.leaves)}));
                     this.fx(wall.x, wall.y, '', '--solid', {burst:true});
+                    this.settleAround(wall.x, wall.y);
                     broken = true;
                 }
             }

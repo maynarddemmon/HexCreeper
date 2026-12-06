@@ -178,8 +178,8 @@
         // generator's attrs, in meters), by default these: a top at the ceiling is a wall,
         // at the bottom a hole.
         TERRAIN_STEPS_PER_METER:10,
-        TERRAIN_BOTTOM:-6.3, // About 20.5 feet.
-        TERRAIN_CEILING:6.3, // About 20.5 feet.
+        TERRAIN_BOTTOM:-6.3, // About 20.7 feet.
+        TERRAIN_CEILING:6.3, // About 20.7 feet.
         // A cell's area, in square meters: a millimeter deep on it is this many liters
         // (what lies on a cell is a mix of so many milliliters: see Solids.js, surfaceMixes).
         TERRAIN_CELL_AREA:1,

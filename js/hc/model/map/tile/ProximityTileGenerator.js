@@ -124,6 +124,9 @@
             this.visitedQuads = new Set(state.visitedQuads);
         },
         
+        // Whether its map's cell (x, y) has been made: its quadrant's walls and holes placed.
+        isMade: function(x, y) {return this.terrainQuads.has(this.quads.of(x, y).join(','));},
+        
         // Visits the quadrants holding your pieces. Walls and holes are placed in every
         // quadrant within reach of them: enough quadrants out to cover each one's vision radius (at
         // least 1), so they exist wherever you could see, through level bridges too (from where
