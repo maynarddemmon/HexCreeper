@@ -111,28 +111,28 @@
 	// generator's attrs; see js/hc/model/map/tile/ProximityTileGenerator.js and
 	// CavernsTileGenerator.js).
 	"solids":{
-		"stone_wall":      {"name":"Granite wall",     "composition":"granite",   "hp":30, "leaves":"loose_stone"},
+		"stone_wall":      {"name":"Granite wall",       "composition":"granite",   "hp":30, "leaves":"loose_stone"},
 		// A level bridge's row (see js/hc/model/Bridges.js): it can't be broken, and is opaque but
 		// for its portal face, which opens onto another place.
-		"level_bridge":    {"name":"Vithrael",         "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
-		"boulder":         {"name":"Boulder",          "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
-		"wall_of_stone":   {"name":"Stone wall",       "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
-		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite", "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
-		"salt_formation":  {"name":"Salt formation",   "composition":"halite",  "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2", "height":2},
-		"sandstone_wall":  {"name":"Sandstone wall",   "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "leaves":"loose_stone"},
-		"wall_of_iron":    {"name":"Wall of iron",     "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
-		"wall_of_fungus":  {"name":"Wall of fungus",   "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
-		"wall_of_flesh":   {"name":"Wall of flesh",    "composition":"flesh",     "hp":6,  "fillColor":"#9c5058", "borderColor":"#b6666f"},
-		"glass_wall":      {"name":"Glass wall",       "composition":"glass",     "hp":4,  "fillColor":"#9cc8d8", "borderColor":"#c4e4ee"},
-		"ice_wall":        {"name":"Ice wall",         "composition":"ice",       "hp":6,  "fillColor":"#9cf", "borderColor":"#e8f4f8", "leaves":"ice"},
-		"crystal_wall":    {"name":"Crystal wall",     "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
+		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
+		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
+		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
+		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
+		"salt_formation":  {"name":"Salt formation",     "composition":"halite",    "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2", "height":2},
+		"sandstone_wall":  {"name":"Sandstone wall",     "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "leaves":"loose_stone"},
+		"wall_of_iron":    {"name":"Wall of iron",       "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
+		"wall_of_fungus":  {"name":"Wall of fungus",     "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
+		"wall_of_flesh":   {"name":"Wall of flesh",      "composition":"flesh",     "hp":6,  "fillColor":"#9c5058", "borderColor":"#b6666f"},
+		"glass_wall":      {"name":"Glass wall",         "composition":"glass",     "hp":4,  "fillColor":"#9cc8d8", "borderColor":"#c4e4ee"},
+		"ice_wall":        {"name":"Ice wall",           "composition":"ice",       "hp":6,  "fillColor":"#9cf",    "borderColor":"#e8f4f8", "leaves":"ice"},
+		"crystal_wall":    {"name":"Crystal wall",       "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
 		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
-		"earth":           {"name":"Earth",            "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
-		"plastic_wall":    {"name":"Plastic wall",     "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
+		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
+		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
 		// column you climb over. (Stalagmites, stalactites and icicles are fixtures: see below.)
-		"cave_rock":       {"name":"Cave rock",        "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
-		"rubble":          {"name":"Rubble",           "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
+		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
+		"rubble":          {"name":"Rubble",             "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
 	},
 	

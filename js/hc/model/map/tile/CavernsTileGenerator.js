@@ -244,7 +244,7 @@
                 num('sprawl', 0, 0, 100),              // % chance it grows from its newest site (0: a round blob; 100: long and branching)
                 
                 num('cavernSizeMin', 60, 20, 2000),     // a cavern's minimum area, in cells
-                num('cavernSizeMax', 200, 20, 2000),    // a cavern's maximum area, in cells
+                num('cavernSizeMax', 200, 30, 2000),    // a cavern's maximum area, in cells
                 num('tunnelWidthMin', 2, 1, 6),        // a tunnel's minimum width, in cells
                 num('tunnelWidthMax', 3, 1, 9),        // a tunnel's maximum width, in cells
                 num('tangle', 40, 0, 100),             // how much tunnels wind (0: straight)

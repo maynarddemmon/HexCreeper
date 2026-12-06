@@ -1049,7 +1049,7 @@
         
         // ---- The selected piece's attack range (see Attacks.rangeBands) ----
         RANGE_LINE_WIDTH = 3,        // (its color, see-through: --range-line)
-        RANGE_LINE_DASH = [5, 5],
+        RANGE_LINE_DASH = [3, 3],
         RANGE_TINT_ALPHA = 0.15,
         
         // A #rgb or #rrggbb color as [r, g, b], or null.

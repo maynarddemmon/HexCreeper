@@ -1,0 +1,54 @@
+{
+	"tileGenerator":{
+		"type":"caverns", "streamChance":2,
+		"loops":50, "tangle":60, "crowding":25,
+		"cavernSizeMin":35, "cavernSizeMax":200,
+		"featureTable":{
+			"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1
+		},
+		// Patches of harder going, now and then a pool of something other than water; and
+		// clumps of holes, now and then lava
+		"surfaceTable":{
+			"ice":8, "loose_stone":8, "mud":4, "brine_pool":1, "brackish_pool":1, 
+			"slime_pool":1, "oil_pool":1, "tar_pool":1, "blood_pool":1
+		},
+		"holeTable":{"pit":6, "chasm":3, "sinkhole":1},
+		// Each cavern at its own level, up to 2 m above or below the start's, its floor
+		// undulating a little
+		"reliefHeight":3, "reliefRoughness":0.5,
+		"maxSize":3000,
+		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
+		// the way down is in the first cavern past half the caverns' size, and a bridge to
+		// the ice caverns off the first past 1800 cells
+		"places":{
+			"downstairs":{"cavern":"next", "when":"size >= 1500", "surfaces":["cave_floor"]},
+			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["cave_floor"]},
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]},
+			"ice_bridge":{"cavern":"next", "when":"size >= 2000"}
+		}
+	},
+	"spawnGenerator":{"type":"caverns"},
+	"enemyAI":{"type":"squad"},
+	"teleporters":[
+		{
+			"id":"way_down", "at":{"place":"downstairs"}, "to":{"map":"ice_caverns", "place":"entry"},
+			"switchable":true, "on":false
+		}
+	],
+	"bridges":[
+		{
+			"id":"ice_bridge", "at":{"place":"ice_bridge"}, "length":[1, 5],
+			"to":{"map":"ice_caverns", "place":"bridge_up"}
+		}
+	],
+	"goals":[
+		{
+			"name":"The Way Down",
+			"description":"Find the teleporter deep in the caverns, down to the ice caverns, and turn it on.",
+			"expression":"teleportersOn >= 1",
+			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
+			"lockOnSuccess":true,
+			"xp":25
+		}
+	]
+}

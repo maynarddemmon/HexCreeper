@@ -1,51 +1,25 @@
 {
 	"tileGenerator":{
 		"type":"caverns", "streamChance":3,
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1},
-		// Patches of harder going, now and then a pool of something other than water; and
-		// clumps of holes, now and then lava
-		"surfaceTable":{"loose_stone":8, "mud":4, "pool":4, "brine_pool":1, "brackish_pool":1, "slime_pool":1, "oil_pool":1,
-			"tar_pool":1, "blood_pool":1},
-		"holeTable":{"pit":6, "chasm":3, "sinkhole":1, "lava_pool":1},
-		// Each cavern at its own level, up to 2 m above or below the start's, its floor
-		// undulating a little
+		"featureTable":{"barricade":3, "mushroom_patch":3, "stalk_clump":1},
+		"surfaceTable":{"loose_stone":8, "mud":4, "pool":4, "brackish_pool":1},
+		"holeTable":{"pit":6, "sinkhole":1, "lava_pool":1},
 		"reliefHeight":2, "reliefRoughness":0.3,
 		"maxSize":2000,
-		// Places the generator picks (see js/hc/model/map/tile/CavernsTileGenerator.js):
-		// the way down is in the first cavern past half the caverns' size, and a bridge to
-		// the ice caverns off the first past 1800 cells
 		"places":{
-			"downstairs":{"cavern":"next", "when":"size >= 1000", "surfaces":["cave_floor"]},
-			"ice_bridge":{"cavern":"next", "when":"size >= 200"}
+			"c2_bridge_a":{"cavern":"next", "when":"size >= 500"},
+			"c2_bridge_b":{"cavern":"next", "when":"size >= 1000"}
 		}
 	},
 	"spawnGenerator":{"type":"caverns"},
 	"enemyAI":{"type":"squad"},
-	// The way down, to the ice caverns (by their way up: see ice_caverns.json5): off until
-	// you find it and turn it on.
-	"teleporters":[
-		{
-			"id":"way_down", "at":{"place":"downstairs"}, "to":{"map":"ice_caverns", "place":"entry"},
-			"switchable":true, "on":false
-		}
-	],
-	// A level bridge to the ice caverns (see js/hc/model/Bridges.js): its twin there, facing
-	// the other way, off their start cavern. Each game rolls how long it is and which way
-	// it faces; each side is down a tunnel off its cavern.
 	"bridges":[
 		{
-			"id":"ice_bridge", "at":{"place":"ice_bridge"}, "length":[1, 5],
-			"to":{"map":"ice_caverns", "place":"bridge_up"}
-		}
-	],
-	"goals":[
-		{
-			"name":"The Way Down",
-			"description":"Find the teleporter deep in the caverns, down to the ice caverns, and turn it on.",
-			"expression":"teleportersOn >= 1",
-			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
-			"lockOnSuccess":true,
-			"xp":25
+			"id":"c2_bridge_a", "at":{"place":"c2_bridge_a"}, "length":[1, 3],
+			"to":{"map":"caverns_2", "place":"bridge_up_a"}
+		},{
+			"id":"c2_bridge_b", "at":{"place":"c2_bridge_b"}, "length":[2, 5],
+			"to":{"map":"caverns_2", "place":"bridge_up_b"}
 		}
 	]
 }

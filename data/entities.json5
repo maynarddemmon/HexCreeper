@@ -301,6 +301,7 @@
 			"body":[{"kind":"ichor", "count":2000}],
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
+			"image":{"count":2},
 			"height":0.6,
 			"corpse":"husk",
 			"damage":[1, 4],

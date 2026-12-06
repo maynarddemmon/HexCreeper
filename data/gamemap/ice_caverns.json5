@@ -42,7 +42,7 @@
 		
 		"holeTable":{"chasm":1},
 		
-		// Where the way in from the caverns comes out: in the start's cavern; and where the
+		// Where the way in from the caverns_2 comes out: in the start's cavern; and where the
 		// caverns' bridge comes out, off it
 		"places":{
 			"entry":{"cavern":"start", "surfaces":["frozen_floor", "ice", "loose_stone"]},
@@ -59,10 +59,9 @@
 		"cavernSpawnChance":85,
 		"tunnelSpawnChance":50,
 		"cavernSpawnChanceModifierOnSuccess":0,
-		"cavernSpawnChanceModifierOnFailure":15,
+		"cavernSpawnChanceModifierOnFailure":25,
 		"tunnelSpawnChanceModifierOnSuccess":0,
-		"tunnelSpawnChanceModifierOnFailure":25,
-		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50)",
+		"tunnelSpawnChanceModifierOnFailure":35,
 		"challengeTable":[
 			{"min":0,  "max":4,  "table":{"goblin":20, "goblin_reaver":20, "goblin_slinger":15, "hobgoblin":45}},
 			{"min":5,  "max":8,  "table":{"hobgoblin":20, "hobgoblin_reaver":20, "hobgoblin_spearman":15, "goblin_pair":30, "goblin_skirmishers":15}},
@@ -76,6 +75,6 @@
 	// The way back up to the caverns, by their way down (see caverns.json5): you come out
 	// beside it.
 	"teleporters":[
-		{"id":"way_up", "at":{"place":"entry"}, "to":{"map":"caverns", "teleporter":"way_down"}}
+		{"id":"way_up", "at":{"place":"entry"}, "to":{"map":"caverns_2", "teleporter":"way_down"}}
 	]
 }

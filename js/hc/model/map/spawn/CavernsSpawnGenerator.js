@@ -28,17 +28,17 @@
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
             ATTRS:[
-                num('cavernSpawnChance', 50, 0, 100),                  // the chance a band is in a cavern, to start with
-                num('tunnelSpawnChance', 25, 0, 100),                  // and in a tunnel
-                num('cavernSpawnChanceModifierOnSuccess', -10, -100, 100), // how the chance changes after a band spawns in a cavern
+                num('cavernSpawnChance', 65, 0, 100),                  // the chance a band is in a cavern, to start with
+                num('tunnelSpawnChance', 45, 0, 100),                  // and in a tunnel
+                num('cavernSpawnChanceModifierOnSuccess', -5, -100, 100), // how the chance changes after a band spawns in a cavern
                 num('cavernSpawnChanceModifierOnFailure', 25, -100, 100),  // or after none does
-                num('tunnelSpawnChanceModifierOnSuccess', -5, -100, 100),  // and in a tunnel
+                num('tunnelSpawnChanceModifierOnSuccess', 0, -100, 100),  // and in a tunnel
                 num('tunnelSpawnChanceModifierOnFailure', 15, -100, 100),
-                expr('enemyChallenge', 'level + floor(levels / 5) + floor(distance / 300) + floor(size / 100)', CHALLENGE_VARS),
+                expr('enemyChallenge', 'level + floor(levels / 3) + floor(distance / 50)', CHALLENGE_VARS),
                 tiers('challengeTable', [
-                    {min:0,  max:2,  table:{goblin:70, goblin_reaver:20, goblin_slinger:10}},
+                    {min:0,  max:2,  table:{creeper:25, goblin:50, goblin_reaver:15, goblin_slinger:10}},
                     {min:3,  max:4,  table:{
-                        goblin:25, goblin_reaver:15, goblin_slinger:10, goblin_pair:40, goblin_skirmishers:10
+                        creeper:10, goblin:15, goblin_reaver:15, goblin_slinger:10, goblin_pair:40, goblin_skirmishers:10
                     }},
                     {min:5,  max:6,  table:{
                         goblin_reaver:10, hobgoblin:10, hobgoblin_spearman:10, goblin_pair:50, goblin_skirmishers:20

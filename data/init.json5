@@ -48,6 +48,10 @@
 			"name":"Caverns",
 			"description":"Caverns deep in the rock, joined by winding tunnels."
 		},{
+			"id":"caverns_2",
+			"name":"Lower Caverns",
+			"description":"Caverns deeper in the rock, joined by winding tunnels."
+		},{
 			"id":"ice_caverns",
 			"name":"Ice Caverns",
 			"description":"Caverns deep in the ice, joined by twisty tunnels."
