@@ -3,9 +3,11 @@
     for nothing), and then more of its kind on the ground on the piece's cell or next to
     it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), goes
     onto it, as much as it has room
-    for, for a take's points each time (the takeCost rule's). It never starts a stack, and
-    takes nothing that's equipped (worn on a corpse). A new stack of a kind with
-    autocollect (gold) starts flagged.
+    for, for a take's points each time (the takeCost rule's). It never starts a stack but
+    of gold: a piece of yours that carries no gold picks it up too, starting a stack (one
+    that carries gold it hasn't flagged doesn't). It takes nothing that's equipped (worn on
+    a corpse). A new stack of a kind with autocollect (gold) starts flagged. The gold it
+    takes is found (Game.goldFound: see Items.js).
 
     It happens after each of your actions and at the start of your turn, for each of your
     pieces with the points that isn't resting or asleep, while no enemy is in sight.
@@ -18,6 +20,8 @@
 (pkg => {
     'use strict';
 
+    const {ITEM_GOLD} = pkg;
+    
     pkg.Collect = new JS.Module('Collect', {
         /*  Whether item it can be flagged to auto-collect (it stacks). */
         canAutocollect: function(it) {return this.itemKind(it).stack > 1;},
@@ -38,7 +42,8 @@
         },
 
         /*  The stacks piece p has flagged with room for more: [{item, holder}], in the
-            order it carries them (what's in a thing after it). */
+            order it carries them (what's in a thing after it); then, if it carries no gold,
+            a stack of it to start (item a stand-in, with none in it; holder p; start). */
         collectingStacks: function(p) {
             const out = [],
                 look = holder => {
@@ -48,6 +53,7 @@
                     }
                 };
             look(p);
+            if (!this.countOf(p, ITEM_GOLD)) out.push({item:{kind:ITEM_GOLD, count:0}, holder:p, start:true});
             return out;
         },
 
@@ -83,8 +89,10 @@
                         if (!this.stacksWith({...stack.item, equipped:false}, from.item)) continue;
                         const k = this.itemKind(from.item),
                             fits = this._fits(stack.holder, from.item),
-                            count = Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume,
-                                this._carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'));
+                            room = this._carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'),
+                            // (A stack to start needs room for one, as well: see Items.fitCount)
+                            count = stack.start ? Math.min(from.item.count, this.fitCount(p, from.item), room) :
+                                Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume, room);
                         if (count >= 1) return {stack, from, count};
                     }
                 }
@@ -107,8 +115,14 @@
                 const {stack, from, count} = c,
                     label = this.itemLabel(from.item, count),
                     taken = this.takeOut(from.holder, from.item, count);
-                stack.item.count += count;
-                this.soonerDecay(stack.item, taken);
+                if (stack.start) {
+                    taken.autocollect = true;
+                    this.addItem(p, taken, true);
+                } else {
+                    stack.item.count += count;
+                    this.soonerDecay(stack.item, taken);
+                }
+                if (taken.kind === ITEM_GOLD) this.goldFound += count;
                 this.tidyAround(p);
                 this.spend(p, this.takeCost(p));
                 this.fx(p.x, p.y, '+' + label, '--place-ink', {});

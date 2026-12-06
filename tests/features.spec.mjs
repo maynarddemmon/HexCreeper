@@ -8,7 +8,7 @@ const KINDS = {
     rubbish:{name:'Rubbish', moveCost:1.5},
     gate:{name:'Gate', composition:'flesh', state:{open:false}, moveCost:'open ? 1 : 0', coverage:'open ? 0 : 50'},
     hard:{name:'Hard', composition:'pinewood', hp:5, moveCost:0},
-    chest:{name:'Chest', type:'loot', pool:5, destroyInto:'rubbish'},
+    snare:{name:'Snare', type:'harm', pool:1, destroyInto:'rubbish'},
     door:{
         name:'Door', shape:'door', orientable:true, composition:'pinewood', hp:5, state:{open:false, barred:false},
         moveCost:'open ? 1 : 0', coverage:'open ? 0 : 100',
@@ -56,11 +56,11 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
                 {describe:{text:'x'}}, {describe:[{when:'1'}]}, {describe:[{text:''}]}, {state:{open:false}, describe:[{when:'shut', text:'x'}]}
             ].map(ok),
             door:ok({state:{open:false}, orientable:true, shape:'door', actions:{open:{from:['back', 'side'], when:'!open', set:{open:'1'}, onStep:true, label:'Push'}}}),
-            // Heals, harms and loot still need a pool.
-            loot:[ok({type:'loot'}), ok({type:'loot', pool:3})]
+            // Heals and harms still need a pool.
+            harm:[ok({type:'harm'}), ok({type:'harm', pool:3})]
         };
     });
-    expect(r).toEqual({feature:true, gate:true, bad:Array(23).fill(false), door:true, loot:[false, true]});
+    expect(r).toEqual({feature:true, gate:true, bad:Array(23).fill(false), door:true, harm:[false, true]});
 });
 
 test('a step onto a fixture costs its moveCost times the floor\'s', async ({page}) => {
@@ -132,13 +132,13 @@ test('a fixture with HP in the way can be broken with Attack (a step into it doe
 });
 
 test('a fixture used up or run out leaves its destroyInto too', async ({page}) => {
-    await putFixture(page, 1, 0, 'chest');
+    await putFixture(page, 1, 0, 'snare');
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
+        const g = hc.app.game, c = g.getPlayerCore(), hp = g.hpOf(c);
         g.playerAct(c, 1, 0);
-        return [g.gameMap.fixtures.get(hc.cellKey(1, 0))?.subtype, g.goldHeld() > 0];
+        return [g.gameMap.fixtures.get(hc.cellKey(1, 0))?.subtype, hp - g.hpOf(c)];
     });
-    expect(r).toEqual(['rubbish', true]);
+    expect(r).toEqual(['rubbish', 1]);
 });
 
 test('a fixture in the way shows once it\'s in sight, whatever its kind\'s revealMode', async ({page}) => {

@@ -2,7 +2,7 @@
     is divided into quadrants (chunks of cells, of radius quadRadius: see makeChunks, in
     Grid.js). When a piece of yours is in a quadrant, it's visited, and the quadrants around
     it get their terrain and fixtures, once each: walls and holes (border walls and clumps)
-    out to where you could see, and heals, harms, loot and features in it and its 6
+    out to where you could see, and heals, harms, gold and features in it and its 6
     neighbors. Everything comes from the game's seed (Game.rngFor), so a quadrant comes out
     the same whatever order it's made in.
     
@@ -15,7 +15,7 @@
     const {
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
-        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions, hexDist,
+        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions, hexDist, ITEM_GOLD,
         TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS,
         rollBetween, clamp
     } = pkg,
@@ -47,10 +47,11 @@
                 // see Fixtures.js).
                 num('healPerQuad', 1, 0, 20),
                 num('harmPerQuad', 1, 0, 40),
-                num('lootChance', 10, 0, 100),     // % chance a heal is loot instead
+                num('goldChance', 10, 0, 100),     // % chance a heal is a pile of gold coins instead
+                num('goldMin', 10, 1, 1000),       // how many coins a pile has, rolled
+                num('goldMax', 30, 1, 1000),
                 choice('healType', 'heal', fixtureOptions(FIXTURE_HEAL)),
                 choice('harmType', 'harm', fixtureOptions(FIXTURE_HARM)),
-                choice('lootType', 'loot', fixtureOptions(FIXTURE_LOOT)),
                 // Features (barricades and the like, which may be in the way) per 1000 cells,
                 // of the kinds in featureTable, by weight.
                 num('featureFrequency', 5, 0, 100),
@@ -95,11 +96,12 @@
             a.doorMax = Math.max(a.doorMin, a.doorMax);
             a.solidMax = Math.max(a.solidMin, a.solidMax);
             a.holeMax = Math.max(a.holeMin, a.holeMax);
+            a.goldMax = Math.max(a.goldMin, a.goldMax);
             
             this.quads = pkg.makeChunks(a.quadRadius); // the quadrants' geometry
             this.terrainQuads = new Set();   // quadrants whose walls and holes have been placed
             this.borders = new Map();        // border key (see ProximityTileGenerator.borderKey) -> its wall {door, hole, start}, or null: no wall
-            this.tiledQuads = new Set();     // quadrants whose heals, harms, loot and features have been placed
+            this.tiledQuads = new Set();     // quadrants whose heals, harms, gold and features have been placed
             this.visitedQuads = new Set();   // quadrants a piece of yours has been in
         },
         
@@ -132,7 +134,7 @@
         // least 1), so they exist wherever you could see, through level bridges too (from where
         // each would be over there: see Sight.lookouts). This doesn't depend on whether fog
         // of war is on, so turning it off and on doesn't change the world. Heals, harms,
-        // loot and features are placed only 1 quadrant out.
+        // gold and features are placed only 1 quadrant out.
         piecesMoved: function() {
             for (const {x, y, piece, own} of this.mapCells.lookouts()) {
                 // (How far it sees: see Sight.visionOf)
@@ -144,9 +146,9 @@
             }
         },
         
-        // A quadrant's heals, harms and features (fixtures), once, on random free cells
-        // (open ground with nothing on it), of the kinds in its attrs (healType, harmType,
-        // lootType, featureTable): features after the rest, each cell at featureFrequency
+        // A quadrant's heals, harms and features (fixtures), and gold, once, on random free
+        // cells (open ground with nothing on it), of the kinds in its attrs (healType,
+        // harmType, featureTable): features after the rest, each cell at featureFrequency
         // per 1000, but not the start cell or next to it.
         generateTiles: function(qx, qy) {
             const game = this.game,
@@ -154,20 +156,25 @@
                 k = qx + ',' + qy;
             if (this.tiledQuads.has(k)) return;
             this.tiledQuads.add(k);
-            // Loot replaces a heal at lootChance. (Loot and the fixtures' pools and
-            // magnitudes have their own generators, so the cells come out as they would
+            // A pile of goldMin to goldMax gold coins, on the ground, replaces a heal at
+            // goldChance. (Which heals are gold, and how much gold and what the fixtures hold
+            // are rolled with their own generators, so the cells come out as they would
             // without them.)
             const cells = this.quads.cells(qx, qy),
+                a = this.attrs,
                 rng = game.rngFor('tiles', k),
-                lootRng = game.rngFor('loot', k),
+                goldRng = game.rngFor('gold', k),
                 rollRng = game.rngFor('rolls', k),
                 place = type => {
-                    const loot = type === FIXTURE_HEAL && lootRng() * 100 < this.attrs.lootChance,
-                        made = loot ? FIXTURE_LOOT : type;
+                    const gold = type === FIXTURE_HEAL && goldRng() * 100 < a.goldChance;
                     for (let tries = 0; tries < 50; tries++) {
                         const {x, y} = cells[Math.floor(rng() * cells.length)];
-                        if (!mc.isOpen(x, y) || mc.hasFixture(x, y) || mc.pieceAt(x, y)) continue;
-                        mc.setFixture(x, y, this.attrs[made + 'Type'], rollRng, made);
+                        if (!mc.isOpen(x, y) || mc.hasFixture(x, y) || mc.hasGround(x, y) || mc.pieceAt(x, y)) continue;
+                        if (gold) {
+                            mc.putItems(x, y, ITEM_GOLD, rollBetween(a.goldMin, a.goldMax, rollRng));
+                        } else {
+                            mc.setFixture(x, y, a[type + 'Type'], rollRng, type);
+                        }
                         return;
                     }
                 };
@@ -179,8 +186,8 @@
             for (const {x, y} of cells) {
                 if (featureRng() * 1000 < this.attrs.featureFrequency) {
                     const subtype = pick(this.attrs.featureTable, featureRng);
-                    if (subtype !== undefined && mc.isOpen(x, y) && !mc.hasFixture(x, y) && !mc.pieceAt(x, y) &&
-                        hexDist({x, y}, {x:0, y:0}) > 1) {
+                    if (subtype !== undefined && mc.isOpen(x, y) && !mc.hasFixture(x, y) && !mc.hasGround(x, y) &&
+                        !mc.pieceAt(x, y) && hexDist({x, y}, {x:0, y:0}) > 1) {
                         mc.setFixture(x, y, subtype, rollRng, FIXTURE_FEATURE);
                     }
                 }

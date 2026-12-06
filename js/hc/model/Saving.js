@@ -88,8 +88,7 @@
                 combatRolls:this.combatRolls,
                 piecesLost:this.piecesLost,
                 piecesPlaced:this.piecesPlaced,
-                lootOpened:this.lootOpened,
-                lootTaken:this.lootTaken,
+                goldFound:this.goldFound,
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
                     skills:structuredClone(p.skills ?? {}),
@@ -202,7 +201,7 @@
                 isSkills = v => pkg.isObj(v) && Object.values(v).every(s => pkg.isObj(s) && pkg.isNatNum(s.xp) &&
                     typeof s.trained === 'boolean' && typeof s.favored === 'boolean' && pkg.isNatNum(s.bought));
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
-                !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.lootOpened) || !isNum(o.lootTaken) ||
+                !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.goldFound) ||
                 !isArr(o.maps) || !o.maps.length || !isArr(o.pieces) ||
                 !(o.mapDefs === undefined || pkg.isObj(o.mapDefs)) ||
                 !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && isNum(p.skillPoints?.available) && isNum(p.skillPoints.spent) && typeof p.species === 'string' &&
@@ -240,8 +239,7 @@
             this.combatLog = [];
             this.piecesLost = o.piecesLost;
             this.piecesPlaced = o.piecesPlaced;
-            this.lootOpened = o.lootOpened;
-            this.lootTaken = o.lootTaken;
+            this.goldFound = o.goldFound;
             this.effects = [];
             this.pendingKills = [];
             this.pendingXp = new Map();

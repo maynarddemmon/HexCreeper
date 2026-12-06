@@ -269,6 +269,7 @@
                     return {
                         id:s.id, name:s.name, tip:s.description, group:groups.find(g => g.id === s.group)?.name ?? '',
                         level:game.skillLevel(q, s.id), value:Math.floor(game.skillValue(q, s.id)),
+                        ability:game.skillAbility(q, s.id), abilityExpr:s.abilityExpr,
                         xp:progress ? i18n('sheet-skill-xp', formatXp(progress.xp), formatXp(progress.need)) :
                             i18n('sheet-skill-max'),
                         share:progress ? progress.xp / progress.need : 1,
@@ -1548,7 +1549,7 @@
                     if (game.outcome === 'won') {
                         openConfirmMsgDialog(
                             i18n('dlg-won-title'),
-                            i18n('dlg-won-msg', game.gameMap.name, game.turn, game.lootTaken),
+                            i18n('dlg-won-msg', game.gameMap.name, game.turn, game.goldFound),
                             () => {appView.briefNewGame();},
                             () => {appView.openMaps();},
                             i18n('btn-play-again'), i18n('btn-maps')
@@ -1560,7 +1561,7 @@
                             by = game.getMapObjectives()[game.lostBy];
                         openConfirmMsgDialog(
                             i18n(by ? 'dlg-lost-title' : 'dlg-game-over-title'),
-                            by ? i18n('dlg-lost-' + by.kind + '-msg', by.name, game.lootTaken, game.turn) : i18n('dlg-game-over-msg', game.lootTaken, game.turn),
+                            by ? i18n('dlg-lost-' + by.kind + '-msg', by.name, game.goldFound, game.turn) : i18n('dlg-game-over-msg', game.goldFound, game.turn),
                             () => {appView.briefNewGame();},
                             hasSave ? () => {appView.loadSave();} : null,
                             i18n('btn-play-again'), hasSave ? i18n('btn-load-save') : I18N_CLOSE_BTN
@@ -1742,9 +1743,19 @@
         // Keyboard ////////////////////////////////////////////////////////////
         /*  Keys that are handled here are stopped (stopPropagation) so a focused button
             doesn't act on them too, except Enter and Space in the open menu, which are for
-            its focused item.
+            its focused item. Ctrl+S (⌘S on a Mac) saves, as the Save button does (asking
+            first), with no dialog open; it never has the browser save the page.
             @private */
         _keyDown: function(e) {
+            if ((M.IS_MAC ? e.metaKey : e.ctrlKey) && !e.altKey && keyOf(e) === 's') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!isAnyShowing() && !e.repeat) {
+                    this.interrupt(false); // (stops Go to, as any key does)
+                    this.confirmSave();
+                }
+                return;
+            }
             if (e.metaKey || e.ctrlKey || e.altKey || isAnyShowing()) return;
             
             const k = keyOf(e),

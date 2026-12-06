@@ -41,11 +41,11 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
 
 test('a floor blocks neither sight nor movement, and a fixture can sit on it', async ({page}) => {
     await putFloors(page, 'mud', [[1, 0]]);
-    await putFixture(page, 1, 0, 'loot', {pool:5});
+    await putFixture(page, 1, 0, 'harm', {pool:1});
     expect(await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), gold = g.goldHeld();
-        return [g.isOpen(1, 0), g.seeThrough(1, 0), g.playerAct(c, 1, 0), c.x, g.goldHeld() - gold];
-    })).toEqual([true, 1, true, 1, 5]);
+        const g = hc.app.game, c = g.getPlayerCore(), hp = g.hpOf(c);
+        return [g.isOpen(1, 0), g.seeThrough(1, 0), g.playerAct(c, 1, 0), c.x, hp - g.hpOf(c)];
+    })).toEqual([true, 1, true, 1, 1]);
 });
 
 test('a step onto dear going costs its moveCost times an action; a group pays for its dearest cell', async ({page}) => {
@@ -243,7 +243,7 @@ test('the caverns generator puts patches of a surface on open cells, from its su
 });
 
 test('pointing at plain ground says what the map\'s base surface is, with no cost when it\'s 1', async ({page}) => {
-    await putFixture(page, 2, 0, 'loot', {pool:5});
+    await putFixture(page, 2, 0, 'harm', {pool:1});
     await page.evaluate(() => {
         hc.app.centerOn(false);
         hc.view.draw();
@@ -252,5 +252,6 @@ test('pointing at plain ground says what the map\'s base surface is, with no cos
     await expect(page.getByText('Stone floor · Plain stone.', {exact:true})).toBeVisible();
     // After a fixture on it
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText('Loot · Gold for the taking. · Stone floor', {exact:true})).toBeVisible();
+    await expect(page.getByText('Harm · Hurts whatever piece of yours steps on it. · Stone floor', {exact:true}))
+        .toBeVisible();
 });

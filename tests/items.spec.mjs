@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE} from './helpers.mjs';
 
 /*  Items and inventories (see Items.js). Tests add their own item kinds to the data's:
     "pebble" (1 g, 1 cm³, stacks of 3), "brick" (1 kg, 500 cm³) and "box" (holds 2
@@ -127,20 +127,6 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
     // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background; not its food, which the data tunes.)
     expect(r.slice(0, 2)).toEqual([0, 2]);
     expect(r[2]).toEqual(['long_sword', 'belt_pouch', 'canteen', 'dagger']);
-});
-
-test('loot gives gold coins to the piece that takes it; what it can\'t carry falls on the ground', async ({page}) => {
-    await startGame(page);
-    await clearBoard(page);
-    await putFixture(page, 1, 0, 'loot', {pool:50});
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(),
-            coin = hc.items.get('gold_coin').weight;
-        g.gameMap.rules.carryWeight = String(coin * 20.5);   // 20 coins
-        g.playerAct(c, 1, 0);
-        return [g.countOf(c, 'gold_coin'), g.goldHeld(), g.lootTaken, g.countOf(g.groundAt(1, 0), 'gold_coin')];
-    });
-    expect(r).toEqual([20, 20, 50, 30]);
 });
 
 test('placing a piece spends gold from what its parent carries first, then the others\'', async ({page}) => {

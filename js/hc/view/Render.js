@@ -13,7 +13,7 @@
                 PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, PERSPECTIVE, HEADER_HEIGHT, FOOTER_HEIGHT,
                 MISSILE, TELEPORTER, GRID_MIN_SIZE
             },
-            FIXTURE_HEAL, FIXTURE_LOOT, FIXTURE_FEATURE,
+            FIXTURE_HEAL, FIXTURE_FEATURE,
             PIECE_TYPES,
             AP_UNIT, VITAL_UNIT, ICON_DIR, hexDist, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
@@ -39,7 +39,7 @@
         // line every frame made the browser hold on to a lot of memory.
         FADE_STEPS = 6,
         
-        // Where a heal, harm or loot tile's magnitude goes, from its center, in cells (and
+        // Where a heal or harm tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
         TILE_LABEL_OFFSET = [0.3, 0.32],
         
@@ -834,8 +834,8 @@
             }
         },
         
-        // A fixture (Fixtures.js): heal, harm, loot or a feature, once it's revealed. Over
-        // its tile.
+        // A fixture (Fixtures.js): heal, harm or a feature, once it's revealed. Over its
+        // tile.
         // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
         // each smaller; on, they turn (at the time now), each the other way from the next,
         // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
@@ -868,26 +868,14 @@
             } else if (t.revealedAt != null) {
                 const s = sizeAt(t.x, t.y),
                     [cx, cy] = cellCenter(t.x, t.y),
-                    loot = t.type === FIXTURE_LOOT,
                     heal = t.type === FIXTURE_HEAL,
-                    ink = css(loot ? '--loot' : heal ? '--heal' : '--harm');
+                    ink = css(heal ? '--heal' : '--harm');
                 ctx.beginPath();
                 addCellPath(t.x, t.y, 1);
-                ctx.fillStyle = css(loot ? '--loot-bg' : heal ? '--heal-bg' : '--harm-bg');
+                ctx.fillStyle = css(heal ? '--heal-bg' : '--harm-bg');
                 ctx.fill();
                 ctx.fillStyle = ink;
-                if (loot) {
-                    // A gold coin.
-                    const r = s * 0.17;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.lineWidth = Math.max(1, s * 0.035);
-                    ctx.strokeStyle = css('--loot-ink');
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
-                    ctx.stroke();
-                } else if (heal) {
+                if (heal) {
                     // A heart: two lobes meeting at a point below.
                     const w = s * 0.22 * 1.05;
                     ctx.beginPath();
@@ -1436,7 +1424,7 @@
         V.marks = new Map();
         const later = [];
         
-        // The area of the heal, harm or loot under the pointer, if it reaches past it.
+        // The area of the heal or harm under the pointer, if it reaches past it.
         const hoverFixture = V.hover && game.fixtureAt(V.hover.x, V.hover.y);
         if (hoverFixture && game.fixtureType(hoverFixture).area.radius > 0) {
             const radius = game.fixtureType(hoverFixture).area.radius;
@@ -1546,7 +1534,7 @@
                 hoverMove = {moves:[[sel.id, jump.x, jump.y]]};
                 ghost = hoverMove.moves;
             }
-            // Where the hovered move lands: harm cells go red, heal cells bright green, loot gold;
+            // Where the hovered move lands: harm cells go red, heal cells bright green;
             // a jump that would hurt (see Movement.jumpDamage), red
             if (hoverMove) for (const [, x, y] of hoverMove.moves) {
                 const type = game.fixtureAt(x, y)?.type;

@@ -103,19 +103,20 @@ test('a linked piece must stay within link range of its parent', async ({page}) 
     expect(r).toEqual({dist:r.range, steps:r.range - 1, range:3});
 });
 
-test('gold looted is kept as a total; spending only lowers what you have', async ({page}) => {
+test('gold found is kept as a total; spending only lowers what you have', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), [a, b] = hc.hex.dirs;
-        g.gameMap.fixtures.set(g.key(a[0], a[1]), {...g.makeFixture(a[0], a[1], 'loot'), pool:11});
-        g.playerAct(c, a[0], a[1]);
-        const afterLoot = [g.goldHeld(), g.lootTaken];
+        g.removeKind(c, 'gold_coin', Infinity);
+        g.addItem(g.groundAt(a[0], a[1], true), g.makeItem('gold_coin', 11), true);
+        g.autoCollect();
+        const afterFinding = [g.goldHeld(), g.goldFound];
         g.playerWait();
         g.playerPlace(c.x + b[0], c.y + b[1], c); // costs 5
-        return {afterLoot, afterPlace:[g.goldHeld(), g.lootTaken]};
+        return {afterFinding, afterPlace:[g.goldHeld(), g.goldFound]};
     });
-    expect(r).toEqual({afterLoot:[11, 11], afterPlace:[6, 11]});
+    expect(r).toEqual({afterFinding:[11, 11], afterPlace:[6, 11]});
 });
 
 

@@ -374,7 +374,7 @@ test('without tangle a tunnel runs straight; with it, it winds', async ({page}) 
 
 test('stalagmites, stalactites and holes are only on cavern floor off the tunnels\' paths, of the subtypes chosen', async ({page}) => {
     await startGame(page);
-    await inCaverns(page, {stalagmiteFrequency:40, stalactiteFrequency:40, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, lootFrequency:0, featureFrequency:0});
+    await inCaverns(page, {stalagmiteFrequency:40, stalactiteFrequency:40, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, goldFrequency:0, featureFrequency:0});
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator;
         window.caves.make(4);
@@ -396,33 +396,44 @@ test('stalagmites, stalactites and holes are only on cavern floor off the tunnel
     expect(r).toEqual({kinds:['sinkhole', 'stalactite', 'stalagmite'], offFloor:0, some:true});
 });
 
-test('heals, harms and loot come at about their frequencies, from their tables', async ({page}) => {
+test('heals, harms and piles of gold come at about their frequencies, heals and harms from their tables, gold goldMin to goldMax coins on the ground', async ({page}) => {
     await startGame(page);
-    await inCaverns(page, {stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0, healFrequency:50, harmFrequency:30, lootFrequency:0, harmTable:{trap:1, mine:0}});
+    await inCaverns(page, {
+        stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0,
+        healFrequency:50, harmFrequency:30, harmTable:{trap:1, mine:0}, goldFrequency:20, goldMin:5, goldMax:9
+    });
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         window.caves.make(6);
         const fixtures = [...g.gameMap.fixtures.values()], open = hc.hex.disk(0, 0, 6).flatMap(b => g.gameMap.tileGenerator.blocks.cells(b.x, b.y))
             .filter(c => g.gameMap.terrain.get(g.key(c.x, c.y))?.solid !== 'cave_rock').length,
-            count = type => fixtures.filter(f => f.type === type).length;
+            count = type => fixtures.filter(f => f.type === type).length,
+            piles = [...g.gameMap.ground.values()];
         return {
-            heal:count('heal') / open, harm:count('harm') / open, loot:count('loot'),
-            harmTypes:[...new Set(fixtures.filter(f => f.type === 'harm').map(f => f.subtype))]
+            heal:count('heal') / open, harm:count('harm') / open, gold:piles.length / open,
+            harmTypes:[...new Set(fixtures.filter(f => f.type === 'harm').map(f => f.subtype))],
+            // Each pile a stack of gold coins, on open ground with no fixture, not the start
+            piles:piles.every(p => p.inventory.items.length === 1 && p.inventory.items[0].kind === 'gold_coin' &&
+                g.isOpen(p.x, p.y) && !g.gameMap.fixtures.has(g.key(p.x, p.y)) && (p.x !== 0 || p.y !== 0)),
+            counts:[...new Set(piles.map(p => p.inventory.items[0].count))].sort((a, b) => a - b)
         };
     });
     expect(r.heal).toBeGreaterThan(0.03);
     expect(r.heal).toBeLessThan(0.07);
     expect(r.harm).toBeGreaterThan(0.015);
     expect(r.harm).toBeLessThan(0.045);
-    expect(r.loot).toBe(0);
+    expect(r.gold).toBeGreaterThan(0.01);
+    expect(r.gold).toBeLessThan(0.03);
     expect(r.harmTypes).toEqual(['trap']);
+    expect(r.piles).toBe(true);
+    expect(r.counts).toEqual([5, 6, 7, 8, 9]);
 });
 
 test('a table attr is weights for subtypes; one with an unknown subtype or a bad weight is skipped with a warning', async ({page}) => {
     const problems = await startGame(page);
     expect(await page.evaluate(() => {
         const clean = hc.TileGenerator.cleanAttrs('caverns', {
-                holeTable:{pit:2, chasm:1}, healTable:{heal:1, nowhere:1}, harmTable:{harm:-1}, lootTable:[]
+                holeTable:{pit:2, chasm:1}, healTable:{heal:1, nowhere:1}, harmTable:{harm:-1}, featureTable:[]
             }, 'Test'),
             rng = hc.makeRng(1),
             picks = new Set();
@@ -430,7 +441,7 @@ test('a table attr is weights for subtypes; one with an unknown subtype or a bad
         return [clean, [...picks].sort(), hc.attrs.pick({pit:0}, rng)];
     })).toEqual([{holeTable:{pit:2, chasm:1}}, ['pit', 'sinkhole'], undefined]);
     expect(problems.warnings.filter(w => /^Test/.test(w)).map(w => w.split(' cannot')[0]).sort()).toEqual([
-        'Test attr harmTable', 'Test attr healTable', 'Test attr lootTable'
+        'Test attr featureTable', 'Test attr harmTable', 'Test attr healTable'
     ]);
 });
 

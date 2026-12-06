@@ -263,7 +263,8 @@ test('throws and shots reach across: a solid on the other map a target, what lan
         out.short = [g.countOf(g.groundAt(bx, by), 'dart'), g.mapAt(bx, by) === b];
         g.playerAttack(c, ex, ey, darts);
         out.there = [g.countOf(g.groundAt(ex, ey), 'dart'), g.mapAt(ex, ey) === b];
-        out.mine = [...a.own(a.ground)].length;
+        // (None on a's ground: what's there is its own, its gold, say)
+        out.mine = [...a.own(a.ground)].reduce((n, here) => n + g.countOf(here, 'dart'), 0);
         return out;
     });
     expect(r.wall).toEqual([true, [r.at[0], r.at[1]]]);

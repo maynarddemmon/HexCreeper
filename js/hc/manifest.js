@@ -21,7 +21,7 @@ JS.Packages(file => {
         'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
         'hc.COST_VARS','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS',
         'hc.CLIMB_VARS','hc.HIGH_GROUND_VARS',
-        'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_LOOT','hc.FIXTURE_FEATURE',
+        'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_FEATURE',
         'hc.TERRAIN_STEPS_PER_METER','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING','hc.TERRAIN_CELL_AREA'
     );
     
@@ -45,7 +45,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Grid.js').provides('hc.hex','hc.makeChunks','hc.hexDist','hc.cellKey','hc.keyCell').requires('hc.cfg');
     file(MODEL_ROOT + 'PieceTypes.js').provides('hc.PIECE_TYPES').requires('hc.hex');
     file(MODEL_ROOT + 'Movement.js').provides('hc.Movement').requires('hc.hex','hc.EFFECT_EXHAUSTED');
-    file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.FIXTURE_LOOT','hc.FIXTURE_HEAL');
+    file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.FIXTURE_HEAL');
     file(MODEL_ROOT + 'Formation.js').provides('hc.Formation').requires('hc.hexDist');
     file(MODEL_ROOT + 'Expr.js').provides('hc.expr').requires('hc');
     file(MODEL_ROOT + 'Goals.js').provides('hc.goals','hc.Goals').requires('hc.hex','hc.expr');
@@ -56,7 +56,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions').requires(
-        'hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.ITEM_GOLD','hc.Decayable'
+        'hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
     );
     
     // Map
@@ -69,8 +69,8 @@ JS.Packages(file => {
     file(MAP_SPAWN_ROOT + 'CavernsSpawnGenerator.js').provides('hc.CavernsSpawnGenerator').requires('hc.SpawnGenerator','hc.hexDist','hc.attrs','hc.enemies');
     
     // Map Tile Generators
-    file(MAP_TILE_ROOT + 'ProximityTileGenerator.js').provides('hc.ProximityTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.hexDist','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
-    file(MAP_TILE_ROOT + 'CavernsTileGenerator.js').provides('hc.CavernsTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
+    file(MAP_TILE_ROOT + 'ProximityTileGenerator.js').provides('hc.ProximityTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.hexDist','hc.ITEM_GOLD','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
+    file(MAP_TILE_ROOT + 'CavernsTileGenerator.js').provides('hc.CavernsTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.ITEM_GOLD','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
     
     // Map EnemyAI Generators
     file(MAP_ENEMY_AI_ROOT + 'EnemyAI.js').provides('hc.EnemyAI').requires('hc.MapComponent');
@@ -121,7 +121,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires(
         'hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.DEFENSE_VARS'
     );
-    file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex');
+    file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.hex');
     file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');

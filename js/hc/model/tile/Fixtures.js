@@ -1,4 +1,4 @@
-/*  Fixtures: what sits on the ground of a cell: heals, harms and loot, which do something
+/*  Fixtures: what sits on the ground of a cell: heals and harms, which do something
     when one of your pieces enters it, and features (barricades, brambles, later doors),
     which may be in the way. Their kinds, from data/environs.json5's "fixtures" (see
     Subtypes.js), and how a game makes, reveals, uses and breaks them (a module included in
@@ -10,13 +10,13 @@
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
     
-    Every kind has a name, a description, a type ("heal", "harm", "loot", or "feature",
+    Every kind has a name, a description, a type ("heal", "harm" or "feature",
     which does nothing when entered: what it does, which the rest of the game goes by, e.g.
     pieces keep off harm) and (each optional but pool, which a feature hasn't):
     - revealMode: when the tile shows: "instant" (the default: once its cell is in sight),
       "hidden" (once one of your pieces enters it) or {"proximity":n} (once one of your
       pieces comes within n cells). Once shown it stays shown.
-    - pool: what it holds (HP to heal, damage to do, gold): n, {"min","max"} (rolled when
+    - pool: what it holds (HP to heal, damage to do): n, {"min","max"} (rolled when
       the tile is made) or "infinite".
     - magnitude: what it gives each piece it affects, each time it's used: n, {"min","max"}
       (rolled when it's made) or "pool" (the default: all that's left). It never gives more
@@ -94,16 +94,15 @@
       It regrows (regrowAt, saved) in tickFixtures.
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
-    nobody needs stays in the heal); harms damage any piece; loot gives gold coins to the
-    piece that takes it (what it can't carry falls on the ground there: see Items.js). Only your
-    pieces set them off, by entering their cell: a step, being carried, a jump, a swap or
-    being placed there. */
+    nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
+    by entering their cell: a step, being carried, a jump, a swap or being placed there.
+    (Gold lies on the ground, as anything can: see Items.js, Collect.js.) */
 (pkg => {
     'use strict';
     
     const {
             Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
-            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, FIXTURE_TYPES, ITEM_GOLD,
+            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, FIXTURE_TYPES,
             isNatNum, isIntOfAtLeast, clamp, rollBetween
         } = pkg,
         {isText, isPercent} = Subtypes,
@@ -277,8 +276,8 @@
             return ok ? own : null;
         },
         
-        // A fixture of a kind that isn't known: shown at once, 1 of whatever it does, then gone.
-        FALLBACK = parseFixture({type:FIXTURE_LOOT, pool:1});
+        // A fixture of a kind that isn't known: shown at once, doing nothing, not in the way.
+        FALLBACK = parseFixture({type:FIXTURE_FEATURE});
     
     pkg.fixtures = new Subtypes('fixture', parseFixture);
     
@@ -310,7 +309,7 @@
             what's left, or null if infinite; magnitude: what it gives, or null for all
             that's left; revealedAt: the turn it was revealed, or null; shown: whether its
             magnitude shows. */
-        makeFixture: function(x, y, subtype, rng=Math.random, type=FIXTURE_LOOT) {
+        makeFixture: function(x, y, subtype, rng=Math.random, type=FIXTURE_FEATURE) {
             const kind = pkg.fixtures.get(subtype) ?? {...FALLBACK, type},
                 roll = r => r ? rollBetween(r.min, r.max, rng) : null,
                 f = {x, y, type:kind.type, subtype, pool:roll(kind.pool), magnitude:roll(kind.magnitude), uses:0, revealedAt:null, shown:false};
@@ -646,9 +645,9 @@
         },
         
         /*  Your pieces that just moved set off the fixtures they're on: harms first, then
-            heals, then loot. */
+            heals. */
         landOnFixtures: function(pieces) {
-            for (const type of [FIXTURE_HARM, FIXTURE_HEAL, FIXTURE_LOOT]) {
+            for (const type of [FIXTURE_HARM, FIXTURE_HEAL]) {
                 for (const g of pieces) {
                     const f = g.owner === 'player' && this.pieces.has(g.id) ? this.gameMap.fixtures.get(this.key(g.x, g.y)) : null;
                     if (f?.type === type && !this.over) this.useFixture(f);
@@ -688,23 +687,18 @@
             if (t.pool === 0 || (mode === 'once' && t.uses > 0) || (mode === 'count' && t.uses >= n)) {
                 this.removeFixture(t);
                 if (t.type === FIXTURE_HARM) this.fx(t.x, t.y, '', '--harm', {vanish:true});
-                if (t.type === FIXTURE_LOOT) this.lootOpened++;
             }
         },
         
-        // What fixture t does to piece p, amount times. Returns how much of it was used
-        // (all of it but for a heal: what it healed).
+        // What fixture t (a heal or a harm) does to piece p, amount times. Returns how much
+        // of it was used (all of it but for a heal: what it healed).
         fixtureEffect: function(t, p, amount) {
             let used = amount;
             if (t.type === FIXTURE_HEAL) {
                 used = this.applyHeal(p, amount);
-            } else if (t.type === FIXTURE_HARM) {
+            } else {
                 this.logCombat({kind:'harm', d:this.whoOf(p), dmg:amount});
                 this.damage(p, amount, null);
-            } else {
-                this.giveItem(p, this.makeItem(ITEM_GOLD, amount));
-                this.lootTaken += amount;
-                this.fx(p.x, p.y, `+${amount} gold`, '--loot', {});
             }
             return used;
         },

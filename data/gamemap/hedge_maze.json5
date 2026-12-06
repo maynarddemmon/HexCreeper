@@ -29,10 +29,10 @@
 			"lockOnSuccess":true
 		},{
 			"name":"Find Treasure",
-			"description":"Loot 3 Chests.",
+			"description":"Find 100 gold.",
 			"ends":true,
-			"expression":"lootOpened >= 3",
-			"progress":"{lootOpened}/3 chests",
+			"expression":"goldFound >= 100",
+			"progress":"{goldFound}/100 gold",
 			"lockOnSuccess":true
 		}
 		

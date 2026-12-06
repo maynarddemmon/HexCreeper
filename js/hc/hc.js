@@ -28,7 +28,6 @@
         
         FIXTURE_HEAL = 'heal',
         FIXTURE_HARM = 'harm',
-        FIXTURE_LOOT = 'loot',
         FIXTURE_FEATURE = 'feature',
         
         // Units: what weights (grams), volumes (cubic centimeters), depths (millimeters) and
@@ -88,7 +87,7 @@
         CHARACTER_DESCRIPTION_MAX:1024, // and its description
         
         // Items (see Items.js)
-        ITEM_GOLD:'gold_coin', // gold: what loot gives, and placing a piece costs
+        ITEM_GOLD:'gold_coin', // gold: found on the ground and on the fallen; placing a piece costs it
         ITEM_BANDAGE:'bandage', // what First Aid uses (see SkillUses.js)
         ITEM_LOCK_PICK:'lock_pick', // what Lockpicking uses
         // Where a piece can equip things (an item kind's equip.slot: see Items.js)
@@ -187,9 +186,8 @@
         // Fixture Types (see Fixtures.js)
         FIXTURE_HEAL,
         FIXTURE_HARM,
-        FIXTURE_LOOT,
         FIXTURE_FEATURE,
-        FIXTURE_TYPES:[FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE],
+        FIXTURE_TYPES:[FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE],
         
         cfg:{
             // Where help.txt is loaded from.

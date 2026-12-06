@@ -120,9 +120,13 @@ test('Explore heads for a corpse it hasn\'t looked in, while it auto-collects an
         g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
         g.cellsInSight = () => g.gameMap.seenCells;
         const corpse = corpseAt(-4, 0),
-            goal = () => g.exploreRoute(c)?.at(-1);
+            goal = () => g.exploreRoute(c)?.at(-1),
+            // (Collecting nothing: it carries gold, which it doesn't collect onto, so it
+            // doesn't start a stack of it either)
+            coins = give('gold_coin', 1);
+        delete coins.autocollect;
         const none = goal();
-        give('gold_coin', 1);
+        coins.autocollect = true;
         const some = goal();
         corpse.searched = true;
         return [none, some, goal()];

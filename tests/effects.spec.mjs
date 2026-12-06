@@ -1,10 +1,10 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
 
-/*  Fixtures (heals, harms and loot): their kinds' properties (Fixtures.js). Most tests use
+/*  Fixtures (heals and harms): their kinds' properties (Fixtures.js). Most tests use
     kinds of their own, so editing the game's data doesn't break them. */
 
-// Makes the fixtures these kinds of the type ('heal', 'harm' or 'loot'), with the others
+// Makes the fixtures these kinds of the type ('heal' or 'harm'), with the others
 // this test has defined (but none of the game's).
 const define = (page, type, data) => page.evaluate(([type, data]) => {
     window.testFixtures = {...window.testFixtures, ...Object.fromEntries(Object.entries(data).map(([id, e]) => [id, {type, ...e}]))};
@@ -37,7 +37,7 @@ test.beforeEach(async ({page}) => {
 test('the game\'s fixtures load, each with its type; bad ones are refused', async ({page}) => {
     const problems = await startGame(page);
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
-        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'], ['loot', 'cache'],
+        ['heal', 'spring', 'salve'], ['harm', 'trap', 'mine'],
         ['barricade', 'broken_barricade', 'iron_bars', 'net', 'hedge', 'wooden_door', 'broken_door', 'chest', 'cabinet',
             'table', 'mushroom_patch', 'stalk_clump', 'stalagmite', 'stalactite', 'icicle']
     ]);
@@ -58,19 +58,29 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
 });
 
 test('each use gives the magnitude while the pool lasts, then the fixture is gone', async ({page}) => {
-    await define(page, 'loot', {
+    await define(page, 'harm', {
         some:{name:'Some', pool:5, magnitude:2},
         endless:{name:'Endless', pool:'infinite', magnitude:3},
         twice:{name:'Twice', pool:100, magnitude:1, duration:{count:2}},
         once:{name:'Once', pool:100, magnitude:1, duration:'once'}
     });
+    // What the core is given (here, the damage it takes), with the HP to take it all
+    await page.evaluate(() => {
+        const g = hc.app.game, effect = g.fixtureEffect;
+        g.fixMaxHp(g.getPlayerCore(), 100);
+        window.got = 0;
+        g.fixtureEffect = function(t, p, amount) {
+            window.got += amount;
+            return effect.call(this, t, p, amount);
+        };
+    });
     const run = async subtype => {
         await putFixture(page, 1, 0, subtype);
         const out = [];
         for (let i = 0; i < 3; i++) {
-            const before = await page.evaluate(() => hc.app.game.goldHeld());
+            const before = await page.evaluate(() => window.got);
             await step(page, 1, 0);
-            out.push(await page.evaluate(b => hc.app.game.goldHeld() - b, before));
+            out.push(await page.evaluate(b => window.got - b, before));
             await step(page, -1, 0);
         }
         const fixture = await fixtureAt(page, 1, 0);
@@ -80,11 +90,10 @@ test('each use gives the magnitude while the pool lasts, then the fixture is gon
     expect(await run('endless')).toEqual({gained:[3, 3, 3], left:null});
     expect(await run('twice')).toEqual({gained:[1, 1, 0], left:'gone'});
     expect(await run('once')).toEqual({gained:[1, 0, 0], left:'gone'});
-    expect(await page.evaluate(() => [hc.app.game.lootOpened, hc.app.game.lootTaken])).toEqual([3, 5 + 9 + 2 + 1]);
 });
 
 test('an area: flat, ring or fade, nearest first while the pool lasts; harm hits enemies too', async ({page}) => {
-    await define(page, 'loot', {
+    await define(page, 'harm', {
         flat:{name:'Flat', pool:4, magnitude:3, area:1},
         ring:{name:'Ring', pool:'infinite', magnitude:1, area:{radius:1, shape:'ring'}, duration:'once'},
         fade:{name:'Fade', pool:'infinite', magnitude:4, area:{radius:1, shape:'fade'}, duration:'once'}
@@ -103,7 +112,7 @@ test('an area: flat, ring or fade, nearest first while the pool lasts; harm hits
         g.recomputeRanks();
         for (const p of g.pieces.values()) g.fixMaxHp(p, 20);
         g.playerWait();
-        // What each piece gets (gold is yours, not a piece's).
+        // What each piece gets.
         const effect = g.fixtureEffect;
         window.got = {};
         g.fixtureEffect = function(t, p, amount) {
@@ -176,7 +185,7 @@ test('reveal: instant once in sight, hidden only once entered, proximity within 
 });
 
 test('a magnitude shows as showMagnitude says; the pool shows with showPool', async ({page}) => {
-    await define(page, 'loot', {
+    await define(page, 'heal', {
         near:{name:'Near', pool:9, magnitude:3, showMagnitude:{proximity:1}, showPool:true},
         secret:{name:'Secret', pool:9, magnitude:3, showMagnitude:'hidden'}
     });

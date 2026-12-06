@@ -218,14 +218,14 @@
 	
 	// Fixtures: what sits on the ground of a cell (on its open ground), and may do something
 	// when a piece of yours enters it. Each has a name, a description, a "type" ("heal":
-	// heals your pieces, "harm": hurts, "loot": gold, "feature": nothing, but it may be in
-	// the way; the game goes by the type, e.g. pieces keep off harm) and how it works (see
+	// heals your pieces, "harm": hurts, "feature": nothing, but it may be in the way; the
+	// game goes by the type, e.g. pieces keep off harm) and how it works (see
 	// js/hc/model/tile/Fixtures.js):
 	//   revealMode: when it shows: "instant" (default: once its cell is in sight),
 	//     "hidden" (once a piece of yours enters it) or {"proximity":n} (once a piece of
 	//     yours is within n cells).
-	//   pool: what it holds (HP, damage or gold): n, {"min":n, "max":n} (rolled when it's
-	//     made) or "infinite".
+	//   pool: what it holds (HP or damage): n, {"min":n, "max":n} (rolled when it's made)
+	//     or "infinite".
 	//   magnitude: what it gives each piece it affects, each time: n, {"min","max"} or
 	//     "pool" (default: all that's left).
 	//   showMagnitude: when its magnitude shows, as revealMode ("hidden": once used).
@@ -320,22 +320,6 @@
 			"magnitude":2,
 			"area":{"radius":1, "shape":"fade"},
 			"duration":"once"
-		},
-		
-		// Loot
-		"loot":{
-			"type":"loot",
-			"name":"Loot",
-			"description":"Gold for the taking.",
-			"pool":{"min":10, "max":30}
-		},
-		"cache":{
-			"type":"loot",
-			"name":"Cache",
-			"description":"Buried: you have to be close to find it, and closer to tell what's in it.",
-			"revealMode":{"proximity":2},
-			"pool":{"min":30, "max":60},
-			"showMagnitude":{"proximity":1}
 		},
 		
 		// Features (featureTable in the tile generators' attrs)

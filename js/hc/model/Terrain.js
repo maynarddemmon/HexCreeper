@@ -378,7 +378,7 @@
         roomFor: function(p, x, y) {return this.headroomAt(x, y) >= this.heightOf(p) - 1e-9;},
         
         /*  A terrain record for (x, y) (see above), with fields ({solid, top, hp, mix,
-            surface}): those given. (Heals, harms and loot are fixtures: see makeFixture.) */
+            surface}): those given. (Heals and harms are fixtures: see makeFixture.) */
         makeTerrain: function(x, y, fields = {}) {
             const t = {x, y};
             for (const k of TERRAIN_FIELDS) if (fields[k] != null) t[k] = fields[k];

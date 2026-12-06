@@ -89,6 +89,17 @@
             return f;
         }
         
+        // ---- What's on the ground (see Items.js) ----
+        /*  Whether there's anything on the ground on its cell (x, y). */
+        hasGround(x, y) {return !!this.game.groundAt(...this.at(x, y))?.inventory.items.length;}
+        
+        /*  Puts count items of the kind with id kind (gold coins, say) on the ground on its
+            cell (x, y), whatever the ground's limits. */
+        putItems(x, y, kind, count) {
+            const game = this.game;
+            game.addItem(game.groundAt(...this.at(x, y), true), game.makeItem(kind, count), true);
+        }
+        
         // ---- What's on a cell ----
         /*  The piece on its cell (x, y), or null. */
         pieceAt(x, y) {return this.game.pieceAt(...this.at(x, y));}

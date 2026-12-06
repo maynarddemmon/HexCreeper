@@ -29,9 +29,10 @@
     In the caverns, off the paths the tunnels take through them (so nothing cuts a cavern
     off), there are stalagmites and stalactites, and small clumps of holes (holeTable; pits
     and sinkholes are hollows: see Terrain.makeHole).
-    Heals, harms and loot (their tables) are on any open cell but the start, and
-    features (featureTable: barricades and the like) on cavern floor off the tunnels'
-    paths. The frequencies are how many per 1000 open cells.
+    Heals and harms (their tables), and piles of goldMin to goldMax gold coins on the
+    ground, are on any open cell but the start, and features (featureTable: barricades
+    and the like) on cavern floor off the tunnels' paths. The frequencies are how many per
+    1000 open cells.
     
     Cells are made as your pieces go, out to where they could see, a block at a time (the
     blocks are just bookkeeping: there are no quadrants). Everything comes from the game's
@@ -67,8 +68,8 @@
         attrs:{num, choice, table, pick},
         TileGenerator:{optionsOf},
         hex, hexDist,
-        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_LOOT, FIXTURE_FEATURE, fixtureOptions,
-        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, clamp
+        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions, ITEM_GOLD,
+        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, clamp, rollBetween
     } = pkg,
         
         {sqrt, sin, cos, atan2, hypot, ceil, floor, max, PI} = Math,
@@ -251,12 +252,14 @@
                 // ...and anywhere open.
                 num('healFrequency', 4, 0, 100),
                 num('harmFrequency', 4, 0, 100),
-                num('lootFrequency', 2, 0, 100),
+                num('goldFrequency', 2, 0, 100),
+                num('goldMin', 10, 1, 1000),           // how many gold coins a pile has, rolled
+                num('goldMax', 30, 1, 1000),
                 // ...and features (barricades and the like, which may be in the way) on
                 // cavern floor, off the tunnels' paths, so none cuts a cavern off.
                 num('featureFrequency', 5, 0, 100),
                 
-                // Which kinds, by weight (data/environs.json5; heals, harms and loot are fixtures:
+                // Which kinds, by weight (data/environs.json5; heals and harms are fixtures:
                 // see Fixtures.js).
                 table('holeTable', {pit:6, chasm:3, sinkhole:1}, optionsOf(pkg.surfaces)), // the surfaces holes are
                 table('surfaceTable', {loose_stone:2, mud:1, pool:1}, pkg.surfaceMixOptions()), // surface mixes
@@ -266,7 +269,6 @@
                 choice('baseMix', '', pkg.surfaceMixOptions(true)),
                 table('healTable', {heal:1}, fixtureOptions(FIXTURE_HEAL)),
                 table('harmTable', {harm:1}, fixtureOptions(FIXTURE_HARM)),
-                table('lootTable', {loot:1}, fixtureOptions(FIXTURE_LOOT)),
                 table('featureTable', {barricade:1}, fixtureOptions(FIXTURE_FEATURE)),
                 choice('rockSolid', 'cave_rock', optionsOf(pkg.solids)),
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
@@ -308,6 +310,7 @@
             a.cavernSizeMax = max(a.cavernSizeMin, a.cavernSizeMax);
             a.tunnelWidthMax = max(a.tunnelWidthMin, a.tunnelWidthMax);
             a.poolSizeMax = max(a.poolSizeMin, a.poolSizeMax);
+            a.goldMax = max(a.goldMin, a.goldMax);
             
             // Sites far enough apart that no two caverns touch, however they're moved, then
             // closer by crowding: at 100, 40% of that, so they overlap.
@@ -1522,18 +1525,19 @@
             return this.isCavernFloor(x, y, near) ? this.featureOf(x, y)?.fixture ?? null : null;
         },
         
-        // A heal, harm, loot or feature (fixture) the seed puts on open cell (x, y), as
-        // [type, subtype], or null. (A feature only goes on cavern floor: see makeBlock.)
+        // A heal, harm or feature (fixture) the seed puts on open cell (x, y), as [type,
+        // subtype], or a pile of gold, as [ITEM_GOLD], or null. (A feature only goes on
+        // cavern floor: see makeBlock.)
         fixtureOf: function(x, y) {
             const a = this.attrs,
                 rng = this.game.rngFor('cave-item', x + ',' + y),
                 roll = rng() * 1000,
                 type = roll < a.healFrequency ? FIXTURE_HEAL :
                     roll < a.healFrequency + a.harmFrequency ? FIXTURE_HARM :
-                    roll < a.healFrequency + a.harmFrequency + a.lootFrequency ? FIXTURE_LOOT :
-                    roll < a.healFrequency + a.harmFrequency + a.lootFrequency + a.featureFrequency ? FIXTURE_FEATURE : null,
-                subtype = type ? pick(a[type + 'Table'], rng) : undefined;
-            return subtype === undefined || (x === 0 && y === 0) ? null : [type, subtype];
+                    roll < a.healFrequency + a.harmFrequency + a.goldFrequency ? ITEM_GOLD :
+                    roll < a.healFrequency + a.harmFrequency + a.goldFrequency + a.featureFrequency ? FIXTURE_FEATURE : null,
+                subtype = type && type !== ITEM_GOLD ? pick(a[type + 'Table'], rng) : undefined;
+            return (type === ITEM_GOLD || subtype !== undefined) && !(x === 0 && y === 0) ? [type, subtype] : null;
         },
         
         // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
@@ -1632,7 +1636,8 @@
         },
         
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf), and fixtures on the open
-        // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf).
+        // ones (a doorway's door, a stalagmite or stalactite: formationOf, or fixtureOf, or
+        // its gold, on the ground).
         // Cells with terrain, a fixture or a piece already are left as they are. Then its
         // open ground raised or lowered as its relief makes it (see reliefAt), a hollow too,
         // what's on it kept.
@@ -1665,8 +1670,12 @@
                         } else if (formation && cells.isOpen(x, y)) {
                             cells.setFixture(x, y, formation, game.rngFor('rolls', k), FIXTURE_FEATURE);
                         } else if (cells.isOpen(x, y)) {
-                            const [type, fixture] = this.fixtureOf(x, y) ?? [];
-                            if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
+                            const [type, fixture] = this.fixtureOf(x, y) ?? [],
+                                a = this.attrs;
+                            if (type === ITEM_GOLD) {
+                                const count = rollBetween(a.goldMin, a.goldMax, game.rngFor('rolls', k));
+                                cells.putItems(x, y, ITEM_GOLD, count);
+                            } else if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
                                 cells.setFixture(x, y, fixture, game.rngFor('rolls', k), type);
                             }
                         }

@@ -261,7 +261,7 @@
             rnum('corePathLength', 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
             // how far apart (hexes) a level bridge and its twin on the same map must be (see Bridges.js)
             rnum('bridgeMinSeparation', 1, 1000),
-            // how far out of its way (steps) Explore goes for loot and heals (see Navigation.js)
+            // how far out of its way (steps) Explore goes for what it would pick up, and heals (see Navigation.js)
             rnum('exploreDetour', 0, 50),
             // turns till the game can be saved again (see Game.canSave; 0: no wait)
             rnum('saveLockout', 0, 1000000)

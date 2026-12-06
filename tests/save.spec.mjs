@@ -22,7 +22,7 @@ const snapshot = page => page.evaluate(() => {
         T = g.gameMap.tileGenerator,
         sorted = a => [...a].sort();
     return {
-        turn:g.turn, gold:g.goldHeld(), lootTaken:g.lootTaken, over:g.over, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius,
+        turn:g.turn, gold:g.goldHeld(), goldFound:g.goldFound, over:g.over, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius,
         pieces:[...g.pieces.values()].map(p => JSON.stringify(p)).sort(),
         terrain:[...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort(),
         components:[T.type, g.gameMap.spawnGenerator.type, g.gameMap.enemyAI.type, JSON.stringify(g.gameMap.enemyAI.attrs)], rules:JSON.stringify(g.gameMap.rules),
@@ -52,6 +52,38 @@ test('saving with the header button, then reloading, carries on the same game', 
     await page.reload();
     await waitForGame(page);
     expect(await snapshot(page)).toEqual(before);
+});
+
+test('Ctrl+S saves as the Save button does, asking first, with no dialog open; the browser never saves the page', async ({page}) => {
+    await startGame(page);
+    // (Whether the game kept the key from the browser)
+    await page.evaluate(() => {
+        window.addEventListener('keydown', e => {window.keptFromBrowser = e.defaultPrevented;}, true);
+    });
+    // (ControlOrMeta: ⌘ on a Mac, as the game takes it there, else Ctrl)
+    const kept = () => page.evaluate(() => window.keptFromBrowser),
+        asked = page.getByText(T('dlg-save-msg'), {exact:true}).filter({visible:true});
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(asked).toBeVisible();
+    expect(await kept()).toBe(true);
+    // With the dialog open it does nothing (no second dialog), still kept from the browser
+    await page.keyboard.press('ControlOrMeta+s');
+    expect(await kept()).toBe(true);
+    await button(page, CONFIRM).click();
+    await expect(page.getByText(T('dlg-save-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('btn-acknowledge')).click();
+    await expect(asked).toHaveCount(0);
+    expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('hc.save')).version, hc.app.game.canSave()]))
+        .toEqual([SAVE_VERSION, false]);
+    // Till it can be saved again (saveLockout), it does nothing, as the button does
+    await page.keyboard.press('ControlOrMeta+s');
+    expect(await kept()).toBe(true);
+    await expect(asked).toHaveCount(0);
+    // S alone still recenters, as ever (not a save)
+    await page.evaluate(() => {hc.app.game.gameMap.rules.saveLockout = 0;});
+    await page.keyboard.press('s');
+    expect(await kept()).toBe(true);
+    await expect(asked).toHaveCount(0);
 });
 
 test('a game\'s rules are saved with it, whatever its map now says', async ({page}) => {

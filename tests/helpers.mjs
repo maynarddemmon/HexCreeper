@@ -335,7 +335,7 @@ export const putTerrain = (page, x, y, what, id, props = {}) => page.evaluate(([
     return t;
 }, [x, y, what, id, props]);
 
-/*  Puts a fixture (heal, harm or loot) of kind subtype at (x, y), made as the game makes
+/*  Puts a fixture (a heal, a harm or a feature) of kind subtype at (x, y), made as the game makes
     them (Game.makeFixture), already revealed, with its magnitude shown, and props on top.
     Returns it. */
 export const putFixture = (page, x, y, subtype, props = {}) => page.evaluate(([x, y, subtype, props]) => {

@@ -6,14 +6,14 @@
     changes.
     
     Explore goes out of its way (see exploreGoal), up to the exploreDetour
-    rule's steps (8), for loot you know of (a loot tile; on the ground, more of what it
-    auto-collects, or a corpse it hasn't looked in, while it auto-collects anything: see
-    Collect.js, which picks it up once it's next to it) and, while any of its swarm is hurt,
-    a heal tile; Go to doesn't (it's in haste). */
+    rule's steps (8), for what it would pick up (on the ground, more of what it
+    auto-collects, gold always, or a corpse it hasn't looked in: see Collect.js, which picks
+    it up once it's next to it) and, while any of its swarm is hurt, a heal tile; Go to
+    doesn't (it's in haste). */
 (pkg => {
     'use strict';
     
-    const {cfg, AP_UNIT, EFFECT_EXHAUSTED, FIXTURE_LOOT, FIXTURE_HEAL} = pkg,
+    const {cfg, AP_UNIT, EFFECT_EXHAUSTED, FIXTURE_HEAL} = pkg,
         UNSEEN_COST = 3, // a step onto a cell you haven't seen counts as this many, so known ways come first
         SWARM_COST = 2,  // and onto one of the piece's swarm, which makes way (Follow), this many
         RADIUS = 120,    // the farthest a route goes, in steps (unseen ones counting as UNSEEN_COST)
@@ -128,12 +128,12 @@
         exploreField: function(p) {return this.goalField(p, this.exploreGoal(p).isGoal, false);},
         
         /*  Where piece p, exploring, heads next: {isGoal(x, y), radius}. A detour, if
-            there's one within the exploreDetour rule's steps: a loot tile you know of, a cell
-            on or next to ground you've seen with something it would collect (see
-            _collectOn; next to it, only one it would be in reach of from there: see
-            Terrain.reachOf), or, while any of its swarm (its whole tree) is hurt, a heal tile
-            you know of with something left in it. Else the nearest cell you've seen that's
-            next to one you haven't (where there's more to see). */
+            there's one within the exploreDetour rule's steps: a cell on or next to ground
+            you've seen with something it would collect (see _collectOn; next to it, only
+            one it would be in reach of from there: see Terrain.reachOf), or, while any of
+            its swarm (its whole tree) is hurt, a heal tile you know of with something left in
+            it. Else the nearest cell you've seen that's next to one you haven't (where
+            there's more to see). */
         exploreGoal: function(p) {
             const reach = this.gameMap.rules.exploreDetour ?? 0,
                 goals = new Set();
@@ -142,9 +142,9 @@
                 while (this.parent(top)) top = this.parent(top);
                 const hurt = this.group(top).some(q => this.isHurt(q)),
                     near = c => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= reach + 1;
-                for (const f of this.gameMap.fixtures.values()) {
-                    const wanted = f.type === FIXTURE_LOOT || (hurt && f.type === FIXTURE_HEAL);
-                    if (wanted && near(f) && this.fixtureAt(f.x, f.y) === f && (f.pool == null || f.pool > 0)) {
+                for (const f of hurt ? this.gameMap.fixtures.values() : []) {
+                    if (f.type === FIXTURE_HEAL && near(f) && this.fixtureAt(f.x, f.y) === f &&
+                        (f.pool == null || f.pool > 0)) {
                         goals.add(this.key(f.x, f.y));
                     }
                 }

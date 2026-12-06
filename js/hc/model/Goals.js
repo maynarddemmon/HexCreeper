@@ -22,8 +22,7 @@
             totalLevels:g => g.totalLevels(),
             piecesLost:g => g.piecesLost,
             piecesPlaced:g => g.piecesPlaced,
-            lootOpened:g => g.lootOpened,
-            lootTaken:g => g.lootTaken,
+            goldFound:g => g.goldFound,
             enemies:g => g.piecesOf('enemy').length,
             kills:g => g.kills,
             quadsVisited:g => g.gameMap.tileGenerator.visitedQuads?.size ?? 0, // with a generator that has quadrants

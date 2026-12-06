@@ -50,6 +50,14 @@
         // (Numbers in the header's color for them: see App.js)
         NUMBER = {fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorBtn},
         
+        // A skill's abilityExpr, its stats named ("(Strength + Agility) / 2"), or '' for one
+        // without any (Luck's 0)
+        abilityWords = expr => {
+            const WORD = /\b[a-z]+\b/g;
+            return (expr.match(WORD) ?? []).some(w => STATS.includes(w)) ?
+                expr.replace(WORD, w => STATS.includes(w) ? i18n('stat-' + w) : w) : '';
+        },
+        
         /*  How two skills ({skill (as describe has it: see CharacterSheet.show), rank (its
             group's, in order)}) sort by column id, ascending: those trained (or favored)
             first; XP by how far it is towards the next level. */
@@ -206,6 +214,7 @@
                     self.addRef(col, cell);
                     return [col, cell];
                 }));
+                self._cells = cells; // (see show and showBuy)
                 // (Numbers lined up under their headings, clear of a sorted one's chevron)
                 self._texts = {
                     group:cells.group.addText(CELL_PAD, '', {textColor:colorTextMuted}),
@@ -215,7 +224,6 @@
                 };
                 // (Its XP towards the next level, a bar as the info panel's XP bar (see
                 // index.html), the numbers its tooltip's)
-                self._xpCell = cells.xp;
                 self._xpBar = new pkg.Bar(cells.xp, {
                     x:CELL_PAD, valign:'middle', width:SKILL_COLUMNS.at(-1).width - 2*CELL_PAD, height:XP_BAR_HEIGHT,
                     color:'var(--xp-bar)'
@@ -245,6 +253,11 @@
                 self.plusBtn = step('plus', 1, 'sheet-raise');
             },
             
+            /*  Its − and + column shown (levelling) or not, as its heading is: the grid gives
+                a hidden heading's room to the others, moving their cells, but leaves this
+                one where it was, over the level's (its tooltip). */
+            showBuy: function(on) {this._cells.buy.setVisible(on);},
+            
             /*  Its Trained or Favored (col) shown checked or not: a box that can be changed
                 (enabled), with tip as its tooltip, else ✓ or nothing. */
             setBox: function(col, checked, enabled, tip) {
@@ -261,9 +274,11 @@
             /*  Shows skill (as describe has it: see CharacterSheet.show), as it would be,
                 what's changed from before (as it was) in green: lit up a little if it's
                 trained, a lot if it's favored (see index.html: --skill-trained,
-                --skill-favored); its level's parts its tooltip; its XP a bar, in numbers its
-                tooltip. Its words are dimmed if it can't be used (its boxes, which may still
-                train it, as they are), when level and value show as —, with no XP bar. */
+                --skill-favored); its level's parts its tooltip, and its value's (its level
+                and ability, with the stats that make that); its XP a bar, in numbers its
+                tooltip (each its cell's, so pointing anywhere in it shows it). Its words are
+                dimmed if it can't be used (its boxes, which may still train it, as they are),
+                when level and value show as —, with no XP bar. */
             show: function(skill, before) {
                 const self = this,
                     texts = self._texts,
@@ -281,10 +296,16 @@
                 put('level', now.level, was.level);
                 put('value', now.value, was.value);
                 const {start, earned, bought} = skill.parts,
-                    startTag = i18n(skill.trained ? 'sheet-skill-start-trained' : 'sheet-skill-start-untrained');
-                texts.level.setTooltip(skill.usable ?
+                    startTag = i18n(skill.trained ? 'sheet-skill-start-trained' : 'sheet-skill-start-untrained'),
+                    cells = self._cells,
+                    ability = Math.round(skill.ability * 10) / 10,
+                    from = abilityWords(skill.abilityExpr);
+                cells.level.setTooltip(skill.usable ?
                     i18n('tip-sheet-skill-level', start, startTag, earned, bought) : '');
-                self._xpCell.setTooltip(skill.usable ? skill.xp : '');
+                cells.value.setTooltip(!skill.usable ? '' : from ?
+                    i18n('tip-sheet-skill-value', skill.level, ability, from) :
+                    i18n('tip-sheet-skill-value-plain', skill.level, ability));
+                cells.xp.setTooltip(skill.usable ? skill.xp : '');
                 self._xpBar.setVisible(skill.usable);
                 self._xpBar.setShare(skill.share);
                 for (const text of Object.values(texts)) text.setOpacity(skill.usable ? 1 : UNUSABLE_OPACITY);
@@ -813,6 +834,7 @@
                     planned = plan.train.includes(id),
                     steps = levelling && skills.steppable(id, plan);
                 r.show(skill, before);
+                r.showBuy(levelling);
                 if (creating) {
                     r.setBox('trained', skill.trained, canTrain.includes(id));
                     r.setBox('favored', skill.favored, canFavor.includes(id));

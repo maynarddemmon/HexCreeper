@@ -259,14 +259,6 @@ const seeAround = page => page.evaluate(() => {
 });
 const firstStep = page => page.evaluate(() => hc.app.game.exploreRoute(hc.app.game.getPlayerCore())?.at(-1));
 
-test('exploring goes out of its way for loot you know of, within exploreDetour steps', async ({page}) => {
-    await seeAround(page);
-    await putFixture(page, -4, 0, 'loot');
-    expect(await firstStep(page)).toEqual([-4, 0]);
-    await page.evaluate(() => {hc.app.game.gameMap.rules.exploreDetour = 3;});
-    expect(await firstStep(page)).not.toEqual([-4, 0]);     // too far: the edge
-});
-
 test('exploring goes for a heal tile only while one of its swarm is hurt', async ({page}) => {
     await seeAround(page);
     await putFixture(page, -4, 0, 'heal', {pool:3});
@@ -280,7 +272,7 @@ test('exploring goes for a heal tile only while one of its swarm is hurt', async
     expect(await firstStep(page)).toEqual([-4, 0]);
 });
 
-test('exploring goes for gold it sees, if it auto-collects gold, and collects it from next to it; Go to doesn\'t', async ({page}) => {
+test('exploring goes out of its way for gold it sees, within exploreDetour steps, carrying none or a stack it collects onto, and collects it from next to it; Go to doesn\'t', async ({page}) => {
     await seeAround(page);
     const goal = () => page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -291,9 +283,22 @@ test('exploring goes for gold it sees, if it auto-collects gold, and collects it
         g.removeKind(g.getPlayerCore(), 'gold_coin', Infinity);
         g.addItem(g.groundAt(-4, 0, true), g.makeItem('gold_coin', 7), true);
     });
-    expect((await goal())[0]).not.toEqual([-3, 0]);   // (no gold of its own: no stack to collect onto)
-    await page.evaluate(() => hc.app.game.addItem(hc.app.game.getPlayerCore(), hc.app.game.makeItem('gold_coin', 1)));
-    expect(await goal()).toEqual([[-3, 0], [3, 0]]);       // (next to it is near enough)
+    // Carrying none, it goes for it (next to it is near enough), but not past exploreDetour
+    expect(await goal()).toEqual([[-3, 0], [3, 0]]);
+    await page.evaluate(() => {hc.app.game.gameMap.rules.exploreDetour = 2;});
+    expect((await goal())[0]).not.toEqual([-3, 0]);      // too far: the edge
+    await page.evaluate(() => {hc.app.game.gameMap.rules.exploreDetour = 8;});
+    // Carrying gold it doesn't collect onto, it leaves it; collecting onto that, it goes again
+    await page.evaluate(() => {
+        const g = hc.app.game, it = g.makeItem('gold_coin', 1);
+        delete it.autocollect;
+        g.addItem(g.getPlayerCore(), it);
+    });
+    expect((await goal())[0]).not.toEqual([-3, 0]);
+    await page.evaluate(() => {
+        hc.app.game.getPlayerCore().inventory.items.find(it => it.kind === 'gold_coin').autocollect = true;
+    });
+    expect(await goal()).toEqual([[-3, 0], [3, 0]]);
     const gold = () => page.evaluate(() => hc.app.game.goldHeld());
     const before = await gold();
     await page.keyboard.press('o');

@@ -12,7 +12,7 @@
         Liquids.js    liquids (mixes of fluids), and bodies: blood, and drink
         Needs.js      thirst, hunger, fatigue and rest
         Decayable.js  what rots, and when
-        Fixtures.js   heals, harms, loot, doors and other fixtures
+        Fixtures.js   heals, harms, doors and other fixtures
         Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
@@ -78,8 +78,7 @@
             this.combatLog = [];             // what happened in combat (see Combat.js; not saved)
             this.piecesLost = 0;             // player pieces destroyed
             this.piecesPlaced = 0;
-            this.lootOpened = 0;             // loot fixtures emptied
-            this.lootTaken = 0;              // gold taken from loot, spent or not
+            this.goldFound = 0;              // gold your pieces have picked up, spent or not (see Items.js)
             this.effects = [];               // transient visuals (floating text, flashes)
             this.pendingKills = [];          // kills of this action, their xp not given yet (see Skills.settleXp)
             this.pendingXp = new Map();      // what your pieces earned this action, not given yet (see Skills.earnXp)

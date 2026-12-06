@@ -71,9 +71,12 @@
     "corpse" if it doesn't say), holding all it had, named for it (see leaveRemains). A
     species whose corpse is "none" leaves nothing of itself, only what it had.
     
-    Gold is an item (ITEM_GOLD, gold coins): loot gives it to the piece that takes it (what
-    it can't carry falls on the ground), and placing a piece spends it (see spendGold).
-    Your gold is all your pieces carry (see goldHeld).
+    Gold is an item (ITEM_GOLD, gold coins): the tile generators leave piles of it on the
+    ground, the fallen carry it, chests hold it; any piece of yours picks it up (see
+    Collect.js), and placing a piece spends it (see spendGold). Your gold is all your
+    pieces carry (see goldHeld); what they've found (Game.goldFound) is all the gold that's
+    gone into what they carry from anywhere else (the ground, a corpse, a chest), but what
+    one of them left there (see _move, Collect.collectOnce), spent or not.
     
     A fixture can be a holder too: a container (a chest, a table: see Fixtures.js). What a
     piece of yours can get at (its reach: see reachHolders) is what it carries, the ground
@@ -1189,10 +1192,14 @@
         
         /** @private Piece p moves item id into the holder ref names, as much as fits (or no
             more than count, if given), for cost action points (moveProblem has said it
-            can). Returns what it moved, in words (see itemLabel). */
+            can). Returns what it moved, in words (see itemLabel). The gold in it is found
+            (see goldFound, above) if it goes from anywhere but your pieces into what one of
+            them carries, and none of them left it there. */
         _move: function(p, id, ref, cost, count = Infinity) {
             const found = this.reachItem(p, id),
                 {item, holder} = found,
+                yours = found.top.ref === 'piece' || found.top.ref.startsWith('party:'),
+                finds = !yours && !item.left && !!this._carrierOf(p, ref),
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
                 to = at ? this.groundAt(at.x, at.y, true) : this.reachHolder(p, ref),
@@ -1200,6 +1207,7 @@
                 label = this.itemLabel(item, n);
             this._unequip(item); // (it's no longer carried as it was)
             const moved = this.takeOut(holder, item, n);
+            if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
             // one, it can be again: see Collect.js)
             if (this._carrierOf(p, ref)) {

@@ -45,6 +45,13 @@ const skillCell = (page, id, col) => page.locator(`[data-skill="${id}"] [data-co
     },
     availableRow = page => page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-available'), {exact:true})}),
     rowColor = (page, id) => page.locator(`[data-skill="${id}"]`).evaluate(r => getComputedStyle(r).backgroundColor),
+    // The tooltip pointing at the middle of a skill's cell shows: what's there's (so nothing
+    // may cover the cell's own)
+    tipAt = (page, id, col) => skillCell(page, id, col).evaluate(cell => {
+        cell.scrollIntoView({block:'center'});
+        const r = cell.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[title]')?.title ?? null;
+    }),
     trainedBox = (page, name) => page.getByRole('checkbox', {name:T('sheet-skill-trained-box', name), exact:true}),
     favoredBox = (page, name) => page.getByRole('checkbox', {name:T('sheet-skill-favored-box', name), exact:true});
 
@@ -312,11 +319,22 @@ test.describe('on a cleared board', () => {
         // Clubs: 21 xp, 2 levels from it, and trained and favored; Unarmed: 1.5 xp, untrained
         expect(await texts('clubs', ['group', 'name', 'level', 'value'])).toEqual(['Weapons', 'Clubs', '3', String(3 + str)]);
         expect(await texts('unarmed', ['level', 'value'])).toEqual(['0', String(Math.floor((str + agl) / 2))]);
-        // Its XP a bar, the numbers its tooltip; its level's parts its level's tooltip
+        // Its XP a bar, the numbers its tooltip; its level's parts its level's tooltip, and its
+        // value's (its level, and its ability, with the stats that make that) its value's:
+        // each its cell's, which nothing covers
         await expect(skillCell(page, 'clubs', 'xp')).toHaveAttribute('title', T('sheet-skill-xp', '1', '10'));
         await expect(skillCell(page, 'unarmed', 'xp')).toHaveAttribute('title', T('sheet-skill-xp', '1.5', '10'));
-        await expect(skillCell(page, 'clubs', 'level').locator('[title]')).toHaveAttribute('title',
-            T('tip-sheet-skill-level', 1, T('sheet-skill-start-trained'), 2, 0));
+        const levelTip = T('tip-sheet-skill-level', 1, T('sheet-skill-start-trained'), 2, 0),
+            valueTip = T('tip-sheet-skill-value', 3, str, T('stat-str')),
+            luckLevel = await page.evaluate(() => hc.app.game.skillLevel(hc.app.game.getPlayerCore(), 'luck'));
+        await expect(skillCell(page, 'clubs', 'level')).toHaveAttribute('title', levelTip);
+        await expect(skillCell(page, 'clubs', 'value')).toHaveAttribute('title', valueTip);
+        await expect(skillCell(page, 'unarmed', 'value')).toHaveAttribute('title',
+            T('tip-sheet-skill-value', 0, (str + agl) / 2, `(${T('stat-str')} + ${T('stat-agl')}) / 2`));
+        await expect(skillCell(page, 'luck', 'value')).toHaveAttribute('title',
+            T('tip-sheet-skill-value-plain', luckLevel, 0));
+        expect([await tipAt(page, 'clubs', 'level'), await tipAt(page, 'clubs', 'value')])
+            .toEqual([levelTip, valueTip]);
         // Just showing, nothing can be changed: ✓ for what's trained and favored, no boxes
         await expect(page.getByRole('checkbox')).toHaveCount(0);
         expect(await texts('clubs', ['trained', 'favored'])).toEqual([ICONS.ICON_CHECKED, ICONS.ICON_CHECKED]);
