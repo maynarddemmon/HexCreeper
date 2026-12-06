@@ -302,7 +302,8 @@ test('a strike through the face lunges toward its target as seen from this side,
         const f = g.effects.find(fx => fx.bump?.from === c);
         // (Halfway through it)
         if (f) V.render(f.t0 + hc.animMs(hc.cfg.ANIM.BUMP_MS) / 2);
-        return {at:f && hc.hexDist(f, c), to:f?.bumpTo && hc.hexDist(f.bumpTo, c), target:f && [f.x, f.y], e:[e.x, e.y]};
+        return {at:f && hc.hexDist(f, c), to:f?.bump.to && hc.hexDist(f.bump.to, c), target:f && [f.x, f.y],
+            e:[e.x, e.y]};
     });
     // (Its target over there, far off as the world has it; the lunge toward it next to your core)
     expect(r.target).toEqual(r.e);

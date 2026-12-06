@@ -16,6 +16,10 @@
             if (this.offView) return;
             if (opts.follow != null && !this.pieces.has(opts.follow)) return;
             if (this.fxDelay && opts.bump) opts = {...opts, bump:null};
+            // (A bump goes toward (x, y) as seen from where its piece is now, before it moves
+            // on (into the cell of what it killed, say): through a bridge, where that is on
+            // its side, see Terrain.wayTo)
+            if (opts.bump?.from) opts = {...opts, bump:{...opts.bump, to:this.wayTo(opts.bump.from, {x, y}).to}};
             this.effects.push({
                 x, y, text, color, t0:this.actionStart() + (opts.delay || 0) + this.fxDelay,
                 ...opts
