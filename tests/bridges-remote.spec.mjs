@@ -286,6 +286,30 @@ test('the cell past the face taken, the step there is an attack on what\'s there
     expect(r).toEqual({mapId:'b', attack:true, sees:true, targets:true});
 });
 
+test('a strike through the face lunges toward its target as seen from this side, not where it is over there', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore();
+        g.playerAct(c, c.x, c.y - 1);
+        g.playerAct(c, c.x, c.y - 1);
+        const step = g.step(c.x, c.y, 0, -1),
+            e = g.addPiece('core', 'enemy', ...step, null, 'goblin');
+        hc.cfg.ANIM.on = true;
+        g.effects.length = 0;
+        g.playerAct(c, ...step);
+        V.panTo(...hc.hex.center(c.x, c.y), false, 40);
+        V.stopPan();
+        const f = g.effects.find(fx => fx.bump?.from === c);
+        // (Halfway through it)
+        if (f) V.render(f.t0 + hc.animMs(hc.cfg.ANIM.BUMP_MS) / 2);
+        return {at:f && hc.hexDist(f, c), to:f?.bumpTo && hc.hexDist(f.bumpTo, c), target:f && [f.x, f.y], e:[e.x, e.y]};
+    });
+    // (Its target over there, far off as the world has it; the lunge toward it next to your core)
+    expect(r.target).toEqual(r.e);
+    expect(r.at).toBeGreaterThan(100);
+    expect(r.to).toBe(1);
+});
+
 test('what your pieces see through the face is seen on the other map, and made there', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {

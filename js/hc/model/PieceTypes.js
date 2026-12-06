@@ -93,6 +93,7 @@
                     ctx.save();
                     ctx.beginPath(); ctx.arc(cx, cy, r - border / 2, 0, TWO_PI); ctx.clip();
                     ctx.globalAlpha = alpha * (inv ? 0.45 : 1);
+                    ctx.imageSmoothingQuality = 'high';
                     ctx.drawImage(face, cx - r, cy - r, 2 * r, 2 * r);
                     ctx.restore();
                 }

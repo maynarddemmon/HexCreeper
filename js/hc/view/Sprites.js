@@ -60,11 +60,13 @@
             if (!made.has(key)) {
                 if (!halves.has(path)) halves.set(path, [img]);
                 const steps = halves.get(path);
-                // (The halves down to the first no bigger than twice the size)
-                while ((full >> (steps.length - 1)) > 2 * size) {
-                    steps.push(scaled(steps.at(-1), full >> steps.length));
-                }
-                made.set(key, scaled(steps.at(-1), size));
+                // (From the smallest half at least the size, so less than twice it: made, with
+                // those before it, if it isn't yet. Not the smallest made so far, which may
+                // be smaller than the size, made for a smaller one, and blur scaled up.)
+                let i = 0;
+                while ((full >> (i + 1)) >= size) i++;
+                while (steps.length <= i) steps.push(scaled(steps.at(-1), full >> steps.length));
+                made.set(key, scaled(steps[i], size));
             }
             return made.get(key);
         },

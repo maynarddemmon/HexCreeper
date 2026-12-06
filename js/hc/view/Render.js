@@ -1785,8 +1785,14 @@
                 if (!f.bump || f.bump.from !== p) continue;
                 const age = (now - f.t0) / pkg.animMs(ANIM.BUMP_MS);
                 if (age >= 0 && age < 1) {
-                    const k = Math.sin(age * Math.PI) * 0.28 * ps;
-                    const [tx, ty] = cellCenter(f.x, f.y), dx = tx - sx, dy = ty - sy, len = Math.hypot(dx, dy) || 1;
+                    // (Toward its target as seen from it, from where it's drawn: through a
+                    // bridge, where the target is from its side, not where it is over there,
+                    // see Terrain.wayTo)
+                    f.bumpTo ??= game.wayTo(p, {x:f.x, y:f.y}).to;
+                    const k = Math.sin(age * Math.PI) * 0.28 * ps,
+                        [tx, ty] = cellCenter(place.x + f.bumpTo.x - p.x, place.y + f.bumpTo.y - p.y),
+                        dx = tx - sx, dy = ty - sy,
+                        len = Math.hypot(dx, dy) || 1;
                     sx += dx / len * k; sy += dy / len * k;
                 }
             }

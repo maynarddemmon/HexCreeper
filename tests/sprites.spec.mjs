@@ -78,6 +78,34 @@ test('a picture is made the size it\'s drawn at (in steps), halving down from th
     expect(r.big).toEqual(['HTMLImageElement', 512]);
 });
 
+test('a picture made bigger after a smaller one is as sharp as if it were made first: from a half at least its size', async ({page}) => {
+    const r = await page.evaluate(async () => {
+        const path = 'creature/goblin_1';
+        hc.sprites.get(path, 64);
+        while (!hc.sprites.isLoaded(path)) await new Promise(done => setTimeout(done, 20));
+        const pixels = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
+            // (What it should be: halved once from 512, then to 200)
+            img = hc.sprites.get(path, 600),
+            scaled = (src, w) => {
+                const c = document.createElement('canvas');
+                c.width = c.height = w;
+                const ctx = c.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(src, 0, 0, w, w);
+                return c;
+            },
+            want = pixels(scaled(scaled(img, 256), 200));
+        // (Small first, so the halves are made down past it)
+        hc.sprites.get(path, 16);
+        const got = hc.sprites.get(path, 200);
+        let most = 0;
+        pixels(got).forEach((v, i) => most = Math.max(most, Math.abs(v - want[i])));
+        return {size:got.width, most};
+    });
+    expect(r.size).toBe(200);
+    expect(r.most).toBeLessThanOrEqual(2);
+});
+
 test('a token shows its species\' picture inside its border; without one, or if it can\'t be loaded, it\'s as it was', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(async loaded => {
