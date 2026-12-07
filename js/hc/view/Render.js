@@ -54,6 +54,12 @@
         RELIEF_TINT_MAX = 0.3,
         LEDGE_WIDTH = 0.05,
         
+        // Pictures of what's spilled on a cell (a fluid's spill: see drawSpill): how big one
+        // is (of its cell) with as little as its spill's min, and how much deeper (mm) it is
+        // when it fills the cell.
+        SPILL_MIN = 0.45,
+        SPILL_FULL_MM = 2,
+        
         // How much of what's drawn over the board shows on a cell out of sight, as a cell
         // shows through the fog's dimming (--fog: 60% black)
         FOG_DIM = 0.4,
@@ -281,6 +287,56 @@
                 }
             }
             ctx.closePath();
+        },
+        
+        /*  What's spilled on open ground record t that's drawn as a picture (a fluid with a
+            spill: see items.json5): the deepest such fluid there, between its spill's min
+            and max, {spill, mm (how deep it is), under (the surface t would have without it,
+            which it's drawn over: blood on ice shows the ice)}; or null. Worked out once for
+            each record. */
+        spills = new WeakMap(),
+        spillOf = t => {
+            if (!t?.mix) return null;
+            let v = spills.get(t);
+            if (v === undefined) {
+                const game = pkg.app.game,
+                    perMm = pkg.TERRAIN_CELL_AREA * 1000;
+                v = null;
+                for (const [part, ml] of Object.entries(t.mix)) {
+                    const spill = pkg.items.get(part)?.spill,
+                        mm = ml / perMm;
+                    if (spill && mm >= spill.min && mm < spill.max && !(v?.mm >= mm)) v = {part, spill, mm};
+                }
+                if (v) {
+                    const {[v.part]:_, ...rest} = t.mix;
+                    v.under = game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap);
+                }
+                spills.set(t, v);
+            }
+            return v;
+        },
+        
+        /*  Draws what's spilled on open ground cell (x, y) (see spillOf) on its top (pts, its
+            corners on the screen; (cx, cy), its middle; sk, a hex's size there, in px): one
+            of its spill's images, picked by the cell (see hc.pickImage), turned one of six
+            ways by it, as big as how deep it is makes it (SPILL_MIN of the cell at its
+            spill's min, all of it from SPILL_FULL_MM), clipped to the top, alpha of it
+            showing. Nothing while it loads (see Sprites.js). */
+        drawSpill = ({spill, mm}, x, y, pts, cx, cy, sk, alpha) => {
+            const key = pkg.cellKey(x, y),
+                more = Math.max(0, mm - spill.min) / SPILL_FULL_MM,
+                size = 2 * HEX_RADIUS * sk * Math.min(1, SPILL_MIN + (1 - SPILL_MIN) * Math.sqrt(more)),
+                m = ctx.getTransform(),
+                img = pkg.sprites.get(pkg.pickImage(spill.images, key), size * Math.hypot(m.a, m.b));
+            if (!img) return;
+            ctx.save();
+            topPath(pts, cx, cy, 1);
+            ctx.clip();
+            ctx.translate(cx, cy);
+            ctx.rotate(pkg.hashString(key + '|turn') % 6 * Math.PI / 3);
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(img, -size / 2, -size / 2, size, size);
+            ctx.restore();
         },
         
         /*  A wall's outline, in color, along the edges of its top (pts, its corners on the
@@ -556,10 +612,14 @@
                     cy = H2 + (wy - camY) * sk,
                     // Its own color (null: plain ground's), how see-through it's drawn, and
                     // what lies on it, a column's surface (if not plain)
+                    // (What's spilled on it, drawn as a picture over what's under it: see
+                    // spillOf)
+                    spill = !wall && !hole && !column ? spillOf(t) : null,
+                    seen = spill ? spill.under : surface,
                     own = wall ? dataColor(solid?.fillColor, '--solid') :
                         hole ? dataColor(surface?.fillColor, '--hole') :
                             column ? dataColor(column.fillColor, '--solid') :
-                                t && surface !== plain ? dataColor(surface?.fillColor, '--bg') : null,
+                                t && seen !== plain ? dataColor(seen?.fillColor, '--bg') : null,
                     alpha = wall ? solidFillAlpha(solid) : 1,
                     over = column && surface !== plain ? dataColor(surface?.fillColor, '--bg') : null,
                     // (The floor and the visited tint, under what isn't opaque)
@@ -622,6 +682,9 @@
                 ctx.fillStyle = tone(cutFace ? cutColor(top) : top);
                 ctx.fill();
                 if (record) V.addDrawn(x, y, pts);
+                // What's spilled on it, as a picture (under the fog, faded as much as the
+                // fog covers)
+                if (spill) drawSpill(spill, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
                 
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
                 // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]

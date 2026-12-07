@@ -81,6 +81,13 @@
 	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
 	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
 	//              it stays)
+	//   spill:     for a fluid, pictures of it lying on open ground, {"image":{"name",
+	//              "count"} (as a species' image: see entities.json5; files in
+	//              img/sprites/decals/), "min":mm, "max":mm}: drawn on a cell with at least
+	//              min of it (0.1 if not given) and less than max (Infinity if not given:
+	//              past it, a pool, its surface's color), over the surface the cell would
+	//              have without it, one picture a cell, picked and turned by the cell, bigger
+	//              the more there is (see js/hc/view/Render.js: drawSpill)
 	//   soaks:     for a loose material, the share of its depth of liquid it soaks up
 	//              (gravel a tenth), which doesn't run (see Flow.js)
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
@@ -588,6 +595,8 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.5,
+			// (Drawn as splatters, but in a pool of it: see the blood_pool surface)
+			"spill":{"image":{"name":"blood", "count":16}, "max":50},
 			"dose":250,
 			"quench":60,
 			"satiates":20

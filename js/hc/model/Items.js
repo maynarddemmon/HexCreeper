@@ -123,11 +123,23 @@
                 {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []]} : null;
         },
         
+        /*  A fluid's spill as the data has it (see items.json5), {images (paths: see
+            hc.imagePaths; named for the fluid, id, if not given), min, max (mm)}; null for
+            none; or undefined if it isn't one. */
+        parseSpill = (v, fluid, id) => {
+            if (v === undefined || v === null) return null;
+            const {min = 0.1, max = Infinity} = isObj(v) ? v : {},
+                images = isObj(v) ? pkg.imagePaths(v.image, 'decals/', id) : null;
+            return fluid && images?.length && isNum(min) && min >= 0 && isNum(max) && max > min ?
+                {images, min, max} : undefined;
+        },
+        
         /*  An item kind as the data has it, made usable ({plural, material, volume,
             weight, capacity, stack, inventory}: inventory null if it holds nothing; for a
-            fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js), or
-            null if it isn't. */
-        parseItem = entry => {
+            fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js; for a
+            fluid, spill, how it's drawn on the ground, or null: see parseSpill), or null if it
+            isn't. */
+        parseItem = (entry, id) => {
             const material = entry.material === undefined ? null : pkg.solids.getMaterial(entry.material) ?? undefined,
                 volume = entry.volume,
                 capacity = entry.capacity ?? 1,
@@ -143,6 +155,7 @@
                     soaks = FLUID_FLOW.soaks
                 } = entry,
                 decay = parseDecay(entry.decay),
+                spill = parseSpill(entry.spill, entry.fluid === true, id),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
@@ -155,7 +168,8 @@
                     decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
                     typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
                     typeof loose === 'boolean' && (!loose || fluid) && isNum(flow) && flow >= 0 && flow <= 1 &&
-                    [film, evaporates].every(v => isNum(v) && v >= 0) && isNum(soaks) && soaks >= 0 && soaks <= 1;
+                    [film, evaporates].every(v => isNum(v) && v >= 0) && isNum(soaks) && soaks >= 0 && soaks <= 1 &&
+                    spill !== undefined;
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
@@ -163,7 +177,7 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
-                flow, film, evaporates, soaks
+                flow, film, evaporates, soaks, spill
             } : null;
         },
         

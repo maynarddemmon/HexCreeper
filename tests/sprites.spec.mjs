@@ -143,3 +143,62 @@ test('a token shows its species\' picture inside its border; without one, or if 
     expect(r.goblin[1]).toBeGreaterThan(r.goblin[2]);
     expect(r.missing).toBe(1);
 });
+
+test('a fluid\'s spill: blood\'s 16 pictures; drawn on a cell with it over the surface it would have without it, bigger the more there is, none in a pool', async ({page}) => {
+    await clearBoard(page);
+    const r = await page.evaluate(async items => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), path = 'decals/blood_2',
+            blood = hc.items.get('blood'),
+            perMm = hc.TERRAIN_CELL_AREA * 1000;
+        hc.sprites.get(path, 64);
+        while (!hc.sprites.isLoaded(path)) await new Promise(done => setTimeout(done, 20));
+        // (Given one picture)
+        blood.spill = {images:[path], min:0.1, max:50};
+        hc.cfg.VISION.fog = false;
+        // Blood, 0.2 and 2 mm deep; 2 mm on loose stone; and a pool of it, 60 mm
+        const cells = [[2, {blood:0.2}], [4, {blood:2}], [6, {blood:2, gravel:30}], [8, {blood:60}]];
+        const shot = () => {
+            // (New records each time: what's spilled is worked out once for each, see
+            // Render.spillOf)
+            for (const [dx, mms] of cells) {
+                const x = c.x + dx, y = c.y;
+                g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {
+                    mix:Object.fromEntries(Object.entries(mms).map(([part, mm]) => [part, mm * perMm]))
+                }));
+            }
+            g.world.changed();
+            V.panTo(...hc.hex.center(c.x + 5, c.y), false, 60);
+            V.stopPan();
+            V.render(performance.now());
+            const ctx = V.canvas.getContext('2d');
+            // (Its pixels round its middle, inside its top: how many are red; and the color
+            // at its edge, between the hex's corners)
+            return cells.map(([dx]) => {
+                const [sx, sy] = V.cellCenter(c.x + dx, c.y), d = V.dpr, half = Math.round(15 * d),
+                    px = ctx.getImageData(Math.round(sx * d) - half, Math.round(sy * d) - half, 2 * half, 2 * half).data,
+                    edge = ctx.getImageData(Math.round(sx * d), Math.round((sy - 22) * d), 1, 1).data;
+                let red = 0;
+                for (let i = 0; i < px.length; i += 4) if (px[i] > 120 && px[i] > 2 * px[i + 1]) red++;
+                return {red, edge:[...edge].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('')};
+            });
+        };
+        const drawn = shot();
+        blood.spill = null;
+        const plain = shot();
+        // (The data's: 16 of them)
+        hc.items.define(items);
+        return {drawn, plain, spill:hc.items.get('blood').spill};
+    }, readData('items.json5', {real:true}).items);
+    const [little, more, stone, pool] = r.drawn;
+    expect(r.spill).toEqual({images:Array.from({length:16}, (_, i) => 'decals/blood_' + i), min:0.1, max:50});
+    // (A picture: some of it red, more the more there is)
+    expect(little.red).toBeGreaterThan(0);
+    expect(more.red).toBeGreaterThan(little.red * 1.5);
+    // (Round it, the surface without the blood: the plain floor, loose stone; not the
+    // bloodstain's color, as with no pictures)
+    expect(r.plain[0].edge).toBe('5c1a1a');
+    expect(little.edge).not.toBe(r.plain[0].edge);
+    expect(stone.edge).toBe('4e4b47');
+    // (A pool: its own color, as with no pictures)
+    expect(pool).toEqual(r.plain[3]);
+});
