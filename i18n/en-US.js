@@ -466,7 +466,7 @@ myt.I18N.setDictionary({
 "sheet-description":"Description",
 "sheet-species":"Species",
 "sheet-background":"Background",
-"sheet-stat-needs":"What it is now, for its needs ($0); its own in brackets.",
+"sheet-stat-needs":"What it is now, for its needs and load ($0); its own in brackets.",
 "sheet-points":"Available Points",
 "sheet-raise":"Raise $0",
 "sheet-lower":"Lower $0",

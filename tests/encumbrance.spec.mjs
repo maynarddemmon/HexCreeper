@@ -3,7 +3,8 @@ import {startGame, clearBoard, T, INVENTORY_TITLE} from './helpers.mjs';
 
 /*  An empty board, the core carrying nothing, able to carry 1 kg and 1 L (carryWeight and
     carryVolume pinned; placing free, so it has no gold to carry), encumbrance doing what
-    the data has it do (1.1 to 1.25: the tests' rules have it do nothing), and three kinds
+    the data has it do (recovery 1.25 to 0.5, agl and dex 1 up or down: the tests' rules
+    have it do nothing), and three kinds
     of known weight and volume:
     a "weight" (iron helm: 500 g, 100 mL), a "bulk" (belt pouch: 100 g, 500 mL) and a
     "blade" (dagger: 400 g, 200 mL, which equips). */
@@ -15,7 +16,8 @@ test.beforeEach(async ({page}) => {
         Object.assign(g.gameMap.rules, {
             carryWeight:'1000', carryVolume:'1000', carryCapacity:'10', equippedWeight:0.75, equippedVolume:0.5,
             lowerEncumbrance:25, upperEncumbrance:75,
-            unencumberedRecovery:1.1, unencumberedMaxRecovery:1.25, encumberedCost:1.1, encumberedMaxCost:1.25,
+            unencumberedAPRecovery:1.25, encumberedAPRecovery:0.5, encumbranceAPRecoveryCurve:2,
+            unencumberedStats:{agl:'1', dex:'1'}, encumberedStats:{agl:'-1', dex:'-1'},
             apPool:'10', apRecovery:'1', actionCost:'1', takeCost:'0.25', placeCost:'0'
         });
         Object.assign(hc.items.get('iron_helm'), {weight:500, volume:100});
@@ -48,37 +50,58 @@ test('what\'s equipped weighs 3/4 and takes 1/2 the room, on a piece (not on a c
     expect(r[1]).toMatchObject({weight:800, volume:400});
 });
 
-test('encumbrance is by weight only: low gets more back each turn, high costs more, each in a line to its most', async ({page}) => {
+test('encumbrance is by weight only: low adds to stats and gets more back each turn, high takes from them and gets less, along a curve', async ({page}) => {
     const at = async kinds => {
         await page.evaluate(() => {hc.app.game.getPlayerCore().inventory = {items:[]};});
         for (const k of kinds) await give(page, k);
         return page.evaluate(() => {
-            const g = hc.app.game, c = g.getPlayerCore();
+            const g = hc.app.game, c = g.getPlayerCore(), vars = g.statVars(c);
             return {
-                e:g.encumbrance(c), level:g.encumbranceLevel(c),
-                cost:g.encumberedCostFactor(c), back:g.unencumberedRecoveryFactor(c),
-                action:g.actionCost(c), take:g.takeCost(c), recovery:g.apRecovery(c)
+                e:g.encumbrance(c), level:g.encumbranceLevel(c), back:g.encumbranceAPRecoveryFactor(c),
+                action:g.actionCost(c), take:g.takeCost(c), recovery:g.apRecovery(c),
+                stats:[vars.agl - c.stats.agl, vars.dex - c.stats.dex, vars.str - c.stats.str], does:g.encumbranceDoes(c)
             };
         });
     };
-    // Nothing: 1.25 back; a quarter less of the way to the lower: in a line
+    // How far along a tail is at t into it, with the curve 2: from its end in, by hc.approach
+    const along = t => 1 - (1 - Math.exp(-2 * (1 - t))) / (1 - Math.exp(-2));
+    // Nothing: 1.25 back, agl and dex 1 up; costs as ever
     const none = await at([]);
-    expect(none).toMatchObject({e:0, level:'low', cost:1, back:1.25, action:100, take:25, recovery:125});
-    // 100 g: 10%, 1.25 - 0.15 × 10/25
+    expect(none).toMatchObject({e:0, level:'low', back:1.25, action:100, take:25, recovery:125, stats:[1, 1, 0], does:true});
+    // 100 g: 10%, 0.6 into the low tail: hardly a third of the way from 1 (a straight line'd be 0.6)
     const pouch = await at(['belt_pouch']);
-    expect(pouch.level).toBe('low');
-    expect(pouch.back).toBeCloseTo(1.19, 6);
-    // 500 g: half, in the middle; volume (500 mL more) doesn't count
+    expect(pouch).toMatchObject({level:'low', stats:[1, 1, 0]});
+    expect(pouch.back).toBeCloseTo(1 + 0.25 * along(0.6), 9);
+    expect(along(0.6)).toBeCloseTo(0.363, 3);
+    // 600 g: in the middle, as ever; volume (500 mL more) doesn't count
     expect(await at(['iron_helm', 'belt_pouch']))
-        .toMatchObject({e:0.6, level:'mid', cost:1, back:1, action:100, recovery:100});
-    // 900 g: 90%, high: 1.1 + 0.15 × 15/25
+        .toMatchObject({e:0.6, level:'mid', back:1, action:100, recovery:100, stats:[0, 0, 0], does:false});
+    // 900 g: 90%, high, 0.6 into the high tail; agl and dex 1 down; costs as ever
     const heavy = await at(['iron_helm', 'dagger']);
-    expect(heavy.level).toBe('high');
-    expect(heavy.cost).toBeCloseTo(1.19, 6);
-    expect(heavy).toMatchObject({action:119, take:30, recovery:100});
-    // All it can: 1.25
-    const full = await at(['iron_helm', 'iron_helm']);
-    expect(full).toMatchObject({e:1, cost:1.25, action:125});
+    expect(heavy).toMatchObject({level:'high', action:100, take:25, recovery:82, stats:[-1, -1, 0], does:true});
+    expect(heavy.back).toBeCloseTo(1 - 0.5 * along(0.6), 9);
+    // All it can: half back
+    expect(await at(['iron_helm', 'iron_helm'])).toMatchObject({e:1, back:0.5, recovery:50, stats:[-1, -1, 0]});
+    // With no curve, a straight line
+    await page.evaluate(() => {hc.app.game.gameMap.rules.encumbranceAPRecoveryCurve = 0;});
+    expect((await at(['iron_helm', 'dagger'])).back).toBeCloseTo(0.7, 9);
+});
+
+test('what the load does to stats goes by its stats without it: a misfit it makes doesn\'t weigh more', async ({page}) => {
+    // A helm worn that needs 10 dex at the least (its hardMin; worn past it, it weighs
+    // double): the core has 10, so it fits, weighing 3/4 of 1.1 kg, 82.5% of what it can
+    // carry: encumbered, dex 1 down to 9. Weighed with that, it'd be a misfit, weighing
+    // twice that, and overloaded; it's weighed with dex as it is without its load.
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kind = hc.items.get('iron_helm');
+        c.stats.dex = 10;
+        Object.assign(kind, {weight:1100, equip:{...kind.equip, requires:{dex:{min:10, max:null, hardMin:10, hardMax:null}}}});
+        const it = g.makeItem('iron_helm');
+        it.equipped = true;
+        g.addItem(c, it, true);
+        return {dex:g.statVars(c).dex, e:g.encumbrance(c), level:g.encumbranceLevel(c), over:g.isOverloaded(c)};
+    });
+    expect(r).toEqual({dex:9, e:0.825, level:'high', over:false});
 });
 
 test('overloaded (once something\'s unequipped, say): it can\'t step, jump or swap, but can attack; dropping puts it right', async ({page}) => {
@@ -95,7 +118,7 @@ test('overloaded (once something\'s unequipped, say): it can\'t step, jump or sw
         g.addItem(c, g.makeItem('belt_pouch'), true);  // 1000 g, 800 mL; and another
         g.addItem(c, g.makeItem('belt_pouch'), true);  // 1100 g, 1300 mL: overloaded
         c.ap = 1000;
-        out.over = [g.isOverloaded(c), g.encumbranceLevel(c), g.encumberedCostFactor(c)];
+        out.over = [g.isOverloaded(c), g.encumbranceLevel(c), g.encumbranceAPRecoveryFactor(c)];
         out.moves = g.legalMoves(c).filter(m => !m.attack).length;
         out.jumps = g.jumpTargets(c).length;
         out.swap = g.swapTargets(g.pieceAt(1, 0)).length;
@@ -108,7 +131,7 @@ test('overloaded (once something\'s unequipped, say): it can\'t step, jump or sw
         return out;
     }, dagger);
     expect(r).toEqual({
-        before:[false, true], unequip:true, over:[true, 'over', 1.25], moves:0, jumps:0, swap:0, attacks:1, attack:true,
+        before:[false, true], unequip:true, over:[true, 'over', 0.5], moves:0, jumps:0, swap:0, attacks:1, attack:true,
         after:[false, true]
     });
 });

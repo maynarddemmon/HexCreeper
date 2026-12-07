@@ -548,21 +548,19 @@
             act), and what it gets back a turn. */
         apMax: function(p) {return Math.max(AP_UNIT, this.actionCost(p), this.apRule('apPool', p));},
         // (What its needs add to its recovery too: see Needs.js.)
-        // (And for carrying little, it's more: see Items.unencumberedRecoveryFactor.)
+        // (And what it carries: more for little, less for a lot: see
+        // Items.encumbranceAPRecoveryFactor.)
         apRecovery: function(p) {
             const base = this.apRule('apRecovery', p) + Math.round(AP_UNIT * this.needsEffect(p, 'Recovery'));
-            return Math.max(0, Math.round(base * this.unencumberedRecoveryFactor(p)));
+            return Math.max(0, Math.round(base * this.encumbranceAPRecoveryFactor(p)));
         },
         
         /*  What an action costs piece p (a jump too): at least MIN_COST. */
-        actionCost: function(p) {return this.burdened(p, this.apRule('actionCost', p));},
+        actionCost: function(p) {return this.costing(this.apRule('actionCost', p));},
         
-        /*  What an action costing cost costs piece p, for its encumbrance (see
-            Items.encumberedCostFactor), rounded: at least MIN_COST. Every action point cost
-            is (a move's, by its action's). */
-        burdened: function(p, cost) {
-            return Math.max(MIN_COST, Math.round(cost * this.encumberedCostFactor(p)));
-        },
+        /*  What an action costing cost (hundredths) costs, rounded: at least MIN_COST.
+            Every action point cost is (a move's, by its action's). */
+        costing: function(cost) {return Math.max(MIN_COST, Math.round(cost));},
         
         /*  What piece p spends on move m (from legalMoves or resolveStep): an action for an
             attack; for a step, an action times the dearest step of the pieces it moves (see
@@ -615,31 +613,31 @@
         // (housekeeping, before the countdown), up to its max. It has rallied for the
         // rallyRefresh rule's turns (counting from then), and can't rally again until both
         // are over.
-        rallyCost: function(p) {return this.burdened(p, this.apRule('rallyCost', p));},
+        rallyCost: function(p) {return this.costing(this.apRule('rallyCost', p));},
         
         // ---- Items ----
         // What taking an item, dropping one and transferring one cost a piece (see
         // Items.js): the takeCost, dropCost and transferCost rules' action points (at
         // least MIN_COST).
-        takeCost: function(p) {return this.burdened(p, this.apRule('takeCost', p));},
-        dropCost: function(p) {return this.burdened(p, this.apRule('dropCost', p));},
-        transferCost: function(p) {return this.burdened(p, this.apRule('transferCost', p));},
-        equipCost: function(p) {return this.burdened(p, this.apRule('equipCost', p));},
+        takeCost: function(p) {return this.costing(this.apRule('takeCost', p));},
+        dropCost: function(p) {return this.costing(this.apRule('dropCost', p));},
+        transferCost: function(p) {return this.costing(this.apRule('transferCost', p));},
+        equipCost: function(p) {return this.costing(this.apRule('equipCost', p));},
         // What equipping (or unequipping) item it costs piece p: its kind's equip cost, if
         // it has one (at least MIN_COST), else the equipCost rule's.
         equipCostOf: function(p, it) {
             const cost = this.itemKind(it).equip?.cost;
-            return cost == null ? this.equipCost(p) : this.burdened(p, cost * AP_UNIT);
+            return cost == null ? this.equipCost(p) : this.costing(cost * AP_UNIT);
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
         // one (at least MIN_COST), else the consumeCost rule's; and what filling a flask
         // costs (the fillCost rule's), and pouring one out (pourCost's).
         consumeCostOf: function(p, it) {
             const cost = this.itemKind(it).consumeCost;
-            return this.burdened(p, cost == null ? this.apRule('consumeCost', p) : cost * AP_UNIT);
+            return this.costing(cost == null ? this.apRule('consumeCost', p) : cost * AP_UNIT);
         },
-        fillCost: function(p) {return this.burdened(p, this.apRule('fillCost', p));},
-        pourCost: function(p) {return this.burdened(p, this.apRule('pourCost', p));},
+        fillCost: function(p) {return this.costing(this.apRule('fillCost', p));},
+        pourCost: function(p) {return this.costing(this.apRule('pourCost', p));},
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
             return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&

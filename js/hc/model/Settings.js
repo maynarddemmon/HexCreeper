@@ -240,16 +240,18 @@
             // (see Items.carriedWeight)
             rnum('misfitWeight', 1, 10, 0.25),
             // Encumbrance, the weight a piece carries of the most it can (see Items.js): up to
-            // lowerEncumbrance (%) its recovery is unencumberedMaxRecovery times as much with
-            // nothing, falling to unencumberedRecovery at lowerEncumbrance; from
-            // upperEncumbrance its costs are encumberedCost times as much, rising to
-            // encumberedMaxCost at its most.
+            // lowerEncumbrance (%) its stats get unencumberedStats, from upperEncumbrance
+            // encumberedStats (each a formula for every stat, or {stat:formula} for some);
+            // its AP recovery is as ever between them, rising to unencumberedAPRecovery times
+            // as much carrying nothing, falling to encumberedAPRecovery at its most, along a
+            // curve encumbranceAPRecoveryCurve bends (0: a straight line).
             rnum('lowerEncumbrance', 0, 100),
             rnum('upperEncumbrance', 0, 100),
-            rnum('unencumberedRecovery', 0, 10, 0.05),
-            rnum('unencumberedMaxRecovery', 0, 10, 0.05),
-            rnum('encumberedCost', 0, 10, 0.05),
-            rnum('encumberedMaxCost', 0, 10, 0.05),
+            rnum('unencumberedAPRecovery', 0, 10, 0.05),
+            rnum('encumberedAPRecovery', 0, 10, 0.05),
+            rnum('encumbranceAPRecoveryCurve', 0, 10, 0.25),
+            rexprTable('unencumberedStats', STATS, STAT_VARS),
+            rexprTable('encumberedStats', STATS, STAT_VARS),
             // And what the ground of a cell can hold.
             rnum('groundCapacity', 0, 1000000),
             rnum('groundWeight', 0, 1000000000),  // (grams)

@@ -142,12 +142,7 @@
         
         // Piece p's encumbrance in a word, if it does something ("Burdened", "Overloaded"),
         // or ''
-        encumbranceWord = p => {
-            const level = game.encumbranceLevel(p),
-                does = level === 'over' || (level === 'high' && game.encumberedCostFactor(p) !== 1) ||
-                    (level === 'low' && game.unencumberedRecoveryFactor(p) !== 1);
-            return does ? i18n('encumbrance-' + level) : '';
-        },
+        encumbranceWord = p => game.encumbranceDoes(p) ? i18n('encumbrance-' + game.encumbranceLevel(p)) : '',
         
         /*  Piece p's encumbrance (see Items.js), for a bar: {value, max (the weight it
             carries, and the most it can), text (as a %), marks (at lowerEncumbrance and
@@ -346,8 +341,15 @@
                 },
                 statMax:stat => game.statRange(p, stat)[1],
                 describe:describePiece,
-                needsStats:q => game.hasNeeds(q) ? game.needsStats(q) : null,
-                needsWhy:q => i18n('sheet-stat-needs', game.needWords(q)),
+                // (What its needs and its load do to its stats: see Needs.statVars)
+                needsStats:q => {
+                    const needs = game.hasNeeds(q) ? game.needsStats(q) : null,
+                        load = game.encumbranceStats(q);
+                    if (!needs && !load) return null;
+                    return Object.fromEntries(pkg.STATS.map(s => [s, (needs?.[s] ?? 0) + (load?.[s] ?? 0)]));
+                },
+                needsWhy:q => i18n('sheet-stat-needs',
+                    [game.needWords(q), encumbranceWord(q)].filter(Boolean).join(', ')),
                 preview:(adds, plan) => game.withSkillPlan(game.withStats(p, adds), plan),
                 // What it can do with its skill points (see Skills.spendSkillPoints)
                 skills:{

@@ -97,7 +97,7 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            Subtypes, isObj, attrs:{evaluate}, Decayable:{parseDecay},
+            Subtypes, isObj, attrs:{evaluate, evaluateTable}, Decayable:{parseDecay}, approach,
             STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween
@@ -532,27 +532,42 @@
         // ---- Encumbrance ----
         // How much a piece of yours carries weighs on it: the weight it carries, of the
         // most it can (see inventoryLimits; volume doesn't encumber). Low (up to the
-        // lowerEncumbrance rule's %), it gets back more action points each turn (see
-        // Combat.apRecovery); high (from upperEncumbrance), all it does costs more (see
-        // Combat.burdened). Carrying more than it can, by weight or volume (as it can,
-        // once it unequips something, or its str or con is down), it's overloaded: it
-        // can't move (see Movement.js), but it can do anything else, to put it right.
+        // lowerEncumbrance rule's %), its stats get the unencumberedStats rule; high (from
+        // upperEncumbrance), encumberedStats (see encumbranceStats). Its action point
+        // recovery is as ever between them, more the less it carries below, less the more
+        // above (see encumbranceAPRecoveryFactor, Combat.apRecovery). Carrying more than it
+        // can, by weight or volume (as it can, once it unequips something, or its str or
+        // con is down), it's overloaded: it can't move (see Movement.js), but it can do
+        // anything else, to put it right; its encumbrance is high, all the more.
         
         /*  How encumbered piece p is: the weight it carries over the most it can (1 for all
             it can; more, overloaded), or null if it isn't yours. */
         encumbrance: function(p) {
             if (p?.owner !== 'player') return null;
-            const weight = this.inventoryTotals(p).weight,
-                most = this.inventoryLimits(p).weight;
+            const {totals:{weight}, limits:{weight:most}} = this.weighLoad(p);
             return most > 0 ? weight / most : weight > 0 ? Infinity : 0;
         },
         
         /*  Whether piece p (yours) carries more than it can, by weight or volume. */
         isOverloaded: function(p) {
             if (p?.owner !== 'player') return false;
-            const totals = this.inventoryTotals(p),
-                limits = this.inventoryLimits(p);
+            const {totals, limits} = this.weighLoad(p);
             return totals.weight > limits.weight || totals.volume > limits.volume;
+        },
+        
+        /*  What piece p carries, and the most it can: {totals, limits} (see
+            inventoryTotals, inventoryLimits), with its stats as they'd be without what its
+            load does to them (see encumbranceStats): what it carries weighs as much with a
+            stat its load takes off as without it (a misfit by it isn't weighed double),
+            and the most it can carry doesn't go by its load. */
+        weighLoad: function(p) {
+            const was = this._weighingLoad;
+            this._weighingLoad = true;
+            try {
+                return {totals:this.inventoryTotals(p), limits:this.inventoryLimits(p)};
+            } finally {
+                this._weighingLoad = was;
+            }
         },
         
         /*  Piece p's encumbrance, in a word: 'over' (overloaded), 'high' (from
@@ -564,27 +579,51 @@
                 e <= this.gameMap.rules.lowerEncumbrance / 100 ? 'low' : 'mid';
         },
         
-        /*  What piece p's action point costs are times, for its encumbrance: 1 below the
-            upperEncumbrance rule's %, from there encumberedCost rising in a line to
-            encumberedMaxCost at all it can carry (and more). */
-        encumberedCostFactor: function(p) {
-            const e = this.encumbrance(p), {upperEncumbrance, encumberedCost, encumberedMaxCost} = this.gameMap.rules,
-                upper = upperEncumbrance / 100;
-            if (e === null || e < upper) return 1;
-            const t = upper < 1 ? Math.min(1, (e - upper) / (1 - upper)) : 1;
-            return encumberedCost + (encumberedMaxCost - encumberedCost) * t;
+        /*  What piece p's action point recovery is times, for its encumbrance: 1 from the
+            lowerEncumbrance rule's % to upperEncumbrance's; below, rising to
+            unencumberedAPRecovery carrying nothing; above, falling to encumberedAPRecovery
+            at all it can carry (and more). Each tail hardly moves near its boundary and
+            most near its end: t into it (0 at the boundary, 1 at its end), it's gone
+                1 - approach(0, 1, k * (1 - t)) / approach(0, 1, k)
+            of the way (hc.approach from the end in; k the encumbranceAPRecoveryCurve rule,
+            2: a quarter of the way halfway; 0, a straight line). */
+        encumbranceAPRecoveryFactor: function(p) {
+            const e = this.encumbrance(p),
+                r = this.gameMap.rules,
+                lower = r.lowerEncumbrance / 100,
+                upper = r.upperEncumbrance / 100,
+                k = Math.max(0, r.encumbranceAPRecoveryCurve) || 0,
+                along = t => k > 0 ? 1 - approach(0, 1, k * (1 - t)) / approach(0, 1, k) : t;
+            if (e === null) return 1;
+            if (e < lower) return 1 + (r.unencumberedAPRecovery - 1) * along(1 - e / lower);
+            if (e > upper) {
+                return 1 + (r.encumberedAPRecovery - 1) * along(upper < 1 ? Math.min(1, (e - upper) / (1 - upper)) : 1);
+            }
+            return 1;
         },
         
-        /*  What piece p's action point recovery is times, for its encumbrance: 1 above the
-            lowerEncumbrance rule's %, up to it unencumberedRecovery, rising in a line to
-            unencumberedMaxRecovery with nothing. */
-        unencumberedRecoveryFactor: function(p) {
-            const e = this.encumbrance(p),
-                {lowerEncumbrance, unencumberedRecovery, unencumberedMaxRecovery} = this.gameMap.rules,
-                lower = lowerEncumbrance / 100;
-            if (e === null || e > lower) return 1;
-            const t = lower > 0 ? e / lower : 1;
-            return unencumberedMaxRecovery + (unencumberedRecovery - unencumberedMaxRecovery) * t;
+        /*  What piece p's encumbrance does to each of its stats: {stat:n}, the
+            unencumberedStats rule's (low) or encumberedStats' (high or overloaded), of its
+            level and its own stats; all 0 in the middle, or if it isn't yours. Nothing
+            (null) while its load's being weighed (see weighLoad). */
+        encumbranceStats: function(p) {
+            if (this._weighingLoad) return null;
+            const level = this.encumbranceLevel(p),
+                rule = level === 'low' ? 'unencumberedStats' :
+                    level === 'high' || level === 'over' ? 'encumberedStats' : null,
+                vars = {level:p.level, ...p.stats},
+                table = rule ? evaluateTable(this.gameMap.rules[rule], STATS, STAT_VARS, vars) : {};
+            return Object.fromEntries(STATS.map(s => [s, table[s] || 0]));
+        },
+        
+        /*  Whether piece p's encumbrance does anything now (see encumbranceStats,
+            encumbranceAPRecoveryFactor), overloaded always. */
+        encumbranceDoes: function(p) {
+            const level = this.encumbranceLevel(p);
+            if (level === 'over') return true;
+            const stats = Object.values(this.encumbranceStats(p) ?? {});
+            return level !== null && level !== 'mid' &&
+                (this.encumbranceAPRecoveryFactor(p) !== 1 || stats.some(n => n));
         },
         
         /*  How many of item it would fit in holder (from 0 to its count): stacks of its

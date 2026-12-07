@@ -247,14 +247,16 @@
         },
         
         // ---- Stats ----
-        /*  The vars for piece p's stat rules: its level, and its stats with what its needs
-            and its effects add (each rounded, and not below 0: see Effects.effectStats). */
+        /*  The vars for piece p's stat rules: its level, and its stats with what its needs,
+            its effects and its encumbrance add (each rounded, and not below 0: see
+            Effects.effectStats, Items.encumbranceStats). */
         statVars: function(p) {
             const needs = this.hasNeeds(p) ? this.needsStats(p) : null,
                 effects = p.effects?.length ? this.effectStats(p) : null,
+                load = p.owner === 'player' ? this.encumbranceStats(p) : null,
                 vars = {level:p.level};
             for (const s of STATS) {
-                const add = (needs?.[s] ?? 0) + (effects?.[s] ?? 0);
+                const add = (needs?.[s] ?? 0) + (effects?.[s] ?? 0) + (load?.[s] ?? 0);
                 vars[s] = add ? Math.max(0, Math.round(p.stats[s] + add)) : p.stats[s];
             }
             return vars;

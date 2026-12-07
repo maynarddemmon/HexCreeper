@@ -321,36 +321,36 @@
 		
 		// Load, inventory and encumbrance /////////////////////////////////////////////////////////
 		
-		// What a piece can carry (see js/hc/model/Items.js): the most stacks (each item kind
-		// takes its "capacity", usually 1; what's equipped takes none), grams and cubic
-		// centimeters. carryCapacity is of slots too: its species' "slots", with its
-		// backgrounds' "slotAdj".
-		"carryCapacity":"slots + (1 + str) / 2",
-		"carryWeight":"2500 * str",
-		"carryVolume":"2000 * con",
+		// Maximum root inventory slots, total weight and total volume an entity can carry.
+		"carryCapacity":"slots + (1 + str + agl) / 4",
+		"carryWeight":"2500 * (0.75 * str + 0.25 * con)",
+		"carryVolume":"2000 * (0.75 * str + 0.25 * agl)",
 		
-		// What's equipped counts for this much of its weight and volume in what a piece carries.
+		// Equpped items take up less weight and volume.
 		"equippedWeight":0.75,
 		"equippedVolume":0.5,
 		
 		// Encumbrance: the weight a piece of yours carries, of the most it can (carryWeight;
-		// volume doesn't encumber). Up to lowerEncumbrance (%), it gets back more action
-		// points each turn: unencumberedMaxRecovery times as many carrying nothing, falling
-		// in a line to unencumberedRecovery at lowerEncumbrance. From upperEncumbrance (%),
-		// everything it does costs more: encumberedCost times as much, rising in a line to
-		// encumberedMaxCost at its most. Carrying more weight or volume than it can (once
-		// something's unequipped, or its str or con is down), it's overloaded, and can't move.
+		// volume doesn't encumber). Up to lowerEncumbrance (%), unencumberedStats are added
+		// to its stats; from upperEncumbrance (%), encumberedStats (each a formula for every
+		// stat, or {stat:formula} for some). Its action point recovery is as ever between
+		// them; below, more the less it carries, unencumberedAPRecovery times as much
+		// carrying nothing; above, less the more, encumberedAPRecovery times as much at its
+		// most. Each tail hardly moves near its boundary and most near its end, as much as
+		// encumbranceAPRecoveryCurve bends it (2: a quarter of the way halfway along; 0, a
+		// straight line; see js/hc/model/Items.js: encumbranceAPRecoveryFactor). Carrying more
+		// weight or volume than it can (once something's unequipped, or its str or con is
+		// down), it's overloaded, and can't move (and is as encumbered as at its most).
 		"lowerEncumbrance":25,
 		"upperEncumbrance":75,
-		"unencumberedRecovery":1.1,
-		"unencumberedMaxRecovery":1.25,
-		"encumberedCost":1.1,
-		"encumberedMaxCost":1.25,
+		"unencumberedAPRecovery":1.25,  // 125% of its recovery carrying nothing
+		"encumberedAPRecovery":0.5,     // 50% at all it can carry
+		"encumbranceAPRecoveryCurve":2,
+		"unencumberedStats":{"agl":"1", "dex":"1"},
+		"encumberedStats":{"agl":"-1", "dex":"-1"},
 		
-		// Two stacks of a kind that decays (mold cakes) are one only if the one with longer
-		// to go has no more than this times as long as the other: 2, and cakes 10 turns from
-		// decaying stack with those 20 turns from it, but not 21 (see
-		// js/hc/model/Decayable.js). The stack decays when the sooner would have.
+		// Stackable items that also decay only get combined into a single stack if the decay
+		// left for each is this multiple of the lower decay value.
 		"decayStackFactor":2,
 		
 		// Hex inventories /////////////////////////////////////////////////////
