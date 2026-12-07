@@ -229,13 +229,13 @@
             worth consumptionBenefitFactor (k) times itself at the need's min and nothing at its
             max, in a line between, so from value v the need comes to
                 max - (max - v) * e^(-k * gain / (max - min)),
-            hc.approach's v toward max by k * gain / (max - min). A gain below 0 is as it is
-            (and with no needs, it's as it is). */
+            hc.approach's v toward max by k * gain / (max - min). With k 0 (or less), it's as
+            it is, as it is too for a gain below 0 (and with no needs). */
         consumedGain: function(p, need, gain) {
-            if (!this.hasNeeds(p) || !(gain > 0)) return gain;
+            const k = Math.max(0, this.gameMap.rules.consumptionBenefitFactor) || 0;
+            if (!this.hasNeeds(p) || !(gain > 0) || k === 0) return gain;
             const {min, max} = this.needBounds(p, need),
-                v = this.needValue(p, need),
-                k = Math.max(0, this.gameMap.rules.consumptionBenefitFactor) || 0;
+                v = this.needValue(p, need);
             return max > min ? approach(v, max, k * gain / (max - min)) - v : 0;
         },
         

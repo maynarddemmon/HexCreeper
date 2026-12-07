@@ -391,6 +391,9 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
         };
         g.gameMap.rules.consumptionBenefitFactor = 3;
         out.three = per(0, 1);
+        // 0: as it is, however full
+        g.gameMap.rules.consumptionBenefitFactor = 0;
+        out.zero = [per(0, 100), per(5000, 100), per(9000, 100)];
         return out;
     });
     expect(r.empty).toBeCloseTo(2, 3);
@@ -403,4 +406,5 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
     expect(r.salt).toBe(-2);
     expect(r.none).toBe(500);
     expect(r.three).toBeCloseTo(3, 3);
+    expect(r.zero).toEqual([1, 1, 1]);
 });

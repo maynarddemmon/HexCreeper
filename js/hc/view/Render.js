@@ -1501,10 +1501,6 @@
         (sx, sy) on the screen, some of which you can see; where the other side of a bridge
         is drawn (see drawWindows), the one on this side there, so it's measured on this
         map. For off-board arrows. */
-    // What's spilled on a terrain record, and the blob it's drawn as (see spillOf, blobOf;
-    // for the tests): blobArea, of a blob, as a share of a cell
-    Object.assign(V, {spillOf, blobOf, blobArea:blob => polyArea(blob) / HEX_AREA, blobShare});
-    
     V.edgeDistance = (c, sx, sy) => {
         const right = V.W - BOARD_INSET_RIGHT, bottom = V.H - BOARD_INSET_BOTTOM,
             px = Math.min(right - 1, Math.max(BOARD_INSET_LEFT, sx)),

@@ -386,7 +386,8 @@
 		
 		// How much more of a benefit one gets from eating and drinking based on the current
 		// level of hunger and thirst. The benefit is highest at the min and tapers to 0 at the max.
-		// A value of 2 means twice as much benefit at the minimum value.
+		// A value of 2 means twice as much benefit at the minimum value; 0, the benefit as it
+		// is, whatever the level (see js/hc/model/Needs.js: consumedGain).
 		"consumptionBenefitFactor":2,
 		
 		// Thirst, hunger and fatigue (see js/hc/model/Needs.js): your pieces' needs, each in

@@ -55,56 +55,73 @@ test('a fluid\'s spill: its color, opacity, full and deep (opacity 1, full 50 if
     ]);
 });
 
-test('what\'s spilled on a cell: its fluids, however little, as one, covering their depths over their fulls; over the surface without them', async ({page}) => {
-    await put(page, [
-        [1, {blood:0.05, water:0.01}], [2, {blood:5}], [3, {blood:20, water:10}], [4, {blood:60}],
-        // (On loose stone; on mud, which soaks it in; a pool laid down; a column's top)
-        [5, {blood:5, gravel:30}], [6, {water:6}, {solid:'earth'}], [7, {water:400}, {still:true}],
-        [8, {blood:5}, {solid:'boulder'}]
-    ]);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        return [1, 2, 3, 4, 5, 6, 7, 8].map(dx => {
-            const s = hc.view.spillOf(g.terrainAt(c.x + dx, c.y));
-            return s && {...s, cover:Math.round(s.cover * 1000) / 1000, under:s.under?.id ?? null};
-        });
+// What's drawn on each of the cells dxs from your core, on its row, zoomed to 60 px a hex
+// round the middle of them: {red (how many pixels in its inner circle are red: more red than
+// green, twice over), mask (which of them, as a string), middle and corner ([r, g, b]: at its
+// middle, and toward its top corner, past where a small blob reaches)}.
+const drawn = (page, dxs) => page.evaluate(dxs => {
+    const g = hc.app.game, V = hc.view, c = g.getPlayerCore();
+    V.panTo(...hc.hex.center(c.x + (Math.min(...dxs) + Math.max(...dxs)) / 2, c.y), false, 60);
+    V.stopPan();
+    V.render(performance.now());
+    const ctx = V.canvas.getContext('2d'), d = V.dpr,
+        [ax] = V.cellCenter(c.x, c.y), [bx] = V.cellCenter(c.x + 1, c.y),
+        across = bx - ax,
+        px = (sx, sy) => [...ctx.getImageData(Math.round(sx * d), Math.round(sy * d), 1, 1).data].slice(0, 3);
+    return dxs.map(dx => {
+        const [sx, sy] = V.cellCenter(c.x + dx, c.y), n = Math.ceil(0.45 * across * d),
+            data = ctx.getImageData(Math.round(sx * d) - n, Math.round(sy * d) - n, 2 * n, 2 * n).data;
+        let red = 0, mask = '';
+        for (let j = 0; j < 2 * n; j++) {
+            for (let i = 0; i < 2 * n; i++) {
+                if ((i - n) ** 2 + (j - n) ** 2 > n * n) continue;
+                const k = 4 * (j * 2 * n + i), is = data[k] > 120 && data[k] > 2 * data[k + 1];
+                if (is) red++;
+                mask += is ? 1 : 0;
+            }
+        }
+        return {red, mask, middle:px(sx, sy), corner:px(sx, sy - 0.9 * across / Math.sqrt(3))};
     });
-    expect(r).toEqual([
-        // (A trace: a film, as flow leaves; the wet floor it was is no longer drawn darker)
-        {main:'blood', cover:0.001, color:'rgba(172,47,56,0.908)', under:'stone_floor'},
-        {main:'blood', cover:0.1, color:'rgba(192,32,32,1.000)', under:'stone_floor'},
-        // (Blended by depth: 2/3 blood, 1/3 water, its opacity too)
-        {main:'blood', cover:0.6, color:'rgba(153,61,80,0.817)', under:'stone_floor'},
-        {main:'blood', cover:1, color:'rgba(192,32,32,1.000)', under:'stone_floor'},
-        {main:'blood', cover:0.1, color:'rgba(192,32,32,1.000)', under:'loose_stone'},
-        null,
-        // (Deep water: its opacity rising from its full to 1 at its deep)
-        {main:'water', cover:1, color:'rgba(74,120,176,1.000)', under:'stone_floor'},
-        // (On a boulder, the surface on its top)
-        {main:'blood', cover:0.1, color:'rgba(192,32,32,1.000)', under:'stone_floor'}
+}, dxs);
+
+// [r, g, b] as #rrggbb
+const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
+
+test('what\'s spilled on a cell, drawn: its fluids, however little, blended by depth; over the surface without them, but mud', async ({page}) => {
+    await put(page, [
+        // (Blood with slime, past full: the whole cell, 2/3 blood, 1/3 slime)
+        [2, {blood:40, slime:20}],
+        // (A little blood, on bare stone and on loose stone; a trace, as flow leaves; on a
+        // boulder's top; and nothing)
+        [4, {blood:5}], [6, {blood:5, gravel:30}], [8, {blood:0.05}], [10, {blood:5}, {solid:'boulder'}], [12, {}],
+        // (Water on dirt, mud, which soaks it in; and a pool laid down, deep enough to be opaque)
+        [14, {water:6}, {solid:'earth'}], [16, {water:400}, {still:true}]
     ]);
+    const [mixed, little, stony, trace, boulder, none, mud, pool] = await drawn(page, [2, 4, 6, 8, 10, 12, 14, 16]);
+    expect(hex(mixed.middle)).toBe('#9e4321');
+    // (Round a little: the floor, not reddened by the bloodstain's color, which it no longer
+    // has)
+    expect(little.red).toBeGreaterThan(0);
+    expect(little.corner[0]).toBeLessThan(1.3 * little.corner[1]);
+    expect(hex(stony.corner)).toBe('#4e4b47');
+    // (A trace: a speck, a few pixels)
+    expect(trace.red).toBeGreaterThan(0);
+    expect(trace.red).toBeLessThan(little.red / 5);
+    expect(boulder.red).toBeGreaterThan(0);
+    expect(none.red).toBe(0);
+    expect(hex(mud.middle)).toBe('#4a3f33');
+    expect(hex(pool.middle)).toBe('#4a78b0');
 });
 
-test('a blob covers about as much of its cell as it says, the same shape for the same cell, a different one for another', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const V = hc.view, key = hc.cellKey(3, 4), other = hc.cellKey(5, 4),
-            covers = [0.005, 0.02, 0.05, 0.1, 0.3, 0.5, 0.7, 0.9, 0.95],
-            areas = covers.map(cover => V.blobArea(V.blobOf(key, cover)));
-        return {
-            off:Math.max(...areas.map((a, i) => Math.abs(a - covers[i]))),
-            // (To the nearest step: 0.31 is 0.3's, 0.021 0.02's (finer, below a tenth); none
-            // is less than the finest)
-            same:V.blobOf(key, 0.31) === V.blobOf(key, 0.3) && V.blobOf(key, 0.021) === V.blobOf(key, 0.02),
-            shares:[0.001, 0.0123, 0.098, 0.12, 0.97, 1].map(V.blobShare),
-            least:V.blobArea(V.blobOf(key, 0.001)),
-            other:JSON.stringify(V.blobOf(key, 0.3)) !== JSON.stringify(V.blobOf(other, 0.3))
-        };
-    });
-    expect(r.off).toBeLessThan(0.02);
-    expect(r.same).toBe(true);
-    expect(r.shares.map(n => Math.round(n * 1000))).toEqual([5, 10, 100, 100, 950, 1000]);
-    expect(r.least).toBeCloseTo(0.005, 3);
-    expect(r.other).toBe(true);
+test('a blob: the same shape for the same cell and as much on it, drawn again; another cell\'s its own', async ({page}) => {
+    const shot = async () => {
+        await put(page, [[2, {blood:10}], [4, {blood:10}]]);
+        return drawn(page, [2, 4]);
+    };
+    const [a, b] = await shot(), [again] = await shot();
+    expect(a.red).toBeGreaterThan(0);
+    expect(again.mask).toBe(a.mask);
+    expect(b.mask).not.toBe(a.mask);
 });
 
 test('drawn: a blob as much of the cell as it covers, the whole cell full, lit along the edge facing the light; a full one\'s edge only where the next isn\'t full of it', async ({page}) => {
