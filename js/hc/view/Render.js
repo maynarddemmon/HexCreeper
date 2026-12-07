@@ -54,10 +54,20 @@
         RELIEF_TINT_MAX = 0.3,
         LEDGE_WIDTH = 0.05,
         
-        // Pictures of what's spilled on a cell (a fluid's spill: see spillImageFor): how much
-        // deeper than its spill's min (mm) it is when it shows the last of them, the one
-        // that covers most.
-        SPILL_FULL_MM = 2,
+        // What's spilled on a cell, drawn as a blob (see drawSpill): the steps its size goes
+        // by (a share of the cell: finer, up to SPILL_FINE, the least it is), how far in from
+        // its edge its highlight and shadow reach (world units: a hex is one across), how
+        // much they lighten or darken it, and the points round a blob; on the screen, how
+        // small (across, in px) a blob is left out, and how thin its highlight and shadow
+        // are (a full cell's too).
+        SPILL_STEP = 0.05,
+        SPILL_FINE = 0.1,
+        SPILL_FINE_STEP = 0.005,
+        SPILL_EDGE = 0.04,
+        SPILL_MIN_PX = 2,
+        SPILL_EDGE_MIN_PX = 1,
+        SPILL_SHADE = 0.3,
+        SPILL_POINTS = 40,
         
         // How much of what's drawn over the board shows on a cell out of sight, as a cell
         // shows through the fog's dimming (--fog: 60% black)
@@ -150,6 +160,19 @@
         CORNERS = pkg.hex.corners(0, 0),
         NORMALS = pkg.hex.dirs.map(([dx, dy]) => pkg.hex.center(dx, dy)),
         HEX_RADIUS = Math.hypot(...CORNERS[0]),
+        // (How far its edges are from its middle, and how big it is, in world units)
+        HEX_APOTHEM = HEX_RADIUS * Math.sqrt(3) / 2,
+        HEX_AREA = 3 * HEX_RADIUS * HEX_APOTHEM,
+        
+        // The area of polygon poly ([[x, y]...]), in its units
+        polyArea = poly => {
+            let a = 0;
+            for (let i = 0; i < poly.length; i++) {
+                const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length];
+                a += x0 * y1 - x1 * y0;
+            }
+            return Math.abs(a) / 2;
+        },
         
         /*  The shadow of the hex in the middle of world point (x, y), cast (ox, oy): the hull
             of it and itself moved that far, [[x, y]...], round the way its corners go. Each
@@ -288,58 +311,183 @@
             ctx.closePath();
         },
         
-        /*  What's spilled on open ground record t that's drawn as a picture (a fluid with a
-            spill: see items.json5): the deepest such fluid there, between its spill's min
-            and max, {spill, mm (how deep it is), under (the surface t would have without it,
-            which it's drawn over: blood on ice shows the ice)}; or null. Worked out once for
-            each record. */
+        /*  What's spilled on record t (open ground, or a column's top), drawn as a blob (see
+            drawSpill): its fluids with a spill (see items.json5), however little, as one,
+            {main (the deepest of them), color (theirs, blended by how deep each is: an
+            rgba, its alpha their opacity, a deep one's more), cover (how much of the cell it
+            covers, 0 to 1: each one's depth over its full, added up), under (the surface t
+            would have without them, drawn under it: blood on ice shows the ice)}; or null:
+            none, or on a surface that soaks them in (absorbs: mud). Pools and puddles alike,
+            what a generator laid down too. Worked out once for each record. */
         spills = new WeakMap(),
         spillOf = t => {
-            // (Not what a generator laid down, which keeps its surface's look: mud, a pool)
-            if (!t?.mix || t.still) return null;
+            if (!t?.mix) return null;
             let v = spills.get(t);
             if (v === undefined) {
                 const game = pkg.app.game,
-                    perMm = pkg.TERRAIN_CELL_AREA * 1000;
+                    perMm = pkg.TERRAIN_CELL_AREA * 1000,
+                    parts = [];
                 v = null;
                 for (const [part, ml] of Object.entries(t.mix)) {
                     const spill = pkg.items.get(part)?.spill,
                         mm = ml / perMm;
-                    if (spill && mm >= spill.min && mm < spill.max && !(v?.mm >= mm)) v = {part, spill, mm};
+                    if (spill && mm > 0) parts.push({part, spill, mm});
                 }
-                if (v) {
-                    const {[v.part]:_, ...rest} = t.mix;
-                    v.under = game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap);
+                if (parts.length && !game.surfaceOf(t)?.absorbs) {
+                    const rest = {...t.mix},
+                        sum = [0, 0, 0, 0];
+                    let depth = 0, cover = 0, main = parts[0];
+                    for (const {part, spill:{color, opacity, full, deep}, mm} of parts) {
+                        delete rest[part];
+                        const [r, g, b] = rgbaOf(color),
+                            a = deep ? opacity + (1 - opacity) * clamp((mm - full) / (deep - full), 0, 1) : opacity;
+                        [r, g, b, a].forEach((n, i) => sum[i] += n * mm);
+                        depth += mm;
+                        cover += mm / full;
+                        if (mm > main.mm) main = {part, mm};
+                    }
+                    const [r, g, b, a] = sum.map(n => n / depth);
+                    v = {
+                        main:main.part, cover:Math.min(1, cover),
+                        color:`rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`,
+                        under:game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap)
+                    };
                 }
                 spills.set(t, v);
             }
             return v;
         },
         
-        /*  Which of spill's images (in order of how much they cover, least first) shows mm
-            of it: from the first at its min to the last SPILL_FULL_MM deeper, evenly. */
-        spillImageFor = (spill, mm) => {
-            const n = spill.images.length,
-                more = Math.max(0, mm - spill.min) / SPILL_FULL_MM;
-            return spill.images[Math.min(n - 1, Math.floor(more * n))];
+        /*  How much of a cell a blob covering cover of it is drawn as: to the nearest
+            SPILL_STEP, or up to SPILL_FINE, SPILL_FINE_STEP (at least one of those). */
+        blobShare = cover => cover < SPILL_FINE ? Math.max(1, Math.round(cover / SPILL_FINE_STEP)) * SPILL_FINE_STEP :
+            Math.min(1, Math.round(cover / SPILL_STEP) * SPILL_STEP),
+        
+        /*  The blob of what's spilled on the cell keyed key (see hc.cellKey) covering cover
+            of it (as blobShare has it): [[x, y], ...], world units from its middle, cut to
+            the cell. The cell's own shape, always (by a hash of its key:
+            a circle with a few waves round it, its middle off the cell's the less it
+            covers), only bigger or smaller: as big as covers that much of the cell, cut
+            and all. Each kept. */
+        blobs = new Map(),
+        blobOf = (key, cover) => {
+            const share = blobShare(cover),
+                k = key + ':' + Math.round(share * 1000);
+            let v = blobs.get(k);
+            if (!v) {
+                if (blobs.size > 20000) blobs.clear();
+                let seed = pkg.hashString(String(key)) >>> 0;
+                const rand = () => {
+                        // (mulberry32)
+                        seed = (seed + 0x6D2B79F5) >>> 0;
+                        let n = Math.imul(seed ^ (seed >>> 15), seed | 1);
+                        n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+                        return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+                    },
+                    waves = [2, 3, 4].map(n => [n, 0.04 + 0.1 * rand(), 2 * Math.PI * rand()]),
+                    most = 1 + waves.reduce((s, [, a]) => s + a, 0),
+                    turn = 2 * Math.PI * rand(),
+                    target = share * HEX_AREA,
+                    shape = r => {
+                        // (Its middle off the cell's, but kept within it, less the more it covers)
+                        const off = (1 - share) * Math.max(0, HEX_APOTHEM - r * most),
+                            ox = off * Math.cos(turn), oy = off * Math.sin(turn);
+                        return Array.from({length:SPILL_POINTS}, (_, i) => {
+                            const t = 2 * Math.PI * i / SPILL_POINTS,
+                                rt = r * (1 + waves.reduce((s, [n, a, p]) => s + a * Math.sin(n * t + p), 0));
+                            return [ox + rt * Math.cos(t), oy + rt * Math.sin(t)];
+                        });
+                    };
+                // (As big as covers that much: the waves add to a circle's area, and cutting
+                // takes away from it)
+                let r = Math.sqrt(target / (Math.PI * (1 + waves.reduce((s, [, a]) => s + a * a / 2, 0))));
+                for (let i = 0; i < 5; i++) {
+                    v = cutToHex(shape(r), 0, 0);
+                    const area = polyArea(v);
+                    if (!(area > 0) || Math.abs(area - target) < target * 0.01) break;
+                    r *= Math.sqrt(target / area);
+                }
+                blobs.set(k, v);
+            }
+            return v;
         },
         
-        /*  Draws what's spilled on open ground cell (x, y) (see spillOf) on its top (pts, its
-            corners on the screen; (cx, cy), its middle; sk, a hex's size there, in px): the
-            one of its spill's images for how deep it is (see spillImageFor), the cell's size,
-            as it is (lit as the board is: never turned), clipped to the top, colored as its
-            spill says (see Sprites.get), alpha of it showing (and its spill's opacity).
-            Nothing while it loads (see Sprites.js). */
-        drawSpill = ({spill, mm}, x, y, pts, cx, cy, sk, alpha) => {
-            const size = 2 * HEX_RADIUS * sk,
-                m = ctx.getTransform(),
-                img = pkg.sprites.get(spillImageFor(spill, mm), size * Math.hypot(m.a, m.b), spill.color);
-            if (!img) return;
+        /*  Draws what's spilled on cell (x, y) (spill: see spillOf; key, its cell key) on its
+            top (pts, its corners on the screen; (cx, cy), its middle; sk, a hex's size
+            there, in px), alpha of it showing: as a blob of its color covering as much of
+            the cell as it does (see blobOf), lit as the board is (see shadowDir), a
+            highlight along the edge facing the light and a shadow along the one facing away;
+            covering it all, the whole cell, its highlight and shadow along each edge facing
+            the light or away from it, but where the next cell's covered all over with the
+            same (its main fluid), which runs on from it. Zoomed out, not a blob less than
+            SPILL_MIN_PX across, nor highlights and shadows thinner than SPILL_EDGE_MIN_PX. */
+        drawSpill = (spill, key, x, y, pts, cx, cy, sk, alpha) => {
+            const full = spill.cover >= 1,
+                lit = SPILL_EDGE * sk >= SPILL_EDGE_MIN_PX;
+            if (!full && 2 * Math.sqrt(blobShare(spill.cover) * HEX_AREA / Math.PI) * sk < SPILL_MIN_PX) return;
+            const [ux, uy] = shadowDir(),
+                light = `rgba(255,255,255,${SPILL_SHADE})`,
+                dark = `rgba(0,0,0,${SPILL_SHADE})`;
             ctx.save();
-            topPath(pts, cx, cy, 1);
-            ctx.clip();
-            ctx.globalAlpha = alpha * spill.opacity;
-            ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = spill.color;
+            if (full) {
+                topPath(pts, cx, cy, 1 + 0.5 / (sk * HEX_RADIUS));
+                ctx.fill();
+                if (!lit) {
+                    ctx.restore();
+                    return;
+                }
+                const f = 1 - SPILL_EDGE / HEX_APOTHEM,
+                    game = pkg.app.game;
+                for (let e = 0; e < 6; e++) {
+                    const [nx, ny] = NORMALS[e],
+                        lit = -(nx * ux + ny * uy);
+                    if (Math.abs(lit) < 0.25) continue;
+                    const [dx, dy] = pkg.hex.dirs[e],
+                        next = spillOf(game.terrainAt(x + dx, y + dy));
+                    if (next?.cover >= 1 && next.main === spill.main) continue;
+                    const [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
+                    ctx.beginPath();
+                    ctx.moveTo(cx + ax * sk, cy + ay * sk);
+                    ctx.lineTo(cx + bx * sk, cy + by * sk);
+                    ctx.lineTo(cx + bx * f * sk, cy + by * f * sk);
+                    ctx.lineTo(cx + ax * f * sk, cy + ay * f * sk);
+                    ctx.closePath();
+                    ctx.fillStyle = lit > 0 ? light : dark;
+                    ctx.fill();
+                }
+            } else {
+                const blob = blobOf(key, spill.cover),
+                    path = (ox, oy) => {
+                        blob.forEach(([px, py], i) => {
+                            const X = cx + (px + ox) * sk, Y = cy + (py + oy) * sk;
+                            if (i) {
+                                ctx.lineTo(X, Y);
+                            } else {
+                                ctx.moveTo(X, Y);
+                            }
+                        });
+                        ctx.closePath();
+                    };
+                ctx.beginPath();
+                path(0, 0);
+                ctx.fill();
+                if (!lit) {
+                    ctx.restore();
+                    return;
+                }
+                ctx.clip();
+                // (Its edge facing the light: what moving it away from the light uncovers;
+                // and facing away, toward)
+                for (const [way, shade] of [[1, light], [-1, dark]]) {
+                    ctx.beginPath();
+                    path(0, 0);
+                    path(way * ux * SPILL_EDGE, way * uy * SPILL_EDGE);
+                    ctx.fillStyle = shade;
+                    ctx.fill('evenodd');
+                }
+            }
             ctx.restore();
         },
         
@@ -619,16 +767,16 @@
                     cy = H2 + (wy - camY) * sk,
                     // Its own color (null: plain ground's), how see-through it's drawn, and
                     // what lies on it, a column's surface (if not plain)
-                    // (What's spilled on it, drawn as a picture over what's under it: see
+                    // (What's spilled on it, drawn as a blob over what's under it: see
                     // spillOf)
-                    spill = !wall && !hole && !column ? spillOf(t) : null,
+                    spill = !wall && !hole ? spillOf(t) : null,
                     seen = spill ? spill.under : surface,
                     own = wall ? dataColor(solid?.fillColor, '--solid') :
                         hole ? dataColor(surface?.fillColor, '--hole') :
                             column ? dataColor(column.fillColor, '--solid') :
                                 t && seen !== plain ? dataColor(seen?.fillColor, '--bg') : null,
                     alpha = wall ? solidFillAlpha(solid) : 1,
-                    over = column && surface !== plain ? dataColor(surface?.fillColor, '--bg') : null,
+                    over = column && seen !== plain ? dataColor(seen?.fillColor, '--bg') : null,
                     // (The floor and the visited tint, under what isn't opaque)
                     under = !own || alpha < 1 || rgbaOf(own)[3] < 1,
                     tinted = under && !!visited?.size && visited.has(quadKey(quads, x - fx, y - fy)),
@@ -689,9 +837,9 @@
                 ctx.fillStyle = tone(cutFace ? cutColor(top) : top);
                 ctx.fill();
                 if (record) V.addDrawn(x, y, pts);
-                // What's spilled on it, as a picture (under the fog, faded as much as the
-                // fog covers)
-                if (spill) drawSpill(spill, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
+                // What's spilled on it, as a blob (under the fog, faded as much as the fog
+                // covers)
+                if (spill) drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
                 
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
                 // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]
@@ -1353,6 +1501,10 @@
         (sx, sy) on the screen, some of which you can see; where the other side of a bridge
         is drawn (see drawWindows), the one on this side there, so it's measured on this
         map. For off-board arrows. */
+    // What's spilled on a terrain record, and the blob it's drawn as (see spillOf, blobOf;
+    // for the tests): blobArea, of a blob, as a share of a cell
+    Object.assign(V, {spillOf, blobOf, blobArea:blob => polyArea(blob) / HEX_AREA, blobShare});
+    
     V.edgeDistance = (c, sx, sy) => {
         const right = V.W - BOARD_INSET_RIGHT, bottom = V.H - BOARD_INSET_BOTTOM,
             px = Math.min(right - 1, Math.max(BOARD_INSET_LEFT, sx)),

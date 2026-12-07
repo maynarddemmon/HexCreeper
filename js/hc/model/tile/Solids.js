@@ -92,20 +92,22 @@
         getMaterials: function() {return materials.list();}
     }))('solid', parseSolid);
     
-    // {id:{when, name, description, fillColor, moveCost, noJump, offenseAdj, defenseAdj, mix,
-    // depth}}: when, as above (null: a hole's); noJump, whether a piece on it can't jump
-    // (see Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it adds to its
-    // accuracy and its defense (see Combat.hitChance); mix and depth (meters, above 0; else
-    // null), a hole's, as above. (A when is checked once the
+    // {id:{when, name, description, fillColor, moveCost, noJump, offenseAdj, defenseAdj,
+    // absorbs, mix, depth}}: when, as above (null: a hole's); noJump, whether a piece on it
+    // can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a piece on it
+    // adds to its accuracy and its defense (see Combat.hitChance); absorbs, whether what's
+    // spilled on it soaks in, drawn as it is, not as its fluids (mud: see
+    // Render.spillOf); mix and depth (meters, above 0; else null), a hole's, as above. (A when is checked once the
     // parts are known: see defineSurfaceMixes.)
     pkg.surfaces = new Subtypes('surface', f => isText(f.when) && f.when !== '' && isText(f.fillColor) &&
         (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
-        (f.noJump === undefined || typeof f.noJump === 'boolean') && isText(f.mix) &&
+        [f.noJump, f.absorbs].every(v => v === undefined || typeof v === 'boolean') && isText(f.mix) &&
         [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v)) &&
         (f.depth === undefined || (isNum(f.depth) && f.depth > 0))
         ? {
             when:f.when ?? null, fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1,
             noJump:f.noJump ?? false, offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0,
+            absorbs:f.absorbs ?? false,
             mix:f.mix || null, depth:f.depth ?? null
         }
         : null);

@@ -92,8 +92,7 @@
 (pkg => {
     'use strict';
     
-    let categories = [], // the item categories, in order (see Items.defineCategories)
-        spillImages = {}; // name -> how many pictures (see Items.defineSpillImages)
+    let categories = []; // the item categories, in order (see Items.defineCategories)
     
     const {I18N:{get:i18n}} = myt,
         {
@@ -124,21 +123,16 @@
                 {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []]} : null;
         },
         
-        /*  A fluid's spill as the data has it (see items.json5), {images (paths: see
-            hc.imagePaths; image, one of spillImages by name, or its own, named for the
-            fluid, id, if it gives no name; in order of how much they cover), color (#rgb or #rrggbb, or
-            null: drawn as they are), opacity (0 to 1), min, max (mm)}; null for none; or
-            undefined if it isn't one. */
-        parseSpill = (v, fluid, id) => {
+        /*  A fluid's spill as the data has it (see items.json5), {color (#rgb or #rrggbb),
+            opacity (0 to 1), full (mm, above 0), deep (mm, past full, or null)}; null for
+            none; or undefined if it isn't one. */
+        parseSpill = (v, fluid) => {
             if (v === undefined || v === null) return null;
-            const {min = 0.1, max = Infinity, color = null, opacity = 1} = isObj(v) ? v : {},
-                // (One of spillImages, by name, or its own)
-                image = typeof v?.image === 'string' ?
-                    spillImages[v.image] && {name:v.image, count:spillImages[v.image]} : v?.image,
-                images = isObj(v) ? pkg.imagePaths(image, 'decals/', id) : null;
-            return fluid && images?.length && isNum(min) && min >= 0 && isNum(max) && max > min &&
-                (color === null || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)) && isNum(opacity) && opacity > 0 &&
-                opacity <= 1 ? {images, color, opacity, min, max} : undefined;
+            if (!isObj(v)) return undefined;
+            const {color, opacity = 1, full = 50, deep = null} = v;
+            return fluid && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color ?? '') && isNum(opacity) && opacity > 0 &&
+                opacity <= 1 && isNum(full) && full > 0 &&
+                (deep === null || (isNum(deep) && deep > full)) ? {color, opacity, full, deep} : undefined;
         },
         
         /*  An item kind as the data has it, made usable ({plural, material, volume,
@@ -146,7 +140,7 @@
             fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js; for a
             fluid, spill, how it's drawn on the ground, or null: see parseSpill), or null if it
             isn't. */
-        parseItem = (entry, id) => {
+        parseItem = entry => {
             const material = entry.material === undefined ? null : pkg.solids.getMaterial(entry.material) ?? undefined,
                 volume = entry.volume,
                 capacity = entry.capacity ?? 1,
@@ -162,7 +156,7 @@
                     soaks = FLUID_FLOW.soaks
                 } = entry,
                 decay = parseDecay(entry.decay),
-                spill = parseSpill(entry.spill, entry.fluid === true, id),
+                spill = parseSpill(entry.spill, entry.fluid === true),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
@@ -360,15 +354,6 @@
             DEFAULT_CORPSE,
             NO_CORPSE,
             CONSUME_EFFECTS,
-            
-            /*  The pictures of what's spilled (see items.json5: spillImages): {name:count}.
-                Before the items (see parseSpill). Returns whether they were usable (else
-                there are none). */
-            defineSpillImages: v => {
-                const ok = isObj(v) && Object.entries(v).every(([name, n]) => !!name && Number.isInteger(n) && n >= 1);
-                spillImages = ok ? {...v} : {};
-                return ok;
-            },
             
             /*  The item categories (see category), in the order inventories list them: the
                 data's itemCategories, ids. Returns whether they were usable (else there are

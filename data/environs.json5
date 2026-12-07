@@ -142,7 +142,10 @@
 	// action, and a group steps at the cost of the dearest cell any of it lands on, never
 	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS color, or a
 	// --variable from index.html) is what it's drawn in; without it it's the usual floor.
-	// "noJump":true: a piece standing on it can't jump (mud, water). "offenseAdj" and
+	// "noJump":true: a piece standing on it can't jump (mud, water). "absorbs":true: what's
+	// spilled on it soaks in, so it's drawn as it is (mud), not as a blob of its fluids
+	// over what it would be without them, as every other is (pools and puddles, see
+	// items.json5's "spill"). "offenseAdj" and
 	// "defenseAdj": what a piece standing on it adds to its melee accuracy and its defense
 	// (below 0, for bad footing: so where a fight happens matters).
 	// Open ground's surface is the first here whose "when" holds, in this order, as
@@ -170,15 +173,15 @@
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
 		// Harder going
-		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true},
+		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
 		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is
 		// ichor)
-		"ichor_puddle": {"when":"ichor >= 0.5", "name":"Ichor puddle", "description":"A puddle of foul ichor.", "fillColor":"#3b3566"},
-		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground.", "fillColor":"#5c1a1a"},
+		"ichor_puddle": {"when":"ichor >= 0.5", "name":"Ichor puddle", "description":"A puddle of foul ichor."},
+		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground."},
 		// Water spilled on bare ground (see js/hc/model/Flow.js), drawn over the floor
-		"wet_floor":    {"when":"water >= 0.05", "name":"Wet floor", "description":"Bare floor, wet.", "fillColor":"#00000040"},
+		"wet_floor":    {"when":"water >= 0.05", "name":"Wet floor", "description":"Bare floor, wet."},
 		// Bare ground, by what it's made of
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
