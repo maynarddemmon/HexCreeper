@@ -10,8 +10,13 @@
         // floor, pow, sign, hypot...), all but random, since a formula gives the same for
         // the same values; and hc's curves, logistic(x, slope) and approach(v, limit, t)
         // (see hc.js), by name only (not after "Math.").
-        MATH_FUNCTIONS = Object.fromEntries(Object.getOwnPropertyNames(Math)
-            .filter(name => typeof Math[name] === 'function' && name !== 'random').map(name => [name, Math[name]])),
+        MATH_FUNCTIONS = Object.fromEntries(
+            Object.getOwnPropertyNames(Math).filter(
+                name => typeof Math[name] === 'function' && name !== 'random'
+            ).map(
+                name => [name, Math[name]]
+            )
+        ),
         FUNCTIONS = {...MATH_FUNCTIONS, logistic:pkg.logistic, approach:pkg.approach},
         
         /*  An expr attr's formula, text, made into a function of its variables, f({name:n}),
@@ -23,9 +28,11 @@
             and c ? a : b (a if c isn't 0, else b), loosest of all. ! (not: 1 for 0, else 0)
             is as tight as unary minus. Made once for each text (formulas). */
         formulas = new Map(),
+        
         // (And by the names array, which is usually a constant, so the key needn't be made
         // each time: names -> Map(text -> formula).)
         byNames = new WeakMap(),
+        
         compile = (text, names) => {
             let known = byNames.get(names);
             if (!known) byNames.set(names, known = new Map());

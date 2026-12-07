@@ -278,6 +278,37 @@
 		"misfitWeight":2,
 		
 		
+		// Height and Climbing /////////////////////////////////////////////////////////////////////
+		// Heights (see js/hc/model/Terrain.js): a step that goes up or down more than
+		// stepHeight meters is a climb; any step's cost (its surface's moveCost) is times
+		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
+		"stepHeight":0.5,
+		"climbCost":"1 + up + down / 2",
+		
+		// Climbing is a check against climbDifficulty, of up and down (as climbCost): failing one 
+		// going up wastes the step, and failing one down is a fall, doing fallDamage HP, of height, 
+		// the meters fallen.
+		"climbDifficulty":"-35 + 15 * up + 10 * down",
+		"fallDamage":"Math.floor(1.5 * height)",
+		
+		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the
+		// ground it stands on, in meters, of height, how tall it is (its species': see
+		// entities.json5). A cell is seen if the line from them to its ground passes above
+		// the ground of every cell between.
+		"eyeHeight":"height * 0.9",
+		
+		// Reach (see js/hc/model/Terrain.js: reachOf): how far a piece's hands reach above
+		// and below the ground it stands on, in meters, of height, how tall it is. What it
+		// does by hand on a cell next to it (taking, Use, bandaging...) must be within both
+		// (a piece there, any of it, feet to head); putting things down there, or pouring,
+		// only within interactUp (any way down).
+		"interactUp":"height",
+		"interactDown":"height * 0.5",
+		
+		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
+		// so multiple jumps can exhaust for a while.
+		"jumpExhaustion":"2",
+		
 		// Action Points ///////////////////////////////////////////////////////////////////////////
 		
 		// Action points, in points (not rounded: kept in hundredths). A pool is at least a
@@ -286,29 +317,7 @@
 		"apRecovery":"0.5 + agl / 40",     // what it gets back at the end of each turn
 		"apInitiative":"(wis + agl) / 40", // what it gets when an enemy first comes into your sight
 		"actionCost":"1",                  // what an action costs (a step, an attack, a jump, a swap, a detach or attach)
-		// Heights (see js/hc/model/Terrain.js): a step that goes up or down more than
-		// stepHeight meters is a climb; any step's cost (its surface's moveCost) is times
-		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
-		"stepHeight":0.5,
-		"climbCost":"1 + up + down / 2",
-		// Climbing (see js/hc/model/SkillUses.js): a climb is a Climbing check against
-		// climbDifficulty, of up and down (as climbCost): failing one up wastes the step,
-		// and failing one down is a fall, doing fallDamage HP, of height, the meters fallen.
-		"climbDifficulty":"-35 + 15 * up + 10 * down",
-		"fallDamage":"Math.floor(1.5 * height)",
-		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the
-		// ground it stands on, in meters, of height, how tall it is (its species': see
-		// entities.json5). A cell is seen if the line from them to its ground passes above
-		// the ground of every cell between.
-		"eyeHeight":"height * 0.9",
-		// Reach (see js/hc/model/Terrain.js: reachOf): how far a piece's hands reach above
-		// and below the ground it stands on, in meters, of height, how tall it is. What it
-		// does by hand on a cell next to it (taking, Use, bandaging...) must be within both
-		// (a piece there, any of it, feet to head); putting things down there, or pouring,
-		// only within interactUp (any way down).
-		"interactUp":"height",
-		"interactDown":"height * 0.5",
-		"jumpExhaustion":"2",              // the turns a jump exhausts a piece for (no action points back): each jump adds as many
+		
 		"rallyCost":"0.5",                 // what rallying costs, in action points
 		"takeCost":"0.25",                 // what taking an item costs (see js/hc/model/Items.js)
 		"dropCost":"0.15",                 // and dropping one
