@@ -237,8 +237,11 @@ test('food by species: a species\' own value, else the nearest it extends, else 
     });
     // (Not for a piece, as it is; for yours, with hunger and thirst at 75 of 100, what a
     // gain counts for then: see Needs.consumedGain.)
-    expect(r).toEqual([['hobgoblin', 'goblin'], 100, 100, 50, 5, 90, 0, true,
-        {quench:0, satiates:25 * (1 - Math.exp(-1)), heals:2.5, rests:0}, 25 * (1 - Math.exp(-0.2))]);
+    const [effects, quench] = r.splice(-2);
+    expect(r).toEqual([['hobgoblin', 'goblin'], 100, 100, 50, 5, 90, 0, true]);
+    expect(effects).toMatchObject({quench:0, heals:2.5, rests:0});
+    expect(effects.satiates).toBeCloseTo(25 * (1 - Math.exp(-1)), 9);
+    expect(quench).toBeCloseTo(25 * (1 - Math.exp(-0.2)), 9);
 });
 
 test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page}) => {
@@ -386,7 +389,7 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
             // No needs: as it is
             none:g.consumedGain({}, 'thirst', 500)
         };
-        g.gameMap.rules.consumeEmptyFactor = 3;
+        g.gameMap.rules.consumptionBenefitFactor = 3;
         out.three = per(0, 1);
         return out;
     });

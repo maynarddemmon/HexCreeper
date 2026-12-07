@@ -8,9 +8,11 @@
         
         // The functions an expr attr's formula can call: JavaScript's Math functions (max,
         // floor, pow, sign, hypot...), all but random, since a formula gives the same for
-        // the same values.
-        FUNCTIONS = Object.fromEntries(Object.getOwnPropertyNames(Math)
+        // the same values; and hc's curves, logistic(x, slope) and approach(v, limit, t)
+        // (see hc.js), by name only (not after "Math.").
+        MATH_FUNCTIONS = Object.fromEntries(Object.getOwnPropertyNames(Math)
             .filter(name => typeof Math[name] === 'function' && name !== 'random').map(name => [name, Math[name]])),
+        FUNCTIONS = {...MATH_FUNCTIONS, logistic:pkg.logistic, approach:pkg.approach},
         
         /*  An expr attr's formula, text, made into a function of its variables, f({name:n}),
             or an Error saying what's wrong with it. names: the variables it may use (a
@@ -71,7 +73,7 @@
                         if (t === 'Math' && peek() === '.') {
                             i++;
                             name = tokens[i++];
-                            if (!Object.hasOwn(FUNCTIONS, name ?? '') || peek() !== '(') {
+                            if (!Object.hasOwn(MATH_FUNCTIONS, name ?? '') || peek() !== '(') {
                                 throw new Error('no function Math.' + (name ?? ''));
                             }
                         }

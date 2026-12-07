@@ -146,11 +146,11 @@
 		
 		// Skill checks: a task outside a fight (bandaging, picking a lock...) succeeds on a d100
 		// roll no more than skillCheck (in %, of value, the skill's value, and difficulty, the
-		// task's: the S-curve hitChance is), kept from skillCheckMin to skillCheckMax. Success
-		// or not, the skill earns useXp (of difficulty, value, and success, 1 or 0): 2.5 XP for
+		// task's: the S-curve hitChance is, see hc.js: logistic), kept from skillCheckMin to
+		// skillCheckMax. Success or not, the skill earns useXp (of difficulty, value, and success, 1 or 0): 2.5 XP for
 		// a task as hard as the skill's value, nothing for one 10 or more below it. See
 		// js/hc/model/SkillUses.js.
-		"skillCheck":"100 / (1 + Math.exp(-0.07 * (value - difficulty)))",
+		"skillCheck":"100 * logistic(value - difficulty, 0.07)",
 		"skillCheckMin":5,
 		"skillCheckMax":95,
 		"useXp":"Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)",
@@ -191,10 +191,11 @@
 		// attack's skill (see js/hc/model/Skills.js): skill (its level) and value (its value:
 		// the baseSkillValue rule's, with what the stats add, its abilityExpr), as well as
 		// level and the stats; defense of dodge (the piece's Dodge's value), level and the
-		// stats. An S-curve: even odds at even, about 1.75% a point near it, flattening out.
+		// stats. An S-curve (see hc.js, logistic): even odds at even, about 1.75% a point
+		// near it, flattening out (9 ahead 65%, 25 ahead 85%).
 		"meleeAccuracy":"value",
 		"defense":"dodge",
-		"hitChance":"100 / (1 + Math.exp(-0.07 * (accuracy - defense)))",
+		"hitChance":"100 * logistic(accuracy - defense, 0.07)",
 		"hitMin":5,
 		"hitMax":95,
 		// What standing higher than its target adds to an attack's accuracy (not against a
@@ -365,6 +366,11 @@
 		
 		// Needs ///////////////////////////////////////////////////////////////////////////////////
 		
+		// How much more of a benefit one gets from eating and drinking based on the current
+		// level of hunger and thirst. The benefit is highest at the min and tapers to 0 at the max.
+		// A value of 2 means twice as much benefit at the minimum value.
+		"consumptionBenefitFactor":2,
+		
 		// Thirst, hunger and fatigue (see js/hc/model/Needs.js): your pieces' needs, each in
 		// points (kept in hundredths), between its min and max; it starts at its upper. Each
 		// goes down (its ticks are added) every turn (TurnTick) and for each action point
@@ -383,11 +389,11 @@
 		"thirstTurnTick":"-0.25",
 		"thirstApTick":"-0.3",
 		
-		"thirstLowRecovery":"-0.25",
-		"thirstHighRecovery":"0.1",
+		"thirstLowAPRecovery":"-0.25",
+		"thirstHighAPRecovery":"0.1",
 		"thirstLowHp":"0",
 		"thirstHighHp":"0",
-		"thirstLowStats":{"dex":"-1", "con":"-1", "wil":"-1"},
+		"thirstLowStats":{"con":"-1", "cha":"-1"},
 		"thirstHighStats":"0",
 		"thirstMinMultiplier":"2",
 		
@@ -399,11 +405,11 @@
 		"hungerTurnTick":"-0.25",
 		"hungerApTick":"-0.15",
 		
-		"hungerLowRecovery":"0",
-		"hungerHighRecovery":"0",
+		"hungerLowAPRecovery":"0",
+		"hungerHighAPRecovery":"0",
 		"hungerLowHp":"-0.15",
 		"hungerHighHp":"0.05",
-		"hungerLowStats":{"str":"-1", "agl":"-1", "con":"-1"},
+		"hungerLowStats":{"con":"-1", "int":"-1"},
 		"hungerHighStats":"0",
 		"hungerMinMultiplier":"2",
 		
@@ -415,19 +421,13 @@
 		"fatigueTurnTick":"-0.25",
 		"fatigueApTick":"-0.1",
 		
-		"fatigueLowRecovery":"0",
-		"fatigueHighRecovery":"0",
+		"fatigueLowAPRecovery":"0",
+		"fatigueHighAPRecovery":"0",
 		"fatigueLowHp":"0",
 		"fatigueHighHp":"0",
-		"fatigueLowStats":{"str":"-1", "agl":"-1", "dex":"-1", "con":"-1", "wil":"-1"},
-		"fatigueHighStats":{"str":"1", "agl":"1", "wil":"1"},
+		"fatigueLowStats":{"str":"-1", "wil":"-1", "wis":"-1"},
+		"fatigueHighStats":{"str":"1", "wil":"1", "wis":"1"},
 		"fatigueMinMultiplier":"2",
-		
-		// What drinking and eating add to thirst and hunger counts for more the emptier they
-		// are: each bit of it consumeEmptyFactor times itself at the need's min, falling in a
-		// line to nothing at its max (see js/hc/model/Needs.js: consumedGain). What they take
-		// (salty jerky) is as it is.
-		"consumeEmptyFactor":2,
 		
 		
 		// Fatigue, Rest and Sleep /////////////////////////////////////////////////////////////////

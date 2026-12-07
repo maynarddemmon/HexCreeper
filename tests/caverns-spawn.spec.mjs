@@ -33,6 +33,34 @@ test('an expr attr is a formula of its variables, checked when it\'s given', asy
     });
 });
 
+test('the game\'s curves: hc.logistic and hc.approach, which formulas call by name (not after Math.)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const {evaluate, formulaProblem} = hc.attrs,
+            round = v => Math.round(v * 1000) / 1000;
+        return {
+            // The S-curve: 0.5 at 0, the same below as above, the other way
+            logistic:[0, 9, 25, 42, -9].map(x => round(hc.logistic(x, 0.07))),
+            unit:round(hc.logistic(1)),
+            // As the hit chance was: 100 / (1 + e^(-0.07 * diff))
+            hit:[-30, -2, 0, 9, 60].map(d => round(evaluate('100 * logistic(accuracy - defense, 0.07)',
+                ['accuracy', 'defense'], {accuracy:20 + d, defense:20}) - 100 / (1 + Math.exp(-0.07 * d)))),
+            // Toward the limit, never past it; t 0 stays; t below 0 goes away from it
+            approach:[[0, 100, 1], [50, 100, 2], [0, 100, 0], [90, 100, 50], [50, 100, -1], [100, 0, 1]]
+                .map(([v, limit, t]) => round(hc.approach(v, limit, t))),
+            formula:round(evaluate('approach(rank, 10, size)', ['rank', 'size'], {rank:4, size:1})),
+            problems:['Math.logistic(1)', 'Math.approach(1, 2, 3)', 'logistic(1)'].map(f => formulaProblem(f, ['x']))
+        };
+    });
+    expect(r).toEqual({
+        logistic:[0.5, 0.652, 0.852, 0.95, 0.348],
+        unit:0.731,
+        hit:[0, 0, 0, 0, 0],
+        approach:[63.212, 93.233, 0, 100, -35.914, 36.788],
+        formula:7.793,
+        problems:['no function Math.logistic', 'no function Math.approach', '']
+    });
+});
+
 test('a tiers attr picks from the tier a number is in, the highest above them all, none below', async ({page}) => {
     const r = await page.evaluate(() => {
         const {tiers, normalize, pickTier} = hc.attrs,

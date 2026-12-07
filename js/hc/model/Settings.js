@@ -35,14 +35,14 @@
         
         /*  Each need's rules (see Needs.js): its bounds (minThirst, lowerThirst,
             upperThirst, maxThirst), its ticks (thirstTurnTick, thirstApTick), what it does
-            low and high (thirstLowRecovery, thirstHighRecovery, thirstLowHp, thirstHighHp;
+            low and high (thirstLowAPRecovery, thirstHighAPRecovery, thirstLowHp, thirstHighHp;
             thirstLowStats, thirstHighStats: each a formula for every stat, or
             {stat:formula} for some) and how much more at its min (thirstMinMultiplier). */
         NEED_RULES = NEEDS.flatMap(need => {
             const Need = need[0].toUpperCase() + need.slice(1);
             return [
                 ...['min', 'lower', 'upper', 'max'].map(k => rexpr(k + Need, STAT_VARS)),
-                ...['TurnTick', 'ApTick', 'LowRecovery', 'HighRecovery', 'LowHp', 'HighHp']
+                ...['TurnTick', 'ApTick', 'LowAPRecovery', 'HighAPRecovery', 'LowHp', 'HighHp']
                     .map(k => rexpr(need + k, STAT_VARS)),
                 ...['LowStats', 'HighStats'].map(k => rexprTable(need + k, STATS, STAT_VARS)),
                 rexpr(need + 'MinMultiplier', STAT_VARS)
@@ -202,7 +202,7 @@
             // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
             // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,
-            rnum('consumeEmptyFactor', 0, 100, 0.1),
+            rnum('consumptionBenefitFactor', 0, 100, 0.1),
             // Rest (see Needs.js): settling's turns, then resting's, and what resting adds to
             // fatigue each turn
             rnum('settleTurns', 1, 1000),

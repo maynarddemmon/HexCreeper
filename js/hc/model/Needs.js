@@ -15,14 +15,14 @@
     resting and sleeping fatigue (see Rest and Sleep, below).
     
     What drinking and eating add to thirst and hunger counts for more the emptier they are
-    (see consumedGain): each bit of it consumeEmptyFactor (2) times what it says at its
+    (see consumedGain): each bit of it consumptionBenefitFactor (2) times what it says at its
     min, falling in a line to nothing at its max, as it fills. So a need gets ever nearer
     its max, never past it, and sips add up to what a gulp of the same would. What takes
     from them (salty jerky's quench) takes what it says.
     
     A need is low at or below its lower, high above its upper, and in between does
     nothing. Low or high it adds to:
-        recovery  the action points the piece gets back each turn (thirstLowRecovery,
+        recovery  the action points the piece gets back each turn (thirstLowAPRecovery,
                   thirstHighRecovery)
         HP        its HP each turn, at the end of the turn (thirstLowHp, thirstHighHp):
                   in hundredths, like HP itself (see Vitals.js), and HP lost this way can
@@ -80,7 +80,7 @@
             NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
             STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS
+            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS, approach
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -226,16 +226,17 @@
         
         /*  What drinking or eating that says it adds gain (in hundredths) to piece p's need
             does add to it (in hundredths, not rounded): gain taken bit by bit, each bit
-            worth consumeEmptyFactor (k) times itself at the need's min and nothing at its
+            worth consumptionBenefitFactor (k) times itself at the need's min and nothing at its
             max, in a line between, so from value v the need comes to
-                max - (max - v) * e^(-k * gain / (max - min)).
-            A gain below 0 is as it is (and with no needs, it's as it is). */
+                max - (max - v) * e^(-k * gain / (max - min)),
+            hc.approach's v toward max by k * gain / (max - min). A gain below 0 is as it is
+            (and with no needs, it's as it is). */
         consumedGain: function(p, need, gain) {
             if (!this.hasNeeds(p) || !(gain > 0)) return gain;
             const {min, max} = this.needBounds(p, need),
                 v = this.needValue(p, need),
-                k = Math.max(0, this.gameMap.rules.consumeEmptyFactor) || 0;
-            return max > min ? (max - v) * (1 - Math.exp(-k * gain / (max - min))) : 0;
+                k = Math.max(0, this.gameMap.rules.consumptionBenefitFactor) || 0;
+            return max > min ? approach(v, max, k * gain / (max - min)) - v : 0;
         },
         
         /*  The words for piece p's needs that aren't in the middle (e.g. "Parched,

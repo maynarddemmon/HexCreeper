@@ -440,6 +440,24 @@
         isIntBetween: (v, min=0, max=Infinity) => Number.isInteger(v) && v >= min && v <= max,
         // v, kept from min to max
         clamp: (v, min, max) => Math.min(max, Math.max(min, v)),
+        
+        /*  The S-curve (a logistic): from 0 (x far below 0) to 1 (far above), 0.5 at x = 0,
+                logistic(x, slope) = 1 / (1 + e^(-slope * x)).
+            slope says how fast it rises: near 0 it climbs slope / 4 for each 1 of x, then
+            flattens out toward 0 and 1, so x far past 0 gets ever less more. With slope 0.07
+            (the hitChance and skillCheck rules' curve, times 100): 50% at x 0, 65% at 9,
+            85% at 25, 95% at 42; the same below 0, the other way (35% at -9). */
+        logistic: (x, slope = 1) => 1 / (1 + Math.exp(-slope * x)),
+        
+        /*  Where v ends up moving toward limit by t, each bit of t closing the same part of
+            what's left of the gap (exponential approach),
+                approach(v, limit, t) = limit - (limit - v) * e^(-t).
+            It never gets past limit, only ever closer: t 1 closes 63% of the gap, 2 86%, 3
+            95%. t below 0 opens the gap instead (away from limit). Used by drinking and
+            eating (see Needs.consumedGain): a bit of a need's gain is worth more the
+            emptier the need is, nothing at its max. */
+        approach: (v, limit, t) => limit - (limit - v) * Math.exp(-t),
+        
         // A whole number from min to max (both can come up), by rng (Math.random if not given)
         rollBetween: (min, max, rng=Math.random) => min + Math.floor(rng() * (max - min + 1)),
         // A d100 roll, from 1 to 100, by rng
