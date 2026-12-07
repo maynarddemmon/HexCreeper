@@ -230,8 +230,8 @@
                     text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
                         i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
                     break;
-                case 'climb':
-                    text = i18n(e.success ? 'log-climb' : 'log-climb-fail', a,
+                case 'climb':  // (a failed one is a fall)
+                    text = i18n('log-climb', a,
                         i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),
                         e.roll, e.chance);
                     break;
@@ -1328,7 +1328,7 @@
                                     name = column?.name ?? floor.name,
                                     about = column ? column.description || column.material.description :
                                         floor.description,
-                                    named = game.isClimb(rise) ?
+                                    named = game.isClimb(rise, sel) ?
                                         i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
                                         cost === 1 ? name : i18n('status-floor', name, rounded),
                                     what = [named, high, low, lyingText(hx, hy), footing].filter(Boolean)

@@ -128,11 +128,16 @@
         // the bloodLoss rule's (see Liquids.js: Bodies): HP lost (or healed), the piece's max
         // HP, and its whole blood, in milliliters
         BLOOD_LOSS_VARS: ['hp', 'maxHp', 'blood'],
-        // the climbCost and climbDifficulty rules' (see Terrain.js: Heights): the meters a
-        // step climbs up, or down (one of them 0)
+        // the climbCost, climbDifficulty and climbExhaustion rules' (see Terrain.js:
+        // Heights): the meters a step climbs up, or down (one of them 0)
         CLIMB_VARS: ['up', 'down'],
         // the fallDamage rule's (see SkillUses.js: Climbing): the meters a piece falls
         FALL_VARS: ['height'],
+        // the climbFallShare rule's (see SkillUses.fallHeight): how far a failed climb's
+        // d100 roll was over its chance
+        CLIMB_FALL_VARS: ['miss'],
+        // the stepHeight rule's (see Terrain.stepHeightOf): how tall a piece is, in meters
+        STEP_VARS: ['height'],
         // the eyeHeight rule's (see Sight.js): how tall a piece is, in meters
         EYE_VARS: ['height'],
         // the interactUp and interactDown rules' (see Terrain.reachOf): how tall a piece is,

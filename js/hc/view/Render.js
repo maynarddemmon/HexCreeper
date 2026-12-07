@@ -526,7 +526,10 @@
                 {visitedQuads:visited, quads} = src.tileGenerator,
                 [fx, fy] = src.origin,
                 [ux, uy] = shadowDir(),
-                stepHeight = game.gameMap.rules.stepHeight,
+                // (Ledges: climbs for your pieces, which share the core's species: see
+                // Terrain.stepHeightOf)
+                stepper = game.getPlayerCore() ?? null,
+                stepHeight = game.stepHeightOf(stepper),
                 // (Grid lines: none zoomed out past GRID_MIN_SIZE, where they'd crowd the board)
                 grid = s >= GRID_MIN_SIZE ? css('--grid') : null,
                 // What a terrain record makes its cell: 'wall', 'hole' or 'ground' (none: plain ground)
@@ -755,7 +758,7 @@
                         const [dx, dy] = pkg.hex.dirs[e], nx = x + dx, ny = y + dy;
                         if (z - nz[e] <= stepHeight || !isKnown(nx, ny) ||
                             kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
-                            !game.isClimb(game.riseOf(x, y, nx, ny))) continue;
+                            !game.isClimb(game.riseOf(x, y, nx, ny), stepper)) continue;
                         const a = 2 * e, b = 2 * ((e + 1) % 6);
                         if (persp) {
                             if (!marked) ctx.beginPath();

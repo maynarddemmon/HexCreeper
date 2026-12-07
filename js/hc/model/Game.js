@@ -21,7 +21,7 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT} = pkg;
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED} = pkg;
     
     // ---------------------------------------------------------------------------
     // Game state
@@ -397,15 +397,22 @@
             } else {
                 // A climb is a Climbing check (the step's hardest, if more than one of its
                 // pieces climbs: see SkillUses.climbCheck): failing it up, nothing moves (the
-                // step's points are spent all the same); failing it down, the piece falls.
-                const climb = this.hardestClimb(m.moves),
+                // step's points are spent all the same); failing it either way, the piece
+                // falls, as far as it got (see SkillUses.fallHeight). Each piece that climbs
+                // is exhausted, made or not (see Terrain.climbExhaustion).
+                const climbs = this.climbsOf(m.moves),
+                    climb = this.hardestClimb(m.moves),
                     check = climb && this.climbCheck(climb);
                 if (!check || check.success || climb.rise < 0) {
                     this.applyMoves(piece, m.moves);
                     this.breakLinks(m.breaks);
                 }
-                if (check && !check.success && climb.rise < 0 && this.pieces.has(climb.id)) {
-                    this.fall(this.pieces.get(climb.id), -climb.rise, check);
+                for (const c of climbs) {
+                    const q = this.pieces.get(c.id);
+                    if (q) this.addEffect(q, EFFECT_EXHAUSTED, this.climbExhaustion(c.rise));
+                }
+                if (check && !check.success && this.pieces.has(climb.id)) {
+                    this.fall(this.pieces.get(climb.id), this.fallHeight(climb, check), check);
                 }
             }
             return true;

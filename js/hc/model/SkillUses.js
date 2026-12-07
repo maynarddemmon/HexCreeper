@@ -39,16 +39,20 @@
     Climbing (any piece's step that's a climb: see Terrain.js, Heights, and Game.act): a
     check against the climbDifficulty rule's, harder the higher, by the piece making the
     step's hardest climb (one check for all its pieces: see Terrain.hardestClimb). A
-    failure can be tried again, so only a success earns XP. Failing one up, nothing moves,
-    and the step's points are spent all the same; failing one down, the step happens, and
-    the piece falls: the fallDamage rule's HP, of the meters fallen (see fall). */
+    failure can be tried again, so only a success earns XP. Failing either way is a fall,
+    the further the closer it came: up, nothing moves (the step's points spent all the
+    same), the piece falling from as far up as it got; down, the step happens, the piece
+    falling from as far above the bottom as it still was (see fallHeight); the fallDamage
+    rule's HP, of the meters fallen (see fall). Every piece whose step is a climb, made or
+    not, is exhausted for the climbExhaustion rule's turns (see Terrain.climbExhaustion,
+    Game.act). */
 (pkg => {
     'use strict';
     
     const {
             attrs:{evaluate},
             XP_UNIT, ITEM_BANDAGE, ITEM_LOCK_PICK, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
-            clamp, rollBetween, rollD100
+            CLIMB_FALL_VARS, clamp, rollBetween, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -250,21 +254,29 @@
         
         /*  The Climbing check for climb, a step's hardest ({id, rise, difficulty}: see
             Terrain.hardestClimb), by the piece making it, which earns XP only if it makes
-            it. Returns {success, roll, chance}. Logged, but for a failure down, which is a
-            fall (see fall); a failure up is shown over the piece, which stays. */
+            it. Returns {success, roll, chance}. Logged if it's made; a failure is a fall
+            (see fall, fallHeight). */
         climbCheck: function(climb) {
             const p = this.pieces.get(climb.id),
                 check = this.skillCheck(p, SKILL_CLIMBING, climb.difficulty, 'success');
-            if (check.success || climb.rise > 0) {
-                this.logCombat({kind:'climb', a:this.whoOf(p), rise:climb.rise, ...check});
-            }
-            if (!check.success && climb.rise > 0) this.fx(p.x, p.y, i18n('fx-slipped'), '--miss', {});
+            if (check.success) this.logCombat({kind:'climb', a:this.whoOf(p), rise:climb.rise, ...check});
             return check;
         },
         
-        /*  Piece p has fallen height meters, failing a climb down (check, its Climbing check:
-            see climbCheck) where it is now: it takes the fallDamage rule's HP (see
-            Terrain.fallDamage, Game.damage), shown and logged. */
+        /*  How far a piece falls failing climb ({rise}: up, above 0) with check ({roll,
+            chance}), in meters: the climbFallShare rule's share (of miss, how far its roll
+            was over its chance; from 0 to 1) of the climb's height, from where it was
+            still to go: up, it got the rest of the way up, so falls (1 - share) of it; down,
+            it's share of it above the bottom, so falls that. */
+        fallHeight: function(climb, check) {
+            const miss = Math.max(0, check.roll - check.chance),
+                share = clamp(evaluate(this.gameMap.rules.climbFallShare, CLIMB_FALL_VARS, {miss}) || 0, 0, 1);
+            return Math.abs(climb.rise) * (climb.rise > 0 ? 1 - share : share);
+        },
+        
+        /*  Piece p has fallen height meters, failing a climb (check, its Climbing check:
+            see climbCheck, fallHeight) where it is now: it takes the fallDamage rule's HP
+            (see Terrain.fallDamage, Game.damage), shown and logged. */
         fall: function(p, height, check) {
             const hp = this.fallDamage(height);
             this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});

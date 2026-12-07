@@ -6,7 +6,8 @@
     crippling wounds); a "hidden" one shows nowhere (for the game's own bookkeeping). What
     each does is the game's, by its id:
         exhausted   gets no action points back at the end of the turn (see Combat.js). A
-                    jump exhausts a piece for the jumpExhaustion rule's turns.
+                    jump exhausts a piece for the jumpExhaustion rule's turns, and a
+                    climb for the climbExhaustion rule's (see Terrain.climbExhaustion).
         rallying    gets back the rallyAmount rule's HP at the end of each turn (see
                     Combat.js). Rallying gives a piece it for the rallyTurns rule's turns.
         rallied     can't rally. Rallying gives a piece it for the rallyRefresh rule's

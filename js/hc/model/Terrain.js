@@ -13,10 +13,11 @@
     sight), and one in between is open ground, whose top is where a piece on it stands.
     
     Heights: a step from one cell onto another goes up or down by the difference of their
-    tops (see riseOf). More than the stepHeight rule's (0.5 m), up or down, it's a climb;
-    any height can be climbed, but it's a Climbing check, harder the higher (see
-    climbDifficulty, SkillUses.climbCheck): failing one up wastes the step, and failing
-    one down is a fall. A piece can't stand where the ceiling is lower above the ground
+    tops (see riseOf). More than a piece's step height (the stepHeight rule's, of how tall
+    it is: see stepHeightOf), up or down, it's a climb; any height can be climbed, but
+    it's a Climbing check, harder the higher (see climbDifficulty, SkillUses.climbCheck):
+    failing one is a fall (up, back where it started), and made or not, it exhausts the
+    climber (see climbExhaustion). A piece can't stand where the ceiling is lower above the ground
     than it is tall (see roomFor), and reaches by hand only so far above and below where it
     stands (the interactUp and interactDown rules, of how tall it is): past that, up,
     nothing; down, only to put things down there, or pour (see reachOf). Sight and lines of fire go
@@ -44,7 +45,7 @@
         hex:{keysNear, dirs:DIRS},
         hexDist,
         attrs:{evaluate},
-        CLIMB_VARS, FALL_VARS, EYE_VARS, INTERACT_VARS,
+        CLIMB_VARS, FALL_VARS, EYE_VARS, INTERACT_VARS, STEP_VARS,
         TERRAIN_STEPS_PER_METER:STEPS
     } = pkg,
         
@@ -247,8 +248,27 @@
         /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative). */
         riseOf: function(ax, ay, bx, by) {return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;},
         
-        /*  Whether going up or down rise meters is a climb: more than the stepHeight rule's. */
-        isClimb: function(rise) {return Math.abs(rise) > this.gameMap.rules.stepHeight + 1e-9;},
+        /*  Whether going up or down rise meters is a climb for piece p: more than its step
+            height (see stepHeightOf). */
+        isClimb: function(rise, p) {return Math.abs(rise) > this.stepHeightOf(p) + 1e-9;},
+        
+        /*  The most piece p steps up or down without climbing, in meters: the stepHeight
+            rule's, of how tall it is (see Combat.heightOf; null: the fallback species'), at
+            least 0. Remembered for each species while the rule's the same: every step asks. */
+        stepHeightOf: function(p) {
+            const rules = this.gameMap.rules,
+                species = p?.species ?? null;
+            let c = this._stepHeightCache;
+            if (c?.rules !== rules || c.formula !== rules.stepHeight) {
+                c = this._stepHeightCache = {rules, formula:rules.stepHeight, by:new Map()};
+            }
+            let v = c.by.get(species);
+            if (v === undefined) {
+                const h = evaluate(rules.stepHeight, STEP_VARS, {height:this.heightOf({species})});
+                c.by.set(species, v = Number.isFinite(h) ? Math.max(0, h) : 0);
+            }
+            return v;
+        },
         
         /*  How piece p's hands reach cell (x, y), from where it stands (or from cell at, as
             if it stood there): 'hand' (its own; or one next to it whose ground is no more
@@ -291,6 +311,14 @@
             return this.perRise('climbDifficulty', rise, v => Number.isFinite(v) ? v : 0);
         },
         
+        /*  How many turns climbing up or down rise meters exhausts the climber for (a climb:
+            see isClimb; see Effects.js): the climbExhaustion rule's, of up and down, rounded
+            down, at least 0. Remembered for each rise (see perRise). */
+        climbExhaustion: function(rise) {
+            return this.perRise('climbExhaustion', rise,
+                v => Number.isFinite(v) ? Math.max(0, Math.floor(v + 1e-9)) : 0);
+        },
+        
         /** @private What fn makes of the value of the rule named rule (a formula of up and
             down, the meters climbed: CLIMB_VARS) for going up or down rise meters,
             remembered for each rise (whole steps) as long as the rule's the same. */
@@ -316,23 +344,27 @@
             return this.moveCostAt(bx, by) * this.climbFactor(this.riseOf(ax, ay, bx, by));
         },
         
-        /*  The hardest climb of moves ([[id, x, y]]: a step's, see Movement.resolveStep),
-            each piece going from where posOf(id) has it ([x, y]: where it is, if not given;
-            the enemies' planning gives where it would be): {id, rise, difficulty} (see
-            climbDifficulty), or null if none of them is a climb. A step's pieces climb as
-            one, with one check (see SkillUses.climbCheck). */
-        hardestClimb: function(moves, posOf = id => {
+        /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each
+            piece going from where posOf(id) has it ([x, y]: where it is, if not given; the
+            enemies' planning gives where it would be): [{id, rise, difficulty}] (see
+            climbDifficulty), each piece's whose step is a climb for it (see isClimb). */
+        climbsOf: function(moves, posOf = id => {
             const q = this.pieces.get(id);
             return [q.x, q.y];
         }) {
-            let retval = null;
+            const out = [];
             for (const [id, x, y] of moves) {
                 const rise = this.riseOf(...posOf(id), x, y);
-                if (this.isClimb(rise)) {
-                    const difficulty = this.climbDifficulty(rise);
-                    if (!retval || difficulty > retval.difficulty) retval = {id, rise, difficulty};
-                }
+                if (this.isClimb(rise, this.pieces.get(id))) out.push({id, rise, difficulty:this.climbDifficulty(rise)});
             }
+            return out;
+        },
+        
+        /*  The hardest of moves' climbs (see climbsOf), or null if none of them is a climb.
+            A step's pieces climb as one, with one check (see SkillUses.climbCheck). */
+        hardestClimb: function(moves, posOf) {
+            let retval = null;
+            for (const c of this.climbsOf(moves, posOf)) if (!retval || c.difficulty > retval.difficulty) retval = c;
             return retval;
         },
         
@@ -604,8 +636,10 @@
                 },
                 far = radius * TENTHS,
                 dist = new Map(),     // numeric key -> distance, in tenths
-                // (The most a jump lands above or below where it starts, in steps)
-                jumpRise = Math.round(this.gameMap.rules.stepHeight * STEPS),
+                // (The most a jump lands above or below where it starts, in steps: the most
+                // any of breakers steps without climbing, or the fallback species', with none)
+                jumpRise = Math.round(Math.max(...breakers.map(p => this.stepHeightOf(p)),
+                    breakers.length ? 0 : this.stepHeightOf(null)) * STEPS),
                 // What each cell is: OPEN (open and not harm you know of), SOLID, BARRIER or 0,
                 // plus 4 times how high a piece stands on it (see standingTop; an open cell
                 // is open ground), so one look gives both (info & 3, and info >> 2)

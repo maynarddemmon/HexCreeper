@@ -3,8 +3,9 @@ import {startGame, clearBoard, putTerrain, setComponentAttrs, readData} from './
 
 /*  Depth and climbing (terrain stage 3c): pits and sinkholes are hollows, open ground 2 m and
     1.5 m down (chasms and lava pools stay holes), and a climb, a step up or down more than
-    stepHeight, is a Climbing check: failing one up wastes the step, failing one down is a
-    fall. See js/hc/model/SkillUses.js: Climbing, and Terrain.js: Heights.
+    stepHeight, is a Climbing check: failing one either way is a fall (up, back where it
+    started), as far as it got. See js/hc/model/SkillUses.js: Climbing, and Terrain.js:
+    Heights.
     
     On a cleared board (see clearBoard): your core alone, its Climbing 10 (untrained, str and
     agl 10), max HP 20, and the points for a few climbs; XP from skills as it comes. */
@@ -94,13 +95,16 @@ test('a climb\'s difficulty is the climbDifficulty rule\'s, of up and down; a fa
     })).toEqual([[-26, -20, -5, 10, -15], [89, 74, 50, 85], [0, 1, 3, 4]]);
 });
 
-test('a climb up is a check: made, the piece goes up; failed, it stays and the step\'s points are spent', async ({page}) => {
+test('a climb up is a check: made, the piece goes up; failed, it stays, the step\'s points spent, and falls from as far up as it got', async ({page}) => {
     await putTops(page, [[1, 0, 10], [2, 0, 5]]);
     await checksGo(page, false);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        out.push(g.playerAct(c, 1, 0), [c.x, c.y], c.ap);
-        out.push(g.combatLog.filter(e => e.kind === 'climb').map(e => [e.success, e.rise, e.chance]));
+        // (A quarter of the way still to go: 3/4 of a meter up, a fall of 0.75 m, 1 HP)
+        g.gameMap.rules.climbFallShare = '0.25';
+        out.push(g.playerAct(c, 1, 0), [c.x, c.y], c.ap, g.hpOf(c));
+        out.push(g.combatLog.filter(e => e.kind === 'climb').length,
+            g.combatLog.filter(e => e.kind === 'fall').map(e => [e.height, e.hp, e.chance]));
         // Made (every check succeeds now)
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 100;
         out.push(g.playerAct(c, 1, 0), [c.x, c.y], c.ap);
@@ -115,15 +119,16 @@ test('a climb up is a check: made, the piece goes up; failed, it stays and the s
         return out;
     });
     // (1 m up costs ×2; down half a meter ×1.25)
-    expect(r).toEqual([true, [0, 0], 700, [[false, 1, 0]], true, [1, 0], 500, true, [2, 0], 0]);
+    expect(r).toEqual([true, [0, 0], 700, 19, 0, [[0.75, 1, 0]], true, [1, 0], 500, true, [2, 0], 0]);
 });
 
-test('a failed climb down is a fall: the piece gets down, and takes the fallDamage rule\'s HP', async ({page}) => {
+test('a failed climb down is a fall: the piece gets down, and takes the fallDamage rule\'s HP from as far up as it still was', async ({page}) => {
     await putTops(page, [[0, 0, 20], [1, 0, 20], [2, 0, 34]]);
     await checksGo(page, false);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        // Off a 2 m drop: 3 HP
+        // Off a 2 m drop, all of it still to go: 3 HP
+        g.gameMap.rules.climbFallShare = '1';
         out.push(g.playerAct(c, -1, 0), [c.x, c.y], g.hpOf(c));
         out.push(g.combatLog.filter(e => e.kind === 'fall').map(e => [e.height, e.hp]));
         // Made, no harm
@@ -213,23 +218,28 @@ test('the enemies climb as you do, weighing the chance of failing, and plan agai
         g.gameMap.rules.apPool = '4';
         const e = g.addPiece('core', 'enemy', 2, 0);
         g.recomputeRanks();
-        // What a step risks: a climb's chance of failing, times climbFail; down, the fall's HP
-        // at exposeHit too; nothing on the level
+        // What a step risks: a climb's chance of failing, times climbFail up (the step lost)
+        // and the fall's HP at exposeHit, from as far as a roll missing by half what it can
+        // falls; and exhaustTurn for each turn it exhausts for; nothing on the level
+        g.gameMap.rules.climbExhaustion = 'up / 2 + down / 3';
         const from = id => id === e.id ? [e.x, e.y] : [c.x, c.y],
-            up = 1 - g.climbChance(e, 1) / 100,
-            down = 1 - g.climbChance(e, -1) / 100;
+            risk = (rise, lost) => {
+                const chance = g.climbChance(e, rise),
+                    hp = g.fallDamage(g.fallHeight({rise}, {chance, roll:chance + (100 - chance) / 2}));
+                return (1 - chance / 100) * (lost + AI.attrs.exposeHit * hp) + AI.attrs.exhaustTurn * g.climbExhaustion(rise);
+            };
         out.push([
-            AI.climbRisk({moves:[[e.id, 1, 0]]}, from) === up * AI.attrs.climbFail,
-            AI.climbRisk({moves:[[e.id, 2, 0]]}, () => [1, 0]) ===
-                down * (AI.attrs.climbFail + AI.attrs.exposeHit * g.fallDamage(1)),
+            AI.climbRisk({moves:[[e.id, 1, 0]]}, from) === risk(1, AI.attrs.climbFail),
+            AI.climbRisk({moves:[[e.id, 2, 0]]}, () => [1, 0]) === risk(-1, 0),
             AI.climbRisk({moves:[[e.id, 3, 0]]}, from)
         ]);
+        g.gameMap.rules.climbExhaustion = '0';
         // Its only way to your core is up onto (1, 0): every climb failing, it stays put,
         // its points spent on trying
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;
         e.ap = 400;
         g.enemyPhase();
-        out.push([e.x, e.y], e.ap < 400, g.combatLog.some(l => l.kind === 'climb' && !l.success), g.hpOf(c));
+        out.push([e.x, e.y], e.ap < 400, g.combatLog.some(l => l.kind === 'fall'), g.hpOf(c));
         // Every climb made, it goes up and strikes
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 100;
         e.ap = 400;
@@ -238,4 +248,59 @@ test('the enemies climb as you do, weighing the chance of failing, and plan agai
         return out;
     });
     expect(r).toEqual([[true, true, 0], [2, 0], true, true, 20, [1, 0], true]);
+});
+
+test('how far a failed climb falls: the climbFallShare rule\'s share of its height, of how far the roll missed, from where it still had to go', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        // (The data's rule: miss / 100)
+        g.gameMap.rules.climbFallShare = 'miss / 100';
+        return [
+            // 2 m up, 60%, rolled 75: got 85% of the way, falls 1.7 m
+            g.fallHeight({rise:2}, {chance:60, roll:75}),
+            // 2 m down, the same: 15% of it above the bottom, 0.3 m
+            g.fallHeight({rise:-2}, {chance:60, roll:75}),
+            // Kept from 0 to 1
+            (g.gameMap.rules.climbFallShare = 'miss / 10', g.fallHeight({rise:-2}, {chance:60, roll:75})),
+            (g.gameMap.rules.climbFallShare = '-1', g.fallHeight({rise:-2}, {chance:60, roll:75}))
+        ].map(v => Math.round(v * 1000) / 1000);
+    });
+    expect(r).toEqual([1.7, 0.3, 2, 0]);
+});
+
+test('a climb exhausts each piece that climbs, made or not, for the climbExhaustion rule\'s turns, rounded down', async ({page}) => {
+    await putTops(page, [[1, 0, 20], [2, 0, 46], [1, 1, 22]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), turns = () => g.effectOn(c, 'exhausted')?.countdown ?? 0;
+        g.gameMap.rules.climbExhaustion = 'up / 2 + down / 3';
+        g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 100;
+        const out = [[0.6, 1.9, 2, 4, -3, -2.9].map(m => g.climbExhaustion(m))];
+        // 2 m up: a turn; 2.6 m more up (failed: it stays, falling back): 1.3, so 1 more
+        out.push(g.playerAct(c, 1, 0), turns());
+        g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;
+        g.gameMap.rules.climbFallShare = '1';
+        c.ap = 900;
+        out.push(g.playerAct(c, 2, 0), [c.x, c.y], turns());
+        // A step with no climb: none
+        c.ap = 900;
+        g.removeEffect(c, 'exhausted');
+        out.push(g.playerAct(c, 1, 1), turns());
+        return out;
+    });
+    expect(r).toEqual([[0, 0, 1, 2, 1, 0], true, 1, true, [1, 0], 2, true, 0]);
+});
+
+test('the step height is the stepHeight rule\'s, of how tall the piece is: what\'s a step for one is a climb for another', async ({page}) => {
+    await putTops(page, [[1, 0, 4]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.rules.stepHeight = 'height / 4';
+        const goblin = g.addPiece('core', 'enemy', -2, 0);
+        goblin.species = 'goblin';
+        c.species = 'human';
+        // (Asked again with the rule changed, not what it was)
+        return [g.stepHeightOf(c), g.stepHeightOf(goblin), g.stepHeightOf(null), g.isClimb(0.4, c), g.isClimb(0.4, goblin),
+            (g.gameMap.rules.stepHeight = '1', g.stepHeightOf(goblin))];
+    });
+    expect(r).toEqual([0.425, 0.275, 0.425, false, true, 1]);
 });

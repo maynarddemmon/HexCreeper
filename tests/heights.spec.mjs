@@ -256,7 +256,8 @@ test('out of melee reach, a step into an enemy does nothing, the enemies don\'t 
             other = Object.assign(g.addPiece('core', 'enemy', -1, 0, null, 'creeper'), {species:'human'});
         g.recomputeRanks();
         g.fixMaxHp(c, 20, 20);
-        Object.assign(g.gameMap.rules, {hitMin:100, hitMax:100, skillCheckMin:0, skillCheckMax:0});
+        // (A failed climb out falls from where it started, 0 m: see SkillUses.fallHeight)
+        Object.assign(g.gameMap.rules, {hitMin:100, hitMax:100, skillCheckMin:0, skillCheckMax:0, climbFallShare:'1'});
         c.ap = g.apMax(c);
         // Your core can't strike it (a step there does nothing), nor it flank your core
         out.push(g.playerAct(c, 1, 0), [c.x, c.y], g.combatLog.length, g.flanking(c).count);

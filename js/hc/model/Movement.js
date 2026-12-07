@@ -357,9 +357,10 @@
                 dist = (p, q) => this._dist(p, q),
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
-            // (Not an overloaded piece: it can't move.)
+            // (Not an overloaded piece: it can't move. Not a climb for either of them.)
+            const rise = this.riseOf(...pa, ...pb);
             if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
-                this.isClimb(this.riseOf(...pa, ...pb)) ||
+                this.isClimb(rise, this.pieces.get(a)) || this.isClimb(rise, this.pieces.get(b)) ||
                 !this.roomFor(this.pieces.get(a), ...pb) || !this.roomFor(this.pieces.get(b), ...pa)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
@@ -424,8 +425,8 @@
             straight over one cell or between two. It may jump over holes and pieces, but not
             over a wall: the cell it passes over, or one of the two, mustn't be a wall (or a
             fixture in the way: see Terrain.blocksJumps). It
-            must be able to stand where it lands (open, with no piece there), no more than the
-            stepHeight rule's higher or lower than where it starts (see Terrain.js: Heights;
+            must be able to stand where it lands (open, with no piece there), no more than its
+            step height higher or lower than where it starts (see Terrain.stepHeightOf;
             with drops, any lower, into a pit or off a ledge, which hurts: see jumpDamage),
             and since nothing linked to it moves, each of its links must end in range. With
             overGaps, only jumps over cells it couldn't stand on (not open: holes, say),
@@ -436,6 +437,7 @@
                 range = this.gameMap.rules.linkRange,
                 dist = (a, b) => this._dist(a, b),
                 [px, py] = posOf(id),
+                piece = this.pieces.get(id),
                 // (Not from a surface that says so: mud, water. See Terrain.surfaceAt. Nor an
                 // overloaded piece.)
                 stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id),
@@ -445,8 +447,8 @@
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
-                    (rise => !this.isClimb(rise) || (drops && rise < 0))(this.riseOf(px, py, x, y)) &&
-                    this.roomFor(this.pieces.get(id), x, y) && linked.every(q => dist([x, y], q) <= range)) {
+                    (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.riseOf(px, py, x, y)) &&
+                    this.roomFor(piece, x, y) && linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }
             }
@@ -518,7 +520,7 @@
             drops (see Terrain.fallDamage), if that's more than a step, else 0. */
         jumpDamage: function(p, x, y) {
             const rise = this.riseOf(p.x, p.y, x, y);
-            return this.isClimb(rise) && rise < 0 ? this.fallDamage(-rise) : 0;
+            return this.isClimb(rise, p) && rise < 0 ? this.fallDamage(-rise) : 0;
         },
         
         // A piece of yours can jump, for an action (see Combat.js), down any way too (see

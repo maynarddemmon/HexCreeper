@@ -280,15 +280,24 @@
 		
 		// Height and Climbing /////////////////////////////////////////////////////////////////////
 		// Heights (see js/hc/model/Terrain.js): a step that goes up or down more than
-		// stepHeight meters is a climb; any step's cost (its surface's moveCost) is times
-		// climbCost, of up and down, the meters it climbs (one of them 0), at least 0.1.
-		"stepHeight":0.5,
+		// stepHeight meters is a climb (of height, how tall the piece is: a human 0.43, a
+		// goblin 0.28, a creeper 0.15, an ogre 0.75); any step's cost (its surface's moveCost) is times climbCost, of up and
+		// down, the meters it climbs (one of them 0), at least 0.1.
+		"stepHeight":"height / 4",
 		"climbCost":"1 + up + down / 2",
 		
-		// Climbing is a check against climbDifficulty, of up and down (as climbCost): failing one 
-		// going up wastes the step, and failing one down is a fall, doing fallDamage HP, of height, 
-		// the meters fallen.
+		// Climbing is a check against climbDifficulty, of up and down (as climbCost). Made or
+		// not, a climb exhausts the climber (no action points back) for climbExhaustion turns,
+		// rounded down (a 2 m climb up 1 turn, 4 m 2; down, 3 m 1), added to any it has.
+		// Failing one is a fall, doing fallDamage HP, of height, the meters fallen: of the
+		// climb's height, climbFallShare, of miss (how far the d100 roll was over the chance;
+		// from 0 to 1), is how far it still had to go: going up it got the rest of the way,
+		// so falls that much less (a 60% climb 2 m up rolled 75 falls 1.7 m), and going down
+		// it was that far above the bottom (0.3 m), so falls that. Failing one up, it falls
+		// back to where it started.
 		"climbDifficulty":"-35 + 15 * up + 10 * down",
+		"climbExhaustion":"up / 2 + down / 3",
+		"climbFallShare":"miss / 100",
 		"fallDamage":"Math.floor(1.5 * height)",
 		
 		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the

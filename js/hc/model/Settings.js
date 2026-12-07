@@ -23,7 +23,7 @@
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS
+            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -179,13 +179,17 @@
             rexpr('apInitiative', STAT_VARS),
             rexpr('actionCost', STAT_VARS),
             // Heights (see Terrain.js): the most a step goes up or down that isn't a climb (in
-            // meters), what climbing multiplies a step's cost by, how hard a climb is (a
-            // Climbing check's difficulty), what a fall does (HP), how high a piece's eyes are
-            // (meters: see Sight.js), and how far its hands reach up and down (meters: see
+            // meters, of how tall the piece is), what climbing multiplies a step's cost by,
+            // how hard a climb is (a Climbing check's difficulty), how many turns it exhausts
+            // the climber for, how much of a failed climb's height it falls (of how far its
+            // roll missed), what a fall does (HP), how high a piece's eyes are (meters: see
+            // Sight.js), and how far its hands reach up and down (meters: see
             // Terrain.reachOf)
-            rnum('stepHeight', 0, 10, 0.1),
+            rexpr('stepHeight', STEP_VARS),
             rexpr('climbCost', CLIMB_VARS),
             rexpr('climbDifficulty', CLIMB_VARS),
+            rexpr('climbExhaustion', CLIMB_VARS),
+            rexpr('climbFallShare', CLIMB_FALL_VARS),
             rexpr('fallDamage', FALL_VARS),
             rexpr('eyeHeight', EYE_VARS),
             rexpr('interactUp', INTERACT_VARS),

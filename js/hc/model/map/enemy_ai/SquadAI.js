@@ -74,6 +74,7 @@
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
                 num('climbFail', 1, 0, 10, 0.1),   // cost of failing a climb, times the chance (see climbRisk)
+                num('exhaustTurn', 0.25, 0, 10, 0.05), // cost of each turn a climb exhausts a piece for (see climbRisk)
                 num('jumpClose', 1, 0, 10),        // pieces this close (steps) to a player piece don't jump
                 // a share of the best strike past the cells next to it that a piece out of
                 // reach could make next turn, from where it ends
@@ -202,16 +203,24 @@
             return !!done;
         },
         
-        /*  What step r risks, if it climbs (see SkillUses.climbCheck), each piece going from
-            where posOf(id) has it: the chance of failing its hardest climb (see
-            Terrain.hardestClimb) times climbFail (the step lost) and, going down, the fall's
-            HP (see Terrain.fallDamage) at exposeHit. 0 for a step that doesn't climb. */
+        /*  What step r risks and costs, if it climbs (see SkillUses.climbCheck), each piece
+            going from where posOf(id) has it: the chance of failing its hardest climb (see
+            Terrain.hardestClimb) times climbFail (going up, the step lost) and the fall's HP
+            at exposeHit (from as far as a roll missing by half of what it can falls: see
+            SkillUses.fallHeight, Terrain.fallDamage), and exhaustTurn for each turn its
+            climbs exhaust its pieces for (see Terrain.climbExhaustion). 0 for a step that
+            doesn't climb. */
         climbRisk: function(r, posOf) {
-            const climb = this.game.hardestClimb(r.moves, posOf);
-            if (!climb) return 0;
-            const fail = 1 - this.game.climbChance(this.game.pieces.get(climb.id), climb.rise) / 100,
-                hp = climb.rise < 0 ? this.game.fallDamage(-climb.rise) : 0;
-            return fail * (this.attrs.climbFail + this.attrs.exposeHit * hp);
+            const g = this.game,
+                climbs = g.climbsOf(r.moves, posOf);
+            if (!climbs.length) return 0;
+            const climb = climbs.reduce((a, c) => c.difficulty > a.difficulty ? c : a),
+                chance = g.climbChance(g.pieces.get(climb.id), climb.rise),
+                fail = 1 - chance / 100,
+                hp = g.fallDamage(g.fallHeight(climb, {chance, roll:chance + (100 - chance) / 2})),
+                turns = climbs.reduce((n, c) => n + g.climbExhaustion(c.rise), 0);
+            return fail * ((climb.rise > 0 ? this.attrs.climbFail : 0) + this.attrs.exposeHit * hp) +
+                this.attrs.exhaustTurn * turns;
         },
         
         /*  Whether a piece of squad could strike one of players past the cells next to it
