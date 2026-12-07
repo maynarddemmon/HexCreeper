@@ -54,10 +54,9 @@
         RELIEF_TINT_MAX = 0.3,
         LEDGE_WIDTH = 0.05,
         
-        // Pictures of what's spilled on a cell (a fluid's spill: see drawSpill): how big one
-        // is (of its cell) with as little as its spill's min, and how much deeper (mm) it is
-        // when it fills the cell.
-        SPILL_MIN = 0.45,
+        // Pictures of what's spilled on a cell (a fluid's spill: see spillImageFor): how much
+        // deeper than its spill's min (mm) it is when it shows the last of them, the one
+        // that covers most.
         SPILL_FULL_MM = 2,
         
         // How much of what's drawn over the board shows on a cell out of sight, as a cell
@@ -296,7 +295,8 @@
             each record. */
         spills = new WeakMap(),
         spillOf = t => {
-            if (!t?.mix) return null;
+            // (Not what a generator laid down, which keeps its surface's look: mud, a pool)
+            if (!t?.mix || t.still) return null;
             let v = spills.get(t);
             if (v === undefined) {
                 const game = pkg.app.game,
@@ -316,26 +316,30 @@
             return v;
         },
         
+        /*  Which of spill's images (in order of how much they cover, least first) shows mm
+            of it: from the first at its min to the last SPILL_FULL_MM deeper, evenly. */
+        spillImageFor = (spill, mm) => {
+            const n = spill.images.length,
+                more = Math.max(0, mm - spill.min) / SPILL_FULL_MM;
+            return spill.images[Math.min(n - 1, Math.floor(more * n))];
+        },
+        
         /*  Draws what's spilled on open ground cell (x, y) (see spillOf) on its top (pts, its
-            corners on the screen; (cx, cy), its middle; sk, a hex's size there, in px): one
-            of its spill's images, picked by the cell (see hc.pickImage), turned one of six
-            ways by it, as big as how deep it is makes it (SPILL_MIN of the cell at its
-            spill's min, all of it from SPILL_FULL_MM), clipped to the top, alpha of it
-            showing. Nothing while it loads (see Sprites.js). */
+            corners on the screen; (cx, cy), its middle; sk, a hex's size there, in px): the
+            one of its spill's images for how deep it is (see spillImageFor), the cell's size,
+            as it is (lit as the board is: never turned), clipped to the top, colored as its
+            spill says (see Sprites.get), alpha of it showing (and its spill's opacity).
+            Nothing while it loads (see Sprites.js). */
         drawSpill = ({spill, mm}, x, y, pts, cx, cy, sk, alpha) => {
-            const key = pkg.cellKey(x, y),
-                more = Math.max(0, mm - spill.min) / SPILL_FULL_MM,
-                size = 2 * HEX_RADIUS * sk * Math.min(1, SPILL_MIN + (1 - SPILL_MIN) * Math.sqrt(more)),
+            const size = 2 * HEX_RADIUS * sk,
                 m = ctx.getTransform(),
-                img = pkg.sprites.get(pkg.pickImage(spill.images, key), size * Math.hypot(m.a, m.b));
+                img = pkg.sprites.get(spillImageFor(spill, mm), size * Math.hypot(m.a, m.b), spill.color);
             if (!img) return;
             ctx.save();
             topPath(pts, cx, cy, 1);
             ctx.clip();
-            ctx.translate(cx, cy);
-            ctx.rotate(pkg.hashString(key + '|turn') % 6 * Math.PI / 3);
-            ctx.globalAlpha = alpha;
-            ctx.drawImage(img, -size / 2, -size / 2, size, size);
+            ctx.globalAlpha = alpha * spill.opacity;
+            ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
             ctx.restore();
         },
         

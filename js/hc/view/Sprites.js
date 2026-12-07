@@ -11,6 +11,14 @@
     const {SPRITE_DIR, SPRITE_EXT} = pkg,
         
         {ceil, max, min} = Math,
+        clamp = (v, lo, hi) => min(hi, max(lo, v)),
+        
+        // A #rgb or #rrggbb color as [r, g, b].
+        rgbOf = color => {
+            const hex = color.slice(1),
+                full = hex.length === 3 ? [...hex].map(d => d + d).join('') : hex;
+            return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16));
+        },
         
         SIZE_STEP = 8,
         
@@ -44,12 +52,53 @@
             img.src = SPRITE_DIR + path + SPRITE_EXT;
         };
     
+    const tinted = new Map(), // path + ' ' + size + ' ' + color -> a canvas, the picture colored
+        bases = new Map(),    // path -> its body's grey (see tint)
+        
+        /*  Picture src (path's, at its size) colored color ([r, g, b]): its grey is its
+            shading, its body's grey (the middle grey of its solid pixels, path's, worked
+            out once) the color itself, darker greys darker toward black, lighter ones lighter
+            toward white; its alpha as it is. A canvas. */
+        tint = (src, path, [r, g, b]) => {
+            const w = src.width,
+                c = document.createElement('canvas');
+            c.width = c.height = w;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(src, 0, 0);
+            const data = ctx.getImageData(0, 0, w, w),
+                px = data.data;
+            if (!bases.has(path)) {
+                const greys = [];
+                for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) greys.push(px[i]);
+                greys.sort((p, q) => p - q);
+                bases.set(path, clamp(greys[greys.length >> 1] ?? 128, 1, 254));
+            }
+            const base = bases.get(path),
+                shade = (v, l) => l <= base ? v * l / base : v + (255 - v) * (l - base) / (255 - base);
+            for (let i = 0; i < px.length; i += 4) {
+                const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+                px[i] = shade(r, l);
+                px[i + 1] = shade(g, l);
+                px[i + 2] = shade(b, l);
+            }
+            ctx.putImageData(data, 0, 0);
+            return c;
+        };
+    
     pkg.sprites = {
         /*  The picture at path (under SPRITE_DIR, with no SPRITE_EXT) made about px device
             pixels across (or as big as it is, if that's smaller), to draw at that size
-            (a canvas, or the picture); or null while it's loading (the board's drawn again
-            once it's in) or if it can't be. */
-        get: (path, px) => {
+            (a canvas, or the picture), colored color if given (a greyscale picture: a CSS
+            color, #rgb or #rrggbb; see tint); or null while it's loading (the board's drawn
+            again once it's in) or if it can't be. */
+        get: (path, px, color = null) => {
+            if (color) {
+                const plain = pkg.sprites.get(path, px);
+                if (!plain) return null;
+                const key = path + ' ' + plain.width + ' ' + color;
+                if (!tinted.has(key)) tinted.set(key, tint(plain, path, rgbOf(color)));
+                return tinted.get(key);
+            }
             if (!loaded.has(path)) load(path);
             const img = loaded.get(path);
             if (!img) return null;

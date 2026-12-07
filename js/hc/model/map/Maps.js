@@ -156,7 +156,11 @@
                         }
                         pkg.effects.define(data.effects);
                         
-                        // Items (after the materials they're made of)
+                        // Items (after the materials they're made of, and the pictures of
+                        // what's spilled, which fluids name)
+                        if (!pkg.Items.defineSpillImages(data.spillImages ?? {})) {
+                            console.warn('spillImages should be {"name":count}:', data.spillImages);
+                        }
                         pkg.items.define(data.items);
                         if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);

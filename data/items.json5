@@ -81,13 +81,18 @@
 	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
 	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
 	//              it stays)
-	//   spill:     for a fluid, pictures of it lying on open ground, {"image":{"name",
-	//              "count"} (as a species' image: see entities.json5; files in
-	//              img/sprites/decals/), "min":mm, "max":mm}: drawn on a cell with at least
+	//   spill:     for a fluid, pictures of it lying on open ground, {"image", "color",
+	//              "opacity", "min":mm, "max":mm}: image, which of "spillImages" (above), or
+	//              {"name", "count"} (as a species' image: see entities.json5; files in
+	//              img/sprites/decals/), in order of how much they cover; with a color (#rgb
+	//              or #rrggbb), the pictures are greyscale, colored with it (their body's
+	//              grey the color, darker and lighter greys its shadows and highlights: one
+	//              set for every fluid); opacity, how much they show (1 if not given: water
+	//              less). Drawn on a cell with at least
 	//              min of it (0.1 if not given) and less than max (Infinity if not given:
 	//              past it, a pool, its surface's color), over the surface the cell would
-	//              have without it, one picture a cell, picked and turned by the cell, bigger
-	//              the more there is (see js/hc/view/Render.js: drawSpill)
+	//              have without it, one picture a cell, the one for how deep it is (see
+	//              js/hc/view/Render.js: drawSpill)
 	//   soaks:     for a loose material, the share of its depth of liquid it soaks up
 	//              (gravel a tenth), which doesn't run (see Flow.js)
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
@@ -112,6 +117,13 @@
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
 	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
+	
+	// Pictures of what's spilled on the ground (a fluid's "spill" names one of these, below):
+	// {"name":count}, the files img/sprites/decals/<name>_0.webp to <name>_<count - 1>.webp,
+	// greyscale, lit from the upper right as the board is (they're never turned), in order
+	// of how much of the cell they cover, least first: a cell shows the one for how deep
+	// what's spilled there is (see js/hc/view/Render.js: drawSpill).
+	"spillImages":{"puddle":4},
 	
 	// Liquids (see js/hc/model/Liquids.js): a liquid is a mix of fluids (the items with
 	// "fluid":true), so much of each, in milliliters. Pour two together and they mix.
@@ -512,6 +524,7 @@
 			"autocollect":true,
 			"fluid":true,
 			"evaporates":0.2,
+			"spill":{"image":"puddle", "color":"#4a78b0", "opacity":0.45, "min":0.5, "max":50},
 			"dose":250,
 			"quench":250
 		},
@@ -595,8 +608,8 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.5,
-			// (Drawn as splatters, but in a pool of it: see the blood_pool surface)
-			"spill":{"image":{"name":"blood", "count":16}, "max":50},
+			// (Drawn as a puddle, but in a pool of it: see the blood_pool surface)
+			"spill":{"image":"puddle", "color":"#7a1010", "max":50},
 			"dose":250,
 			"quench":60,
 			"satiates":20
@@ -651,6 +664,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.3,
+			"spill":{"image":"puddle", "color":"#2a2419", "min":0.3, "max":50},
 			"dose":250
 		},
 		"tar":{
@@ -663,6 +677,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.1, "film":2,
+			"spill":{"image":"puddle", "color":"#181410", "min":0.5, "max":50},
 			"dose":250
 		},
 		"slime":{
@@ -675,6 +690,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.25, "film":1,
+			"spill":{"image":"puddle", "color":"#5a8a22", "min":0.5, "max":50},
 			"dose":250
 		},
 		"ichor":{
@@ -687,6 +703,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.5,
+			"spill":{"image":"puddle", "color":"#4b3f8a", "min":0.5, "max":50},
 			"dose":250
 		},
 		"quicksilver":{
