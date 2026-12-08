@@ -56,6 +56,19 @@
             ].join(', ');
         },
         
+        /*  The clouds in the air over cell (x, y) (see Gases.js), a line each, '' if none:
+            what each is and what it does a turn ("Healing spores in the air: heals 1 HP a
+            turn"), or, too thin to do anything, that it's a trace. */
+        gasText = (x, y) => statusLines(...Object.entries(game.gasAt(x, y) ?? {}).map(([id, n]) => {
+            const gas = pkg.gases.get(id);
+            if (!gas) return '';
+            const does = n < 1 ? i18n('status-gas-thin') : [
+                gas.heals ? i18n('status-gas-heals', gas.heals) : '',
+                gas.hurts ? i18n('status-gas-hurts', gas.hurts) : ''
+            ].filter(Boolean).join(', ');
+            return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
+        })),
+        
         /*  The status's text (see above), '' for none; auto, what your pieces doing things
             by themselves have to say (see AutoPilot.status), or ''. */
         statusText = auto => {
@@ -214,6 +227,8 @@
                         status = statusLines(status,
                             i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
                     }
+                    // The clouds in the air over it, while it's in sight (see Gases.js)
+                    if (game.inSight(V.hover.x, V.hover.y)) status = statusLines(status, gasText(V.hover.x, V.hover.y));
                 }
             }
             return status;

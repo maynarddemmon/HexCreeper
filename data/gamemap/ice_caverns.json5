@@ -35,8 +35,11 @@
 		"stalagmiteFrequency":30,
 		"holeFrequency":15,
 		
-		"healFrequency":2,
-		"harmFrequency":8,
+		// No heal or harm tiles: puffball fungi instead, now and then, among the features
+		// (more of them choking)
+		"healFrequency":0,
+		"harmFrequency":0,
+		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":2},
 		"goldFrequency":1,
 		
 		"holeTable":{"chasm":1},

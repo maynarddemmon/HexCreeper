@@ -86,6 +86,8 @@
             seenCells   the keys of the cells that have been in sight (fog of war)
             settling    the keys of the cells with spilled liquid still running or drying
                         (see Flow.js)
+            gases       key -> {x, y, parts:{gas id:density}}: the clouds in the air over
+                        cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
                         (key -> {bridge, k})}, as a map's (see Bridges.index)
             teleporters every map's placed teleporters: key -> teleporter
@@ -116,6 +118,7 @@
             this.board = new Map();
             this.seenCells = new Set();
             this.settling = new Set();
+            this.gases = new Map();
         }
         
         /*  What may change what's seen has changed (see version): a fixture's state, say. */

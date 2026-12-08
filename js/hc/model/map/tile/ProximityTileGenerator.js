@@ -44,14 +44,15 @@
                 num('reliefScale', 10, 2, 100),
                 
                 // Heals and harms per quadrant, of these kinds of fixture (data/environs.json5;
-                // see Fixtures.js).
+                // see Fixtures.js; '' for none: a heal's place then has only its chance of
+                // gold).
                 num('healPerQuad', 1, 0, 20),
                 num('harmPerQuad', 1, 0, 40),
                 num('goldChance', 10, 0, 100),     // % chance a heal is a pile of gold coins instead
                 num('goldMin', 10, 1, 1000),       // how many coins a pile has, rolled
                 num('goldMax', 30, 1, 1000),
-                choice('healType', 'heal', fixtureOptions(FIXTURE_HEAL)),
-                choice('harmType', 'harm', fixtureOptions(FIXTURE_HARM)),
+                choice('healType', 'heal', fixtureOptions(FIXTURE_HEAL, true)),
+                choice('harmType', 'harm', fixtureOptions(FIXTURE_HARM, true)),
                 // Features (barricades and the like, which may be in the way) per 1000 cells,
                 // of the kinds in featureTable, by weight.
                 num('featureFrequency', 5, 0, 100),
@@ -167,6 +168,7 @@
                 rollRng = game.rngFor('rolls', k),
                 place = type => {
                     const gold = type === FIXTURE_HEAL && goldRng() * 100 < a.goldChance;
+                    if (!gold && !a[type + 'Type']) return;
                     for (let tries = 0; tries < 50; tries++) {
                         const {x, y} = cells[Math.floor(rng() * cells.length)];
                         if (!mc.isOpen(x, y) || mc.hasFixture(x, y) || mc.hasGround(x, y) || mc.pieceAt(x, y)) continue;

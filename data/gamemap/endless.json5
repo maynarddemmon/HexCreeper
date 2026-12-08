@@ -3,7 +3,10 @@
 	// map components' attrs).
 	"tileGenerator":{
 		"type":"proximity", "surfaceMax":3, "surfaceType":"loose_stone",
-		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1},
+		// No heal or harm tiles (a heal's place has only its chance of gold): puffball fungi
+		// instead, now and then, among the features
+		"healType":"", "harmPerQuad":0,
+		"featureTable":{"barricade":3, "chest":1, "cabinet":1, "table":1, "healing_puffball":1, "choking_puffball":1},
 		// Rolling ground, up to 1.5 m above or below the start's
 		"reliefHeight":1.5
 	},

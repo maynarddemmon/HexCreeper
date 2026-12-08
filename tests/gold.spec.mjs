@@ -5,9 +5,10 @@ import {startGame, clearBoard, setComponentAttrs} from './helpers.mjs';
 // piece of yours picking it up, and the gold your pieces find (Game.goldFound).
 
 // The fixtures, and the gold on the ground, made when the game is restarted with these
-// proximity tile generator attrs (and a fixed seed).
+// proximity tile generator attrs (and a fixed seed), heals and harms of the generator's
+// default kinds (which the map's file turns off).
 const madeWith = async (page, attrs) => {
-    await setComponentAttrs(page, {tile:{healPerQuad:3, harmPerQuad:2, ...attrs}});
+    await setComponentAttrs(page, {tile:{healPerQuad:3, harmPerQuad:2, healType:'heal', harmType:'harm', ...attrs}});
     return page.evaluate(() => {
         const g = hc.app.game;
         g.seed = 99;
@@ -39,6 +40,13 @@ test('goldChance turns heals into piles of goldMin to goldMax gold coins on the 
     const some = await madeWith(page, {goldChance:50}),
         again = await madeWith(page, {goldChance:50});
     expect(again).toEqual(some); // from the seed
+    
+    // With no kind of heal (as the maps have it now), a heal's place is only its chance of
+    // gold: as many piles, no heals; and no kind of harm, no harms.
+    const noHeals = await madeWith(page, {goldChance:50, healType:'', harmType:''});
+    expect(noHeals.fixtures.filter(t => t.type === 'heal' || t.type === 'harm')).toEqual([]);
+    expect(noHeals.gold.length).toBe(some.gold.length);
+    expect(noHeals.gold.length).toBeGreaterThan(0);
 });
 
 test.describe('on a cleared board', () => {

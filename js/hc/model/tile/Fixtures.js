@@ -99,6 +99,9 @@
     - harvest: {"difficulty", "items", "regrow":[min, max]}: what can be harvested from it
       while its state's "grown" (which it must have) is true: see SkillUses.js, Harvesting.
       It regrows (regrowAt, saved) in tickFixtures.
+    - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage of gas
+      (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
+      left), round its cell (a puffball fungus).
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
@@ -224,6 +227,13 @@
             isNatNum(v?.difficulty) && parseItemList(v.items) && parseSpan(v.regrow) ?
                 {difficulty:v.difficulty, items:parseItemList(v.items), regrow:parseSpan(v.regrow)} : undefined,
         
+        /*  A kind's spores (see spores), {gas, perDamage}: null without them, undefined if
+            they don't make sense (a gas that isn't known is warned of once the data's in:
+            see Maps.js). */
+        parseSpores = v => v === undefined ? null :
+            typeof v?.gas === 'string' && !!v.gas && Number.isFinite(v.perDamage) && v.perDamage > 0 ?
+                {gas:v.gas, perDamage:v.perDamage} : undefined,
+        
         // [min, max] as {min, max}, or null.
         parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
             {min:v[0], max:v[1]} : null,
@@ -271,6 +281,7 @@
                     decay:parseDecay(e.decay),
                     lock:parseLock(e.lock),
                     harvest:parseHarvest(e.harvest),
+                    spores:parseSpores(e.spores),
                     height:e.height ?? 0
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
@@ -287,6 +298,7 @@
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
+                    own.spores !== undefined &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
@@ -297,8 +309,10 @@
     pkg.fixtures = new Subtypes('fixture', parseFixture);
     
     /*  The kinds of fixture of a type, as {value, label} options (for a map component's
-        attrs: see ProximityTileGenerator.js and CavernsTileGenerator.js). */
-    pkg.fixtureOptions = type => () => pkg.fixtures.list().filter(f => f.type === type).map(f => ({value:f.id, label:f.name}));
+        attrs: see ProximityTileGenerator.js and CavernsTileGenerator.js), with none ('')
+        first if none is true. */
+    pkg.fixtureOptions = (type, none = false) => () => [...none ? [{value:'', label:'none'}] : [],
+        ...pkg.fixtures.list().filter(f => f.type === type).map(f => ({value:f.id, label:f.name}))];
     
     pkg.Fixtures = new JS.Module('Fixtures', {
         // A fixture's kind (with FALLBACK's properties, and its own type, if that isn't
@@ -311,9 +325,10 @@
             return f && f.revealedAt != null && (!type || f.type === type) ? f : null;
         },
         
-        // A harm you know of. (Harms only hurt what you set them off on, so the enemies,
-        // who keep off them, needn't know of hidden ones.)
-        isHarm: function(x, y) {return !!this.fixtureAt(x, y, FIXTURE_HARM);},
+        // A harm you know of, or a cloud thick enough to hurt (see Gases.isGasHarm). (Harms
+        // only hurt what you set them off on, so the enemies, who keep off them, needn't
+        // know of hidden ones.)
+        isHarm: function(x, y) {return !!this.fixtureAt(x, y, FIXTURE_HARM) || this.isGasHarm(x, y);},
         
         /*  A new fixture of kind subtype (its type that kind's, or type if the kind isn't
             known), with its pool and magnitude rolled (by rng), not yet revealed: {x, y,
@@ -412,6 +427,9 @@
                 this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
             let broken = false;
             if (dmg > 0) {
+                // (What it had left, as spores, if it has them: see Gases.js)
+                const spores = this.fixtureType(f).spores;
+                if (spores) this.releaseGas(f.x, f.y, spores.gas, spores.perDamage * Math.min(dmg, f.hp));
                 f.hp -= dmg;
                 this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false);
                 this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});

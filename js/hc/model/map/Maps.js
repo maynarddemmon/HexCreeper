@@ -145,8 +145,12 @@
                         pkg.solids.define(data.materials, data.solids);
                         pkg.surfaces.define(data.surfaces);
                         pkg.defineShadow(data.shadow);
+                        pkg.gases.define(data.gases);
                         pkg.fixtures.define(data.fixtures);
                         for (const f of pkg.fixtures.list()) {
+                            if (f.spores && !pkg.gases.get(f.spores.gas)) {
+                                console.warn('Fixture', f.id, 'releases gas', f.spores.gas, 'which there is none of');
+                            }
                             if (f.destroyInto && !pkg.fixtures.get(f.destroyInto)) {
                                 console.warn('Fixture', f.id, 'leaves fixture', f.destroyInto, 'which there is none of');
                             }

@@ -30,7 +30,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
             pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
@@ -652,9 +652,10 @@
         },
         
         // The rest of the turn: the enemies', then the environment's (tiles, what's spilled
-        // running and drying, spawning), then housekeeping: your pieces' needs tick (and do what they do to HP), every
-        // piece gets back action points, rallying pieces HP, then its status effects count
-        // down (in that order, so an effect for a turn still counts at its end).
+        // running and drying, the clouds in the air, spawning), then housekeeping: your
+        // pieces' needs tick (and do what they do to HP), every piece gets back action
+        // points, rallying pieces HP, then its status effects count down (in that order, so
+        // an effect for a turn still counts at its end).
         //  In each live map (see Maps in play), each step in turn.
         endPlayerTurn: function() {
             const live = this.liveMaps(),
@@ -676,6 +677,8 @@
             this.turn++;
             if (each(() => this.tickFixtures())) return;
             this.flowStep(live);
+            this.gasStep(live);
+            if (this.over) return;
             this.tickDecay();
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();

@@ -121,6 +121,8 @@
                 seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
                 // (What's spilled there still running or drying: see Flow.js)
                 settling:packKeys([...this.world.settling].filter(k => m.has(...keyCell(k)))),
+                // (The clouds in the air: see Gases.js)
+                gases:this.gasesToObj(m),
                 objectives:m.objectives.map(s => ({...s})),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
@@ -139,7 +141,7 @@
                 terrain = unpackTerrain(o?.terrain, this);
             if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !terrain ||
                 ![o.seenCells, o.settling, o.corePath].every(isArr) ||
-                ![o.seenCells, o.settling].every(ks => ks.every(Number.isInteger)) ||
+                ![o.seenCells, o.settling].every(ks => ks.every(Number.isInteger)) || !this.isGasList(o.gases) ||
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
@@ -173,6 +175,7 @@
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
             for (const k of unpackKeys(o.seenCells)) world.seenCells.add(k);
             for (const k of unpackKeys(o.settling)) world.settling.add(k);
+            this.gasesFromObj(o.gases, m, world);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];
                 return {

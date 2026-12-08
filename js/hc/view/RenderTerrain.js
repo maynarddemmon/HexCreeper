@@ -14,6 +14,12 @@
             rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep
         } = pkg.renderKit,
         
+        // A cloud's haze (see drawTerrain): how strong it is, at the least, and more for each
+        // unit of it there, up to the most
+        GAS_ALPHA = 0.06,
+        GAS_ALPHA_PER = 0.14,
+        GAS_ALPHA_MAX = 0.5,
+        
         // Heights (see drawTerrain): how much lighter (or darker) open ground is for each
         // meter up (or down), and the most; and a ledge mark's width, in cells (at least a
         // pixel and a half).
@@ -636,6 +642,20 @@
                 if (fixture) drawFixture(fixture);
                 if (port) drawTeleporter(port, now);
                 if (lying) drawGround(lying);
+                // The clouds in the air over it, while it's in sight (see Gases.js): a haze of
+                // each, stronger the denser it is
+                const gases = dim ? null : game.gasAt(x, y);
+                if (gases) {
+                    for (const [id, n] of Object.entries(gases)) {
+                        const gas = pkg.gases.get(id);
+                        if (!gas) continue;
+                        topPath(pts, cx, cy, 1);
+                        ctx.globalAlpha = Math.min(GAS_ALPHA_MAX, GAS_ALPHA + GAS_ALPHA_PER * n);
+                        ctx.fillStyle = gas.color;
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                }
                 if (marks) {
                     for (const [color, alpha, inset] of marks) {
                         topPath(pts, cx, cy, 1 - inset / (sk * HEX_RADIUS));

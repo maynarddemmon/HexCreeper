@@ -1,7 +1,9 @@
 {
 	"tileGenerator":{
 		"type":"caverns", "streamChance":3,
-		"featureTable":{"barricade":3, "mushroom_patch":3, "stalk_clump":1},
+		// No heal or harm tiles: puffball fungi instead, now and then, among the features
+		"healFrequency":0, "harmFrequency":0,
+		"featureTable":{"barricade":3, "mushroom_patch":3, "stalk_clump":1, "healing_puffball":1, "choking_puffball":1},
 		"surfaceTable":{"loose_stone":8, "mud":4, "pool":4, "brackish_pool":1},
 		"holeTable":{"pit":6, "sinkhole":1, "lava_pool":1},
 		"reliefHeight":2, "reliefRoughness":0.3,

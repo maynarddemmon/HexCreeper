@@ -4,6 +4,10 @@
 	},
 	"tileGenerator":{
 		"type":"proximity",
+		// No heal or harm tiles (a heal's place has only its chance of gold): puffball fungi
+		// instead, now and then, among the features
+		"healType":"", "harmPerQuad":0,
+		"featureTable":{"barricade":1, "healing_puffball":1, "choking_puffball":1},
 		"baseSolid":"earth",
 		"quadRadius":2,
 		"wallChance":90,

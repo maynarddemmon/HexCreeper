@@ -186,6 +186,7 @@
                 case 'soak': text = i18n('log-soak', a, d, e.roll, e.chance); break;
                 case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;
                 case 'harm': text = i18n('log-harm', d, e.dmg); break;
+                case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;
                 case 'destroyed': text = e.linked ? i18n('log-destroyed-linked', d, e.linked) : i18n('log-destroyed', d); break;
                 case VAR_XP:
                     text = e.skills?.length ? i18n('log-xp-skills', a, formatXp(e.xp),
