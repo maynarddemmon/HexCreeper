@@ -20,7 +20,8 @@
         /*  Called after the player acts: keeps the core on screen. When it comes within
             FOLLOW_MARGIN % of the way in from an edge (of the way to the middle), the board
             pans (animated) by whole hexes until it's clear of it. A core already off screen,
-            e.g. after the player has dragged away, is left alone. */
+            e.g. after the player has dragged away, is left alone; as is one the camera
+            isn't following, while it's following the selected piece (see View.follow). */
         afterTurn: function() {
             const c = game.getPlayerCore(),
                 through = game.takeTeleported(),
@@ -34,7 +35,7 @@
             // with it, by the bridge's offset, at once, so the board looks just as it did (you
             // see back through the bridge where you came from: see View.reframe).
             V.reframe();
-            if (c) {
+            if (c && !V.following()) {
                 const [tx, ty, size] = V.camTarget(),
                     // Where the core will be on screen once any pan under way ends.
                     [wx, wy] = pkg.hex.center(c.x, c.y),
@@ -61,7 +62,10 @@
         /*  A click on a cell. Shift-click forces a move: if the selected piece can legally
             move to the clicked cell (e.g. onto a cell one of its own carried pieces is
             vacating), it moves instead of selecting the piece there. Alt-click (swap) on a
-            piece the selected one can swap with swaps them (see swapAt). */
+            piece the selected one can swap with swaps them (see swapAt). Returns whether it
+            let go of the selected piece: picked another piece of yours, or did nothing (no
+            move, attack, use or other mode's click, nor the menu: so the camera stops
+            following it, see View.follow). */
         handleClick: function(c, force=false, swap=false) {
             // Stops the selected piece going somewhere by itself, and that's all (but not
             // the turns going by while all your pieces are down: see AutoPilot.interrupt).
@@ -168,16 +172,19 @@
                 const clicked = game.pieceAt(c.x, c.y);
                 if (clicked && clicked.owner === 'player') {
                     // The selected piece again: its menu.
-                    if (clicked.id === game.selectedId) V.menuOpen = true;
+                    const again = clicked.id === game.selectedId;
+                    if (again) V.menuOpen = true;
                     game.selectedId = clicked.id;
                     draw();
-                    return;
+                    return !again;
                 }
                 // A move, or a jump to a cell it can jump to (see jumpAt)
                 if (sel && (pkg.app.stepInto(sel, c.x, c.y) || (V.jumpAt(sel, c) && game.playerJump(sel, c.x, c.y)))) {
                     this.afterTurn();
+                    return false;
                 }
             }
+            return true;
         },
         
         /*  Place mode: a click on a cell next to the selected piece places a piece there,
@@ -236,7 +243,11 @@
                 const wasDrag = drag?.moved;
                 drag = null;
                 canvas.classList.remove('dragging');
-                if (!wasDrag) self.handleClick(cellAt(...eventPos(e)), e.shiftKey, e.altKey);
+                // (A drag, or a click that lets go of the selected piece, stops the camera
+                // following it; any other click, it goes on, back to the piece if the click
+                // stopped a pan on its way: see View.follow)
+                const letGo = wasDrag || self.handleClick(cellAt(...eventPos(e)), e.shiftKey, e.altKey);
+                if (V.following()) V.follow(!letGo);
             });
             
             // Shift or Alt down or up redraws what a click would do (see clickMoves and
@@ -265,13 +276,16 @@
                 e.preventDefault();
                 V.stopPan();
                 // (Holding the point under the pointer at the focus, where a hex is
-                // cam.size across: see View.scaleAt)
-                const [px, py] = eventPos(e),
+                // cam.size across: see View.scaleAt; or following a piece, the middle, so it
+                // stays there: see View.follow)
+                const [px, py] = V.following() ? [V.W / 2, V.H / 2] : eventPos(e),
                     [wx, wy] = screenToWorld(px, py, V.focusZ()),
                     factor = Math.exp(-e.deltaY * 0.0015);
                 cam.size = Math.min(pkg.cfg.ZOOM_MAX, Math.max(pkg.cfg.ZOOM_MIN, cam.size * factor));
                 cam.x = wx - (px - V.W / 2) / cam.size;
                 cam.y = wy - (py - V.H / 2) / cam.size;
+                // (Back to the piece, if a pan to it was on its way)
+                if (V.following()) V.follow(true);
                 draw();
             }, {passive:false});
         }

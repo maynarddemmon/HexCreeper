@@ -41,6 +41,10 @@
         // The piece the camera's on, where it was (see reframe): at, {id, x, y}, or null
         framed = {at:null},
         
+        // Whether the camera's following the selected piece (on: see follow), and where
+        // that was, last it looked (at: its id, map and cell, or null)
+        followed = {on:false, at:null},
+        
         /*  An animated pan (and zoom) of the camera, or null:
             {fromX, fromY, fromSize, toX, toY, toSize, t0, ms}. */
         pan = {current:null},
@@ -345,6 +349,39 @@
             
             /*  The cell c, if piece p can jump to it (from jumpTargets), else null. */
             jumpAt: (p, c) => c && p ? V.game.jumpTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
+            
+            /*  Starts the camera following the selected piece (or your core), or stops it
+                (on false): while it does, it's centered on the piece, panning (animated) as
+                it moves, or to another piece selected (Tab), at the zoom it's at (see
+                stepFollow). (S, or the Center button, starts it; a click on the board off the
+                piece, or a drag, stops it: see GameView.) */
+            follow: on => {
+                followed.on = !!on;
+                followed.at = null;
+            },
+            
+            // Whether the camera's following the selected piece (see follow).
+            following: () => followed.on,
+            
+            /*  Each frame, after reframe (so it's on the piece's side of the level bridges,
+                in its map): following the selected piece (see follow), once it's somewhere
+                else (moved, or another selected), the camera pans to center on it. With no
+                piece of yours, it stops following. */
+            stepFollow: () => {
+                if (!followed.on) return;
+                const game = V.game,
+                    p = game.getSelected() ?? game.getPlayerCore();
+                if (!p) {
+                    followed.on = false;
+                    return;
+                }
+                const at = `${p.id} ${p.mapId} ${p.x} ${p.y}`;
+                if (at === followed.at) return;
+                followed.at = at;
+                const [wx, wy] = pkg.hex.center(p.x, p.y),
+                    [tx, ty, size] = V.camTarget();
+                if (wx !== tx || wy !== ty) panTo(wx, wy, true, size);
+            },
             
             /*  Where the camera is headed, [x, y, size]: the end of the pan under way, or
                 where it is. */

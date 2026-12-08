@@ -11,6 +11,7 @@
         goldView,
         turnView,
         endTurnBtn,
+        centerBtn, // on while the camera's following the selected piece (see follow)
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
@@ -37,7 +38,7 @@
         
         {
             view:V,
-            Btn, IconBtn, WideView, Spacer, LabeledValue, maps,
+            Btn, IconBtn, ToggleIconBtn, WideView, Spacer, LabeledValue, maps,
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
@@ -811,13 +812,37 @@
             draw();
         },
         
-        // Centers the board on the core, or on the start cell if the core is gone. Animated
-        // unless animate is false.
+        // Centers the board on the core, or on the start cell if the core is gone (not
+        // following it: see View.follow). Animated unless animate is false.
         centerOn = (animate = true) => {
+            V.follow(false);
             const p = game.getPlayerCore() ?? (([x, y]) => ({x, y}))(game.gameMap.origin);
             V.panTo(...pkg.hex.center(p.x, p.y), animate !== false);
             // (Your core's side of any level bridges, for now: see View.reframe)
             V.framedOn(game.getPlayerCore());
+        },
+        
+        // Centers the board on the selected piece (or your core) and keeps it there, as it
+        // moves or you Tab to another, till a drag, or a click on the board that picks
+        // another piece of yours or does nothing (see View.follow and GameView.handleClick);
+        // with no piece of yours, on the start cell. (S.)
+        follow = () => {
+            if (!(game.getSelected() ?? game.getPlayerCore())) {
+                centerOn();
+                return;
+            }
+            V.follow(true);
+            draw();
+        },
+        
+        // The Center button: following the selected piece (see follow), or not.
+        toggleFollow = () => {
+            if (V.following()) {
+                V.follow(false);
+                draw();
+            } else {
+                follow();
+            }
         },
         
         INFO_WIDTH = 300,
@@ -1475,9 +1500,10 @@
                 doActivated:endTurn
             }]);
             
-            new IconBtn(ftrView, {icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')}, [{
-                doActivated:centerOn
-            }]);
+            // (On while the camera's following the selected piece: see update)
+            centerBtn = new ToggleIconBtn(ftrView, {
+                icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
+            }, [{doActivated:toggleFollow}]);
             new IconBtn(ftrView, {icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')}, [{
                 doActivated:toggleLog
             }]);
@@ -1497,6 +1523,7 @@
             const gameOver = game.over;
             
             endTurnBtn.setDisabled(gameOver);
+            centerBtn.setOn(V.following());
             // (Not till the saveLockout rule's turns have gone by since the last save: see
             // Game.canSave.)
             const canSave = game.canSave();
@@ -1779,11 +1806,11 @@
                 };
             // (With the menu open, a key is the menu's, so it doesn't stop the turns going by
             // while all your pieces are down: see AutoPilot.interrupt.)
-            // (S centers the view without stopping Go to or Explore: the camera stays on the
-            // piece going, see centerOn)
+            // (S centers the view without stopping Go to or Explore: the camera follows the
+            // piece going, see follow)
             if (k === 's') {
                 handled();
-                centerOn();
+                follow();
             } else if (this.interrupt(V.menuOpen)) {
                 handled();
             } else if (k === 'k') {

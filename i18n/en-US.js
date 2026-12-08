@@ -71,7 +71,7 @@ myt.I18N.setDictionary({
 "tip-snake":"Get the selected piece's swarm into a snake, a single chain with this piece at its head, which gets through anything a step wide; but a snake's rank is the lowest. It detaches pieces, walks them to the end and attaches them there, with the action points the swarm has each turn, and stops as Go to does. (N)",
 "tip-tree":"Get the selected piece's swarm into a tree, as near a complete binary tree as it can, which has the highest rank for its size; but it can't get through narrow tunnels once it's big. It detaches pieces, walks them over and attaches them where they're wanted, with the action points the swarm has each turn, and stops as Go to does. (T)",
 "tip-attach":"Link the selected piece, if it has no parent, to one of your pieces next to it. Costs it an action point. (L)",
-"tip-center":"Center on your core. (S)",
+"tip-center":"Keep the view centered on the selected piece as it moves, or not. (S: centered)",
 "lbl-center":"Center",
 "lbl-log":"Combat log",
 "tip-log":"Show or hide the combat log. (K)",

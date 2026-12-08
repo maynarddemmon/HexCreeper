@@ -33,7 +33,7 @@ JS.Packages(file => {
         'hc.WideView','hc.Spacer','hc.Panel','hc.LabeledValue','hc.Bar'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Btn.js').provides(
-        'hc.Btn','hc.UnderlineBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn'
+        'hc.Btn','hc.UnderlineBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn','hc.ToggleIconBtn'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Grid.js').provides('hc.GridCell','hc.GridHeading').requires('hc.Btn','hc.theme');
     file(COMPONENT_ROOT + 'Dialogs.js').provides(

@@ -103,13 +103,18 @@
         }
     });
     
-    /*  A button that shows whether its mode is on. */
-    pkg.ToggleBtn = new JSClass('ToggleBtn', Btn, {
-        setOn: function(v) {
-            if (this.on !== v) {
-                this.on = v;
-                this[v ? 'addDomClass' : 'removeDomClass']('on');
-            }
+    /*  Shows whether a button's mode is on (its dom class "on": see index.html). */
+    const setOn = function(v) {
+        if (this.on !== v) {
+            this.on = v;
+            this[v ? 'addDomClass' : 'removeDomClass']('on');
         }
-    });
+    };
+    
+    /*  A button that shows whether its mode is on. */
+    pkg.ToggleBtn = new JSClass('ToggleBtn', Btn, {setOn});
+    
+    /*  An icon button (see IconBtn) that shows whether its mode is on, boxed and lit when
+        it is (see index.html). */
+    pkg.ToggleIconBtn = new JSClass('ToggleIconBtn', pkg.IconBtn, {setOn});
 })(hc);

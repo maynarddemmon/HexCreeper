@@ -1602,8 +1602,9 @@
         turning.on = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
-        // map (see Game.getSelected)
+        // map (see Game.getSelected); and on the piece, if it's following it (see follow)
         V.reframe();
+        V.stepFollow();
         const panning = V.stepPan(now),
             focusing = V.stepFocus(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);

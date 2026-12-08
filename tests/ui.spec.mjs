@@ -83,6 +83,70 @@ test('after losing, recentering goes to the start cell', async ({page}) => {
     await expect.poll(() => page.evaluate(() => [hc.view.cam.x, hc.view.cam.y])).toEqual([0, 0]); // after the pan
 });
 
+test('S follows the selected piece as it moves, or Tab\'s, till a click that lets go of it', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    // A second piece of yours, selected, the view off somewhere else (each with AP to move)
+    await page.evaluate(() => {
+        const g = hc.app.game, p = g.addPiece('core', 'player', 4, 0);
+        g.selectedId = p.id;
+        p.ap = g.getPlayerCore().ap = 300;
+        hc.view.panTo(...hc.hex.center(20, 20), false);
+        hc.view.draw();
+    });
+    // (Whether the camera's centered on the selected piece, once its pan is done)
+    const onSelected = () => expect.poll(() => page.evaluate(() => {
+        const p = hc.app.game.getSelected(), [wx, wy] = hc.hex.center(p.x, p.y);
+        return [Math.hypot(hc.view.cam.x - wx, hc.view.cam.y - wy) < 1e-6, hc.view.following()];
+    })).toEqual([true, true]);
+    await page.keyboard.press('s');
+    await onSelected();
+    const at = () => page.evaluate(() => {
+        const p = hc.app.game.getSelected();
+        return [p.id, p.x, p.y];
+    });
+    const before = await at();
+    await page.keyboard.press('d');   // east
+    expect((await at())[1]).toBe(before[1] + 1);
+    await onSelected();
+    // Tab: your core, followed
+    await page.keyboard.press('Tab');
+    const core = await at();
+    expect(core[0]).not.toBe(before[0]);
+    await onSelected();
+    // A click that moves it: still following
+    await page.mouse.click(...await cellOnPage(page, core[1] - 1, core[2]));
+    expect((await at())[1]).toBe(core[1] - 1);
+    await onSelected();
+    // A click on it: still following. (It opens its menu: Esc closes it.)
+    await page.mouse.click(...await cellOnPage(page, core[1] - 1, core[2]));
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => hc.view.following())).toBe(true);
+    // A click that does nothing: no longer; the camera stays where it is as it moves.
+    await page.mouse.click(...await cellOnPage(page, -4, 4));
+    expect(await page.evaluate(() => hc.view.following())).toBe(false);
+    const cam = await page.evaluate(() => hc.view.camTarget());
+    await page.keyboard.press('a');   // west
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => hc.view.camTarget())).toEqual(cam);
+});
+
+test('the Center button turns following on and off, and shows which; S turns it on', async ({page}) => {
+    await startGame(page);
+    const center = button(page, T('lbl-center')),
+        state = async () => [await page.evaluate(() => hc.view.following()),
+            await center.evaluate(e => e.classList.contains('on'))];
+    expect(await state()).toEqual([false, false]);
+    await center.click();
+    await expect.poll(state).toEqual([true, true]);
+    await center.click();
+    await expect.poll(state).toEqual([false, false]);
+    for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('s');
+        await expect.poll(state).toEqual([true, true]);
+    }
+});
+
 test('Esc cancels choosing where to place', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
