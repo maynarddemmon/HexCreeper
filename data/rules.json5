@@ -310,7 +310,8 @@
 		
 		// Tracking (see js/hc/model/Movement.js: pickUpTrack): a piece walking (or jumping, or
 		// swapping) out of a cell carries trackedLiquid mL of the liquid lying there on its
-		// feet (of ml, the liquid there, mL; and height, how tall it is, meters), each part
+		// feet, and the dirt (of ml, the liquid and dirt there, mL; and height, how tall it
+		// is, meters), each part
 		// in its share, and puts it down in the cell it comes to, which carries some on in
 		// turn: a tenth of it, at most a quarter of a liter, none from less than 10 mL. So
 		// walking through a full cell of blood leaves 100 mL in the next, then 10 mL, then

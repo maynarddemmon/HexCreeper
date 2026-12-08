@@ -374,31 +374,22 @@
         
         /*  What piece p carries on its feet walking out of (x, y), taken from what lies there
             (see Terrain.takeFluids; a pool laid down too): the trackedLiquid rule's mL (of
-            ml, the liquid lying there: its parts but loose materials; and height, how tall p
-            is: see Combat.heightOf) of its liquid, each part in its share; and from a surface
-            that tracks a loose material (mud, dirt: see environs.json5), as much of that
-            again, from what lies there if any does (no more than does), else from the floor
-            itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
+            ml, what lies there that it can carry: its liquid, and the loose materials that
+            stain, drawn where they lie (with a spill: dirt; not gravel or ice); and height,
+            how tall p is: see Combat.heightOf) of that, each part in its share; and from a
+            surface that tracks a loose material (mud, dirt: see environs.json5) with none of
+            it lying there (a dirt floor's mud), as much of it again as it carries, from the
+            floor itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
         pickUpTrack: function(p, x, y) {
-            const mix = this.mixAt(x, y),
-                ml = Object.entries(mix ?? {}).reduce((n, [part, has]) => n + (pkg.items.get(part)?.loose ? 0 : has), 0);
+            const carries = part => (kind => !kind?.loose || !!kind.spill)(pkg.items.get(part)),
+                mix = this.mixAt(x, y),
+                ml = Object.entries(mix ?? {}).reduce((n, [part, has]) => n + (carries(part) ? has : 0), 0);
             if (!(ml > 0)) return null;
             const take = evaluate(this.gameMap.rules.trackedLiquid, TRACK_VARS, {ml, height:this.heightOf(p)});
             if (!(take > 0)) return null;
             const loose = this.surfaceAt(x, y)?.tracks,
-                carried = this.takeFluids(x, y, Math.min(take, ml));
-            if (loose) {
-                const there = this.mixAt(x, y),
-                    much = Object.values(carried).reduce((n, v) => n + v, 0),
-                    got = there[loose] > 0 ? Math.min(much, there[loose]) : much;
-                if (there[loose] > 0) {
-                    there[loose] -= got;
-                    if (there[loose] < 1e-6) delete there[loose];
-                    const t = this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there});
-                    this.gameMap.terrain.set(this.key(x, y), t);
-                }
-                if (got > 0) carried[loose] = got;
-            }
+                carried = this.takeFluids(x, y, Math.min(take, ml), carries);
+            if (loose && !(mix[loose] > 0)) carried[loose] = Object.values(carried).reduce((n, v) => n + v, 0);
             return Object.keys(carried).length ? carried : null;
         },
         

@@ -47,7 +47,7 @@ test('no more than a quarter of a liter, out of a pool laid down too', async ({p
     expect(r).toEqual([399750, 250, true]);
 });
 
-test('out of mud it carries dirt too, as much again: from what lies there, else from the floor', async ({page}) => {
+test('out of mud it carries dirt too: what lies there, in its share; on a dirt floor, as much again from the floor', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         // (Water on a dirt floor: mud, the dirt the floor's)
@@ -63,10 +63,23 @@ test('out of mud it carries dirt too, as much again: from what lies there, else 
         out.push(round(g.mixAt(1, 0)), g.surfaceAt(1, 0).id, round(g.mixAt(2, 0)), round(g.mixAt(3, 0)));
         return out;
     });
-    // (Out of the print it left, not mud, only its water; out of the mud laid down, a
-    // quarter of a liter of its water and as much of its dirt)
+    // (Out of the print it left, not mud, a tenth of its water and its dirt; out of the
+    // mud laid down, a quarter of a liter of its water and dirt, in their shares)
     expect(r).toEqual(['mud', {water:2750}, {water:250, dirt:250},
-        {water:225, dirt:250}, 'wet_floor', {dirt:39750, water:7775}, {water:250, dirt:250}]);
+        {water:225, dirt:225}, 'wet_floor', {dirt:39817, water:7983}, {water:42, dirt:208}]);
+});
+
+test('a dirt mark is carried on as a liquid is; gravel and ice aren\'t', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.addToMix(0, 0, {dirt:1000});
+        g.playerAct(c, 1, 0);
+        const dirt = [g.mixAt(0, 0), g.mixAt(1, 0)];
+        g.addToMix(1, 0, {gravel:30000, ice:2000});
+        g.playerAct(c, 2, 0);
+        return {dirt, dry:[g.mixAt(1, 0), g.mixAt(2, 0)]};
+    });
+    expect(r).toEqual({dirt:[{dirt:900}, {dirt:100}], dry:[{dirt:90, gravel:30000, ice:2000}, {dirt:10}]});
 });
 
 test('a jump and a swap carry it too, each piece what was where it was; a teleport doesn\'t', async ({page}) => {

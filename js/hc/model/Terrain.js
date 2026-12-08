@@ -468,11 +468,11 @@
         },
         
         /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:
-            see mixAt), each in its share, its record replaced (as addToMix). Returns what
-            was taken, {fluid:mL}. */
-        takeFluids: function(x, y, ml) {
+            see mixAt; or the parts takes says), each in its share, its record replaced (as
+            addToMix). Returns what was taken, {fluid:mL}. */
+        takeFluids: function(x, y, ml, takes = part => !pkg.items.get(part)?.loose) {
             const there = this.mixAt(x, y) ?? {},
-                fluids = Object.keys(there).filter(part => !pkg.items.get(part)?.loose),
+                fluids = Object.keys(there).filter(takes),
                 all = fluids.reduce((n, f) => n + there[f], 0),
                 share = all > 0 ? Math.min(1, ml / all) : 0,
                 taken = {};
