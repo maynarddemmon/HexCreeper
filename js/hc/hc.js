@@ -267,15 +267,13 @@
                 length:0.35
             },
             
-            // The board in perspective (see View.scaleAt): on, whether it's drawn so (a
-            // preference; else flat); CAMERA, how high the camera is over the ground you're
-            // looking at, in the view's diagonals (1: as high as the view is across, corner to
-            // corner); CUT, what share of that height up the board is cut off (a fifth: see
-            // View.cutZ), so walls, which go up to their map's ceiling, show cut faces; and
-            // HOLE_DEPTH, how far below the ground a hole is drawn, in meters (in the model it
-            // goes down to its map's bottom: see Terrain.js). Flat or not, for the shadows.
+            // The board, drawn in perspective (see View.scaleAt): CAMERA, how high the camera
+            // is over the ground you're looking at, in the view's diagonals (1: as high as the
+            // view is across, corner to corner); CUT, what share of that height up the board is
+            // cut off (a fifth: see View.cutZ), so walls, which go up to their map's ceiling,
+            // show cut faces; and HOLE_DEPTH, how far below the ground a hole is drawn, in
+            // meters (in the model it goes down to its map's bottom: see Terrain.js).
             PERSPECTIVE:{
-                on:true,
                 CAMERA:1,
                 CUT:0.2,
                 HOLE_DEPTH:3

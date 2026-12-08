@@ -496,20 +496,13 @@ test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Cave
             hidden = hc.hex.disk(x, y, 25).filter(q => behind(q) && seen(q.x, q.y) && !seen(q.x + mx, q.y + my) &&
                 !g.pieceAt(q.x, q.y) && onScreen(V.cellCenter(q.x, q.y)));
         const out = {
-            hidden:hidden.length, fogged:hidden.filter(q => same(color(V.cellCenter(q.x, q.y)), fog)).length,
-            // (The pointer there means the cell over there)
-            pointer:hidden.every(q => {
-                const at = V.cellAt(...V.cellCenter(q.x, q.y));
-                return at.x === q.x + mx && at.y === q.y + my;
-            }),
+            hidden:hidden.length,
             // Seen over there before: dimmed, the Ice Caverns' blue (not fog, nor the Caverns' brown)
             far:far.length, blue:far.map(q => color(V.cellCenter(q.x, q.y))).filter(([cr, , cb]) => cb > cr + 8).length
         };
-        // In perspective too, where those are at the ground (those with nothing seen over
+        // Drawn as never seen, where those are at the ground (those with nothing seen over
         // there within 2, which might stand over it, nor a wall on this side by its middle,
         // in front of it: see Render.drawWithNear)
-        hc.settings.set('perspective', true);
-        V.render(performance.now());
         const inFront = q => {
             const [sx, sy] = V.worldToScreen(...hc.hex.center(q.x, q.y));
             return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([ox, oy]) => {
@@ -520,10 +513,14 @@ test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Cave
         const clear = hidden.filter(q => hc.hex.disk(q.x + mx, q.y + my, 2).every(n => !seen(n.x, n.y)) && !inFront(q));
         out.clear = clear.length;
         out.clearFogged = clear.filter(q => same(color(V.worldToScreen(...hc.hex.center(q.x, q.y))), fog)).length;
+        // (The pointer there means the cell over there)
+        out.pointer = clear.every(q => {
+            const at = V.cellAt(...V.worldToScreen(...hc.hex.center(q.x, q.y)));
+            return at.x === q.x + mx && at.y === q.y + my;
+        });
         done(out);
     })));
     expect(r.hidden).toBeGreaterThan(50);
-    expect(r.fogged).toBe(r.hidden);
     expect(r.pointer).toBe(true);
     expect(r.far).toBe(10);
     expect(r.blue).toBe(10);
@@ -538,7 +535,6 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
         hc.app.startMap(m, 5, null);
-        hc.settings.set('perspective', true);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), [mx, my] = ab.move,
             x = ab.cells[2].x, y = ab.cells[2].y + 2;
         g.gameMap.board.delete(g.key(c.x, c.y));
@@ -613,7 +609,6 @@ test('in perspective, through the Lower Caverns\' bridge, only what\'s seen thro
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
         hc.app.startMap(m, 5, null);
-        hc.settings.set('perspective', true);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), tw = ab.twin,
             x = ab.cells[2].x, y = ab.cells[2].y + 2;
         g.gameMap.board.delete(g.key(c.x, c.y));

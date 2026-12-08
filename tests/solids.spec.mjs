@@ -180,10 +180,11 @@ test('a solid subtype with colors is drawn in them; one without, in the usual so
     await clearBoard(page);
     await putSolid(page, 1, 0, 'painted_wall');
     await putSolid(page, -1, 0, 'stone_wall');
+    // (dx hexes across from its middle, as big as a hex is drawn on its top)
     const pixel = (x, y, dx = 0) => page.evaluate(([x, y, dx]) => {
-        const V = hc.view, [sx, sy] = V.cellCenter(x, y);
+        const V = hc.view, [sx, sy] = V.cellCenter(x, y), across = dx * V.cam.size * V.pointScale(x, y);
         V.render(performance.now());
-        return [...V.ctx.getImageData(Math.round((sx + dx * V.cam.size) * V.dpr), Math.round(sy * V.dpr), 1, 1).data.slice(0, 3)];
+        return [...V.ctx.getImageData(Math.round((sx + across) * V.dpr), Math.round(sy * V.dpr), 1, 1).data.slice(0, 3)];
     }, [x, y, dx]);
     const css = name => page.evaluate(name => {
         const c = document.createElement('canvas').getContext('2d');
@@ -191,8 +192,11 @@ test('a solid subtype with colors is drawn in them; one without, in the usual so
         c.fillRect(0, 0, 1, 1);
         return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     }, name);
-    expect(await pixel(1, 0)).toEqual([255, 0, 0]);
-    expect(await pixel(-1, 0)).toEqual(await css('--solid'));
+    // (A wall's top is a cut face, each channel CUT_SHADE, 40%, as bright, give or take
+    // its rounding: see Render.cutColor)
+    const cut = (drawn, color) => drawn.every((c, i) => Math.abs(c - 0.4 * color[i]) <= 1);
+    expect(cut(await pixel(1, 0), [255, 0, 0])).toBe(true);
+    expect(cut(await pixel(-1, 0), await css('--solid'))).toBe(true);
     // Its border, near its right edge, is mostly the green --heal (antialiased into the
     // fill and grid line), where the plain one's is gray.
     const [r, g] = await pixel(1, 0, 0.47), plain = await pixel(-1, 0, 0.47);

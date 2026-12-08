@@ -1,8 +1,8 @@
 /*  Shared view state (pkg.view): the canvas and camera, the game being shown, the
     current input mode, and helpers for drawing cells in either grid shape.
     
-    The board is drawn flat, or in perspective (a preference: see cfg.PERSPECTIVE), as a
-    camera over the middle of the view would see it: what's higher drawn bigger, and
+    The board is drawn in perspective (see cfg.PERSPECTIVE), as a camera over the middle
+    of the view would see it: what's higher drawn bigger, and
     pushed out from the middle, what's lower smaller, drawn in toward it (see scaleAt),
     the camera as high over the ground you're looking at (the focus) as the zoom has it.
     Each cell is drawn as high as cellZ says, cut off where it'd come too near the camera
@@ -116,10 +116,9 @@
         cameraHeight = () => cfg.PERSPECTIVE.CAMERA * mathHypot(V.W, V.H) / cam.size,
         
         /*  How much bigger what's z meters up is drawn than what's at the focus (smaller,
-            below it), with the board in perspective: as the camera over the middle of the
-            view sees it (see cameraHeight). 1 flat. */
+            below it): as the camera over the middle of the view sees it (see
+            cameraHeight). */
         scaleAt = z => {
-            if (!cfg.PERSPECTIVE.on) return 1;
             const dz = z - focus.z;
             if (!dz) return 1;
             const h = cameraHeight();
@@ -249,7 +248,7 @@
         // see pointZ).
         cellCenter = (x, y) => {
             const [wx, wy] = pkg.hex.center(x, y);
-            return worldToScreen(wx, wy, cfg.PERSPECTIVE.on ? pointZ(x, y) : 0);
+            return worldToScreen(wx, wy, pointZ(x, y));
         },
         
         // Whether screen point (sx, sy) is inside the shape with count corners at buf[at]...
@@ -266,7 +265,7 @@
         
         // Screen positions of a cell's corners, on its top.
         cellCorners = (x, y) => {
-            const z = cfg.PERSPECTIVE.on ? cellZ(x, y) : 0;
+            const z = cellZ(x, y);
             return pkg.hex.corners(x, y).map(([wx, wy]) => worldToScreen(wx, wy, z));
         },
         
@@ -418,8 +417,8 @@
             cellCorners,
             
             // How much bigger what's on cell (x, y) is drawn, on its top (fractional, a point
-            // between cells: see pointZ): 1 flat.
-            pointScale: (x, y) => cfg.PERSPECTIVE.on ? scaleAt(pointZ(x, y)) : 1,
+            // between cells: see pointZ).
+            pointScale: (x, y) => scaleAt(pointZ(x, y)),
             
             /*  While the board's being drawn, the marks on cells (highlights: see fillCell),
                 kept to be drawn with each cell (see Render.drawTerrain), by its key: [color,
@@ -495,14 +494,14 @@
                     off = sx < 0 || sx > V.W || sy < 0 || sy > V.H;
                 // (Through a bridge, as high as it is: see Render.drawWindows)
                 return through && (off || V.portalCells?.has(k)) ?
-                    worldToScreen(...pkg.hex.center(...through), cfg.PERSPECTIVE.on ? cellZ(x, y) : 0) : [sx, sy];
+                    worldToScreen(...pkg.hex.center(...through), cellZ(x, y)) : [sx, sy];
             },
             
-            // The cell at (sx, sy) on the screen: in perspective, the one drawn there (its top
-            // or a side: see drawnAt), else the one there at 0 (one you don't know, say); where
-            // the other side of a bridge is drawn (see Render.drawWindows), the cell over there.
+            // The cell at (sx, sy) on the screen: the one drawn there (its top or a side: see
+            // drawnAt), else the one there at 0 (one you don't know, say); where the other side
+            // of a bridge is drawn (see Render.drawWindows), the cell over there.
             cellAt: (sx, sy) => {
-                const drawn = cfg.PERSPECTIVE.on ? V.drawnAt(sx, sy) : null,
+                const drawn = V.drawnAt(sx, sy),
                     c = drawn ?? pkg.hex.cellAtWorld(...screenToWorld(sx, sy)),
                     there = drawn?.over ? null : V.portalCells?.get(pkg.cellKey(c.x, c.y));
                 return there ? {x:there[0], y:there[1]} : {x:c.x, y:c.y};
@@ -585,13 +584,12 @@
                 ctx.stroke(); ctx.setLineDash([]);
             },
             
-            /*  In perspective, on from cell (x, y)'s corner c, as drawn on its top (where the
-                path is), to the same point on the top of cell (tx, ty), one of the two that
-                share it, if that's drawn higher or lower: up or down the corner between
-                them, so an outline round cells at different heights goes on unbroken (from
-                some points of view crossing itself). */
+            /*  On from cell (x, y)'s corner c, as drawn on its top (where the path is), to the
+                same point on the top of cell (tx, ty), one of the two that share it, if that's
+                drawn higher or lower: up or down the corner between them, so an outline round
+                cells at different heights goes on unbroken (from some points of view crossing
+                itself). */
             lineUpCorner: (x, y, c, tx, ty) => {
-                if (!cfg.PERSPECTIVE.on) return;
                 const z = cellZ(tx, ty);
                 if (mathAbs(z - cellZ(x, y)) < 0.01) return;
                 const [wx, wy] = pkg.hex.corners(x, y)[c];

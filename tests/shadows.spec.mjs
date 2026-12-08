@@ -7,9 +7,11 @@ test.beforeEach(async ({page}) => {
 });
 
 /*  How bright the canvas is (r + g + b) at a point of cell (x, y): fy of the way from the
-    middle of its top edge (0) to the middle of its bottom edge (1), or past either; with
-    shadows on and off. */
-const brightness = (page, x, y, fy) => page.evaluate(([x, y, fy]) => {
+    middle of its top edge (0) to the middle of its bottom edge (1), or past either, at the
+    ground (where it is, at 0), across from its middle as it's drawn (in perspective, a wall
+    leaning out, a hole in); or, with dx, dx hexes across from its middle at the ground (so
+    on the floor round a wall, clear of its leaning top); with shadows on and off. */
+const brightness = (page, x, y, fy, dx = null) => page.evaluate(([x, y, fy, dx]) => {
     const V = hc.view,
         // (Drawn first, and with no pan going on, so the cell is where it's looked for.)
         at = () => {
@@ -17,7 +19,8 @@ const brightness = (page, x, y, fy) => page.evaluate(([x, y, fy]) => {
             V.render(performance.now());
             const ys = hc.hex.corners(x, y).map(([wx, wy]) => V.worldToScreen(wx, wy)[1]),
                 top = Math.min(...ys), bottom = Math.max(...ys),
-                [cx] = V.cellCenter(x, y),
+                [cx] = dx === null ? V.cellCenter(x, y) :
+                    (([sx, sy]) => [sx + dx * V.cam.size, sy])(V.worldToScreen(...hc.hex.center(x, y))),
                 d = V.canvas.getContext('2d').getImageData(Math.round(cx * V.dpr), Math.round((top + fy * (bottom - top)) * V.dpr), 1, 1).data;
             return d[0] + d[1] + d[2];
         },
@@ -26,7 +29,7 @@ const brightness = (page, x, y, fy) => page.evaluate(([x, y, fy]) => {
     const off = at();
     hc.cfg.SHADOW.on = true;
     return {on, off};
-}, [x, y, fy]);
+}, [x, y, fy, dx]);
 
 test('the light comes from init.json5\'s "shadow"', async ({page}) => {
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
@@ -68,14 +71,16 @@ test('with the light above, a solid casts a shadow on the floor below it, and a 
         g.gameMap.terrain.set(g.key(-2, 0), g.makeHole(-2, 0, 'pit'));
         hc.app.centerOn(false);
     });
-    // Just below the solid: darker with shadows; just above it: the same.
-    const below = await brightness(page, 2, 0, 1.15),
-        above = await brightness(page, 2, 0, -0.15);
+    // Just below the solid: darker with shadows; just above it: the same. (On the floor a
+    // little toward the middle of the view from below its middle, clear of its leaning top.)
+    const below = await brightness(page, 2, 0, 1.15, -0.1),
+        above = await brightness(page, 2, 0, -0.15, -0.1);
     expect(below.on).toBeLessThan(below.off);
     expect(above.on).toBe(above.off);
     // In the hole, near its top rim: darker; near its bottom: the same.
-    const top = await brightness(page, -2, 0, 0.1),
-        bottom = await brightness(page, -2, 0, 0.9);
+    // (In from the rim as it's drawn, deep down: clear of the sides of the cells round it)
+    const top = await brightness(page, -2, 0, 0.2),
+        bottom = await brightness(page, -2, 0, 0.8);
     expect(top.on).toBeLessThan(top.off);
     expect(bottom.on).toBe(bottom.off);
 });
@@ -91,9 +96,10 @@ test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer 
         g.gameMap.terrain.set(g.key(-2, 0), g.makeWall(-2, 0, 'rubble'));
         hc.app.centerOn(false);
     });
-    // A third of a hex below each: in the wall's shadow, past the column's
-    const wall = await brightness(page, 2, 0, 1.3),
-        column = await brightness(page, -2, 0, 1.3);
+    // A third of a hex below each: in the wall's shadow, past the column's (on the floor,
+    // a little toward the middle of the view from below its middle)
+    const wall = await brightness(page, 2, 0, 1.3, -0.1),
+        column = await brightness(page, -2, 0, 1.3, 0.1);
     expect(wall.on).toBeLessThan(wall.off);
     expect(column.on).toBe(column.off);
 });

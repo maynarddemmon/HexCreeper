@@ -157,9 +157,6 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
     
     await page.goto('/index.html');
     await waitForGame(page);
-    // The board flat (see cfg.PERSPECTIVE): the tests point at cells where they are, flat,
-    // and look at the colors there. (Perspective's own tests turn it on.)
-    await page.evaluate(() => hc.settings.set('perspective', false));
     if (!animate) await noAnimation(page);
     return problems;
 };

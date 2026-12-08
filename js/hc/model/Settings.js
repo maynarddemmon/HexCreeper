@@ -70,7 +70,6 @@
             pref(GROUP_DISPLAY, onto(cfg, 'COMBAT_LOG', bool, 'combatLog')),
             pref(GROUP_DISPLAY, onto(cfg, 'OTHER_MAPS_GOALS', bool, 'otherMapsGoals')),
             pref(GROUP_DISPLAY, onto(cfg.SHADOW, 'on', bool, 'shadows')),
-            pref(GROUP_DISPLAY, onto(cfg.PERSPECTIVE, 'on', bool, 'perspective')),
             pref(GROUP_DISPLAY, onto(cfg, 'UNITS', choice, 'units',
                 () => UNITS.map(value => ({value, label:i18n('units-' + value)}))))
         ],

@@ -34,11 +34,6 @@
         ARROW_DIST_GAP = 22,         // an arrow's distance, this far back from it (times its size)
         ARROW_DIST_FONT = 12,
         
-        // A hole's rim lines fade into it in this many steps (see drawRimLines): each a part of
-        // the line drawn fainter, rather than a gradient, since making a gradient for every
-        // line every frame made the browser hold on to a lot of memory.
-        FADE_STEPS = 6,
-        
         // Where a heal or harm tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
         TILE_LABEL_OFFSET = [0.3, 0.32],
@@ -521,46 +516,6 @@
             ctx.lineCap = 'butt';
         },
         
-        /*  A hole's rim lines, on the flat board (t, its record; pts, its corners on the
-            screen; (cx, cy), its middle): lines in from the corners on its rim, as thin as
-            the grid, fading into the dark, so it reads as a pit rather than a cell in fog.
-            Corner i is between edges i - 1 and i. From a corner that sticks out (no
-            neighbor of the hole at it) the line heads for the middle. From one the rim
-            turns in at (more than 180°: one neighbor of the hole at it) it heads along the
-            edge shared with that neighbor, following the grid; the neighbor draws the same
-            line. Where the rim turns in at both ends of that edge (a choke point), the
-            lines from either end go only halfway, so they don't run over each other. A
-            corner inside the bigger hole gets none. */
-        drawRimLines = (t, pts, cx, cy) => {
-            const same = pkg.hex.edges.map(([dx, dy]) => sameTerrain(t, t.x + dx, t.y + dy)),
-                corner = i => [pts[2 * ((i + 6) % 6)], pts[2 * ((i + 6) % 6) + 1]];
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = css('--hole-line');
-            for (let i = 0; i < 6; i++) {
-                const [px, py] = corner(i),
-                    before = same[(i + 5) % 6],
-                    after = same[i];
-                if (before && after) continue;
-                const [hx, hy] = before ? corner(i - 1) : after ? corner(i + 1) : [cx, cy],
-                    choke = before ? !same[(i + 4) % 6] : after && !same[(i + 1) % 6],
-                    len = choke ? 0.5 : 1,
-                    dx = (hx - px) * len,
-                    dy = (hy - py) * len;
-                // From the rim's color to the hole's, 80% of the way along: drawn over the
-                // hole, fading out.
-                for (let n = 0; n < FADE_STEPS; n++) {
-                    const a = 0.8 * n / FADE_STEPS,
-                        b = 0.8 * (n + 1) / FADE_STEPS;
-                    ctx.globalAlpha = 1 - n / FADE_STEPS;
-                    ctx.beginPath();
-                    ctx.moveTo(px + dx * a, py + dy * a);
-                    ctx.lineTo(px + dx * b, py + dy * b);
-                    ctx.stroke();
-                }
-            }
-            ctx.globalAlpha = 1;
-        },
-        
         /*  The color of a cell's top, as one color (see drawTerrain): the floor's (taken as
             opaque), the visited tint over it if visited, its own color over that, as
             see-through as alpha (and its own color says), what lies on it over that if over
@@ -633,36 +588,34 @@
         zBox = {z:new Float64Array(4096)},
         
         /*  The terrain of cells (known ones, [{x, y}]: the rest is fog), each as high as it's
-            drawn (see View.cellZ), from src (the map drawn: see drawBoard). In perspective
-            (see View.scaleAt), far to near, from the edges of the view in to its middle, so
+            drawn (see View.cellZ), from src (the map drawn: see drawBoard), in perspective
+            (see View.scaleAt): far to near, from the edges of the view in to its middle, so
             the nearer covers what's behind it (and leaving out a cell off the screen): first
             each side where the cell stands higher than the next and faces the camera (over
             the middle of the view), lit or shaded by the light (see sideColor); then its top,
             in one color (see topColor): the base surface's and the visited tint, under its
             own (a surface's; a column's or a wall's solid's, a see-through wall's as
             see-through as it is; a hole's kind's), lighter the higher open ground is or
-            darker the lower (RELIEF_TINT a meter), and in perspective, darker where it's cut
-            off, and on a wall (see cutColor); with shadows, the shadows on it, of the
+            darker the lower (RELIEF_TINT a meter), and darker where it's cut off, and on a
+            wall (see cutColor); with shadows, the shadows on it, of the
             cells toward the light that stand higher, each the shape its hex sweeps, away
             from the light, SHADOW.length a meter of the difference (a level bridge's row
             casts none: what's seen through it is drawn there, see drawWindows), as dark as
             what casts it covers (none on a wall); then its edges: grid lines round open
             ground in sight (none zoomed out past GRID_MIN_SIZE), a wall's outline where it
-            doesn't meet the same (or, in perspective, as high), and the ledge marks along
+            doesn't meet the same (or as high), and the ledge marks along
             climbs, on the higher cell's top; and a wall's damage. Then what's on it: its
             fixture, its teleporter (turning at the time now), the marker for what's on its
             ground, and its marks (highlights, the range's tints: see View.marks, which it
             takes as it draws them); and out of sight, with fog of war, the fog's dimming over
             all of it, its sides too (with nothing on it, each color it's drawn in under the
-            fog instead, see fogged: the same, with a fill less). Flat, the same in any order,
-            but no sides, and a hole's rim lines (see drawRimLines), with the ledge marks and
-            the dimming drawn after it all. isKnown: whether a cell is; inSight, whether it's
+            fog instead, see fogged: the same, with a fill less). isKnown: whether a cell is;
+            inSight, whether it's
             in sight. With record, each top and side drawn is kept for the pointer (see
             View.drawn). */
         drawTerrain = (cells, isKnown, inSight, src, shadows, record, now) => {
             if (!cells.length) return;
-            const persp = PERSPECTIVE.on,
-                s = cam.size,
+            const s = cam.size,
                 W = V.W,
                 H = V.H,
                 W2 = W / 2,
@@ -694,8 +647,6 @@
                     .map(({x:dq, y:dr}) => [dq, dr, ...pkg.hex.center(dq, dr)])
                     .filter(([dq, dr, ox, oy]) => (dq || dr) && ox * ux + oy * uy < 0.2 &&
                         Math.abs(ox * uy - oy * ux) < 2 * HEX_RADIUS) : [],
-                ledges = [], // flat: [ax, ay, bx, by], drawn after
-                dims = [], // flat: the cells to dim, drawn after
                 fog = css('--fog'),
                 {fixtures, teleporters, ground} = game.world,
                 pts = new Float64Array(12),
@@ -727,14 +678,11 @@
                 return v;
             };
             
-            let order = cells;
-            if (persp) {
-                const far = cells.map(c => {
+            const far = cells.map(c => {
                     const [wx, wy] = pkg.hex.center(c.x, c.y);
                     return (wx - camX) ** 2 + (wy - camY) ** 2;
-                });
+                }),
                 order = cells.map((c, i) => i).sort((a, b) => far[b] - far[a]).map(i => cells[i]);
-            }
             for (const {x, y} of order) {
                 const z = zAt(x, y),
                     [wx, wy] = pkg.hex.center(x, y);
@@ -743,13 +691,10 @@
                     const [dx, dy] = pkg.hex.dirs[e];
                     low = Math.min(low, nz[e] = zAt(x + dx, y + dy));
                 }
-                // (In perspective, not one off the screen, even as far in as it, or one next to
-                // it, reaches)
-                if (persp) {
-                    const sl = s * scaleAt(low), r = sl * HEX_RADIUS,
-                        lx = W2 + (wx - camX) * sl, ly = H2 + (wy - camY) * sl;
-                    if (lx + r < 0 || lx - r > W || ly + r < 0 || ly - r > H) continue;
-                }
+                // (Not one off the screen, even as far in as it, or one next to it, reaches)
+                const sl = s * scaleAt(low), r = sl * HEX_RADIUS,
+                    lx = W2 + (wx - camX) * sl, ly = H2 + (wy - camY) * sl;
+                if (lx + r < 0 || lx - r > W || ly + r < 0 || ly - r > H) continue;
                 const t = game.terrainAt(x, y),
                     key = pkg.cellKey(x, y),
                     fixture = fixtures.get(key),
@@ -782,20 +727,20 @@
                     tinted = under && !!visited?.size && visited.has(quadKey(quads, x - fx, y - fy)),
                     m = kind === 'ground' && t?.top ? t.top / STEPS : 0,
                     tint = m && Math.sign(m) * Math.min(RELIEF_TINT_MAX, RELIEF_TINT * Math.abs(m)),
-                    // Out of sight, in perspective: each color it's drawn in under the fog
+                    // Out of sight: each color it's drawn in under the fog
                     // (veil), or with something on it (or a wall's damage), its top and sides,
                     // as drawn, to dim over all of it after
                     dim = !inSight(x, y),
                     on = fixture || port || lying || marks || wall && t.hp < (solid?.hp ?? t.hp),
-                    sides = dim && persp && on ? [] : null;
-                veil = dim && persp && !on ? fog : null;
+                    sides = dim && on ? [] : null;
+                veil = dim && !on ? fog : null;
                 for (let c = 0; c < 6; c++) {
                     pts[2 * c] = W2 + (wx + CORNERS[c][0] - camX) * sk;
                     pts[2 * c + 1] = H2 + (wy + CORNERS[c][1] - camY) * sk;
                 }
                 
-                // Its sides (in perspective)
-                if (persp && low < z) {
+                // Its sides
+                if (low < z) {
                     let base = null;
                     for (let e = 0; e < 6; e++) {
                         const zn = nz[e];
@@ -828,12 +773,12 @@
                 // Its top (half a pixel bigger, so neighbors' fills overlap rather than
                 // leave a seam)
                 topPath(pts, cx, cy, 1 + 0.5 / (sk * HEX_RADIUS));
-                // (In perspective, a cut face where it's cut off, see View.cutZ, and on every
+                // (A cut face where it's cut off, see View.cutZ, and on every
                 // wall but a level bridge's row, drawn at the ground: a wall goes up to the
                 // ceiling, so its top's never one to stand on)
                 const top = topColor(under ? floor : '', tinted, own, alpha, over, tint),
-                    cutFace = persp && (wall ? solid?.id !== pkg.bridges.BRIDGE_SOLID :
-                        z >= cut - 1e-9 && heightOf(x, y) > z + 1e-9);
+                    cutFace = wall ? solid?.id !== pkg.bridges.BRIDGE_SOLID :
+                        z >= cut - 1e-9 && heightOf(x, y) > z + 1e-9;
                 ctx.fillStyle = tone(cutFace ? cutColor(top) : top);
                 ctx.fill();
                 if (record) V.addDrawn(x, y, pts);
@@ -888,12 +833,10 @@
                 // Its edges
                 if (wall) {
                     const edges = pkg.hex.dirs.map(([dx, dy], e) => !sameTerrain(t, x + dx, y + dy) ||
-                        (persp && Math.abs(nz[e] - z) >= 0.01));
+                        Math.abs(nz[e] - z) >= 0.01);
                     drawWallOutline(pts, cx, cy, edges, tone(dataColor(solid?.borderColor, '--solid-edge')), sk);
                     drawDamage(t, t.hp, solid?.hp ?? t.hp, sk);
-                } else if (hole) {
-                    if (!persp) drawRimLines(t, pts, cx, cy);
-                } else {
+                } else if (!hole) {
                     if (grid && !dim) {
                         topPath(pts, cx, cy, 1);
                         ctx.strokeStyle = grid;
@@ -908,14 +851,10 @@
                             kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
                             !game.isClimb(game.riseOf(x, y, nx, ny), stepper)) continue;
                         const a = 2 * e, b = 2 * ((e + 1) % 6);
-                        if (persp) {
-                            if (!marked) ctx.beginPath();
-                            marked = true;
-                            ctx.moveTo(pts[a], pts[a + 1]);
-                            ctx.lineTo(pts[b], pts[b + 1]);
-                        } else {
-                            ledges.push([pts[a], pts[a + 1], pts[b], pts[b + 1]]);
-                        }
+                        if (!marked) ctx.beginPath();
+                        marked = true;
+                        ctx.moveTo(pts[a], pts[a + 1]);
+                        ctx.lineTo(pts[b], pts[b + 1]);
                     }
                     if (marked) {
                         ctx.lineWidth = Math.max(1.5, LEDGE_WIDTH * sk);
@@ -939,7 +878,7 @@
                     V.marks.delete(key);
                 }
                 
-                // Out of sight, dimmed (flat, after)
+                // Out of sight, with something on it: dimmed over all of it
                 if (sides) {
                     topPath(pts, cx, cy, 1);
                     for (const q of sides) {
@@ -951,27 +890,14 @@
                     }
                     ctx.fillStyle = fog;
                     ctx.fill();
-                } else if (dim && !veil) {
-                    dims.push({x, y});
                 }
             }
-            if (ledges.length) {
-                ctx.beginPath();
-                for (const [ax, ay, bx, by] of ledges) {
-                    ctx.moveTo(ax, ay);
-                    ctx.lineTo(bx, by);
-                }
-                ctx.lineWidth = Math.max(1.5, LEDGE_WIDTH * s);
-                ctx.strokeStyle = css('--ledge');
-                ctx.stroke();
-            }
-            if (dims.length) fillCells(dims, '--fog');
             ctx.lineWidth = 1;
         },
         
         // A hex's size, in px, on cell (x, y)'s top, as it's drawn (bigger the higher, in
         // perspective: see View.scaleAt), for what's drawn on it.
-        sizeAt = (x, y) => cam.size * (PERSPECTIVE.on ? scaleAt(cellZ(x, y)) : 1),
+        sizeAt = (x, y) => cam.size * scaleAt(cellZ(x, y)),
         
         // A feature (a fixture that does nothing when entered: see Fixtures.js), in its
         // kind's colors (else a solid's), as its kind's shape says: a hexagon inside its
@@ -1372,15 +1298,6 @@
             ctx.globalAlpha = 1;
         },
         
-        // Fills the cells, as one path (quicker than a fill for each, now that a cell's
-        // outline isn't closed with closePath: see View.addCellPath).
-        fillCells = (cells, color) => {
-            ctx.fillStyle = dataColor(color);
-            ctx.beginPath();
-            for (const c of cells) addCellPath(c.x, c.y, 0);
-            ctx.fill();
-        },
-        
         // How far from the middle of piece p's cell its bars start (below it) and its status
         // effect icons end (above it). Your core is bigger, so they sit further out, clear
         // of its selection ring.
@@ -1548,14 +1465,14 @@
         pkg.app?.update();
     };
     
-    /*  The cells on the screen, as the camera sees them now, [{x, y}]: in perspective, a few
-        more round the edges, since what's below the focus is drawn in toward the middle,
+    /*  The cells on the screen, as the camera sees them now, [{x, y}]: a few more round
+        the edges, since what's below the focus is drawn in toward the middle,
         from off the screen, by up to a hole's depth, with the most relief either way, over
         twice the camera's height, in cells (see View.scaleAt). */
     const screenCells = () => {
         const [x0, y0] = screenToWorld(0, 0, focusZ()),
             [x1, y1] = screenToWorld(V.W, V.H, focusZ()),
-            m = PERSPECTIVE.on ? (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1 : 0;
+            m = (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1;
         return [...pkg.hex.visibleCells(x0 - m, y0 - m, x1 + m, y1 + m)];
     };
     
@@ -1795,19 +1712,18 @@
         }
         
         // The terrain, far to near, with what's on each cell and its marks, with shadows
-        // unless zoomed out past SHADOW.minSize, where they'd hardly show; in perspective,
-        // each top and side drawn kept for the pointer (through a bridge too, with the
-        // window it's drawn in: see View.drawn, drawWindows)
-        const record = PERSPECTIVE.on;
-        if (record && !through) Object.assign(V.drawn, {n:0, len:0, windows:[], tag:0});
+        // unless zoomed out past SHADOW.minSize, where they'd hardly show; each top and side
+        // drawn kept for the pointer (through a bridge too, with the window it's drawn in:
+        // see View.drawn, drawWindows)
+        if (!through) Object.assign(V.drawn, {n:0, len:0, windows:[], tag:0});
         // (This side's marks kept, for its cells drawn again through a bridge: see
         // drawWithNear)
-        if (record && !through) marksHere = new Map(V.marks);
+        if (!through) marksHere = new Map(V.marks);
         const shadows = SHADOW.on && s >= SHADOW.minSize;
         if (win?.near.length) {
             drawWithNear(known, win.near, through, isKnown, inSight, src, shadows, now);
         } else {
-            drawTerrain(known, isKnown, inSight, src, shadows, record, now);
+            drawTerrain(known, isKnown, inSight, src, shadows, true, now);
         }
         // (The marks on cells it didn't draw, as they are)
         const unmarked = V.marks;
@@ -2174,14 +2090,12 @@
                 ctx.closePath();
                 win.loops.push(pts);
             }
-            if (PERSPECTIVE.on) {
-                for (const [x, y] of raised) win.hulls.push(columnPath(x, y, cellZ(x + mx, y + my)));
-            }
+            for (const [x, y] of raised) win.hulls.push(columnPath(x, y, cellZ(x + mx, y + my)));
             ctx.clip();
             cam.x += ox;
             cam.y += oy;
-            // (In perspective, what's drawn in it kept for the pointer, as drawn there)
-            if (PERSPECTIVE.on) V.drawn.tag = V.drawn.windows.push(win);
+            // (What's drawn in it kept for the pointer, as drawn there)
+            V.drawn.tag = V.drawn.windows.push(win);
             try {
                 drawBoard(now, w);
             } finally {
@@ -2305,7 +2219,7 @@
                 .filter(w => w.seers.length || w.front),
             onScreen = bridges.length ? screenCells() : [],
             key = [onScreen.length, onScreen[0]?.x, onScreen[0]?.y, onScreen.at(-1)?.x, onScreen.at(-1)?.y,
-                game.gameMap.id, game.world.version, PERSPECTIVE.on].join();
+                game.gameMap.id, game.world.version].join();
         if (from !== windowsKept.from || direct !== windowsKept.direct || key !== windowsKept.key) {
             const portal = new Map(),
                 windows = [];
@@ -2327,7 +2241,7 @@
                     windows.push({
                         b, cells, loops:outlineOf(cells), raised:cells.filter(([x, y]) => heightOf(x + mx, y + my)),
                         shows:new Set(cells.map(([x, y]) => game.key(x + mx, y + my))),
-                        near:PERSPECTIVE.on ? nearWindow(cells, portal) : []
+                        near:nearWindow(cells, portal)
                     });
                 }
             }
@@ -2411,7 +2325,7 @@
         // where it's seen, as high as it is)
         const shownAt = ([x, y]) => {
             const here = V.portalFrom?.get(game.key(x, y)),
-                z = PERSPECTIVE.on ? cellZ(x, y) : 0;
+                z = cellZ(x, y);
             return here ? [...worldToScreen(...pkg.hex.center(...here), z), cam.size * scaleAt(z)] :
                 [...cellCenter(x, y), cam.size * scaleAt(z)];
         };

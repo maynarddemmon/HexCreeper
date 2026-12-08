@@ -19,12 +19,18 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-/*  Turns perspective on (or off), and draws the board. */
-const perspective = (page, on = true) => page.evaluate(on => {
-    hc.settings.set('perspective', on);
+/*  Draws the board (in perspective, as it always is). */
+const perspective = page => page.evaluate(() => {
     hc.view.stopPan();
     hc.view.render(performance.now());
-}, on);
+});
+
+/*  Where each of cells ([x, y]) would be at the focus's height, on the screen, the camera
+    over (0, 0): where it is, before the perspective's moved it in or out (g, a geometry). */
+const level = (page, g, cells) => page.evaluate(([g, cells]) => cells.map(([x, y]) => {
+    const [wx, wy] = hc.hex.center(x, y);
+    return [g.mid[0] + wx * g.s, g.mid[1] + wy * g.s];
+}), [g, cells]);
 
 /*  What perspective is worked out from, as the tests have it: the camera's height over the
     focus, in hexes (h), and how high the focus is (focus: see View.focus); a hex's size,
@@ -55,32 +61,20 @@ const at = (page, sx, sy) => page.evaluate(([sx, sy]) => {
     return {rgb:[d[0], d[1], d[2]], cell:V.cellAt(sx, sy)};
 }, [sx, sy]);
 
-test('Perspective is a preference in Settings, on unless turned off (as the tests do)', async ({page}) => {
-    expect(await page.evaluate(() => {
-        const stored = () => JSON.parse(localStorage.getItem('hc.prefs') ?? '{}').perspective ?? null,
-            was = [hc.cfg.PERSPECTIVE.on, stored()];
-        hc.settings.set('perspective', true);
-        return [...was, hc.cfg.PERSPECTIVE.on, stored()];
-    })).toEqual([false, false, true, null]);
-});
-
 test('in perspective, higher is drawn bigger, out from the middle of the view, and lower smaller, in toward it', async ({page}) => {
     await putTerrain(page, 4, 0, 'wall', 'stone_wall');
     await putTerrain(page, -4, 0, 'hole', 'pit');
     await putTop(page, 0, 3, 10);
-    const cells = [[4, 0], [-4, 0], [0, 3], [-3, -1]],
-        flat = await page.evaluate(cells => cells.map(([x, y]) => hc.view.cellCenter(x, y)), cells);
+    const cells = [[4, 0], [-4, 0], [0, 3], [-3, -1]];
     await perspective(page);
     const g = await geometry(page),
+        flat = await level(page, g, cells),
         drawn = await page.evaluate(cells => cells.map(([x, y]) => hc.view.cellCenter(x, y)), cells);
     // A wall as high as it's drawn, a hole as deep, open ground 1 m up, plain ground at 0
     [scale(g, g.wall), scale(g, -g.hole), scale(g, 1), 1].forEach((k, i) => {
         expect(drawn[i][0]).toBeCloseTo(g.mid[0] + (flat[i][0] - g.mid[0]) * k, 6);
         expect(drawn[i][1]).toBeCloseTo(g.mid[1] + (flat[i][1] - g.mid[1]) * k, 6);
     });
-    // Flat again, each where it is
-    await perspective(page, false);
-    expect(await page.evaluate(cells => cells.map(([x, y]) => hc.view.cellCenter(x, y)), cells)).toEqual(flat);
 });
 
 test('in perspective, a wall\'s side toward the middle shows, lit facing the light, shaded facing away', async ({page}) => {
@@ -104,20 +98,16 @@ test('in perspective, a wall\'s side toward the middle shows, lit facing the lig
 test('in perspective, a wall covers what\'s behind it, and the pointer picks what\'s drawn: the wall, a far rim', async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putTerrain(page, -3, 0, 'hole', 'pit');
-    const g = await geometry(page),
-        // Just inside the wall's top, where (4, 0) is flat; just inside where the hole is,
-        // flat, on its far side
-        wallTop = [g.mid[0] + 3.5 * g.s * scale(g, g.wall) - 4, g.mid[1]],
-        farRim = [g.mid[0] - 3.5 * g.s + 4, g.mid[1]];
-    await page.evaluate(() => hc.view.render(performance.now()));
-    const flat = [await at(page, ...wallTop), await at(page, ...farRim)];
     await perspective(page);
-    const drawn = [await at(page, ...wallTop), await at(page, ...farRim)],
+    const g = await geometry(page),
+        // Just inside the wall's top, where (4, 0) would be at the focus; just inside where
+        // the hole would be, on its far side
+        wallTop = [g.mid[0] + 3.5 * g.s * scale(g, g.wall) - 4, g.mid[1]],
+        farRim = [g.mid[0] - 3.5 * g.s + 4, g.mid[1]],
+        drawn = [await at(page, ...wallTop), await at(page, ...farRim)],
         wallColor = (await at(page, g.mid[0] + 3 * g.s * scale(g, g.wall), g.mid[1])).rgb;
-    expect(flat.map(c => c.cell)).toEqual([{x:4, y:0}, {x:-3, y:0}]);
     expect(drawn.map(c => c.cell)).toEqual([{x:3, y:0}, {x:-4, y:0}]);
     expect(drawn[0].rgb).toEqual(wallColor);
-    expect(flat[0].rgb).not.toEqual(wallColor);
 });
 
 test('in perspective, a cell you\'ve never seen is drawn flat, so the fog gives nothing away', async ({page}) => {
@@ -125,7 +115,6 @@ test('in perspective, a cell you\'ve never seen is drawn flat, so the fog gives 
     expect(await page.evaluate(() => {
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
-        hc.settings.set('perspective', true);
         const unseen = V.cellZ(15, 0);
         g.gameMap.seenCells.add(g.key(15, 0));
         // (Seen, as high as a wall's drawn: up to where it's cut off)
@@ -145,17 +134,15 @@ test('in perspective, a piece is drawn on its cell\'s top, and between two cells
 test('in perspective, what\'s on a cell is drawn with it, so a wall in front of it covers it', async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putFixture(page, 4, 0, 'heal', {magnitude:1});
-    const g = await geometry(page),
-        // Where (4, 0) is, flat, just past its edge toward the wall: under the wall, leaning
-        under = [g.mid[0] + 3.6 * g.s, g.mid[1]];
-    await page.evaluate(() => hc.view.render(performance.now()));
-    const flat = await at(page, ...under);
     await perspective(page);
-    const drawn = await at(page, ...under),
+    const g = await geometry(page),
+        // Where (4, 0) would be at the focus, just past its edge toward the wall: under the
+        // wall, leaning over it
+        under = [g.mid[0] + 3.6 * g.s, g.mid[1]],
+        drawn = await at(page, ...under),
         wallColor = (await at(page, g.mid[0] + 3 * g.s * scale(g, g.wall), g.mid[1])).rgb;
-    expect([flat.cell, drawn.cell]).toEqual([{x:4, y:0}, {x:3, y:0}]);
+    expect(drawn.cell).toEqual({x:3, y:0});
     expect(drawn.rgb).toEqual(wallColor);
-    expect(flat.rgb).not.toEqual(wallColor);
 });
 
 test('in perspective, a cell out of sight is dimmed, its sides too', async ({page}) => {
@@ -182,7 +169,7 @@ test('in perspective, a cell out of sight is dimmed, its sides too', async ({pag
 });
 
 test('in perspective, the range\'s lines and a link range\'s outline go up and down the corners between tops at different heights, unbroken', async ({page}) => {
-    const lines = on => page.evaluate(on => {
+    const lines = () => page.evaluate(() => {
         const g = hc.app.game, V = hc.view, ctx = V.ctx, c = g.getPlayerCore(),
             // (A color as the canvas gives it back)
             canvasColor = name => {
@@ -199,7 +186,6 @@ test('in perspective, the range\'s lines and a link range\'s outline go up and d
         g.selectedId = k.id;
         g.rangeBands = p => p.id === k.id ? {kind:'melee', close:null, bands:[{from:1, to:2}]} : null;
         for (const [x, y] of [[k.x + 1, k.y - 2], [c.x, c.y - 3]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
-        hc.settings.set('perspective', on);
         V.panTo(...hc.hex.center(c.x - 4, c.y), false);
         // Each line stroked: its color, width and path (a list of points for each moveTo)
         const strokes = [];
@@ -238,10 +224,8 @@ test('in perspective, the range\'s lines and a link range\'s outline go up and d
             return {loose:[...ends.values()].filter(n => n % 2).length, rising:s.path.filter(sub => sub.length > 2).length};
         };
         return {range:look('--range-line', 3), link:look('--range', 1.5)};
-    }, on);
-    expect(await lines(true)).toEqual({range:{loose:0, rising:2}, link:{loose:0, rising:2}});
-    // (Flat, there's nothing to go up or down)
-    expect(await lines(false)).toEqual({range:{loose:0, rising:0}, link:{loose:0, rising:0}});
+    });
+    expect(await lines()).toEqual({range:{loose:0, rising:2}, link:{loose:0, rising:2}});
 });
 
 test('in perspective, a piece is drawn as big as a hex is on the top it stands on', async ({page}) => {
@@ -286,23 +270,30 @@ test('in perspective, walls go up to the ceiling, cut off a fifth of the camera\
     })).toEqual([[0, true, true, true, true], [0, true, true, true, true], [0, true, true, true, false], true, 3]);
 });
 
-test('in perspective, a wall\'s top is a cut face, darker than it is flat, and so is open ground where it\'s cut off', async ({page}) => {
+test('in perspective, a wall\'s top is a cut face, darker than its solid\'s color, and so is open ground where it\'s cut off', async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     // Open ground 3 m up: cut off zoomed all the way in (at about 2.2 m), not at 56 px
     await putTop(page, 0, 2, 30);
-    const color = (on, size, x, y) => page.evaluate(([on, size, x, y]) => {
-        const V = hc.view;
-        hc.settings.set('perspective', on);
-        V.panTo(0, 0, false, size);
-        V.render(performance.now());
-        const [sx, sy] = V.cellCenter(x, y),
-            d = V.canvas.getContext('2d').getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
-        return [d[0], d[1], d[2]];
-    }, [on, size, x, y]);
+    const color = (size, x, y) => page.evaluate(([size, x, y]) => {
+            const V = hc.view;
+            V.panTo(0, 0, false, size);
+            V.render(performance.now());
+            const [sx, sy] = V.cellCenter(x, y),
+                d = V.canvas.getContext('2d').getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
+            return [d[0], d[1], d[2]];
+        }, [size, x, y]),
+        // (The wall's solid's color, as the canvas has it: its own, else the usual)
+        solid = await page.evaluate(() => {
+            const t = document.createElement('canvas').getContext('2d');
+            t.fillStyle = hc.solids.get('stone_wall').fillColor ??
+                getComputedStyle(document.documentElement).getPropertyValue('--solid').trim();
+            t.fillRect(0, 0, 1, 1);
+            return [...t.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        });
     // (Each channel CUT_SHADE, 40%, as bright, give or take its rounding)
     const darker = (cut, whole) => cut.every((c, i) => Math.abs(c - 0.4 * whole[i]) <= 1);
-    expect(darker(await color(true, 56, 3, 0), await color(false, 56, 3, 0))).toBe(true);
-    expect(darker(await color(true, 140, 0, 2), await color(true, 56, 0, 2))).toBe(true);
+    expect(darker(await color(56, 3, 0), solid)).toBe(true);
+    expect(darker(await color(140, 0, 2), await color(56, 0, 2))).toBe(true);
 });
 
 test('in perspective, the camera\'s over the open ground you know of round the middle of the view, easing there', async ({page}) => {
@@ -312,7 +303,6 @@ test('in perspective, the camera\'s over the open ground you know of round the m
         // Round (30, 0), far from your pieces, with fog of war: the 7 nearest cells 1 m up,
         // a wall and a hole, and two cells 9 m up never seen; the other 8 known, at 0
         hc.cfg.VISION.fog = true;
-        hc.settings.set('perspective', true);
         for (const {x, y} of hc.hex.disk(30, 0, 2)) {
             if (x !== 30 || Math.abs(y) !== 2) g.gameMap.seenCells.add(g.key(x, y));
         }

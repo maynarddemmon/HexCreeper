@@ -348,7 +348,6 @@ test('in perspective, a bridge\'s row is at the ground, and what\'s over there s
         // A wall over there, (62, -7), seen through the bridge where (1, -6) is; and one here
         for (const [x, y] of [[62, -7], [5, 3]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
         g._sightKey = null;
-        hc.settings.set('perspective', true);
         // (Zoomed in, so the camera's low and it leans far)
         V.panTo(...hc.hex.center(1, -2), false, 80);
         V.render(performance.now());

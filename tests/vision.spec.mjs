@@ -181,22 +181,21 @@ test('a map sets the vision radius; fog of war can be turned off in hc.cfg', asy
     })).toBe(null);
 });
 
-test('grid lines round open ground show only in sight, and none zoomed out past GRID_MIN_SIZE, flat or in perspective', async ({page}) => {
+test('grid lines round open ground show only in sight, and none zoomed out past GRID_MIN_SIZE', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     // The color on the line between cells (20, 0) and (21, 0), seen once (in the middle of the
     // view, on the middle of a pixel), and a little way into (20, 0)
-    const colors = (size, fog, persp) => page.evaluate(([size, fog, persp]) => {
+    const colors = (size, fog) => page.evaluate(([size, fog]) => {
         const g = hc.app.game, V = hc.view, [wx, wy] = hc.hex.center(20, 0);
         for (const {x, y} of hc.hex.disk(20, 0, 3)) g.gameMap.seenCells.add(g.key(x, y));
         g.gameMap.tileGenerator.visitedQuads?.clear();
         hc.cfg.VISION.fog = fog;
-        hc.settings.set('perspective', persp);
         V.panTo(wx + 0.5 - 0.5 / size, wy, false, size);
         V.render(performance.now());
         const at = sx => [...V.ctx.getImageData(Math.floor(sx * V.dpr), Math.floor(V.H / 2 * V.dpr), 1, 1).data.slice(0, 3)];
         return {line:at(V.W / 2 + 0.5), inside:at(V.W / 2 + 0.5 - 0.25 * size)};
-    }, [size, fog, persp]);
+    }, [size, fog]);
     const grid = await page.evaluate(() => {
             const c = document.createElement('canvas').getContext('2d');
             c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim();
@@ -206,13 +205,10 @@ test('grid lines round open ground show only in sight, and none zoomed out past 
         near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 3),
         min = await page.evaluate(() => hc.cfg.GRID_MIN_SIZE);
     expect(min).toBe(12);
-    for (const persp of [false, true]) {
-        const lit = await colors(40, false, persp), dimmed = await colors(40, true, persp),
-            far = await colors(min - 2, false, persp);
-        expect([near(lit.line, grid), near(lit.inside, grid)]).toEqual([true, false]);
-        expect(near(dimmed.line, dimmed.inside)).toBe(true);
-        expect(near(far.line, far.inside)).toBe(true);
-    }
+    const lit = await colors(40, false), dimmed = await colors(40, true), far = await colors(min - 2, false);
+    expect([near(lit.line, grid), near(lit.inside, grid)]).toEqual([true, false]);
+    expect(near(dimmed.line, dimmed.inside)).toBe(true);
+    expect(near(far.line, far.inside)).toBe(true);
 });
 
 test('a white arrow at the edge points to the map\'s origin while it\'s off the board', async ({page}) => {
