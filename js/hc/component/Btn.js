@@ -92,10 +92,15 @@
             delete attrs.label;
             attrs.buttonType ??= 'underline';
             attrs.text = '';
+            // (In from the button's border, if it has one, as the icon's placed inside it:
+            // so it's in the middle of it all)
+            const inset = attrs.buttonType === 'underline' ? 0 : -1;
             
             this.callSuper(parent, attrs);
             
-            const iconIDS = new M.View(this, {width:iconSize, height:iconSize, align:'center', valign:'middle'}).getIDS();
+            const iconIDS = new M.View(this, {
+                width:iconSize, height:iconSize, align:'center', valign:'middle', alignOffset:inset, valignOffset:inset
+            }).getIDS();
             iconIDS.pointerEvents = 'none';
             iconIDS.backgroundColor = 'currentColor';
             iconIDS.mask = iconIDS.webkitMask = 'url(' + iconUrl + ') center / contain no-repeat';
@@ -114,7 +119,13 @@
     /*  A button that shows whether its mode is on. */
     pkg.ToggleBtn = new JSClass('ToggleBtn', Btn, {setOn});
     
-    /*  An icon button (see IconBtn) that shows whether its mode is on, boxed and lit when
-        it is (see index.html). */
-    pkg.ToggleIconBtn = new JSClass('ToggleIconBtn', pkg.IconBtn, {setOn});
+    /*  A toggle button (see ToggleBtn) showing an icon (see IconBtn) for its text: boxed,
+        as a button is, not underlined, and lit while its mode is on. */
+    pkg.ToggleIconBtn = new JSClass('ToggleIconBtn', pkg.IconBtn, {
+        initNode: function(parent, attrs) {
+            attrs.buttonType ??= '';
+            this.callSuper(parent, attrs);
+        },
+        setOn
+    });
 })(hc);

@@ -12,6 +12,7 @@
         turnView,
         endTurnBtn,
         centerBtn, // on while the camera's following the selected piece (see follow)
+        logBtn, // on while the combat log shows (see toggleLog)
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
@@ -1504,9 +1505,10 @@
             centerBtn = new ToggleIconBtn(ftrView, {
                 icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
             }, [{doActivated:toggleFollow}]);
-            new IconBtn(ftrView, {icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')}, [{
-                doActivated:toggleLog
-            }]);
+            // (On while the combat log shows: see update)
+            logBtn = new ToggleIconBtn(ftrView, {
+                icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')
+            }, [{doActivated:toggleLog}]);
             
             new Spacer(ftrView);
             
@@ -1524,6 +1526,7 @@
             
             endTurnBtn.setDisabled(gameOver);
             centerBtn.setOn(V.following());
+            logBtn.setOn(pkg.cfg.COMBAT_LOG);
             // (Not till the saveLockout rule's turns have gone by since the last save: see
             // Game.canSave.)
             const canSave = game.canSave();
