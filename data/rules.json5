@@ -300,6 +300,14 @@
 		"climbFallShare":"miss / 100",
 		"fallDamage":"Math.floor(1.5 * height)",
 		
+		// Spills (see js/hc/model/Flow.js): liquid on a cell holds, toward each cell round it,
+		// as much as covers it all as it's drawn (its spill's full: items.json5) when that
+		// cell's ground is as high, less the further it drops, down to its film at
+		// spillHoldDrop meters down or more; only what's over that runs there. So a canteen
+		// poured on the level fills its cell, a little running into the cells round it, and
+		// down a slope it runs on, leaving less behind the steeper it is.
+		"spillHoldDrop":0.5,
+		
 		// Sight by height (see js/hc/model/Sight.js): how high a piece's eyes are above the
 		// ground it stands on, in meters, of height, how tall it is (its species': see
 		// entities.json5). A cell is seen if the line from them to its ground passes above

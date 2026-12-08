@@ -30,7 +30,7 @@ const put = (page, cells) => page.evaluate(cells => {
     g.world.changed();
 }, cells);
 
-test('a fluid\'s spill: its color, opacity, full and deep (opacity 1, full 50 if not given)', async ({page}) => {
+test('a fluid\'s spill: its color, opacity, full and deep (opacity 1, full 1 if not given)', async ({page}) => {
     const r = await page.evaluate(items => {
         hc.items.define(items);
         const spill = id => hc.items.get(id)?.spill;
@@ -41,15 +41,15 @@ test('a fluid\'s spill: its color, opacity, full and deep (opacity 1, full 50 if
             // (Not a color, a full of 0, or a deep no deeper than its full: not items)
             no_color:{...items.blood, spill:{opacity:0.5}},
             shallow:{...items.blood, spill:{color:'#f00', full:0}},
-            not_deep:{...items.blood, spill:{color:'#f00', deep:20}}
+            not_deep:{...items.blood, spill:{color:'#f00', deep:0.5}}
         });
         return [spill('blood'), spill('water'), spill('red'), spill('pale'),
             ['no_color', 'shallow', 'not_deep'].map(id => hc.items.get(id) ?? null)];
     }, readData('items.json5', {real:true}).items);
     expect(r).toEqual([
-        {color:'#7a1010', opacity:1, full:50, deep:null},
-        {color:'#4a78b0', opacity:0.45, full:50, deep:300},
-        {color:'#f00', opacity:1, full:50, deep:null},
+        {color:'#7a1010', opacity:1, full:1, deep:null},
+        {color:'#4a78b0', opacity:0.45, full:1, deep:300},
+        {color:'#f00', opacity:1, full:1, deep:null},
         {color:'#f00', opacity:0.5, full:10, deep:40},
         [null, null, null]
     ]);

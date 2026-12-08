@@ -1,9 +1,10 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putTerrain} from './helpers.mjs';
 
-/*  Terrain stage 4a: liquid spilled on open ground runs downhill and spreads, leaving a
-    film on each cell, and dries; what a generator lays down stays put. See
-    js/hc/model/Flow.js.
+/*  Terrain stage 4a: liquid spilled on open ground fills the cell it's on, then runs
+    downhill and spreads, holding less toward a cell the further it drops, down to its film,
+    and dries; what a generator lays down stays put. See js/hc/model/Flow.js. (Water's full,
+    1 mm, and the spillHoldDrop rule, 0.5 m, as the data has them.)
 
     On a cleared board (see clearBoard: the tests' map is flat stone), each test running
     a turn's flow itself (Game.flowStep, in the maps in play), but the one through a turn. */
@@ -12,22 +13,49 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
 });
 
-test('a canteen poured on level stone wets its cell and the six round it, and stops there', async ({page}) => {
+test('a canteen poured on level stone fills its cell, a little running into the six round it, and stops there', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game,
             water = (x, y) => Math.round((g.mixAt(x, y).water ?? 0) * 10) / 10,
             ring = n => hc.hex.disk(3, 0, n).filter(c => hc.hexDist(c, {x:3, y:0}) === n).map(c => water(c.x, c.y));
-        g.addToMix(3, 0, {water:1000});
+        g.addToMix(3, 0, {water:1100});
         const before = [water(3, 0), g.world.settling.has(g.key(3, 0))];
         g.flowStep(g.liveMaps());
         const out = {before, center:water(3, 0), ring:ring(1), next:Math.max(...ring(2))};
         g.flowStep(g.liveMaps());
         return {...out, later:[water(3, 0), ...ring(1)]};
     });
-    // Its film, 0.2 mm (less 2 mL dried: see the drying test), and the rest shared out,
-    // too little to run on; the next turn, nothing runs (and they dry)
-    expect(r).toEqual({before:[1000, true], center:198, ring:Array(6).fill(133.3), next:0,
-        later:[196, ...Array(6).fill(131.3)]});
+    // Its full, 1 mm (less 2 mL dried: see the drying test), and the rest shared out, too
+    // little to run on; the next turn, nothing runs (and they dry)
+    expect(r).toEqual({before:[1100, true], center:998, ring:Array(6).fill(16.7), next:0,
+        later:[996, ...Array(6).fill(14.7)]});
+});
+
+test('toward each cell round it a spill holds less the further it drops: its full on the level, its film at spillHoldDrop down; what\'s over goes, the most held toward first', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game,
+            water = (x, y) => Math.round(g.mixAt(x, y).water ?? 0),
+            top = (x, y, n) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:n}));
+        // (A cell full, with two cells round it half full, one on the level and one 10 cm
+        // down: it holds all of it toward the first, 80% toward the second, so 200 mL goes
+        // there; and none to the others, as high as it)
+        g.addToMix(0, 0, {water:1000});
+        g.addToMix(1, 0, {water:500});
+        top(0, 1, -1);
+        g.addToMix(0, 1, {water:500});
+        g.flowStep(g.liveMaps());
+        const one = [water(0, 0), water(1, 0), water(0, 1), water(-1, 0)];
+        // (Another, with one cell round it 30 cm down: 40% held toward it; and one 1 m down,
+        // past the drop: only its film, 0.2 mm)
+        top(5, 1, -3);
+        top(9, 1, -10);
+        g.addToMix(5, 0, {water:1000});
+        g.addToMix(9, 0, {water:1000});
+        g.flowStep(g.liveMaps());
+        return {one, slope:[water(5, 0), water(5, 1)], steep:[water(9, 0), water(9, 1)]};
+    });
+    // (Less the 2 mL that dried, where it was already)
+    expect(r).toEqual({one:[798, 498, 698, 0], slope:[398, 600], steep:[198, 800]});
 });
 
 test('down a slope it runs downhill, a cell a turn, leaving its film behind, and never up', async ({page}) => {
@@ -36,7 +64,7 @@ test('down a slope it runs downhill, a cell a turn, leaving its film behind, and
             water = (x, y) => g.mixAt(x, y).water ?? 0;
         // 10 cm lower for each cell east
         for (const {x, y} of hc.hex.disk(0, 0, 8)) g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:-x}));
-        g.addToMix(0, 0, {water:2000});
+        g.addToMix(0, 0, {water:10000});
         g.flowStep(g.liveMaps());
         const first = {
             here:Math.round(water(0, 0)), east:Math.round(water(1, 0) + water(1, -1)), west:water(-1, 0) + water(-1, 1)
@@ -45,10 +73,11 @@ test('down a slope it runs downhill, a cell a turn, leaving its film behind, and
         const wet = hc.hex.disk(0, 0, 8).filter(c => water(c.x, c.y) > 0);
         return {first, furthest:Math.max(...wet.map(c => c.x + c.y / 2)), uphill:wet.filter(c => c.x < 0).length};
     });
-    // The first turn: all but its film (and the 2 mL that dried) gone downhill, nearly
-    // all of it east; none up
-    expect(r.first.here).toBe(198);
-    expect(r.first.east).toBeGreaterThan(1700);
+    // The first turn: all but what it holds toward the cells 10 cm down (0.8 mm, and the
+    // 2 mL that dried) gone: what's over a full to the two on the level, the rest east;
+    // none up
+    expect(r.first.here).toBe(798);
+    expect(r.first.east).toBe(6343);
     expect(r.first.west).toBe(0);
     // Then on east, a cell a turn, and none uphill
     expect(r.furthest).toBeGreaterThanOrEqual(2);
@@ -68,7 +97,10 @@ test('a wall stops it, and a hole swallows what runs into it', async ({page}) =>
     // (A wall has nothing lying on it; the hole's mix is what it was made with)
     expect(r.wall).toBe(null);
     expect(r.hole).toBe(null);
-    expect(r.left).toBeLessThan(1000);
+    // (Its full held toward the four on the level, what's over it shared among them; the
+    // rest, but its film, into the hole)
+    expect(r.left).toBeGreaterThan(5800);
+    expect(r.left).toBeLessThan(6000);
 });
 
 test('what a generator lays down stays put: never runs or dries, and takes in what runs onto it', async ({page}) => {
@@ -147,5 +179,5 @@ test('at the end of each turn what\'s spilled runs, in the maps in play; saved, 
         return {after, settling:copy.world.settling.has(copy.key(-3, 0)), still:copy.terrainAt(0, 3).still,
             same:[...g.world.settling].sort().join() === [...copy.world.settling].sort().join()};
     });
-    expect(r).toEqual({after:[198, 133], settling:true, still:true, same:true});
+    expect(r).toEqual({after:[998, 0], settling:true, still:true, same:true});
 });

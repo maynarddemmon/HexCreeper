@@ -191,6 +191,9 @@
             rexpr('climbExhaustion', CLIMB_VARS),
             rexpr('climbFallShare', CLIMB_FALL_VARS),
             rexpr('fallDamage', FALL_VARS),
+            // How far (meters) a cell's ground must drop below a spill's for the spill to hold
+            // no more than its film toward it, not all its full (see Flow.js)
+            rnum('spillHoldDrop', 0, 10, 0.05),
             rexpr('eyeHeight', EYE_VARS),
             rexpr('interactUp', INTERACT_VARS),
             rexpr('interactDown', INTERACT_VARS),

@@ -129,7 +129,7 @@
         parseSpill = (v, fluid) => {
             if (v === undefined || v === null) return null;
             if (!isObj(v)) return undefined;
-            const {color, opacity = 1, full = 50, deep = null} = v;
+            const {color, opacity = 1, full = 1, deep = null} = v;
             return fluid && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color ?? '') && isNum(opacity) && opacity > 0 &&
                 opacity <= 1 && isNum(full) && full > 0 &&
                 (deep === null || (isNum(deep) && deep > full)) ? {color, opacity, full, deep} : undefined;

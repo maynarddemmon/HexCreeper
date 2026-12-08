@@ -86,7 +86,9 @@
 	//              #rrggbb), opacity (how much it shows: 1 if not given; water less, rising
 	//              to 1 at deep, if given). Drawn, however little of it there is, as a
 	//              blob, its shape the cell's, as much of the cell as its depth is of full
-	//              (50 if not given), the whole of it from there; the fluids on a cell
+	//              (1 if not given: a liter on a cell), the whole of it from there; it
+	//              holds that much on the level before running on (see rules.json5:
+	//              spillHoldDrop, and js/hc/model/Flow.js); the fluids on a cell
 	//              drawn as one, their colors blended by how deep each is, their shares added
 	//              up; over the surface the cell would have without them, lit as the board
 	//              is, a highlight and a shadow round its edge (see js/hc/view/Render.js:
@@ -515,7 +517,7 @@
 			"autocollect":true,
 			"fluid":true,
 			"evaporates":0.2,
-			"spill":{"color":"#4a78b0", "opacity":0.45, "full":50, "deep":300},
+			"spill":{"color":"#4a78b0", "opacity":0.45, "full":1, "deep":300},
 			"dose":250,
 			"quench":250
 		},
@@ -600,7 +602,7 @@
 			"fluid":true,
 			"flow":0.5, "film":0.5,
 			// (Drawn as a puddle, but in a pool of it: see the blood_pool surface)
-			"spill":{"color":"#7a1010", "full":50},
+			"spill":{"color":"#7a1010", "full":1},
 			"dose":250,
 			"quench":60,
 			"satiates":20
@@ -655,7 +657,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.3,
-			"spill":{"color":"#2a2419", "full":50},
+			"spill":{"color":"#2a2419", "full":2},
 			"dose":250
 		},
 		"tar":{
@@ -668,7 +670,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.1, "film":2,
-			"spill":{"color":"#181410", "full":50},
+			"spill":{"color":"#181410", "full":5},
 			"dose":250
 		},
 		"slime":{
@@ -681,7 +683,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.25, "film":1,
-			"spill":{"color":"#5a8a22", "full":50},
+			"spill":{"color":"#5a8a22", "full":1},
 			"dose":250
 		},
 		"ichor":{
@@ -694,7 +696,7 @@
 			"stack":1000000,
 			"fluid":true,
 			"flow":0.5, "film":0.5,
-			"spill":{"color":"#4b3f8a", "full":50},
+			"spill":{"color":"#4b3f8a", "full":1},
 			"dose":250
 		},
 		"quicksilver":{
