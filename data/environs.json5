@@ -145,7 +145,9 @@
 	// "noJump":true: a piece standing on it can't jump (mud, water). "absorbs":true: what's
 	// spilled on it soaks in, so it's drawn as it is (mud), not as a blob of its fluids
 	// over what it would be without them, as every other is (pools and puddles, see
-	// items.json5's "spill"). "offenseAdj" and
+	// items.json5's "spill"). "tracks": a loose material (an item) a piece walking out of
+	// it carries on its feet with the liquid it carries (see rules.json5: trackedLiquid),
+	// as much of it again (mud: dirt, from the floor if none lies there). "offenseAdj" and
 	// "defenseAdj": what a piece standing on it adds to its melee accuracy and its defense
 	// (below 0, for bad footing: so where a fight happens matters).
 	// Open ground's surface is the first here whose "when" holds, in this order, as
@@ -173,7 +175,7 @@
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
 		// Harder going
-		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true},
+		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true, "tracks":"dirt"},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
 		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is

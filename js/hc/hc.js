@@ -138,6 +138,9 @@
         CLIMB_FALL_VARS: ['miss'],
         // the stepHeight rule's (see Terrain.stepHeightOf): how tall a piece is, in meters
         STEP_VARS: ['height'],
+        // the trackedLiquid rule's (see Movement.pickUpTrack): the liquid lying where a
+        // piece walks out of (mL), and how tall it is (meters)
+        TRACK_VARS: ['ml', 'height'],
         // the eyeHeight rule's (see Sight.js): how tall a piece is, in meters
         EYE_VARS: ['height'],
         // the interactUp and interactDown rules' (see Terrain.reachOf): how tall a piece is,

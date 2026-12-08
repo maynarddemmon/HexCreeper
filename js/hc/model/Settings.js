@@ -23,7 +23,7 @@
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS
+            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -194,6 +194,9 @@
             // How far (meters) a cell's ground must drop below a spill's for the spill to hold
             // no more than its film toward it, not all its full (see Flow.js)
             rnum('spillHoldDrop', 0, 10, 0.05),
+            // How much liquid (mL) a piece carries out of where it walks (see
+            // Movement.pickUpTrack)
+            rexpr('trackedLiquid', TRACK_VARS),
             rexpr('eyeHeight', EYE_VARS),
             rexpr('interactUp', INTERACT_VARS),
             rexpr('interactDown', INTERACT_VARS),

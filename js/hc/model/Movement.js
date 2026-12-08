@@ -44,7 +44,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
- {EFFECT_EXHAUSTED} = pkg,
+        {EFFECT_EXHAUSTED, TRACK_VARS, attrs:{evaluate}} = pkg,
         
         // Whether key a comes before key b, comparing their entries in turn.
         before = (a, b) => {
@@ -372,9 +372,48 @@
             return true;
         },
         
-        /*  Swaps two pieces' cells (each lands on the other's tiles). */
+        /*  What piece p carries on its feet walking out of (x, y), taken from what lies there
+            (see Terrain.takeFluids; a pool laid down too): the trackedLiquid rule's mL (of
+            ml, the liquid lying there: its parts but loose materials; and height, how tall p
+            is: see Combat.heightOf) of its liquid, each part in its share; and from a surface
+            that tracks a loose material (mud, dirt: see environs.json5), as much of that
+            again, from what lies there if any does (no more than does), else from the floor
+            itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
+        pickUpTrack: function(p, x, y) {
+            const mix = this.mixAt(x, y),
+                ml = Object.entries(mix ?? {}).reduce((n, [part, has]) => n + (pkg.items.get(part)?.loose ? 0 : has), 0);
+            if (!(ml > 0)) return null;
+            const take = evaluate(this.gameMap.rules.trackedLiquid, TRACK_VARS, {ml, height:this.heightOf(p)});
+            if (!(take > 0)) return null;
+            const loose = this.surfaceAt(x, y)?.tracks,
+                carried = this.takeFluids(x, y, Math.min(take, ml));
+            if (loose) {
+                const there = this.mixAt(x, y),
+                    much = Object.values(carried).reduce((n, v) => n + v, 0),
+                    got = there[loose] > 0 ? Math.min(much, there[loose]) : much;
+                if (there[loose] > 0) {
+                    there[loose] -= got;
+                    if (there[loose] < 1e-6) delete there[loose];
+                    const t = this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there});
+                    this.gameMap.terrain.set(this.key(x, y), t);
+                }
+                if (got > 0) carried[loose] = got;
+            }
+            return Object.keys(carried).length ? carried : null;
+        },
+        
+        /*  Puts down at (x, y) what a piece carried on its feet (see pickUpTrack), as if
+            spilled there (see Terrain.addToMix): so it runs and dries, and the next step out
+            of there carries some of it on, less each time, till there's too little to. */
+        trackOn: function(x, y, carried) {
+            if (carried) this.addToMix(x, y, carried);
+        },
+        
+        /*  Swaps two pieces' cells (each lands on the other's tiles), each carrying on its
+            feet what lies where it was (see pickUpTrack). */
         swapPieces: function(a, b) {
-            const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y];
+            const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y],
+                tracks = [this.pickUpTrack(a, ax, ay), this.pickUpTrack(b, bx, by)];
             this.motionFx(a, [ax, ay], [bx, by]);
             this.motionFx(b, [bx, by], [ax, ay]);
             this._leaveCell(a);
@@ -388,6 +427,8 @@
             this.placed(b);
             this.gameMap.board.set(this.key(a.x, a.y), a.id);
             this.gameMap.board.set(this.key(b.x, b.y), b.id);
+            this.trackOn(bx, by, tracks[0]);
+            this.trackOn(ax, ay, tracks[1]);
             const core = [a, b].find(p => p.id === this.playerCoreId);
             if (core) this.extendCorePath(core.x, core.y, core === a ? [ax, ay] : [bx, by]);
             this.landOnFixtures([a, b]);
@@ -715,7 +756,10 @@
                 if (this.gameMap.board.get(this.key(g.x, g.y)) === g.id) this.gameMap.board.delete(this.key(g.x, g.y));
             }
             // (Where your core was: see Game.extendCorePath)
-            const coreFrom = (c => c && [c.x, c.y])(moved.find(g => g.id === this.playerCoreId));
+            const coreFrom = (c => c && [c.x, c.y])(moved.find(g => g.id === this.playerCoreId)),
+                // (What each carries on its feet from where it was, walking or jumping; not
+                // through a teleporter: see pickUpTrack)
+                tracks = moved.map(g => jump === 'teleport' ? null : this.pickUpTrack(g, g.x, g.y));
             moves.forEach(([, x, y], i) => {
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
@@ -728,6 +772,7 @@
                 this.placed(g);
                 this.gameMap.board.set(this.key(x, y), g.id);
             });
+            moves.forEach(([, x, y], i) => this.trackOn(x, y, tracks[i]));
             if (moved.some(g => g.id === this.playerCoreId)) {
                 const core = this.getPlayerCore();
                 this.extendCorePath(core.x, core.y, jump === 'teleport' ? null : coreFrom);

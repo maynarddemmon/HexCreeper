@@ -82,6 +82,7 @@
 	"climbFallShare":"miss / 100",
 	"fallDamage":"Math.floor(1.5 * height)",
 	"spillHoldDrop":0.5,
+	"trackedLiquid":"0",
 	"eyeHeight":"height * 0.9",
 	"interactUp":"height",
 	"interactDown":"height * 0.5",

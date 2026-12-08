@@ -760,7 +760,9 @@
 			"stack":1000000,
 			"fluid":true,
 			"soaks":0.25,
-			"loose":true
+			"loose":true,
+			// (Drawn where it lies, as mud carried out of mud leaves it: see "spill")
+			"spill":{"color":"#4a3f33", "full":1}
 		},
 		"ice":{
 			"category":"material",
