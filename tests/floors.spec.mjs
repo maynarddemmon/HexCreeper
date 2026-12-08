@@ -122,8 +122,8 @@ test('pointing at a floor says what it is, what a step onto it costs and what li
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(
-        'Mud (a step onto it costs ×2) · 8 mm of water, 4 cm of dirt · accuracy −3, defense −3, ' +
-        'no jumping from it · Thick mud that sucks at your feet.'
+        'Mud (a step onto it costs ×2)\n8 mm of water, 4 cm of dirt\n' +
+        'accuracy −3, defense −3, no jumping from it\nThick mud that sucks at your feet.'
     )).toBeVisible();
 });
 
@@ -138,17 +138,17 @@ test('what lies on a cell is told by depth: its fluids as the liquid they make, 
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText(
-        'Pool (a step onto it costs ×2) · 40 cm of water · accuracy −8, defense −8, no jumping from it · ' +
-        'A pool of water.'
+        'Pool (a step onto it costs ×2)\n40 cm of water\n' +
+        'accuracy −8, defense −8, no jumping from it\nA pool of water.'
     )).toBeVisible();
     // (Blood and water have no name but the catch-all's ("mystery liquid"): each, the most first;
     // salt water has one)
     await page.mouse.move(...await cellOnPage(page, 1, 0));
     await expect(page.getByText(
-        'Bloodstain · 0.3 mm of blood, 0.06 mm of water, 2 mm of gravel · Blood spilled on the ground.'
+        'Bloodstain\n0.3 mm of blood, 0.06 mm of water, 2 mm of gravel\nBlood spilled on the ground.'
     )).toBeVisible();
     await page.mouse.move(...await cellOnPage(page, 3, 0));
-    await expect(page.getByText(/^Brine pool \(a step onto it costs ×2\) · 40 cm of salt water · /)).toBeVisible();
+    await expect(page.getByText(/^Brine pool \(a step onto it costs ×2\)\n40 cm of salt water\n/)).toBeVisible();
     expect(await page.evaluate(() => {
         hc.cfg.UNITS = 'imperial';
         const out = [8, 400, 0.36].map(hc.formatDepth);
@@ -249,9 +249,9 @@ test('pointing at plain ground says what the map\'s base surface is, with no cos
         hc.view.draw();
     });
     await page.mouse.move(...await cellOnPage(page, 0, -2));
-    await expect(page.getByText('Stone floor · Plain stone.', {exact:true})).toBeVisible();
+    await expect(page.getByText('Stone floor\nPlain stone.', {exact:true})).toBeVisible();
     // After a fixture on it
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText('Harm · Hurts whatever piece of yours steps on it. · Stone floor', {exact:true}))
+    await expect(page.getByText('Harm\nHurts whatever piece of yours steps on it.\nStone floor', {exact:true}))
         .toBeVisible();
 });

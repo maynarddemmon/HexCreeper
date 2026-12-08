@@ -79,5 +79,5 @@ test('hovering over a named enemy you can see says what it is', async ({page}) =
         hc.app.centerOn(false);
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText(/^Goblin · A small humanoid/).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/^Goblin\nA small humanoid/).filter({visible:true})).toBeVisible();
 });

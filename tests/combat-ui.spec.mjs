@@ -62,8 +62,11 @@ test('pointing at an enemy with your piece selected shows how each would do agai
         hc.app.centerOn(false);
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    // What it is, its status effects, then the odds (sure combat: see clearBoard).
-    await expect(page.getByText(/^Creeper · Something .* · Exhausted \(2 more turns\) · you: 100% to hit, 1 damage · it: 100%, 1$/)).toBeVisible();
+    // What it is, its status effects, then the odds (sure combat: see clearBoard), a line
+    // each.
+    await expect(page.getByText(
+        /^Creeper\nSomething .*\nExhausted \(2 more turns\)\nyou: 100% to hit, 1 damage · it: 100%, 1$/
+    )).toBeVisible();
 });
 
 test('a piece\'s status effects show as icons above it, where its bars are below', async ({page}) => {

@@ -155,6 +155,6 @@ test('pointing at a cell with little room above it says how much', async ({page}
         return hc.formatHeight(top / 10);
     }, top);
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText(`Stone floor · ${up} up · 1.5 m headroom · Plain stone.`, {exact:true}))
+    await expect(page.getByText(`Stone floor · ${up} up · 1.5 m headroom\nPlain stone.`, {exact:true}))
         .toBeVisible();
 });

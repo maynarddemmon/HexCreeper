@@ -176,7 +176,7 @@ myt.I18N.setDictionary({
 "status-floor-defense":"defense $0",
 "status-floor-no-jump":"no jumping from it",
 "status-ground":"On the ground: $0",
-"status-odds":"$0 · you: $1% to hit, $2 damage · it: $3%, $4",
+"status-odds":"you: $0% to hit, $1 damage · it: $2%, $3",
 "status-flanked-it":"it's flanked by $0: defense $1",
 "status-too-high":"too high to reach from here ($0 up)",
 "status-too-low":"too low to reach from here ($0 down)",

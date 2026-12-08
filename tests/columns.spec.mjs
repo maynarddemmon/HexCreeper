@@ -103,7 +103,7 @@ test('pointing at a column names its solid, and says how high it is', async ({pa
     await page.mouse.move(...await cellOnPage(page, 2, 0));
     await expect(page.getByText('Boulder · 1.5 m up', {exact:true})).toBeVisible();
     await page.mouse.move(...await cellOnPage(page, 3, 0));
-    await expect(page.getByText('Rubble · 1 m up · Loose broken rock, as from a collapse', {exact:true}))
+    await expect(page.getByText('Rubble · 1 m up\nLoose broken rock, as from a collapse', {exact:true}))
         .toBeVisible();
 });
 

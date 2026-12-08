@@ -59,6 +59,6 @@ test('pointing at a floor says what its footing does', async ({page}) => {
     await page.mouse.move(...await cellOnPage(page, 1, 0));
     // (After what lies on it)
     await expect(page.getByText(
-        /Mud \(a step onto it costs ×1\.75\) · 8 mm of water, 4 cm of dirt · accuracy −3, defense −3, no jumping from it/
+        /Mud \(a step onto it costs ×1\.75\)\n8 mm of water, 4 cm of dirt\naccuracy −3, defense −3, no jumping/
     )).toBeVisible();
 });

@@ -103,7 +103,7 @@ test('Go to: G, then a cell; the piece goes there a step a turn, its swarm follo
     })).toEqual({core:[3, 0], follows:true, turn:4}); // turns 2 and 3 ended after the first two steps
     // Pointing at another cell then says what's there.
     await page.mouse.move(...await cellOnPage(page, 1, -2));
-    await expect(status(page, 'Stone floor · Plain stone.')).toBeVisible();
+    await expect(status(page, 'Stone floor\nPlain stone.')).toBeVisible();
     await expect(status(page, 'Arrived.')).toHaveCount(0);
 });
 
@@ -244,7 +244,7 @@ test('while going (or exploring), pointing at a cell says what\'s there, as ever
     await page.keyboard.press('g');
     await page.mouse.click(...await cellOnPage(page, 8, 0));
     await page.mouse.move(...await cellOnPage(page, 1, -2));
-    await expect(status(page, 'Stone floor · Plain stone.')).toBeVisible();
+    await expect(status(page, 'Stone floor\nPlain stone.')).toBeVisible();
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBeLessThan(8);   // (still going)
 });
 

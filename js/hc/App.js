@@ -822,8 +822,15 @@
         
         INFO_WIDTH = 300,
         
-        // Between the parts of the status line (breaking, where ICON_SEPARATOR doesn't)
+        // Between the parts of a line of the status (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
+        
+        // The status's lines, those of parts that aren't empty: what's pointed at, what it's
+        // like, its state, the odds against it, the floor, what's on the ground...
+        statusLines = (...parts) => parts.filter(Boolean).join('\n'),
+        
+        // How wide the status gets before a long line wraps, in px
+        STATUS_WIDTH = 520,
         
         // The pointer says how much room there is above a cell's ground below this, in
         // meters (see Terrain.headroomAt): what an ogre needs
@@ -1176,10 +1183,13 @@
                 appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
             });
             
+            // (A line each for what it is, what it's like, and so on, a long one wrapped:
+            // see statusLines; each line right aligned, as the status is, in the HUD's
+            // labels' grey)
             statusTxt = new PaddedPlainText(appView, {
                 y:hudY, align:'right', alignOffset:padding,
                 padding, visible:false,
-                textColor:colorText, fontSize:fontSizeMedium
+                textColor:colorTextMuted, fontSize:fontSizeMedium, whiteSpace:'pre-line', textAlign:'right'
             }, [{
                 /*  Updates the overlays, once per frame. */
                 update: function() {
@@ -1236,18 +1246,17 @@
                         if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(V.hover.x, V.hover.y)))) {
                             // With one of your pieces selected, then how it and the enemy
                             // would do against each other.
-                            status = enemy.description ? i18n('status-tile', enemy.name, enemy.description) : enemy.name;
-                            if (formatEffects(at)) {
-                                status = i18n('status-tile', status, formatEffects(at));
-                            }
+                            status = statusLines(enemy.name, enemy.description, formatEffects(at));
                             if (sel?.owner === 'player') {
-                                status = i18n('status-odds', status, game.hitChance(sel, at), formatRange(game.damageAgainst(sel, at)),
-                                    game.hitChance(at, sel), formatRange(game.damageAgainst(at, sel)));
+                                status = statusLines(status, i18n('status-odds', game.hitChance(sel, at),
+                                    formatRange(game.damageAgainst(sel, at)), game.hitChance(at, sel),
+                                    formatRange(game.damageAgainst(at, sel))));
                                 // Who's flanked (see Combat.flanking), as the odds have it
                                 for (const [who, q] of [['it', at], ['you', sel]]) {
                                     const f = game.flanking(q);
                                     if (f.adj) {
-                                        status += STATUS_SEPARATOR + i18n('status-flanked-' + who, f.count, signed(f.adj));
+                                        status = statusLines(status,
+                                            i18n('status-flanked-' + who, f.count, signed(f.adj)));
                                     }
                                 }
                                 // In its weapon's reach but too far up or down for it (see
@@ -1256,7 +1265,7 @@
                                 if (game.cellDist(sel, at) <= range && !game.meleeReaches(sel, sel.x, sel.y, at)) {
                                     const rise = game.riseOf(sel.x, sel.y, at.x, at.y),
                                         key = rise > 0 ? 'status-too-high' : 'status-too-low';
-                                    status += STATUS_SEPARATOR + i18n(key, formatHeight(Math.abs(rise)));
+                                    status = statusLines(status, i18n(key, formatHeight(Math.abs(rise))));
                                 }
                             }
                         } else if (known) {
@@ -1277,23 +1286,21 @@
                                 // (A hole's, with what lies in it)
                                 const lying = fixture ? '' : lyingText(V.hover.x, V.hover.y),
                                     named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
-                                status = other.description ? i18n('status-tile', named, other.description) : named;
+                                status = statusLines(named, other.description);
                             } else if (game.teleporterAt(V.hover.x, V.hover.y)) {
                                 // (Not where it goes: see Teleporters.js; whether it's on, and
                                 // can be turned on and off)
                                 const t = game.teleporterAt(V.hover.x, V.hover.y),
                                     name = t.on ? i18n('status-teleporter') :
                                         i18n('status-tile', i18n('status-teleporter'), i18n('status-teleporter-off'));
-                                status = i18n('status-tile', name, i18n('status-teleporter-about'));
-                                if (t.switchable) {
-                                    status = i18n('status-tile', status, i18n('status-teleporter-switchable'));
-                                }
+                                status = statusLines(name, i18n('status-teleporter-about'),
+                                    t.switchable && i18n('status-teleporter-switchable'));
                             }
                             // A fixture's state, in words (a door's "shut, barred": see
                             // Fixtures.fixtureDescription).
                             const words = fixture ? game.fixtureDescription(fixture) : [];
                             if (words.length) {
-                                status = i18n('status-tile', status, words.join(', '));
+                                status = statusLines(status, words.join(', '));
                             }
                             // Open ground's surface (its own, or its map's base surface; a
                             // column's solid, by name: see Terrain.columnOf): what
@@ -1331,20 +1338,25 @@
                                     named = game.isClimb(rise, sel) ?
                                         i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
                                         cost === 1 ? name : i18n('status-floor', name, rounded),
-                                    what = [named, high, low, lyingText(hx, hy), footing].filter(Boolean)
-                                        .join(STATUS_SEPARATOR);
-                                status = status ? status + STATUS_SEPARATOR + what :
-                                    about ? i18n('status-tile', what, about) : what;
+                                    // (What it is and how high on a line, then what lies on
+                                    // it, then what standing on it does)
+                                    what = statusLines([named, high, low].filter(Boolean).join(STATUS_SEPARATOR),
+                                        lyingText(hx, hy), footing);
+                                status = status ? statusLines(status, what) : statusLines(what, about);
                             }
                             // What's on the ground there (see Items.js).
                             const onGround = game.groundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
                             if (onGround.length) {
-                                const what = i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', '));
-                                status = status ? status + STATUS_SEPARATOR + what : what;
+                                status = statusLines(status,
+                                    i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
                             }
                         }
                     }
                     if (this.text !== status) {
+                        // (Sized to its longest line, up to STATUS_WIDTH, wherever it was)
+                        const style = this.getIDS();
+                        style.width = 'max-content';
+                        style.maxWidth = STATUS_WIDTH + 'px';
                         this.setText(status);
                         this.sizeViewToDom();
                     }

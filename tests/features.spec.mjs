@@ -496,14 +496,14 @@ test('pointing at a fixture says its state in its kind\'s words (describe)', asy
     await putFixture(page, 2, 0, 'door', {facing:0, state:{open:false, barred:true}});
     await page.evaluate(() => hc.app.centerOn(false));
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText(/^Door \(pine\) · HP 5\/5 · DR \d+ · closed, barred, wooden/)).toBeVisible();
+    await expect(page.getByText(/^Door \(pine\) · HP 5\/5 · DR \d+\nclosed, barred, wooden/)).toBeVisible();
     await page.evaluate(() => {
         hc.app.game.gameMap.fixtures.get(hc.cellKey(2, 0)).state = {open:true, barred:false};
         hc.view.draw();
     });
     await page.mouse.move(...await cellOnPage(page, 2, 1));
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText(/^Door \(pine\) · HP 5\/5 · DR \d+ · ajar, wooden/)).toBeVisible();
+    await expect(page.getByText(/^Door \(pine\) · HP 5\/5 · DR \d+\najar, wooden/)).toBeVisible();
 });
 
 // A wall down x = 2 with a door in it at (2, 0), facing east (its back toward the core,

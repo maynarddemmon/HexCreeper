@@ -286,9 +286,9 @@ test('pointing at an enemy in melee range but too high or low to strike says so'
         hc.view.draw();
     });
     await page.mouse.move(...await cellOnPage(page, 1, 0));
-    await expect(page.getByText(/ · too low to reach from here \(3 m down\)$/)).toBeVisible();
+    await expect(page.getByText(/\ntoo low to reach from here \(3 m down\)$/)).toBeVisible();
     await page.mouse.move(...await cellOnPage(page, -1, 0));
-    await expect(page.getByText(/ · too high to reach from here \(3 m up\)$/)).toBeVisible();
+    await expect(page.getByText(/\ntoo high to reach from here \(3 m up\)$/)).toBeVisible();
 });
 
 test('pointing at a cell says how high it is, and next to the selected piece what a step costs, a climb\'s chance too', async ({page}) => {
@@ -300,10 +300,10 @@ test('pointing at a cell says how high it is, and next to the selected piece wha
         return hc.app.game.climbChance(hc.app.game.getPlayerCore(), 1.2);
     });
     await page.mouse.move(...await cellOnPage(page, 1, 0));
-    const text = `Stone floor (a climb onto it costs ×2.2, ${chance}% to make it) · 1.2 m up · Plain stone.`;
+    const text = `Stone floor (a climb onto it costs ×2.2, ${chance}% to make it) · 1.2 m up\nPlain stone.`;
     await expect(page.getByText(text, {exact:true})).toBeVisible();
     await page.mouse.move(...await cellOnPage(page, 3, 0));
-    await expect(page.getByText('Stone floor · 0.8 m down · Plain stone.', {exact:true})).toBeVisible();
+    await expect(page.getByText('Stone floor · 0.8 m down\nPlain stone.', {exact:true})).toBeVisible();
     expect(await page.evaluate(() => {
         hc.cfg.UNITS = 'imperial';
         const out = [hc.formatHeight(1.2), hc.formatHeight(0.3)];
