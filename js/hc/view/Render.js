@@ -61,6 +61,9 @@
         SPILL_EDGE = 0.04,
         SPILL_MIN_PX = 2,
         SPILL_EDGE_MIN_PX = 1,
+        
+        // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
+        DOOR_THICK = 0.12,
         SPILL_SHADE = 0.3,
         SPILL_POINTS = 40,
         
@@ -158,6 +161,21 @@
         // (How far its edges are from its middle, and how big it is, in world units)
         HEX_APOTHEM = HEX_RADIUS * Math.sqrt(3) / 2,
         HEX_AREA = 3 * HEX_RADIUS * HEX_APOTHEM,
+        
+        // The convex hull of points ([[x, y]...]), round it in order
+        hullOf = points => {
+            const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+                turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
+                chain = list => {
+                    const out = [];
+                    for (const p of list) {
+                        while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+                        out.push(p);
+                    }
+                    return out.slice(0, -1);
+                };
+            return [...chain(pts), ...chain([...pts].reverse())];
+        },
         
         // The area of polygon poly ([[x, y]...]), in its units
         polyArea = poly => {
@@ -678,6 +696,23 @@
                 return v;
             };
             
+            // The features that stand up, among them, to cast shadows (see below): each {x, y
+            // (its middle, world units), q, r (its cell), top (meters: as high as it's drawn),
+            // a (how much of its cell it covers), feet (its footprints, world units)}
+            const tall = [];
+            if (shadows) {
+                for (const {x, y} of cells) {
+                    const f = fixtures.get(pkg.cellKey(x, y)), kind = f && game.fixtureType(f);
+                    if (!kind || f.type !== FIXTURE_FEATURE || f.revealedAt == null || !(kind.height > 0)) continue;
+                    const [wx, wy] = pkg.hex.center(x, y),
+                        a = Math.min(1, Math.max(0, (game.fixtureValue(f, 'coverage') ?? 100) / 100));
+                    if (a <= 0) continue;
+                    for (const [foot, h] of footprintsOf(f, kind)) {
+                        tall.push({x:wx, y:wy, q:x, r:y, top:Math.min(zAt(x, y) + h, cut), a,
+                            foot:foot.map(([px, py]) => [wx + px, wy + py])});
+                    }
+                }
+            }
             const far = cells.map(c => {
                     const [wx, wy] = pkg.hex.center(c.x, c.y);
                     return (wx - camX) ** 2 + (wy - camY) ** 2;
@@ -787,9 +822,27 @@
                 if (spill) drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
                 
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
-                // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]
+                // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]; of
+                // the cells round it that stand higher, and of the features that do (each its
+                // footprint swept away from the light: see tall), on it too
                 if (near.length && !wall) {
                     let shades = null;
+                    for (const f of tall) {
+                        const ox = f.x - wx, oy = f.y - wy, dz = f.top - z;
+                        if (dz < 0.05) continue;
+                        const len = dz * SHADOW.length;
+                        // (Not one too short to see, nor one that doesn't reach it, or falls
+                        // past it either side)
+                        const along = ox * ux + oy * uy;
+                        if (len * sk < 1 || along > 2 * HEX_RADIUS || -along > len + 2 * HEX_RADIUS ||
+                            Math.abs(ox * uy - oy * ux) > 2 * HEX_RADIUS) continue;
+                        const swept = f.foot.map(([px, py]) => [px + ux * len, py + uy * len]),
+                            shape = cutToHex(hullOf([...f.foot, ...swept]), wx, wy);
+                        if (shape.length < 3) continue;
+                        shades ??= new Map();
+                        if (!shades.has(f.a)) shades.set(f.a, []);
+                        shades.get(f.a).push(shape);
+                    }
                     for (const [dq, dr, ox, oy] of near) {
                         const qx = x + dq,
                             qy = y + dr,
@@ -899,83 +952,183 @@
         // perspective: see View.scaleAt), for what's drawn on it.
         sizeAt = (x, y) => cam.size * scaleAt(cellZ(x, y)),
         
-        // A feature (a fixture that does nothing when entered: see Fixtures.js), in its
-        // kind's colors (else a solid's), as its kind's shape says: a hexagon inside its
-        // cell, faint if it isn't in the way (fainter still if it's been harvested, till
-        // it grows back: see SkillUses.js), or a door (drawDoor); a keyhole (a dot in its
-        // edge color) if it's locked; with its HP bar once it's damaged.
+        // The angle (radians, on the board) of the way from a cell toward the one next to it
+        // in direction d (see hex.dirs)
+        dirAngle = d => {
+            const [wx, wy] = pkg.hex.center(...pkg.hex.dirs[((d % 6) + 6) % 6]);
+            return Math.atan2(wy, wx);
+        },
+        
+        /*  The line feature t (its kind's, kind) is drawn along, as an angle (see dirAngle): a
+            door's, along the wall it's in (as its sides: see Fixtures.js, orientable); a rect
+            that faces a way, across its facing; one that doesn't, along the walls round it
+            (two opposite each other), else toward one, else along the first direction. */
+        axisOf = (t, kind) => {
+            const f = t.facing ?? 0;
+            if (kind.shape === 'door') return dirAngle(f + 2);
+            if (kind.orientable) return dirAngle(f) + Math.PI / 2;
+            const wallAt = d => {
+                const [dx, dy] = pkg.hex.dirs[d % 6], n = game.terrainAt(t.x + dx, t.y + dy);
+                return !!n && (game.mapAt(n.x, n.y) ?? game.gameMap).classOf(n) === 'wall';
+            };
+            for (let d = 0; d < 3; d++) if (wallAt(d) && wallAt(d + 3)) return dirAngle(d);
+            for (let d = 0; d < 6; d++) if (wallAt(d)) return dirAngle(d);
+            return 0;
+        },
+        
+        /*  The footprints of feature t (its kind's, kind), each the points round it (world
+            units, from its cell's middle), with how high it stands (meters; how much of its
+            kind's height): [[points, height]]. One but for a door (see Fixtures.js, shape):
+            shut, a thin box across its cell along the wall it's in, edge to edge; open, swung
+            from that line's first end round into the cell's back half; barred, a shorter bar
+            behind it, half as high. */
+        footprintsOf = (t, kind) => {
+            const size = kind.size, a = axisOf(t, kind), cos = Math.cos(a), sin = Math.sin(a),
+                turn = pts => pts.map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]),
+                box = (half, deep) => turn([[-half, -deep], [half, -deep], [half, deep], [-half, deep]]),
+                h = kind.height;
+            switch (kind.shape) {
+                case 'circle':
+                    return [[Array.from({length:16}, (_, i) => {
+                        const r = size * HEX_APOTHEM, u = 2 * Math.PI * i / 16;
+                        return [r * Math.cos(u), r * Math.sin(u)];
+                    }), h]];
+                case 'square':
+                    return [[box(0.75 * size * HEX_APOTHEM, 0.75 * size * HEX_APOTHEM), h]];
+                case 'triangle':
+                    return [[[0, 1, 2].map(i => {
+                        const u = a - Math.PI / 2 + 2 * Math.PI * i / 3;
+                        return [size * HEX_RADIUS * Math.cos(u), size * HEX_RADIUS * Math.sin(u)];
+                    }), h]];
+                case 'rect':
+                    return [[box(size * HEX_APOTHEM, kind.depth * HEX_APOTHEM), h]];
+                case 'door': {
+                    const thick = DOOR_THICK / 2;
+                    if (!t.state?.open) {
+                        const out = [[box(HEX_APOTHEM, thick), h]];
+                        if (t.state?.barred) {
+                            // (Behind it: toward its back, the side its facing points away from)
+                            const [bx, by] = pkg.hex.center(...pkg.hex.dirs[((t.facing ?? 0) + 3) % 6]),
+                                off = 3 * thick / Math.hypot(bx, by);
+                            const bar = box(0.6 * HEX_APOTHEM, thick / 2);
+                            out.push([bar.map(([px, py]) => [px + bx * off, py + by * off]), h / 2]);
+                        }
+                        return out;
+                    }
+                    // (Swung round from its first end into the cell's back half)
+                    const f = t.facing ?? 0,
+                        [k1x, k1y] = pkg.hex.center(...pkg.hex.dirs[(f + 3) % 6]),
+                        [k2x, k2y] = pkg.hex.center(...pkg.hex.dirs[(f + 4) % 6]),
+                        back = Math.atan2(k1y + k2y, k1x + k2x),
+                        [hx, hy] = [HEX_APOTHEM * cos, HEX_APOTHEM * sin],
+                        bc = Math.cos(back), bs = Math.sin(back), len = 0.85 * 2 * HEX_APOTHEM;
+                    return [[[[0, -thick], [len, -thick], [len, thick], [0, thick]]
+                        .map(([px, py]) => [hx + px * bc - py * bs, hy + px * bs + py * bc]), h]];
+                }
+                default:
+                    return [[CORNERS.map(([cx, cy]) => [cx * size, cy * size]), h]];
+            }
+        },
+        
+        /*  Color c (any CSS color), lit or shaded as a side facing the way (nx, ny) (a unit
+            vector on the board) is (see sideColor, which does a hex's sides). */
+        litColor = (c, nx, ny) => {
+            const [r, g, b, a] = rgbaOf(c), [ux, uy] = shadowDir(),
+                lit = -(nx * ux + ny * uy),
+                [to, f] = lit > 0 ? [255, SIDE_LIGHT * lit] : [0, SIDE_SHADE * -lit],
+                tone = v => {
+                    const dark = v * (1 - SIDE_DARK);
+                    return Math.round(dark + (to - dark) * f);
+                };
+            return `rgba(${tone(r)},${tone(g)},${tone(b)},${a})`;
+        },
+        
+        /*  Draws a prism on cell (x, y): footprint foot (points round it, world units from its
+            middle) on the cell's top, z0 (meters) up, standing h meters (none: flat), its top
+            taper smaller (see Fixtures.js); cut off where the board is (see View.cutZ), its
+            top then a cut face; its sides toward the camera (over the middle of the view)
+            lit or shaded as the light has them (see litColor), its top in fill, edged in edge
+            (lineWidth, px). Each top and side drawn kept for the pointer, as the cell's (see
+            View.drawn). Returns its top's middle, on the screen, and a hex's size there. */
+        drawPrism = (x, y, foot, z0, h, taper, fill, edge, lineWidth) => {
+            const [wx, wy] = pkg.hex.center(x, y),
+                full = z0 + h,
+                z1 = Math.min(full, cutZ()),
+                k = h > 0 ? 1 - taper * Math.max(0, z1 - z0) / h : 1,
+                base = foot.map(([px, py]) => worldToScreen(wx + px, wy + py, z0)),
+                top = foot.map(([px, py]) => worldToScreen(wx + px * k, wy + py * k, z1)),
+                path = pts => {
+                    ctx.beginPath();
+                    pts.forEach(([sx, sy], i) => {
+                        if (i) {
+                            ctx.lineTo(sx, sy);
+                        } else {
+                            ctx.moveTo(sx, sy);
+                        }
+                    });
+                    ctx.closePath();
+                };
+            if (z1 - z0 > 0.01) {
+                const n = foot.length,
+                    mx = foot.reduce((v, p) => v + p[0], 0) / n,
+                    my = foot.reduce((v, p) => v + p[1], 0) / n;
+                for (let i = 0; i < n; i++) {
+                    const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % n];
+                    let nx = by - ay, ny = ax - bx;
+                    const l = Math.hypot(nx, ny) || 1;
+                    nx /= l;
+                    ny /= l;
+                    // (Outward, and facing the camera)
+                    if (nx * ((ax + bx) / 2 - mx) + ny * ((ay + by) / 2 - my) < 0) {
+                        nx = -nx;
+                        ny = -ny;
+                    }
+                    if (nx * (cam.x - wx - (ax + bx) / 2) + ny * (cam.y - wy - (ay + by) / 2) <= 0) continue;
+                    const quad = [base[i], base[(i + 1) % n], top[(i + 1) % n], top[i]];
+                    path(quad);
+                    ctx.fillStyle = litColor(fill, nx, ny);
+                    ctx.fill();
+                    V.addDrawn(x, y, quad.flat());
+                }
+            }
+            path(top);
+            ctx.fillStyle = full > z1 + 1e-9 ? cutColor(fill) : fill;
+            ctx.fill();
+            ctx.lineWidth = lineWidth;
+            ctx.strokeStyle = edge;
+            ctx.stroke();
+            V.addDrawn(x, y, top.flat());
+            return [worldToScreen(wx, wy, z1), cam.size * scaleAt(z1)];
+        },
+        
+        // A feature (a fixture that does nothing when entered: see Fixtures.js) standing on
+        // its cell, as high as its kind's height, in its kind's colors (else a solid's): each
+        // of its footprints (see footprintsOf) a prism (see drawPrism); faint if it isn't in
+        // the way (fainter still if it's been harvested, till it grows back: see
+        // SkillUses.js); a keyhole (a dot in its edge color) on its top if it's locked; with
+        // its HP bar once it's damaged.
         drawFeature = t => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
                 edge = dataColor(kind.borderColor, '--solid-edge'),
-                s = sizeAt(t.x, t.y);
-            if (kind.shape === 'door') {
-                drawDoor(t, fill, edge, s);
-            } else {
-                ctx.globalAlpha = game.fixtureBlocks(t.x, t.y) ? 1 : kind.harvest && !t.state?.grown ? 0.25 : 0.6;
-                ctx.beginPath();
-                addCellPath(t.x, t.y, s * 0.15);
-                ctx.fillStyle = fill;
-                ctx.fill();
-                ctx.lineWidth = Math.max(1, s * 0.04);
-                ctx.strokeStyle = edge;
-                ctx.stroke();
-                ctx.globalAlpha = 1;
+                s = sizeAt(t.x, t.y),
+                z0 = cellZ(t.x, t.y);
+            ctx.globalAlpha = kind.shape === 'door' || game.fixtureBlocks(t.x, t.y) ? 1 :
+                kind.harvest && !t.state?.grown ? 0.25 : 0.6;
+            let topAt = null;
+            for (const [foot, h] of footprintsOf(t, kind)) {
+                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, fill, edge, Math.max(1, s * 0.04));
+                topAt ??= drawn;
             }
-            if (t.state?.locked) {
-                const [cx, cy] = cellCenter(t.x, t.y);
+            ctx.globalAlpha = 1;
+            if (t.state?.locked && topAt) {
+                const [[cx, cy], ts] = topAt;
                 ctx.beginPath();
-                ctx.arc(cx, cy, Math.max(1.5, s * 0.07), 0, 2 * Math.PI);
+                ctx.arc(cx, cy, Math.max(1.5, ts * 0.07), 0, 2 * Math.PI);
                 ctx.fillStyle = edge;
                 ctx.fill();
             }
             if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
-        },
-        
-        // A door (a feature of shape "door"): a thick bar across its cell along the wall
-        // it's in (from the middle of the edge toward one side to the other's: see
-        // Fixtures.js, orientable), shut; swung round from that first end into its back
-        // half, open (its state's open). Barred (its state's barred), a shorter bar behind
-        // it. Each bar in fill, with an edge. s: a hex's size, in px, on its cell.
-        drawDoor = (t, fill, edge, s) => {
-            const [cx, cy] = cellCenter(t.x, t.y),
-                // From its center toward the center of the cell round from it in direction i
-                // (as far as that is on its cell's top)
-                toward = i => {
-                    const [dx, dy] = pkg.hex.center(...pkg.hex.dirs[(i + 6) % 6]);
-                    return [dx * s, dy * s];
-                },
-                f = t.facing ?? 0,
-                [ax, ay] = toward(f + 2).map(v => v / 2),
-                [bx, by] = toward(f + 5).map(v => v / 2),
-                [k1, k2] = [toward(f + 3), toward(f + 4)],
-                back = [k1[0] + k2[0], k1[1] + k2[1]],
-                backLength = Math.hypot(...back) || 1,
-                [ux, uy] = [back[0] / backLength, back[1] / backLength],
-                width = Math.hypot(bx - ax, by - ay),
-                thick = Math.max(2, s * 0.12),
-                bar = (x1, y1, x2, y2, w) => {
-                    ctx.lineCap = 'butt';
-                    ctx.beginPath();
-                    ctx.moveTo(x1, y1);
-                    ctx.lineTo(x2, y2);
-                    ctx.strokeStyle = edge;
-                    ctx.lineWidth = w + Math.max(1, s * 0.02) * 2;
-                    ctx.stroke();
-                    ctx.strokeStyle = fill;
-                    ctx.lineWidth = w;
-                    ctx.stroke();
-                };
-            if (t.state?.open) {
-                bar(cx + ax, cy + ay, cx + ax + ux * width * 0.85, cy + ay + uy * width * 0.85, thick);
-            } else {
-                bar(cx + ax, cy + ay, cx + bx, cy + by, thick);
-                if (t.state?.barred) {
-                    const ox = ux * thick * 1.6,
-                        oy = uy * thick * 1.6;
-                    bar(cx + ax * 0.6 + ox, cy + ay * 0.6 + oy, cx + bx * 0.6 + ox, cy + by * 0.6 + oy, thick * 0.5);
-                }
-            }
         },
         
         // A fixture (Fixtures.js): heal, harm or a feature, once it's revealed. Over its

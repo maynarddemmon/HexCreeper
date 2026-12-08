@@ -130,3 +130,28 @@ test('Shadows is a preference in Settings', async ({page}) => {
         return out;
     })).toEqual([false, false]);
 });
+
+test('a feature casts a shadow as long as it\'s high', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, F = hc.fixtures;
+        // A light straight above, a shadow a fifth of a hex a meter: a post 3 m high casts
+        // one 0.6 hex long, past its cell; one 0.5 m high, 0.1, inside it
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2});
+        for (const [id, height] of [['tall', 3], ['short', 0.5]]) {
+            const entry = {type:'feature', description:'', name:id, moveCost:0, shape:'circle', size:0.5, height};
+            F.byId.set(id, {id, name:id, description:'', ...F.parse(entry, id)});
+        }
+        for (const [x, id] of [[2, 'tall'], [-2, 'short']]) {
+            g.gameMap.fixtures.set(g.key(x, 0), {...g.makeFixture(x, 0, id), revealedAt:g.turn});
+        }
+        hc.app.centerOn(false);
+    });
+    // Just below each (on the floor, a little toward the middle of the view from below its
+    // middle): in the tall one's shadow, past the short one's; above it, in neither.
+    const tall = await brightness(page, 2, 0, 1.15, -0.1),
+        short = await brightness(page, -2, 0, 1.15, 0.1),
+        above = await brightness(page, 2, 0, -0.15, -0.1);
+    expect(tall.on).toBeLessThan(tall.off);
+    expect(short.on).toBe(short.off);
+    expect(above.on).toBe(above.off);
+});

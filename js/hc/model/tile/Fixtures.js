@@ -56,8 +56,15 @@
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
       decays), as contents (below): a stalagmite broken off, say. Rolled then.
     - fillColor, borderColor: a feature's colors (any CSS color, or a --variable).
-    - shape: how a feature is drawn: "hex" (the default: a hexagon inside its cell) or
-      "door" (see Render.js).
+    - shape: how a feature is drawn (see Render.drawFeature), standing on its cell's top as
+      high as its height, its sides lit and shaded as a wall's: its footprint "hex" (the
+      default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
+      along a line across its cell: for one that's orientable, across its facing; else
+      along the walls round it, or toward one), or "door" (a thin box across its cell along
+      the wall it's in, swung back open, a bar behind it barred).
+    - size: how much of its cell its footprint takes (default 0.7: 1, edge to edge); taper,
+      how much smaller its top is than its foot (default 0; 1, to a point: a stalagmite);
+      depth, how deep a rect is, across its line (default 0.35, of its cell).
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
       5 (an index into hex.dirs), which splits the six cells round it into its front
       (facing and the next direction round), its sides (the next, and the one opposite:
@@ -109,6 +116,9 @@
         {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
+        // (How a feature can be drawn: see shape, above)
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door'],
+        isNum = v => typeof v === 'number' && Number.isFinite(v),
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -251,7 +261,7 @@
                     breaksInto:parseItemList(e.breaksInto),
                     fillColor:e.fillColor || null,
                     borderColor:e.borderColor || null,
-                    shape:e.shape ?? 'hex',
+                    shape:e.shape ?? 'hex', size:e.size ?? 0.7, taper:e.taper ?? 0, depth:e.depth ?? 0.35,
                     orientable:e.orientable ?? false,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
@@ -270,7 +280,10 @@
                     own.moveCost !== undefined &&
                     (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
                     [e.leaves, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
-                    ['hex', 'door'].includes(own.shape) && typeof own.orientable === 'boolean' && own.actions && own.describe &&
+                    FEATURE_SHAPES.includes(own.shape) &&
+                    [own.size, own.depth].every(v => isNum(v) && v > 0 && v <= 1.2) &&
+                    isNum(own.taper) && own.taper >= 0 && own.taper <= 1 &&
+                    typeof own.orientable === 'boolean' && own.actions && own.describe &&
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&

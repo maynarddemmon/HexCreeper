@@ -935,20 +935,11 @@
 			"volume":3000,
 			"stack":5
 		},
-		"stalactite":{
+		"ice_spike":{
 			"category":"material",
-			"name":"stalactite",
-			"plural":"stalactites",
-			"description":"A broken-off spike of calcite.",
-			"material":"calcite",
-			"volume":2000,
-			"stack":5
-		},
-		"icicle":{
-			"category":"material",
-			"name":"icicle",
-			"plural":"icicles",
-			"description":"A thick spike of ice.",
+			"name":"ice spike",
+			"plural":"ice spikes",
+			"description":"A thick spike of ice, broken off.",
 			"material":"ice",
 			"volume":1500,
 			"stack":5

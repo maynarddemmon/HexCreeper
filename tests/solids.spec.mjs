@@ -322,6 +322,4 @@ test('a broken wall leaves open ground of its solid, with the surface mix its so
 test('solids that extend another leave its surface too', async ({page}) => {
     await startGame(page);
     expect(await page.evaluate(() => ['ice_wall', 'ice_boulder'].map(id => hc.solids.get(id).leaves))).toEqual(['ice', 'ice']);
-    // (Fixtures too: a stalactite extends a stalagmite)
-    expect(await page.evaluate(() => hc.fixtures.get('stalactite').leaves)).toBe('loose_stone');
 });

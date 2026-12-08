@@ -47,11 +47,12 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
                 {state:{hp:1}}, {state:{open:'yes'}}, {state:[1]}, {composition:'cheese'}, {hp:0}, {hp:1.5},
                 {moveCost:'shut ? 0 : 1'}, {coverage:150}, {coverage:'open +'}, {leaves:3}, {type:'trap'},
                 // Actions: sides it can be done from, a when that makes sense, a set of its
-                // state, onStep true or false; a shape it can be drawn as; orientable true
-                // or false.
+                // state, onStep true or false; a shape it can be drawn as, a size and a
+                // depth in (0, 1.2], a taper in [0, 1]; orientable true or false.
                 {state:{open:false}, actions:{x:{from:['top']}}}, {actions:{x:{set:{open:true}}}},
                 {state:{open:false}, actions:{x:{when:'shut'}}}, {state:{open:false}, actions:{x:{set:{open:'open +'}}}},
-                {state:{open:false}, actions:{x:{onStep:'yes'}}}, {actions:[]}, {shape:'circle'}, {orientable:'yes'},
+                {state:{open:false}, actions:{x:{onStep:'yes'}}}, {actions:[]}, {shape:'cone'}, {size:0}, {depth:'thin'},
+                {taper:2}, {orientable:'yes'},
                 // Describe: a list of texts, each with a when that makes sense.
                 {describe:{text:'x'}}, {describe:[{when:'1'}]}, {describe:[{text:''}]}, {state:{open:false}, describe:[{when:'shut', text:'x'}]}
             ].map(ok),
@@ -60,7 +61,7 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
             harm:[ok({type:'harm'}), ok({type:'harm', pool:3})]
         };
     });
-    expect(r).toEqual({feature:true, gate:true, bad:Array(23).fill(false), door:true, harm:[false, true]});
+    expect(r).toEqual({feature:true, gate:true, bad:Array(26).fill(false), door:true, harm:[false, true]});
 });
 
 test('a step onto a fixture costs its moveCost times the floor\'s', async ({page}) => {
@@ -193,8 +194,8 @@ const generated = (page, type, attrs, r) => page.evaluate(([type, attrs, r]) => 
 }, [type, attrs, r]);
 
 test('the caverns put features (featureTable) on cavern floor, off the tunnels\' paths; the rest are where they were', async ({page}) => {
-    // (No stalagmites or stalactites, which are features too)
-    const bare = {doorChance:0, stalagmiteFrequency:0, stalactiteFrequency:0},
+    // (No stalagmites, which are features too)
+    const bare = {doorChance:0, stalagmiteFrequency:0},
         none = await generated(page, 'caverns', {...bare, featureFrequency:0}, 5),
         some = await generated(page, 'caverns', {...bare, featureFrequency:60, featureTable:{wall:1}, streamChance:10}, 5),
         features = Object.keys(some).filter(k => some[k][0] === 'feature');
@@ -578,4 +579,53 @@ test('the enemies\' field goes through doors they could open, for an action more
     });
     // Onto the door, an action and one to open it; off it, an action.
     expect(r).toEqual({plain:true, step:3});
+});
+
+/*  Whether what's drawn at world point (wx, wy), z meters up, as the board is drawn (once
+    more, with the view's middle on cell (cx, cy)), is red: each [wx, wy, z] of points. */
+const redAt = (page, cx, cy, points) => page.evaluate(([cx, cy, points]) => {
+    const V = hc.view, ctx = V.canvas.getContext('2d');
+    V.panTo(...hc.hex.center(cx, cy), false);
+    V.stopPan();
+    V.render(performance.now());
+    return points.map(([wx, wy, z]) => {
+        const [sx, sy] = V.worldToScreen(wx, wy, z),
+            [r, g, b] = ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
+        return r > g + b + 60;
+    });
+}, [cx, cy, points]);
+
+test('a feature is drawn standing as high as its height, its top where it\'s as high', async ({page}) => {
+    // A red post 4 m high, three cells out from the middle of the view (leaning out, as
+    // the board's drawn in perspective: its top over the cell beyond)
+    await putFixture(page, 4, 0, 'wall');
+    await page.evaluate(() => Object.assign(hc.fixtures.get('wall'),
+        {shape:'square', size:0.5, height:4, fillColor:'#ff0000'}));
+    const [wx, wy] = await page.evaluate(() => hc.hex.center(4, 0)),
+        // (Its top's middle; its middle on the ground)
+        points = [[wx, wy, 4], [wx, wy, 0]];
+    expect((await redAt(page, 1, 0, points))[0]).toBe(true);
+    const over = await page.evaluate(([wx, wy]) => {
+        const V = hc.view;
+        return hc.hex.cellAtWorld(...V.screenToWorld(...V.worldToScreen(wx, wy, 4)));
+    }, [wx, wy]);
+    expect(over).not.toMatchObject({x:4, y:0});
+    // Flat (no height): only on the ground.
+    await page.evaluate(() => {hc.fixtures.get('wall').height = 0;});
+    expect(await redAt(page, 1, 0, points)).toEqual([false, true]);
+});
+
+test('a shut door is drawn as a thin box along the wall it\'s in: across its facing', async ({page}) => {
+    // Seen from above (in the middle of the view): its top along directions 2 and 5 from
+    // it (facing 0), not 0 and 3; facing 1, along 3 and 0.
+    await putDoor(page);
+    await page.evaluate(() => Object.assign(hc.fixtures.get('door'), {height:2, fillColor:'#ff0000'}));
+    const toward = (d, k) => page.evaluate(([d, k]) => {
+        const [cx, cy] = hc.hex.center(1, 0), [dx, dy] = hc.hex.center(...hc.hex.dirs[d]);
+        return [cx + dx * k, cy + dy * k, 2];
+    }, [d, k]);
+    const points = async ds => Promise.all(ds.map(d => toward(d, 0.35)));
+    expect(await redAt(page, 1, 0, await points([2, 5, 0, 3]))).toEqual([true, true, false, false]);
+    await page.evaluate(() => {hc.app.game.gameMap.fixtures.get(hc.cellKey(1, 0)).facing = 1;});
+    expect(await redAt(page, 1, 0, await points([3, 0, 1, 4]))).toEqual([true, true, false, false]);
 });

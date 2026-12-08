@@ -32,8 +32,7 @@
 		"cavernJoinChance":50,
 		"collapseChance":10,
 		
-		"stalagmiteFrequency":15,
-		"stalactiteFrequency":15,
+		"stalagmiteFrequency":30,
 		"holeFrequency":15,
 		
 		"healFrequency":2,
@@ -50,8 +49,7 @@
 		},
 		
 		"rockSolid":"ice_wall",
-		"stalagmiteFixture":"icicle",
-		"stalactiteFixture":"icicle",
+		"stalagmiteFixture":"ice_spike",
 		"rubbleSolid":"ice_boulder"
 	},
 	"spawnGenerator":{

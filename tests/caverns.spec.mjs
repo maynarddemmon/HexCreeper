@@ -81,7 +81,7 @@ for (const schema of ['random', 'adaptive']) {
         for (const [seed, factor] of [[3, 60], [4, 90]]) {
             await inCaverns(page, {
                 junctionChance:50, cavernDeadEndSchema:schema, tunnelDeadEndSchema:schema, cavernDeadEndFactor:factor, tunnelDeadEndFactor:factor,
-                stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0
+                stalagmiteFrequency:0, holeFrequency:0
             }, seed);
             expect(await page.evaluate(reachesSites => {
                 const T = hc.app.game.gameMap.tileGenerator, sites = hc.hex.disk(0, 0, 3);
@@ -187,7 +187,7 @@ test('a cavern loop leaves its cavern and comes back', async ({page}) => {
 test('only caverns that can be moved to touch are joined, and they open straight into each other', async ({page}) => {
     await startGame(page);
     for (const seed of [1, 2, 3]) {
-        await inCaverns(page, {junctionChance:0, cavernJoinChance:100, cavernSizeMin:20, cavernSizeMax:200, stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0}, seed);
+        await inCaverns(page, {junctionChance:0, cavernJoinChance:100, cavernSizeMin:20, cavernSizeMax:200, stalagmiteFrequency:0, holeFrequency:0}, seed);
         const r = await page.evaluate(() => {
             const g = hc.app.game, T = g.gameMap.tileGenerator,
                 pairs = hc.hex.disk(0, 0, 3).flatMap(s => hc.hex.dirs.map(([di, dj]) => [[s.x, s.y], [s.x + di, s.y + dj]])),
@@ -372,13 +372,13 @@ test('without tangle a tunnel runs straight; with it, it winds', async ({page}) 
     expect(await stray(100)).toBeGreaterThan(3);
 });
 
-test('stalagmites, stalactites and holes are only on cavern floor off the tunnels\' paths, of the subtypes chosen', async ({page}) => {
+test('stalagmites and holes are only on cavern floor off the tunnels\' paths, of the subtypes chosen', async ({page}) => {
     await startGame(page);
-    await inCaverns(page, {stalagmiteFrequency:40, stalactiteFrequency:40, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, goldFrequency:0, featureFrequency:0});
+    await inCaverns(page, {stalagmiteFrequency:80, holeFrequency:40, holeTable:{sinkhole:1}, healFrequency:0, harmFrequency:0, goldFrequency:0, featureFrequency:0});
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator;
         window.caves.make(4);
-        // (Holes are terrain; stalagmites and stalactites fixtures, features)
+        // (Holes are terrain; stalagmites fixtures, features)
         const placed = [
                 ...[...g.gameMap.terrain.values()].filter(t => t.solid !== 'cave_rock' && !g.isGroundRecord(t)),
                 ...[...g.gameMap.fixtures.values()].filter(f => f.type === 'feature')
@@ -393,13 +393,13 @@ test('stalagmites, stalactites and holes are only on cavern floor off the tunnel
             some:placed.length > 10
         };
     });
-    expect(r).toEqual({kinds:['sinkhole', 'stalactite', 'stalagmite'], offFloor:0, some:true});
+    expect(r).toEqual({kinds:['sinkhole', 'stalagmite'], offFloor:0, some:true});
 });
 
 test('heals, harms and piles of gold come at about their frequencies, heals and harms from their tables, gold goldMin to goldMax coins on the ground', async ({page}) => {
     await startGame(page);
     await inCaverns(page, {
-        stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0,
+        stalagmiteFrequency:0, holeFrequency:0,
         healFrequency:50, harmFrequency:30, harmTable:{trap:1, mine:0}, goldFrequency:20, goldMin:5, goldMax:9
     });
     const r = await page.evaluate(() => {
@@ -464,7 +464,7 @@ test('the Caverns map plays in caverns, and a saved game in it carries on the sa
 test('with a maxSize, the network is grown from the seed to that many open cells, and the rest is rock', async ({page}) => {
     await startGame(page);
     const grown = async () => {
-        await inCaverns(page, {maxSize:3000, cavernDeadEndFactor:100, tunnelDeadEndFactor:100, stalagmiteFrequency:0, stalactiteFrequency:0, holeFrequency:0});
+        await inCaverns(page, {maxSize:3000, cavernDeadEndFactor:100, tunnelDeadEndFactor:100, stalagmiteFrequency:0, holeFrequency:0});
         return page.evaluate(() => {
             const g = hc.app.game, T = g.gameMap.tileGenerator, n = T.network;
             window.caves.make(12);

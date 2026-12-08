@@ -88,22 +88,20 @@ test('a broken wooden fixture leaves no Wood Scraps fixture, just what was knock
     expect(r).toEqual([true, null, {wood_scraps:1, wood_splinters:4}, null]);
 });
 
-test('a stalagmite, stalactite or icicle (a fixture) broken leaves itself on the ground, with its debris', async ({page}) => {
+test('a stalagmite or ice spike (a fixture) broken leaves itself on the ground, with its debris', async ({page}) => {
     await putFixture(page, 1, 0, 'stalagmite');
-    await putFixture(page, -1, 0, 'stalactite');
-    await putFixture(page, 0, 1, 'icicle');
+    await putFixture(page, 0, 1, 'ice_spike');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.gameMap.rules.damageRoll = '50';
-        for (const [x, y] of [[1, 0], [-1, 0], [0, 1]]) {
+        for (const [x, y] of [[1, 0], [0, 1]]) {
             out.push([g.fixtureBlocks(x, y), g.damageFixture(g.fixtureAt(x, y), c), g.fixtureAt(x, y), window.groundKinds(x, y)]);
         }
         return out;
     });
     expect(r.map(([blocks, broke, left, ground]) => [blocks, broke, left, Object.keys(ground).sort()])).toEqual([
         [true, true, null, ['pebbles', 'rock', 'stalagmite']],
-        [true, true, null, ['pebbles', 'rock', 'stalactite']],
-        [true, true, null, ['ice_shards', 'ice_shavings', 'icicle']]
+        [true, true, null, ['ice_shards', 'ice_shavings', 'ice_spike']]
     ]);
-    expect(r.map(([, , , ground]) => ground.stalagmite ?? ground.stalactite ?? ground.icicle)).toEqual([1, 1, 1]);
+    expect(r.map(([, , , ground]) => ground.stalagmite ?? ground.ice_spike)).toEqual([1, 1]);
 });

@@ -27,7 +27,7 @@
     cavern there may be a pool of poolSurface, which may be where it ends (see streams).
     
     In the caverns, off the paths the tunnels take through them (so nothing cuts a cavern
-    off), there are stalagmites and stalactites, and small clumps of holes (holeTable; pits
+    off), there are stalagmites, and small clumps of holes (holeTable; pits
     and sinkholes are hollows: see Terrain.makeHole).
     Heals and harms (their tables), and piles of goldMin to goldMax gold coins on the
     ground, are on any open cell but the start, and features (featureTable: barricades
@@ -279,15 +279,14 @@
                 // of the kinds in doorTable, by weight.
                 num('doorChance', 15, 0, 100),
                 
-                // Per 1000 open cells: in caverns, off the tunnels' paths, stalagmites and
-                // stalactites (fixtures) and holes (terrain)...
-                num('stalagmiteFrequency', 30, 0, 100),
-                num('stalactiteFrequency', 20, 0, 100),
+                // Per 1000 open cells: in caverns, off the tunnels' paths, stalagmites
+                // (fixtures) and holes (terrain)...
+                num('stalagmiteFrequency', 50, 0, 100),
                 num('holeFrequency', 15, 0, 100),      // clumps of 1 to 3 holes
                 // Patches of a surface (surfaceTable) per 1000 cells, anywhere open (in
                 // caverns or tunnels), each a round patch surfaceSizeMin to surfaceSizeMax
                 // cells across the middle (radius 0 is one cell, 1 seven...), under
-                // stalagmites, stalactites and holes.
+                // stalagmites and holes.
                 num('surfaceFrequency', 8, 0, 100),
                 num('surfaceSizeMin', 0, 0, 3),
                 num('surfaceSizeMax', 2, 0, 3),
@@ -314,7 +313,6 @@
                 table('featureTable', {barricade:1}, fixtureOptions(FIXTURE_FEATURE)),
                 choice('rockSolid', 'cave_rock', optionsOf(pkg.solids)),
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
-                choice('stalactiteFixture', 'stalactite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
                 choice('streamSurface', 'stream', pkg.surfaceMixOptions()), // surface mixes
                 choice('poolSurface', 'pool', pkg.surfaceMixOptions()),
@@ -635,7 +633,7 @@
                     terrain = this.tileOf(x, y, near),
                     surface = !terrain ? plain :
                         terrain.surface ? game.surfaceFrom(null, pkg.surfaceMix(terrain.surface), map) : null;
-                // (Not where a stalagmite or stalactite will stand)
+                // (Not where a stalagmite will stand)
                 if (fits(surface) && !this.formationOf(x, y, near)) return {x, y};
             }
             return null;
@@ -1632,9 +1630,9 @@
         // ---- Making cells ----
         
         // What cell (x, y) is, given what's near it (see near): {open, cavern, clear,
-        // rubble, water}. Open cells are in a cavern or a tunnel, but not a doorway's wall; clear ones (the tunnels'
-        // spines, and the start cell and its neighbors) are kept free of stalagmites,
-        // stalactites and holes; rubble is where a tunnel has collapsed, outside the
+        // rubble, water}. Open cells are in a cavern or a tunnel, but not a doorway's wall;
+        // clear ones (the tunnels' spines, and the start cell and its neighbors) are kept
+        // free of stalagmites and holes; rubble is where a tunnel has collapsed, outside the
         // caverns; water is 'pool' or 'stream' where there's one (not by the start), or null.
         cellOf: function(x, y, near) {
             const k = x + ',' + y,
@@ -1651,7 +1649,7 @@
             };
         },
         
-        // Whether cell (x, y) can have a stalagmite, stalactite or hole: it's in a cavern,
+        // Whether cell (x, y) can have a stalagmite or hole: it's in a cavern,
         // not kept clear, and dry.
         isCavernFloor: function(x, y, near) {
             const c = this.cellOf(x, y, near);
@@ -1659,7 +1657,7 @@
         },
         
         // What the seed puts on cavern floor cell (x, y) by itself: {fixture:subtype} (a
-        // stalagmite or stalactite), {holes:[cell keys], subtype} (a clump of holes starting
+        // stalagmite), {holes:[cell keys], subtype} (a clump of holes starting
         // there: it and 0 to 2 of its neighbors), or null.
         featureOf: function(x, y) {
             const a = this.attrs,
@@ -1668,9 +1666,7 @@
             let retval = null;
             if (roll < a.stalagmiteFrequency) {
                 retval = {fixture:a.stalagmiteFixture};
-            } else if (roll < a.stalagmiteFrequency + a.stalactiteFrequency) {
-                retval = {fixture:a.stalactiteFixture};
-            } else if (roll < a.stalagmiteFrequency + a.stalactiteFrequency + a.holeFrequency) {
+            } else if (roll < a.stalagmiteFrequency + a.holeFrequency) {
                 const subtype = pick(a.holeTable, rng),
                     holes = [x + ',' + y];
                 for (let n = floor(rng() * 3); n > 0; n--) {
@@ -1713,7 +1709,7 @@
             return best;
         },
         
-        // The stalagmite or stalactite (a fixture's subtype) the seed puts on cell (x, y), or
+        // The stalagmite (a fixture's subtype) the seed puts on cell (x, y), or
         // null: on cavern floor (see isCavernFloor), its own (see featureOf).
         formationOf: function(x, y, near) {
             return this.isCavernFloor(x, y, near) ? this.featureOf(x, y)?.fixture ?? null : null;
@@ -1750,7 +1746,7 @@
             } else {
                 if (c.cavern && !c.clear) {
                     // A hole from a clump starting there or next to it, unless it has its own
-                    // stalagmite or stalactite (a fixture, on its floor: see makeBlock).
+                    // stalagmite (a fixture, on its floor: see makeBlock).
                     const k = x + ',' + y,
                         own = this.featureOf(x, y);
                     if (!own?.fixture) {
@@ -1831,7 +1827,7 @@
         
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf; rock round a bridge,
         // but where a tunnel's path runs, and open where its way in is: see placeBridge), and
-        // fixtures on the open ones (a doorway's door, a stalagmite or stalactite:
+        // fixtures on the open ones (a doorway's door, a stalagmite:
         // formationOf, or fixtureOf, or its gold, on the ground).
         // Cells with terrain, a fixture or a piece already are left as they are. Then its
         // open ground raised or lowered as its relief makes it (see reliefAt), a hollow too,
