@@ -1,5 +1,6 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
-    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters}: a
+    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
+    fixtures}: a
     map as Maps.js loads it, the parts a game keeps; or null, for a game not in one: see
     Game.NO_MAP), and what's in it now, kept with it:
         slot, origin    where it is in the world (see World, below): its cell (0, 0) is at
@@ -24,6 +25,8 @@
         teleporters     its teleporters (see Teleporters.js: index), from its file's: their
                         cells are always open ground (not a wall or a hole), with no fixture
                         and nothing on the ground (see stampFixed)
+        placedFixtures  the fixtures its file puts at places (see Fixtures.js,
+                        parsePlacedFixtures; placeWaiting): [{fixture, place}]
     A game has every map it has been to in play, and one current one (Game.gameMap: see
     Game.js, Maps in play). */
 (pkg => {
@@ -175,6 +178,7 @@
             this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
             this.bridges = pkg.bridges.index([...def?.bridges ?? [], ...incoming], this.id, this.rules, this.origin);
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at, this.origin);
+            this.placedFixtures = def?.fixtures ?? [];
             for (const b of this.bridges.byId.values()) world.addBridge(this, b);
             for (const t of this.teleporters.at.values()) world.addTeleporter(t);
             this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
@@ -250,10 +254,16 @@
             it goes there (see placeWaiting). */
         placeFound: function(game, name) {this.placeWaiting(game, name);},
         
-        /*  Puts the bridges and teleporters waiting for their places (or the one named name's) there,
-            once they're picked (see Teleporters.place): a fixed cell, open ground, with no
-            fixture and nothing on the ground (see stampFixed). Not on a bridge's cell, or one
-            with a teleporter or a piece (with a warning). (On loading a game: see Saving.) */
+        /*  Puts the bridges and teleporters waiting for their places (or the one named
+            name's) there, once they're picked (see Teleporters.place): a fixed cell, open
+            ground, with no fixture and nothing on the ground (see stampFixed). Not on a
+            bridge's cell, or one with a teleporter or a piece (with a warning). And the
+            fixtures its file puts at places (placedFixtures), each made by game on its
+            place's cell, open ground, in place of any other fixture there, unless one of its
+            kind's there already (made before, or loaded); not on a bridge's or a
+            teleporter's cell, or under a piece (with a warning). Its cell isn't made by its
+            tile generator after (see CavernsTileGenerator.makeBlock: a cell with a fixture
+            is left as it is). (On loading a game: see Saving.) */
         placeWaiting: function(game, name = null) {
             // Bridges: their rows (from, dir) where the generator made room for them (see
             // Bridges.place), walls of the level_bridge solid, with no fixture; then joined to
@@ -299,6 +309,27 @@
                 }
                 this.fixtures.delete(k);
                 this.ground.delete(k);
+            }
+            // Fixtures at places (see above)
+            for (const pf of this.placedFixtures) {
+                const c = name === null || pf.place === name ? this.placeOf(pf.place) : null;
+                if (!c) continue;
+                const k = pkg.cellKey(c.x, c.y);
+                if (this.fixtures.get(k)?.subtype === pf.fixture) continue;
+                if (this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k)) {
+                    console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
+                    continue;
+                }
+                if (this.terrain.get(k) && this.classOf(this.terrain.get(k)) !== 'ground') {
+                    const top = this.reliefAt(c.x, c.y);
+                    if (top) {
+                        this.terrain.set(k, game.makeTerrain(c.x, c.y, {top}));
+                    } else {
+                        this.terrain.delete(k);
+                    }
+                }
+                this.fixtures.delete(k);
+                this.fixtures.set(k, game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')));
             }
         },
         

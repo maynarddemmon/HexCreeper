@@ -27,11 +27,17 @@
 			"downstairs":{"cavern":"next", "when":"size >= 1500", "surfaces":["cave_floor"]},
 			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["cave_floor"]},
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]},
-			"ice_bridge":{"cavern":"next", "when":"size >= 2000"}
+			"ice_bridge":{"cavern":"next", "when":"size >= 2000"},
+			// (A basin of holy water, in the first cavern past 800 cells: see fixtures)
+			"basin":{"cavern":"next", "when":"size >= 800", "surfaces":["cave_floor"]}
 		}
 	},
 	"spawnGenerator":{"type":"caverns"},
 	"enemyAI":{"type":"squad"},
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"basin", "at":{"place":"basin"}}
+	],
 	"teleporters":[
 		{
 			"id":"way_down", "at":{"place":"downstairs"}, "to":{"map":"ice_caverns", "place":"entry"},

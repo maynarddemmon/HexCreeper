@@ -10,7 +10,7 @@
         V = pkg.view,
         {game} = V,
         
-        {formatDepth, formatHeight, formatRange, signed, TERRAIN_STEPS_PER_METER} = pkg,
+        {formatDepth, formatHeight, formatVolume, formatRange, signed, TERRAIN_STEPS_PER_METER} = pkg,
         
         // Between the parts of a line of the status (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
@@ -54,6 +54,14 @@
                     fluids.map(([f, ml]) => depth(ml, f)),
                 ...parts.filter(isLoose).map(([part, ml]) => depth(ml, part))
             ].join(', ');
+        },
+        
+        /*  What fixture f holds (see Fixtures.js, holds), in words: "Holds 0.64 L of holy
+            water", or that it's dry. */
+        heldText = f => {
+            const ml = game.heldMl(f);
+            const liquid = {kind:pkg.liquids.LIQUID, parts:f.liquid, count:ml};
+            return ml < 1 ? i18n('status-holds-none') : i18n('status-holds', formatVolume(ml), game.liquidName(liquid));
         },
         
         /*  The clouds in the air over cell (x, y) (see Gases.js), a line each, '' if none:
@@ -179,6 +187,8 @@
                     if (words.length) {
                         status = statusLines(status, words.join(', '));
                     }
+                    // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
+                    if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
                     // Open ground's surface (its own, or its map's base surface; a
                     // column's solid, by name: see Terrain.columnOf): what
                     // it is and, if it isn't 1, what a step onto it costs (after any

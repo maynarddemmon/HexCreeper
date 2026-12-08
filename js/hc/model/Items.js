@@ -1357,15 +1357,30 @@
         },
         
         // ---- Eating and drinking ----
-        /*  The liquid at (x, y): the fluids of what lies there (see Terrain.mixAt: a stream's
-            water, a pool's, or a lava pool's lava, a hole's), not its loose materials, if
-            they're at least SOURCE_DEPTH deep: {surface (see Terrain.surfaceAt), shares (of
-            each fluid, {fluid:share})}; else null. */
+        /*  The liquid at (x, y): what a fixture you know of there holds (a font: see
+            Fixtures.js, holds), any of it; else the fluids of what lies there (see
+            Terrain.mixAt: a stream's water, a pool's, or a lava pool's lava, a hole's), not
+            its loose materials, if they're at least SOURCE_DEPTH deep: {name (the fixture's,
+            or the surface's: see Terrain.surfaceAt), shares (of each fluid,
+            {fluid:share}), ml (how much there is), fixture (the fixture, or null)}; else
+            null. */
         fluidAt: function(x, y) {
-            const fluids = Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
+            const f = this.fixtureAt(x, y),
+                held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
+                fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
                 ml = fluids.reduce((n, [, v]) => n + v, 0);
-            return ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000 ? null :
-                {surface:this.surfaceAt(x, y), shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml]))};
+            return (held ? ml < 1 : ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000) ? null : {
+                name:held ? this.fixtureType(f).name : this.surfaceAt(x, y).name,
+                shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null
+            };
+        },
+        
+        /*  Takes up to ml mL from the fluid source at (x, y) (see fluidAt): what its fixture
+            holds, else what lies there (see Terrain.takeFluids). Returns what was taken,
+            {fluid:mL}. */
+        takeSource: function(x, y, ml) {
+            const f = this.fluidAt(x, y)?.fixture;
+            return f ? this.takeHeld(f, ml) : this.takeFluids(x, y, ml);
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
@@ -1503,11 +1518,12 @@
         },
         
         /*  What piece p would drink from the fluid source ref names (see fluidSources): a
-            dose of its liquid (see Liquids.liquidOf), or null if it isn't in reach. */
+            dose of its liquid (see Liquids.liquidOf), no more than there is, or null if it
+            isn't in reach. */
         sourceDrink: function(p, ref) {
             const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref) : null,
                 sample = source ? this.liquidOfShares(source.shares, 1) : null;
-            return sample ? this.liquidOfShares(source.shares, this.liquidDose(sample)) : null;
+            return sample ? this.liquidOfShares(source.shares, Math.min(source.ml, this.liquidDose(sample))) : null;
         },
         
         /*  Why piece p can't drink from the fluid source ref names (see fluidSources: a
@@ -1542,7 +1558,7 @@
             if (done) {
                 const drink = this.sourceDrink(p, ref),
                     {x, y} = this.fluidSources(p).find(s => s.ref === ref);
-                this.takeFluids(x, y, drink.count);
+                this.takeSource(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this._consume(p, drink, drink.count);
@@ -1673,7 +1689,7 @@
             if (done) {
                 const {item} = this.reachItem(p, id),
                     {x, y, shares} = this._fillSource(p, item, ref),
-                    parts = this.takeFluids(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
                     added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts,
                         count:Object.values(parts).reduce((n, v) => n + v, 0)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});

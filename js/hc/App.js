@@ -1529,10 +1529,12 @@
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
             const {
-                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
+                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
+                fixtures
             } = gameMap;
             game.mapDef = {
-                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters
+                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
+                fixtures
             };
             // (The maps it may go to: see Maps.loadMap)
             game.mapDefs = {...gameMap.linked ?? {}};

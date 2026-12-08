@@ -167,6 +167,11 @@
                         }
                         // Liquids (see Liquids.js: after the items, their fluids)
                         for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
+                        for (const f of pkg.fixtures.list()) {
+                            if (f.holds && !pkg.items.get(f.holds.fluid)?.fluid) {
+                                console.warn('Fixture', f.id, 'holds', f.holds.fluid, 'which is no fluid');
+                            }
+                        }
                         for (const it of pkg.items.list()) {
                             if (it.dissolves && !pkg.items.get(it.dissolves)) {
                                 console.warn('Item', it.id, 'dissolves as', it.dissolves, 'which there is none of');
@@ -394,6 +399,7 @@
                             objectives:pkg.goals.fromMap(data),
                             bridges:pkg.bridges.parse(data.bridges, where),
                             teleporters:pkg.teleporters.parse(data.teleporters, where),
+                            fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
                             // (Its own background block for characters, if it has one: else the data's)
                             character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };

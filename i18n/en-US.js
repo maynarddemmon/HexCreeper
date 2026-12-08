@@ -177,6 +177,8 @@ myt.I18N.setDictionary({
 "status-floor-no-jump":"no jumping from it",
 "status-ground":"On the ground: $0",
 "status-gas":"$0 in the air: $1",
+"status-holds":"Holds $0 of $1",
+"status-holds-none":"Dry, for now",
 "status-gas-heals":"heals $0 HP a turn",
 "status-gas-hurts":"$0 damage a turn",
 "status-gas-thin":"too thin to do anything",

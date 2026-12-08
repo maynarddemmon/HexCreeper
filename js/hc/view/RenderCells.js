@@ -16,6 +16,11 @@
         // its other numbers, mirrored; see drawTileLabels).
         TILE_LABEL_OFFSET = [0.3, 0.32],
         
+        // What a fixture holds (see drawFeature): its pool, full, this much of its top across,
+        // and at least this strong (a see-through fluid's too, so it shows on stone)
+        HELD_SIZE = 0.85,
+        HELD_MIN_ALPHA = 0.7,
+        
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
         // The angle (radians, on the board) of the way from a cell toward the one next to it
@@ -166,8 +171,10 @@
         // its cell, as high as its kind's height, in its kind's colors (else a solid's): each
         // of its footprints (see footprintsOf) a prism (see drawPrism); faint if it isn't in
         // the way (fainter still if it's been harvested, till it grows back: see
-        // SkillUses.js); a keyhole (a dot in its edge color) on its top if it's locked; with
-        // its HP bar once it's damaged.
+        // SkillUses.js); a keyhole (a dot in its edge color) on its top if it's locked; what
+        // it holds, if it holds a liquid (a font: see Fixtures.js, holds), a round pool on its
+        // top, as much of it as it's full, in its main fluid's spill color (see
+        // items.json5); with its HP bar once it's damaged.
         drawFeature = t => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
@@ -182,6 +189,20 @@
                 topAt ??= drawn;
             }
             ctx.globalAlpha = 1;
+            const holds = kind.holds, held = holds ? game.heldMl(t) : 0;
+            if (held > 0 && topAt) {
+                const [[cx, cy], ts] = topAt,
+                    main = Object.entries(t.liquid).sort((a, b) => b[1] - a[1])[0][0],
+                    spill = pkg.items.get(main)?.spill,
+                    full = Math.sqrt(Math.min(1, held / holds.capacity)),
+                    r = ts * kind.size * HEX_APOTHEM * (1 - kind.taper) * HELD_SIZE * full;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+                ctx.globalAlpha = Math.max(HELD_MIN_ALPHA, spill?.opacity ?? 1);
+                ctx.fillStyle = spill?.color ?? css('--solid');
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
             if (t.state?.locked && topAt) {
                 const [[cx, cy], ts] = topAt;
                 ctx.beginPath();

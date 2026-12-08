@@ -102,6 +102,11 @@
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
+    - holds: {"fluid", "capacity", "refill"}: it holds a liquid (a font, a basin): made
+      full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
+      (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
+      fluid source your pieces next to it can drink from and fill flasks from (see
+      Items.fluidAt), drawn on its top (see RenderCells.drawFeature).
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
@@ -234,6 +239,14 @@
             typeof v?.gas === 'string' && !!v.gas && Number.isFinite(v.perDamage) && v.perDamage > 0 ?
                 {gas:v.gas, perDamage:v.perDamage} : undefined,
         
+        /*  A kind's holds (see holds), {fluid, capacity, refill}: null without it,
+            undefined if it doesn't make sense (a fluid that isn't known is warned of once
+            the data's in: see Maps.js). */
+        parseHolds = v => v === undefined ? null :
+            typeof v?.fluid === 'string' && !!v.fluid && Number.isFinite(v.capacity) && v.capacity > 0 &&
+            (v.refill === undefined || (Number.isFinite(v.refill) && v.refill >= 0)) ?
+                {fluid:v.fluid, capacity:v.capacity, refill:v.refill ?? 0} : undefined,
+        
         // [min, max] as {min, max}, or null.
         parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
             {min:v[0], max:v[1]} : null,
@@ -282,6 +295,7 @@
                     lock:parseLock(e.lock),
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
+                    holds:parseHolds(e.holds),
                     height:e.height ?? 0
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
@@ -298,7 +312,7 @@
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
-                    own.spores !== undefined &&
+                    own.spores !== undefined && own.holds !== undefined &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
@@ -313,6 +327,25 @@
         first if none is true. */
     pkg.fixtureOptions = (type, none = false) => () => [...none ? [{value:'', label:'none'}] : [],
         ...pkg.fixtures.list().filter(f => f.type === type).map(f => ({value:f.id, label:f.name}))];
+    
+    /*  A map file's "fixtures" (see GameMap.placeWaiting), made usable: each
+        {"fixture":<kind>, "at":{"place":<name>}}, the kind put on the cell its tile
+        generator picks for the place (see CavernsTileGenerator.js, Places), as {fixture,
+        place}. One that doesn't make sense (a kind that isn't known) is left out, with a
+        warning (where says whose). */
+    pkg.parsePlacedFixtures = (list, where) => {
+        if (list === undefined) return [];
+        if (!Array.isArray(list)) {
+            console.warn(where, 'fixtures must be a list');
+            return [];
+        }
+        return list.filter(f => {
+            const ok = pkg.isObj(f) && typeof f.fixture === 'string' && !!pkg.fixtures.get(f.fixture) &&
+                pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place;
+            if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
+            return ok;
+        }).map(f => ({fixture:f.fixture, place:f.at.place}));
+    };
     
     pkg.Fixtures = new JS.Module('Fixtures', {
         // A fixture's kind (with FALLBACK's properties, and its own type, if that isn't
@@ -344,6 +377,7 @@
                 roll = r => r ? rollBetween(r.min, r.max, rng) : null,
                 f = {x, y, type:kind.type, subtype, pool:roll(kind.pool), magnitude:roll(kind.magnitude), uses:0, revealedAt:null, shown:false};
             if (kind.hp) f.hp = kind.hp;
+            if (kind.holds) f.liquid = {[kind.holds.fluid]:kind.holds.capacity};
             if (Object.keys(kind.state).length) f.state = {...kind.state};
             if (kind.orientable) f.facing = Math.floor(rng() * 6);
             // (Locked, some: see SkillUses.js, Lockpicking)
@@ -746,6 +780,15 @@
                     t.state = {...t.state, grown:true};
                     delete t.regrowAt;
                 }
+                // (What holds a liquid fills back up: see holds)
+                const holds = this.fixtureType(t).holds;
+                if (holds?.refill > 0) {
+                    const room = holds.capacity - this.heldMl(t);
+                    if (room > 0) {
+                        t.liquid ??= {};
+                        t.liquid[holds.fluid] = (t.liquid[holds.fluid] ?? 0) + Math.min(room, holds.refill);
+                    }
+                }
                 if (t.revealedAt != null) {
                     const {mode, n} = this.fixtureType(t).duration;
                     if (mode === 'countdown' && this.turn - t.revealedAt >= n) {
@@ -754,6 +797,21 @@
                     }
                 }
             }
+        },
+        
+        /*  How much liquid fixture f holds (see holds), in mL (0 for one that holds none). */
+        heldMl: function(f) {return Object.values(f.liquid ?? {}).reduce((n, ml) => n + ml, 0);},
+        
+        /*  Takes up to ml mL of the liquid fixture f holds (see holds), each fluid in its
+            share. Returns what was taken, {fluid:mL}. */
+        takeHeld: function(f, ml) {
+            const all = this.heldMl(f), share = all > 0 ? Math.min(1, ml / all) : 0, taken = {};
+            for (const [fluid, has] of Object.entries(f.liquid ?? {})) {
+                taken[fluid] = has * share;
+                f.liquid[fluid] = has - taken[fluid];
+                if (f.liquid[fluid] < 1e-6) delete f.liquid[fluid];
+            }
+            return taken;
         },
         
         /*  Turns left before a countdown fixture is gone, or null. */

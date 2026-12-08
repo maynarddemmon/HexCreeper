@@ -10,11 +10,17 @@
 		"maxSize":2000,
 		"places":{
 			"c2_bridge_a":{"cavern":"next", "when":"size >= 500"},
-			"c2_bridge_b":{"cavern":"next", "when":"size >= 1000"}
+			"c2_bridge_b":{"cavern":"next", "when":"size >= 1000"},
+			// (A font of holy water, in the first cavern past 1400 cells: see fixtures)
+			"font":{"cavern":"next", "when":"size >= 1400"}
 		}
 	},
 	"spawnGenerator":{"type":"caverns"},
 	"enemyAI":{"type":"squad"},
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"font", "at":{"place":"font"}}
+	],
 	"bridges":[
 		{
 			"id":"c2_bridge_a", "at":{"place":"c2_bridge_a"}, "length":[1, 3],
