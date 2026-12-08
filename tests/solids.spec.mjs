@@ -193,7 +193,7 @@ test('a solid subtype with colors is drawn in them; one without, in the usual so
         return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     }, name);
     // (A wall's top is a cut face, each channel CUT_SHADE, 40%, as bright, give or take
-    // its rounding: see Render.cutColor)
+    // its rounding: see RenderKit.cutColor)
     const cut = (drawn, color) => drawn.every((c, i) => Math.abs(c - 0.4 * color[i]) <= 1);
     expect(cut(await pixel(1, 0), [255, 0, 0])).toBe(true);
     expect(cut(await pixel(-1, 0), await css('--solid'))).toBe(true);

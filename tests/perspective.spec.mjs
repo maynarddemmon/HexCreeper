@@ -7,7 +7,7 @@ import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
     to near, so the nearer covers what's behind it, what's on a cell drawn with it; pieces
     over everything, as big as the top they stand on; the pointer picking what's drawn; the
     camera over the ground you're looking at, and what's too near it cut off. See
-    js/hc/view/View.js (scaleAt, focus, cutZ, cellZ) and Render.js (drawTerrain).
+    js/hc/view/View.js (scaleAt, focus, cutZ, cellZ) and RenderTerrain.js (drawTerrain).
     
     On a cleared board (see clearBoard), without fog of war, the camera on cell (0, 0). */
 test.beforeEach(async ({page}) => {

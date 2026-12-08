@@ -140,8 +140,13 @@ JS.Packages(file => {
     // View //
     file(VIEW_ROOT + 'Sprites.js').provides('hc.sprites').requires('hc');
     file(VIEW_ROOT + 'View.js').provides('hc.view').requires('hc.Game','hc.settings','hc.sprites');
-    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.view');
+    // (The board's drawing: what's shared, what stands on a cell, the terrain, then the rest)
+    file(VIEW_ROOT + 'RenderKit.js').provides('hc.renderKit').requires('hc.view');
+    file(VIEW_ROOT + 'RenderCells.js').provides('hc.renderCells').requires('hc.renderKit');
+    file(VIEW_ROOT + 'RenderTerrain.js').provides('hc.renderTerrain').requires('hc.renderCells');
+    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.renderTerrain');
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
+    file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids');
     file(VIEW_ROOT + 'SettingsDialog.js').provides('hc.SettingsDialog','hc.SettingsList').requires(
         'hc.AckDialog','hc.settings','hc.ToggleBtn','hc.WideView'
     );
@@ -175,6 +180,6 @@ JS.Packages(file => {
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.InventoryDialog','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.dialogUtil','hc.Btn','hc.LabeledValue','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.InventoryDialog','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.dialogUtil','hc.Btn','hc.LabeledValue','hc.PersistenceManager'
     );
 });

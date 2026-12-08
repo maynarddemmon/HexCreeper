@@ -231,7 +231,7 @@
             ZOOM_MIN:8,
             ZOOM_MAX:140,
             
-            // Open ground's grid lines (see Render.drawTerrain): only in sight, and none zoomed
+            // Open ground's grid lines (see RenderTerrain.drawTerrain): only in sight, and none zoomed
             // out past this (a hex this many px across), where they'd crowd the board.
             GRID_MIN_SIZE:12,
             
@@ -252,7 +252,7 @@
             // and cubic centimeters.
             UNITS:'metric',
             
-            // Shadows (see Render.drawTerrain), from one light: angle (degrees clockwise from
+            // Shadows (see RenderTerrain.drawTerrain), from one light: angle (degrees clockwise from
             // pointing right, so 90 is straight down), color, and length: how far a shadow
             // reaches, in hexes for each meter what casts it stands above where it falls (a
             // wall or a hole as high or as deep as it's drawn: see PERSPECTIVE).
@@ -310,7 +310,7 @@
             
             // A teleporter that's on: its rings turn SPIN turns a second (each the other way
             // from the next), redrawn at most every FRAME_MS while one's on screen (only with
-            // moves animated: see ANIM.on). See Render.drawTeleporter.
+            // moves animated: see ANIM.on). See RenderCells.drawTeleporter.
             TELEPORTER:{
                 SPIN:0.12,
                 FRAME_MS:50
@@ -473,6 +473,10 @@
         
         // Formatting
         formatAp: ap => String(ap / AP_UNIT),
+        // A range of whole numbers: "2–4", or "3" if it's one
+        formatRange: ([min, max]) => min === max ? String(min) : min + '–' + max,
+        // n with its sign: "+2", "−3" (a minus sign), "0"
+        signed: n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0',
         formatXp: xp => String(xp / XP_UNIT),
         // A weight (grams) or a volume (cubic centimeters) in the Units preference's units,
         // e.g. "2.36 kg", "5.2 lb", "0.3 L", "0.08 gal"

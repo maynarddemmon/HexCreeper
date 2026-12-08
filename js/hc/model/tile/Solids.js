@@ -97,7 +97,7 @@
     // piece on it can't jump (see Movement.jumpCells); offenseAdj and defenseAdj, what a
     // piece on it adds to its accuracy and its defense (see Combat.hitChance); absorbs,
     // whether what's spilled on it soaks in, drawn as it is, not as its fluids (mud: see
-    // Render.spillOf); tracks, a loose material a piece walking out of it carries on its
+    // RenderTerrain.spillOf); tracks, a loose material a piece walking out of it carries on its
     // feet along with its liquid, as much again (mud, dirt: see Movement.pickUpTrack), or
     // null; mix and depth (meters, above 0; else null), a hole's, as above. (A when is
     // checked once the parts are known: see defineSurfaceMixes.)

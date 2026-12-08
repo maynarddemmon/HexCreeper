@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, readData} from './helpers.mjs';
 
-/*  What's spilled on a cell, drawn as a blob of its fluids (see Render.js: spillOf, blobOf,
+/*  What's spilled on a cell, drawn as a blob of its fluids (see RenderTerrain.js: spillOf, blobOf,
     drawSpill): as much of the cell as its depth is of its spill's full, the whole cell
     from there, lit as the board is; over the surface the cell would have without them.
 

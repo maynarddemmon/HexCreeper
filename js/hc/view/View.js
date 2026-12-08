@@ -173,7 +173,7 @@
             drawn (see cellZ). Walls go up to their map's ceiling (6.3 m by default: see
             GameMap.frame), so on a 1280 by 800 view they're cut about 2 m up zoomed all the
             way in, 5.4 m at the default zoom, and whole once zoomed out past about 48 px a
-            hex. Flat too, for the shadows (see Render.drawTerrain). */
+            hex. Flat too, for the shadows (see RenderTerrain.drawTerrain). */
         cutZ = () => focus.z + cfg.PERSPECTIVE.CUT * cameraHeight(),
         
         /*  The ground its map makes under wall or hole t, in meters (see GameMap.reliefAt),
@@ -458,13 +458,13 @@
             pointScale: (x, y) => scaleAt(pointZ(x, y)),
             
             /*  While the board's being drawn, the marks on cells (highlights: see fillCell),
-                kept to be drawn with each cell (see Render.drawTerrain), by its key: [color,
+                kept to be drawn with each cell (see RenderTerrain.drawTerrain), by its key: [color,
                 alpha, inset (px)]... null between frames, when a mark is drawn as it's made. */
             marks:null,
             addCellPath,
             
             /*  What the board was drawn as, last frame, for the pointer (see cellAt): each
-                cell's top and sides, as drawn, in the order drawn (see Render.drawTerrain):
+                cell's top and sides, as drawn, in the order drawn (see RenderTerrain.drawTerrain):
                 n shapes, the ith from buf[off[i]]: x, y (the cell), the window it was drawn
                 through (0: none; below 0, a cell on this side drawn again inside that window,
                 among what's drawn through it: see Render.drawWithNear), its number of corners,

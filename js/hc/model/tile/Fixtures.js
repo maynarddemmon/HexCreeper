@@ -56,7 +56,7 @@
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
       decays), as contents (below): a stalagmite broken off, say. Rolled then.
     - fillColor, borderColor: a feature's colors (any CSS color, or a --variable).
-    - shape: how a feature is drawn (see Render.drawFeature), standing on its cell's top as
+    - shape: how a feature is drawn (see RenderCells.drawFeature), standing on its cell's top as
       high as its height, its sides lit and shaded as a wall's: its footprint "hex" (the
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
