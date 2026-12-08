@@ -82,6 +82,6 @@ test('gm.checkReach: the Lower Caverns\' bridges, teleporter and places can all 
     }
     for (const rows of r) {
         expect(rows).toEqual(['bridge caverns:c2_bridge_a', 'bridge caverns:c2_bridge_b', 'bridge ice_bridge',
-            'place downstairs', 'teleporter way_down']);
+            'place basin', 'place downstairs', 'teleporter way_down']);
     }
 });
