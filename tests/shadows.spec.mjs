@@ -155,3 +155,27 @@ test('a feature casts a shadow as long as it\'s high', async ({page}) => {
     expect(short.on).toBe(short.off);
     expect(above.on).toBe(above.off);
 });
+
+test('a tapered feature\'s shadow tapers too', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, F = hc.fixtures;
+        // A light straight above, a shadow a fifth of a hex a meter: a post and a cone, each
+        // 3 m high and half a hex across, cast shadows 0.6 hex long, the cone's to a point
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2});
+        for (const [id, taper] of [['post', 0], ['cone', 1]]) {
+            const entry = {type:'feature', description:'', name:id, moveCost:0, shape:'circle', size:0.5, height:3,
+                taper};
+            F.byId.set(id, {id, name:id, description:'', ...F.parse(entry, id)});
+        }
+        for (const [x, id] of [[2, 'post'], [-2, 'cone']]) {
+            g.gameMap.fixtures.set(g.key(x, 0), {...g.makeFixture(x, 0, id), revealedAt:g.turn});
+        }
+        hc.app.centerOn(false);
+    });
+    // Just below each, off to the side (toward the middle of the view): in the post's
+    // shadow, beside the cone's.
+    const post = await brightness(page, 2, 0, 1.05, -0.18),
+        cone = await brightness(page, -2, 0, 1.05, 0.18);
+    expect(post.on).toBeLessThan(post.off);
+    expect(cone.on).toBe(cone.off);
+});

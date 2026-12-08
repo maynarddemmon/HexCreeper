@@ -696,9 +696,10 @@
                 return v;
             };
             
-            // The features that stand up, among them, to cast shadows (see below): each {x, y
-            // (its middle, world units), q, r (its cell), top (meters: as high as it's drawn),
-            // a (how much of its cell it covers), feet (its footprints, world units)}
+            // The features that stand up, among them, to cast shadows (see below): each of
+            // their footprints {x, y (its middle, world units), q, r (its cell), top (meters:
+            // as high as it's drawn), a (how much of its cell it covers), foot (the points
+            // round it, world units), head (its top's, as much smaller as it tapers)}
             const tall = [];
             if (shadows) {
                 for (const {x, y} of cells) {
@@ -708,8 +709,11 @@
                         a = Math.min(1, Math.max(0, (game.fixtureValue(f, 'coverage') ?? 100) / 100));
                     if (a <= 0) continue;
                     for (const [foot, h] of footprintsOf(f, kind)) {
-                        tall.push({x:wx, y:wy, q:x, r:y, top:Math.min(zAt(x, y) + h, cut), a,
-                            foot:foot.map(([px, py]) => [wx + px, wy + py])});
+                        const z0 = zAt(x, y), top = Math.min(z0 + h, cut),
+                            k = 1 - kind.taper * Math.max(0, top - z0) / h;
+                        tall.push({x:wx, y:wy, q:x, r:y, top, a,
+                            foot:foot.map(([px, py]) => [wx + px, wy + py]),
+                            head:foot.map(([px, py]) => [wx + px * k, wy + py * k])});
                     }
                 }
             }
@@ -836,7 +840,7 @@
                         const along = ox * ux + oy * uy;
                         if (len * sk < 1 || along > 2 * HEX_RADIUS || -along > len + 2 * HEX_RADIUS ||
                             Math.abs(ox * uy - oy * ux) > 2 * HEX_RADIUS) continue;
-                        const swept = f.foot.map(([px, py]) => [px + ux * len, py + uy * len]),
+                        const swept = f.head.map(([px, py]) => [px + ux * len, py + uy * len]),
                             shape = cutToHex(hullOf([...f.foot, ...swept]), wx, wy);
                         if (shape.length < 3) continue;
                         shades ??= new Map();
@@ -1069,25 +1073,33 @@
                     ctx.closePath();
                 };
             if (z1 - z0 > 0.01) {
+                // (A side shows if it turns the same way round on the screen as its footprint
+                // does on the board, as its top does: a tapered one's, leaning back, can show
+                // from above. Each edged in its own color, when it's drawn solid, so no seams
+                // show between them.)
                 const n = foot.length,
-                    mx = foot.reduce((v, p) => v + p[0], 0) / n,
-                    my = foot.reduce((v, p) => v + p[1], 0) / n;
+                    turns = pts => pts.reduce((v, [ax, ay], i) => {
+                        const [bx, by] = pts[(i + 1) % pts.length];
+                        return v + ax * by - bx * ay;
+                    }, 0),
+                    way = Math.sign(turns(foot)),
+                    seams = ctx.globalAlpha === 1;
                 for (let i = 0; i < n; i++) {
-                    const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % n];
-                    let nx = by - ay, ny = ax - bx;
-                    const l = Math.hypot(nx, ny) || 1;
-                    nx /= l;
-                    ny /= l;
-                    // (Outward, and facing the camera)
-                    if (nx * ((ax + bx) / 2 - mx) + ny * ((ay + by) / 2 - my) < 0) {
-                        nx = -nx;
-                        ny = -ny;
-                    }
-                    if (nx * (cam.x - wx - (ax + bx) / 2) + ny * (cam.y - wy - (ay + by) / 2) <= 0) continue;
                     const quad = [base[i], base[(i + 1) % n], top[(i + 1) % n], top[i]];
+                    if (turns(quad) * way <= 0) continue;
+                    const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % n],
+                        l = Math.hypot(bx - ax, by - ay) || 1,
+                        // (Outward)
+                        nx = (by - ay) / l * way,
+                        ny = (ax - bx) / l * way;
                     path(quad);
                     ctx.fillStyle = litColor(fill, nx, ny);
                     ctx.fill();
+                    if (seams) {
+                        ctx.lineWidth = 1;
+                        ctx.strokeStyle = ctx.fillStyle;
+                        ctx.stroke();
+                    }
                     V.addDrawn(x, y, quad.flat());
                 }
             }

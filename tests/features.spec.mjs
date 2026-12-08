@@ -615,6 +615,20 @@ test('a feature is drawn standing as high as its height, its top where it\'s as 
     expect(await redAt(page, 1, 0, points)).toEqual([false, true]);
 });
 
+test('a tapered feature is drawn whole: its sides leaning back from the camera too', async ({page}) => {
+    // A red cone a cell across and 1.5 m high, two cells out from the middle of the view:
+    // its point leans out (as the board's drawn in perspective) less than it's wide, so
+    // looking down on it its far sides show, over its far edge.
+    await putFixture(page, 2, 0, 'wall');
+    await page.evaluate(() => Object.assign(hc.fixtures.get('wall'),
+        {shape:'circle', size:1, taper:1, height:1.5, fillColor:'#ff0000'}));
+    const far = await page.evaluate(() => {
+        const [wx, wy] = hc.hex.center(2, 0), r = 0.8 * hc.hex.center(1, 0)[0] / 2;
+        return [-1, 1].map(s => [wx + r * Math.SQRT1_2, wy + s * r * Math.SQRT1_2, 0]);
+    });
+    expect(await redAt(page, 0, 0, far)).toEqual([true, true]);
+});
+
 test('a shut door is drawn as a thin box along the wall it\'s in: across its facing', async ({page}) => {
     // Seen from above (in the middle of the view): its top along directions 2 and 5 from
     // it (facing 0), not 0 and 3; facing 1, along 3 and 0.
