@@ -560,7 +560,8 @@
 	// of its own. What treats each is up to the items (items.json5's "treat": a bandage
 	// treats injuries, cuts, crushes and burns). Attacks and harms give injuries (till
 	// attacks have damage types: cut, crush, burn...), falls crushes, gases and drink
-	// poison, each need its own.
+	// poison, each need its own ("need": thirst dehydration, hunger starvation, fatigue
+	// exhaustion).
 	"woundTypes":{
 		"injury":{"name":"injury"},
 		"cut":{"name":"cut"},
@@ -568,9 +569,9 @@
 		"burn":{"name":"burn"},
 		"poison":{"name":"poison", "aggregates":true},
 		"disease":{"name":"disease", "aggregates":true},
-		"thirst":{"name":"thirst", "aggregates":true},
-		"hunger":{"name":"hunger", "aggregates":true},
-		"fatigue":{"name":"fatigue", "aggregates":true}
+		"dehydration":{"name":"dehydration", "aggregates":true, "need":"thirst"},
+		"starvation":{"name":"starvation", "aggregates":true, "need":"hunger"},
+		"exhaustion":{"name":"exhaustion", "aggregates":true, "need":"fatigue"}
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and

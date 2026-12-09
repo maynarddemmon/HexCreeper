@@ -56,9 +56,11 @@
     AbsoluteMaxModifier.register(MODIFIER_CRITICAL, Critical);
     
     /*  The types of wound (rules.json5's "woundTypes": see Wounds, above): {name, aggregates
-        (a wound of it adds to the one of its type there)}. What treats each is up to the
-        items (see Items.js, treat). */
-    pkg.woundTypes = new Subtypes('wound type', e => isFlag(e.aggregates) ? {aggregates:e.aggregates === true} : null);
+        (a wound of it adds to the one of its type there), need (the need whose HP it is,
+        if any: see needWound)}. What treats each is up to the items (see Items.js,
+        treat). */
+    pkg.woundTypes = new Subtypes('wound type', e => isFlag(e.aggregates) &&
+        (e.need === undefined || NEEDS.includes(e.need)) ? {aggregates:e.aggregates === true, need:e.need ?? null} : null);
     
     pkg.Vitals = new JS.Module('Vitals', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -201,6 +203,10 @@
         },
         
         // ---- Wounds (see above) ----
+        /*  The type of wound need (one of NEEDS) gives, taking HP: the one whose need it is
+            (see woundTypes; thirst's is dehydration, hunger's starvation), else need itself. */
+        needWound: need => pkg.woundTypes.list().find(t => t.need === need)?.id ?? need,
+        
         /*  Piece p takes a wound of type (see woundTypes) of amount points (no more than the
             HP it has: what it loses), critical if isCrit: added to its wounds, or, of a type
             that aggregates (and not critical), to the one of its type there. Its HP comes

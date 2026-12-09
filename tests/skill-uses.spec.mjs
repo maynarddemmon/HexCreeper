@@ -95,7 +95,7 @@ test('a bandage treats only the types of wound it says, a critical one too, and 
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.fixMaxHp(c, 20);
         g.addWound(c, 'cut', 3);
-        g.addWound(c, 'hunger', 2);
+        g.addWound(c, 'starvation', 2);
         g.addWound(c, 'injury', 5, true);
         const [cut, hunger, crit] = c.wounds;
         out.push(hc.items.get('bandage').treat.wounds, g.hpOf(c), g.maxHpOf(c), g.useActions(c, 0, 0).length);
@@ -113,7 +113,7 @@ test('a bandage treats only the types of wound it says, a critical one too, and 
         ['injury', 'cut', 'crush', 'burn'], 10, 15, 2,
         [[3, false], [2, false], [1, true]], 19, 14,
         false, false, true,
-        ['hunger', 'injury'], 17
+        ['starvation', 'injury'], 17
     ]);
 });
 

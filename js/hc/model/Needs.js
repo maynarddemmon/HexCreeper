@@ -304,7 +304,7 @@
                     const sleepHeals = this.isSleeping(p) && this.needLevel(p, 'hunger') !== 'high',
                         effects = NEEDS.map(n => [n, this.needEffect(p, n, 'Hp')]);
                     for (const [n, v] of effects) {
-                        if (v < 0 && this.pieces.has(p.id)) this.changeHp(p, v, n);
+                        if (v < 0 && this.pieces.has(p.id)) this.changeHp(p, v, this.needWound(n));
                     }
                     const gain = effects.reduce((t, [, v]) => t + Math.max(0, v), 0) +
                         (sleepHeals ? this.needRule('hungerHighHp', p) : 0);

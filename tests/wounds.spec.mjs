@@ -28,8 +28,8 @@ test('each loss of HP is a wound of its type, oldest first; a critical one lower
         g.damage(c, 0, null, null, {crit:4});
         out.push(wounds(c), g.hpOf(c), g.maxHpOf(c));
         // Hunger aggregates; a fall's a crush
-        g.changeHp(c, -1, 'hunger');
-        g.changeHp(c, -1.5, 'hunger');
+        g.changeHp(c, -1, 'starvation');
+        g.changeHp(c, -1.5, 'starvation');
         g.damage(c, 1, null, null, {type:'crush'});
         out.push(wounds(c), g.hpOf(c), c.wounds.map(w => w.id).every((id, i, a) => !i || id > a[i - 1]));
         return out;
@@ -37,7 +37,7 @@ test('each loss of HP is a wound of its type, oldest first; a critical one lower
     expect(r).toEqual([
         [], false,
         [['injury', 3, false], ['injury', 4, true]], 13, 16,
-        [['injury', 3, false], ['injury', 4, true], ['hunger', 2.5, false], ['crush', 1, false]], 9.5, true
+        [['injury', 3, false], ['injury', 4, true], ['starvation', 2.5, false], ['crush', 1, false]], 9.5, true
     ]);
 });
 
@@ -46,7 +46,7 @@ test('healing closes wounds oldest first, partly too; only healing that heals cr
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.damage(c, 3, null);
         g.damage(c, 0, null, null, {crit:4});
-        g.changeHp(c, -2, 'hunger');
+        g.changeHp(c, -2, 'starvation');
         g.heal(c, 4);
         out.push(wounds(c), g.hpOf(c), g.maxHpOf(c));
         // Healed to its lowered max: hurt only to what heals critical wounds
@@ -58,7 +58,7 @@ test('healing closes wounds oldest first, partly too; only healing that heals cr
         return out;
     }, WOUNDS);
     expect(r).toEqual([
-        [['injury', 4, true], ['hunger', 1, false]], 15, 16,
+        [['injury', 4, true], ['starvation', 1, false]], 15, 16,
         [['injury', 4, true]], 16, false, true,
         [['injury', 1, true], ['injury', 2, false]], 17, 19
     ]);
@@ -133,4 +133,25 @@ test('the character sheet lists the wounds, newest first', async ({page}) => {
     await page.keyboard.press('h');
     await expect(page.locator('.myt-SheetRow').filter({has:page.getByText('Wounds', {exact:true})}))
         .toContainText('critical injury, 4 HP, cut, 2 HP (treated)');
+});
+
+test('a need\'s wound is its own type: thirst\'s dehydration, hunger\'s starvation, fatigue\'s exhaustion', async ({page}) => {
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), rules = g.gameMap.rules;
+        // (Parched and starving: HP lost each turn, as much each; nothing for the rest)
+        Object.assign(rules, {thirstLowHp:'-1', hungerLowHp:'-1', fatigueLowHp:'0', thirstHighHp:'0', hungerHighHp:'0',
+            fatigueHighHp:'0', thirstTurnTick:'0', hungerTurnTick:'0', fatigueTurnTick:'0'});
+        g.setNeed(c, 'thirst', 0);
+        g.setNeed(c, 'hunger', 0);
+        g.tickNeeds();
+        const once = wounds(c);
+        g.tickNeeds();
+        return [['thirst', 'hunger', 'fatigue'].map(n => g.needWound(n)), once.map(w => w[0]),
+            once[0][1] > 0 && once[0][1] === once[1][1], wounds(c).map(([type, n]) => [type, n / once[0][1]])];
+    }, WOUNDS);
+    expect(r).toEqual([
+        ['dehydration', 'starvation', 'exhaustion'],
+        ['dehydration', 'starvation'], true,
+        [['dehydration', 2], ['starvation', 2]]
+    ]);
 });
