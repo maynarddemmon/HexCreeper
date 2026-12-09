@@ -44,7 +44,8 @@
     
     const {
             attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, rollD100
+            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, rollD100,
+            OUTCOME_CRIT, OUTCOME_MISS, OUTCOME_FUMBLE
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -236,7 +237,7 @@
                     .reduce((n, it) => n + this.misfitOf(p, it), 0),
                 vars = {...this.statVars(p), dodge:this.skillValue(p, pkg.Skills.SKILL_DODGE)},
                 defense = Math.floor(evaluate(this.gameMap.rules.defense, DEFENSE_VARS, vars)) || 0;
-            return defense + this.wornBonus(p, 'defense') + this.misfitAdj(misfit);
+            return defense + this.wornBonus(p, 'defense') + this.misfitAdj(misfit) + this.effectDefense(p);
         },
         
         /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
@@ -484,14 +485,20 @@
             const [lx, ly] = solid && attack && attack.kind !== 'melee' ? this.cellBefore(a, t) : [t.x, t.y];
             return this.flight(a, attack, lx, ly, () => {
                 const roll = rollD100(() => this.combatRoll()),
+                    chance = this.thingHitChance(a, t, solid, attack),
+                    // (A critical hit, or a fumble: see Combat.critOdds, outcomeOf)
+                    outcome = this.outcomeOf(roll, chance, this.critOdds(a, null, chance)),
                     {x, y} = t;
-                let broken = false;
-                if (roll > this.thingHitChance(a, t, solid, attack)) {
+                let broken = false, lost = false;
+                if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
                     this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
+                    if (outcome === OUTCOME_FUMBLE) lost = this.fumble(a, attack);
                 } else {
-                    broken = solid ? this.damageWall(t, a, attack) : this.damageFixture(t, a, attack);
+                    const crit = outcome === OUTCOME_CRIT;
+                    if (crit) this.fx(x, y, i18n('fx-crit'), '--dmg', {});
+                    broken = solid ? this.damageWall(t, a, attack, crit) : this.damageFixture(t, a, attack, crit);
                 }
-                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly);
+                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly, lost);
                 return broken;
             });
         },
@@ -507,8 +514,9 @@
         
         /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown (no
             longer equipped, if it was: a spear), or of the ammo, lands there (ammo that
-            doesn't break: see above); into a hole, it's lost. */
-        spendMissile: function(p, attack, x, y) {
+            doesn't break: see above); into a hole, it's lost; broken (a fumble's: see
+            Combat.fumble), it's gone. */
+        spendMissile: function(p, attack, x, y, broken = false) {
             let one = null;
             if (attack.kind === 'thrown') {
                 one = this.takeOut(p, attack.item, 1);
@@ -518,6 +526,10 @@
                     odds = evaluate(this.gameMap.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0;
                 one = this.takeOut(holder, item, 1);
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
+            }
+            if (broken && one) {
+                this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
+                one = null;
             }
             // (Into a hole, it's lost: for now, gone)
             if (one && this.isHole(x, y)) {

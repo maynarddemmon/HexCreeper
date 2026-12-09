@@ -56,6 +56,14 @@
             ].join(', ');
         },
         
+        /*  An attack's chance to hit, chance (in %), in words: with its chance of a
+            critical hit (attacker a's on d, a piece or null: see Combat.critOdds), if
+            that's at least 1% ("60% (6% critical)"). */
+        chanceText = (a, d, chance) => {
+            const crit = Math.floor(game.critOdds(a, d, chance).crit);
+            return crit >= 1 ? i18n('status-chance-crit', chance, crit) : i18n('status-chance', chance);
+        },
+        
         /*  What fixture f holds (see Fixtures.js, holds), in words: "Holds 0.64 L of holy
             water", or that it's dry. */
         heldText = f => {
@@ -102,7 +110,8 @@
                 status = !t ? (V.throwing() ? i18n('status-throw', game.itemName(V.throwing())) : i18n('status-attack')) :
                     !t.target ? i18n(attack.kind === 'thrown' ? 'status-throw-at' : 'status-shoot-at', attack.dist) :
                     i18n('status-attack-' + attack.kind,
-                        thing ? game.thingHitChance(sel, t.target, t.solid, attack) : game.hitChance(sel, t.target, {attack}),
+                        chanceText(sel, thing ? null : t.target, thing ?
+                            game.thingHitChance(sel, t.target, t.solid, attack) : game.hitChance(sel, t.target, {attack})),
                         formatRange(thing ? game.damageAgainstThing(sel, t) : game.damageAgainst(sel, t.target, attack)),
                         attack.dist);
             } else if (V.useMode) {
@@ -133,8 +142,8 @@
                     // would do against each other.
                     status = statusLines(enemy.name, enemy.description, formatEffects(at));
                     if (sel?.owner === 'player') {
-                        status = statusLines(status, i18n('status-odds', game.hitChance(sel, at),
-                            formatRange(game.damageAgainst(sel, at)), game.hitChance(at, sel),
+                        status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
+                            formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),
                             formatRange(game.damageAgainst(at, sel))));
                         // Who's flanked (see Combat.flanking), as the odds have it
                         for (const [who, q] of [['it', at], ['you', sel]]) {

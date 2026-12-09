@@ -27,6 +27,8 @@
 	"flankSplit":4,
 	"flankOpposite":5,
 	"damageRoll":"min + floor(roll * (max - min + 1))",
+	"critChance":"0",
+	"fumbleChance":"0",
 	"damageBonus":"(str - 10) / 2",
 	"penetrationBonus":"(str - 10) / 4",
 	"thrownAccuracy":"dex + level",

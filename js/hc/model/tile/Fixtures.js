@@ -453,11 +453,12 @@
         },
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
-            damage roll less its DR, knocking off its material's debris (see
+            damage roll (a critical hit's, crit true: see Combat.rollDamage) less its DR,
+            knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). */
-        damageFixture: function(f, attacker, attack = null) {
-            const dmg = this.rollDamage(attacker, attack) -
+        damageFixture: function(f, attacker, attack = null, crit = false) {
+            const dmg = this.rollDamage(attacker, attack, crit) -
                 this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
             let broken = false;
             if (dmg > 0) {

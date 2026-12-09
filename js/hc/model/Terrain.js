@@ -505,9 +505,10 @@
             (see GameMap.reliefAt), with the surface mix its solid leaves on it
             (Solids.js), if there is one; what's spilled round it can run there (see
             Flow.settleAround). */
-        damageWall: function(wall, attacker, attack = null) {
+        damageWall: function(wall, attacker, attack = null, crit = false) {
             const solid = this.solidOf(wall),
-                dmg = this.rollDamage(attacker, attack) - this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
+                dmg = this.rollDamage(attacker, attack, crit) -
+                    this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
             let broken = false;
             if (dmg > 0) {
                 wall.hp -= dmg;

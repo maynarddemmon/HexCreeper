@@ -182,8 +182,9 @@
                 d = e.d && logName(e.d, !e.a);
             let text;
             switch (e.kind) {
-                case 'hit': text = i18n('log-hit', a, d, e.roll, e.chance, e.dmg); break;
-                case 'soak': text = i18n('log-soak', a, d, e.roll, e.chance); break;
+                case 'hit': text = i18n(e.crit ? 'log-crit' : 'log-hit', a, d, e.roll, e.chance, e.dmg); break;
+                case 'soak': text = i18n(e.crit ? 'log-crit-soak' : 'log-soak', a, d, e.roll, e.chance); break;
+                case 'fumble': text = i18n('log-fumble-' + e.what, a, e.item); break;
                 case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;
                 case 'harm': text = i18n('log-harm', d, e.dmg); break;
                 case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;

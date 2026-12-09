@@ -248,7 +248,7 @@ test('T: a menu of what it can throw (none for one thing), then a click throws',
             a = g.attackOption(c, e, c.inventory.items.find(it => it.id === id));
         return [g.hitChance(c, e, {attack:a}), g.damageAgainst(c, e, a).join('–')];
     }, ids.darts);
-    await expect(page.getByText(T('status-attack-thrown', odds[0], odds[1], 3))).toBeVisible();
+    await expect(page.getByText(T('status-attack-thrown', T('status-chance', odds[0]), odds[1], 3))).toBeVisible();
     await page.mouse.click(x, y);
     expect(await mode()).toEqual([false, null, false]);
     expect(await page.evaluate(() => hc.app.game.groundAt(3, 0)?.inventory.items.map(it => it.kind))).toEqual(['dart']);

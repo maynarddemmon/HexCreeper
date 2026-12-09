@@ -83,7 +83,14 @@
     Then its damage, rolled (the damageRoll rule, of the range and two rolls from 0 up to
     1) from its range plus the damageBonus rule (of the attack's skill too), less the target's
     armor after the attacker's penetration (its weapon's plus the penetrationBonus rule),
-    which can't go below 0: armor can soak a hit completely. No criticals or fumbles yet.
+    which can't go below 0: armor can soak a hit completely.
+    
+    Critical hits and fumbles are on the same roll (see critOdds, outcomeOf): a roll at or
+    under the critChance rule's is a critical hit (the most its weapon does, before its
+    damage bonus, on top of what's rolled: see rollDamage), and one in the top
+    fumbleChance rule's a fumble (see fumble: off balance, a dropped weapon, or what's
+    thrown or shot broken), both of the hit chance and the attacker's Luck less its
+    target's (see Skills.js: Luck).
     Rolls come from the game's seed, in turn, so a game plays the same again.
     
     Fighting enemies earns their xp, by skill, and shares some up the links (see
@@ -127,11 +134,18 @@
             VAR_LEVEL, STAT_VARS, DAMAGE_VARS,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
-            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100,
-            HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER
+            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100, clamp,
+            HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER, CRIT_VARS,
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE
         } = pkg,
+        {I18N:{get:i18n}} = myt,
         
         HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
+        
+        // What a fumble does (see fumble)
+        FUMBLE_OFF_BALANCE = 'off_balance',
+        FUMBLE_DROP = 'drop',
+        FUMBLE_BREAK = 'break',
         
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
@@ -774,18 +788,89 @@
         },
         
         /*  A roll of attacker a's damage, before armor (the damageRoll rule, of its range
-            and two rolls), a whole number, not below 0. */
-        rollDamage: function(a, attack) {
+            and two rolls), a whole number, not below 0. A critical hit (crit true) does the
+            most its weapon does (or what's thrown or shot: see attackDamage), before its
+            damage bonus, on top of that (see critBonus). */
+        rollDamage: function(a, attack, crit = false) {
             const [min, max] = this.damageRange(a, attack);
-            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
+            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll()) +
+                (crit ? this.critBonus(a, attack) : 0);
+        },
+        
+        /*  What a critical hit by attacker a (with attack) adds to the damage rolled: the
+            most its weapon does, before its damage bonus (see attackDamage). */
+        critBonus: function(a, attack) {return this.attackDamage(a, attack)[0][1];},
+        
+        /*  Piece p's luck, for criticals and fumbles: its Luck's value (see Skills.js); a
+            wall's or a fixture's (anything with no species), 0. */
+        luckOf: function(p) {return p?.species !== undefined ? this.skillValue(p, pkg.Skills.SKILL_LUCK) : 0;},
+        
+        /*  How likely attacker a's attack on d (a piece, or null for a wall or a fixture)
+            is to be a critical hit and to be a fumble, given how likely it is to hit
+            (chance, in %): {crit, fumble}, in %, the critChance and fumbleChance rules',
+            of chance and their luck (a's less d's, from -100 to 100: see luckOf), no more
+            than the hit chance and the miss chance. */
+        critOdds: function(a, d, chance) {
+            const rules = this.gameMap.rules,
+                vars = {chance, luck:clamp(this.luckOf(a) - this.luckOf(d), -100, 100)};
+            return {
+                crit:clamp(evaluate(rules.critChance, CRIT_VARS, vars) || 0, 0, chance),
+                fumble:clamp(evaluate(rules.fumbleChance, CRIT_VARS, vars) || 0, 0, 100 - chance)
+            };
+        },
+        
+        /*  What an attack's d100 roll comes to, against its hit chance (chance, in %) and
+            its odds (see critOdds): OUTCOME_CRIT (no more than odds.crit), OUTCOME_HIT (no
+            more than chance), OUTCOME_FUMBLE (in the top odds.fumble) or OUTCOME_MISS. */
+        outcomeOf: function(roll, chance, odds) {
+            return roll <= odds.crit ? OUTCOME_CRIT : roll <= chance ? OUTCOME_HIT :
+                roll > 100 - odds.fumble ? OUTCOME_FUMBLE : OUTCOME_MISS;
+        },
+        
+        /*  Attacker a fumbles its attack (with attack, if given: see Attacks.attackOption):
+            one of these, picked by the rules' weights (fumbleOffBalance, fumbleDrop,
+            fumbleBreak) from those that can happen: it's off balance (EFFECT_OFF_BALANCE,
+            till its next turn: through the enemies' turn for one of yours, through yours for
+            an enemy); a melee attacker with a weapon drops it, onto its own cell; what's
+            thrown or shot breaks. Logged, and shown. Returns whether what's thrown or shot
+            broke (see Attacks.spendMissile). */
+        fumble: function(a, attack) {
+            const rules = this.gameMap.rules,
+                melee = !attack || attack.kind === 'melee',
+                weapon = melee ? this.equippedIn(a, 'weapon') : null,
+                options = [
+                    [FUMBLE_OFF_BALANCE, rules.fumbleOffBalance], [FUMBLE_DROP, weapon ? rules.fumbleDrop : 0],
+                    [FUMBLE_BREAK, melee ? 0 : rules.fumbleBreak]
+                ].filter(([, w]) => w > 0),
+                total = options.reduce((n, [, w]) => n + w, 0);
+            let r = this.combatRoll() * total,
+                what = FUMBLE_OFF_BALANCE;
+            for (const [id, w] of options) {
+                if (r < w) {
+                    what = id;
+                    break;
+                }
+                r -= w;
+            }
+            if (what === FUMBLE_OFF_BALANCE) {
+                this.addEffect(a, EFFECT_OFF_BALANCE, a.owner === 'player' ? 1 : 2);
+            } else if (what === FUMBLE_DROP) {
+                const it = this.takeOut(a, weapon, weapon.count ?? 1);
+                this._unequip(it);
+                this.addItem(this.groundAt(a.x, a.y, true), it, true);
+            }
+            this.logCombat({kind:OUTCOME_FUMBLE, a:this.whoOf(a), what, item:weapon ? this.itemLabel(weapon) : null});
+            this.fx(a.x, a.y, i18n('fx-fumble'), '--miss', {follow:a.id});
+            return what === FUMBLE_BREAK;
         },
         
         /*  How likely each amount of damage is when attacker a hits piece d (with attack,
             if given: see Attacks.js), after its armor: an array, [k] the chance (0 to 1)
             that a hit does k. Worked out from the damageRoll rule over an even grid of
             ODDS_STEPS by ODDS_STEPS rolls, so it's exact for one roll over a range whose
-            size divides ODDS_STEPS, and close otherwise. */
-        damageOdds: function(a, d, attack) {
+            size divides ODDS_STEPS, and close otherwise. With critShare (0 to 1), that share
+            of the hits are critical hits (see rollDamage, critBonus). */
+        damageOdds: function(a, d, attack, critShare = 0) {
             const [min, max] = this.damageRange(a, attack),
                 armor = this.armorAgainst(a, this.armorOf(d), attack),
                 rules = this.gameMap.rules,
@@ -802,10 +887,15 @@
                 }
                 ROLL_ODDS.set(memo, raw);
             }
-            const odds = [];
+            const odds = [],
+                bonus = critShare > 0 ? this.critBonus(a, attack) : 0,
+                add = (k, v) => {
+                    const at = Math.max(0, k - armor);
+                    odds[at] = (odds[at] ?? 0) + v;
+                };
             raw.forEach((v, k) => {
-                const at = Math.max(0, k - armor);
-                odds[at] = (odds[at] ?? 0) + v;
+                add(k, v * (1 - critShare));
+                if (critShare > 0) add(k + bonus, v * critShare);
             });
             return Array.from(odds, v => v ?? 0);
         },
@@ -854,18 +944,23 @@
         strike: function(a, d, attack) {
             // (What a throw or a shot does shows once it lands: see Animation.flight)
             return this.flight(a, attack, d.x, d.y, () => {
-                let lost = [];
+                let lost = [], broken = false;
                 const roll = rollD100(() => this.combatRoll()),
                     chance = this.hitChance(a, d, attack ? {attack} : null),
-                    entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance},
+                    // (A critical hit, or a fumble: see critOdds, outcomeOf)
+                    outcome = this.outcomeOf(roll, chance, this.critOdds(a, d, chance)),
+                    crit = outcome === OUTCOME_CRIT,
+                    entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}},
                     {x, y} = d;
                 // (What a stops and what it does earns xp: see Skills.js)
-                if (roll > chance) {
+                if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
                     this.logCombat({kind:'miss', ...entry});
                     this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
                     this.defended(d, a, [[pkg.Skills.SKILL_DODGE, 1]], 1);
+                    if (outcome === OUTCOME_FUMBLE) broken = this.fumble(a, attack);
                 } else {
-                    const rolledDmg = this.rollDamage(a, attack),
+                    if (crit) this.fx(d.x, d.y, i18n('fx-crit'), '--dmg', {});
+                    const rolledDmg = this.rollDamage(a, attack, crit),
                         armor = this.armorAgainst(a, this.armorOf(d), attack),
                         dmg = Math.max(0, rolledDmg - armor);
                     if (rolledDmg > 0 && armor > 0) {
@@ -879,7 +974,7 @@
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
                     }
                 }
-                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y);
+                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y, broken);
                 return lost;
             });
         },

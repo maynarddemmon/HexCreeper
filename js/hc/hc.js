@@ -99,6 +99,7 @@
         
         // Status Effects (the ones the code uses: see Effects.js)
         EFFECT_EXHAUSTED:'exhausted',
+        EFFECT_OFF_BALANCE:'off_balance', // after a fumble (see Combat.fumble)
         EFFECT_RALLYING:'rallying',
         EFFECT_RALLIED:'rallied',
         EFFECT_SETTLING:'settling',
@@ -181,6 +182,14 @@
         FIRST_AID_VARS: ['value'], // the firstAidHeal rule's: First Aid's value
         LOCK_VARS: ['skill'], // the lockPickBreak rule's: Lockpicking's level
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
+        // the critChance and fumbleChance rules' (see Combat.critOdds): the hit chance (in
+        // %), and the attacker's luck less its target's (-100 to 100)
+        CRIT_VARS: ['chance', 'luck'],
+        // What an attack's roll comes to (see Combat.outcomeOf)
+        OUTCOME_CRIT: 'crit',
+        OUTCOME_HIT: 'hit',
+        OUTCOME_MISS: 'miss',
+        OUTCOME_FUMBLE: 'fumble',
         COST_VARS: ['coreLevel', 'maxLevel', 'levels'], // the cost rules': your core's level, your highest, and your pieces' together (see Game.costRule)
         
         // Terrain heights (see Terrain.js): a cell's top is in steps of a tenth of a meter

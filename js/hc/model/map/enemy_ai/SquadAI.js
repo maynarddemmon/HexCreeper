@@ -529,7 +529,11 @@
                         what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : '',
                         k = a.id + '>' + d.id + ':' + kind + what;
                     if (!odds.has(k)) {
-                        const o = this.game.damageOdds(a, d, attack);
+                        // (Some of its hits critical, as they'd be from where they stand now:
+                        // see Combat.critOdds)
+                        const chance = this.game.hitChance(a, d, attack ? {attack} : null),
+                            crit = Math.floor(this.game.critOdds(a, d, chance).crit),
+                            o = this.game.damageOdds(a, d, attack, chance > 0 ? crit / chance : 0);
                         odds.set(k, {odds:o, mean:o.reduce((s, c, n) => s + c * n, 0)});
                     }
                     return odds.get(k);

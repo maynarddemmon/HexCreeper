@@ -20,6 +20,8 @@
     And by its data:
         statAdj     {stat:n}: added to the piece's stats while it lasts (see
                     Needs.statVars).
+        defenseAdj  added to the piece's defense while it lasts (see
+                    Attacks.defenseOf): off balance, after a fumble (see Combat.fumble).
         hurts       HP it takes each turn (see Liquids.tickBodies: it can kill).
         bloodAlcohol, sleeps, wakesAt, rousableAt
                     drink (tipsy, drunk, smashed, passed out, alcohol poisoning): the blood
@@ -45,9 +47,11 @@
             Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)) &&
             [e.muted, e.hidden, e.sleeps].every(isFlag) && isText(e.wakesAt) && isText(e.rousableAt) &&
             (e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0)) &&
-            (e.hurts === undefined || (Number.isFinite(e.hurts) && e.hurts >= 0)) ? {
+            (e.hurts === undefined || (Number.isFinite(e.hurts) && e.hurts >= 0)) &&
+            (e.defenseAdj === undefined || Number.isFinite(e.defenseAdj)) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
-                statAdj:{...statAdj}, hurts:e.hurts ?? 0, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
+                statAdj:{...statAdj}, defenseAdj:e.defenseAdj ?? 0,
+                hurts:e.hurts ?? 0, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
                 wakesAt:e.wakesAt || null, rousableAt:e.rousableAt || null
             } : null;
     });
@@ -81,6 +85,11 @@
                 for (const [s, n] of Object.entries(pkg.effects.get(e.id)?.statAdj ?? {})) out[s] = (out[s] ?? 0) + n;
             }
             return out;
+        },
+        
+        /*  What piece p's effects add to its defense (see defenseAdj, above). */
+        effectDefense: function(p) {
+            return (p.effects ?? []).reduce((n, e) => n + (pkg.effects.get(e.id)?.defenseAdj ?? 0), 0);
         },
         
         /*  Piece p's drink effect (see bloodAlcohol, above): {id, countdown}, or undefined. */

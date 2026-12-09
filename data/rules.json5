@@ -229,6 +229,26 @@
 		// more than 0). E.g. "min + floor((roll + roll2) * (max - min + 1) / 2)" for two dice.
 		// The damage bonuses are of the attack's skill too (skill and value, as accuracy's).
 		"damageRoll":"min + floor(roll * (max - min + 1))",
+		
+		// Critical hits and fumbles (see js/hc/model/Combat.js: critOdds, fumble), on the
+		// attack's own d100 roll: one at or under critChance is a critical hit (no more than
+		// the hit chance), and one in the top fumbleChance a fumble (no more than the miss
+		// chance), both in %, of chance (the hit chance) and luck (the attacker's Luck less
+		// its target's: a wall or a fixture has none; from -100 to 100). A tenth of the hit
+		// chance criticals and a twentieth of the miss chance fumbles, at least 1% each; luck
+		// scales them, criticals doubled at +100 and halved at -100, fumbles halved at +100
+		// and doubled at -100. A critical hit does the most its weapon (or what's thrown or
+		// shot) does, before the damage bonus, on top of what's rolled: from 100% to 200%.
+		"critChance":"Math.max(1, chance / 10) * (luck >= 0 ? 1 + luck / 100 : 1 + luck / 200)",
+		"fumbleChance":"Math.max(1, (100 - chance) / 20) * (luck >= 0 ? 1 - luck / 200 : 1 - luck / 100)",
+		// What a fumble does, picked by these weights from those that can happen: the attacker
+		// is off balance (the off_balance effect, till its next turn); a melee attacker drops
+		// its weapon (onto its own cell); what's thrown or shot breaks (not landing by the
+		// target).
+		"fumbleOffBalance":6,
+		"fumbleDrop":2,
+		"fumbleBreak":2,
+		
 		"damageBonus":"(str - 10) / 2 + Math.max(0, skill) / 10",
 		"penetrationBonus":"(str - 10) / 4",
 		
@@ -547,6 +567,12 @@
 			"name":"Rallying",
 			"description":"Gets back some HP at the end of each turn.",
 			"icon":"heart-pulse"
+		},
+		"off_balance":{
+			"name":"Off balance",
+			"description":"Fumbled an attack: easier to hit until its next turn.",
+			"icon":"shield-minus",
+			"defenseAdj":-10
 		},
 		"rallied":{
 			"name":"Rallied",

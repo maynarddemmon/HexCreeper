@@ -23,7 +23,7 @@
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS
+            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -116,6 +116,13 @@
             rnum('flankSplit', 0, 100, 0.5),
             rnum('flankOpposite', 0, 100, 0.5),
             rexpr('damageRoll', DAMAGE_VARS),
+            // Critical hits and fumbles (see Combat.critOdds, fumble): how likely each is (in
+            // %, of the hit chance and luck), and how likely each thing a fumble does is
+            rexpr('critChance', CRIT_VARS),
+            rexpr('fumbleChance', CRIT_VARS),
+            rnum('fumbleOffBalance', 0, 100),
+            rnum('fumbleDrop', 0, 100),
+            rnum('fumbleBreak', 0, 100),
             rexpr('damageBonus', ATTACK_VARS),
             rexpr('penetrationBonus', STAT_VARS),
             // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,
