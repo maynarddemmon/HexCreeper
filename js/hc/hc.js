@@ -251,9 +251,12 @@
             // What's spilled (see RenderTerrain.drawSpill, pieceOf): cells next to each other
             // with the same fluid on them, each covering at least
             // drawnTogetherFluidCoverageThreshold of its cell (a share, 0 to 1), are drawn as
-            // one shape, smooth across the edges between them.
+            // one shape, smooth across the edges between them; in the band below it
+            // (drawnTogetherFluidCoverageBand, a share too) less and less so, the necks
+            // between them narrowing and parting as they thin.
             SPILL:{
-                drawnTogetherFluidCoverageThreshold:0.5
+                drawnTogetherFluidCoverageThreshold:0.5,
+                drawnTogetherFluidCoverageBand:0.15
             },
             
             // Open ground's grid lines (see RenderTerrain.drawTerrain): only in sight, and none zoomed

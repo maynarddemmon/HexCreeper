@@ -314,14 +314,23 @@ test('drawn together: cells next to each other with the same fluid, each coverin
             })(),
             round:hc.hex.dirs.every(([dx, dy]) => meet(mx, my, dx, dy))
         };
-        // (With the threshold above them, apart)
-        hc.cfg.SPILL.drawnTogetherFluidCoverageThreshold = 0.7;
+        // (With the threshold, less its band, above them, apart; just above them, in the
+        // band, still together; with no band, apart)
+        const S = hc.cfg.SPILL;
+        S.drawnTogetherFluidCoverageThreshold = 0.8;
         draw();
         out.above = meet(c.x + 2, c.y);
-        hc.cfg.SPILL.drawnTogetherFluidCoverageThreshold = 0.5;
+        S.drawnTogetherFluidCoverageThreshold = 0.61;
+        draw();
+        out.band = meet(c.x + 2, c.y);
+        S.drawnTogetherFluidCoverageBand = 0;
+        draw();
+        out.noBand = meet(c.x + 2, c.y);
+        S.drawnTogetherFluidCoverageThreshold = 0.5;
+        S.drawnTogetherFluidCoverageBand = 0.15;
         return out;
     });
-    expect(r).toMatchObject({together:true, apart:false, hole:true, round:true, above:false});
+    expect(r).toMatchObject({together:true, apart:false, hole:true, round:true, above:false, band:true, noBand:false});
     for (const s of r.shares) {
         expect(s).toBeGreaterThan(0.55);
         expect(s).toBeLessThan(0.65);

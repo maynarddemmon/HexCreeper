@@ -49,6 +49,7 @@
         SPILL_FIELD_REACH = 1,
         SPILL_FIELD_NOISE = 0.12,
         SPILL_FULL_WEIGHT = 4,
+        SPILL_BAND_REACH = 0.85,
         SPILL_WEIGHT_PASSES = 2,
         SPILL_WEIGHTS = 400,
         SPILL_GRID = 30,
@@ -191,8 +192,8 @@
         // ---- Spills drawn together ----
         /*  The cells next to cell (x, y) whose spill (see spillOf) is drawn together with
             this one's (spill: see pieceOf): by hex.dirs, its spill where it has the same fluid
-            on it (its main one), both covering at least
-            cfg.SPILL.drawnTogetherFluidCoverageThreshold, else null; or null if none is. */
+            on it (its main one), both covering at least joinLeast, else null; or null if none
+            is. */
         // (What's worked out for each cell in the drawing under way: see drawTerrain)
         frame = {joins:new Map(), weights:new Map(), pieces:new Map()},
         joinsOf = (spill, x, y) => {
@@ -203,7 +204,7 @@
             return v;
         },
         cellJoins = (spill, x, y) => {
-            const least = pkg.cfg.SPILL.drawnTogetherFluidCoverageThreshold,
+            const least = joinLeast(),
                 game = pkg.app.game;
             if (!(spill.cover >= least)) return null;
             let any = false;
@@ -220,13 +221,22 @@
             where a field, each cell's bump (fieldBump: its weight, out to SPILL_FIELD_REACH,
             a cell's width, so only the cells next to it reach into it) added up, comes to
             at least 1, give or take SPILL_FIELD_NOISE (a ripple by where it is, see
-            fieldNoise, so its edge isn't round). A full cell's weight is SPILL_FULL_WEIGHT,
+            fieldNoise, so its edge isn't round); less far for a cell in the band below the
+            threshold (see reachOf). A full cell's weight is SPILL_FULL_WEIGHT,
             enough to cover the whole edge it shares; another's, as it has to be to cover as
             much of its cell as it does, given the cells next to it drawn together with it at
             theirs, worked out SPILL_WEIGHT_PASSES times over, each from the last (at first,
             the weight that alone would: see baseWeight): less than 0 where they'd cover more
             of it than that, so it has a dry hole in its middle. */
-        fieldBump = (w, d) => d >= SPILL_FIELD_REACH ? 0 : w * (1 - (d / SPILL_FIELD_REACH) ** 2) ** 3,
+        fieldBump = (w, d, reach = SPILL_FIELD_REACH) => d >= reach ? 0 : w * (1 - (d / reach) ** 2) ** 3,
+        // (The least a cell can cover to be drawn together: the threshold, less its band)
+        joinLeast = () => pkg.cfg.SPILL.drawnTogetherFluidCoverageThreshold - pkg.cfg.SPILL.drawnTogetherFluidCoverageBand,
+        /*  How far a cell's bump reaches, its spill covering share of it: SPILL_FIELD_REACH
+            from the threshold up; in the band below it, less and less, down to
+            SPILL_BAND_REACH of it at its foot, where it hardly reaches past its own cell; so
+            as a run of them thins, the necks between them narrow and part, not all at once. */
+        reachOf = share => SPILL_FIELD_REACH * (SPILL_BAND_REACH + (1 - SPILL_BAND_REACH) *
+            clamp((share - joinLeast()) / Math.max(1e-9, pkg.cfg.SPILL.drawnTogetherFluidCoverageBand), 0, 1)),
         fieldNoise = (wx, wy) => (Math.sin(7.3 * wx + 2.1 * wy) + Math.sin(-3.7 * wx + 6.9 * wy + 1.7) +
             Math.sin(2.9 * wx - 5.3 * wy + 4.1)) / 3,
         // (The points the field's worked out at, about a cell's middle, and of them, those in
@@ -242,36 +252,41 @@
             }
             return inside;
         })(),
-        // (Alone, how much of its cell a weight covers, without the ripple: by SPILL_WEIGHTS steps)
-        weightCovers = Array.from({length:SPILL_WEIGHTS + 1}, (_, i) => {
-            const w = SPILL_FULL_WEIGHT * i / SPILL_WEIGHTS;
-            return gridInside.filter(([px, py]) => fieldBump(w, Math.hypot(px, py)) >= 1).length / gridInside.length;
+        // (How much of a cell a circle about its middle covers, by SPILL_WEIGHTS steps out to
+        // its corners)
+        circleCovers = Array.from({length:SPILL_WEIGHTS + 1}, (_, i) => {
+            const r = HEX_RADIUS * i / SPILL_WEIGHTS;
+            return gridInside.filter(([px, py]) => Math.hypot(px, py) <= r).length / gridInside.length;
         }),
-        // The weight that alone covers share of a cell
-        baseWeight = share => {
+        // The weight that alone covers share of a cell, its bump reaching reach (without the
+        // ripple: a circle as far out as covers that much)
+        baseWeight = (share, reach) => {
             if (share >= 1) return SPILL_FULL_WEIGHT;
-            const i = weightCovers.findIndex(c => c >= share);
-            return SPILL_FULL_WEIGHT * (i < 0 ? 1 : i / SPILL_WEIGHTS);
+            const i = circleCovers.findIndex(c => c >= share),
+                r = HEX_RADIUS * (i < 0 ? 1 : i / SPILL_WEIGHTS) / reach;
+            return r >= 0.98 ? SPILL_FULL_WEIGHT * 2 : 1 / (1 - r * r) ** 3;
         },
-        // (The field over cell (x, y), from its middle: its own weight w, the weights of the
-        // cells next to it, by hex.dirs (0 if not drawn together); less 1 and its ripple)
-        fieldAt = (x, y, w, around) => {
+        // (The field over cell (x, y), from its middle: its own weight w and reach, the
+        // weights and reaches of the cells next to it, by hex.dirs ([w, reach], or 0 if not
+        // drawn together); less 1 and its ripple)
+        fieldAt = (x, y, w, reach, around) => {
             const [cx, cy] = pkg.hex.center(x, y);
             return (px, py) => {
-                let f = fieldBump(w, Math.hypot(px, py));
+                let f = fieldBump(w, Math.hypot(px, py), reach);
                 for (let e = 0; e < 6; e++) {
-                    if (around[e]) f += fieldBump(around[e], Math.hypot(px - NORMALS[e][0], py - NORMALS[e][1]));
+                    if (around[e]) f += fieldBump(around[e][0], Math.hypot(px - NORMALS[e][0], py - NORMALS[e][1]), around[e][1]);
                 }
                 return f - 1 - SPILL_FIELD_NOISE * fieldNoise(cx + px, cy + py);
             };
         },
-        /*  Cell (x, y)'s weight (see above) after pass passes, its spill (see spillOf), the
-            cells next to it drawn together with it, joins (see joinsOf). Each kept. */
+        /*  Cell (x, y)'s [weight, reach] (see above) after pass passes, its spill (see
+            spillOf), the cells next to it drawn together with it, joins (see joinsOf). Each
+            kept. */
         weights = new Map(),
         weightOf = (x, y, spill, joins, pass = SPILL_WEIGHT_PASSES) => {
-            const share = blobShare(spill.cover);
-            if (share >= 1) return SPILL_FULL_WEIGHT;
-            if (pass === 0 || !joins) return baseWeight(share);
+            const share = blobShare(spill.cover), reach = reachOf(share);
+            if (share >= 1) return [SPILL_FULL_WEIGHT, SPILL_FIELD_REACH];
+            if (pass === 0 || !joins) return [baseWeight(share, reach), reach];
             const fk = pkg.cellKey(x, y) * 8 + pass;
             if (frame.weights.has(fk)) return frame.weights.get(fk);
             const around = joins.map((j, e) => {
@@ -279,13 +294,14 @@
                     const [dx, dy] = pkg.hex.dirs[e];
                     return weightOf(x + dx, y + dy, j, joinsOf(j, x + dx, y + dy), pass - 1);
                 }),
-                k = pkg.cellKey(x, y) + ':' + share + ':' + around.map(v => v.toFixed(4)).join();
+                k = pkg.cellKey(x, y) + ':' + share + ':' + reach.toFixed(4) + ':' +
+                    around.map(v => v ? v[0].toFixed(4) + '/' + v[1].toFixed(4) : 0).join();
             let w = weights.get(k);
             if (w === undefined) {
                 if (weights.size > 20000) weights.clear();
                 let lo = -SPILL_FULL_WEIGHT * 2, hi = SPILL_FULL_WEIGHT * 2;
                 for (let i = 0; i < SPILL_WEIGHT_STEPS; i++) {
-                    const mid = (lo + hi) / 2, f = fieldAt(x, y, mid, around),
+                    const mid = (lo + hi) / 2, f = fieldAt(x, y, mid, reach, around),
                         covers = gridInside.filter(([px, py]) => f(px, py) >= 0).length / gridInside.length;
                     if (covers > share) {
                         hi = mid;
@@ -293,7 +309,7 @@
                         lo = mid;
                     }
                 }
-                weights.set(k, w = (lo + hi) / 2);
+                weights.set(k, w = [(lo + hi) / 2, reach]);
             }
             frame.weights.set(fk, w);
             return w;
@@ -307,17 +323,19 @@
         pieceOf = (spill, x, y, joins) => {
             const fk = pkg.cellKey(x, y);
             if (frame.pieces.has(fk)) return frame.pieces.get(fk);
-            const w = weightOf(x, y, spill, joins),
+            const [w, reach] = weightOf(x, y, spill, joins),
                 around = joins.map((j, e) => {
                     if (!j) return 0;
                     const [dx, dy] = pkg.hex.dirs[e];
                     return weightOf(x + dx, y + dy, j, joinsOf(j, x + dx, y + dy));
                 }),
-                k = pkg.cellKey(x, y) + ':' + w.toFixed(4) + ':' + around.map(v => v.toFixed(4)).join();
+                k = pkg.cellKey(x, y) + ':' + w.toFixed(4) + '/' + reach.toFixed(4) + ':' +
+                    around.map(v => v ? v[0].toFixed(4) + '/' + v[1].toFixed(4) : 0).join();
             let v = pieces.get(k);
             if (!v) {
                 if (pieces.size > 20000) pieces.clear();
-                pieces.set(k, v = fieldRings(fieldAt(x, y, w, around)).map(ring => cutToHex(ring, 0, 0)).filter(r => r.length > 2));
+                pieces.set(k, v = fieldRings(fieldAt(x, y, w, reach, around)).map(ring => cutToHex(ring, 0, 0))
+                    .filter(r => r.length > 2));
             }
             frame.pieces.set(fk, v);
             return v;
@@ -456,7 +474,7 @@
                     const [dx, dy] = pkg.hex.dirs[e],
                         next = spillOf(game.terrainAt(x + dx, y + dy));
                     // (Not where it's drawn together with the next: see pieceOf)
-                    if (next?.main === spill.main && next.cover >= pkg.cfg.SPILL.drawnTogetherFluidCoverageThreshold) continue;
+                    if (next?.main === spill.main && next.cover >= joinLeast()) continue;
                     ctx.beginPath();
                     strip(e);
                     ctx.fillStyle = (above(e) ? -way : way) > 0 ? light : dark;
@@ -824,11 +842,12 @@
                 // What's spilled on it, as a blob (under the fog, faded as much as the fog
                 // covers); covering it all, at its top (a pool's surface, not the floor of its
                 // basin), but not over where it's cut off
+                // (How high its top is: the liquid's, covering it all)
+                const zl = spill?.cover >= 1 ? Math.max(z, Math.min(z + spill.depth, cut)) : z,
+                    skl = zl > z ? s * scaleAt(zl) : sk;
                 if (spill) {
-                    const zl = spill.cover >= 1 ? Math.max(z, Math.min(z + spill.depth, cut)) : z;
                     if (zl > z) {
-                        const skl = s * scaleAt(zl),
-                            cxl = W2 + (wx - camX) * skl,
+                        const cxl = W2 + (wx - camX) * skl,
                             cyl = H2 + (wy - camY) * skl,
                             ptsl = new Array(12);
                         for (let c = 0; c < 6; c++) {
@@ -844,17 +863,18 @@
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
                 // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]; of
                 // the cells round it that stand higher, and of the features that do (each its
-                // footprint swept away from the light: see tall), on it too
+                // footprint swept away from the light: see tall), on it too; on the liquid
+                // that covers it, if any, from as high as that is
                 if (near.length && !wall) {
                     let shades = null;
                     for (const f of tall) {
-                        const ox = f.x - wx, oy = f.y - wy, dz = f.top - z;
+                        const ox = f.x - wx, oy = f.y - wy, dz = f.top - zl;
                         if (dz < 0.05) continue;
                         const len = dz * SHADOW.length;
                         // (Not one too short to see, nor one that doesn't reach it, or falls
                         // past it either side)
                         const along = ox * ux + oy * uy;
-                        if (len * sk < 1 || along > 2 * HEX_RADIUS || -along > len + 2 * HEX_RADIUS ||
+                        if (len * skl < 1 || along > 2 * HEX_RADIUS || -along > len + 2 * HEX_RADIUS ||
                             Math.abs(ox * uy - oy * ux) > 2 * HEX_RADIUS) continue;
                         const swept = f.head.map(([px, py]) => [px + ux * len, py + uy * len]),
                             shape = cutToHex(hullOf([...f.foot, ...swept]), wx, wy);
@@ -866,11 +886,11 @@
                     for (const [dq, dr, ox, oy] of near) {
                         const qx = x + dq,
                             qy = y + dr,
-                            dz = zAt(qx, qy) - z;
+                            dz = zAt(qx, qy) - zl;
                         if (dz < 0.05) continue;
                         const len = dz * SHADOW.length;
                         // (Not one too short to see, nor one that doesn't reach it)
-                        if (len * sk < 1 || -(ox * ux + oy * uy) > len + 2 * HEX_RADIUS) continue;
+                        if (len * skl < 1 || -(ox * ux + oy * uy) > len + 2 * HEX_RADIUS) continue;
                         const ct = game.terrainAt(qx, qy),
                             stands = kindOf(ct) === 'wall' ? game.solidOf(ct) : game.columnOf(ct),
                             a = (stands?.coverage ?? 100) / 100;
@@ -887,7 +907,7 @@
                             ctx.beginPath();
                             for (const shape of shapes) {
                                 shape.forEach(([px, py], i) => {
-                                    const X = W2 + (px - camX) * sk, Y = H2 + (py - camY) * sk;
+                                    const X = W2 + (px - camX) * skl, Y = H2 + (py - camY) * skl;
                                     if (i) {
                                         ctx.lineTo(X, Y);
                                     } else {
