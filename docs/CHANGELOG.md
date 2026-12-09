@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-09
+- **A spill's meniscus** (Maynard): along an edge where the next cell stands higher than the spill's top (a wall, a bank: a pool below its rim, a puddle against a wall), its highlight and shadow are reversed, as the liquid wicks up the side. Was: lit the same along every edge.
 - **Pools graded toward their edges** (Maynard): a caverns pool's floor, a patch's or a stream's, slopes up toward its rim: each cell's depth is the pool's full depth times how many cells in from its edge it is over 3, give or take half a step, at least a step, holding as much liquid as it's deep; the surface stays level. Was: flat, the full depth everywhere. So pools are shallow, and paler, round their edges.
 - **Fixed: needs' AP recovery never applied** (Maynard): since the rules were renamed `…LowAPRecovery`/`…HighAPRecovery` (12-07), the code still looked up `…LowRecovery`/`…HighRecovery`, which no longer existed, so thirst's −0.25 low and +0.1 high to AP recovery did nothing, and the thirst bar never showed green or red for it. The tests set the old names themselves, so they didn't catch it; they use the new ones now.
 - **A spill covering its cell is drawn at its top** (Maynard): a pool's surface at the level of the liquid, not on the floor of its basin (no higher than where the view's cut off). Puddles that don't cover the cell are drawn on the ground as before.

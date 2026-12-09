@@ -216,3 +216,44 @@ test('zoomed out, a blob too small to see isn\'t drawn, and nothing\'s highlight
     expect(near.dark).toBeGreaterThan(0);
     expect(far).toMatchObject({red:2, light:0, dark:0});
 });
+
+test('drawn: along an edge where the next cell stands higher (a bank, a wall), it wicks up the side, lit the other way', async ({page}) => {
+    // A cell full of blood alone on flat ground, then two steps down (a bank all round),
+    // then on flat ground again with a wall across an edge facing the light
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), perMm = hc.TERRAIN_CELL_AREA * 1000,
+            [x, y] = [c.x + 6, c.y];
+        V.panTo(...hc.hex.center(x, y), false, 60);
+        V.stopPan();
+        const ctx = V.canvas.getContext('2d'), d = V.dpr,
+            px = (sx, sy) => [...ctx.getImageData(Math.round(sx * d), Math.round(sy * d), 1, 1).data].slice(0, 3),
+            sum = v => v[0] + v[1] + v[2],
+            // (Just inside each edge, on its top: lighter (1) or darker (-1) than its middle,
+            // or neither (0))
+            edges = (mm, top) => {
+                g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top, mix:{blood:mm * perMm}}));
+                g.world.changed();
+                V.render(performance.now());
+                const z = top / hc.TERRAIN_STEPS_PER_METER + mm / 1000, [wx, wy] = hc.hex.center(x, y),
+                    mid = sum(px(...V.worldToScreen(wx, wy, z)));
+                return hc.hex.dirs.map(([dx, dy]) => {
+                    const [tx, ty] = hc.hex.center(x + dx, y + dy),
+                        v = sum(px(...V.worldToScreen(wx + (tx - wx) * 0.48, wy + (ty - wy) * 0.48, z)));
+                    return v > mid + 30 ? 1 : v < mid - 30 ? -1 : 0;
+                });
+            },
+            flat = edges(60, 0);
+        // (Its ground two steps down: every edge higher than it)
+        const low = edges(60, -2),
+            e = flat.indexOf(1), [dx, dy] = hc.hex.dirs[e];
+        g.gameMap.terrain.set(g.key(x + dx, y + dy), g.makeWall(x + dx, y + dy, 'stone_wall'));
+        return {flat, low, wall:edges(60, 0), e};
+    });
+    // (The edges facing the light lit, facing away shaded, on the flat; the other way round
+    // with every edge above it)
+    expect(r.flat.filter(v => v === 1).length).toBeGreaterThan(0);
+    expect(r.flat.filter(v => v === -1).length).toBeGreaterThan(0);
+    expect(r.low).toEqual(r.flat.map(v => -v));
+    // (The wall's edge: the rest are in its shadow)
+    expect(r.wall[r.e]).toBe(-1);
+});

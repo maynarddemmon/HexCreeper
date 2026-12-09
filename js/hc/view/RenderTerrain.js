@@ -41,6 +41,7 @@
         SPILL_EDGE_MIN_PX = 1,
         
         SPILL_SHADE = 0.3,
+        SPILL_LEVEL_EPS = 0.001, // how much higher (meters) the next cell has to be for it to wick up (see drawSpill)
         SPILL_POINTS = 40,
         
         // ---- Terrain ----
@@ -180,15 +181,43 @@
             highlight along the edge facing the light and a shadow along the one facing away;
             covering it all, the whole cell, its highlight and shadow along each edge facing
             the light or away from it, but where the next cell's covered all over with the
-            same (its main fluid), which runs on from it. Zoomed out, not a blob less than
-            SPILL_MIN_PX across, nor highlights and shadows thinner than SPILL_EDGE_MIN_PX. */
+            same (its main fluid), which runs on from it. Along an edge of the cell where the
+            next cell stands higher than what's spilled (a wall, a bank), it wicks up the
+            side (a meniscus), so it's lit the other way: shadowed facing the light,
+            highlighted facing away (a blob too, where it touches that edge). Zoomed out, not a
+            blob less than SPILL_MIN_PX across, nor highlights and shadows thinner than
+            SPILL_EDGE_MIN_PX. */
         drawSpill = (spill, key, x, y, pts, cx, cy, sk, alpha) => {
             const full = spill.cover >= 1,
                 lit = SPILL_EDGE * sk >= SPILL_EDGE_MIN_PX;
             if (!full && 2 * Math.sqrt(blobShare(spill.cover) * HEX_AREA / Math.PI) * sk < SPILL_MIN_PX) return;
             const [ux, uy] = shadowDir(),
                 light = `rgba(255,255,255,${SPILL_SHADE})`,
-                dark = `rgba(0,0,0,${SPILL_SHADE})`;
+                dark = `rgba(0,0,0,${SPILL_SHADE})`,
+                game = pkg.app.game,
+                // (How high it lies, meters: the cell's ground and its depth)
+                level = (game.terrainAt(x, y)?.top ?? 0) / STEPS + spill.depth,
+                f = 1 - SPILL_EDGE / HEX_APOTHEM,
+                // Whether the cell across edge e stands higher than it (see above)
+                above = e => {
+                    const [dx, dy] = pkg.hex.dirs[e],
+                        t = game.terrainAt(x + dx, y + dy);
+                    return game.isWallRecord(t) || !game.isHoleRecord(t) && (t?.top ?? 0) / STEPS > level + SPILL_LEVEL_EPS;
+                },
+                // How edge e faces the light (1 toward it, -1 away), or 0 if it's side on to it
+                facing = e => {
+                    const [nx, ny] = NORMALS[e], lit = -(nx * ux + ny * uy);
+                    return Math.abs(lit) < 0.25 ? 0 : Math.sign(lit);
+                },
+                // The band along edge e, inside the cell
+                strip = e => {
+                    const [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
+                    ctx.moveTo(cx + ax * sk, cy + ay * sk);
+                    ctx.lineTo(cx + bx * sk, cy + by * sk);
+                    ctx.lineTo(cx + bx * f * sk, cy + by * f * sk);
+                    ctx.lineTo(cx + ax * f * sk, cy + ay * f * sk);
+                    ctx.closePath();
+                };
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.fillStyle = spill.color;
@@ -199,23 +228,15 @@
                     ctx.restore();
                     return;
                 }
-                const f = 1 - SPILL_EDGE / HEX_APOTHEM,
-                    game = pkg.app.game;
                 for (let e = 0; e < 6; e++) {
-                    const [nx, ny] = NORMALS[e],
-                        lit = -(nx * ux + ny * uy);
-                    if (Math.abs(lit) < 0.25) continue;
+                    const way = facing(e);
+                    if (!way) continue;
                     const [dx, dy] = pkg.hex.dirs[e],
                         next = spillOf(game.terrainAt(x + dx, y + dy));
                     if (next?.cover >= 1 && next.main === spill.main) continue;
-                    const [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
                     ctx.beginPath();
-                    ctx.moveTo(cx + ax * sk, cy + ay * sk);
-                    ctx.lineTo(cx + bx * sk, cy + by * sk);
-                    ctx.lineTo(cx + bx * f * sk, cy + by * f * sk);
-                    ctx.lineTo(cx + ax * f * sk, cy + ay * f * sk);
-                    ctx.closePath();
-                    ctx.fillStyle = lit > 0 ? light : dark;
+                    strip(e);
+                    ctx.fillStyle = (above(e) ? -way : way) > 0 ? light : dark;
                     ctx.fill();
                 }
             } else {
@@ -239,6 +260,16 @@
                     return;
                 }
                 ctx.clip();
+                // (Where it touches an edge with higher ground across it, lit the other way:
+                // left out of its own light and shade, then a band along that edge)
+                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e));
+                ctx.save();
+                if (wicks.length) {
+                    ctx.beginPath();
+                    ctx.rect(-1e6, -1e6, 2e6, 2e6);
+                    for (const e of wicks) strip(e);
+                    ctx.clip('evenodd');
+                }
                 // (Its edge facing the light: what moving it away from the light uncovers;
                 // and facing away, toward)
                 for (const [way, shade] of [[1, light], [-1, dark]]) {
@@ -247,6 +278,13 @@
                     path(way * ux * SPILL_EDGE, way * uy * SPILL_EDGE);
                     ctx.fillStyle = shade;
                     ctx.fill('evenodd');
+                }
+                ctx.restore();
+                for (const e of wicks) {
+                    ctx.beginPath();
+                    strip(e);
+                    ctx.fillStyle = facing(e) > 0 ? dark : light;
+                    ctx.fill();
                 }
             }
             ctx.restore();
