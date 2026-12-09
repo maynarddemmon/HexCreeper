@@ -82,6 +82,7 @@
         POOL_GRADE = 3,          // how many cells in from its edge a pool's floor comes down to its full depth (see poolDepth)
         BED_FALL = 1 / 16,       // the least a stream's line falls (steps a world unit along it: see layStream)
         VALLEY = 3,              // how far past a stream's banks the ground is drawn to its line (world units: see bedOf)
+        DOWN_STREAM = 0.3,       // how much further down a stream a cell next to another has to be to be down it from it (world units: see steadyFill)
         CLIMB_COST = 4,          // what a step of rise on a stream's way costs it, as world units of length (see layStream)
         AVOID_COST = 200,        // ...and going through a site it keeps out of if it can
         JITTER = 0.12,           // how far a site moves, as a fraction of the spacing
@@ -1523,14 +1524,14 @@
             for (const [from, to, tk] of [...edges].reverse()) {
                 if (!fixed(from) && level(from) < level(to) + fall(tk)) this.levels.set(from, level(to) + fall(tk));
             }
-            return {sites:wet, finish:() => this.finishStream(spec, edges, pools, gens, sinks, rng, roll, centerOf)};
+            return {sites:wet, finish:() => this.finishStream(spec, edges, inEdges.length, pools, gens, sinks, rng, roll, centerOf)};
         },
         
         /*  Lays stream spec's bed (see bedOf), and if it's of a liquid, its buffer and its
             springs and sinks (see layStream), once every stream's sites have their levels. */
-        finishStream: function(spec, edges, pools, gens, sinks, rng, roll, centerOf) {
-            this.bedOf(spec, edges, pools, rng);
-            const liquid = spec.liquid;
+        finishStream: function(spec, edges, ins, pools, gens, sinks, rng, roll, centerOf) {
+            const along = this.bedOf(spec, edges, pools, rng),
+                liquid = spec.liquid;
             if (liquid) {
                 const name = spec.name,
                     rates = gens.map(() => roll(spec.generatorRate)),
@@ -1552,6 +1553,89 @@
                         e.hole = kinds[i];
                     }
                 });
+                this.steadyFill(spec, edges, ins, along, gens, rates, sinks);
+            }
+        },
+        
+        /*  Fills a liquid stream (spec) as it would stand running steadily, so its springs and
+            sinks start out even, rather than with its bed all but dry and a flood on its way
+            down from its springs, which takes hundreds of turns to get there, its pools
+            swallowing it first. Flow (see Flow.js) gives a seventh of each difference in level
+            a turn, and only what's over its hold, so a stream carrying so much needs to stand
+            so much higher a cell up it. Each bed or pool cell, from its sinks up (along: cell
+            key -> [how far it is from its sink down the stream, its tunnel's key]: see bedOf),
+            stands at least its hold (its liquid's full) over its ground, and high enough over
+            the cells just down the stream from it to give them, a seventh of the difference
+            to each (those at least DOWN_STREAM further down: not across), its share of what
+            runs past it: the springs' up its tunnel (all of them,
+            past the trunk, shared among its tunnels out by the sinks each goes to:
+            edges, the first ins of them in to the trunk), shared among the cells across it
+            there (those as far down it, give or take half a world unit: not its pools'). A
+            pool lies level, as high as the highest of its cells needs. What it lays isn't
+            from the stream's buffer. So a stream carrying more than its fall can (water: a
+            seventh of a liter a turn for each millimeter it falls a cell, across each cell
+            of it) stands deeper. */
+        steadyFill: function(spec, edges, ins, along, gens, rates, sinks) {
+            const liquid = pkg.items.get(spec.liquid),
+                full = liquid.spill?.full ?? 1,
+                flow = liquid.flow ?? 1,
+                perMm = pkg.TERRAIN_CELL_AREA * 1000,
+                total = rates.reduce((s, r) => s + r, 0),
+                // What runs along each tunnel (mL a turn)
+                runs = new Map(),
+                inFrom = new Map(edges.slice(0, ins).map(([from, to, tk]) => [from, [to, tk]])),
+                outTo = new Map(edges.slice(ins).map(([from, to, tk]) => [to, [from, tk]]));
+            gens.forEach((g, i) => {
+                for (let at = g, e; (e = inFrom.get(at)); at = e[0]) runs.set(e[1], (runs.get(e[1]) ?? 0) + rates[i]);
+            });
+            for (const s of sinks) {
+                for (let at = s, e; (e = outTo.get(at)); at = e[0]) runs.set(e[1], (runs.get(e[1]) ?? 0) + total / sinks.length);
+            }
+            // (The cells across it, by how far down it they are: not its pools', which lie
+            // level, as far down it as where they're left)
+            const cells = [...along].filter(([k]) => this.water.has(k)),
+                across = new Map();
+            for (const [k, [d]] of cells) {
+                if (this.water.get(k).pool) continue;
+                const band = Math.round(d * 2);
+                across.set(band, (across.get(band) ?? 0) + 1);
+            }
+            const width = d => Math.max(1, ((across.get(Math.round(d * 2)) ?? 0) + (across.get(Math.round(d * 2) - 1) ?? 0) +
+                (across.get(Math.round(d * 2) + 1) ?? 0)) / 3),
+                level = new Map(); // cell key -> its level (mm)
+            cells.sort((p, q) => p[1][0] - q[1][0]);
+            for (const [k, [d, tk]] of cells) {
+                if (level.has(k)) continue;
+                const w = this.water.get(k), [x, y] = k.split(',').map(Number),
+                    depth = c => (c.mix?.[spec.liquid] ?? 0) / perMm,
+                    ground = w.top * 1000 / STEPS,
+                    below = hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy))
+                        .filter(n => level.has(n) && along.get(n)[0] < d - DOWN_STREAM).map(n => level.get(n)),
+                    give = (runs.get(tk) ?? total) / perMm / width(d) / flow,
+                    // (No higher than its lowest bank: more than its bed can carry overflows)
+                    bank = Math.min(...hex.dirs.map(([dx, dy]) => [x + dx, y + dy]).filter(([qx, qy]) => !along.has(qx + ',' + qy))
+                        .map(([qx, qy]) => this.reliefAt(qx, qy) * 1000 / STEPS));
+                let at = Math.max(ground + Math.max(full, depth(w)), Math.min(bank,
+                    below.length ? (7 * give + below.reduce((s, v) => s + v, 0)) / below.length : -Infinity));
+                // (A pool lies level, all of it as high as where it's left, or higher)
+                const flat = [k];
+                if (w.pool) {
+                    for (let i = 0; i < flat.length; i++) {
+                        const [qx, qy] = flat[i].split(',').map(Number);
+                        for (const [dx, dy] of hex.dirs) {
+                            const n = (qx + dx) + ',' + (qy + dy), c = this.water.get(n);
+                            if (c?.pool && !flat.includes(n)) {
+                                flat.push(n);
+                                at = Math.max(at, c.top * 1000 / STEPS + depth(c));
+                            }
+                        }
+                    }
+                }
+                for (const n of flat) {
+                    const c = this.water.get(n), mm = at - c.top * 1000 / STEPS;
+                    level.set(n, at);
+                    if (mm > depth(c)) c.mix = {...c.mix ?? {}, [spec.liquid]:mm * perMm};
+                }
             }
         },
         
@@ -1559,7 +1643,7 @@
             downstream: see layStream), with its pools (site key -> the keys of its cells),
             into this.water: cell key -> {top (steps), mix (what's put on it: a surface
             mix's id, or {part:mL}: a liquid's bed has as much of it as lies on level ground,
-            its pools are full), still}. Along each tunnel its line runs from the level of
+            its pools are full), still, pool (whether it's a pool's)}. Along each tunnel its line runs from the level of
             the site it leaves to that of the one it comes to (see levelOf: falling, see
             layStream); a bed cell is a carve (a step or two, the tunnel's) below the line at
             the lowest point whose channel reaches it, and the ground round it, its banks
@@ -1567,7 +1651,8 @@
             this.valley, reliefAt), so it lies in a valley, its banks a carve above it,
             wherever the ground round it would be. A pool lies a carve below the line where it
             leaves the pool, its floor poolDepth below that (less toward its edge, see
-            poolDepth), the ground round it at the line. */
+            poolDepth), the ground round it at the line. Returns how far down the stream each
+            of its cells is (see steadyFill). */
         bedOf: function(spec, edges, pools, rng) {
             const {tunnelWidthMax} = this.attrs,
                 carve = new Map(edges.map(([, , tk]) => [tk, spec.carve[0] + floor(rng() * (spec.carve[1] - spec.carve[0] + 1))])),
@@ -1576,12 +1661,19 @@
                 poolLevel = new Map(), // pool site key -> its level (steps)
                 beds = new Map(),   // cell key -> the least level it's carved to
                 down = new Map(),   // site key -> the bed's level where it comes to it
+                along = new Map(),  // cell key -> [how far down the stream it is from its sink, its tunnel's key]
+                toEnd = new Map(),  // site key -> how far it is from its sink, down the stream
                 // (Each cell near it: how far past its bed, and its line there)
                 near = (k, d, line) => {
                     const v = this.valley.get(k);
                     if (!v || d < v[1] || (d === v[1] && line < v[0])) this.valley.set(k, [line, d]);
                 };
             for (const [site, cells] of pools) for (const k of cells) poolAt.set(k, site);
+            // (How far each site is from its sink, down the stream: from the sinks up)
+            for (const [from, to, tk] of [...edges].reverse()) {
+                const path = this.tunnel(tk).path;
+                toEnd.set(from, Math.min(toEnd.get(from) ?? Infinity, (toEnd.get(to) ?? 0) + path[path.length - 1].s));
+            }
             for (const [from, to, tk] of edges) {
                 const path = this.tunnel(tk).path,
                     length = path[path.length - 1].s,
@@ -1595,6 +1687,7 @@
                         r = max(MIN_REACH, Math.min(p.reach, tunnelWidthMax / 2) * spec.width / 100),
                         at = hex.cellAtWorld(p.x, p.y);
                     bed = Math.min(bed, floor(line) - c);
+                    const left = (toEnd.get(to) ?? 0) + length - (forward ? p.s : length - p.s);
                     for (const q of hex.disk(at.x, at.y, ceil(r + VALLEY) + 1)) {
                         const [cx, cy] = hex.center(q.x, q.y),
                             d = hypot(cx - p.x, cy - p.y),
@@ -1603,6 +1696,7 @@
                         near(k, max(0, d - r), line);
                         if (d <= r) {
                             beds.set(k, Math.min(beds.get(k) ?? Infinity, bed));
+                            if (!(along.get(k)?.[0] <= left)) along.set(k, [left, tk]);
                             const site = poolAt.get(k);
                             if (site !== undefined) poolLevel.set(site, Math.min(poolLevel.get(site) ?? Infinity, bed));
                         }
@@ -1627,9 +1721,18 @@
                     depth = this.poolDepth(x, y, steps, (qx, qy) => poolAt.get(qx + ',' + qy) === site);
                 for (const q of hex.disk(x, y, 1)) this.valley.set(q.x + ',' + q.y, [level + spec.carve[1], 0]);
                 this.water.set(k, liquid ?
-                    {top:level - depth, mix:{[liquid]:depth * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false} :
+                    {top:level - depth, mix:{[liquid]:depth * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false, pool:true} :
                     {top:level, mix:spec.poolSurface ?? spec.surface, still:true});
             }
+            // (A pool's cells the stream doesn't run over as far down it as where it leaves
+            // the pool)
+            for (const [site] of pools) {
+                const runs = [...poolAt].filter(([k, s]) => s === site && along.has(k)).map(([k]) => along.get(k)),
+                    out = runs.reduce((m, a) => !m || a[0] < m[0] ? a : m, null);
+                if (!out) continue;
+                for (const [k, s] of poolAt) if (s === site && !along.has(k)) along.set(k, out);
+            }
+            return along;
         },
         
         // Whether the tunnel with key tk has a stream along it (see layStream).

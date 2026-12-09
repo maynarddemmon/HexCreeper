@@ -3,7 +3,7 @@
 		"type":"caverns",
 		// A stream from a spring or two down to a drain (see
 		// js/hc/model/map/tile/CavernsTileGenerator.js: parseStreams)
-		"streams":[{"liquid":"water", "buffer":500000, "generators":[1, 2], "generatorRate":[2000, 5000], "sinks":1}],
+		"streams":[{"liquid":"water", "buffer":500000, "generators":[1, 2], "generatorRate":[500, 1500], "sinks":1}],
 		// No heal or harm tiles: puffball fungi instead, now and then, among the features
 		"healFrequency":0, "harmFrequency":0,
 		"featureTable":{"barricade":3, "mushroom_patch":3, "stalk_clump":1, "healing_puffball":1, "choking_puffball":1},

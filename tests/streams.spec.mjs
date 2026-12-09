@@ -125,11 +125,12 @@ test('a stream runs from its springs down the tunnels to its sinks, never rising
 });
 
 test('a stream has a pool in each cavern it runs through (at pools%: not its sinks\'), a basin full to the bed where it leaves, shallower toward its edge, the ground round it as high', async ({page}) => {
-    await inCaverns(page, {junctionChance:0}, [{liquid:'water', generators:2, sinks:1, pools:100, poolSize:30}]);
+    // (A trickle, so its pools stand no higher than they're dug: see the next)
+    await inCaverns(page, {junctionChance:0}, [{liquid:'water', generators:2, generatorRate:20, sinks:1, pools:100, poolSize:30}]);
     const r = await page.evaluate(() => {
         const g = hc.app.game, m = g.gameMap, T = m.tileGenerator, C = T.mapCells,
             top = (x, y) => C.terrain(x, y)?.top ?? 0,
-            pools = [...T.water].filter(([, w]) => w.mix?.water >= 100000).map(([key]) => key.split(',').map(Number)),
+            pools = [...T.water].filter(([, w]) => w.pool).map(([key]) => key.split(',').map(Number)),
             // (Its surface: its floor and how deep the water is, mm)
             surface = (x, y) => top(x, y) * 100 + C.terrain(x, y).mix.water / 1000,
             pool = new Set(pools.map(c => c.join()));
@@ -148,12 +149,47 @@ test('a stream has a pool in each cavern it runs through (at pools%: not its sin
             })),
             sinks:[...m.own(m.fixtures)].filter(f => f.subtype === 'drain').every(f => {
                 const {x, y} = C.where(f);
-                return !(T.water.get(x + ',' + y)?.mix?.water >= 100000);
+                return !T.water.get(x + ',' + y)?.pool;
             })
         };
     });
     expect(r.pools).toBeGreaterThan(20);
     expect(r).toMatchObject({full:true, graded:true, rim:true, sinks:true});
+});
+
+test('a stream starts out running steadily: its bed and pools as full as what its springs put out needs, its sinks taking it all from the first, its bed wet all along', async ({page}) => {
+    await inCaverns(page, {junctionChance:0}, [{liquid:'water', buffer:100000, generators:2, generatorRate:1000, sinks:1, pools:100, poolSize:30}]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, m = g.gameMap, T = m.tileGenerator, C = T.mapCells,
+            beds = [...T.water.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => C.isOpen(x, y)),
+            buffer = () => m.buffers.get('stream_1').ml,
+            bed = () => beds.reduce((sum, [x, y]) => sum + (C.terrain(x, y).mix?.water ?? 0), 0),
+            wet = () => beds.filter(([x, y]) => (C.terrain(x, y).mix?.water ?? 0) >= 200).length,
+            pools = [...T.water.values()].filter(w => w.pool),
+            start = {bed:bed(), wet:wet()},
+            // (What its sinks take less what its springs put out, the turn's: what else runs
+            // into its buffer, from holes and drying, does so in the flow)
+            net = [];
+        let lowWet = Infinity;
+        for (let i = 0; i < 100; i++) {
+            const before = buffer();
+            g.waterworksStep(g.liveMaps());
+            net.push(buffer() - before);
+            g.flowStep(g.liveMaps());
+            lowWet = Math.min(lowWet, wet());
+        }
+        return {start, lowWet, end:{bed:bed()}, first:net.slice(0, 10).reduce((s, v) => s + v, 0),
+            all:net.reduce((s, v) => s + v, 0),
+            // (Its pools standing over their basins, at their outflow's level)
+            deeper:pools.some(w => w.mix.water > 400000 + 1000)};
+    });
+    // (Its springs put out 2 L a turn: unfilled, its sinks took none of it for hundreds of
+    // turns, and its buffer ran dry; its sink takes up to a quarter more than they put out)
+    expect(r.first).toBeGreaterThan(-10 * 2000 * 0.3);
+    expect(r.all).toBeGreaterThan(-100 * 2000 * 0.1);
+    expect(Math.abs(r.end.bed - r.start.bed)).toBeLessThan(r.start.bed * 0.02);
+    expect(r.lowWet).toBeGreaterThan(r.start.wet * 0.95);
+    expect(r.deeper).toBe(true);
 });
 
 test('a frozen stream is laid still, its bed and pools its surfaces, with no springs, sinks or buffer', async ({page}) => {

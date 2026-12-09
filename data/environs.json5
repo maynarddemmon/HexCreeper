@@ -200,7 +200,7 @@
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)
 		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
-		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
+		"chasm":   {"name":"Chasm",    "description":"A crack in the ground with no bottom in sight.", "fillColor":"#282828"},
 		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5}
 	},
 	// Surface mixes: what's put down on a cell, by name (a tile generator's surfaceType,
