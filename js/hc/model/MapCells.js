@@ -51,7 +51,10 @@
         
         /*  Makes its cell (x, y) a wall of the solid solid; a hole, the surface surface what
             it is (a pit, a hollow: see Terrain.makeHole); or open ground with the surface mix
-            mix on it (see Solids.js, Terrain.makeWall). */
+            mix on it (an id, or {part:mL}: see Solids.js, Terrain.makeWall), a stream's bed if
+            bed says so (see Solids.surfaceFor), still if still says so (it never runs
+            or dries); if not, what's liquid in it settles (see Flow.settle: a pool lies level
+            in its basin, so it soon stops). */
         setWall(x, y, solid) {
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
@@ -60,9 +63,10 @@
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map));
         }
-        setSurface(x, y, mix) {
+        setSurface(x, y, mix, {still = false, bed = false} = {}) {
             const [wx, wy] = this.at(x, y);
-            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix, {still, bed}));
+            if (!still) this.game.settle(wx, wy);
         }
         
         /*  Raises (or lowers) open ground on its cell (x, y) to top (steps from its base: see
@@ -73,6 +77,13 @@
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top}));
         }
         raise(x, y, steps) {this.setTop(x, y, (this.terrain(x, y)?.top ?? 0) + steps);}
+        
+        // ---- Buffers (see Flow.js: Running water) ----
+        /*  Its map has a buffer named name of fluid, holding ml mL, unless it has one so
+            named already. */
+        addBuffer(name, fluid, ml) {
+            if (!this.map.buffers.has(name)) this.map.buffers.set(name, {fluid, ml});
+        }
         
         // ---- Fixtures ----
         /*  The fixture on its cell (x, y), or undefined. */

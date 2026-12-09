@@ -30,6 +30,13 @@
                    ({"ALL":5, "radiant":0}: see Damage.js, Vitals.healMap)
         hurts      what a dose of it does to the piece, by damage type ({"poison.mold":1}:
                    see Damage.js), less its resistance (a goblin's to mold: none)
+        swimmable, drowning
+                   for a fluid, whether a piece can swim in it (true if not given), and what
+                   it does to one in over its head that fails to stay afloat, or can't swim
+                   in it (by damage type: DROWNING, if not given; see Liquids.swimStep)
+        immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
+                   10]}: dice, rolled once for each tenth of the piece's height in it: see
+                   Liquids.immerse), or null
         healsCrit  whether what it heals heals critical wounds too (holy water: see
                    Vitals.js, Wounds)
         treat      what First Aid does with it, if anything (a bandage: see SkillUses.js):
@@ -172,6 +179,9 @@
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
+                immersion = entry.immersion ?? null,
+                swimmable = entry.swimmable ?? true,
+                drowning = entry.drowning ?? (entry.fluid === true ? DROWNING : null),
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
@@ -179,6 +189,8 @@
                     Object.values(effects).every(Boolean) &&
                     pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
                     (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
+                    (immersion === null || (fluid === true && isDice(immersion))) && typeof swimmable === 'boolean' &&
+                    (drowning === null || (fluid === true && isDice(drowning))) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
@@ -193,7 +205,8 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), dose, consumeCost, fluid, category,
+                hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
+                drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
                 healsCrit, flow, film, evaporates, soaks, spill
             } : null;
@@ -208,6 +221,7 @@
         
         // What eating or drinking an item can do (see parseItem)
         CONSUME_EFFECTS = ['quench', 'satiates', 'rests'],
+        DROWNING = {suffocation:[1, 6]}, // what a fluid does to one drowning in it, if it doesn't say
         
         // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
         // fluidAt)
@@ -360,7 +374,7 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
+            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             healsCrit:false, ...FLUID_FLOW
         },

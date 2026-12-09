@@ -231,7 +231,7 @@ test('a piece passed out can be roused once its blood alcohol is down to drunk',
 });
 
 test('pools and lava pools are sources of their liquids: what will go in a flask, or a ceramic vessel', async ({page}) => {
-    await putTerrain(page, 1, 0, 'hole', 'lava_pool');
+    await putTerrain(page, 1, 0, 'ground', 'lava_pool');
     await putTerrain(page, 0, 1, 'ground', 'brine_pool');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), pot = g.makeItem('ceramic_vessel'), out = [];

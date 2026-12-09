@@ -36,12 +36,36 @@
     hurts takes that much HP (alcohol poisoning can kill it). A wound bleeds (the
     bloodLoss rule's milliliters for its HP, of its blood and what's in it) onto its cell
     (see Terrain.addToMix), and healing makes as much blood back, up to what it had whole.
-    A body goes with the piece's remains. */
+    A body goes with the piece's remains.
+    
+    In liquid (stage 4c: see claude/terrain-stage4c-running-water.md)
+    A piece wades through liquid lying on a cell up to the wadeDepth rule's share of its
+    height (above it, it'll swim, later), a step into it costing the wadeCost rule's times
+    as much, of depth, the share (see wadeFactor: Terrain.stepCost). A fluid with
+    immersion (lava, acid) hurts a piece in it, by damage type, once for each tenth of its
+    height it's in (rounded up: any contact, once; all of it, ten times), on each step into
+    it and at the end of each turn in it (see immerse), less its resistance; a mix does its
+    fluids' by their shares. A cell with such a fluid on it is a harm (see liquidHarms),
+    so routes and the enemies keep off it.
+    Above wadeDepth, in a liquid that can be swum (most of it a swimmable fluid: not tar,
+    honey, quicksilver or lava), a piece swims: a step there costs the swimCost rule's
+    times as much (see wadeFactor), and each step and each turn's end there is a Swimming
+    check against the swimDifficulty rule's (of depth, and of load, the share of the most it
+    can carry that it carries: see Items.encumbrance), which earns XP if it's made; failing
+    it, it takes the liquid's drowning damage (each fluid's, for its share: suffocation
+    1d6 if it doesn't say) and the swimExhaustion rule's turns of exhaustion (no action
+    points back), but still moves. In one that can't be swum, there's no check: it takes
+    the drowning damage. See swimStep. Routes and the enemies keep off where they'd swim
+    (see mustSwim). */
 (pkg => {
     'use strict';
     
     const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
-            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING} = pkg,
+            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED, WADE_VARS,
+            SWIM_VARS} = pkg,
+        
+        WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
+        SKILL_SWIMMING = 'swimming', // the skill a swim is a check of (see swimStep)
         
         LIQUID = 'liquid',     // the item kind a liquid is
         ALCOHOL = 'alcohol',   // the fluid that makes a piece drunk
@@ -137,6 +161,139 @@
     };
     
     pkg.Liquids = new JS.Module('Liquids', {
+        // ---- In liquid (see above) ----
+        /*  The fluids lying on (x, y) (not its loose materials: see Terrain.mixAt), {fluids
+            ({fluid:mL}), mm (how deep they are together)}, or null if there are none. */
+        liquidOn: function(x, y) {
+            const fluids = {},
+                // (Its record's mix as it is, not a copy: routes ask this of many cells)
+                t = this.terrainAt(x, y),
+                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y);
+            let ml = 0;
+            for (const [part, has] of Object.entries(mix ?? {})) {
+                if (has > TRACE && pkg.items.get(part)?.fluid && !pkg.items.get(part).loose) {
+                    fluids[part] = has;
+                    ml += has;
+                }
+            }
+            return ml > 0 ? {fluids, mm:ml / (pkg.TERRAIN_CELL_AREA * 1000)} : null;
+        },
+        
+        /*  How deep the liquid on (x, y) is, as a share of height (m: a piece's; a human's,
+            if not given), 0 for none. */
+        liquidShare: function(x, y, height = WADE_HEIGHT) {
+            const liquid = this.liquidOn(x, y);
+            return liquid && height > 0 ? liquid.mm / 1000 / height : 0;
+        },
+        
+        /*  What a step into (x, y) costs, by its liquid, for a piece height meters tall (a
+            human, if not given): the wadeCost rule's times, of the liquid's depth as a share
+            of the height, or above the wadeDepth rule's, the swimCost rule's (see above); 1
+            with none. */
+        wadeFactor: function(x, y, height = WADE_HEIGHT) {
+            const depth = this.liquidShare(x, y, height);
+            if (!(depth > 0)) return 1;
+            const rules = this.gameMap.rules,
+                v = evaluate(depth > rules.wadeDepth ? rules.swimCost : rules.wadeCost, WADE_VARS, {depth});
+            return Number.isFinite(v) && v > 0 ? v : 1;
+        },
+        
+        /*  Whether a piece height meters tall (a human, if not given) would be in over its
+            wading depth on (x, y) (see above): swimming, or sinking. */
+        mustSwim: function(x, y, height = WADE_HEIGHT) {
+            return this.liquidShare(x, y, height) > this.gameMap.rules.wadeDepth;
+        },
+        
+        /*  Whether the liquid on (x, y) can be swum in: most of it fluids that can be (see
+            Items.js, swimmable). */
+        canSwimIn: function(x, y) {
+            const liquid = this.liquidOn(x, y);
+            if (!liquid) return true;
+            const all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                swims = Object.entries(liquid.fluids).reduce((n, [f, v]) => n + (pkg.items.get(f)?.swimmable === false ? 0 : v), 0);
+            return swims * 2 > all;
+        },
+        
+        /*  How hard a Swimming check is for piece p where it is: the swimDifficulty rule's,
+            of the liquid's depth (a share of its height) and its load (see above). */
+        swimDifficulty: function(p) {
+            const depth = this.liquidShare(p.x, p.y, this.heightOf(p)),
+                load = Math.min(2, this.encumbrance(p) ?? 0);
+            return evaluate(this.gameMap.rules.swimDifficulty, SWIM_VARS, {depth, load}) || 0;
+        },
+        
+        /*  Piece p is in over its wading depth (see mustSwim), after a step (or at a turn's
+            end, treading, if tread): in a liquid that can be swum, a Swimming check (XP if
+            it's made), failing which it takes the drowning damage and exhaustion (see
+            above); in one that can't, the drowning damage. Logged. Returns whether it kept
+            afloat (false too if it isn't in over its head: nothing's done). */
+        swimStep: function(p, tread = false) {
+            if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
+            const liquid = this.liquidOn(p.x, p.y),
+                all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}}),
+                swims = this.canSwimIn(p.x, p.y),
+                check = swims ? this.skillCheck(p, SKILL_SWIMMING, this.swimDifficulty(p), 'success') : null;
+            if (check?.success) {
+                this.logCombat({kind:'swim', a:this.whoOf(p), tread, roll:check.roll, chance:check.chance});
+                return true;
+            }
+            // (Each fluid's drowning, for its share)
+            const hurts = {};
+            for (const [f, ml] of Object.entries(liquid.fluids)) {
+                for (const [type, range] of Object.entries(pkg.items.get(f)?.drowning ?? {})) {
+                    hurts[type] = (hurts[type] ?? 0) + this.rollRange(...range) * ml / all;
+                }
+            }
+            const {parts, total} = this.harmParts(p, hurts),
+                hp = Math.round(total * 100) / 100;
+            this.logCombat(check ? {kind:'swim-fail', a:this.whoOf(p), liquid:name, hp, roll:check.roll, chance:check.chance} :
+                {kind:'sink', a:this.whoOf(p), liquid:name, hp});
+            if (check) {
+                const turns = this.gameMap.rules.swimExhaustion;
+                if (turns > 0) this.addEffect(p, EFFECT_EXHAUSTED, turns);
+            }
+            if (total > 0) this.damage(p, parts, null);
+            else this.fx(p.x, p.y, '0', '--miss', {});
+            return false;
+        },
+        
+        /*  Whether the liquid on (x, y) hurts what's in it (a fluid with immersion there). */
+        liquidHarms: function(x, y) {
+            const liquid = this.liquidOn(x, y);
+            return !!liquid && Object.keys(liquid.fluids).some(f => pkg.items.get(f)?.immersion);
+        },
+        
+        /*  Piece p is in the liquid on its cell: each fluid with immersion there does it that
+            much damage, by type (see above), less its resistance and immunities (see
+            Game.harmParts), rolled once for each tenth of its height the liquid's over, for
+            its share of the liquid. Logged as what hurt it. Returns the HP it took. */
+        immerse: function(p) {
+            const liquid = this.liquidOn(p.x, p.y);
+            if (!liquid || !this.pieces.has(p.id) || this.over) return 0;
+            const all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                times = Math.min(10, Math.ceil(10 * liquid.mm / 1000 / this.heightOf(p) - 1e-9)),
+                hurts = {},
+                names = [];
+            for (const [f, ml] of Object.entries(liquid.fluids)) {
+                const immersion = pkg.items.get(f)?.immersion;
+                if (!immersion) continue;
+                names.push(pkg.items.get(f).name);
+                for (const [type, range] of Object.entries(immersion)) {
+                    let n = 0;
+                    for (let i = 0; i < times; i++) n += this.rollRange(...range);
+                    hurts[type] = (hurts[type] ?? 0) + n * ml / all;
+                }
+            }
+            const {parts, total} = this.harmParts(p, hurts);
+            if (!names.length) return 0;
+            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(total * 100) / 100, gas:names.join(', ')});
+            if (total > 0) this.damage(p, parts, null);
+            else this.fx(p.x, p.y, '0', '--miss', {});
+            return total;
+        },
+        
+
         // ---- Liquids (see above) ----
         /*  Whether item it is a liquid. */
         isLiquid: function(it) {return it?.kind === LIQUID && isObj(it.parts);},
@@ -383,12 +540,17 @@
             }
         },
         
-        /*  Housekeeping: each piece's alcohol goes (see alcoholBurn), its drink effect
-            follows (see updateDrink), and an effect that hurts takes its HP (which can kill
-            it). */
+        /*  Housekeeping: each piece in a liquid that hurts is hurt by it (see immerse), one
+            over its head swims or sinks (see swimStep), its
+            alcohol goes (see alcoholBurn), its drink effect follows (see updateDrink), and an
+            effect that hurts takes its HP (which can kill it). */
         tickBodies: function() {
             for (const p of [...this.mapPieces()]) {
                 const blood = this.bloodOf(p);
+                if (!this.pieces.has(p.id) || this.over) continue;
+                // (In a liquid that hurts, or over its head: see immerse, swimStep)
+                if (this.liquidHarms(p.x, p.y)) this.immerse(p);
+                if (this.mustSwim(p.x, p.y, this.heightOf(p))) this.swimStep(p, true);
                 if (!this.pieces.has(p.id) || this.over) continue;
                 if (blood?.parts[ALCOHOL] > 0) {
                     blood.parts[ALCOHOL] = Math.max(0, blood.parts[ALCOHOL] - this.alcoholBurn(p));

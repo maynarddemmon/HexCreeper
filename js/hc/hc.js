@@ -136,6 +136,8 @@
         CLIMB_VARS: ['up', 'down'],
         // the fallDamage rule's (see SkillUses.js: Climbing): the meters a piece falls
         FALL_VARS: ['height'],
+        WADE_VARS: ['depth'], // the wadeCost and swimCost rules': how deep the liquid is, a share of the piece's height
+        SWIM_VARS: ['depth', 'load'], // the swimDifficulty rule's: as WADE_VARS, and the share of its most it carries
         // the climbFallShare rule's (see SkillUses.fallHeight): how far a failed climb's
         // d100 roll was over its chance
         CLIMB_FALL_VARS: ['miss'],

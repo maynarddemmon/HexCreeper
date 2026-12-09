@@ -14,10 +14,13 @@
             if (!Base.has(config.type)) {
                 throw new Error(where + ' has an unknown type: ' + config.type);
             }
-            const {type, places, ...attrs} = config,
+            const {type, places, streams, ...attrs} = config,
                 out = {type, attrs:Base.cleanAttrs(type, attrs, where)};
-            // (A tile generator's places: see TileGenerator.parsePlaces)
-            if (Base === pkg.TileGenerator) out.places = Base.types[type].parsePlaces(places, where);
+            // (A tile generator's places and streams: see TileGenerator.parsePlaces, parseStreams)
+            if (Base === pkg.TileGenerator) {
+                out.places = Base.types[type].parsePlaces(places, where);
+                out.streams = Base.types[type].parseStreams(streams, where);
+            }
             return out;
         },
         
@@ -434,6 +437,7 @@
                             bridges:pkg.bridges.parse(data.bridges, where),
                             teleporters:pkg.teleporters.parse(data.teleporters, where),
                             fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
+                            buffers:pkg.parseBuffers(data.buffers, where),
                             // (Its own background block for characters, if it has one: else the data's)
                             character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };

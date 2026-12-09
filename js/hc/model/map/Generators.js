@@ -29,6 +29,13 @@
             parsePlaces: function(places, where) {
                 if (places !== undefined) console.warn(where, 'left out its places: this generator makes none');
                 return {};
+            },
+            
+            /*  A map's streams, from its tile generator's "streams" ([spec]), made usable for
+                this type (see CavernsTileGenerator.parseStreams). This type lays none. */
+            parseStreams: function(streams, where) {
+                if (streams !== undefined) console.warn(where, 'left out its streams: this generator lays none');
+                return [];
             }
         },
         

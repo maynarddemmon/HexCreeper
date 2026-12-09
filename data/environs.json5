@@ -41,6 +41,7 @@
 		"lava":       {"name":"lava",        "hardness":0, "density":3.1,  "description":""},
 		"honey":      {"name":"honey",       "hardness":0, "density":1.42, "description":""},
 		"vinegar":    {"name":"vinegar",     "hardness":0, "density":1.01, "description":""},
+		"acid":       {"name":"acid",        "hardness":0, "density":1.2,  "description":""},
 		"milk":       {"name":"milk",        "hardness":0, "density":1.03, "description":""},
 		"sap":        {"name":"sap",         "hardness":0, "density":1.05, "description":""},
 		"tar":        {"name":"tar",         "hardness":0, "density":1.15, "description":""},
@@ -155,22 +156,25 @@
 	// part's depth in millimeters, by its id: water, gravel, salt_granules...; "depth",
 	// "liquid" and "loose", the whole mix's, its fluids' and its loose materials'; see
 	// "surfaceMixes") and of what it's on ("on_granite", "on_dirt": 1 if the column is made
-	// of that material), or "*" for any. If none holds, it's like its map's plain ground
+	// of that material; "bed", 1 on a stream's bed: see
+	// js/hc/model/map/tile/CavernsTileGenerator.js), or "*" for any. If none holds, it's like its map's plain ground
 	// (its tile generator's "baseSolid", with its "baseMix" on it).
 	// A surface without a "when" is what a hole can be (until holes have depth): a name, a
 	// description, a "fillColor" (else the usual near-black) and "mix" (what one is made
 	// holding: a surface mix).
 	"surfaces":{
 		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm)
+		"lava_pool":    {"when":"lava >= 50", "name":"Lava pool", "extends":"pool", "description":"A pool of molten rock.", "fillColor":"#c2410c"},
+		"acid_pool":    {"when":"acid >= 50", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid.", "fillColor":"#7a9a1a"},
 		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "fillColor":"#151210", "moveCost":3.0},
 		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up.", "fillColor":"#1e1a14"},
 		"blood_pool":   {"when":"blood >= 50", "name":"Blood pool", "extends":"pool", "description":"A pool of blood.", "fillColor":"#6a0f14"},
 		"slime_pool":   {"when":"slime >= 50 && slime > water", "name":"Slime pool", "extends":"pool", "description":"A pool of green slime.", "fillColor":"#4a6a1a"},
 		"brine_pool":   {"when":"water >= 50 && salt_granules > water * 0.02", "name":"Brine pool", "extends":"pool", "description":"A pool of salt water.", "fillColor":"#2a5a7a"},
 		"brackish_pool":{"when":"water >= 50 && slime > water * 0.25", "name":"Brackish pool", "extends":"pool", "description":"A pool of murky water.", "fillColor":"#3a5a4a"},
-		// Water
-		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "moveCost":2.0, "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
-		"stream":       {"when":"water >= 100", "name":"Stream", "description":"Shallow running water.", "moveCost":1.5, "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		// Water (wading through it costs by how deep it is: see rules.json5's wadeCost)
+		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		"stream":       {"when":"water >= 100 || bed && water >= 0.05", "name":"Stream", "description":"Shallow running water.", "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
 		// Ice
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
@@ -193,17 +197,16 @@
 		// told by its depth (see js/hc/model/tile/Solids.js)
 		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
 		"chasm":   {"name":"Chasm",    "description":"A crack in the ground too wide to jump.", "fillColor":"#282828"},
-		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5},
-		// A hole of lava: nothing crosses it, what falls in is lost, and a piece next to it can
-		// fill something that withstands heat from it
-		"lava_pool":{"name":"Lava pool", "description":"A pit of molten rock.",                 "fillColor":"#c2410c", "mix":"lava_pool"}
+		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5}
 	},
 	// Surface mixes: what's put down on a cell, by name (a tile generator's surfaceType,
-	// surfaceTable, streamSurface, poolSurface and baseMix; what a solid or a fixture leaves;
-	// what a hole is made holding): {"id":{"part":mm}}, each part a fluid, a loose material
+	// surfaceTable and baseMix, and a caverns stream's surface and poolSurface; what a
+	// solid or a fixture leaves; what a hole is made holding): {"id":{"part":mm}}, each part a fluid, a loose material
 	// or a liquid mix (see items.json5), so many millimeters deep. A cell is a square meter,
 	// so a millimeter deep is a liter. Each makes the surface of its id, but frost (frozen
-	// floor).
+	// floor). A patch of one with liquid in it (a pool) is carved as a basin, as deep as its
+	// liquid, so it lies level with the lowest ground round it and stays (see
+	// js/hc/model/map/tile/CavernsTileGenerator.js: basinTop).
 	"surfaceMixes":{
 		"loose_stone":{"gravel":30},
 		"mud":{"dirt":40, "water":8},
@@ -218,7 +221,8 @@
 		"oil_pool":{"oil":400},
 		"slime_pool":{"slime":400},
 		"tar_pool":{"tar":200},
-		"lava_pool":{"lava":1000}
+		"lava_pool":{"lava":1000},
+		"acid_pool":{"acid":300}
 	},
 	
 	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, a cloud of it,
@@ -622,6 +626,36 @@
 			"description":"A shallow stone basin of holy water, welling up again as it's drawn. Drink from it, or fill a vial: holy water heals.",
 			"size":0.5,
 			"holds":{"capacity":250}
+		},
+		
+		// Running water (see js/hc/model/Flow.js: Running water): flat and out of the way,
+		// they can't be broken. A spring wells up its buffer's fluid, a drain takes in what
+		// lies on it, each up to its rate (mL a turn); the map's file says which buffer, and
+		// a rate of its own if it likes ({"fixture":"spring", "at":{...}, "buffer":"stream",
+		// "rate":2000}).
+		"spring":{
+			"type":"feature",
+			"name":"Spring",
+			"description":"Water wells up out of the rock here.",
+			"height":0,
+			"shape":"circle", "size":0.4,
+			"coverage":0,
+			"moveCost":1,
+			"spring":{"rate":1000},
+			"fillColor":"#3a5a78",
+			"borderColor":"#6a8ab0"
+		},
+		"drain":{
+			"type":"feature",
+			"name":"Drain",
+			"description":"A crack in the floor that swallows whatever runs into it.",
+			"height":0,
+			"shape":"circle", "size":0.4,
+			"coverage":0,
+			"moveCost":1,
+			"drain":{"rate":1000},
+			"fillColor":"#1a1a1a",
+			"borderColor":"#3a3a3a"
 		},
 		
 		// Puffball fungi (see js/hc/model/Gases.js): in the way, easily hit; each blow

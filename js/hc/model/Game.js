@@ -104,6 +104,7 @@
             core.ap = this.actionCost(core); // so it can act on the first turn
             this.selectedId = core.id;
             this.gameMap.tileGenerator.start();
+            this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
             this.makeBridged();
@@ -267,6 +268,7 @@
                 m.stampFixed(this);
                 m.makeComponents(this);
                 m.tileGenerator.start();
+                this.settleSpills(m);
                 this.revealFixtures();
                 m.spawnGenerator.start();
             });
@@ -698,6 +700,7 @@
             if (core && !this.getSelected()) this.selectedId = core.id;
             this.turn++;
             if (each(() => this.tickFixtures())) return;
+            this.waterworksStep(live);
             this.flowStep(live);
             this.gasStep(live);
             if (this.over) return;

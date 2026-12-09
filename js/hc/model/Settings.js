@@ -24,7 +24,8 @@
             DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS,
             FIRST_AID_BONUS_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS
+            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS,
+            WADE_VARS, SWIM_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -198,6 +199,15 @@
             rexpr('climbExhaustion', CLIMB_VARS),
             rexpr('climbFallShare', CLIMB_FALL_VARS),
             rexpr('fallDamage', FALL_VARS),
+            // Wading: the deepest liquid (a share of a piece's height) it wades through, and
+            // what a step into liquid costs, times its surface's (see Liquids.wadeFactor)
+            rnum('wadeDepth', 0, 1, 0.05),
+            rexpr('wadeCost', WADE_VARS),
+            // Swimming: the check's difficulty, a step's cost, and the turns' exhaustion
+            // failing it (see Liquids.swimStep)
+            rexpr('swimDifficulty', SWIM_VARS),
+            rexpr('swimCost', WADE_VARS),
+            rnum('swimExhaustion', 0, 10),
             // How far (meters) a cell's ground must drop below a spill's for the spill to hold
             // no more than its film toward it, not all its full (see Flow.js)
             rnum('spillHoldDrop', 0, 10, 0.05),

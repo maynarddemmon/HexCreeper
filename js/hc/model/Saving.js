@@ -124,6 +124,8 @@
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
                 objectives:m.objectives.map(s => ({...s})),
+                // (What's in its buffers now: see Flow.js, Running water)
+                buffers:Object.fromEntries([...m.buffers].map(([name, b]) => [name, {...b}])),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
                 // (Whether each switchable teleporter is on: the rest is its file's)
@@ -184,6 +186,9 @@
                 };
             });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {
+                if (typeof b?.fluid === 'string' && Number.isFinite(b.ml) && b.ml >= 0) m.buffers.set(name, {fluid:b.fluid, ml:b.ml});
+            }
             for (const [id, on] of Object.entries(pkg.isObj(o.teleportersOn) ? o.teleportersOn : {})) {
                 const t = m.teleporters.byId.get(id);
                 if (t?.switchable) t.on = !!on;

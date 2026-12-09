@@ -197,7 +197,7 @@ test('the caverns put features (featureTable) on cavern floor, off the tunnels\'
     // (No stalagmites, which are features too)
     const bare = {doorChance:0, stalagmiteFrequency:0},
         none = await generated(page, 'caverns', {...bare, featureFrequency:0}, 5),
-        some = await generated(page, 'caverns', {...bare, featureFrequency:60, featureTable:{wall:1}, streamChance:10}, 5),
+        some = await generated(page, 'caverns', {...bare, featureFrequency:60, featureTable:{wall:1}}, 5),
         features = Object.keys(some).filter(k => some[k][0] === 'feature');
     expect(features.length).toBeGreaterThan(20);
     expect(features.every(k => some[k][1] === 'wall')).toBe(true);

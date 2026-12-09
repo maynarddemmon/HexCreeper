@@ -89,6 +89,16 @@
 	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
 	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
 	//              it stays)
+	//   swimmable, drowning: for a fluid, whether a piece can swim in it (true if not given:
+	//              false for the thick ones, tar, honey, quicksilver, lava; a mix can be if
+	//              most of it can), and what it does to a piece that fails to stay afloat in
+	//              it, or is in over its head in one it can't swim in, by damage type
+	//              ({"suffocation":[1, 6]} if not given; see js/hc/model/Liquids.js: swimStep)
+	//   immersion: for a fluid, what it does to a piece in it, by damage type ({"fire":[1, 10]}:
+	//              see rules.json5's "damageTypes"), rolled once for each tenth of the
+	//              piece's height it's in, rounded up, on each step into it and at the end
+	//              of each turn in it, less the piece's resistance (see js/hc/model/Liquids.js:
+	//              immerse); a cell with it is a harm (avoided)
 	//   spill:     for a fluid, how it's drawn lying on a cell (open ground or a column's
 	//              top), {"color", "opacity", "full":mm, "deep":mm}: color (#rgb or
 	//              #rrggbb), opacity (how much it shows: 1 if not given; water less, rising
@@ -648,7 +658,7 @@
 			"material":"honey",
 			"volume":1,
 			"stack":1000000,
-			"fluid":true,
+			"fluid":true, "swimmable":false,
 			"flow":0.1, "film":2,
 			"dose":50,
 			"satiates":80,
@@ -703,7 +713,7 @@
 			"material":"tar",
 			"volume":1,
 			"stack":1000000,
-			"fluid":true,
+			"fluid":true, "swimmable":false,
 			"flow":0.1, "film":2,
 			"spill":{"color":"#181410", "full":5},
 			"dose":250
@@ -743,7 +753,7 @@
 			"material":"quicksilver",
 			"volume":1,
 			"stack":1000000,
-			"fluid":true,
+			"fluid":true, "swimmable":false,
 			"dose":250
 		},
 		"lava":{
@@ -755,9 +765,23 @@
 			"material":"lava",
 			"volume":1,
 			"stack":1000000,
-			"fluid":true,
+			"fluid":true, "swimmable":false,
 			"flow":0.1, "film":5,
+			"immersion":{"fire":[1, 10]},
 			"mixes":false,
+			"dose":250
+		},
+		"acid":{
+			"category":"material",
+			"name":"acid",
+			"plural":"acid",
+			"description":"A caustic liquid that eats at what it touches.",
+			"spill":{"color":"#9ac22a", "opacity":0.7},
+			"material":"acid",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"immersion":{"acid":[1, 4]},
 			"dose":250
 		},
 		// What a liquid is, as an item: what holds fluids holds one, a mix of them (see

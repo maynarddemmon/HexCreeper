@@ -1,0 +1,115 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, putTerrain} from './helpers.mjs';
+
+// Pools in basins, wading and immersion (stage 4c, patch 2: see
+// claude/terrain-stage4c-running-water.md; js/hc/model/Liquids.js, In liquid;
+// CavernsTileGenerator.basinTop). Your core alone on a cleared board (see clearBoard), its
+// max HP 1000, not bleeding (so nothing joins the liquid it's in).
+
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
+        g.fixMaxHp(c, 1000);
+        Object.assign(g.gameMap.rules, {apPool:'10', wadeCost:'1 + depth', bloodLoss:'0'});
+        c.ap = g.apMax(c);
+    });
+});
+
+// (Piece p's wounds, plain: [type, amount])
+const WOUNDS = 'p => p.wounds.map(w => [w.type, w.amount])';
+
+test('a pool in the caverns lies in a basin, level with the lowest ground round it, and flows: it\'s settled when the map\'s made, and stays; mud is still', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{
+            maxSize:3000, reliefHeight:2, reliefRoughness:0.3, surfaceFrequency:15,
+            surfaceTable:{pool:2, mud:1}, holeTable:{pit:1}
+        }}};
+        g.seed = 7;
+        g.reset();
+        const T = g.gameMap.tileGenerator, pools = [], mud = [];
+        for (const [k, t] of g.gameMap.terrain) {
+            const [x, y] = hc.keyCell(k), s = g.surfaceAt(x, y)?.id, patch = T.patchAt(x, y);
+            if (s === 'pool' && patch && T.basinTop(patch) !== null) pools.push({x, y, t, patch});
+            if (s === 'mud') mud.push(t);
+        }
+        // (Its liquid's level, mm over the map's base: its floor and how deep the water is)
+        const level = ({x, y}) => (g.terrainAt(x, y).top ?? 0) * 100 + g.liquidOn(x, y).mm,
+            before = pools.map(level);
+        for (let i = 0; i < 20; i++) g.flowStep([g.gameMap]);
+        const after = pools.map(level);
+        return {
+            pools:pools.length > 10,
+            carved:pools.every(({t, patch}) => (t.top ?? 0) === T.basinTop(patch)),
+            // (At or below the lowest ground round it: lower, with a lower pool touching it)
+            atRim:pools.every(({t, patch}) => (t.top ?? 0) + 4 <= Math.min(...hc.hex.disk(patch.x, patch.y, patch.radius + 1)
+                .map(c => T.reliefAt(c.x, c.y)))),
+            flows:pools.every(({t}) => !t.still), still:mud.every(t => t.still) && mud.length > 0,
+            // (Settled: what runs has run, only what dries goes, a little)
+            stays:after.every((v, i) => Math.abs(v - before[i]) < 1)
+        };
+    });
+    expect(r).toEqual({pools:true, carved:true, atRim:true, flows:true, still:true, stays:true});
+});
+
+test('wading: a step into liquid costs wadeCost times as much, of its depth as a share of the piece\'s height', async ({page}) => {
+    await putTerrain(page, 1, 0, 'ground', 'pool');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), action = g.actionCost(c),
+            cost = (x, y) => g.moveCost(c, {moves:[[c.id, x, y]]});
+        return [g.liquidShare(1, 0, g.heightOf(c)), cost(1, 0) / action, cost(-1, 0) / action, g.wadeFactor(-1, 0)];
+    });
+    // (A pool's 400 mm on a 1.7 m human; times the pinned pool's own moveCost, 2)
+    expect(r[0]).toBeCloseTo(0.4 / 1.7, 5);
+    expect(r[1]).toBeCloseTo(2 * (1 + 0.4 / 1.7), 1);
+    expect(r.slice(2)).toEqual([1, 1]);
+});
+
+test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s in, rounded up, on a step in and each turn\'s end; less resistance; immune, nothing', async ({page}) => {
+    await putTerrain(page, 1, 0, 'ground', 'lava_pool');
+    await putTerrain(page, 0, 1, 'ground', 'acid_pool');
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
+        g.rollRange = (min, max) => max;    // (every die its most)
+        out.push(g.isHarm(1, 0), g.isHarm(0, 1), g.isHarm(-1, 0), hc.items.get('lava').immersion);
+        // A step in: 1 m of lava on a 1.7 m human, 6 tenths: 6 times 10
+        g.playerAct(c, 1, 0);
+        out.push([c.x, c.y], wounds(c));
+        // The turn's end: again, less its resistance (10)
+        hc.species.get('human').resistance = {fire:10};
+        g.tickBodies();
+        out.push(wounds(c));
+        hc.species.get('human').resistance = null;
+        hc.species.get('human').immunities = {fire:100};
+        g.tickBodies();
+        out.push(wounds(c));
+        hc.species.get('human').immunities = null;
+        return out;
+    }, WOUNDS);
+    expect(r).toEqual([
+        true, true, false, {fire:[1, 10]},
+        [1, 0], [['fire', 60]],
+        [['fire', 60], ['fire', 50]],
+        [['fire', 60], ['fire', 50]]
+    ]);
+});
+
+test('acid, and a mix: each fluid that hurts does its share; shallow, still at least once', async ({page}) => {
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
+        g.rollRange = (min, max) => max;
+        // 0.3 m of acid: 2 tenths, 2 times 4
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:300000}}));
+        g.immerse(c);
+        out.push(wounds(c));
+        // 10 mm, half acid and half water: once, half of 4
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5000, water:5000}}));
+        g.immerse(c);
+        out.push(wounds(c));
+        return out;
+    }, WOUNDS);
+    expect(r).toEqual([[['acid', 8]], [['acid', 8], ['acid', 2]]]);
+});

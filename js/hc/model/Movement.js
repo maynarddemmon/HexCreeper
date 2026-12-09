@@ -576,7 +576,7 @@
         },
         
         /*  A view of the board as it is, for resolveStep. With avoidHarm, harm
-            tiles count as closed. */
+            tiles count as closed, and where a human would swim (see Liquids.mustSwim). */
         boardView: function(avoidHarm = false) {
             const kids = new Map(),
                 // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
@@ -599,7 +599,7 @@
                 trailOf: id => this.pieces.get(id).trail,
                 parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
                 occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
-                open: (x, y) => this.isOpen(x, y) && !(avoidHarm && this.isHarm(x, y)),
+                open: (x, y) => this.isOpen(x, y) && !(avoidHarm && (this.isHarm(x, y) || this.mustSwim(x, y))),
                 harm: (x, y) => this.isHarm(x, y),
                 target: (id, x, y) => {
                     // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture. Not

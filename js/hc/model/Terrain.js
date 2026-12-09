@@ -50,7 +50,7 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed'];
     
     // What's worked out from the records (see surfaceOf): open ground's surface, for each
     // record; plain ground's, for each map (and its tile generator); both afresh once the
@@ -160,7 +160,7 @@
             if (c !== 'ground') return c === 'hole' ? pkg.surfaces.get(t.surface) ?? null : null;
             caches();
             let s = surfaceCache.get(t);
-            if (s === undefined) surfaceCache.set(t, s = this.surfaceFrom(t.solid, t.mix, m));
+            if (s === undefined) surfaceCache.set(t, s = this.surfaceFrom(t.solid, t.mix, m, !!t.bed));
             return s;
         },
         
@@ -175,9 +175,9 @@
             of m's base solid) with mix ({part:mL}, or nothing) on it: the first surface
             whose when holds (see Solids.surfaceFor), else m's plain ground's (see
             baseSurface). */
-        surfaceFrom: function(solid, mix, m = this.gameMap) {
+        surfaceFrom: function(solid, mix, m = this.gameMap, bed = false) {
             const column = pkg.solids.get(solid ?? m?.tileGenerator?.attrs.baseSolid);
-            return pkg.surfaceFor(column?.composition, mix) ?? this.baseSurface(m);
+            return pkg.surfaceFor(column?.composition, mix, bed) ?? this.baseSurface(m);
         },
         
         /*  What lies on (x, y), {part:mL} (a copy): its record's mix (nothing: {}), or with
@@ -234,8 +234,11 @@
         /*  What stepping onto (x, y) costs, as a multiple of an action, before any climb (see
             stepCost): its surface's moveCost (see surfaceAt, Solids.js), or 1, times its
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
-            what its floor does once it's open). */
-        moveCostAt: function(x, y) {return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);},
+            what its floor does once it's open), times its wading for a piece height meters tall
+            (a human's, if not given: see Liquids.wadeFactor). */
+        moveCostAt: function(x, y, height) {
+            return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) * this.wadeFactor(x, y, height);
+        },
         
         // ---- Heights (see above) ----
         /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
@@ -339,9 +342,10 @@
         },
         
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
-            (moveCostAt) times its climb (climbFactor). */
-        stepCost: function(ax, ay, bx, by) {
-            return this.moveCostAt(bx, by) * this.climbFactor(this.riseOf(ax, ay, bx, by));
+            (moveCostAt: its wading for a piece height meters tall, a human if not given: see
+            Liquids.wadeFactor) times its climb (climbFactor). */
+        stepCost: function(ax, ay, bx, by, height) {
+            return this.moveCostAt(bx, by, height) * this.climbFactor(this.riseOf(ax, ay, bx, by));
         },
         
         /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each
@@ -426,8 +430,10 @@
             depth (a pit, a sinkhole), a hollow: open ground that many meters below m's base
             (above its bottom), its floor m's plain ground (a tile generator's relief is added
             to it: see TileGenerator.reliefAt); and open ground with the surface mix mix on
-            it, still if any of it is liquid (laid down by a generator, it never runs or
-            dries: see Flow.js). */
+            it (its id, or {part:mL}), still if any of it is liquid and still (true if not
+            given) says so (it never runs or dries: see Flow.js; a frozen stream, mud: what
+            else generators lay down flows, see MapCells.setSurface), a stream's bed if bed
+            says so (its record's bed: see Solids.surfaceFor). */
         makeWall: function(x, y, solid, m = this.mapAt(x, y) ?? this.gameMap) {
             const s = pkg.solids.get(solid), {ceiling} = m.frame();
             return s?.height ?
@@ -446,10 +452,10 @@
             return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :
                 this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix)});
         },
-        makeGround: function(x, y, mix) {
-            const parts = pkg.surfaceMix(mix),
-                still = Object.entries(parts ?? {}).some(([part, ml]) => ml > 0 && !pkg.items.get(part)?.loose);
-            return this.makeTerrain(x, y, {mix:parts, still:still || null});
+        makeGround: function(x, y, mix, {still = true, bed = false} = {}) {
+            const parts = pkg.isObj(mix) ? {...mix} : pkg.surfaceMix(mix),
+                liquid = Object.entries(parts ?? {}).some(([part, ml]) => ml > 0 && !pkg.items.get(part)?.loose);
+            return this.makeTerrain(x, y, {mix:parts, still:still && liquid || null, bed:bed || null});
         },
         
         /*  The surface mix mix is put down on open ground at (x, y), on top of what's there

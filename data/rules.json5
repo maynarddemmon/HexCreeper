@@ -326,6 +326,22 @@
 		"climbFallShare":"miss / 100",
 		"fallDamage":"Math.floor(1.5 * height)",
 		
+		// Wading (see js/hc/model/Liquids.js): a piece wades through liquid up to wadeDepth of
+		// its height (above it, it'll swim, later); a step into liquid costs wadeCost times as
+		// much (of depth, how deep the liquid is there, a share of the piece's height: a
+		// human, 1.7 m, in a pool 0.4 m deep, 0.24, so 1.24 times).
+		"wadeDepth":0.75,
+		"wadeCost":"1 + depth",
+		// Swimming, above wadeDepth, in a liquid that can be swum: each step, and each turn's
+		// end there, a Swimming check against swimDifficulty (of depth, as above, and load,
+		// what it carries as a share of the most it can: 1 for all of it), failing which it
+		// takes the liquid's drowning damage and swimExhaustion turns of exhaustion (no action
+		// points back), but still moves; a step costs swimCost (of depth) times as much. In
+		// one that can't be swum (tar, lava...), no check: it takes the drowning damage.
+		"swimDifficulty":"5 + 30 * load",
+		"swimCost":"2 + depth",
+		"swimExhaustion":1,
+		
 		// Spills (see js/hc/model/Flow.js): liquid on a cell holds, toward each cell round it,
 		// as much as covers it all as it's drawn (its spill's full: items.json5) when that
 		// cell's ground is as high, less the further it drops, down to its film at
@@ -578,6 +594,8 @@
 		"radiant":{"name":"radiant", "wound":"divine wound"},
 		// Mental (a placeholder)
 		"psychic":{"name":"psychic", "wound":"trauma"},
+		// Breath: drowning, choking (a creature that needn't breathe: "immunities":{"suffocation":100})
+		"suffocation":{"name":"suffocation", "wound":"asphyxia", "aggregates":true},
 		// Systemic: malignant, then the needs
 		"poison":{"name":"poison", "aggregates":true},
 		"poison.mold":{"name":"mold", "wound":"mold poisoning"},
@@ -598,8 +616,9 @@
 		"IMMATERIAL":["necrotic", "radiant"],
 		"ENERGETIC":["MATERIAL", "IMMATERIAL"],
 		"MENTAL":["psychic"],
+		"BREATH":["suffocation"],
 		"MALIGNANT":["poison", "disease"],
-		"DAMAGE":["KINETIC", "ENERGETIC", "MENTAL", "MALIGNANT"],
+		"DAMAGE":["KINETIC", "ENERGETIC", "MENTAL", "BREATH", "MALIGNANT"],
 		"NEEDS":["thirst", "hunger", "fatigue"],
 		"ALL":["DAMAGE", "NEEDS"]
 	},

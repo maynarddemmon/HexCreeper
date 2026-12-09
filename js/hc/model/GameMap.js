@@ -26,7 +26,11 @@
                         cells are always open ground (not a wall or a hole), with no fixture
                         and nothing on the ground (see stampFixed)
         placedFixtures  the fixtures its file puts at places (see Fixtures.js,
-                        parsePlacedFixtures; placeWaiting): [{fixture, place}]
+                        parsePlacedFixtures; placeWaiting): [{fixture, place, own (if
+                        anything's its own: a spring's buffer and rate)}]
+        buffers         its buffers, name -> {fluid, ml}: what its springs draw on and its
+                        sinks give back to (see Flow.js: Running water; parseBuffers), from
+                        its file's, as they are now (saved)
     A game has every map it has been to in play, and one current one (Game.gameMap: see
     Game.js, Maps in play). */
 (pkg => {
@@ -179,6 +183,7 @@
             this.bridges = pkg.bridges.index([...def?.bridges ?? [], ...incoming], this.id, this.rules, this.origin);
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at, this.origin);
             this.placedFixtures = def?.fixtures ?? [];
+            this.buffers = new Map(Object.entries(def?.buffers ?? {}).map(([name, b]) => [name, {...b}]));
             for (const b of this.bridges.byId.values()) world.addBridge(this, b);
             for (const t of this.teleporters.at.values()) world.addTeleporter(t);
             this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
@@ -329,7 +334,8 @@
                     }
                 }
                 this.fixtures.delete(k);
-                this.fixtures.set(k, game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')));
+                this.fixtures.set(k, Object.assign(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')),
+                    pf.own ?? {}));
             }
         },
         
@@ -353,8 +359,8 @@
         
         /*  Its components, made for game as specs says ({tileGenerator, spawnGenerator,
             enemyAI}, each {type, attrs, state}: state, what it keeps, if any, as its
-            exportState gave it; and the tile generator's places, see
-            TileGenerator.parsePlaces): by default, as its file says (Game.NO_MAP's,
+            exportState gave it; and the tile generator's places and streams, see
+            TileGenerator.parsePlaces, parseStreams): by default, as its file says (Game.NO_MAP's,
             without one). Throws if one can't be made. */
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
             // (Its cells, in its own coordinates, for them: see MapCells.js)
@@ -364,6 +370,7 @@
                 component.mapCells = this.mapCells;
                 if (Base === pkg.TileGenerator) {
                     component.places = c.places ?? {};
+                    component.streams = c.streams ?? [];
                     // (Its places for bridges, as long as theirs, running and facing their way:
                     // see TileGenerator.parsePlaces)
                     component.bridgePlaces = Object.fromEntries(this.bridges.waiting
@@ -381,7 +388,8 @@
         exportComponents: function() {
             const spec = c => ({type:c.type, attrs:{...c.attrs}, state:c.exportState()});
             return {
-                tileGenerator:{...spec(this.tileGenerator), places:structuredClone(this.tileGenerator.places ?? {})},
+                tileGenerator:{...spec(this.tileGenerator), places:structuredClone(this.tileGenerator.places ?? {}),
+                    streams:structuredClone(this.tileGenerator.streams ?? [])},
                 spawnGenerator:spec(this.spawnGenerator),
                 enemyAI:spec(this.enemyAI)
             };

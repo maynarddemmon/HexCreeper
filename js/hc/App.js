@@ -228,6 +228,10 @@
                     text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
                         i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
                     break;
+                // (Swimming, sinking: see Liquids.swimStep)
+                case 'swim': text = i18n(e.tread ? 'log-swim-tread' : 'log-swim', a, e.roll, e.chance); break;
+                case 'swim-fail': text = i18n('log-swim-fail', a, e.liquid, e.hp, e.roll, e.chance); break;
+                case 'sink': text = i18n('log-sink', a, e.liquid, e.hp); break;
                 case 'climb':  // (a failed one is a fall)
                     text = i18n('log-climb', a,
                         i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),

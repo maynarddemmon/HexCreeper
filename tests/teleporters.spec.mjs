@@ -269,8 +269,10 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
         done({
             places:Object.keys(tg.places), at:tg.placeOf('downstairs'), t:[t.x, t.y, t.on], to:t.to,
             linked:Object.keys(m.linked).sort(),
-            // (On base floor, open; picked once the network had 1500 open cells)
-            open:g.isOpen(t.x, t.y) === false && !g.gameMap.terrain.has(k) && !g.gameMap.fixtures.has(k),
+            // (On open ground, nothing else there (it's off: in the way); picked once the network
+            // had 1500 open cells)
+            open:g.isOpen(t.x, t.y) === false && (!g.gameMap.terrain.has(k) || g.isGroundRecord(g.gameMap.terrain.get(k))) &&
+                !g.gameMap.fixtures.has(k),
             far:hc.hexDist(t, {x:0, y:0}) > 10,
             goal:g.getMapObjectives().map(o => [o.name, o.expression, o.ends, o.xp]),
             // (Saved and loaded: there still)

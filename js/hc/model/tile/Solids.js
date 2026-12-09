@@ -129,7 +129,7 @@
         const problems = [],
             perMm = pkg.TERRAIN_CELL_AREA * 1000,
             isPart = id => pkg.liquids.isLiquidId(id);
-        whenNames = [...pkg.liquids.parts(), 'depth', 'liquid', 'loose', ...materials.list().map(m => 'on_' + m.id)];
+        whenNames = [...pkg.liquids.parts(), 'depth', 'liquid', 'loose', 'bed', ...materials.list().map(m => 'on_' + m.id)];
         whenZeros = Object.fromEntries(whenNames.map(n => [n, 0]));
         surfaceMixes = {};
         for (const [id, m] of Object.entries(isObj(data?.surfaceMixes) ? data.surfaceMixes : {})) {
@@ -167,9 +167,10 @@
     /*  The first surface whose when holds (see above) for a column of material (an id, or
         none) with mix ({part:mL}, or none) on it, or null if none does. A when's values:
         each part's depth in millimeters, by its id (0 if it isn't there); depth, liquid and
-        loose, the whole mix's, its fluids' and its loose materials'; and on_<material>, 1
-        for the column's material. */
-    pkg.surfaceFor = (material, mix) => {
+        loose, the whole mix's, its fluids' and its loose materials'; on_<material>, 1
+        for the column's material; and bed, 1 if it's a stream's bed (see
+        CavernsTileGenerator.bedOf). */
+    pkg.surfaceFor = (material, mix, bed = false) => {
         const perMm = pkg.TERRAIN_CELL_AREA * 1000,
             values = {...whenZeros};
         for (const [part, ml] of Object.entries(mix ?? {})) {
@@ -179,6 +180,7 @@
             values[pkg.items.get(part)?.loose ? 'loose' : 'liquid'] += mm;
         }
         if (material) values['on_' + material] = 1;
+        if (bed) values.bed = 1;
         for (const s of pkg.surfaces.list()) {
             if (s.when && (s.when === '*' || pkg.attrs.evaluate(s.when, whenNames, values))) return s;
         }

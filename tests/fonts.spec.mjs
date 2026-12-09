@@ -29,7 +29,7 @@ test('holy water heals 1 HP each 10 mL; a font holds a liter, filling back up 1 
                 {holds:{fluid:'', capacity:10}}, {holds:{fluid:'water', capacity:0}},
                 {holds:{fluid:'water', capacity:5, refill:-1}}
             ].map(ok),
-            spring:F.get('spring') ?? null
+            spring:[F.get('spring').holds, F.get('spring').spring]
         };
     });
     expect(r).toEqual({
@@ -38,7 +38,7 @@ test('holy water heals 1 HP each 10 mL; a font holds a liter, filling back up 1 
         basin:[{fluid:'holy_water', capacity:250, refill:1}, 'Basin'],
         made:{holy_water:1000},
         good:true, bad:[false, false, false],
-        spring:null
+        spring:[null, {rate:1000}]
     });
 });
 

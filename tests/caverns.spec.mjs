@@ -515,30 +515,30 @@ test('sprawl makes the network reach farther; without a maxSize there\'s no netw
         sprawled += await farthest(100, seed);
     }
     expect(sprawled).toBeGreaterThan(blob);
-    await inCaverns(page, {maxSize:0, growth:50});
+    await inCaverns(page, {maxSize:0});
     expect(await page.evaluate(() => hc.app.game.gameMap.tileGenerator.network)).toBeNull();
 });
 
-test('growth is how much is grown at the start; the rest grows as you explore, and a save carries on the same', async ({page}) => {
+test('with a maxSize, the whole network is grown and made at the start: every open cell, and the rock round it; a save carries on the same', async ({page}) => {
     await startGame(page);
-    await inCaverns(page, {maxSize:4000, growth:50});
-    expect(await page.evaluate(() => hc.app.game.gameMap.tileGenerator.network.cells.size >= 2000)).toBe(true);
-    // Without growth, only what's near the start is grown at first (here, not all of it).
-    await inCaverns(page, {maxSize:20000, growth:0});
+    await inCaverns(page, {maxSize:4000});
     const r = await page.evaluate(() => {
         const g = hc.app.game, T = g.gameMap.tileGenerator, n = T.network,
-            atStart = n.cells.size,
+            size = n.cells.size,
+            // (Every open cell made, and every cell next to one)
+            open = [...n.cells].map(k => k.split(',').map(Number)),
+            made = open.every(([x, y]) => T.isMade(x, y) && hc.hex.dirs.every(([dx, dy]) => T.isMade(x + dx, y + dy))),
             data = JSON.parse(JSON.stringify(g.exportToObj())),
             more = () => {
-                for (const b of hc.hex.disk(0, 0, 10)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
+                for (const b of hc.hex.disk(0, 0, 12)) g.gameMap.tileGenerator.makeBlock(b.x, b.y);
                 return [...g.gameMap.terrain.values()].map(t => JSON.stringify(t)).sort().join();
             },
             explored = more(),
-            size = n.cells.size;
+            grown = n.cells.size;
         g.importFromObj(data);
-        return {atStart:atStart < 20000, grew:size > atStart, capped:size < 20000 + 1500, same:more() === explored};
+        return {all:size >= 4000 && size < 4000 + 1500, made, grew:grown > size, same:more() === explored};
     });
-    expect(r).toEqual({atStart:true, grew:true, capped:true, same:true});
+    expect(r).toEqual({all:true, made:true, grew:false, same:true});
 });
 
 test('places: the start cavern\'s, and the first cavern past a size (nearest its center); saved', async ({page}) => {

@@ -608,7 +608,9 @@
         }) {
             const action = this.actionCost(p);
             if (m.attack || !m.moves?.length) return action;
-            const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y)));
+            // (Each by its own height, for wading: see Liquids.wadeFactor)
+            const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y,
+                this.heightOf(this.pieces.get(id)))));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
         

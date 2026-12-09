@@ -420,14 +420,18 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
             const t = g.terrainAt(x, y);
             return T.madeBlocks.has(T.blocks.key(x, y)) && !g.isWallRecord(t) && !g.isHoleRecord(t);
         };
+        // (A pool's basin is carved below it: see CavernsTileGenerator.basinTop)
+        const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null;
         let same = true;
         for (const {x, y} of hc.hex.disk(0, 0, 40)) {
             if (!open(x, y)) continue;
             const top = g.standingTop(x, y);
             tops.push(top);
-            if (top !== T.reliefAt(x, y)) same = false;
+            if (top !== (basin(x, y) ? T.basinTop(T.patchAt(x, y)) : T.reliefAt(x, y))) same = false;
             for (const [dx, dy] of hc.hex.dirs.slice(0, 3)) {
-                if (open(x + dx, y + dy)) rises.push(Math.abs(g.standingTop(x + dx, y + dy) - top));
+                if (open(x + dx, y + dy) && !basin(x, y) && !basin(x + dx, y + dy)) {
+                    rises.push(Math.abs(g.standingTop(x + dx, y + dy) - top));
+                }
             }
         }
         // Each cavern's center about its level (with the undulation)
@@ -466,7 +470,9 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             for (const {x, y} of hc.hex.disk(p.x, p.y, 16)) made.add(T.blocks.key(x, y));
         }
         for (const k of made) T.makeBlock(...k.split(',').map(Number));
-        const open = (x, y) => made.has(T.blocks.key(x, y)) && !g.isWall(x, y) && !g.isHole(x, y),
+        // (Not a pool's basin, carved into it: see CavernsTileGenerator.basinTop)
+        const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null,
+            open = (x, y) => made.has(T.blocks.key(x, y)) && !g.isWall(x, y) && !g.isHole(x, y) && !basin(x, y),
             tops = [];
         let climbs = 0;
         for (const k of made) {

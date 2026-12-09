@@ -110,7 +110,7 @@
                     v = {
                         main:main.part, cover:Math.min(1, cover),
                         color:`rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`,
-                        under:game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap)
+                        under:game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap, !!t.bed)
                     };
                 }
                 spills.set(t, v);

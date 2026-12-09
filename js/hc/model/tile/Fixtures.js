@@ -110,6 +110,13 @@
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
       fluid source your pieces next to it can drink from and fill flasks from (see
       Items.fluidAt), drawn on its top (see RenderCells.drawFeature).
+    - spring, drain: {"rate"}: it's a generator (a spring: it puts up to rate mL of its
+      buffer's fluid on its cell a turn, as much as its buffer has) or a sink (a drain: it
+      takes up to rate mL a turn of what lies on its cell: what's of its buffer's fluid
+      into its buffer, the rest into its map's other buffers, see Flow.bufferInto), a
+      buffer being one of its map's (see Flow.js: Running water). Which buffer, and its
+      rate if not its kind's, are the fixture's own (f.buffer, f.rate: what the map's file
+      gives it, see parsePlacedFixtures).
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
@@ -250,6 +257,10 @@
             (v.refill === undefined || (Number.isFinite(v.refill) && v.refill >= 0)) ?
                 {fluid:v.fluid, capacity:v.capacity, refill:v.refill ?? 0} : undefined,
         
+        // (A spring's or a drain's: see above)
+        parseFlow = v => v === undefined ? null : pkg.isObj(v) && isNum(v.rate ?? 0) && (v.rate ?? 0) >= 0 ?
+            {rate:v.rate ?? 0} : undefined,
+        
         // [min, max] as {min, max}, or null.
         parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
             {min:v[0], max:v[1]} : null,
@@ -299,6 +310,8 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
+                    spring:parseFlow(e.spring),
+                    drain:parseFlow(e.drain),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[pkg.DAMAGE_BLUDGEONING]:1} : null),
                     height:e.height ?? 0
                 },
@@ -317,7 +330,7 @@
                     own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
-                    own.spores !== undefined && own.holds !== undefined &&
+                    own.spores !== undefined && own.holds !== undefined && own.spring !== undefined && own.drain !== undefined &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
@@ -336,8 +349,10 @@
     /*  A map file's "fixtures" (see GameMap.placeWaiting), made usable: each
         {"fixture":<kind>, "at":{"place":<name>}}, the kind put on the cell its tile
         generator picks for the place (see CavernsTileGenerator.js, Places), as {fixture,
-        place}. One that doesn't make sense (a kind that isn't known) is left out, with a
-        warning (where says whose). */
+        place}; with "buffer" (a name) and "rate" (mL a turn, at least 0), a spring's or a
+        drain's own (see spring, drain), as {fixture, place, own:{buffer, rate}}. One that
+        doesn't make sense (a kind that isn't known) is left out, with a warning (where
+        says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
         if (list === undefined) return [];
         if (!Array.isArray(list)) {
@@ -346,10 +361,16 @@
         }
         return list.filter(f => {
             const ok = pkg.isObj(f) && typeof f.fixture === 'string' && !!pkg.fixtures.get(f.fixture) &&
-                pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place;
+                pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place &&
+                (f.buffer === undefined || (typeof f.buffer === 'string' && !!f.buffer)) &&
+                (f.rate === undefined || (Number.isFinite(f.rate) && f.rate >= 0));
             if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
             return ok;
-        }).map(f => ({fixture:f.fixture, place:f.at.place}));
+        }).map(f => {
+            // (What's its own, if anything: a spring's or a drain's buffer and rate, see above)
+            const own = {...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate}};
+            return {fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {}};
+        });
     };
     
     pkg.Fixtures = new JS.Module('Fixtures', {
@@ -363,10 +384,13 @@
             return f && f.revealedAt != null && (!type || f.type === type) ? f : null;
         },
         
-        // A harm you know of, or a cloud thick enough to hurt (see Gases.isGasHarm). (Harms
+        // A harm you know of, a cloud thick enough to hurt (see Gases.isGasHarm), or a liquid
+        // that hurts what's in it (see Liquids.liquidHarms). (Harms
         // only hurt what you set them off on, so the enemies, who keep off them, needn't
         // know of hidden ones.)
-        isHarm: function(x, y) {return !!this.fixtureAt(x, y, FIXTURE_HARM) || this.isGasHarm(x, y);},
+        isHarm: function(x, y) {
+            return !!this.fixtureAt(x, y, FIXTURE_HARM) || this.isGasHarm(x, y) || this.liquidHarms(x, y);
+        },
         
         /*  A new fixture of kind subtype (its type that kind's, or type if the kind isn't
             known), with its pool and magnitude rolled (by rng), not yet revealed: {x, y,
@@ -721,6 +745,11 @@
         /*  Your pieces that just moved set off the fixtures they're on: harms first, then
             heals. */
         landOnFixtures: function(pieces) {
+            // (A liquid that hurts, or over its head: see Liquids.immerse, swimStep)
+            for (const p of pieces) {
+                if (this.pieces.has(p.id) && this.liquidHarms(p.x, p.y)) this.immerse(p);
+                if (this.pieces.has(p.id) && this.mustSwim(p.x, p.y, this.heightOf(p))) this.swimStep(p);
+            }
             for (const type of [FIXTURE_HARM, FIXTURE_HEAL]) {
                 for (const g of pieces) {
                     const f = g.owner === 'player' && this.pieces.has(g.id) ? this.gameMap.fixtures.get(this.key(g.x, g.y)) : null;

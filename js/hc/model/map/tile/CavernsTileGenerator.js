@@ -21,10 +21,10 @@
     Doors (doorChance): where a tunnel leaves a cavern, a short straight wall across it with
     a door in it (doorTable: see Fixtures.js), its back toward the cavern (see doorway).
     
-    Streams (streamChance, off by default): some sites are springs, and from each a stream
-    wanders along tunnels from site to site, in any direction, branching now and then, a
-    channel of streamSurface down the middle of each tunnel it takes. Where it runs through a
-    cavern there may be a pool of poolSurface, which may be where it ends (see streams).
+    Streams (with a maxSize: its file's "streams", see parseStreams): each runs from its
+    generators (springs) down the tunnels to a trunk and on to its sinks (drains, chasms),
+    in a bed carved for it, with pools in some of the caverns it runs through (see
+    layStream).
     
     In the caverns, off the paths the tunnels take through them (so nothing cuts a cavern
     off), there are stalagmites, and small clumps of holes (holeTable; pits
@@ -48,7 +48,7 @@
             cells so far) and caverns (how many it has so far)
         "surfaces":[ids]  the surfaces it may be on (plain ground's by default)
     A place is picked when its cavern is added (or the game starts, for the start's), from
-    the seed, so with all of maxSize grown at the start (growth 100) it's known from then;
+    the seed, so with all of maxSize grown at the start it's known from then;
     it's kept (and saved). A place for a level bridge (see bridgePlaces: Bridges.js, a
     bridge at a place) is a row as long as the bridge, running and facing its way, out in
     the rock past the cavern's edge, its face looking back at the cavern down a tunnel its
@@ -78,6 +78,11 @@
         
         CELL_AREA = sqrt(3) / 2, // a cell's area in world units (1 across, flat to flat)
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
+        BASIN_LIQUID = 50,       // the least liquid (mm) a patch of a surface has to be a pool in a basin (see basinTop)
+        BED_FALL = 1 / 16,       // the least a stream's line falls (steps a world unit along it: see layStream)
+        VALLEY = 3,              // how far past a stream's banks the ground is drawn to its line (world units: see bedOf)
+        CLIMB_COST = 4,          // what a step of rise on a stream's way costs it, as world units of length (see layStream)
+        AVOID_COST = 200,        // ...and going through a site it keeps out of if it can
         JITTER = 0.12,           // how far a site moves, as a fraction of the spacing
         JUNCTION_JITTER = 0.3,   // a junction's (it has no cavern to keep apart)
         JOIN_SHIFT = 0.3,        // the most a cavern moves toward those it's joined to
@@ -237,10 +242,81 @@
                 return out;
             },
             
+            /*  Its streams (see layStream), made usable: [spec], each with its defaults; any
+                that isn't is left out, with a warning saying where. A stream (each a number
+                or [least, most], rolled; mL a turn for rates):
+                    "name"           its buffer's name ("stream_1" for the first, and so on)
+                    "liquid"         the fluid it runs with (an item's id: "water"), or
+                    "surface"        a surface mix it's laid still with instead, frozen
+                                     ("stream_frozen"), and "poolSurface" its pools' (its own)
+                    "buffer"         the mL in its buffer at the start (100000)
+                    "generators"     how many springs (1), "generatorRate" theirs ([500, 2000])
+                    "sinks"          how many sinks (1), "sinkKinds" what each may be (a drain
+                                     fixture's kind or a hole's surface, at random: ["drain"]),
+                                     "sinkRate" a drain's (by default: see layStream)
+                    "width"          % of a tunnel's width its bed takes up (70)
+                    "carve"          steps its bed is below the ground ([1, 2])
+                    "pools"          % of the caverns it runs through with a pool (40),
+                                     "poolSize" % of the cavern ([15, 40]), "poolDepth" mm (400) */
+            parseStreams: function(list, where) {
+                if (list === undefined) return [];
+                if (!Array.isArray(list)) {
+                    console.warn(where, 'streams must be a list');
+                    return [];
+                }
+                const range = (v, dflt, least = 0) => {
+                        const r = v === undefined ? dflt : typeof v === 'number' ? [v, v] : v;
+                        return Array.isArray(r) && r.length === 2 && r.every(n => Number.isFinite(n) && n >= least) && r[0] <= r[1] ?
+                            r.map(n => Math.round(n)) : undefined;
+                    },
+                    percent = (v, dflt) => v === undefined ? dflt : Number.isFinite(v) && v >= 0 && v <= 100 ? v : undefined,
+                    isMix = id => typeof id === 'string' && !!pkg.surfaceMix(id),
+                    // (A drain, or a hole that swallows what runs into it: not a hollow)
+                    isSink = id => !!pkg.fixtures.get(id)?.drain || (pkg.surfaces.get(id)?.when === null && !pkg.surfaces.get(id).depth),
+                    out = [];
+                list.forEach((spec, n) => {
+                    const s = pkg.isObj(spec) ? {
+                            name:spec.name ?? 'stream_' + (n + 1),
+                            liquid:spec.liquid ?? null,
+                            surface:spec.surface ?? null,
+                            poolSurface:spec.poolSurface ?? null,
+                            buffer:spec.buffer ?? 100000,
+                            generators:range(spec.generators, [1, 1], 1),
+                            generatorRate:range(spec.generatorRate, [500, 2000]),
+                            sinks:range(spec.sinks, [1, 1], 1),
+                            sinkKinds:spec.sinkKinds ?? ['drain'],
+                            sinkRate:spec.sinkRate === undefined ? null : range(spec.sinkRate, null),
+                            width:spec.width === undefined ? 70 : Number.isFinite(spec.width) && spec.width >= 10 && spec.width <= 100 ? spec.width : undefined,
+                            carve:range(spec.carve, [1, 2]),
+                            pools:percent(spec.pools, 40),
+                            poolSize:range(spec.poolSize, [15, 40], 1),
+                            poolDepth:spec.poolDepth ?? 400
+                        } : null,
+                        why = !s ? 'it must be an object' :
+                            typeof s.name !== 'string' || !s.name ? 'name must be a name' :
+                            out.some(o => o.name === s.name) ? 'its name is taken' :
+                            !s.liquid === !s.surface ? 'it needs a liquid or a surface, not both' :
+                            s.liquid && !(pkg.items.get(s.liquid)?.fluid && !pkg.items.get(s.liquid).loose) ? 'liquid must be a fluid' :
+                            s.surface && !isMix(s.surface) ? 'surface must be a surface mix' :
+                            s.poolSurface !== null && !isMix(s.poolSurface) ? 'poolSurface must be a surface mix' :
+                            !(Number.isFinite(s.buffer) && s.buffer >= 0) ? 'buffer must be mL' :
+                            !(Array.isArray(s.sinkKinds) && s.sinkKinds.length && s.sinkKinds.every(isSink)) ?
+                                'sinkKinds must be drains or holes' :
+                            !(Number.isFinite(s.poolDepth) && s.poolDepth > 0) ? 'poolDepth must be mm' :
+                            Object.entries(s).filter(([, v]) => v === undefined).map(([k]) => k + ' doesn\'t make sense')[0];
+                    if (why) {
+                        console.warn(where, 'stream', n + 1, 'left out:', why);
+                    } else {
+                        if (s.poolSize[1] > 100) s.poolSize = s.poolSize.map(v => Math.min(100, v));
+                        out.push(s);
+                    }
+                });
+                return out;
+            },
+            
             ATTRS:[
                 // A network of limited size (see grow): open cells, or 0 for no limit.
                 num('maxSize', 0, 0, 50000),           // The maximum number of non-solid cells in the map.
-                num('growth', 100, 0, 100),            // % of maxSize grown when the game starts; the rest as you explore
                 num('sprawl', 0, 0, 100),              // % chance it grows from its newest site (0: a round blob; 100: long and branching)
                 
                 num('cavernSizeMin', 60, 20, 2000),     // a cavern's minimum area, in cells
@@ -264,16 +340,6 @@
                 num('cavernLoopChance', 15, 0, 100),   // % chance a cavern has a tunnel that comes back into it
                 num('cavernJoinChance', 15, 0, 100),   // % chance two caverns with a tunnel between them are joined directly instead
                 num('collapseChance', 0, 0, 100),      // % chance a tunnel is blocked part way along by rubble (rubbleSolid), but not a stream's
-                
-                // Streams (see streams).
-                num('streamChance', 0, 0, 100),        // % of sites that are springs (0: no streams)
-                num('streamLength', 8, 2, 30),         // the most sites a stream (each branch of it) runs through
-                num('streamBranchChance', 25, 0, 100), // % chance a stream also goes on down another tunnel, at a site
-                num('streamWidth', 70, 10, 100),       // % of a tunnel's width its stream takes up (but at least a cell)
-                num('poolChance', 40, 0, 100),         // % chance a cavern a stream runs through has a pool
-                num('poolSizeMin', 15, 1, 100),        // a pool's size, % of its cavern
-                num('poolSizeMax', 40, 1, 100),
-                num('poolTerminusChance', 30, 0, 100), // % chance a pool is where the stream ends
                 
                 // Doors (see doorway): % of the places a tunnel leaves a cavern with one,
                 // of the kinds in doorTable, by weight.
@@ -314,8 +380,6 @@
                 choice('rockSolid', 'cave_rock', optionsOf(pkg.solids)),
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
-                choice('streamSurface', 'stream', pkg.surfaceMixOptions()), // surface mixes
-                choice('poolSurface', 'pool', pkg.surfaceMixOptions()),
                 table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
@@ -349,7 +413,6 @@
             const a = this.attrs;
             a.cavernSizeMax = max(a.cavernSizeMin, a.cavernSizeMax);
             a.tunnelWidthMax = max(a.tunnelWidthMin, a.tunnelWidthMax);
-            a.poolSizeMax = max(a.poolSizeMin, a.poolSizeMax);
             a.goldMax = max(a.goldMin, a.goldMax);
             
             // Sites far enough apart that no two caverns touch, however they're moved, then
@@ -361,6 +424,7 @@
             this.siteReach = max(2, ceil((max(radius, DEAD_END_REACH) + JUNCTION_JITTER * this.spacing + 2 * BLOCK_RADIUS) / (0.866 * this.spacing)));
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
+            this.basins = new Map();         // "x,y" -> its patch's pool's level (see basinTop)
             this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
             this.placesFound = new Map(); // place name -> {x, y, site} (and from and dir, a bridge's: see findPlaces)
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
@@ -377,8 +441,8 @@
             this.deadEndShapes = new Map(); // site key -> its dead end's shape, or null
             this.cavernLoops = new Map(); // site key -> its cavern loop, or null
             this.regions = new Map();     // region id -> the region (see regionAt)
-            this.springs = new Map();     // site key -> the stream from it, or null (see spring)
-            this.pools = new Map();       // site key -> its pool, or null (see poolOf)
+            this.water = new Map();       // cell key -> its stream's bed or pool there (see bedOf)
+            this.valley = new Map();      // cell key -> [a stream's line near it (steps), how far past its bed] (see bedOf)
             this.doorways = new Map();    // tunnel key + '>' + site key -> its doorway there, or null (see doorway)
             this.levels = new Map();      // site key -> its level from the seed, in meters (see levelOf)
             this.spots = null;            // where open ground is level, till another place is found (see levelSpots)
@@ -389,7 +453,7 @@
                 order:[],          // their keys, in the order they were added
                 excluded:new Set(), // keys of the sites that will never be in it
                 edges:new Set(),   // its tunnels' keys
-                wetEdges:new Set(), // those with a stream along them (see addStream)
+                wetEdges:new Set(), // those with a stream along them (see layStream)
                 cells:new Set()    // the keys of its open cells
             } : null;
         },
@@ -399,12 +463,40 @@
             const n = this.network;
             if (n) {
                 this.addSite(0, 0, null);
-                this.grow(this.attrs.maxSize * this.attrs.growth / 100, this.game.rngFor('cave-grow', 'start'));
+                this.grow(this.attrs.maxSize, this.game.rngFor('cave-grow', 'start'));
             } else {
                 this.findPlaces(0, 0);
             }
             this.placePending();
+            if (n) {
+                this.layStreams();
+                this.makeAll();
+            }
             this.piecesMoved();
+        },
+        
+        // With a maxSize: makes every block with an open cell in it (the network's caverns,
+        // tunnels and what's carved for its places), and every block next to one (rock), a
+        // block at a time out from the start's, so the whole map's made when the game starts
+        // (see isMade: liquid can run anywhere on it, and a stream can be laid end to end).
+        makeAll: function() {
+            const cells = this.mapCells,
+                start = this.blocks.of(0, 0),
+                seen = new Set([start.join()]),
+                queue = [start];
+            while (queue.length) {
+                const [bi, bj] = queue.shift();
+                this.makeBlock(bi, bj);
+                if (this.blocks.cells(bi, bj).some(({x, y}) => cells.isOpen(x, y))) {
+                    for (const b of hex.disk(bi, bj, 1)) {
+                        const k = b.x + ',' + b.y;
+                        if (!seen.has(k)) {
+                            seen.add(k);
+                            queue.push([b.x, b.y]);
+                        }
+                    }
+                }
+            }
         },
         
         placeOf: function(name) {return this.placesFound.get(name) ?? null;},
@@ -649,7 +741,7 @@
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
-                        return [key, s.parent?.join() ?? null, s.deadEnd, s.stream];
+                        return [key, s.parent?.join() ?? null, s.deadEnd];
                     }),
                     excluded:[...n.excluded],
                     edges:[...n.edges],
@@ -673,8 +765,8 @@
             this.forced = new Set(Array.isArray(state.forced) ? state.forced.filter(k => typeof k === 'string') : []);
             this.sealed = new Set(Array.isArray(state.sealed) ? state.sealed.filter(k => typeof k === 'string') : []);
             if (n) {
-                for (const [key, parent, deadEnd, stream] of saved.sites) {
-                    n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd, stream});
+                for (const [key, parent, deadEnd] of saved.sites) {
+                    n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd});
                     n.order.push(key);
                 }
                 saved.excluded.forEach(key => n.excluded.add(key));
@@ -705,9 +797,9 @@
         // With a maxSize, the caverns are a network grown from the start's: each site
         // added is next to one already in it, joined to it by a tunnel (its parent), until
         // the network's open cells (its caverns, tunnels, dead ends and cavern loops) reach
-        // maxSize (the last site may go over). Sites never added are rock. growth% of
-        // maxSize is grown when the game starts, from the seed; the rest as your pieces
-        // near the network's edge (see settleNear), so that part depends on where you go.
+        // maxSize (the last site may go over). Sites never added are rock. All of it is grown
+        // when the game starts, from the seed, and made (see makeAll). (settleNear still
+        // settles what's left round a block made later: rock past the network's edge.)
         // A site that would be a dead end (see wantsDeadEnd) is one if some other site can
         // still grow, and then nothing grows from it.
         
@@ -732,8 +824,7 @@
         },
         
         // Adds site (i, j) to the network, with a tunnel to its parent ([i, j], or null
-        // for the start's), and tunnels to its other neighbors in it at loops%, and its
-        // stream if it has one (see addStream).
+        // for the start's), and tunnels to its other neighbors in it at loops%.
         addSite: function(i, j, parent) {
             const n = this.network,
                 key = i + ',' + j,
@@ -743,7 +834,7 @@
                 size = n.cells.size,
                 caverns = findsPlaces ?
                     n.order.filter(k => !this.site(...k.split(',').map(Number)).junction).length : 0;
-            n.sites.set(key, {parent, deadEnd:false, stream:null});
+            n.sites.set(key, {parent, deadEnd:false});
             n.order.push(key);
             if (parent) {
                 n.edges.add(CTG.tunnelKey(key, parent.join()));
@@ -758,43 +849,8 @@
                     }
                 }
             }
-            // (Before its cells are worked out: a stream's tunnel never collapses.)
-            if (this.attrs.streamChance > 0) this.addStream(i, j, parent);
             this.addCells(i, j);
             if (findsPlaces) this.findPlaces(i, j, size, caverns);
-        },
-        
-        // In a network, streams are worked out as sites are added, from what's in it
-        // already, since what's added later depends on where you go: a site added from one
-        // with a stream that has sites left to run through (its stream, a count) carries it
-        // on, always if it's the first to (so a stream goes on while it can), and at
-        // streamBranchChance% if not; otherwise it's a spring at streamChance%. A pool there
-        // may end it (poolOf: its count is then 0). A tunnel from it to a site already in the
-        // network has the stream along it only if that site has one too (it rejoins it):
-        // that site may have been made already, so it doesn't get one now.
-        addStream: function(i, j, parent) {
-            const n = this.network,
-                key = i + ',' + j,
-                s = n.sites.get(key),
-                CTG = pkg.CavernsTileGenerator,
-                rng = this.game.rngFor('cave-stream', key),
-                from = parent ? n.sites.get(parent.join()) : null,
-                carried = from?.stream > 0 && (rng() * 100 < this.attrs.streamBranchChance ||
-                    !n.order.some(k => n.sites.get(k).parent?.join() === parent.join() && k !== key && n.wetEdges.has(CTG.tunnelKey(k, parent.join()))));
-            if (carried) {
-                s.stream = this.poolOf(i, j)?.terminus ? 0 : from.stream - 1;
-            } else if (this.isSpring(i, j)) {
-                s.stream = this.attrs.streamLength - 1;
-            }
-            if (s.stream !== null) {
-                for (const [di, dj] of hex.dirs) {
-                    const nk = (i + di) + ',' + (j + dj),
-                        tk = CTG.tunnelKey(key, nk);
-                    if (n.edges.has(tk) && (carried && nk === parent.join() || nk !== parent?.join() && n.sites.get(nk).stream !== null)) {
-                        n.wetEdges.add(tk);
-                    }
-                }
-            }
         },
         
         // Counts site (i, j)'s open cells in the network's: its cavern, its tunnels, and its
@@ -1072,7 +1128,8 @@
                     // The way it sets off: up to 60 degrees to one side at full tangle.
                     offAngle = (rng() - 0.5) * tangle * TAU / 3,
                     // A collapse: where along it (0 to 1), and how long (in world units).
-                    collapse = !joined && rng() * 100 < this.attrs.collapseChance && !(this.attrs.streamChance > 0 && this.isWetTunnel(tk)),
+                    // (Not a stream's: see cellOf)
+                    collapse = !joined && rng() * 100 < this.attrs.collapseChance,
                     collapseAt = 0.3 + rng() * 0.4,
                     collapseLength = 1.5 + rng() * 1.5,
                     widthAt = s => joined ? max(w1, 1.4 * Math.min(a.radius, b.radius)) : w0 + (w1 - w0) * (0.5 + 0.5 * sin(TAU * fw * s / length + pw)),
@@ -1138,7 +1195,7 @@
                         sweep(p.x, p.y, p.reach, plug);
                     }
                 }
-                this.tunnels.set(tk, {cells, spine, plug, path:points, strokes:points.map(p => [p.x, p.y, p.reach])});
+                this.tunnels.set(tk, {tk, cells, spine, plug, path:points, strokes:points.map(p => [p.x, p.y, p.reach])});
             }
             return this.tunnels.get(tk);
         },
@@ -1263,143 +1320,316 @@
         },
         
         // ---- Streams ----
-        // Some sites are springs (streamChance), and from each a stream wanders along the
-        // tunnels, in any direction: at each site it gets to it goes on down a tunnel it
-        // hasn't come along, picked at random, and at streamBranchChance% down another
-        // too. Each branch runs through at most streamLength sites, and ends sooner at a
-        // site the stream has been to already (it rejoins itself), at a pool that ends it
-        // (see poolOf), at a dead end (it fills the dead end's shape too), or where there's
-        // no tunnel left. So every tunnel or cavern with a stream has one next to it with
-        // the stream too. It's a channel of streamSurface along the middle of each tunnel it
-        // takes (streamWidth% of it), through the caverns, where it may make a pool of
-        // poolSurface. The start cell and its neighbors stay dry. A stream's tunnel never
-        // collapses.
-        //
-        // Without a maxSize, it's all from the seed, so a cell comes out the same whatever
-        // order it's made in: no spring is more than streamLength sites from where its
-        // water gets to, so only so many are looked at for a block. In a network, streams
-        // are worked out as sites are added instead (see addStream).
+        /*  With a maxSize, the streams its map's file gives (streams: see parseStreams), laid
+            once the network's grown and its places found, before any cell's made (see
+            start). A stream runs down the network's tunnels from its generators to its
+            sinks, through a trunk (see layStream):
+            - its trunk, a site about the middle of the sites' heights (a site's height, its
+              middle cell's: see reliefAt), from the middle third, one of those whose ways
+              from the highest third and to the lowest climb least;
+            - its generators, 1 or more (generators) of the highest third of the sites, of
+              the half that climb least on their ways down to the trunk, each with the
+              shortest way along the tunnels (each step it rises on it costing CLIMB_COST);
+              where they meet, they join;
+            - its sinks, 1 or more (sinks) of the lowest third, likewise, each with the
+              shortest way from the trunk out to it, so it forks where they part; one whose
+              way would run back through where the water comes in is passed over, and with
+              none left, the trunk is its sink;
+            never through another stream's sites, and through the start's or a place's site
+            only if it has to (none of them its trunk, a generator, a sink or a pool).
+            The sites it runs through have their levels (see levelOf) set to fall along it,
+            at least BED_FALL; its bed is carved along every tunnel it takes, down the middle
+            (width% of it, at least a cell), a step or two (carve) below its line, and the
+            ground round it is drawn to its line, so it runs in a valley, its banks above it
+            (see bedOf), with no holes or patches on them (see isBank). In a cavern it runs
+            through, at pools%, a pool: the cells nearest the cavern's middle, poolSize% of
+            it, a basin poolDepth deep, level with the bed where the stream leaves it.
+            A stream of a liquid (a fluid) has a buffer of its own, named for the stream (see
+            Flow.js: Running water), a spring on each generator's middle cell, at a rate rolled
+            from generatorRate (mL a turn), and on each sink's a sinkKinds: a drain (a
+            fixture kind with a drain), at a rate rolled from sinkRate (by default the springs'
+            together, a quarter more, shared among its drains), or a hole (a chasm). Its pools
+            are full from the start, its bed wet: the springs run it as the map settles (see
+            Flow.settleSpills). A frozen stream (a surface mix, no liquid) is laid still, its
+            bed and pools that mix (and poolSurface), with no springs or sinks. Its cells are
+            beds (their records' bed: see Solids.surfaceFor), so water in one is a stream. */
         
-        // Whether site (i, j) is a spring (streamChance).
-        isSpring: function(i, j) {
-            return this.game.rngFor('cave-spring', i + ',' + j)() * 100 < this.attrs.streamChance;
+        // Lays its streams (see above): this.water, cell key -> what's there (see bedOf).
+        layStreams: function() {
+            const n = this.network;
+            if (!this.streams?.length) return;
+            if (!n) {
+                console.warn('The caverns lay streams only with a maxSize: left out');
+                return;
+            }
+            const adj = new Map(), // site key -> [[its neighbor's key, the tunnel's key, its length]]
+                // (Kept out of: another stream's sites; and gone through only if need be: the
+                // start's, and those with places)
+                banned = new Set(),
+                avoided = new Set(['0,0', ...[...this.placesFound.values()].map(p => p.site)]);
+            for (const tk of n.edges) {
+                const [a, b] = tk.split('|'),
+                    path = this.tunnel(tk).path,
+                    length = path[path.length - 1].s;
+                for (const [u, v] of [[a, b], [b, a]]) {
+                    if (!adj.has(u)) adj.set(u, []);
+                    adj.get(u).push([v, tk, length]);
+                }
+            }
+            // (Each stream's sites leveled before any's bed is carved: see layStream)
+            const laid = this.streams.map((spec, index) => {
+                const stream = this.layStream(spec, index, adj, banned, avoided);
+                for (const k of stream?.sites ?? []) banned.add(k);
+                return stream;
+            });
+            for (const stream of laid) stream?.finish();
+            // (No doors on their tunnels, though some were worked out as places were found)
+            for (const tk of n.wetEdges) for (const end of tk.split('|')) this.doorways.delete(tk + '>' + end);
         },
         
-        // The stream from spring (i, j), {sites, edges} (the keys of the sites it gets to, and
-        // of the tunnels it runs along), or null if it isn't one. Without a maxSize.
-        spring: function(i, j) {
-            const key = i + ',' + j;
-            let retval = this.springs.get(key);
-            if (retval === undefined) {
-                retval = null;
-                if (this.isSpring(i, j)) {
-                    const CTG = pkg.CavernsTileGenerator,
-                        a = this.attrs,
-                        rng = this.game.rngFor('cave-stream', key),
-                        sites = new Set([key]),
-                        edges = new Set(),
-                        // [i, j, the key of the site it came from (or null), sites left to run through]
-                        todo = [[i, j, null, a.streamLength - 1]];
-                    for (const [ci, cj, from, left] of todo) {
-                        const ck = ci + ',' + cj,
-                            ends = left <= 0 || from !== null && this.poolOf(ci, cj)?.terminus,
-                            ways = ends ? [] : hex.dirs.map(([di, dj]) => [ci + di, cj + dj])
-                                .filter(q => q.join() !== from && !edges.has(CTG.tunnelKey(ck, q.join())) && this.hasTunnel([ci, cj], q));
-                        if (ways.length) {
-                            const first = ways.splice(floor(rng() * ways.length), 1),
-                                taken = ways.length && rng() * 100 < a.streamBranchChance ? [...first, ways[floor(rng() * ways.length)]] : first;
-                            for (const q of taken) {
-                                const qk = q.join();
-                                edges.add(CTG.tunnelKey(ck, qk));
-                                if (!sites.has(qk)) {
-                                    sites.add(qk);
-                                    todo.push([...q, ck, left - 1]);
-                                }
+        /*  Lays stream spec (its index-th: see above), the network's tunnels adj, away from
+            the sites banned, and through those avoided only if it has to (none of them its
+            trunk, a generator or a sink): {sites (the keys of those it runs through), finish
+            (lays its bed, springs and sinks: see finishStream)}, or null if it can't be laid. Of the trunks it could have, those whose ways from
+            their best generator and to their best sink climb least (within a meter); of
+            the generators and sinks a trunk could have, the half that climb least. */
+        layStream: function(spec, index, adj, banned, avoided) {
+            const n = this.network,
+                rng = this.game.rngFor('cave-streams', String(index)),
+                roll = ([lo, hi]) => lo + floor(rng() * (hi - lo + 1)),
+                // (count of list, at random)
+                pickFrom = (list, count) => {
+                    const left = [...list], out = [];
+                    while (out.length < count && left.length) out.push(left.splice(floor(rng() * left.length), 1)[0]);
+                    return out;
+                },
+                centerOf = key => {
+                    const s = this.site(...key.split(',').map(Number)), c = hex.cellAtWorld(s.wx, s.wy);
+                    return [c.x, c.y];
+                },
+                height = new Map(),
+                sites = n.order.filter(k => !banned.has(k)),
+                eligible = sites.filter(k => !avoided.has(k));
+            if (eligible.length < 2) return null;
+            for (const k of sites) height.set(k, this.reliefAt(...centerOf(k)));
+            const byHeight = [...eligible].sort((a, b) => height.get(a) - height.get(b) || (a < b ? -1 : 1)),
+                lo = floor(byHeight.length / 3),
+                hi = max(lo + 1, byHeight.length - lo),
+                highs = byHeight.slice(hi),
+                lows = byHeight.slice(0, lo),
+                /*  The shortest ways from trunk along the tunnels, the water running in to it
+                    (inward) or out from it, each step it rises on its way costing it
+                    CLIMB_COST, and going through a site avoided AVOID_COST (Dijkstra's):
+                    {dist (site key -> how far), parent (site key -> [the next site's key
+                    toward the trunk, the tunnel's key]), climb (site key -> the steps it rises
+                    on the way)}. */
+                ways = (trunk, inward) => {
+                    const dist = new Map([[trunk, 0]]), parent = new Map(), climb = new Map([[trunk, 0]]), done = new Set();
+                    for (;;) {
+                        let u = null;
+                        for (const [k, d] of dist) if (!done.has(k) && (u === null || d < dist.get(u))) u = k;
+                        if (u === null) break;
+                        done.add(u);
+                        for (const [v, tk, length] of adj.get(u) ?? []) {
+                            if (banned.has(v)) continue;
+                            const rise = max(0, inward ? height.get(u) - height.get(v) : height.get(v) - height.get(u)),
+                                d = dist.get(u) + length + CLIMB_COST * rise + (avoided.has(u) && u !== trunk ? AVOID_COST : 0);
+                            if (!(dist.get(v) <= d)) {
+                                dist.set(v, d);
+                                parent.set(v, [u, tk]);
+                                climb.set(v, climb.get(u) + rise);
                             }
                         }
                     }
-                    retval = {sites, edges};
+                    return {dist, parent, climb};
+                },
+                // (The half of list that climbs least by climb, at least count of them)
+                leastClimbing = (list, climb, count) => [...list].sort((a, b) => climb.get(a) - climb.get(b) || (a < b ? -1 : 1))
+                    .slice(0, max(count, ceil(list.length / 2))),
+                // Each trunk it could have: how far its best generator and sink climb to it
+                trunks = byHeight.slice(lo, hi).map(t => {
+                    const wIn = ways(t, true), wOut = ways(t, false),
+                        best = (list, w) => Math.min(...list.filter(k => w.dist.has(k) && k !== t).map(k => w.climb.get(k)));
+                    return {t, wIn, wOut, score:best(highs, wIn) + best(lows, wOut)};
+                }).filter(c => Number.isFinite(c.score)),
+                least = Math.min(...trunks.map(c => c.score)),
+                good = trunks.filter(c => c.score <= least + STEPS);
+            if (!good.length) return null;
+            const {t:trunk, wIn:{dist, parent, climb}, wOut:out} = good[floor(rng() * good.length)],
+                count = roll(spec.generators),
+                gens = pickFrom(leastClimbing(highs.filter(k => dist.has(k)), climb, count), count);
+            if (!gens.length) return null;
+            // The edges it runs along, [from, to, the tunnel's key], each downstream: in to
+            // the trunk, then out
+            const inSites = new Set([trunk]), inEdges = [], outSites = new Set(), outEdges = [];
+            for (const g of gens) {
+                for (let k = g; !inSites.has(k); k = parent.get(k)[0]) {
+                    inSites.add(k);
+                    inEdges.push([k, ...parent.get(k)]);
                 }
-                this.springs.set(key, retval);
             }
-            return retval;
+            const wanted = roll(spec.sinks),
+                sinks = [];
+            for (const s of pickFrom(leastClimbing(lows.filter(k => out.dist.has(k) && !inSites.has(k)), out.climb, wanted), lows.length)) {
+                if (sinks.length >= wanted) break;
+                let ok = true;
+                for (let k = s; k !== trunk && ok; k = out.parent.get(k)[0]) ok = !inSites.has(k);
+                if (ok) sinks.push(s);
+            }
+            if (!sinks.length) sinks.push(trunk);
+            for (const s of sinks) {
+                for (let k = s; k !== trunk && !outSites.has(k); k = out.parent.get(k)[0]) {
+                    outSites.add(k);
+                    outEdges.push([out.parent.get(k)[0], k, out.parent.get(k)[1]]);
+                }
+            }
+            // (Upstream first: in, from the farthest from the trunk; out, from the nearest)
+            inEdges.sort((a, b) => dist.get(b[0]) - dist.get(a[0]));
+            outEdges.sort((a, b) => out.dist.get(a[1]) - out.dist.get(b[1]));
+            const edges = [...inEdges, ...outEdges],
+                wet = [...new Set([...inSites, ...outSites])],
+                // Its pools: site key -> the keys of its cells
+                pools = new Map();
+            for (const k of wet) {
+                const [i, j] = k.split(',').map(Number),
+                    cavern = this.cavern(i, j);
+                // (Not where it drains away)
+                if (cavern.size && rng() * 100 < spec.pools && !sinks.includes(k) && !avoided.has(k)) {
+                    const s = this.site(i, j),
+                        size = spec.poolSize[0] + rng() * (spec.poolSize[1] - spec.poolSize[0]),
+                        cells = [...cavern].map(ck => {
+                            const [wx, wy] = hex.center(...ck.split(',').map(Number));
+                            return [ck, hypot(wx - s.wx, wy - s.wy)];
+                        }).sort((p, q) => p[1] - q[1] || (p[0] < q[0] ? -1 : 1));
+                    pools.set(k, new Set(cells.slice(0, max(1, Math.round(cells.length * size / 100))).map(([ck]) => ck)));
+                }
+            }
+            for (const [, , tk] of edges) n.wetEdges.add(tk);
+            // Its sites' levels (see levelOf) falling as it goes down, at least BED_FALL along
+            // each tunnel: lowered below the level upstream, but where it goes through the
+            // start's or a place's (0), raised above it upstream. So the ground falls along
+            // it, and its bed's carved a step or two into it.
+            const fixed = k => k === '0,0' || [...this.placesFound.values()].some(p => p.site === k),
+                level = k => this.levelOf(...k.split(',').map(Number)),
+                fall = tk => {
+                    const path = this.tunnel(tk).path;
+                    return BED_FALL * path[path.length - 1].s / STEPS;
+                };
+            for (const [from, to, tk] of edges) {
+                if (!fixed(to) && level(to) > level(from) - fall(tk)) this.levels.set(to, level(from) - fall(tk));
+            }
+            for (const [from, to, tk] of [...edges].reverse()) {
+                if (!fixed(from) && level(from) < level(to) + fall(tk)) this.levels.set(from, level(to) + fall(tk));
+            }
+            return {sites:wet, finish:() => this.finishStream(spec, edges, pools, gens, sinks, rng, roll, centerOf)};
         },
         
-        // The sites and tunnels with a stream that may be within r sites of site (i, j):
-        // {sites, edges}, their keys.
-        streamsAround: function(i, j, r) {
-            const n = this.network,
-                retval = {sites:new Set(), edges:new Set()};
-            if (n) {
-                for (const key of n.order) {
-                    if (n.sites.get(key).stream !== null) retval.sites.add(key);
-                }
-                n.wetEdges.forEach(tk => retval.edges.add(tk));
-            } else if (this.attrs.streamChance > 0) {
-                for (const q of hex.disk(i, j, r + this.attrs.streamLength)) {
-                    const s = this.spring(q.x, q.y);
-                    if (s) {
-                        s.sites.forEach(k => retval.sites.add(k));
-                        s.edges.forEach(tk => retval.edges.add(tk));
+        /*  Lays stream spec's bed (see bedOf), and if it's of a liquid, its buffer and its
+            springs and sinks (see layStream), once every stream's sites have their levels. */
+        finishStream: function(spec, edges, pools, gens, sinks, rng, roll, centerOf) {
+            this.bedOf(spec, edges, pools, rng);
+            const liquid = spec.liquid;
+            if (liquid) {
+                const name = spec.name,
+                    rates = gens.map(() => roll(spec.generatorRate)),
+                    kinds = sinks.map(() => spec.sinkKinds[floor(rng() * spec.sinkKinds.length)]),
+                    drains = kinds.filter(kind => pkg.fixtures.get(kind)?.drain).length,
+                    shared = drains ? ceil(rates.reduce((sum, r) => sum + r, 0) * 1.25 / drains) : 0,
+                    at = key => this.water.get(centerOf(key).join());
+                this.mapCells.addBuffer(name, liquid, spec.buffer);
+                gens.forEach((g, i) => {
+                    const e = at(g);
+                    if (e) e.fixture = {subtype:'spring', own:{buffer:name, rate:rates[i]}};
+                });
+                sinks.forEach((s, i) => {
+                    const e = at(s);
+                    if (!e) return;
+                    if (pkg.fixtures.get(kinds[i])?.drain) {
+                        e.fixture = {subtype:kinds[i], own:{buffer:name, rate:spec.sinkRate ? roll(spec.sinkRate) : shared}};
+                    } else {
+                        e.hole = kinds[i];
+                    }
+                });
+            }
+        },
+        
+        /*  Carves stream spec's bed along edges ([from, to, the tunnel's key], each
+            downstream: see layStream), with its pools (site key -> the keys of its cells),
+            into this.water: cell key -> {top (steps), mix (what's put on it: a surface
+            mix's id, or {part:mL}: a liquid's bed has as much of it as lies on level ground,
+            its pools are full), still}. Along each tunnel its line runs from the level of
+            the site it leaves to that of the one it comes to (see levelOf: falling, see
+            layStream); a bed cell is a carve (a step or two, the tunnel's) below the line at
+            the lowest point whose channel reaches it, and the ground round it, its banks
+            (within a world unit) and out VALLEY past them, is drawn to the line (see
+            this.valley, reliefAt), so it lies in a valley, its banks a carve above it,
+            wherever the ground round it would be. A pool lies a
+            carve below the line where it leaves the pool, its floor poolDepth below that,
+            the ground round it at the line. */
+        bedOf: function(spec, edges, pools, rng) {
+            const {tunnelWidthMax} = this.attrs,
+                carve = new Map(edges.map(([, , tk]) => [tk, spec.carve[0] + floor(rng() * (spec.carve[1] - spec.carve[0] + 1))])),
+                lineAt = k => this.levelOf(...k.split(',').map(Number)) * STEPS,
+                poolAt = new Map(), // cell key -> its pool's site key
+                poolLevel = new Map(), // pool site key -> its level (steps)
+                beds = new Map(),   // cell key -> the least level it's carved to
+                down = new Map(),   // site key -> the bed's level where it comes to it
+                // (Each cell near it: how far past its bed, and its line there)
+                near = (k, d, line) => {
+                    const v = this.valley.get(k);
+                    if (!v || d < v[1] || (d === v[1] && line < v[0])) this.valley.set(k, [line, d]);
+                };
+            for (const [site, cells] of pools) for (const k of cells) poolAt.set(k, site);
+            for (const [from, to, tk] of edges) {
+                const path = this.tunnel(tk).path,
+                    length = path[path.length - 1].s,
+                    forward = tk.split('|')[0] === from,
+                    [a, b] = [lineAt(from), lineAt(to)],
+                    c = carve.get(tk);
+                // (Never rising, though tunnels' carves differ)
+                let bed = down.get(from) ?? Infinity;
+                for (const p of (forward ? path : [...path].reverse())) {
+                    const line = a + (b - a) * (forward ? p.s : length - p.s) / max(length, 1e-9),
+                        r = max(MIN_REACH, Math.min(p.reach, tunnelWidthMax / 2) * spec.width / 100),
+                        at = hex.cellAtWorld(p.x, p.y);
+                    bed = Math.min(bed, floor(line) - c);
+                    for (const q of hex.disk(at.x, at.y, ceil(r + VALLEY) + 1)) {
+                        const [cx, cy] = hex.center(q.x, q.y),
+                            d = hypot(cx - p.x, cy - p.y),
+                            k = q.x + ',' + q.y;
+                        if (d > r + VALLEY) continue;
+                        near(k, max(0, d - r), line);
+                        if (d <= r) {
+                            beds.set(k, Math.min(beds.get(k) ?? Infinity, bed));
+                            const site = poolAt.get(k);
+                            if (site !== undefined) poolLevel.set(site, Math.min(poolLevel.get(site) ?? Infinity, bed));
+                        }
                     }
                 }
+                down.set(to, Math.min(down.get(to) ?? Infinity, bed));
             }
-            return retval;
+            const steps = Math.max(1, Math.round(spec.poolDepth * STEPS / 1000)),
+                liquid = spec.liquid,
+                // (A liquid's bed wet from the start, as much as lies on level ground: see
+                // Flow.holdToward)
+                wet = liquid ? {[liquid]:(pkg.items.get(liquid).spill?.full ?? 1) * pkg.TERRAIN_CELL_AREA * 1000} : null;
+            for (const [k, top] of beds) {
+                if (!poolAt.has(k)) this.water.set(k, {top, mix:liquid ? wet : spec.surface, still:!liquid});
+            }
+            for (const [k, site] of poolAt) {
+                const level = poolLevel.get(site);
+                if (level === undefined) continue;
+                // (Its ground, and round it, at its banks')
+                const [x, y] = k.split(',').map(Number);
+                for (const q of hex.disk(x, y, 1)) this.valley.set(q.x + ',' + q.y, [level + spec.carve[1], 0]);
+                this.water.set(k, liquid ?
+                    {top:level - steps, mix:{[liquid]:steps * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false} :
+                    {top:level, mix:spec.poolSurface ?? spec.surface, still:true});
+            }
         },
         
-        // Whether the tunnel with key tk has a stream along it.
-        isWetTunnel: function(tk) {
-            const [i, j] = tk.split('|')[0].split(',').map(Number);
-            return this.network ? this.network.wetEdges.has(tk) : this.streamsAround(i, j, 1).edges.has(tk);
-        },
-        
-        // The pool cavern (i, j) has if a stream runs through it, {size (% of the cavern),
-        // terminus (whether the stream ends there)}, or null: at poolChance%, poolSizeMin to
-        // poolSizeMax% of it, the stream ending there at poolTerminusChance% (not at a
-        // spring, which it starts from).
-        poolOf: function(i, j) {
-            const key = i + ',' + j;
-            let retval = this.pools.get(key);
-            if (retval === undefined) {
-                const a = this.attrs,
-                    rng = this.game.rngFor('cave-pool', key);
-                retval = !this.siteBase(i, j).junction && rng() * 100 < a.poolChance ?
-                    {size:a.poolSizeMin + rng() * (a.poolSizeMax - a.poolSizeMin), terminus:rng() * 100 < a.poolTerminusChance} : null;
-                this.pools.set(key, retval);
-            }
-            return retval;
-        },
-        
-        // The keys of the cells of cavern (i, j)'s pool (see poolOf): those of its cells
-        // nearest its middle, as many as its size, or none.
-        poolCells: function(i, j) {
-            const pool = this.poolOf(i, j),
-                keys = new Set();
-            if (pool) {
-                const s = this.site(i, j),
-                    cells = [...this.cavern(i, j)].map(k => {
-                        const [wx, wy] = hex.center(...k.split(',').map(Number));
-                        return [k, hypot(wx - s.wx, wy - s.wy)];
-                    }).sort((p, q) => p[1] - q[1]);
-                cells.slice(0, Math.round(cells.length * pool.size / 100)).forEach(([k]) => keys.add(k));
-            }
-            return keys;
-        },
-        
-        // The keys of the cells of the stream along a tunnel, a dead end's shape or the
-        // like (t, with its strokes: [[x, y, reach]] of its path): along the middle,
-        // streamWidth% as wide (no wider than tunnelWidthMax), but at least MIN_REACH
-        // either side, so it never has a gap. Worked out once each.
-        waterOf: function(t) {
-            if (!t.water) {
-                const {streamWidth, tunnelWidthMax} = this.attrs;
-                t.water = new Set();
-                for (const [x, y, reach] of t.strokes) {
-                    sweep(x, y, max(MIN_REACH, Math.min(reach, tunnelWidthMax / 2) * streamWidth / 100), t.water);
-                }
-            }
-            return t.water;
-        },
+        // Whether the tunnel with key tk has a stream along it (see layStream).
+        isWetTunnel: function(tk) {return !!this.network?.wetEdges.has(tk);},
         
         // ---- Doors ----
         
@@ -1425,7 +1655,7 @@
                     other = tk.split('|').find(k => k !== end).split(',').map(Number),
                     s = this.site(i, j);
                 if (a.doorChance > 0 && rng() * 100 < a.doorChance && !s.junction && !this.isJoined([i, j], other) &&
-                    !(a.streamChance > 0 && this.isWetTunnel(tk))) {
+                    !this.isWetTunnel(tk)) {
                     const subtype = pick(a.doorTable, rng),
                         t = this.tunnel(tk),
                         cavern = this.cavern(i, j),
@@ -1508,28 +1738,20 @@
         },
         
         // The caverns and tunnels (dead ends' shapes and cavern loops too) that may reach block (bi,
-        // bj): {caverns, tunnels, doorWalls, doors, streams, pools}, the keys of their
-        // cells (and the tunnels' spines), of the walls of the doorways there (see
-        // doorway), its doors (door cell key -> doorway), and of the cells of the streams
-        // and pools there. Sites more than
-        // siteReach apart on the lattice are too far for theirs to.
+        // bj): {caverns, tunnels, doorWalls, doors}, the keys of their cells (and the
+        // tunnels' spines), of the walls of the doorways there (see doorway), and its doors
+        // (door cell key -> doorway). Sites more than siteReach apart on the lattice are too
+        // far for theirs to.
         near: function(bi, bj) {
             const c = this.blocks.center(bi, bj),
                 center = this.siteOf(c.x, c.y),
-                {sites, tunnelKeys, caverns, tunnels} = this.around(...center),
-                wet = this.streamsAround(...center, this.siteReach),
-                wetSites = sites.filter(q => wet.sites.has(q.join())),
+                {tunnelKeys, caverns, tunnels} = this.around(...center),
                 doorways = [...tunnelKeys].flatMap(tk => tk.split('|').map(end => this.doorway(tk, end))).filter(Boolean);
             return {
                 caverns,
                 tunnels,
                 doorWalls:new Set(doorways.flatMap(d => [...d.walls])),
-                doors:new Map(doorways.map(d => [d.door, d])),
-                streams:[
-                    ...[...tunnelKeys].filter(tk => wet.edges.has(tk)).map(tk => this.waterOf(this.tunnel(tk))),
-                    ...wetSites.map(q => this.deadEndShape(...q)).filter(Boolean).map(t => this.waterOf(t))
-                ],
-                pools:wetSites.map(q => this.poolCells(...q))
+                doors:new Map(doorways.map(d => [d.door, d]))
             };
         },
         
@@ -1632,29 +1854,35 @@
         // What cell (x, y) is, given what's near it (see near): {open, cavern, clear,
         // rubble, water}. Open cells are in a cavern or a tunnel, but not a doorway's wall;
         // clear ones (the tunnels' spines, and the start cell and its neighbors) are kept
-        // free of stalagmites and holes; rubble is where a tunnel has collapsed, outside the
-        // caverns; water is 'pool' or 'stream' where there's one (not by the start), or null.
+        // free of stalagmites and holes; rubble is where a tunnel without a stream has
+        // collapsed, outside the caverns; water is a stream's bed or pool there (see bedOf),
+        // or null.
         cellOf: function(x, y, near) {
             const k = x + ',' + y,
                 cavern = near.caverns.some(keys => keys.has(k)),
                 open = cavern || near.tunnels.some(t => t.cells.has(k)),
                 start = hexDist({x, y}, {x:0, y:0}) <= 1,
-                water = !open || start ? null : near.pools.some(keys => keys.has(k)) ? 'pool' : near.streams.some(keys => keys.has(k)) ? 'stream' : null;
+                // (By the start too, if a stream has to run through it: see layStream)
+                water = open ? this.water.get(k) ?? null : null;
             return {
                 open:open && !near.doorWalls.has(k),
                 cavern,
-                rubble:!cavern && !water && near.tunnels.some(t => t.plug?.has(k)),
+                rubble:!cavern && !water && near.tunnels.some(t => t.plug?.has(k) && !this.isWetTunnel(t.tk)),
                 clear:start || near.tunnels.some(t => t.spine.has(k)),
                 water
             };
         },
         
         // Whether cell (x, y) can have a stalagmite or hole: it's in a cavern,
-        // not kept clear, and dry.
+        // not kept clear, and dry, and not a stream's bank (see isBank).
         isCavernFloor: function(x, y, near) {
             const c = this.cellOf(x, y, near);
-            return c.cavern && !c.clear && !c.water;
+            return c.cavern && !c.clear && !c.water && !this.isBank(x, y);
         },
+        
+        // Whether cell (x, y) is a stream's bank (within a world unit of its bed: see
+        // bedOf), where no hole or patch is, so the stream stays in its bed.
+        isBank: function(x, y) {return (this.valley.get(x + ',' + y)?.[1] ?? Infinity) <= 1;},
         
         // What the seed puts on cavern floor cell (x, y) by itself: {fixture:subtype} (a
         // stalagmite), {holes:[cell keys], subtype} (a clump of holes starting
@@ -1696,17 +1924,70 @@
         },
         
         // The surface cell (x, y) is in a patch of (the nearest patch's), or undefined.
-        patchSurfaceAt: function(x, y) {
-            let best, bestD = Infinity;
+        patchSurfaceAt: function(x, y) {return this.patchAt(x, y)?.subtype;},
+        
+        // The patch cell (x, y) is in (the nearest: see surfacePatchAt), {subtype, radius, x,
+        // y (where it starts)}, or null.
+        patchAt: function(x, y) {
+            let best = null, bestD = Infinity;
             for (const c of hex.disk(x, y, Math.max(this.attrs.surfaceSizeMin, this.attrs.surfaceSizeMax))) {
                 const patch = this.surfacePatchAt(c.x, c.y),
                     d = hexDist(c, {x, y});
                 if (patch && d <= patch.radius && d < bestD) {
-                    best = patch.subtype;
+                    best = {...patch, x:c.x, y:c.y};
                     bestD = d;
                 }
             }
             return best;
+        },
+        
+        // How deep (steps) a patch of surface subtype's liquid is, if it has at least
+        // BASIN_LIQUID mm (a pool, of anything; not mud's water), else 0 (see basinTop).
+        poolSteps: subtype => {
+            const mix = pkg.surfaceMix(subtype) ?? {},
+                ml = Object.entries(mix).reduce((n, [part, has]) =>
+                    n + (pkg.items.get(part)?.fluid && !pkg.items.get(part).loose ? has : 0), 0),
+                mm = ml / (pkg.TERRAIN_CELL_AREA * 1000);
+            return mm >= BASIN_LIQUID ? Math.max(1, Math.round(mm * STEPS / 1000)) : 0;
+        },
+        
+        // How high (steps) the floor of a patch's basin is, if it's a pool (see poolSteps),
+        // else null: as far below its liquid's level as it's deep, so its liquid stays (see
+        // Flow.js). Its level is the lowest ground the relief makes in it or round it (see
+        // reliefAt), or a stream's bed there (see bedOf), or in or round any pool patch
+        // touching it (and any touching that...), so pools that run together lie at one
+        // level, and none runs out into a stream. Worked out once each.
+        basinTop: function(patch) {
+            const steps = this.poolSteps(patch.subtype);
+            if (!steps) return null;
+            const k = patch.x + ',' + patch.y;
+            let level = this.basins.get(k);
+            if (level === undefined) {
+                // (The pool patches that touch, from this one out)
+                const reach = 2 * Math.max(this.attrs.surfaceSizeMin, this.attrs.surfaceSizeMax) + 2,
+                    group = new Map([[k, patch]]),
+                    queue = [patch];
+                while (queue.length) {
+                    const p = queue.shift();
+                    for (const c of hex.disk(p.x, p.y, reach)) {
+                        const ck = c.x + ',' + c.y, q = group.has(ck) ? null : this.surfacePatchAt(c.x, c.y);
+                        if (q && this.poolSteps(q.subtype) && hexDist(c, p) <= p.radius + q.radius + 2) {
+                            const qp = {...q, x:c.x, y:c.y};
+                            group.set(ck, qp);
+                            queue.push(qp);
+                        }
+                    }
+                }
+                level = Infinity;
+                for (const p of group.values()) {
+                    for (const c of hex.disk(p.x, p.y, p.radius + 1)) {
+                        // (A stream's bed's as low as it's carved: see bedOf)
+                        level = Math.min(level, this.reliefAt(c.x, c.y), this.water.get(c.x + ',' + c.y)?.top ?? Infinity);
+                    }
+                }
+                for (const gk of group.keys()) this.basins.set(gk, level);
+            }
+            return level - steps;
         },
         
         // The stalagmite (a fixture's subtype) the seed puts on cell (x, y), or
@@ -1731,8 +2012,9 @@
         },
         
         // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
-        // {hole} (the surface a clump's hole is), {surface} (the surface mix put on open
-        // ground: a stream's or a pool's, or a patch's), or null for plain ground.
+        // {hole} (the surface a clump's hole is, or a stream's sink), {water} (a stream's bed
+        // or pool: see bedOf), {surface} (the surface mix put on open ground: a patch's), or
+        // null for plain ground.
         tileOf: function(x, y, near) {
             const a = this.attrs,
                 c = this.cellOf(x, y, near);
@@ -1740,10 +2022,10 @@
             if (!c.open) {
                 retval = {wall:a.rockSolid};
             } else if (c.water) {
-                retval = {surface:c.water === 'pool' ? a.poolSurface : a.streamSurface};
+                retval = c.water.hole ? {hole:c.water.hole} : {water:c.water};
             } else if (c.rubble) {
                 retval = {wall:a.rubbleSolid};
-            } else {
+            } else if (!this.isBank(x, y)) {
                 if (c.cavern && !c.clear) {
                     // A hole from a clump starting there or next to it, unless it has its own
                     // stalagmite (a fixture, on its floor: see makeBlock).
@@ -1759,8 +2041,8 @@
                     }
                 }
                 if (!retval) {
-                    const surface = this.patchSurfaceAt(x, y);
-                    if (surface !== undefined) retval = {surface};
+                    const patch = this.patchAt(x, y);
+                    if (patch) retval = {surface:patch.subtype, patch};
                 }
             }
             return retval;
@@ -1804,10 +2086,24 @@
             counting for more the nearer its center (as the seed puts it: see siteBase) is,
             up to RELIEF_REACH of the spacing away; with an undulation of up to
             reliefRoughness (see smoothNoise); level near the start and the places found (see
-            levelSpots), rising to its height over RELIEF_FADE cells more. */
+            levelSpots), rising to its height over RELIEF_FADE cells more (see siteRelief).
+            Near a stream, drawn to its line, all the way at its bed and its banks (within a
+            world unit of it), less and less out to VALLEY past them (see bedOf). */
         reliefAt: function(x, y) {
+            const a = this.attrs,
+                valley = this.valley.get(x + ',' + y),
+                base = a.reliefHeight > 0 || a.reliefRoughness > 0 ? this.siteRelief(x, y) : 0;
+            if (!valley) return Math.round(base);
+            // (Drawn to a stream's line near it, all the way within a world unit of its bed:
+            // see bedOf)
+            const t = clamp(1 - (valley[1] - 1) / VALLEY, 0, 1), w = t * t * (3 - 2 * t);
+            return Math.round(base * (1 - w) + valley[0] * w);
+        },
+        
+        // How high open ground is made on cell (x, y) by the sites' levels (see reliefAt), in
+        // steps, unrounded.
+        siteRelief: function(x, y) {
             const a = this.attrs;
-            if (!(a.reliefHeight > 0) && !(a.reliefRoughness > 0)) return 0;
             const [si, sj] = this.siteOf(x, y),
                 [wx, wy] = hex.center(x, y),
                 reach = RELIEF_REACH * this.spacing;
@@ -1822,7 +2118,7 @@
                 rough = a.reliefRoughness * this.smoothNoise('cave-rough', x, y, ROUGH_SCALE),
                 near = Math.min(...this.levelSpots().map(([sx, sy, r]) => hexDist({x, y}, {x:sx, y:sy}) - r)),
                 t = clamp(near / RELIEF_FADE, 0, 1);
-            return Math.round((level + rough) * t * t * (3 - 2 * t) * STEPS);
+            return (level + rough) * t * t * (3 - 2 * t) * STEPS;
         },
         
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf; rock round a bridge,
@@ -1839,9 +2135,17 @@
                 if (this.network) this.settleNear(bi, bj);
                 const game = this.game,
                     cells = this.mapCells,
-                    near = this.near(bi, bj);
+                    near = this.near(bi, bj),
+                    basins = new Map(), // "x,y" -> the patch whose basin it's in (see basinTop)
+                    beds = new Map();   // "x,y" -> how high a stream's bed or pool is there (see bedOf)
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
-                    const k = x + ',' + y;
+                    const k = x + ',' + y,
+                        w = this.water.get(k);
+                    // (A stream's bed under a piece there already, your core at the start)
+                    if (w && !w.hole && cells.pieceAt(x, y) && !cells.hasTerrain(x, y)) {
+                        cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true});
+                        beds.set(k, w.top);
+                    }
                     if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
                         const sealed = this.sealed.has(k) && !near.tunnels.some(t => t.spine.has(k)),
                             terrain = sealed ? {wall:this.attrs.rockSolid} : this.forced.has(k) ? null :
@@ -1850,12 +2154,24 @@
                             cells.setWall(x, y, terrain.wall);
                         } else if (terrain?.hole) {
                             cells.setHole(x, y, terrain.hole);
+                        } else if (terrain?.water) {
+                            const w = terrain.water;
+                            cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true});
+                            beds.set(k, w.top);
                         } else if (terrain?.surface) {
-                            cells.setSurface(x, y, terrain.surface);
+                            // (A pool's in a basin, and flows: see basinTop. The rest stays:
+                            // mud's water)
+                            const pool = !!terrain.patch && this.basinTop(terrain.patch) !== null;
+                            cells.setSurface(x, y, terrain.surface, {still:!pool});
+                            if (pool) basins.set(k, terrain.patch);
                         }
                         const door = sealed ? null : near.doors.get(k),
-                            formation = sealed || this.forced.has(k) ? null : this.formationOf(x, y, near);
-                        if (door) {
+                            formation = sealed || this.forced.has(k) ? null : this.formationOf(x, y, near),
+                            // (A stream's spring or drain: see layStream)
+                            works = terrain?.water?.fixture;
+                        if (works && cells.isOpen(x, y)) {
+                            cells.setFixture(x, y, works.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE, works.own);
+                        } else if (door) {
                             // A doorway's door (see doorway)
                             cells.setFixture(x, y, door.subtype, game.rngFor('rolls', k), FIXTURE_FEATURE,
                                 {facing:door.facing});
@@ -1873,9 +2189,12 @@
                         }
                     }
                 }
-                if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0) {
+                if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0 || basins.size || this.valley.size) {
                     for (const {x, y} of this.blocks.cells(bi, bj)) {
-                        const top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 : this.reliefAt(x, y);
+                        const k = x + ',' + y,
+                            basin = basins.get(k),
+                            top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 :
+                                beds.has(k) ? beds.get(k) : basin ? this.basinTop(basin) : this.reliefAt(x, y);
                         if (top) cells.raise(x, y, top);
                     }
                 }

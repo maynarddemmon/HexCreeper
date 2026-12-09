@@ -3,15 +3,17 @@
 		"type":"caverns",
 		"baseMix":"frost",
 		"surfaceTable":{"ice":3, "loose_stone":1},
-		"streamChance":15,
-		"streamSurface":"stream_frozen",
-		"poolSurface":"ice",
+		// Two frozen streams, laid still (see js/hc/model/map/tile/CavernsTileGenerator.js:
+		// parseStreams)
+		"streams":[
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]},
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]}
+		],
 		// Each cavern at its own level, up to 2 m above or below the start's, its floor
 		// undulating a little
 		"reliefHeight":2, "reliefRoughness":0.3,
 		
 		"maxSize":10000,
-		"growth":0,
 		"sprawl":0,
 		"crowding":100,
 		

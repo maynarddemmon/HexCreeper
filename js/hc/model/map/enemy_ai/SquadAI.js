@@ -381,6 +381,8 @@
             // Player pieces (static during planning), and each one's line up to its top,
             // for the chance it's still there.
             const players = this.game.piecesOf('player'),
+                // (Where the squad's shortest would swim, it keeps off: see Liquids.mustSwim)
+                shortest = Math.min(...squad.map(p => this.game.heightOf(p))),
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
                 // The cells next to (x, y) (see Terrain.neighbors: through bridges too), once each
@@ -740,7 +742,7 @@
                                     other = sq === undefined ? this.game.pieceAt(x, y) : null;
                                 return sq ?? (other && !inSquad.has(other.id) ? other.id : undefined);
                             },
-                            open: (x, y) => isOpenIn(st, x, y) && !this.game.isHarm(x, y),
+                            open: (x, y) => isOpenIn(st, x, y) && !this.game.isHarm(x, y) && !this.game.mustSwim(x, y, shortest),
                             passable: (x, y) => isOpenIn(st, x, y),
                             harm: (x, y) => this.game.isHarm(x, y),
                             // (Not a player piece too far up or down to reach)

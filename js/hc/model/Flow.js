@@ -27,9 +27,20 @@
     liquid still running or drying: a cell joins when liquid's put on it in play (see
     Terrain.addToMix: poured, bled, left by a fixture) or runs onto it, or the ground next
     to it changes (a wall broken: see settleAround); it leaves once it gives less than
-    SETTLED in a turn and nothing on it dries. What a generator lays down (streams, pools,
-    mud: see Terrain.makeGround) is still: it never runs or dries, and takes in what runs
-    onto it. */
+    SETTLED in a turn and nothing on it dries. What a generator lays down still (streams,
+    mud: see Terrain.makeGround, MapCells.setSurface) never runs or dries, and takes in what
+    runs onto it; its pools run, lying level in their basins.
+    
+    Running water (stage 4c: see claude/terrain-stage4c-running-water.md)
+    A map has buffers (GameMap.buffers, from its file's "buffers": {name:{fluid:mL}}, saved
+    as they are), each a store of one pure fluid, with no upper limit: a buffer named for a
+    fluid (water) is that fluid's default. Each turn, before the flow (see waterworksStep),
+    each generator (a spring: a fixture whose kind has a spring, see Fixtures.js) puts up
+    to its rate of its buffer's fluid on its cell, as much as the buffer has (an empty one
+    gives nothing), and each drain takes up to its rate of what lies on its cell. What a
+    sink takes (a drain's, what a hole swallows, what dries: see bufferInto) goes, fluid
+    by fluid, into its own buffer if it's of that fluid, else that fluid's default, else
+    any buffer of that fluid, else it's gone. */
 (pkg => {
     'use strict';
     
@@ -38,9 +49,32 @@
         PER_STEP = 1000 / STEPS, // mm in a step of height
         SETTLED = 0.01,          // a cell gives less than this, in mm, and it's settled
         TRACE = 1e-3,            // less of a part than this, in mL, is gone
+        SETTLE_TURNS = 500,      // the most turns a map just made runs for (see settleSpills)
+        SPRING_SETTLE_TURNS = 30, // ...with springs, which keep it running
         UNDRAWN_FULL = 1,        // the full (mm) of a fluid with no spill (see liquidOf)
         
         perMm = () => pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
+        
+        /*  Buffers of fluids for running water ({name:{fluid:mL}}: see above) as a map's file
+            has them: {name:{fluid, ml}}, those that make sense (one fluid, at least 0 mL),
+            the rest warned of. */
+        parseBuffers = (v, where) => {
+            if (v === undefined) return {};
+            if (!pkg.isObj(v)) {
+                console.warn(where, 'buffers must be {name:{fluid:mL}}');
+                return {};
+            }
+            const out = {};
+            for (const [name, b] of Object.entries(v)) {
+                const parts = pkg.isObj(b) ? Object.entries(b) : [];
+                if (parts.length === 1 && pkg.items.get(parts[0][0])?.fluid && Number.isFinite(parts[0][1]) && parts[0][1] >= 0) {
+                    out[name] = {fluid:parts[0][0], ml:parts[0][1]};
+                } else {
+                    console.warn(where, 'buffer', name, 'left out: it must be one fluid, so many mL');
+                }
+            }
+            return out;
+        },
         
         /*  The liquid in mix ({part:mL}): its parts but the loose materials, {parts (those
             parts, {part:mL}), ml (all of them), film, full (mm) and flow (its fluids', by
@@ -75,7 +109,47 @@
             return Math.max(liquid.film, liquid.full * share);
         };
     
+    pkg.parseBuffers = parseBuffers;
+    
     pkg.Flow = new JS.Module('Flow', {
+        // ---- Running water (see above) ----
+        /*  ml mL of fluid goes into map m's buffers (see above): into the one named name, if
+            it's of fluid, else fluid's default, else any of fluid. Returns the buffer's name,
+            or null if there's none (it's gone). */
+        bufferInto: function(m, fluid, ml, name = null) {
+            if (!m || !(ml > 0)) return null;
+            const own = name !== null ? m.buffers.get(name) : null,
+                [to, b] = own?.fluid === fluid ? [name, own] :
+                    m.buffers.get(fluid)?.fluid === fluid ? [fluid, m.buffers.get(fluid)] :
+                    [...m.buffers].find(([, b]) => b.fluid === fluid) ?? [null, null];
+            if (b) b.ml += ml;
+            return to;
+        },
+        
+        /*  Before a turn's flow, in the maps live: each spring puts up to its rate of its
+            buffer's fluid on its cell, as much as the buffer has; each drain takes up to its
+            rate of the fluids on its cell into its buffer (see above). A spring's or drain's
+            rate and buffer are its own (f.rate, f.buffer), else its kind's rate (and no
+            buffer: a spring with none gives nothing). */
+        waterworksStep: function(live) {
+            for (const m of live) {
+                for (const f of [...m.own(m.fixtures)]) {
+                    const kind = this.fixtureType(f);
+                    if (kind.spring) {
+                        const b = m.buffers.get(f.buffer),
+                            ml = b ? Math.min(f.rate ?? kind.spring.rate, b.ml) : 0;
+                        if (ml > TRACE && this.mixAt(f.x, f.y)) {
+                            b.ml -= ml;
+                            this.addToMix(f.x, f.y, {[b.fluid]:ml});
+                        }
+                    } else if (kind.drain) {
+                        const taken = this.takeFluids(f.x, f.y, f.rate ?? kind.drain.rate);
+                        for (const [fluid, ml] of Object.entries(taken)) this.bufferInto(m, fluid, ml, f.buffer ?? null);
+                    }
+                }
+            }
+        },
+        
         /*  Cell (x, y) has had liquid put on it: it settles (see above), unless it's still,
             or no open ground, or there's no liquid there. */
         settle: function(x, y) {
@@ -118,11 +192,25 @@
                 drop:m.rules.spillHoldDrop};
         },
         
+        /*  Map m has just been made: what's liquid on it runs where it will, a turn's flow at
+            a time (see flowStep), its springs and drains working (see waterworksStep), till
+            nothing runs (or SETTLE_TURNS turns; SPRING_SETTLE_TURNS with springs, which never
+            stop), so a pool that's next to lower ground (a pit, another pool's basin) has run
+            into it, and a stream down its bed, before you get there. */
+        settleSpills: function(m) {
+            const turns = [...m.own(m.fixtures)].some(f => this.fixtureType(f).spring) ? SPRING_SETTLE_TURNS : SETTLE_TURNS;
+            for (let i = 0; i < turns; i++) {
+                this.waterworksStep([m]);
+                if (!(this.flowStep([m]) > 0)) break;
+            }
+        },
+        
         /*  A turn's flow (see above), in the maps live (in play: see Game.liveMaps): what's
-            on each settling cell runs, then what dries there goes. */
+            on each settling cell runs, then what dries there goes. Returns how many cells
+            gave some. */
         flowStep: function(live) {
             const settling = this.world.settling;
-            if (!settling.size) return;
+            if (!settling.size) return 0;
             const mm = perMm(),
                 inPlay = new Set(live),
                 // What's to lie on each cell that changes: key -> {x, y, t (its record now),
@@ -133,7 +221,9 @@
                     if (!a) after.set(k, a = {x, y, t:c.t, mix:c.mix});
                     return a.mix;
                 },
-                cells = [],      // the settling cells in play: [key, x, y, how it lies, its liquid]
+                cells = [],      // the settling cells in play: [key, x, y, how it lies, its liquid, its map]
+                // (What a sink takes goes to its map's buffers: see bufferInto)
+                sunk = (m, part, ml) => this.bufferInto(m, part, ml),
                 gave = new Set(),  // the keys of those that gave some
                 gained = new Set(); // the keys of the cells it ran onto (not still)
             for (const k of settling) {
@@ -143,13 +233,13 @@
                 const c = m ? this.flowCell(x, y) : null,
                     liquid = c && !c.hole && !c.t?.still ? liquidOf(c.mix) : null;
                 if (liquid) {
-                    cells.push([k, x, y, c, liquid]);
+                    cells.push([k, x, y, c, liquid, m]);
                 } else {
                     settling.delete(k);
                 }
             }
             // What runs, from where things stand
-            for (const [k, x, y, c, liquid] of cells) {
+            for (const [k, x, y, c, liquid, m] of cells) {
                 const depth = liquid.ml / mm - c.soak;
                 if (depth - liquid.film < SETTLED) continue;
                 // The lower cells round it, and how much it holds toward each, most first
@@ -184,19 +274,25 @@
                     for (const [part, has] of Object.entries(liquid.parts)) {
                         const v = ml * has / liquid.ml;
                         from[part] -= v;
-                        if (to) to[part] = (to[part] ?? 0) + v;
+                        if (to) {
+                            to[part] = (to[part] ?? 0) + v;
+                        } else {
+                            sunk(m, part, v);
+                        }
                     }
                     if (to && !n.t?.still) gained.add(nk);
                 }
             }
             // What dries, part by part; and the cells that have settled
-            for (const [k, x, y, c] of cells) {
+            for (const [k, x, y, c, , m] of cells) {
                 const mix = after.get(k)?.mix ?? c.mix;
                 let dries = false;
                 for (const [part, has] of Object.entries(mix)) {
                     const rate = pkg.items.get(part)?.evaporates;
                     if (rate && has > TRACE) {
-                        mix[part] = has - rate / 100 * mm;
+                        const ml = Math.min(has, rate / 100 * mm);
+                        mix[part] = has - ml;
+                        sunk(m, part, ml);
                         dries = true;
                     }
                 }
@@ -210,6 +306,7 @@
                 this.world.terrain.set(k, this.makeTerrain(x, y, {...t, mix}));
             }
             for (const k of gained) settling.add(k);
+            return gave.size;
         }
     });
 })(hc);

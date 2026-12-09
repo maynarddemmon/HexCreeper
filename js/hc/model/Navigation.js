@@ -87,9 +87,10 @@
                     return q;
                 },
                 top = topOf(p),
+                height = this.heightOf(p),
                 pieceCost = (k, x, y) => {
                     const id = this.gameMap.board.get(k),
-                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y)));
+                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height)));
                     return id === undefined ? step : topOf(this.pieces.get(id)) === top ? swarmCost * step : 0;
                 },
                 costs = new Map(),
@@ -101,8 +102,11 @@
                     const k = this.key(x, y), seen = this.hasSeen(k);
                     if (seen) known.add(nk);
                     // (Not where there's no room for p: see Terrain.roomFor)
-                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && this.roomFor(p, x, y) ? pieceCost(k, x, y) :
-                        this.stepOpens(x, y) && !this.isHarm(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
+                    // (Not where it'd swim: see Liquids.mustSwim)
+                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) &&
+                        this.roomFor(p, x, y) ? pieceCost(k, x, y) :
+                        this.stepOpens(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) ? pieceCost(k, x, y) + TENTHS :
+                            0) :
                         unseen && this.mapAt(x, y) ? UNSEEN_COST * TENTHS : 0;
                     costs.set(nk, v);
                 }

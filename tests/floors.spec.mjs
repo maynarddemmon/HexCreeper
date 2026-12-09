@@ -21,12 +21,12 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
     const errors = [];
     page.on('console', m => {if (m.type() === 'error') errors.push(m.text());});
     expect(await page.evaluate(() => hc.surfaces.list().map(f => [f.id, f.moveCost, !!f.when]))).toEqual([
-        ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
+        ['lava_pool', 2, true], ['acid_pool', 2, true], ['tar_pool', 3, true], ['oil_pool', 2, true], ['blood_pool', 2, true], ['slime_pool', 2, true], ['brine_pool', 2, true],
         ['brackish_pool', 2, true], ['pool', 2, true], ['stream', 1.5, true], ['stream_frozen', 1.5, true], ['ice', 1.5, true],
         ['mud', 1.75, true], ['loose_stone', 1.5, true], ['frozen_floor', 1, true], ['ichor_puddle', 1, true],
         ['bloodstain', 1, true], ['wet_floor', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true],
         ['dirt_floor', 1, true],
-        ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false], ['lava_pool', 1, false]
+        ['pit', 1, false], ['chasm', 1, false], ['sinkhole', 1, false]
     ]);
     expect(await page.evaluate(() => {
         hc.surfaces.define({ok:{name:'Ok'}, free:{name:'Free', moveCost:0}, odd:{name:'Odd', moveCost:'lots'}});
