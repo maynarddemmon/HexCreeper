@@ -141,7 +141,7 @@ test('pieces get their profiles: you a human\'s, an enemy its own, or a creeper\
         return [[c.level, g.hpOf(c), g.maxHpOf(c), c.stats.con, c.damage], [g.hpOf(gob), gob.stats.agl, gob.xpValue], [g.hpOf(plain), plain.xpValue]];
     });
     // xp in hundredths
-    expect(r).toEqual([[1, 15, 15, 10, [1, 2]], [5, 12, 500], [4, 400]]);
+    expect(r).toEqual([[1, 15, 15, 10, {bludgeoning:[1, 2]}], [5, 12, 500], [4, 400]]);
 });
 
 test('the hit chance comes from accuracy against defense, kept from hitMin to hitMax', async ({page}) => {
@@ -166,7 +166,7 @@ test('damage: the weapon\'s plus the str bonus, less armor after penetration; ar
         for (const it of [...g.equipment(c), ...g.equipment(gob)]) delete it.equipped;
         const out = [g.damageRange(c), g.damageRange(gob)]; // str 10: +0; str 8: -1 (not below 0)
         c.stats.str = 18;                                    // +4 damage, +2 penetration
-        out.push(g.damageRange(c), g.armorAgainst(c, 5), g.armorAgainst(c, 1));
+        out.push(g.damageRange(c), g.guardOf(5, c)('bludgeoning').armor, g.guardOf(1, c)('bludgeoning').armor);
         // A hit that always lands on armor it can't get through does nothing.
         g.gameMap.rules.hitMin = g.gameMap.rules.hitMax = 100;
         gob.armor = 100;
@@ -182,12 +182,12 @@ test('damage odds: the chance of each amount a hit does, after armor, from the d
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 3, 0),
             sixths = odds => odds.map(o => Math.round(o * 6 * 1000) / 1000);
         g.gameMap.rules.damageRoll = 'min + floor(roll * (max - min + 1))';
-        c.damage = [1, 6];
+        c.damage = {bludgeoning:[1, 6]};
         e.armor = 2;
         const one = sixths(g.damageOdds(c, e));
         // Two d6: 2 to 12, 7 (5 after armor) the likeliest.
         g.gameMap.rules.damageRoll = 'min + floor(roll * 6) + floor(roll2 * 6)';
-        c.damage = [2, 12];
+        c.damage = {bludgeoning:[2, 12]};
         const two = g.damageOdds(c, e);
         return {one, total:two.reduce((a, o) => a + o, 0), likeliest:two.indexOf(Math.max(...two))};
     });
@@ -232,7 +232,7 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.gameMap.rules.hitMin = g.gameMap.rules.hitMax = 100;
         g.gameMap.rules.xpToLevel = '20 * level';   // (pinned: the data tunes it)
-        c.damage = [99, 99];
+        c.damage = {bludgeoning:[99, 99]};
         g.setHp(c, 10);
         // Goblins (5 xp each) next to the core, killed one at a time (with Attack, so the
         // core stays where it is)

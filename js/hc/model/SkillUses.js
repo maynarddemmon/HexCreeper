@@ -133,11 +133,17 @@
             return pkg.items.list().filter(k => k.treat && this.countOf(p, k.id) > 0).map(k => k.id);
         },
         
+        /*  The range the kind of item with id kind heals a wound of damage type type by
+            (see Items.js, treat), or null if it doesn't treat it. */
+        treatRange: (kind, type) => {
+            const range = pkg.Damage.valueOf(pkg.items.get(kind)?.treat?.heal, type, null);
+            return range?.[1] > 0 ? range : null;
+        },
+        
         /*  Piece q's wounds the kind of item with id kind could treat: of a type it treats,
             not treated yet (see above). */
         treatable: function(q, kind) {
-            const types = pkg.items.get(kind)?.treat?.wounds ?? [];
-            return (q?.wounds ?? []).filter(w => types.includes(w.type) && !w.treated);
+            return (q?.wounds ?? []).filter(w => this.treatRange(kind, w.type) && !w.treated);
         },
         
         /*  Whether piece p (yours) can treat piece q (wound id woundId of it, with the kind
@@ -191,10 +197,11 @@
             return Math.floor(evaluate(this.gameMap.rules.firstAidBonus, FIRST_AID_BONUS_VARS, vars)) || 0;
         },
         
-        /*  What piece p treating with the kind of item with id kind heals on a success:
-            [min, max], its heal range plus p's firstAidBonus, not below 0. */
-        treatHeal: function(p, kind) {
-            const [min, max] = pkg.items.get(kind).treat.heal, bonus = this.firstAidBonus(p);
+        /*  What piece p treating a wound of damage type type with the kind of item with id
+            kind heals on a success: [min, max], its heal range for it plus p's
+            firstAidBonus, not below 0. */
+        treatHeal: function(p, kind, type) {
+            const [min, max] = this.treatRange(kind, type) ?? [0, 0], bonus = this.firstAidBonus(p);
             return [Math.max(0, min + bonus), Math.max(0, max + bonus)];
         },
         
@@ -219,12 +226,12 @@
                     outcome = this.outcomeOf(roll, chance, {crit, fumble}),
                     entry = {
                         kind:'treat', outcome, a:this.whoOf(p), d:this.whoOf(q), self:p === q, item:item.name,
-                        wound:pkg.woundTypes.get(wound.type)?.name ?? wound.type, roll, chance
+                        wound:pkg.Damage.namesOf(wound.type).wound, roll, chance
                     };
                 let lost = 0;
                 if (outcome === OUTCOME_CRIT || outcome === OUTCOME_HIT) {
                     const bonus = this.firstAidBonus(p),
-                        [min, max] = item.treat.heal,
+                        [min, max] = this.treatRange(kind, wound.type),
                         n = Math.max(0, (outcome === OUTCOME_CRIT ? max : this.rollRange(min, max)) + bonus);
                     if (outcome === OUTCOME_CRIT && wound.isCrit) this.setCritical(q, wound, false);
                     entry.hp = this.heal(q, n, {crit:true, treats:w => w === wound});
@@ -384,7 +391,7 @@
             const hp = this.fallDamage(height);
             this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
-            if (hp > 0) this.damage(p, hp, null, null, {type:pkg.WOUND_CRUSH});
+            if (hp > 0) this.damage(p, hp, null, null, {type:pkg.DAMAGE_BLUDGEONING});
         }
     });
 })(hc);

@@ -22,8 +22,9 @@
                     Needs.statVars).
         defenseAdj  added to the piece's defense while it lasts (see
                     Attacks.defenseOf): off balance, after a fumble (see Combat.fumble).
-        hurts       HP it takes each turn (see Liquids.tickBodies: it can kill), as a
-                    wound of its woundType (poison if not given: see Vitals.js, Wounds).
+        hurts       what it does to the piece each turn, by damage type ({type:points}:
+                    see Damage.js; less its resistance: see Liquids.tickBodies), which
+                    can kill.
         bloodAlcohol, sleeps, wakesAt, rousableAt
                     drink (tipsy, drunk, smashed, passed out, alcohol poisoning): the blood
                     alcohol it starts at. A piece has one at most, by its blood alcohol (see
@@ -38,7 +39,7 @@
 (pkg => {
     'use strict';
 
-    const {Subtypes, STATS, EFFECT_SETTLING, EFFECT_NODDING_OFF, WOUND_POISON} = pkg,
+    const {Subtypes, STATS, EFFECT_SETTLING, EFFECT_NODDING_OFF} = pkg,
         {isText} = Subtypes,
         isFlag = v => v === undefined || typeof v === 'boolean';
     
@@ -48,11 +49,11 @@
             Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)) &&
             [e.muted, e.hidden, e.sleeps].every(isFlag) && isText(e.wakesAt) && isText(e.rousableAt) &&
             (e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0)) &&
-            (e.hurts === undefined || (Number.isFinite(e.hurts) && e.hurts >= 0)) &&
-            (e.defenseAdj === undefined || Number.isFinite(e.defenseAdj)) && isText(e.woundType) ? {
+            (e.hurts === undefined || pkg.Damage.isMap(e.hurts, n => Number.isFinite(n) && n >= 0, {types:true})) &&
+            (e.defenseAdj === undefined || Number.isFinite(e.defenseAdj)) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
                 statAdj:{...statAdj}, defenseAdj:e.defenseAdj ?? 0,
-                hurts:e.hurts ?? 0, woundType:e.woundType || WOUND_POISON, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
+                hurts:e.hurts ?? null, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
                 wakesAt:e.wakesAt || null, rousableAt:e.rousableAt || null
             } : null;
     });

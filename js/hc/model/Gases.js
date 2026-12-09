@@ -17,26 +17,27 @@
 (pkg => {
     'use strict';
 
-    const {Subtypes, isObj, WOUND_POISON} = pkg,
+    const {Subtypes, isObj} = pkg,
         {isText} = Subtypes,
 
         TRACE = 0.05,   // a cloud thinner than this is gone
 
-        isShare = v => Number.isFinite(v) && v >= 0 && v <= 1;
+        isShare = v => Number.isFinite(v) && v >= 0 && v <= 1,
+        isPoints = v => Number.isFinite(v) && v >= 0;
 
-    /*  The kinds of gas: {id:{name, description, color, heals, hurts, woundType, fade,
-        spread}}: color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain);
-        heals and hurts, HP a turn to each piece in it (0 if not given), what it hurts a
-        wound of woundType (poison if not given: see Vitals.js, Wounds); fade and spread,
+    /*  The kinds of gas: {id:{name, description, color, heals, hurts, fade, spread}}:
+        color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain); heals, HP a
+        turn to each piece in it (0 if not given; a heals map by damage type: see
+        Vitals.healMap), hurts, what it does to each piece in it a turn by damage type
+        ({type:points}: see Damage.js; null if nothing), less its resistance; fade and spread,
         the shares of it a turn that are gone and that drift to the cells round it (0.1
         and 0.2 if not given). */
     pkg.gases = new Subtypes('gas', e => {
         const own = {
-            color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? 0, woundType:e.woundType || WOUND_POISON,
-            fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
+            color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? null, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
         };
-        return isText(e.color) && !!own.color && isText(e.woundType) &&
-            [own.heals, own.hurts].every(v => Number.isFinite(v) && v >= 0) &&
+        return isText(e.color) && !!own.color && pkg.Damage.isMap(own.heals, isPoints, {number:true}) &&
+            (own.hurts === null || pkg.Damage.isMap(own.hurts, isPoints, {types:true})) &&
             isShare(own.fade) && isShare(own.spread) ? own : null;
     });
 
@@ -69,10 +70,13 @@
             for (const [cx, cy] of cells) this.addGas(cx, cy, id, amount / cells.length);
         },
 
+        /*  Whether gas (a kind of gas) hurts (see above). */
+        gasHurts: gas => !!gas?.hurts && Object.values(gas.hurts).some(n => n > 0),
+        
         /*  Whether a gas that hurts is thick enough over cell (x, y) to (see above). */
         isGasHarm: function(x, y) {
             const parts = this.gasAt(x, y);
-            return !!parts && Object.entries(parts).some(([id, n]) => n >= 1 && pkg.gases.get(id)?.hurts > 0);
+            return !!parts && Object.entries(parts).some(([id, n]) => n >= 1 && this.gasHurts(pkg.gases.get(id)));
         },
 
         /*  A turn of the clouds in the maps in play, live (see above). */
@@ -88,11 +92,13 @@
                     const gas = pkg.gases.get(id);
                     if (!gas || n < 1 || !this.pieces.has(p.id)) continue;
                     let used = false;
-                    if (gas.heals > 0 && this.isHurt(p)) used = this.heal(p, gas.heals) > 0 || used;
-                    if (gas.hurts > 0) {
-                        this.logCombat({kind:'gas', d:this.whoOf(p), dmg:gas.hurts, gas:gas.name});
-                        this.fx(p.x, p.y, `-${gas.hurts}`, '--dmg');
-                        this.damage(p, gas.hurts, null, null, {type:gas.woundType});
+                    if (gas.heals && this.isHurt(p)) used = this.healMap(p, gas.heals) > 0 || used;
+                    if (this.gasHurts(gas)) {
+                        // (Less its resistance, or none if it's immune: see Game.harmParts)
+                        const {parts, total} = this.harmParts(p, gas.hurts);
+                        this.logCombat({kind:'gas', d:this.whoOf(p), dmg:total, gas:gas.name});
+                        if (total > 0) this.damage(p, parts, null);
+                        else this.fx(p.x, p.y, '0', '--miss', {});
                         used = true;
                     }
                     if (used) c.parts[id] = n - 1;

@@ -22,6 +22,9 @@
       (rolled when it's made) or "pool" (the default: all that's left). It never gives more
       than is left.
     - showMagnitude: when its magnitude shows, as revealMode; "hidden": once it's used.
+    - damage: a harm's damage types, {type:share} (see Damage.js): its magnitude split
+      between them by their shares (bludgeoning, if not given), each less the piece's
+      resistance and armor (see Game.harmParts).
     - showPool: whether what's left in it shows (default false).
     - area: which pieces it affects when one of yours enters it: a radius (default 0, just
       the piece on it) or {"radius", "shape"}: "flat" (every piece within the radius
@@ -296,10 +299,12 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
+                    damage:e.damage ?? (e.type === FIXTURE_HARM ? {[pkg.DAMAGE_BLUDGEONING]:1} : null),
                     height:e.height ?? 0
                 },
                 ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
                     typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
+                    (own.damage === null || pkg.Damage.isMap(own.damage, v => isNum(v) && v > 0, {types:true})) &&
                     (own.hp === null || isIntOfAtLeast(own.hp, 1)) && own.coverage !== undefined &&
                     own.cover !== undefined && own.defense !== undefined &&
                     own.moveCost !== undefined &&
@@ -449,7 +454,7 @@
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
-                this.damageRange(piece)[1] > this.armorAgainst(piece, this.fixtureType(f).material?.hardness ?? 0);
+                this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).material?.hardness ?? 0, piece))[1] > 0;
         },
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
@@ -460,7 +465,7 @@
             see removeFixture, leaving what its kind breaksInto on the ground there). */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
-                this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack)).total;
+                this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack)).total;
             let broken = false;
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
@@ -759,15 +764,28 @@
             }
         },
         
-        // What fixture t (a heal or a harm) does to piece p, amount times. Returns how much
-        // of it was used (all of it but for a heal: what it healed).
+        // What fixture t (a heal or a harm) does to piece p, amount times: a harm's split
+        // between its damage types by their shares (see above), less the piece's resistance
+        // and armor. Returns how much of it was used (all of it but for a heal: what it
+        // healed).
         fixtureEffect: function(t, p, amount) {
             let used = amount;
             if (t.type === FIXTURE_HEAL) {
                 used = this.applyHeal(p, amount);
             } else {
-                this.logCombat({kind:'harm', d:this.whoOf(p), dmg:amount});
-                this.damage(p, amount, null);
+                const shares = Object.entries(this.fixtureType(t).damage ?? {[pkg.DAMAGE_BLUDGEONING]:1}),
+                    all = shares.reduce((n, [, w]) => n + w, 0),
+                    hurts = {};
+                let left = amount;
+                shares.forEach(([type, w], i) => {
+                    const n = i === shares.length - 1 ? left : Math.round(amount * w / all);
+                    hurts[type] = n;
+                    left -= n;
+                });
+                const {parts, total} = this.harmParts(p, hurts, {armor:true});
+                this.logCombat({kind:'harm', d:this.whoOf(p), dmg:total});
+                if (total > 0) this.damage(p, parts, null);
+                else this.fx(p.x, p.y, '0', '--miss', {});
             }
             return used;
         },

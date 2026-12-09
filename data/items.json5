@@ -41,20 +41,28 @@
 	//              each point takes the misfitPenalty rule's from your piece's accuracy
 	//              with it (from defense, for what isn't a weapon or thrown); outside
 	//              hardMin and hardMax, it can't be equipped, and is unequipped if its
-	//              stats slip there. damage: a
-	//              weapon's [min, max], in place of the piece's own (its species' or
-	//              profile's) while it's its weapon; penetration: a weapon's, in place of
-	//              its own (0 if not given); armor: what it adds to the piece's (0 if not
+	//              stats slip there. damage: a weapon's dice by damage type
+	//              ({"slashing":[1, 8], "fire":[1, 4]}: see rules.json5's "damageTypes"),
+	//              in place of the piece's own (its species' or profile's) while it's its
+	//              weapon; penetration: a weapon's by damage type ({"PHYSICAL":1}: a type,
+	//              or a category of them; a number for all of them), in place of its own
+	//              (0 if not given); armor: what it adds to the piece's, by damage type
+	//              ({"PHYSICAL":4, "fire":-1}: less than 0, it takes more; 0 if not
 	//              given); cost: the action points equipping or unequipping it takes (the
 	//              equipCost rule's if not given). Enemies equip what they're given.
-	//   quench, satiates, heals, rests: what a dose of it does to thirst, hunger, HP and
-	//              fatigue, if it can be drunk or eaten (below 0 to make them worse: salty
-	//              food). Each a number (for any species) or by species, e.g.
-	//              {"goblin":100, "hobgoblin":90, "*":5}: a species' own, else that of the
-	//              nearest species it extends (a hobgoblin would have a goblin's), else
-	//              "*"'s, else 0.
-	//   ammo:      {"type", "damage":[min, max], "penetration"}: what it's shot from (a
-	//              ranged weapon whose ammo has type), and the damage it does
+	//   quench, satiates, rests: what a dose of it does to thirst, hunger and fatigue,
+	//              if it can be drunk or eaten (below 0 to make them worse: salty food).
+	//              Each a number (for any species) or by species, e.g. {"goblin":100,
+	//              "hobgoblin":90, "*":5}: a species' own, else that of the nearest
+	//              species it extends (a hobgoblin would have a goblin's), else "*"'s,
+	//              else 0.
+	//   heals:     what a dose of it heals: HP, or by damage type, each wound by its
+	//              type's at most ({"ALL":5, "radiant":0}: up to 5, but not divine wounds)
+	//   hurts:     what a dose of it does to the piece by damage type ({"poison.mold":1}),
+	//              less the piece's resistance (a goblin's to mold: all of it)
+	//   ammo:      {"type", "damage", "penetration"}: what it's shot from (a ranged
+	//              weapon whose ammo has type), and the damage it does (by damage type, as
+	//              a weapon's)
 	//   missile:   what it looks like thrown or shot, when moves are animated: {"shape":
 	//              "line" (along its flight: "length", "width"), "dot" ("size", the
 	//              radius) or "cross" ("size", each arm; "width"), "spin":true to spin as it
@@ -221,7 +229,7 @@
 			"volume":65,
 			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
 			"equip":{
-				"slot":"weapon", "damage":[1, 4], "penetration":1, "cost":0.25,
+				"slot":"weapon", "damage":{"piercing":[1, 4]}, "penetration":{"PHYSICAL":1}, "cost":0.25,
 				"attacks":{
 					"thrown":{"increment":2, "close":-2}
 				}
@@ -234,7 +242,7 @@
 			"description":"A bronze blade, handy in a tight spot.",
 			"material":"bronze",
 			"volume":150,
-			"equip":{"slot":"weapon", "damage":[2, 6], "penetration":1, "cost":0.25}
+			"equip":{"slot":"weapon", "damage":{"piercing":[2, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.25}
 		},
 		"long_sword":{
 			"category":"weapon",
@@ -243,7 +251,7 @@
 			"description":"A long steel blade.",
 			"material":"steel",
 			"volume":300,
-			"equip":{"slot":"weapon", "damage":[2, 8], "penetration":2, "cost":0.25, "requires":{"str":{"min":12}}}
+			"equip":{"slot":"weapon", "damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
 		},
 		"club":{
 			"category":"weapon",
@@ -252,7 +260,7 @@
 			"description":"A heavy length of ironwood.",
 			"material":"ironwood",
 			"volume":500,
-			"equip":{"slot":"weapon", "damage":[1, 6], "cost":0.25}
+			"equip":{"slot":"weapon", "damage":{"bludgeoning":[1, 6]}, "cost":0.25}
 		},
 		"quarterstaff":{
 			"category":"weapon",
@@ -261,7 +269,7 @@
 			"description":"A stout oak staff, shod with iron: a walking stick that hits back.",
 			"material":"oakwood",
 			"volume":1800,
-			"equip":{"slot":"weapon", "hands":2, "damage":[2, 6], "cost":0.25}
+			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 6]}, "cost":0.25}
 		},
 		"great_club":{
 			"category":"weapon",
@@ -270,7 +278,7 @@
 			"description":"A knotted tree trunk, as long as a man is tall.",
 			"material":"ironwood",
 			"volume":2000,
-			"equip":{"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":1, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
+			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 10]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
 		},
 		
 		// Reach: two-handed, past the piece next to it
@@ -284,7 +292,7 @@
 			"weight":1600,
 			"missile":{"shape":"line", "length":0.9, "width":0.07},
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[1, 8], "penetration":1, "cost":0.5, "requires":{"str":{"min":11}},
+				"slot":"weapon", "hands":2, "damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":11}},
 				"attacks":{
 					"melee":{"range":[1, 2]},
 					"thrown":{"increment":2, "close":null}
@@ -300,7 +308,7 @@
 			"volume":3500,
 			"weight":3000,
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[1, 10], "penetration":2, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}},
+				"slot":"weapon", "hands":2, "damage":{"piercing":[1, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}},
 				"attacks":{"melee":{"range":[2, 3], "close":-6}}
 			}
 		},
@@ -313,7 +321,7 @@
 			"material":"steel",
 			"volume":400,
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":[2, 10], "penetration":2, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
+				"slot":"weapon", "hands":2, "damage":{"slashing":[2, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
 				"attacks":{"melee":{"range":[1, 2],  "close":-2}}
 			}
 		},
@@ -329,7 +337,7 @@
 			"stack":20,
 			"autocollect":true,
 			"equip":{
-				"damage":[1, 3],
+				"damage":{"piercing":[1, 3]},
 				"attacks":{"thrown":{"increment":2, "close":-2}}
 			}
 		},
@@ -366,7 +374,7 @@
 			"volume":25,
 			"stack":20,
 			"autocollect":true,
-			"ammo":{"type":"stone", "damage":[1, 5]},
+			"ammo":{"type":"stone", "damage":{"bludgeoning":[1, 5]}},
 			"missile":{"shape":"dot", "size":0.08}
 		},
 		"arrow":{
@@ -378,7 +386,7 @@
 			"weight":25,
 			"stack":20,
 			"autocollect":true,
-			"ammo":{"type":"arrow", "damage":[1, 6], "penetration":1},
+			"ammo":{"type":"arrow", "damage":{"piercing":[1, 6]}, "penetration":{"PHYSICAL":1}},
 			"missile":{"shape":"line", "length":0.5, "width":0.03}
 		},
 		
@@ -390,7 +398,7 @@
 			"description":"A round oak shield.",
 			"material":"oakwood",
 			"volume":4000,
-			"equip":{"slot":"offhand", "armor":2, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
+			"equip":{"slot":"offhand", "armor":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
 		},
 		"leather_armor":{
 			"category":"armor",
@@ -400,7 +408,7 @@
 			"description":"A jerkin of boiled leather.",
 			"material":"leather",
 			"volume":3000,
-			"equip":{"slot":"body", "armor":2, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
+			"equip":{"slot":"body", "armor":{"PHYSICAL":2}, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
 		},
 		"chain_shirt":{
 			"category":"armor",
@@ -409,7 +417,7 @@
 			"description":"Steel rings, heavy but sure.",
 			"material":"steel",
 			"volume":1200,
-			"equip":{"slot":"body", "armor":4, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
+			"equip":{"slot":"body", "armor":{"PHYSICAL":4}, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
 		},
 		"iron_helm":{
 			"category":"armor",
@@ -418,7 +426,7 @@
 			"description":"A plain iron cap.",
 			"material":"iron",
 			"volume":250,
-			"equip":{"slot":"head", "armor":2, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
+			"equip":{"slot":"head", "armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
 		},
 		"leather_gloves":{
 			"category":"armor",
@@ -428,7 +436,7 @@
 			"description":"Worn but supple. No protection to speak of, yet.",
 			"material":"leather",
 			"volume":300,
-			"equip":{"slot":"hands", "armor":1, "cost":0.25}
+			"equip":{"slot":"hands", "armor":{"PHYSICAL":1}, "cost":0.25}
 		},
 		"leather_boots":{
 			"category":"armor",
@@ -438,7 +446,7 @@
 			"description":"Sturdy boots. No protection to speak of, yet.",
 			"material":"leather",
 			"volume":1200,
-			"equip":{"slot":"feet", "armor":1, "cost":0.5}
+			"equip":{"slot":"feet", "armor":{"PHYSICAL":1}, "cost":0.5}
 		},
 		
 		// Food and drink (see js/hc/model/Needs.js)
@@ -494,7 +502,7 @@
 			"volume":100,
 			"stack":10,
 			"satiates":{"goblin":100, "hobgoblin":90, "orc":50, "half_orc":25, "ogre":75, "*":5},
-			"heals":{"goblin":0, "orc":0, "half_orc":0, "ogre":0, "*":-1},
+			"hurts":{"poison.mold":1},
 			"decay":{"byCountdown":[150, 300], "into":"dust", "notInsideOf":["piece", "item.container"]}
 		},
 		"crawler_stalk":{
@@ -537,7 +545,7 @@
 			"spill":{"color":"#bcdcf4", "opacity":0.5, "full":1, "deep":300},
 			"dose":50,
 			"quench":50,
-			"heals":5,
+			"heals":{"ALL":5, "radiant":0},
 			"healsCrit":true
 		},
 		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
@@ -809,11 +817,11 @@
 		"bandage":{
 			"category":"medical",
 			"name":"bandage",
-			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats injuries, cuts, crushes and burns, once each.",
+			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats cuts, punctures, crushes, burns and frostbite, once each.",
 			"material":"cloth",
 			"volume":40,
 			"stack":20,
-			"treat":{"heal":[1, 6], "fumble":[1, 6], "wounds":["injury", "cut", "crush", "burn"]}
+			"treat":{"heal":{"KINETIC":[1, 6], "MATERIAL":[1, 6]}, "fumble":[1, 6]}
 		},
 		
 		// Materials: what a blow knocks off a solid or fixture (its material's "debris": see

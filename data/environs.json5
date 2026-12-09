@@ -223,13 +223,24 @@
 	
 	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, a cloud of it,
 	// so dense (units). Each turn every piece where one is at least 1 dense is healed (if
-	// hurt) or hurt "heals" or "hurts" HP (0 if not given), each time spending 1 of it
+	// hurt) "heals" HP (0 if not given), or hurt by "hurts" ({"poison":1}: HP by damage type,
+	// less the piece's resistance: see rules.json5's "damageTypes"), each time spending 1 of it
 	// there; then "spread" of it (a share: 0.2 if not given) drifts to the cells round it,
 	// and "fade" (0.1 if not given) is gone. "color": how it's drawn (any CSS color), as a
 	// haze over the cell, stronger the denser it is.
 	"gases":{
-		"healing_spores":{"name":"healing spores", "description":"Golden spores that knit wounds.", "color":"#e8d860", "heals":1, "fade":0.1, "spread":0.15},
-		"choking_spores":{"name":"choking spores", "description":"Brown spores that choke.", "color":"#8a8a30", "hurts":1, "fade":0.1, "spread":0.15}
+		"healing_spores":{
+			"name":"healing spores", 
+			"description":"Golden spores that knit wounds.", "color":"#e8d860", 
+			"heals":1,
+			"fade":0.1, "spread":0.15
+		},
+		"choking_spores":{
+			"name":"choking spores", 
+			"description":"Brown spores that choke.", "color":"#8a8a30", 
+			"hurts":{"poison":1},
+			"fade":0.1, "spread":0.15
+		}
 	},
 	
 	// Fixtures: what sits on the ground of a cell (on its open ground), and may do something
@@ -245,6 +256,9 @@
 	//   magnitude: what it gives each piece it affects, each time: n, {"min","max"} or
 	//     "pool" (default: all that's left).
 	//   showMagnitude: when its magnitude shows, as revealMode ("hidden": once used).
+	//   damage: a harm's damage types ({"blast":1, "fire":1}), its magnitude split between
+	//     them by their shares, each less the piece's armor and resistance (bludgeoning if
+	//     not given; see rules.json5's "damageTypes").
 	//   showPool: whether what's left in it shows (default false).
 	//   area: who it affects when a piece of yours enters it: a radius (default 0: just
 	//     that piece) or {"radius":n, "shape":"flat" | "ring" | "fade"}.
@@ -327,14 +341,16 @@
 			"type":"harm",
 			"name":"Harm",
 			"description":"Hurts whatever piece of yours steps on it.",
-			"pool":1
+			"pool":1,
+			"damage":{"piercing":1}
 		},
 		"trap":{
 			"type":"harm",
 			"name":"Hidden trap",
 			"description":"You only find it by stepping on it.",
 			"revealMode":"hidden",
-			"pool":2
+			"pool":2,
+			"damage":{"piercing":1}
 		},
 		"mine":{
 			"type":"harm",
@@ -343,6 +359,7 @@
 			"revealMode":{"proximity":2},
 			"pool":"infinite",
 			"magnitude":2,
+			"damage":{"blast":1, "fire":1},
 			"area":{"radius":1, "shape":"fade"},
 			"duration":"once"
 		},

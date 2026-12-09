@@ -21,7 +21,7 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED} = pkg;
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, rollD100} = pkg;
     
     // ---------------------------------------------------------------------------
     // Game state
@@ -454,19 +454,39 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece: it loses crit HP points as a critical wound (a critical hit's
-        // critical part: see Combat.critDamage), then dmg as a wound, both of type (an
-        // injury, if not given: see Vitals.js, Wounds; and hurt), and bleeds for those it
-        // had (see Liquids.bleed). With skill (the id of the skill attacker hit it
-        // with), a piece of yours earns of an enemy's damage share, by the HP it took (see
-        // Skills.damaged).
-        damage: function(target, dmg, attacker, skill = null, {type = pkg.WOUND_INJURY, crit = 0} = {}) {
-            const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min);
-            if (crit > 0) this.addWound(target, type, crit, true);
-            if (dmg > 0) this.addWound(target, type, dmg);
+        // Damage a piece: dmg HP points of type (bludgeoning, if not given), or parts,
+        // [{type, crit, dmg}] (a hit's: see Combat.hitDamage), each its crit HP as a
+        // critical wound, then its dmg as a wound, of its damage type (see Vitals.js,
+        // Wounds; and hurt), and it bleeds for those it had (see Liquids.bleed). With
+        // skill (the id of the skill attacker hit it with), a piece of yours earns of an
+        // enemy's damage share, by the HP it took (see Skills.damaged).
+        damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING} = {}) {
+            const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min),
+                parts = Array.isArray(dmg) ? dmg : [{type, crit:0, dmg}];
+            for (const part of parts) if (part.crit > 0) this.addWound(target, part.type, part.crit, true);
+            for (const part of parts) if (part.dmg > 0) this.addWound(target, part.type, part.dmg);
             this.bleed(target, (was - hp.value) / VITAL_UNIT);
             if (skill) this.damaged(attacker, target, skill, (was - hp.value) / span);
-            return this.hurt(target, crit + dmg, attacker, skill);
+            return this.hurt(target, parts.reduce((n, d) => n + (d.crit ?? 0) + (d.dmg ?? 0), 0), attacker, skill);
+        },
+        
+        // What hurts piece p would do, not an attack: hurts, by damage type, of points or [min, max]
+        // (rolled: see Combat.rollRange; see Damage.js), each type its immunity rolled for
+        // (see Combat.hitDamage), less its resistance and, with armor, its armor. Returns
+        // the parts it would take ([{type, crit, dmg}]: to deal, see damage), and the
+        // points they came to.
+        harmParts: function(p, hurts, {armor = false} = {}) {
+            const guard = this.guardOf(p),
+                parts = Object.entries(hurts ?? {}).map(([type, v]) => {
+                    const g = guard(type),
+                        n = Array.isArray(v) ? this.rollRange(...v) : v;
+                    return {
+                        type, crit:0, dmg:n > 0 && !(g.immunity > 0 && rollD100(() => this.combatRoll()) <= g.immunity) ?
+                            Math.max(0, n - g.resistance - (armor ? g.armor : 0)) : 0
+                    };
+                }).filter(d => d.dmg > 0),
+                total = parts.reduce((n, d) => n + d.dmg, 0);
+            return {parts, total};
         },
         
         // A piece has lost shown HP points (its HP already down: see damage, and

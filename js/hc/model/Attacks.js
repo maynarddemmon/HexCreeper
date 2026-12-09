@@ -50,7 +50,10 @@
         {I18N:{get:i18n}} = myt,
         
         // The accuracy rule each kind of attack has
-        ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy'};
+        ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy'},
+        
+        // What's thrown does, if it isn't a weapon (a rock): nothing but its damage bonus
+        THROWN_DAMAGE = {bludgeoning:[0, 0]};
     
     pkg.Attacks = new JS.Module('Attacks', {
         /*  Piece p's weapon's attacks (see above): its melee range at least. */
@@ -255,12 +258,12 @@
                 attacks && (attacks.melee || !attacks.ranged) ? weapon : null;
         },
         
-        /*  Piece p's attack's damage, before armor, and its damage bonus rule: [[min, max],
-            rule] (see Combat.damageRange). */
+        /*  Piece p's attack's damage, before armor, and its damage bonus rule: [dice (by
+            damage type: {type:[min, max]}, see Damage.js), rule] (see Combat.damageParts). */
         attackDamage: function(p, attack) {
             let retval;
             if (attack?.kind === 'thrown') {
-                retval = [this.itemKind(attack.item).equip.damage ?? [0, 0], 'thrownDamageBonus'];
+                retval = [this.itemKind(attack.item).equip.damage ?? THROWN_DAMAGE, 'thrownDamageBonus'];
             } else if (attack?.kind === 'ranged') {
                 retval = [this.itemKind(attack.ammo.item).ammo.damage, 'rangedDamageBonus'];
             } else {
@@ -269,12 +272,14 @@
             return retval;
         },
         
-        /*  Piece p's attack's penetration (see Combat.penetrationOf). */
+        /*  Piece p's attack's penetration (see Combat.penetrationFor): [its own (by damage
+            type: see Damage.js), what it adds to each type (its penetrationBonus, if more
+            than 0; a shot's, nothing)]. */
         attackPenetration: function(p, attack) {
             const bonus = Math.max(0, this.statRule('penetrationBonus', p));
-            return attack?.kind === 'thrown' ? this.itemKind(attack.item).equip.penetration + bonus :
-                attack?.kind === 'ranged' ? this.itemKind(attack.ammo.item).ammo.penetration :
-                (this.weaponOf(p) ? this.weaponOf(p).penetration : p.penetration) + bonus;
+            return attack?.kind === 'thrown' ? [this.itemKind(attack.item).equip.penetration, bonus] :
+                attack?.kind === 'ranged' ? [this.itemKind(attack.ammo.item).ammo.penetration, 0] :
+                [this.weaponOf(p) ? this.weaponOf(p).penetration : p.penetration, bonus];
         },
         
         /*  The range of the attack piece p would make past the cells next to it: with
@@ -460,15 +465,13 @@
         
         /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
             (t, an attack target: see Game.attackTargets) could do it any harm. */
-        couldHarm: function(p, t) {
-            return this.damageRange(p, t.attack)[1] > this.armorAgainst(p, this.thingDr(t.target, t.solid), t.attack);
-        },
+        couldHarm: function(p, t) {return this.damageAgainstThing(p, t)[1] > 0;},
         
         /*  The damage piece p's attack on a solid or a fixture (t, an attack target: see
-            Game.attackTargets) would do, after its DR: [min, max]. */
+            Game.attackTargets) would do, after its DR (against every damage type alike):
+            [min, max]. */
         damageAgainstThing: function(p, t) {
-            const dr = this.armorAgainst(p, this.thingDr(t.target, t.solid), t.attack);
-            return this.damageRange(p, t.attack).map(n => Math.max(0, n - dr));
+            return this.rangeThrough(p, t.attack, this.guardOf(this.thingDr(t.target, t.solid), p, t.attack));
         },
         
         /*  How likely (in %) piece a's attack on solid or fixture t is to hit. */

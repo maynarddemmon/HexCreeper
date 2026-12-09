@@ -29,12 +29,12 @@ test('a species has a range and a typical value for each stat: [3, 18] and 10 if
 test('a piece gets its species\' typical stats and base damage, but for what its profile says', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({
-            elf:{name:'Elf', stats:{agl:[3, 14, 18]}, damage:[1, 8]},
+            elf:{name:'Elf', stats:{agl:[3, 14, 18]}, damage:{bludgeoning:[1, 8]}},
             dwarf:{name:'Dwarf', stats:{con:[3, 13, 18]}}
         });
         hc.enemies.define({
             ranger:{name:'Ranger', species:'elf', stats:{dex:13}},
-            brute:{name:'Brute', species:'dwarf', damage:[2, 5]}
+            brute:{name:'Brute', species:'dwarf', damage:{bludgeoning:[2, 5]}}
         });
         const g = hc.app.game, p = g.addPiece('core', 'enemy', 9, 9), out = {ranger:hc.enemies.get('ranger').species};
         g.giveProfile(p, 'ranger');
@@ -44,8 +44,8 @@ test('a piece gets its species\' typical stats and base damage, but for what its
         g.removePiece(p);
         return out;
     });
-    // A dwarf's base damage isn't given: [1, 4].
-    expect(r).toEqual({ranger:['elf'], elf:['elf', 14, 13, 10, [1, 8]], dwarf:['dwarf', 13, [2, 5]]});
+    // A dwarf's base damage isn't given: {bludgeoning:[1, 4]}.
+    expect(r).toEqual({ranger:['elf'], elf:['elf', 14, 13, 10, {bludgeoning:[1, 8]}], dwarf:['dwarf', 13, {bludgeoning:[2, 5]}]});
     await clearBoard(page);
     const pieces = await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 2, 0);

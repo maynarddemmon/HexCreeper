@@ -462,7 +462,7 @@ test.describe('in combat', () => {
     test('the damage bonus is of the attack\'s skill too: a tenth of its level, nothing for one below 0', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game, c = g.getPlayerCore(), out = [];
-            c.damage = [1, 4];
+            c.damage = {bludgeoning:[1, 4]};
             out.push(g.damageRange(c));                // str 12: +1; Unarmed -3: nothing
             g.trainSkill(c, 'unarmed');
             c.skills.unarmed.xp = 19000;               // level 1 + 19: +2
@@ -477,15 +477,15 @@ test.describe('in combat', () => {
             const g = hc.app.game, c = g.getPlayerCore(), out = [];
             for (const kind of ['leather_armor', 'wooden_shield']) g.giveItem(c, g.makeItem(kind));
             g.equipAll(c);
-            const base = [g.armorOf(c), g.defenseOf(c)];   // leather 2 and shield 2; Shields untrained: nothing
+            const base = [g.armorFor(c, 'slashing'), g.defenseOf(c)];   // leather 2 and shield 2; Shields untrained: nothing
             g.trainSkill(c, 'light_armor');
             c.skills.light_armor.xp = 19000;                 // level 20: +2 armor
             g.trainSkill(c, 'shields');
             c.skills.shields.xp = 7000;                      // level 8: +2 defense
-            out.push(base, [g.armorOf(c), g.defenseOf(c)], g.armorSkills(c));
+            out.push(base, [g.armorFor(c, 'slashing'), g.defenseOf(c)], g.armorSkills(c));
             // Not worn, nothing
             for (const it of g.equipment(c)) delete it.equipped;
-            out.push([g.armorOf(c), g.defenseOf(c)]);
+            out.push([g.armorFor(c, 'slashing'), g.defenseOf(c)]);
             return out;
         });
         expect(r).toEqual([

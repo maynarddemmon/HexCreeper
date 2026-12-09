@@ -80,19 +80,23 @@
     An attack: a d100 roll; it hits if that's no more than the hit chance (the hitChance
     rule, of the attacker's accuracy and the target's defense, kept from hitMin to hitMax;
     accuracy of the attack's skill, defense of the target's Dodge: see Skills.js).
-    Then its damage, rolled (the damageRoll rule, of the range and two rolls from 0 up to
-    1) from its range plus the damageBonus rule (of the attack's skill too), less the target's
-    armor after the attacker's penetration (its weapon's plus the penetrationBonus rule),
-    which can't go below 0: armor can soak a hit completely.
+    Then its damage, by damage type (see Damage.js; damageParts, hitDamage): each of its
+    weapon's (or its own) types rolled apart (the damageRoll rule, of the range and two
+    rolls from 0 up to 1), the first with the damageBonus rule (of the attack's skill too);
+    each less the target's armor for it after the attacker's penetration for it (its
+    weapon's plus the penetrationBonus rule), and its resistance (which penetration doesn't
+    touch), not below 0 (armor and resistance below 0 add to it); a type the target has an
+    immunity to, rolled for, does nothing (see guardOf). Each type is a wound of its own.
     
     Critical hits and fumbles are on the same roll (see critOdds, outcomeOf): a roll at or
     under the critChance rule's is a critical hit, and one in the top
     fumbleChance rule's a fumble (see fumble: off balance, a dropped weapon, or what's
     thrown or shot broken), both of the hit chance and the attacker's Luck less its
-    target's (see Skills.js: Luck). A critical hit's damage comes in two parts (see
-    critDamage, hitDamage): its weapon's range rolled, without its damage bonus (at least
-    1), a critical wound that armor doesn't stop (see Vitals.js: Wounds); then the most
-    its weapon does, with its damage bonus, less armor, a wound as any hit's.
+    target's (see Skills.js: Luck). A critical hit's damage comes in two parts, each
+    type's (see hitDamage): its range rolled, without its damage bonus (the first at
+    least 1), less resistance, a critical wound that armor doesn't stop (see Vitals.js:
+    Wounds); then its most, with its damage bonus (the first), less armor and resistance,
+    a wound as any hit's.
     Rolls come from the game's seed, in turn, so a game plays the same again.
     
     Fighting enemies earns their xp, by skill, and shares some up the links (see
@@ -154,13 +158,19 @@
         rolled = (rules, min, max, roll, roll2) => Math.max(0, Math.floor(evaluate(rules.damageRoll, DAMAGE_VARS, {min, max, roll, roll2})) || 0),
         
         isRange = v => Array.isArray(v) && v.length === 2 && v.every(isNatNum) && v[0] <= v[1],
+        // A creature's damage (dice by damage type), and armor, penetration, resistance (n:
+        // less than 0, a vulnerability) and immunities (%) by damage type: see Damage.js
+        isDice = v => pkg.Damage.isMap(v, isRange, {types:true}),
+        isAmounts = v => v === undefined || pkg.Damage.isMap(v, Number.isFinite, {number:true}),
+        isImmunities = v => v === undefined || pkg.Damage.isMap(v, n => Number.isFinite(n) && n >= 0 && n <= 100),
         isIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string')),
         isFlag = v => v === undefined || typeof v === 'boolean',
         // Skills a background or profile trains or favors (see Skills.js): a list of ids
         isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
         
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
-            typical:{stat:n}, damage:[min, max], slots, playable, backgrounds:[ids] or null,
+            typical:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
+            and immunities (by damage type, or null: see Damage.js), slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
             null, body: an item list, what's in its body: see Liquids.js}, images: the paths
             of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't. */
@@ -173,7 +183,8 @@
                     {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
                 body = parseItemList(entry.body),
                 images = pkg.imagePaths(entry.image, 'creature/', id);
-            let ok = !!body && !!images && isRange(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
+            let ok = !!body && !!images && isDice(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
+                isAmounts(entry.resistance) && isImmunities(entry.immunities) &&
                 butchered !== undefined &&
                 (entry.slots === undefined || isNatNum(entry.slots)) &&
                 (entry.height === undefined || (Number.isFinite(entry.height) && entry.height > 0)) &&
@@ -190,7 +201,9 @@
                 }
             }
             return ok ? {
-                ranges, typical, damage:[...damage], slots:entry.slots ?? DEFAULT_SLOTS, playable:entry.playable === true,
+                ranges, typical, damage:structuredClone(damage), resistance:structuredClone(entry.resistance ?? null),
+                immunities:structuredClone(entry.immunities ?? null), slots:entry.slots ?? DEFAULT_SLOTS,
+                playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
                 attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images
             } : null;
@@ -224,7 +237,7 @@
         },
         
         DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
-        DEFAULT_DAMAGE = [1, 4],    // a species' base damage, if it doesn't give one
+        DEFAULT_DAMAGE = {bludgeoning:[1, 4]}, // a species' base damage, if it doesn't give one
         DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
         DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
@@ -251,8 +264,8 @@
             if (!(stats && typeof stats === 'object' && !Array.isArray(stats)) ||
                 !Object.entries(stats).every(([s, v]) => STATS.includes(s) && isNatNum(v) && species.every(sp => v >= sp.ranges[s][0] && v <= sp.ranges[s][1])) ||
                 !isIntOfAtLeast(level, 1) ||
-                !(damage === undefined || isRange(damage)) ||
-                !isNatNum(entry.penetration ?? 0) || !isNatNum(entry.armor ?? 0) ||
+                !(damage === undefined || isDice(damage)) ||
+                ![entry.penetration, entry.armor, entry.resistance].every(isAmounts) || !isImmunities(entry.immunities) ||
                 !(entry.hp === undefined || isIntOfAtLeast(entry.hp, 1)) ||
                 !isNatNum(entry.xp ?? 0) || !items || !isSkillIds(entry.trained) || !isSkillIds(entry.favored) ||
                 !(entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)))) {
@@ -265,8 +278,10 @@
                 return null;
             }
             return {species:species.map(sp => sp.id), backgrounds,
-                stats:{...stats}, level, damage:damage ? [...damage] : null,
-                penetration:entry.penetration ?? 0, armor:entry.armor ?? 0, hp:entry.hp, xp:entry.xp, items,
+                stats:{...stats}, level, damage:damage ? structuredClone(damage) : null,
+                penetration:structuredClone(entry.penetration ?? 0), armor:structuredClone(entry.armor ?? 0),
+                resistance:structuredClone(entry.resistance ?? null), immunities:structuredClone(entry.immunities ?? null),
+                hp:entry.hp, xp:entry.xp, items,
                 trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills}};
         },
         
@@ -529,9 +544,12 @@
             delete p.xpPaid;
             p.statPoints = {available:0, spent:0};
             p.skillPoints = {available:0, spent:0};
-            p.damage = [...(profile.damage ?? species.damage)];
-            p.penetration = profile.penetration;
-            p.armor = profile.armor;
+            // (Its own: its species' resistance and immunities go with them, see Combat.resistanceFor)
+            p.damage = structuredClone(profile.damage ?? species.damage);
+            p.penetration = structuredClone(profile.penetration);
+            p.armor = structuredClone(profile.armor);
+            p.resistance = structuredClone(profile.resistance);
+            p.immunities = structuredClone(profile.immunities);
             p.fixedHp = profile.hp;
             p.xpValue = profile.xp != null ? profile.xp * XP_UNIT : this.xpRule('xpValue', p);
             // (An enemy's are what a character of its level would have: see Skills.js)
@@ -765,14 +783,24 @@
             return {count, per, adj:per ? -per * count : 0};
         },
         
-        /*  The damage attacker a's hit does, before armor: [min, max], neither below 0:
-            its weapon's (what it has equipped as its weapon: see Items.equipment), or if it
-            has none (or one without damage), its own, with its damageBonus; or with attack
-            (a throw or shot: see Attacks.js), what's thrown or shot, with its bonus. */
-        damageRange: function(a, attack) {
-            const [range, rule] = this.attackDamage(a, attack),
+        /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
+            [{type, min, max, raw:[min, max]}], in the dice's order: its weapon's (what it
+            has equipped as its weapon: see Items.equipment), or if it has none (or one
+            without damage), its own; or with attack (a throw or shot: see Attacks.js),
+            what's thrown or shot. Its damage bonus (its rule's) goes on the first; none
+            below 0. */
+        damageParts: function(a, attack) {
+            const [dice, rule] = this.attackDamage(a, attack),
                 bonus = this.attackRule(rule, a, attack);
-            return range.map(n => Math.max(0, n + bonus));
+            return Object.entries(dice ?? {}).map(([type, raw], i) => ({
+                type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
+            }));
+        },
+        
+        /*  The damage attacker a's hit does, before armor, all its types together (see
+            damageParts): [min, max]. */
+        damageRange: function(a, attack) {
+            return this.damageParts(a, attack).reduce(([lo, hi], d) => [lo + d.min, hi + d.max], [0, 0]);
         },
         
         /*  What piece p has equipped as its weapon (its kind's equip: {damage,
@@ -782,19 +810,83 @@
             return it && this.itemKind(it).equip;
         },
         
-        /*  Piece p's armor: its own (its profile's), what it has equipped adds, and what its
-            skills with what it wears add (see Skills.wornBonuses). */
-        armorOf: function(p) {
-            return (p.armor ?? 0) + this.equipment(p).reduce((n, it) => n + (this.itemKind(it).equip?.armor ?? 0), 0) +
-                this.wornBonus(p, 'armor');
+        // ---- What stops damage (see Damage.js) ----
+        /*  Piece p's armor against damage type type: its own (its profile's), what it has
+            equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
+            skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
+            more. */
+        armorFor: function(p, type) {
+            const {valueOf, sumOf} = pkg.Damage,
+                worn = sumOf(this.equipment(p).map(it => this.itemKind(it).equip?.armor), type);
+            return valueOf(p.armor, type) + worn + (worn > 0 ? this.wornBonus(p, 'armor') : 0);
         },
         
-        /*  A roll of attacker a's damage, before armor (the damageRoll rule, of its range
-            and two rolls), a whole number, not below 0. */
-        rollDamage: function(a, attack) {
-            const [min, max] = this.damageRange(a, attack);
-            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
+        /*  Piece p's armor, by damage type, for each it has any against: {type:n} (see
+            armorFor). */
+        armorOf: function(p) {
+            return Object.fromEntries(pkg.Damage.typesIn().map(t => [t, this.armorFor(p, t)]).filter(([, n]) => n));
         },
+        
+        /*  Piece p's resistance to damage type type (damage reduction no penetration gets
+            through: less than 0, it takes more): its species' and its own (its profile's). */
+        resistanceFor: function(p, type) {
+            return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance], type);
+        },
+        
+        /*  The % chance piece p ignores damage of type type: its species' or its own (its
+            profile's), the more, from 0 to 100. */
+        immunityFor: function(p, type) {
+            const {valueOf} = pkg.Damage;
+            return clamp(Math.max(valueOf(pkg.species.get(p.species)?.immunities, type), valueOf(p.immunities, type)), 0, 100);
+        },
+        
+        /*  Attacker a's penetration (with attack, if given: see Attacks.attackPenetration)
+            against damage type type. */
+        penetrationFor: function(a, attack, type) {
+            const [own, bonus] = this.attackPenetration(a, attack);
+            return pkg.Damage.valueOf(own, type) + bonus;
+        },
+        
+        /*  Attacker a's penetration (with attack), for each type of its damage: {type:n}. */
+        penetrationOf: function(a, attack) {
+            return Object.fromEntries(this.damageParts(a, attack).map(d => [d.type, this.penetrationFor(a, attack, d.type)]));
+        },
+        
+        /*  What stops attacker a's damage (with attack) on d: a piece, or a number (a wall's
+            or a fixture's DR, against every type alike): type => {armor (after a's
+            penetration: not below 0, unless it was), resistance, immunity} (see above). */
+        guardOf: function(d, a = null, attack = null) {
+            const through = (armor, type) => armor > 0 && a ? Math.max(0, armor - this.penetrationFor(a, attack, type)) : armor;
+            return typeof d === 'number' ? type => ({armor:through(d, type), resistance:0, immunity:0}) :
+                type => ({
+                    armor:through(this.armorFor(d, type), type), resistance:this.resistanceFor(d, type),
+                    immunity:this.immunityFor(d, type)
+                });
+        },
+        
+        /*  The damage attacker a's hit (with attack) does through guard (see guardOf), all
+            its types together, a type it's sure to ignore doing nothing: [min, max]. */
+        rangeThrough: function(a, attack, guard) {
+            return this.damageParts(a, attack).reduce(([lo, hi], d) => {
+                const g = guard(d.type), stop = g.armor + g.resistance;
+                return g.immunity >= 100 ? [lo, hi] : [lo + Math.max(0, d.min - stop), hi + Math.max(0, d.max - stop)];
+            }, [0, 0]);
+        },
+        
+        /*  The damage attacker a's hits (with attack) can be expected to do through guard,
+            each value of each type's damage alike. */
+        meanThrough: function(a, attack, guard) {
+            return this.damageParts(a, attack).reduce((n, d) => {
+                const g = guard(d.type), stop = g.armor + g.resistance;
+                let sum = 0;
+                for (let v = d.min; v <= d.max; v++) sum += Math.max(0, v - stop);
+                return n + (d.max >= d.min ? sum / (d.max - d.min + 1) * (1 - g.immunity / 100) : 0);
+            }, 0);
+        },
+        
+        /*  The damage attacker a's hit (with attack, if given) does to piece d, after what
+            stops it: [min, max]. */
+        damageAgainst: function(a, d, attack) {return this.rangeThrough(a, attack, this.guardOf(d, a, attack));},
         
         /*  A roll of min to max (the damageRoll rule's, of two rolls: as damage is rolled),
             a whole number, not below 0. */
@@ -802,33 +894,41 @@
             return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
-        /*  A critical hit's damage by attacker a (with attack), before armor, in its two
-            parts (see above): {crit: its weapon's range (or what's thrown or shot: see
-            attackDamage) rolled as rollDamage does, without its damage bonus, at least 1;
-            rest: the most its weapon does, with its damage bonus (not below 0)}. */
-        critDamage: function(a, attack) {
-            const [[min, max]] = this.attackDamage(a, attack);
-            return {
-                crit:Math.max(1, rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll())),
-                rest:this.critRest(a, attack)
-            };
-        },
-        
-        /*  A critical hit's second part (see critDamage): the most attacker a's weapon does,
-            with its damage bonus, not below 0. */
-        critRest: function(a, attack) {
-            const [[, max], rule] = this.attackDamage(a, attack);
-            return Math.max(0, max + this.attackRule(rule, a, attack));
-        },
-        
-        /*  What a hit by attacker a (with attack) does against armor (see armorAgainst for
-            what gets through), critical if crit: {crit: a critical hit's critical part,
-            which armor doesn't stop (0 if not one), rolled: the rest, before armor, dmg: what
-            of it gets through, total: crit + dmg} (see critDamage, rollDamage). */
-        hitDamage: function(a, attack, crit, armor) {
-            const parts = crit ? this.critDamage(a, attack) : {crit:0, rest:this.rollDamage(a, attack)},
-                dmg = Math.max(0, parts.rest - armor);
-            return {crit:parts.crit, rolled:parts.rest, dmg, total:parts.crit + dmg};
+        /*  What a hit by attacker a (with attack) does through guard (see guardOf), critical
+            if crit, each type of its damage apart (see damageParts): first, if its target
+            has an immunity to the type, a d100 roll, at or under it, and it does nothing of
+            that type. A hit's rolled, less armor and resistance. A critical hit's in two
+            parts: its range rolled without its damage bonus (the first at least 1), a
+            critical part that armor doesn't stop (resistance still does); then the most it
+            does (with the bonus, for the first), less armor and resistance. None below 0.
+            Returns {parts:[{type, crit, dmg, immune}], crit and dmg (theirs together),
+            total, rolled (what came to armor that had any: for armor skills, see Skills.
+            defended), stopped (what armor took of it)}. */
+        hitDamage: function(a, attack, crit, guard) {
+            const out = {parts:[], crit:0, dmg:0, total:0, rolled:0, stopped:0};
+            this.damageParts(a, attack).forEach((d, i) => {
+                const g = guard(d.type),
+                    immune = g.immunity > 0 && rollD100(() => this.combatRoll()) <= g.immunity;
+                let c = 0, rest = 0;
+                if (!immune) {
+                    if (crit) {
+                        c = Math.max(0, Math.max(i ? 0 : 1, this.rollRange(...d.raw)) - g.resistance);
+                        rest = d.max;
+                    } else {
+                        rest = this.rollRange(d.min, d.max);
+                    }
+                }
+                const dmg = immune ? 0 : Math.max(0, rest - g.armor - g.resistance);
+                if (!immune && g.armor > 0 && rest > 0) {
+                    out.rolled += rest;
+                    out.stopped += Math.min(rest, g.armor);
+                }
+                out.parts.push({type:d.type, crit:c, dmg, immune});
+                out.crit += c;
+                out.dmg += dmg;
+            });
+            out.total = out.crit + out.dmg;
+            return out;
         },
         
         /*  Piece p's luck, for criticals and fumbles: its Luck's value (see Skills.js); a
@@ -895,15 +995,14 @@
         },
         
         /*  How likely each amount of damage is when attacker a hits piece d (with attack,
-            if given: see Attacks.js), after its armor: an array, [k] the chance (0 to 1)
-            that a hit does k. Worked out from the damageRoll rule over an even grid of
-            ODDS_STEPS by ODDS_STEPS rolls, so it's exact for one roll over a range whose
-            size divides ODDS_STEPS, and close otherwise. With critShare (0 to 1), that share
-            of the hits are critical hits (see critDamage, hitDamage). */
+            if given: see Attacks.js), after what stops it: an array, [k] the chance (0 to
+            1) that a hit does k. Worked out from the damageRoll rule over an even grid of
+            ODDS_STEPS by ODDS_STEPS rolls for each type of its damage (see hitDamage), so
+            it's exact for one roll over a range whose size divides ODDS_STEPS, and close
+            otherwise. With critShare (0 to 1), that share of the hits are critical hits. */
         damageOdds: function(a, d, attack, critShare = 0) {
-            const [min, max] = this.damageRange(a, attack),
-                armor = this.armorAgainst(a, this.armorOf(d), attack),
-                rules = this.gameMap.rules,
+            const rules = this.gameMap.rules,
+                guard = this.guardOf(d, a, attack),
                 // (How likely each roll of min to max is, worked out once)
                 rollOdds = (min, max) => {
                     const memo = rules.damageRoll + '|' + min + '|' + max;
@@ -921,31 +1020,39 @@
                     }
                     return raw;
                 },
-                odds = [],
-                add = (at, v) => {odds[at] = (odds[at] ?? 0) + v;};
-            rollOdds(min, max).forEach((v, k) => add(Math.max(0, k - armor), v * (1 - critShare)));
-            // (A critical hit: its weapon's range rolled, at least 1, through armor, and the rest)
-            if (critShare > 0) {
-                const [[rawMin, rawMax]] = this.attackDamage(a, attack),
-                    rest = Math.max(0, this.critRest(a, attack) - armor);
-                rollOdds(rawMin, rawMax).forEach((v, k) => add(Math.max(1, k) + rest, v * critShare));
-            }
-            return Array.from(odds, v => v ?? 0);
-        },
-        
-        /*  Attacker a's penetration: its weapon's (what it has equipped as its weapon, or
-            if it has none, its own), and its penetrationBonus if more than 0; with attack,
-            that of what's thrown or shot (see Attacks.attackPenetration). */
-        penetrationOf: function(a, attack) {return this.attackPenetration(a, attack);},
-        
-        /*  How much of armor (damage reduction) gets through attacker a's penetration. */
-        armorAgainst: function(a, armor, attack) {return Math.max(0, armor - this.penetrationOf(a, attack));},
-        
-        /*  The damage attacker a's hit (with attack, if given) does to piece d, after its
-            armor: [min, max]. */
-        damageAgainst: function(a, d, attack) {
-            const armor = this.armorAgainst(a, this.armorOf(d), attack);
-            return this.damageRange(a, attack).map(n => Math.max(0, n - armor));
+                // (Odds of each amount, from the odds of each roll: k => what it does, and immune
+                // that share of the time)
+                mapOdds = (raw, does, immune) => {
+                    const out = [];
+                    out[0] = immune;
+                    raw.forEach((v, k) => {
+                        const at = does(k);
+                        out[at] = (out[at] ?? 0) + (v ?? 0) * (1 - immune);
+                    });
+                    return Array.from(out, v => v ?? 0);
+                },
+                // (Two types' odds together)
+                convolve = (x, y) => {
+                    const out = [];
+                    x.forEach((u, i) => y.forEach((v, j) => {out[i + j] = (out[i + j] ?? 0) + u * v;}));
+                    return out;
+                },
+                parts = this.damageParts(a, attack),
+                hit = parts.reduce((odds, part) => {
+                    const g = guard(part.type);
+                    return convolve(odds, mapOdds(rollOdds(part.min, part.max),
+                        k => Math.max(0, k - g.armor - g.resistance), g.immunity / 100));
+                }, [1]),
+                critical = critShare > 0 ? parts.reduce((odds, part, i) => {
+                    const g = guard(part.type),
+                        rest = Math.max(0, part.max - g.armor - g.resistance);
+                    return convolve(odds, mapOdds(rollOdds(...part.raw),
+                        k => Math.max(0, Math.max(i ? 0 : 1, k) - g.resistance) + rest, g.immunity / 100));
+                }, [1]) : [],
+                out = [];
+            hit.forEach((v, k) => {out[k] = (out[k] ?? 0) + v * (1 - critShare);});
+            critical.forEach((v, k) => {out[k] = (out[k] ?? 0) + v * critShare;});
+            return Array.from(out, v => v ?? 0);
         },
         
         // ---- The combat log ----
@@ -994,14 +1101,14 @@
                 } else {
                     if (crit) this.fx(d.x, d.y, i18n('fx-crit'), '--dmg', {});
                     // (A critical hit's critical part gets through armor: see hitDamage)
-                    const armor = this.armorAgainst(a, this.armorOf(d), attack),
-                        hit = this.hitDamage(a, attack, crit, armor);
-                    if (hit.rolled > 0 && armor > 0) {
-                        this.defended(d, a, this.armorSkills(d), Math.min(hit.rolled, armor) / hit.rolled);
+                    const hit = this.hitDamage(a, attack, crit, this.guardOf(d, a, attack));
+                    if (hit.rolled > 0) {
+                        this.defended(d, a, this.armorSkills(d, hit.parts[0]?.type), hit.stopped / hit.rolled);
                     }
+                    if (hit.parts.some(h => h.immune)) this.fx(d.x, d.y, i18n('fx-immune'), '--miss', {});
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
-                        lost = this.damage(d, hit.dmg, a, this.attackSkill(a, attack), {crit:hit.crit});
+                        lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack));
                     } else {
                         this.logCombat({kind:'soak', ...entry});
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});

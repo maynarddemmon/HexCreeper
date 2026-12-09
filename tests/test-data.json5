@@ -8,8 +8,8 @@
 		"backgrounds":[[1,"*"]]
 	},
 	"species":{
-		"human":{"name":"Human","description":"Adaptable, curious and stubborn.","height":1.7,"damage":[1,2],"playable":true,"body":[{"kind":"blood","count":5000}],"stats":{"str":[3,10,18],"agl":[3,10,18],"con":[3,10,18],"dex":[3,10,18],"int":[3,10,18],"wis":[3,10,18],"wil":[3,10,18],"cha":[3,10,18]}},
-		"goblin":{"name":"Goblin","description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.","height":1.1,"stats":{"str":[4,8,14],"agl":[6,12,18],"con":[4,8,14],"dex":[4,10,16],"int":[3,6,12],"wis":[3,8,14],"wil":[3,6,12],"cha":[3,6,12]},"damage":[1,4],"corpse":"small_corpse"}
+		"human":{"name":"Human","description":"Adaptable, curious and stubborn.","height":1.7,"damage":{"bludgeoning":[1,2]},"playable":true,"body":[{"kind":"blood","count":5000}],"stats":{"str":[3,10,18],"agl":[3,10,18],"con":[3,10,18],"dex":[3,10,18],"int":[3,10,18],"wis":[3,10,18],"wil":[3,10,18],"cha":[3,10,18]}},
+		"goblin":{"name":"Goblin","description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.","height":1.1,"stats":{"str":[4,8,14],"agl":[6,12,18],"con":[4,8,14],"dex":[4,10,16],"int":[3,6,12],"wis":[3,8,14],"wil":[3,6,12],"cha":[3,6,12]},"damage":{"piercing":[1,4]},"resistance":{"poison.mold":1},"corpse":"small_corpse"}
 	},
 	"backgrounds":{
 		"urchin":{"name":"Urchin","description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.","playable":true,"statAdj":{"dex":1,"wil":1,"int":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]},

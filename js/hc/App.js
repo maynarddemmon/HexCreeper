@@ -148,7 +148,7 @@
         /*  Wound w (see Vitals.js, Wounds), to show: "cut, 4.5 HP", "critical cut, 6 HP",
             and if First Aid has treated it, saying so. */
         woundText = w => {
-            const text = i18n(w.isCrit ? 'wound-crit' : 'wound', pkg.woundTypes.get(w.type)?.name ?? w.type,
+            const text = i18n(w.isCrit ? 'wound-crit' : 'wound', pkg.Damage.namesOf(w.type).wound,
                 Math.round(10 * w.amount) / 10);
             return w.treated ? i18n('wound-treated', text) : text;
         },
@@ -302,9 +302,11 @@
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
                 [i18n('sheet-accuracy'), game.accuracyOf(q)],
                 [i18n('sheet-defense'), game.defenseOf(q)],
-                [i18n('sheet-damage'), formatRange(game.damageRange(q))],
-                [i18n('sheet-penetration'), game.penetrationOf(q)],
-                [i18n('sheet-armor'), game.armorOf(q)]
+                // (By damage type: see Damage.js)
+                [i18n('sheet-damage'), game.damageParts(q).map(d => i18n('sheet-damage-type', formatRange([d.min, d.max]),
+                    pkg.Damage.namesOf(d.type).name)).join(' + ') || '0'],
+                [i18n('sheet-penetration'), pkg.Damage.describe(game.penetrationOf(q)) || '0'],
+                [i18n('sheet-armor'), pkg.Damage.describe(game.armorOf(q)) || '0']
             ],
             skills:skillRows(q)
         }),
@@ -721,7 +723,7 @@
                     return w ? {...t, wound:w, item:pkg.items.get(t.kind)?.name ?? t.kind} : null;
                 },
                 treatTip = ({kind, wound, item}) => {
-                    const {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, kind);
+                    const {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, kind, wound.type);
                     return i18n('tip-treat', who(), woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
                 },
                 // (Skills' uses: see SkillUses.js)

@@ -20,18 +20,23 @@
                    it adds to the piece's (0 if not given); cost: the action points
                    equipping it (or unequipping it) takes, in place of the equipCost
                    rule's (at least 0.1). One that's equipped doesn't stack.
-        quench, satiates, heals, rests  if it can be drunk or eaten: what a dose of it
-                   adds to thirst, hunger, HP and fatigue (in points: below 0 takes away; see
+        quench, satiates, rests  if it can be drunk or eaten: what a dose of it adds
+                   to thirst, hunger and fatigue (in points: below 0 takes away; see
                    Needs.js). Each a number (for any species), or by species: {"goblin":100,
                    "hobgoblin":90, "*":5}, a species' own, else that of the nearest it
                    extends (a hobgoblin would have a goblin's), else "*"'s, else 0 (see
                    consumeEffects)
+        heals      what a dose of it heals: points, or a heals map by damage type
+                   ({"ALL":5, "radiant":0}: see Damage.js, Vitals.healMap)
+        hurts      what a dose of it does to the piece, by damage type ({"poison.mold":1}:
+                   see Damage.js), less its resistance (a goblin's to mold: none)
         healsCrit  whether what it heals heals critical wounds too (holy water: see
                    Vitals.js, Wounds)
         treat      what First Aid does with it, if anything (a bandage: see SkillUses.js):
-                   {heal, the range of HP a success heals ([min, max], rolled as damage
-                   is); fumble, the range a fumble adds to a critical wound ([1, 6] if not
-                   given); wounds, the types of wound it treats (see woundTypes)}
+                   {heal, by damage type ({"KINETIC":[1, 6]}: see Damage.js), the range of
+                   HP a success heals a wound of it ([min, max], rolled as damage is: a
+                   type it heals nothing it doesn't treat); fumble, the range a fumble adds
+                   to a critical wound ([1, 6] if not given)}
         dose       how many of it are eaten or drunk at once (1 if not given; what's left,
                    if fewer, does as much less)
         consumeCost  the action points eating or drinking it takes, in place of the
@@ -165,11 +170,15 @@
                 decay = parseDecay(entry.decay),
                 spill = parseSpill(entry.spill, entry.fluid === true),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
+                heals = entry.heals ?? 0,
+                hurts = entry.hurts ?? null,
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
                     Object.values(effects).every(Boolean) &&
+                    pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
+                    (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
@@ -183,7 +192,8 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, ...effects, dose, consumeCost, fluid, category,
+                capacity, stack, inventory, equip, ammo, missile, treat, ...effects, heals:structuredClone(heals),
+                hurts:structuredClone(hurts), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
                 healsCrit, flow, film, evaporates, soaks, spill
             } : null;
@@ -197,7 +207,7 @@
         FLUID_FLOW = {flow:1, film:0.2, evaporates:0, soaks:0},
         
         // What eating or drinking an item can do (see parseItem)
-        CONSUME_EFFECTS = ['quench', 'satiates', 'heals', 'rests'],
+        CONSUME_EFFECTS = ['quench', 'satiates', 'rests'],
         
         // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
         // fluidAt)
@@ -207,6 +217,17 @@
             number for any species is {"*":n}; none is {}), or null if it isn't. */
         parseBySpecies = v => v === undefined ? {} : Number.isFinite(v) ? {'*':v} :
             isObj(v) && Object.values(v).every(Number.isFinite) ? {...v} : null,
+        
+        // Maps by damage type of points (a number: all of them; see Damage.js): one times f,
+        // two added together, and the most one gives
+        scaleMap = (m, f) => isObj(m) ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v * f])) : m * f,
+        addMaps = (a, b) => {
+            if (!isObj(a) && !isObj(b)) return a + b;
+            const out = isObj(a) ? {...a} : a ? {ALL:a} : {};
+            for (const [k, v] of Object.entries(isObj(b) ? b : b ? {ALL:b} : {})) out[k] = (out[k] ?? 0) + v;
+            return out;
+        },
+        mostOf = m => isObj(m) ? Math.max(0, ...Object.values(m)) : m ?? 0,
         
         isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
         
@@ -272,6 +293,11 @@
             return out;
         },
         
+        // Dice by damage type ({"slashing":[1, 8]}), and amounts by damage type, or a number
+        // for all of them (armor, penetration): see Damage.js
+        isDice = v => pkg.Damage.isMap(v, isRange, {types:true}),
+        isAmounts = v => pkg.Damage.isMap(v, Number.isFinite, {number:true}),
+        
         parseEquip = v => {
             const equip = isObj(v) ? {
                     slot:v.slot, hands:v.hands ?? 1, damage:v.damage ?? null, penetration:v.penetration ?? 0,
@@ -280,11 +306,11 @@
                 } : null;
             // (No slot: it can't be equipped, but it has what it does: darts, thrown)
             return equip && (equip.slot === undefined || EQUIP_SLOTS.includes(equip.slot)) &&
-                (equip.damage === null || isRange(equip.damage)) &&
+                (equip.damage === null || isDice(equip.damage)) &&
                 (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined && equip.requires !== undefined &&
-                isNatNum(equip.penetration) && isNatNum(equip.armor) &&
+                isAmounts(equip.penetration) && isAmounts(equip.armor) &&
                 (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
-                {...equip, damage:equip.damage && [...equip.damage]} : undefined;
+                structuredClone(equip) : undefined;
         },
         
         /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
@@ -293,15 +319,14 @@
         /*  What First Aid does with an item (see treat, above), as the data has it, made
             usable, or undefined if it isn't. */
         parseTreat = v => {
-            const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6], wounds:v.wounds} : null;
-            return t && isRange(t.heal) && isRange(t.fumble) && Array.isArray(t.wounds) && t.wounds.length &&
-                t.wounds.every(w => typeof w === 'string' && !!w) ? {heal:[...t.heal], fumble:[...t.fumble], wounds:[...t.wounds]} : undefined;
+            const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6]} : null;
+            return t && pkg.Damage.isMap(t.heal, isRange) && isRange(t.fumble) ? structuredClone(t) : undefined;
         },
         
         parseAmmo = v => {
             const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
-            return ammo && isText(ammo.type) && isRange(ammo.damage) && isNatNum(ammo.penetration) ?
-                {...ammo, damage:[...ammo.damage]} : undefined;
+            return ammo && isText(ammo.type) && isDice(ammo.damage) && isAmounts(ammo.penetration) ?
+                structuredClone(ammo) : undefined;
         },
         
         /*  What a thrown or shot item looks like in flight, as the data has it, made
@@ -335,7 +360,7 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
+            quench:{}, satiates:{}, heals:0, hurts:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             healsCrit:false, ...FLUID_FLOW
         },
@@ -1410,13 +1435,14 @@
             return out;
         },
         
-        /*  Whether a kind can be eaten or drunk: it quenches, satiates, heals or rests
-            (some species, at least); or a liquid (an item: see Liquids.js), whether any of
-            its fluids can be, or is absorbed (alcohol). */
+        /*  Whether a kind can be eaten or drunk: it quenches, satiates or rests (some
+            species, at least), heals or hurts; or a liquid (an item: see Liquids.js),
+            whether any of its fluids can be, or is absorbed (alcohol). */
         isConsumable: function(kind) {
             return this.isLiquid(kind) ?
                 Object.keys(kind.parts).some(f => this.isConsumable(pkg.items.get(f)) || pkg.items.get(f)?.absorbed) :
-                !!kind && CONSUME_EFFECTS.some(e => Object.values(kind[e] ?? {}).some(Boolean));
+                !!kind && (CONSUME_EFFECTS.some(e => Object.values(kind[e] ?? {}).some(Boolean)) ||
+                    mostOf(kind.heals) > 0 || mostOf(kind.hurts) > 0);
         },
         
         /*  What item it is eaten or drunk as (see isConsumable, consumeEffects): a liquid
@@ -1428,19 +1454,26 @@
         doseOf: function(it) {return this.isLiquid(it) ? this.liquidDose(it) : this.itemKind(it).dose;},
         
         /** @private What n of a kind does for piece p by its species (see consumeEffects),
-            before what its needs make of it: {quench, satiates, heals, rests}. */
+            before what its needs make of it: {quench, satiates, rests, heals, hurts,
+            healsCrit}. */
         _rawEffects: function(p, kind, n) {
             const lineage = pkg.species.lineage(p.species),
-                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose,
-                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+                share = n / kind.dose,
+                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * share,
+                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})])),
+                heals = scaleMap(kind.heals ?? 0, share);
             // (How much of what it heals heals critical wounds too: see healsCrit)
-            return {...effects, healsCrit:kind.healsCrit ? effects.heals : 0};
+            return {
+                ...effects, heals, hurts:scaleMap(kind.hurts ?? {}, share),
+                healsCrit:kind.healsCrit ? mostOf(heals) : 0
+            };
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
             piece p now, by its species (see parseItem: its own, else the nearest it
-            extends, else "*"): {quench, satiates, heals, rests, healsCrit (how much of
-            heals heals critical wounds too: see healsCrit)}, in points (as much less
+            extends, else "*"): {quench, satiates, rests, heals (points, or a heals map: see
+            Vitals.healMap), hurts (by damage type), healsCrit (how much of heals heals
+            critical wounds too: see healsCrit)}, in points (as much less
             as n is less than a dose). For a liquid (an item: see Liquids.js), n
             milliliters of it (a dose, if not given), each of its fluids doing as much as
             its share of that is of it. What quench and satiates add counts for more the
@@ -1448,12 +1481,12 @@
         consumeEffects: function(p, kind, n = this.isLiquid(kind) ? this.liquidDose(kind) : kind.dose) {
             let effects;
             if (this.isLiquid(kind)) {
-                effects = Object.fromEntries([...CONSUME_EFFECTS, 'healsCrit'].map(e => [e, 0]));
+                effects = {...Object.fromEntries([...CONSUME_EFFECTS, 'healsCrit', 'heals'].map(e => [e, 0])), hurts:{}};
                 for (const [f, share] of Object.entries(this.liquidShares(kind))) {
                     const fluid = pkg.items.get(f);
                     if (fluid) {
                         for (const [e, v] of Object.entries(this._rawEffects(p, fluid, n * share / fluid.volume))) {
-                            effects[e] += v;
+                            effects[e] = e === 'heals' || e === 'hurts' ? addMaps(effects[e], v) : effects[e] + v;
                         }
                     }
                 }
@@ -1469,16 +1502,22 @@
         /** @private Piece p eats or drinks n of item it (see consumeEffects): its thirst goes
             by its quench, its hunger by its satiates, its fatigue by its rests (see
             Needs.js); what's absorbed of a liquid goes into its blood (see
-            Liquids.absorb); and its HP goes by its heals (see Needs.changeHp: it can kill
-            it). */
+            Liquids.absorb); it's healed by its heals (see Vitals.healMap), and hurt by its
+            hurts, less its resistance (see Game.harmParts, Needs.changeHp: it can kill it). */
         _consume: function(p, it, n) {
-            const {quench, satiates, heals, rests, healsCrit} = this.consumeEffects(p, this.consumedAs(it), n);
+            const {quench, satiates, heals, hurts, rests, healsCrit} = this.consumeEffects(p, this.consumedAs(it), n);
             this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
             this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
             this.changeNeed(p, 'fatigue', VITAL_UNIT * rests);
             if (this.isLiquid(it)) this.absorb(p, it, n);
             // (Critical wounds first, if it heals those: see Vitals.heal)
-            if (heals) this.changeHp(p, heals, undefined, {crit:healsCrit > 0});
+            if (mostOf(heals) > 0) {
+                const shown = this.healMap(p, heals, {crit:healsCrit > 0});
+                if (shown) this.fx(p.x, p.y, `+${shown} HP`, '--heal', {});
+            }
+            for (const d of this.harmParts(p, hurts).parts) {
+                if (this.pieces.has(p.id)) this.changeHp(p, -d.dmg, d.type);
+            }
         },
         
         /*  What piece p would eat or drink for item id (wherever it can get at it): it, or

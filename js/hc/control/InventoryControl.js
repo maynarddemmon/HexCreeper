@@ -168,11 +168,19 @@
                         drink:why(game.drinkProblem(p, s.ref))
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
-                    // words ("thirst +25, HP +2.5"), or that it does nothing (see
-                    // Items.consumeEffects)
+                    // words ("thirst +25, HP +2.5", "mold poisoning 1"), or that it does nothing
+                    // (see Items.consumeEffects: what heals, the most it does; what hurts, by
+                    // damage type)
                     consumeWords = kind => {
-                        const words = Object.entries(game.consumeEffects(p, kind)).filter(([, v]) => v)
-                            .map(([e, v]) => i18n('consume-' + e, (v > 0 ? '+' : '') + Number(v.toFixed(2))));
+                        const {healsCrit:_crit, hurts, heals, ...rest} = game.consumeEffects(p, kind),
+                            most = typeof heals === 'number' ? heals : Math.max(0, ...Object.values(heals ?? {})),
+                            number = v => (v > 0 ? '+' : '') + Number(v.toFixed(2)),
+                            words = [
+                                ...Object.entries({...rest, heals:most}).filter(([, v]) => v)
+                                    .map(([e, v]) => i18n('consume-' + e, number(v))),
+                                ...Object.entries(hurts ?? {}).filter(([, v]) => v > 0)
+                                    .map(([t, v]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, Number(v.toFixed(2))))
+                            ];
                         return words.length ? words.join(', ') : i18n('consume-nothing');
                     },
                     consumeTip = (key, what, it) =>

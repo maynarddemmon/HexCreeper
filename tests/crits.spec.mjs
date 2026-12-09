@@ -62,7 +62,7 @@ test('a critical hit: its weapon\'s range rolled, at least 1, a critical wound t
         g.fixMaxHp(e, 50);
         e.armor = 3;
         g.strike(c, e);
-        out.range = g.attackDamage(c)[0];
+        out.range = g.attackDamage(c)[0].bludgeoning;
         out.wounds = e.wounds.map(w => [w.amount, w.isCrit]);
         out.max = g.maxHpOf(e);
         out.hit = g.combatLog.findLast(l => l?.kind === 'hit');
@@ -72,8 +72,9 @@ test('a critical hit: its weapon\'s range rolled, at least 1, a critical wound t
         out.through = e.wounds.slice(2).map(w => w.isCrit);
         out.odds = g.damageOdds(c, e, null, 1).map((v, k) => v > 0 ? k : null).filter(k => k !== null);
         // Nothing to roll: 1 all the same
-        hc.items.get('club').equip.damage = [0, 0];
-        out.least = g.critDamage(c, null).crit;
+        hc.items.get('club').equip.damage = {bludgeoning:[0, 0]};
+        g.strike(c, e);
+        out.least = e.wounds.slice(3).map(w => [w.amount, w.isCrit]);
         return out;
     });
     const [crit, normal] = r.wounds;
@@ -84,7 +85,7 @@ test('a critical hit: its weapon\'s range rolled, at least 1, a critical wound t
     expect(r.max).toBe(50 - crit[0]);
     expect([r.hit.crit, r.hit.dmg]).toEqual([true, crit[0] + normal[0]]);
     expect(r.through).toEqual([true]);
-    expect(r.least).toBe(1);
+    expect(r.least).toEqual([[1, true]]);
     // (All its armor stops the rest: what it can do is the club's range, through it)
     expect(r.odds).toEqual([1, 2, 3, 4, 5, 6]);
 });

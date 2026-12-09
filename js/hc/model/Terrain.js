@@ -494,7 +494,7 @@
             // (Not with a weapon its stats are past the hard limits of: see Items.isUnusable)
             return piece.owner === 'player' && this.isWallRecord(wall) &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) &&
-                this.damageRange(piece)[1] > this.armorAgainst(piece, this.solidOf(wall)?.dr ?? Infinity);
+                this.rangeThrough(piece, null, this.guardOf(this.solidOf(wall)?.dr ?? Infinity, piece))[1] > 0;
         },
         
         /*  An attack on wall (its terrain record) that hits (see Attacks.strikeThing): it
@@ -508,7 +508,7 @@
             Flow.settleAround). */
         damageWall: function(wall, attacker, attack = null, crit = false) {
             const solid = this.solidOf(wall),
-                dmg = this.hitDamage(attacker, attack, crit, this.armorAgainst(attacker, solid?.dr ?? Infinity, attack)).total;
+                dmg = this.hitDamage(attacker, attack, crit, this.guardOf(solid?.dr ?? Infinity, attacker, attack)).total;
             let broken = false;
             if (dmg > 0) {
                 wall.hp -= dmg;
@@ -575,13 +575,8 @@
         },
         
         /*  The damage piece p's hits can be expected to do to something with DR dr (after its
-            penetration), each value of its damage alike. */
-        meanDamageThrough: function(p, dr) {
-            const [min, max] = this.damageRange(p), armor = this.armorAgainst(p, dr);
-            let sum = 0;
-            for (let v = min; v <= max; v++) sum += Math.max(0, v - armor);
-            return max >= min ? sum / (max - min + 1) : 0;
-        },
+            penetration), each value of its damage alike (see Combat.meanThrough). */
+        meanDamageThrough: function(p, dr) {return this.meanThrough(p, null, this.guardOf(dr, p));},
         
         /*  Whether enemy piece p, next to (x, y), could break the barrier there (do it any
             damage). */

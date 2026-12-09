@@ -277,7 +277,7 @@ export const framing = async (page, cells) => {
     in the enemies' next turn; a new piece of yours still starts with none. */
 export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
-        sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:[1, 1], penetration:0, armor:0, hp});
+        sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:{bludgeoning:[1, 1]}, penetration:0, armor:0, hp});
     for (const e of g.piecesOf('enemy')) g.removePiece(e);
     g.gameMap.terrain.clear();
     g.gameMap.fixtures.clear();
@@ -293,7 +293,7 @@ export const clearBoard = page => page.evaluate(() => {
     g.giveProfile = function(p, ...args) {
         giveProfile.call(this, p, ...args);
         if (p.owner === 'player') {
-            Object.assign(p, {damage:[1, 1], penetration:0, armor:0, fixedHp:2});
+            Object.assign(p, {damage:{bludgeoning:[1, 1]}, penetration:0, armor:0, fixedHp:2});
             g.fixMaxHp(p, 2);
         }
     };

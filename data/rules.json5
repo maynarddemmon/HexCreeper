@@ -554,24 +554,54 @@
 		"bloodLoss":"hp / maxHp * blood * 0.4"
 	},
 	
-	// The types of wound (see js/hc/model/Vitals.js: Wounds): each loss of HP is a wound of
-	// its type ("name" to show). "aggregates":true: a wound of it adds to the one of its
-	// type a piece has, if it has one (a need's, poison, disease), rather than being one
-	// of its own. What treats each is up to the items (items.json5's "treat": a bandage
-	// treats injuries, cuts, crushes and burns). Attacks and harms give injuries (till
-	// attacks have damage types: cut, crush, burn...), falls crushes, gases and drink
-	// poison, each need its own ("need": thirst dehydration, hunger starvation, fatigue
-	// exhaustion).
-	"woundTypes":{
-		"injury":{"name":"injury"},
-		"cut":{"name":"cut"},
-		"crush":{"name":"crush"},
-		"burn":{"name":"burn"},
+	// The types of damage (see js/hc/model/Damage.js): what kind of harm a loss of HP is.
+	// Each loss is a wound of its type (see js/hc/model/Vitals.js: Wounds; "wound": what a
+	// wound of it is called, its name if not given): "aggregates":true, a wound of it adds
+	// to the one of its type a piece has, if it has one, rather than being one of its own.
+	// A subtype is its type's id, ".", and anything ("poison.mold": a poison of its own),
+	// here only to name it. What does each: weapons' and creatures' "damage", what hurts
+	// ("hurts"), falls bludgeoning, each need its own; what stops or heals each: "armor",
+	// "resistance", "immunities", "heals" (see Damage.js).
+	"damageTypes":{
+		// Physical
+		"slashing":{"name":"slashing", "wound":"cut"},
+		"piercing":{"name":"piercing", "wound":"puncture"},
+		"bludgeoning":{"name":"bludgeoning", "wound":"crush"},
+		"blast":{"name":"blast", "wound":"crush"},
+		"sonic":{"name":"sonic", "wound":"crush"},
+		// Energetic: material elements, then immaterial ones
+		"fire":{"name":"fire", "wound":"burn"},
+		"cold":{"name":"cold", "wound":"frostbite"},
+		"acid":{"name":"acid", "wound":"burn"},
+		"shock":{"name":"shock", "wound":"burn"},
+		"necrotic":{"name":"necrotic", "wound":"undeath"},
+		"radiant":{"name":"radiant", "wound":"divine wound"},
+		// Mental (a placeholder)
+		"psychic":{"name":"psychic", "wound":"trauma"},
+		// Systemic: malignant, then the needs
 		"poison":{"name":"poison", "aggregates":true},
+		"poison.mold":{"name":"mold", "wound":"mold poisoning"},
 		"disease":{"name":"disease", "aggregates":true},
-		"dehydration":{"name":"dehydration", "aggregates":true, "need":"thirst"},
-		"starvation":{"name":"starvation", "aggregates":true, "need":"hunger"},
-		"exhaustion":{"name":"exhaustion", "aggregates":true, "need":"fatigue"}
+		"thirst":{"name":"thirst", "wound":"dehydration", "aggregates":true},
+		"hunger":{"name":"hunger", "wound":"starvation", "aggregates":true},
+		"fatigue":{"name":"fatigue", "wound":"exhaustion", "aggregates":true}
+	},
+	
+	// Categories of damage type, a name in capitals for a set of them (and of the
+	// categories in it), for maps by damage type ("armor":{"PHYSICAL":4, "fire":1}): a
+	// type's own key over the smallest category it's in, over the next, and so on.
+	"damageCategories":{
+		"PHYSICAL":["bludgeoning", "piercing", "slashing"],
+		"CONCUSSIVE":["blast", "sonic"],
+		"KINETIC":["PHYSICAL", "CONCUSSIVE"],
+		"MATERIAL":["fire", "cold", "acid", "shock"],
+		"IMMATERIAL":["necrotic", "radiant"],
+		"ENERGETIC":["MATERIAL", "IMMATERIAL"],
+		"MENTAL":["psychic"],
+		"MALIGNANT":["poison", "disease"],
+		"DAMAGE":["KINETIC", "ENERGETIC", "MENTAL", "MALIGNANT"],
+		"NEEDS":["thirst", "hunger", "fatigue"],
+		"ALL":["DAMAGE", "NEEDS"]
 	},
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
@@ -579,7 +609,7 @@
 	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere. What
 	// each does is the game's, by its id (see js/hc/model/Effects.js), and its data's:
 	// "statAdj" ({stat:n}: added to its stats while it lasts) and "hurts" (HP it loses each
-	// turn). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
+	// turn, by damage type: {"poison":1}, less its resistance). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
 	// the blood alcohol (%) it starts at (a piece has the highest it's reached); "sleeps"
 	// (it's asleep, and nothing wakes it till its blood alcohol is down to "wakesAt"'s, or
 	// to "rousableAt"'s, roused).
@@ -664,7 +694,7 @@
 			"description":"Drunk past passing out: it loses HP each turn, and can die of it.",
 			"icon":"skull",
 			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
-			"bloodAlcohol":0.3, "sleeps":true, "wakesAt":"tipsy", "rousableAt":"drunk", "hurts":1
+			"bloodAlcohol":0.3, "sleeps":true, "wakesAt":"tipsy", "rousableAt":"drunk", "hurts":{"poison":1}
 		},
 		"sleeping":{
 			"name":"Sleeping",

@@ -110,7 +110,7 @@
         EFFECT_WAKEFUL:'wakeful',
         MODIFIER_WEARINESS:'weariness',
         MODIFIER_CRITICAL:'critical', // what critical wounds take off HP's max (see Vitals.js: Wounds)
-        WOUND_INJURY:'injury', // a wound of no other type: an attack's, a harm's (see Vitals.js: Wounds)
+        DAMAGE_BLUDGEONING:'bludgeoning', // the damage type of a fall, and of HP lost to no other (see Damage.js)
         
         // Move Modes (see Movement.js)
         MOVE_MODES:['fixed', 'free', 'follow'],

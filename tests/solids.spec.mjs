@@ -99,7 +99,7 @@ test('a piece whose damage beats a solid\'s DR breaks it, its damage less the DR
     expect(await hit()).toEqual([true, 1, 0]);
     expect(await hit()).toEqual([true, null, 1]); // broken: open floor, and the core moves in
     
-    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = [3, 3];});
+    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = {bludgeoning:[3, 3]};});
     await putSolid(page, 2, 0, 'wall_of_flesh'); // DR 0, 6 HP: 3 a hit at 3 damage
     expect((await page.evaluate(() => {
         const g = hc.app.game;
@@ -118,12 +118,12 @@ test('a solid whose DR is at least the most damage the piece can do blocks it', 
         return g.legalMoves(g.getPlayerCore()).some(m => m.x === 1 && m.y === 0);
     });
     expect(await moves()).toBe(false);
-    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = [1, 4];});
+    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = {bludgeoning:[1, 4]};});
     expect(await moves()).toBe(false);
-    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = [1, 5];});
+    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = {bludgeoning:[1, 5]};});
     expect(await moves()).toBe(true);
     await page.evaluate(() => {hc.app.game.getPlayerCore().penetration = 1;}); // as if DR 3
-    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = [1, 4];});
+    await page.evaluate(() => {hc.app.game.getPlayerCore().damage = {bludgeoning:[1, 4]};});
     expect(await moves()).toBe(true);
 });
 
@@ -301,7 +301,7 @@ test('a broken wall leaves open ground of its solid, with the surface mix its so
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        c.damage = [99, 99];
+        c.damage = {bludgeoning:[99, 99]};
         // (With Attack, so the core stays where it is.)
         for (const [subtype, x] of [['boulder', 1], ['glass_wall', -1]]) {
             g.gameMap.terrain.set(g.key(x, 0), g.makeWall(x, 0, subtype));

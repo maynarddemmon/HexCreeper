@@ -526,16 +526,19 @@
         /*  All piece p's skills add to kind for what it wears (see wornBonuses). */
         wornBonus: function(p, kind) {return this.wornBonuses(p, kind).reduce((n, [, b]) => n + b, 0);},
         
-        /*  What takes the damage off a hit on piece d: [[skill id, armor]], its own armor
-            (no skill: null), each thing it has equipped with armor (its skill's) and what
-            its skills add to it (see wornBonuses). */
-        armorSkills: function(d) {
-            const out = d.armor > 0 ? [[null, d.armor]] : [];
+        /*  What takes the damage of type type (bludgeoning, if not given: see Damage.js)
+            off a hit on piece d: [[skill id, armor]], its own armor (no skill: null), each
+            thing it has equipped with armor against it (its skill's) and, if any, what its
+            skills add to it (see wornBonuses). */
+        armorSkills: function(d, type = pkg.DAMAGE_BLUDGEONING) {
+            const {valueOf} = pkg.Damage,
+                own = valueOf(d.armor, type),
+                out = own > 0 ? [[null, own]] : [];
             for (const it of this.equipment(d)) {
-                const armor = this.itemKind(it).equip?.armor ?? 0;
+                const armor = valueOf(this.itemKind(it).equip?.armor, type);
                 if (armor > 0) out.push([this.itemSkill(it), armor]);
             }
-            return [...out, ...this.wornBonuses(d, 'armor')];
+            return [...out, ...out.some(([s]) => s !== null) ? this.wornBonuses(d, 'armor') : []];
         },
         
         // ---- Earning ----

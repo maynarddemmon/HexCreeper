@@ -33,7 +33,7 @@ test('the data: fluids, mixes, names, traits, the drink effects, blood and salt'
     expect(drink.map(id => effects[id].bloodAlcohol)).toEqual([0.02, 0.08, 0.11, 0.16, 0.3]);
     expect(drink.map(id => !!effects[id].sleeps)).toEqual([false, false, false, true, true]);
     expect([effects.passed_out.wakesAt, effects.passed_out.rousableAt, effects.alcohol_poisoning.hurts])
-        .toEqual(['tipsy', 'drunk', 1]);
+        .toEqual(['tipsy', 'drunk', {poison:1}]);
     expect([rules.bloodAlcohol, rules.alcoholBurn]).toEqual(['alcohol / blood * 8', 'blood * con / 400000']);
     expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([
         [{kind:'blood', count:5000}], [{kind:'blood', count:15000}], [{kind:'ichor', count:2000}]

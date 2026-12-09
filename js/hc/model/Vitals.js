@@ -20,16 +20,16 @@
     
     Wounds: what a piece's HP has lost is its wounds (piece.wounds, saved with it, oldest
     first: [{id, type, amount, isCrit, treated}], amount in points; treated, once First
-    Aid has healed it: see SkillUses.js), its HP its max less
-    them, so a piece whose max goes up (a level) has as much more HP. Each loss is a
-    wound of its type (rules.json5's "woundTypes": an attack's or a harm's is an injury,
-    a fall's a crush, a gas's or a drink's poison, a need's that need's), but one of a
-    type that aggregates (a need, poison, disease) adds to the one of its type already
-    there, if there's one (see addWound). A critical wound (isCrit: a critical hit's)
+    Aid has healed it: see SkillUses.js), its HP its max less them, so a piece whose max
+    goes up (a level) has as much more HP. Each loss is a wound of its damage type (see
+    Damage.js: an attack's its weapon's, a fall's bludgeoning, a need's that need), but
+    one of a type that aggregates (poison, disease, the needs) adds to the one of its
+    type (or subtype) already there, if there's one (see addWound). A critical wound (isCrit: a critical hit's)
     takes its amount off HP's max too (one MODIFIER_CRITICAL modifier, all of them
     together), so nothing heals the piece past it but what heals critical wounds. Healing
     closes wounds, oldest first, the critical ones first if it heals those (crit), and
-    only those of the types it treats; partly, a wound is left the smaller (see heal).
+    only those of the types it treats, as much as it treats each (see healMap); partly,
+    a wound is left the smaller (see heal).
     Healing that heals critical wounds: First Aid (one wound at a time, of a type its
     item treats: see SkillUses.js; a critical success makes a critical wound a wound, a
     fumble a wound critical, or a critical one worse: see setCritical, worsenWound) and
@@ -39,12 +39,10 @@
     'use strict';
     
     const {
-            isObj, NumericStat, AbsoluteMaxModifier, Subtypes, VITAL_UNIT, NEEDS, MODIFIER_CRITICAL, WOUND_INJURY
+            isObj, NumericStat, AbsoluteMaxModifier, VITAL_UNIT, NEEDS, MODIFIER_CRITICAL, DAMAGE_BLUDGEONING
         } = pkg,
         
         {floor:mathFloor, max:mathMax, min:mathMin, round:mathRound} = Math,
-        
-        isFlag = v => v === undefined || typeof v === 'boolean',
         
         /*  What critical wounds take off HP's max (see above): one to a stat, set whole each
             time (see syncHp). */
@@ -54,13 +52,6 @@
         hundredths = n => mathRound(n * VITAL_UNIT) / VITAL_UNIT;
     
     AbsoluteMaxModifier.register(MODIFIER_CRITICAL, Critical);
-    
-    /*  The types of wound (rules.json5's "woundTypes": see Wounds, above): {name, aggregates
-        (a wound of it adds to the one of its type there), need (the need whose HP it is,
-        if any: see needWound)}. What treats each is up to the items (see Items.js,
-        treat). */
-    pkg.woundTypes = new Subtypes('wound type', e => isFlag(e.aggregates) &&
-        (e.need === undefined || NEEDS.includes(e.need)) ? {aggregates:e.aggregates === true, need:e.need ?? null} : null);
     
     pkg.Vitals = new JS.Module('Vitals', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -153,14 +144,14 @@
         maxHpShown: function(p) {return mathFloor(this.maxHpOf(p));},
         
         /*  Piece p's HP is set to hp points (kept within its bounds): its wounds, one
-            injury for what it's lost of its max, or none. */
+            bludgeoning wound for what it's lost of its max, or none. */
         setHp: function(p, hp) {
             const stat = p.vitals.hp;
             p.wounds = [];
             stat.removeModifier(stat.findModifier(MODIFIER_CRITICAL));
             const lost = (stat.effectiveMax - mathMax(stat.min, mathMin(stat.effectiveMax, mathRound(VITAL_UNIT * hp)))) /
                 VITAL_UNIT;
-            if (lost > 0) this.addWound(p, WOUND_INJURY, lost);
+            if (lost > 0) this.addWound(p, DAMAGE_BLUDGEONING, lost);
             this.syncHp(p);
         },
         
@@ -181,10 +172,11 @@
         
         /*  Piece p's HP goes up by up to n points: its wounds closing (see Wounds, above),
             oldest first, its critical ones first if crit (healing that heals critical
-            wounds), only those treats (wound => whether it treats it) says, if given; and
-            it makes back blood for them (see Liquids.restoreBlood). Returns how many whole
-            points that shows (see hpShown). */
-        heal: function(p, n, {crit = false, treats = null} = {}) {
+            wounds), only those treats (wound => whether it treats it) says, if given, and
+            each by no more than capOf (wound => points) says, if given; and it makes back
+            blood for them (see Liquids.restoreBlood). Returns how many whole points that
+            shows (see hpShown). */
+        heal: function(p, n, {crit = false, treats = null, capOf = null} = {}) {
             const was = this.hpShown(p), before = p.vitals.hp.value,
                 wounds = p.wounds ?? [],
                 order = [...crit ? wounds.filter(w => w.isCrit) : [], ...wounds.filter(w => !w.isCrit)]
@@ -192,7 +184,7 @@
             let left = hundredths(n);
             for (const w of order) {
                 if (left <= 0) break;
-                const closed = Math.min(left, w.amount);
+                const closed = Math.min(left, w.amount, capOf ? mathMax(0, capOf(w)) : Infinity);
                 w.amount = hundredths(w.amount - closed);
                 left = hundredths(left - closed);
             }
@@ -202,12 +194,19 @@
             return this.hpShown(p) - was;
         },
         
-        // ---- Wounds (see above) ----
-        /*  The type of wound need (one of NEEDS) gives, taking HP: the one whose need it is
-            (see woundTypes; thirst's is dehydration, hunger's starvation), else need itself. */
-        needWound: need => pkg.woundTypes.list().find(t => t.need === need)?.id ?? need,
+        /*  Piece p is healed by map (a heals map, by damage type, of points: see Damage.js;
+            a number, all of them that): up to its most, each wound by no more than its
+            type's, and none of a type it gives nothing (holy water's {"ALL":5,
+            "radiant":0}: 5, but no divine wounds), critical ones first if crit (see heal).
+            Returns how many whole points that shows. */
+        healMap: function(p, map, {crit = false} = {}) {
+            const value = w => pkg.Damage.valueOf(map, w.type),
+                most = isObj(map) ? mathMax(0, ...Object.values(map)) : map;
+            return most > 0 ? this.heal(p, most, {crit, treats:w => value(w) > 0, capOf:value}) : 0;
+        },
         
-        /*  Piece p takes a wound of type (see woundTypes) of amount points (no more than the
+        // ---- Wounds (see above) ----
+        /*  Piece p takes a wound of damage type type (see Damage.js) of amount points (no more than the
             HP it has: what it loses), critical if isCrit: added to its wounds, or, of a type
             that aggregates (and not critical), to the one of its type there. Its HP comes
             down by it (to its min: then it's dead, see Game.hurt). Returns the points it
@@ -217,7 +216,7 @@
                 lost = hundredths(Math.min(amount, (stat.value - stat.min) / VITAL_UNIT));
             if (!(lost > 0)) return 0;
             const wounds = p.wounds ??= [],
-                same = !isCrit && pkg.woundTypes.get(type)?.aggregates ? wounds.find(w => w.type === type && !w.isCrit) : null;
+                same = !isCrit && pkg.Damage.aggregates(type) ? wounds.find(w => w.type === type && !w.isCrit) : null;
             if (same) {
                 same.amount = hundredths(same.amount + lost);
             } else {

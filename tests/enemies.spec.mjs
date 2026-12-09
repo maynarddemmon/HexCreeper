@@ -107,11 +107,11 @@ test('a plan gone stale is made again: once a strike kills a piece, the next one
         const p = g.pieceAt(c.x, c.y - 1);
         // Two creepers next to that piece (2 HP), but not the core: each hit does 1 or 2
         // as they plan it (so the second strike is worth making), but does 2.
-        hc.enemies.byId.set('creeper', {...hc.enemies.get('creeper'), damage:[1, 2], hp:3});
+        hc.enemies.byId.set('creeper', {...hc.enemies.get('creeper'), damage:{bludgeoning:[1, 2]}, hp:3});
         const a = g.addPiece('core', 'enemy', c.x, c.y - 2);
         g.addPiece('core', 'enemy', c.x + 1, c.y - 2, a.id);
         g.recomputeRanks();
-        g.rollDamage = () => 2;
+        g.rollRange = () => 2;
         g.playerWait();
         return {
             gone:!g.pieces.has(p.id),
@@ -215,7 +215,7 @@ const walledIn = (page, coreX) => page.evaluate(coreX => {
     const f = g.makeFixture(4, 0, 'barricade', () => 0, 'feature');
     g.gameMap.fixtures.set(hc.cellKey(4, 0), f);
     const e = g.addPiece('core', 'enemy', 5, 0);
-    e.damage = [12, 12];       // (through pine, DR 4: 8 a hit; not through iron, DR 17)
+    e.damage = {bludgeoning:[12, 12]};       // (through pine, DR 4: 8 a hit; not through iron, DR 17)
     window.e = e;
     return g.distanceField([c], 30, true, [e]).get(hc.cellKey(5, 0));
 }, coreX);
@@ -238,7 +238,7 @@ test('with nothing it can damage in the way, there\'s no way through', async ({p
     await walledIn(page, 0);
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        window.e.damage = [3, 3];
+        window.e.damage = {bludgeoning:[3, 3]};
         return g.distanceField([g.getPlayerCore()], 30, true, [window.e]).get(hc.cellKey(5, 0));
     })).toBeUndefined();
 });

@@ -33,7 +33,7 @@ test('holy water heals 1 HP each 10 mL; a font holds a liter, filling back up 1 
         };
     });
     expect(r).toEqual({
-        water:[true, 50, {'*':5}, {'*':50}],
+        water:[true, 50, {ALL:5, radiant:0}, {'*':50}],
         font:{fluid:'holy_water', capacity:1000, refill:1},
         basin:[{fluid:'holy_water', capacity:250, refill:1}, 'Basin'],
         made:{holy_water:1000},

@@ -79,8 +79,10 @@
             const gas = pkg.gases.get(id);
             if (!gas) return '';
             const does = n < 1 ? i18n('status-gas-thin') : [
-                gas.heals ? i18n('status-gas-heals', gas.heals) : '',
-                gas.hurts ? i18n('status-gas-hurts', gas.hurts) : ''
+                // (A heals map: its most, see Vitals.healMap)
+                gas.heals ? i18n('status-gas-heals', typeof gas.heals === 'number' ? gas.heals :
+                    Math.max(0, ...Object.values(gas.heals))) : '',
+                game.gasHurts(gas) ? i18n('status-gas-hurts', Object.values(gas.hurts).reduce((n, v) => n + v, 0)) : ''
             ].filter(Boolean).join(', ');
             return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
         })),

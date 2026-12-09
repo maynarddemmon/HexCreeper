@@ -232,7 +232,7 @@ test('food by species: a species\' own value, else the nearest it extends, else 
         out.push(as('hobgoblin'), as('human'), g.isConsumable(cake));
         // As a number: for any species. Less than a dose does as much less.
         // (pinned: the data tunes them)
-        const stalk = Object.assign(hc.items.get('crawler_stalk'), {satiates:{'*':50}, heals:{'*':2.5}});
+        const stalk = Object.assign(hc.items.get('crawler_stalk'), {satiates:{'*':50}, heals:2.5});
         out.push(g.consumeEffects(c, stalk), g.consumeEffects(c, hc.items.get('water'), 100).quench);
         return out;
     });
@@ -245,7 +245,7 @@ test('food by species: a species\' own value, else the nearest it extends, else 
     expect(quench).toBeCloseTo(25 * (1 - Math.exp(-0.2)), 9);
 });
 
-test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page}) => {
+test('heals, hurts and rests: food can mend (or hurt, less resistance) and rest (or tire)', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await pinNeeds(page);
@@ -261,13 +261,23 @@ test('heals and rests: food can mend (or hurt) and rest (or tire)', async ({page
         g.addItem(c, a);
         g.playerConsume(c, a.id);
         out.push(g.hpOf(c), g.needValue(c, 'fatigue'));
-        stalk.heals = {human:-5};
+        // Hurting, by damage type: less the piece's resistance (as a goblin's to mold)
+        stalk.heals = 0;
+        stalk.hurts = {'poison.mold':5};
+        hc.species.get('human').resistance = {'poison.mold':4};
+        g.addItem(c, g.makeItem('crawler_stalk', 2));
+        c.ap = g.apMax(c);
+        out.push(g.consumeProblem(c, a.id));
+        g.playerConsume(c, a.id);
+        out.push(g.hpOf(c), c.wounds.map(w => w.type));
+        hc.species.get('human').resistance = null;
+        c.ap = g.apMax(c);
         g.playerConsume(c, a.id);
         out.push(g.over);
         return out;
     });
-    // 2.5 HP; fatigue -20, less the eating's tick
-    expect(r).toEqual([3.5, 7500 - 2000 - 4, true]);
+    // 2.5 HP; fatigue -20, less the eating's tick; 1 of mold poisoning's 5; the rest of it
+    expect(r).toEqual([3.5, 7500 - 2000 - 4, '', 2.5, ['bludgeoning', 'poison.mold'], true]);
 });
 
 test('raising or lowering con scales the needs with their bounds (and the levelling sheet shows it)', async ({page}) => {

@@ -141,6 +141,12 @@
                         // Rules
                         pkg.settings.setDefaultRules(data.rules);
                         
+                        // Damage types and their categories (before anything that does or stops damage)
+                        pkg.damageTypes.define(data.damageTypes);
+                        for (const problem of pkg.Damage.defineCategories(data.damageCategories)) {
+                            console.warn('Damage:', problem);
+                        }
+                        
                         // Environs
                         pkg.solids.define(data.materials, data.solids);
                         pkg.surfaces.define(data.surfaces);
@@ -159,7 +165,6 @@
                             }
                         }
                         pkg.effects.define(data.effects);
-                        pkg.woundTypes.define(data.woundTypes);
                         
                         // Items (after the materials they're made of)
                         pkg.items.define(data.items);
@@ -176,9 +181,6 @@
                         for (const it of pkg.items.list()) {
                             if (it.dissolves && !pkg.items.get(it.dissolves)) {
                                 console.warn('Item', it.id, 'dissolves as', it.dissolves, 'which there is none of');
-                            }
-                            for (const w of it.treat?.wounds ?? []) {
-                                if (!pkg.woundTypes.get(w)) console.warn('Item', it.id, 'treats', w, 'which is no wound type');
                             }
                         }
                         // What decays where (see Decayable.js: insideOf): each item category or
@@ -298,6 +300,34 @@
                             pkg.parseCharacter({}, '');
                         pkg.warnBackgrounds(pkg.character.backgrounds, 'The character block');
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
+                        // (What's by damage type, keyed by what there is: see Damage.js)
+                        const damageKeys = (what, id, maps, types = []) => {
+                            for (const [name, map] of Object.entries(maps)) {
+                                for (const k of pkg.Damage.badKeys(map, types.includes(name))) {
+                                    console.warn(what, id, 'has', name, 'for', k, 'which is no damage type or category');
+                                }
+                            }
+                        };
+                        for (const it of pkg.items.list()) {
+                            damageKeys('Item', it.id, {
+                                damage:it.equip?.damage, armor:it.equip?.armor, penetration:it.equip?.penetration,
+                                ammo:it.ammo?.damage, ammoPenetration:it.ammo?.penetration, heals:it.heals, hurts:it.hurts,
+                                treat:it.treat?.heal
+                            }, ['damage', 'ammo', 'hurts']);
+                        }
+                        for (const sp of pkg.species.list()) {
+                            damageKeys('Species', sp.id, {damage:sp.damage, resistance:sp.resistance, immunities:sp.immunities},
+                                ['damage']);
+                        }
+                        for (const e of pkg.enemies.list()) {
+                            damageKeys('Enemy', e.id, {
+                                damage:e.damage, armor:e.armor, penetration:e.penetration, resistance:e.resistance,
+                                immunities:e.immunities
+                            }, ['damage']);
+                        }
+                        for (const g of pkg.gases.list()) damageKeys('Gas', g.id, {heals:g.heals, hurts:g.hurts}, ['hurts']);
+                        for (const e of pkg.effects.list()) damageKeys('Effect', e.id, {hurts:e.hurts}, ['hurts']);
+                        for (const f of pkg.fixtures.list()) damageKeys('Fixture', f.id, {damage:f.damage}, ['damage']);
                         for (const it of pkg.items.list()) {
                             for (const e of pkg.Items.CONSUME_EFFECTS) {
                                 for (const s of Object.keys(it[e])) {

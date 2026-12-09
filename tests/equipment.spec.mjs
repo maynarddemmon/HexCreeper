@@ -58,7 +58,7 @@ test('a weapon\'s damage and penetration replace the piece\'s own; armor adds to
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             bonus = g.statRule('damageBonus', c), pen = Math.max(0, g.statRule('penetrationBonus', c)),
-            before = [g.damageRange(c), g.penetrationOf(c), g.armorOf(c)];
+            before = [g.damageRange(c), g.penetrationFor(c, null, 'slashing'), g.armorFor(c, 'slashing')];
         for (const kind of ['long_sword', 'chain_shirt', 'iron_helm', 'wooden_shield']) {
             const it = g.makeItem(kind);
             g.addItem(c, it, true);
@@ -66,13 +66,13 @@ test('a weapon\'s damage and penetration replace the piece\'s own; armor adds to
         }
         const kind = id => hc.items.get(id).equip;
         return {
-            bonus, pen, unarmed:c.damage, before, after:[g.damageRange(c), g.penetrationOf(c), g.armorOf(c)],
+            bonus, pen, unarmed:c.damage, before, after:[g.damageRange(c), g.penetrationFor(c, null, 'slashing'), g.armorFor(c, 'slashing')],
             sword:kind('long_sword'),
-            armor:['chain_shirt', 'iron_helm', 'wooden_shield'].reduce((n, id) => n + kind(id).armor, 0)
+            armor:['chain_shirt', 'iron_helm', 'wooden_shield'].reduce((n, id) => n + kind(id).armor.PHYSICAL, 0)
         };
     });
-    expect(r.before).toEqual([r.unarmed.map(n => Math.max(0, n + r.bonus)), r.pen, 0]);
-    expect(r.after).toEqual([r.sword.damage.map(n => Math.max(0, n + r.bonus)), r.sword.penetration + r.pen, r.armor]);
+    expect(r.before).toEqual([r.unarmed.bludgeoning.map(n => Math.max(0, n + r.bonus)), r.pen, 0]);
+    expect(r.after).toEqual([r.sword.damage.slashing.map(n => Math.max(0, n + r.bonus)), r.sword.penetration.PHYSICAL + r.pen, r.armor]);
 });
 
 test('enemies equip what they\'re given; what\'s left in a corpse stays equipped, and must be unequipped to be taken', async ({page}) => {
