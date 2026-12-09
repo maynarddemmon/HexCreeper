@@ -556,8 +556,9 @@
         },
         
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
-            piece of yours asleep there: see Needs.canRouse), 'bandage:<wound id>' for each of
-            the wounds of a piece of yours there it can bandage (see SkillUses.canBandage), then the actions it can do to the fixture there
+            piece of yours asleep there: see Needs.canRouse), 'treat:<item kind>:<wound id>'
+            for each wound of a piece of yours there it can treat, with each kind of item it
+            could (see SkillUses.treatActions), then the actions it can do to the fixture there
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
             canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
@@ -568,9 +569,7 @@
             if (!this.canAfford(p)) return [];
             const f = this.fixtureAt(x, y),
                 butcher = this.butcherables(p, x, y).map(it => pkg.SkillUses.BUTCHER + it.id);
-            // (Each wound it can bandage: see SkillUses.bandageable)
-            const bandage = q => this.canBandage(p, q) ? this.bandageable(q).map(w => pkg.SkillUses.BANDAGE + w.id) : [];
-            if (x === p.x && y === p.y) return [...bandage(p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
+            if (x === p.x && y === p.y) return [...this.treatActions(p, p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
                 known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y)),
@@ -578,7 +577,7 @@
                 reach = this.inReach(p, x, y);
             return [
                 ...q && this.canRouse(p, q) ? ['rouse'] : [],
-                ...q ? bandage(q) : [],
+                ...q ? this.treatActions(p, q) : [],
                 ...reach ? this.fixtureActions(p, f) : [],
                 ...this.canPickLock(p, f) ? ['pick-lock'] : [],
                 ...this.canHarvest(p, f) ? ['harvest'] : [],
@@ -598,12 +597,12 @@
         canUse: function(p) {return this.useTargets(p).length > 0;},
         
         /*  Piece p does action name at (x, y), if it can (see useActions): rouses or
-            bandages the piece there, or does it to the fixture there, for an action. Returns
+            treats the piece there, or does it to the fixture there, for an action. Returns
             whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
-            const {BANDAGE} = pkg.SkillUses;
-            if (name.startsWith(BANDAGE)) return this.playerBandage(p, this.pieceAt(x, y), Number(name.slice(BANDAGE.length)));
+            const treat = this.treatOf(name);
+            if (treat) return this.playerTreat(p, this.pieceAt(x, y), treat.kind, treat.woundId);
             if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));
             if (name === 'harvest') return this.playerHarvest(p, this.fixtureAt(x, y));
             if (name.startsWith(pkg.SkillUses.BUTCHER)) {

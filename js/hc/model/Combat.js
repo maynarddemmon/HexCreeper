@@ -796,6 +796,12 @@
             return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
+        /*  A roll of min to max (the damageRoll rule's, of two rolls: as damage is rolled),
+            a whole number, not below 0. */
+        rollRange: function(min, max) {
+            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
+        },
+        
         /*  A critical hit's damage by attacker a (with attack), before armor, in its two
             parts (see above): {crit: its weapon's range (or what's thrown or shot: see
             attackDamage) rolled as rollDamage does, without its damage bonus, at least 1;

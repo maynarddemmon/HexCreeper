@@ -18,7 +18,7 @@ JS.Packages(file => {
         'hc.MOVE_MODES',
         'hc.STAT_VARS','hc.SLEEP_VARS','hc.COOLDOWN_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.CAPACITY_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
-        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
+        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.FIRST_AID_BONUS_VARS','hc.LOCK_VARS',
         'hc.COST_VARS','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS',
         'hc.CLIMB_VARS','hc.HIGH_GROUND_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_FEATURE',
@@ -88,7 +88,8 @@ JS.Packages(file => {
         'hc.HIGH_GROUND_VARS'
     );
     file(MODEL_ROOT + 'SkillUses.js').provides('hc.SkillUses').requires(
-        'hc.attrs','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS'
+        'hc.attrs','hc.ITEM_LOCK_PICK','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.FIRST_AID_BONUS_VARS',
+        'hc.LOCK_VARS'
     );
     file(MODEL_ROOT + 'Skills.js').provides(
         'hc.Skills','hc.skills','hc.defineSkills','hc.skillGroups','hc.subcategorySkill','hc.warnSkills'
@@ -131,7 +132,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',
-        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.LOCK_VARS',
+        'hc.BOUGHT_VARS','hc.FAVORED_VARS','hc.CHECK_VARS','hc.USE_XP_VARS','hc.FIRST_AID_VARS','hc.FIRST_AID_BONUS_VARS','hc.LOCK_VARS',
         'hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS','hc.BLOOD_LOSS_VARS','hc.CLIMB_VARS',
         'hc.HIGH_GROUND_VARS'
     );

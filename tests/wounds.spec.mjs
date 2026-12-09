@@ -93,10 +93,10 @@ test('HP is the max less the wounds: a higher max raises it; wounds are saved', 
         c.fixedHp = 30;
         g.updateMaxHp(c);
         out.push(g.hpOf(c), g.maxHpOf(c));
-        c.wounds[0].bandaged = true;
+        c.wounds[0].treated = true;
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
         const d = hc.app.game.getPlayerCore();
-        out.push(wounds(d), d.wounds[0].bandaged, hc.app.game.hpOf(d), hc.app.game.maxHpOf(d));
+        out.push(wounds(d), d.wounds[0].treated, hc.app.game.hpOf(d), hc.app.game.maxHpOf(d));
         // Its next wound numbered after them
         hc.app.game.damage(d, 1, null);
         out.push(d.wounds[2].id > d.wounds[1].id);
@@ -127,10 +127,10 @@ test('the character sheet lists the wounds, newest first', async ({page}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.damage(c, 2, null, null, {type:'cut'});
         g.damage(c, 0, null, null, {crit:4});
-        c.wounds[0].bandaged = true;
+        c.wounds[0].treated = true;
         g.selectedId = c.id;
     });
     await page.keyboard.press('h');
     await expect(page.locator('.myt-SheetRow').filter({has:page.getByText('Wounds', {exact:true})}))
-        .toContainText('critical injury, 4 HP, cut, 2 HP (bandaged)');
+        .toContainText('critical injury, 4 HP, cut, 2 HP (treated)');
 });

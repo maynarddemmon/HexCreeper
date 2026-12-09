@@ -28,6 +28,10 @@
                    consumeEffects)
         healsCrit  whether what it heals heals critical wounds too (holy water: see
                    Vitals.js, Wounds)
+        treat      what First Aid does with it, if anything (a bandage: see SkillUses.js):
+                   {heal, the range of HP a success heals ([min, max], rolled as damage
+                   is); fumble, the range a fumble adds to a critical wound ([1, 6] if not
+                   given); wounds, the types of wound it treats (see woundTypes)}
         dose       how many of it are eaten or drunk at once (1 if not given; what's left,
                    if fewer, does as much less)
         consumeCost  the action points eating or drinking it takes, in place of the
@@ -151,6 +155,7 @@
                 equip = entry.equip === undefined ? null : parseEquip(entry.equip),
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
+                treat = entry.treat === undefined ? null : parseTreat(entry.treat),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
@@ -163,7 +168,7 @@
                 ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
-                    equip !== undefined && ammo !== undefined && missile !== undefined &&
+                    equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
                     Object.values(effects).every(Boolean) &&
                     isIntOfAtLeast(dose, 1) &&
                     (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
@@ -178,7 +183,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
+                capacity, stack, inventory, equip, ammo, missile, treat, ...effects, dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
                 healsCrit, flow, film, evaporates, soaks, spill
             } : null;
@@ -285,6 +290,14 @@
         /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
             penetration}: what it is for (see parseAttacks: ranged's ammo), and what it
             does), or undefined if it isn't. */
+        /*  What First Aid does with an item (see treat, above), as the data has it, made
+            usable, or undefined if it isn't. */
+        parseTreat = v => {
+            const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6], wounds:v.wounds} : null;
+            return t && isRange(t.heal) && isRange(t.fumble) && Array.isArray(t.wounds) && t.wounds.length &&
+                t.wounds.every(w => typeof w === 'string' && !!w) ? {heal:[...t.heal], fumble:[...t.fumble], wounds:[...t.wounds]} : undefined;
+        },
+        
         parseAmmo = v => {
             const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
             return ammo && isText(ammo.type) && isRange(ammo.damage) && isNatNum(ammo.penetration) ?
@@ -321,7 +334,7 @@
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
-            plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
+            plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             healsCrit:false, ...FLUID_FLOW

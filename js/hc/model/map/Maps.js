@@ -177,6 +177,9 @@
                             if (it.dissolves && !pkg.items.get(it.dissolves)) {
                                 console.warn('Item', it.id, 'dissolves as', it.dissolves, 'which there is none of');
                             }
+                            for (const w of it.treat?.wounds ?? []) {
+                                if (!pkg.woundTypes.get(w)) console.warn('Item', it.id, 'treats', w, 'which is no wound type');
+                            }
                         }
                         // What decays where (see Decayable.js: insideOf): each item category or
                         // kind, fixture type or kind named, there is.

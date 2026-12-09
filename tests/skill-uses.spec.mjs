@@ -3,8 +3,9 @@ import {startGame, clearBoard, cellOnPage, putFixture, menuItem, T} from './help
 
 // Using skills outside a fight (see js/hc/model/SkillUses.js), on a cleared board (see
 // clearBoard): your core alone, with no skills, its max HP 20 and HP 10 (an injury of
-// 10: see Vitals.js, Wounds), three bandages,
-// First Aid healing 4 (2 on a failure), and XP from skills as it comes (no multipliers).
+// 10: see Vitals.js, Wounds), three bandages, First Aid's difficulty 10 whatever the wound,
+// a bandage healing 3 plus a bonus of 1 (4 in all) and a fumble worsening a critical wound
+// by 2, and XP from skills as it comes (no multipliers).
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -13,9 +14,10 @@ test.beforeEach(async ({page}) => {
         for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
         Object.assign(g.gameMap.rules, {
             skillCheck:'100 / (1 + Math.exp(-0.07 * (value - difficulty)))', skillCheckMin:5, skillCheckMax:95,
-            useXp:'Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)', firstAidDifficulty:10, firstAidHeal:'4',
+            useXp:'Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)', firstAidDifficulty:'10', firstAidBonus:'1',
             xpMultiplierUntrained:1, xpMultiplierFavored:1, xpToLevel:'1000', apPool:'3'
         });
+        Object.assign(hc.items.get('bandage').treat, {heal:[3, 3], fumble:[2, 2]});
         c.skills = {};
         c.xp = 0;
         c.stats = {...c.stats, int:10, wis:10};           // (First Aid's value: 10, untrained)
@@ -39,13 +41,23 @@ test('a skill check\'s chance is the skillCheck rule\'s (an S-curve of value and
     expect(r).toEqual([50, 66, 25, 95, 5]);
 });
 
-test('bandaging (Use): a wound of a hurt piece of yours, or itself, with a bandage, for an action; it heals firstAidHeal, half on a failure', async ({page}) => {
-    await checksGo(page);
+// Every First Aid roll a success (or a miss, a critical success, a fumble: see
+// SkillUses.playerTreat).
+const treatGoes = (page, how = 'hit') => page.evaluate(how => {
+    const sure = how === 'hit' || how === 'crit';
+    Object.assign(hc.app.game.gameMap.rules, {
+        skillCheckMin:sure ? 100 : 0, skillCheckMax:sure ? 100 : 0,
+        critChance:how === 'crit' ? '100' : '0', fumbleChance:how === 'fumble' ? '100' : '0'
+    });
+}, how);
+
+test('treating (Use): a wound of a piece of yours, or its own, with a bandage, for an action; a success heals the bandage\'s heal plus firstAidBonus, once a wound; a miss keeps the bandage', async ({page}) => {
+    await treatGoes(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
-            // (Its wounds' Use actions, and whether they're bandaged)
-            uses = q => q.wounds.map(w => 'bandage:' + w.id),
-            bandaged = q => q.wounds.map(w => !!w.bandaged);
+            // (Its wounds' Use actions, and whether they're treated)
+            uses = q => q.wounds.map(w => 'treat:bandage:' + w.id),
+            treated = q => q.wounds.map(w => !!w.treated);
         g.setGold(100);
         g.playerPlace(1, 0, c);
         const a = g.pieceAt(1, 0);
@@ -53,32 +65,32 @@ test('bandaging (Use): a wound of a hurt piece of yours, or itself, with a banda
         c.ap = 300;
         // Its own cell and a's: both hurt
         out.push(g.useTargets(c).map(t => [t.x, t.y]).sort(), g.useActions(c, 1, 0).join() === uses(a).join(),
-            g.useActions(c, 0, 0).join() === uses(c).join());
-        out.push(g.playerUse(c, 1, 0, uses(a)[0]), g.hpOf(a), g.countOf(c, 'bandage'), c.ap, bandaged(a));
+            g.useActions(c, 0, 0).join() === uses(c).join(), g.treatOf(uses(a)[0]).woundId === a.wounds[0].id);
+        out.push(g.playerUse(c, 1, 0, uses(a)[0]), g.hpOf(a), g.countOf(c, 'bandage'), c.ap, treated(a));
         // Once a wound: another wound can be
-        out.push(g.canBandage(c, a));
+        out.push(g.canTreat(c, a));
         g.damage(a, 1, null);
-        out.push(g.canBandage(c, a), g.useActions(c, 1, 0).join() === uses(a)[1], bandaged(a));
-        // A failure heals half
+        out.push(g.canTreat(c, a), g.useActions(c, 1, 0).join() === uses(a)[1], treated(a));
+        // A miss: nothing, the bandage kept, the wound not treated (but the action spent)
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;
-        out.push(g.playerUse(c, 0, 0, uses(c)[0]), g.hpOf(c));
+        out.push(g.playerUse(c, 0, 0, uses(c)[0]), g.hpOf(c), g.countOf(c, 'bandage'), treated(c), c.ap);
         // With no bandages left, none
         g.removeKind(c, 'bandage', 10);
-        out.push(g.canBandage(c, a), g.useActions(c, 1, 0));
+        out.push(g.canTreat(c, a), g.useActions(c, 1, 0));
         return out;
     });
     expect(r).toEqual([
-        [[0, 0], [1, 0]], true, true,
+        [[0, 0], [1, 0]], true, true, true,
         true, 19, 2, 200, [true],
         false,
         true, true, [true, false],
-        true, 12,
+        true, 10, 2, [false], 100,
         false, []
     ]);
 });
 
-test('a bandage heals only the wound it treats, a critical one too, and won\'t treat hunger; the menu has one for each', async ({page}) => {
-    await checksGo(page);
+test('a bandage treats only the types of wound it says, a critical one too, and heals only the one it treats', async ({page}) => {
+    await treatGoes(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.fixMaxHp(c, 20);
@@ -86,46 +98,98 @@ test('a bandage heals only the wound it treats, a critical one too, and won\'t t
         g.addWound(c, 'hunger', 2);
         g.addWound(c, 'injury', 5, true);
         const [cut, hunger, crit] = c.wounds;
-        out.push(g.hpOf(c), g.maxHpShown(c), g.useActions(c, 0, 0).length);
-        // The critical one: 4 of its 5 closed, the rest left as they were
-        g.playerBandage(c, c, crit.id);
-        out.push(c.wounds.map(w => w.amount), g.maxHpShown(c), g.hpOf(c));
-        out.push(g.canBandage(c, c, hunger.id), g.playerBandage(c, c, hunger.id), g.canBandage(c, c, cut.id));
+        out.push(hc.items.get('bandage').treat.wounds, g.hpOf(c), g.maxHpOf(c), g.useActions(c, 0, 0).length);
+        // The critical one: 4 of its 5 closed, still critical; the rest as they were
+        g.playerTreat(c, c, 'bandage', crit.id);
+        out.push(c.wounds.map(w => [w.amount, w.isCrit]), g.maxHpOf(c), g.hpOf(c));
+        out.push(g.canTreat(c, c, 'bandage', hunger.id), g.playerTreat(c, c, 'bandage', hunger.id),
+            g.canTreat(c, c, 'bandage', cut.id));
+        // A small wound: what's more than it is lost
+        g.playerTreat(c, c, 'bandage', cut.id);
+        out.push(c.wounds.map(w => w.type), g.hpOf(c));
         return out;
     });
     expect(r).toEqual([
-        10, 15, 2,
-        [3, 2, 1], 19, 14,
-        false, false, true
+        ['injury', 'cut', 'crush', 'burn'], 10, 15, 2,
+        [[3, false], [2, false], [1, true]], 19, 14,
+        false, false, true,
+        ['hunger', 'injury'], 17
     ]);
 });
 
-test('a check earns its skill useXp: more on success, nothing for a task well below it', async ({page}) => {
+test('a critical success heals the most, and makes a critical wound a wound first', async ({page}) => {
+    await treatGoes(page, 'crit');
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = [],
-            bandage = () => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.fixMaxHp(c, 20);
+        g.addWound(c, 'injury', 7, true);
+        hc.items.get('bandage').treat.heal = [1, 3];
+        out.push(g.hpOf(c), g.maxHpOf(c));
+        g.playerTreat(c, c, 'bandage', c.wounds[0].id);
+        out.push(c.wounds.map(w => [w.amount, w.isCrit, w.treated]), g.hpOf(c), g.maxHpOf(c), g.combatLog.findLast(e => e.kind === 'treat').outcome);
+        return out;
+    });
+    // (3 and the bonus of 1: 4 of its 7 closed, the rest no longer critical)
+    expect(r).toEqual([13, 13, [[3, false, true]], 17, 20, 'crit']);
+});
+
+test('a fumble uses the bandage: a wound made critical, a critical one worse (which can kill); it\'s not treated', async ({page}) => {
+    await treatGoes(page, 'fumble');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.fixMaxHp(c, 20);
+        g.addWound(c, 'cut', 4);
+        out.push(g.playerTreat(c, c, 'bandage', c.wounds[0].id), c.wounds.map(w => [w.amount, w.isCrit, !!w.treated]),
+            g.hpOf(c), g.maxHpOf(c), g.countOf(c, 'bandage'));
+        // Again: critical, it's worse by the fumble's 2
+        g.playerTreat(c, c, 'bandage', c.wounds[0].id);
+        out.push(c.wounds.map(w => [w.amount, w.isCrit]), g.hpOf(c), g.maxHpOf(c), g.combatLog.findLast(e => e.kind === 'treat').worse);
+        // A piece of yours with 1 HP left, a critical wound: killed
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        const a = g.pieceAt(1, 0);
+        g.fixMaxHp(a, 10);
+        g.addWound(a, 'injury', 9, true);
+        c.ap = 300;
+        g.playerTreat(c, a, 'bandage', a.wounds[0].id);
+        out.push(g.pieces.has(a.id));
+        return out;
+    });
+    expect(r).toEqual([
+        true, [[4, true, false]], 16, 16, 2,
+        [[6, true]], 14, 14, 2,
+        false
+    ]);
+});
+
+test('First Aid\'s difficulty is of the wound (firstAidDifficulty); only a success earns XP', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), rules = g.gameMap.rules, out = [],
+            treat = () => {
                 g.damage(c, 1, null);
                 c.ap = 300;
                 const was = c.skills.first_aid?.xp ?? 0;
-                g.playerBandage(c, c, c.wounds.at(-1).id);
-                return c.skills.first_aid.xp - was;
+                g.playerTreat(c, c, 'bandage', c.wounds.at(-1).id);
+                return (c.skills.first_aid?.xp ?? 0) - was;
             };
-        const rules = g.gameMap.rules;
+        rules.firstAidDifficulty = '5 + amount + 10 * crit';
+        out.push(g.treatDifficulty({amount:3, isCrit:false}), g.treatDifficulty({amount:4, isCrit:true}));
+        rules.firstAidDifficulty = '10';
         rules.skillCheckMin = rules.skillCheckMax = 100;
-        out.push(bandage());                         // difficulty 10, value 10: 10 / 4
+        out.push(treat());                           // difficulty 10, value 10: 10 / 4
         rules.skillCheckMin = rules.skillCheckMax = 0;
-        out.push(bandage());                         // 10 / 8
-        rules.firstAidDifficulty = 0;
+        out.push(treat());                           // a miss: nothing
+        rules.skillCheckMin = rules.skillCheckMax = 100;
         g.trainSkill(c, 'first_aid');
         c.skills.first_aid.xp = 1e6;                 // (far above it)
-        out.push(bandage());
+        out.push(treat());
         return out;
     });
-    expect(r).toEqual([250, 125, 0]);
+    expect(r).toEqual([8, 19, 250, 0, 0]);
 });
 
-test('Use on your own piece bandages it; the log says how it went', async ({page}) => {
-    await checksGo(page);
+test('Use on your own piece treats it; the menu names the bandage and the wound; the log says how it went', async ({page}) => {
+    await treatGoes(page);
     const at = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.selectedId = c.id;
@@ -134,13 +198,13 @@ test('Use on your own piece bandages it; the log says how it went', async ({page
     await page.keyboard.press('u');
     const [x, y] = await cellOnPage(page, at.x, at.y);
     await page.mouse.click(x, y);
-    await expect(page.getByText(/Tess bandages up for 4 HP \(\d+ vs 100%\)\./)).toBeVisible();
+    await expect(page.getByText(/Tess treats their injury with a bandage for 4 HP \(\d+ vs 100%\)\./)).toBeVisible();
     expect(await page.evaluate(() => {
         const c = hc.app.game.getPlayerCore();
-        return [hc.app.game.hpOf(c), c.wounds.map(w => [w.amount, w.bandaged])];
+        return [hc.app.game.hpOf(c), c.wounds.map(w => [w.amount, w.treated])];
     })).toEqual([14, [[6, true]]]);
-    expect(T('btn-bandage', T('wound', 'cut', 4.5))).toBe('Bandage cut, 4.5 HP');
-    expect(T('wound-bandaged', T('wound-crit', 'cut', 4.5))).toBe('critical cut, 4.5 HP (bandaged)');
+    expect(T('btn-treat', 'Bandage', T('wound', 'cut', 4.5))).toBe('Bandage: cut, 4.5 HP');
+    expect(T('wound-treated', T('wound-crit', 'cut', 4.5))).toBe('critical cut, 4.5 HP (treated)');
 });
 
 
@@ -258,10 +322,10 @@ test('Butcher (Use): a corpse on its cell or next to it, of a species with a but
         return out;
     }, ids);
     expect(r).toEqual([
-        ['butcher:' + ids[0]], ['bandage:' + r[11], 'butcher:' + ids[1]], [], [],
+        ['butcher:' + ids[0]], ['treat:bandage:' + r[11], 'butcher:' + ids[1]], [], [],
         true, 2, true, 200, true, 'butchered goblin corpse', ['dagger'], r[11],
         [],
-        true, 2, true, true, ['bandage:' + r[11]]
+        true, 2, true, true, ['treat:bandage:' + r[11]]
     ]);
 });
 
@@ -284,7 +348,7 @@ test('Harvest (Use): a grown patch on its cell or next to it, for an action; a s
         const g = hc.app.game, c = g.getPlayerCore(), rules = g.gameMap.rules, out = [],
             patch = g.gameMap.fixtures.get(g.key(1, 0)),
             xp = () => c.skills.harvesting?.xp ?? 0;
-        out.push(g.useActions(c, 1, 0), g.useActions(c, 0, 0).join() === 'bandage:' + c.wounds[0].id + ',harvest',
+        out.push(g.useActions(c, 1, 0), g.useActions(c, 0, 0).join() === 'treat:bandage:' + c.wounds[0].id + ',harvest',
             g.useActions(c, 2, 0));
         rules.skillCheckMin = rules.skillCheckMax = 100;
         out.push(g.playerUse(c, 1, 0, 'harvest'), g.countOf(c, 'cave_mushroom'), xp() > 0, c.ap,
@@ -356,7 +420,7 @@ test('Use on its own cell offers to harvest or butcher what\'s there; the log sa
     // (It's hurt: Bandage, too)
     await page.keyboard.press('u');
     await page.mouse.click(...await cellOnPage(page, at.x, at.y));
-    await expect(menuItem(page, T('btn-bandage', T('wound', 'injury', 10)))).toBeVisible();
+    await expect(menuItem(page, T('btn-treat', 'Bandage', T('wound', 'injury', 10)))).toBeVisible();
     await expect(menuItem(page, T('btn-butcher', 'goblin corpse'))).toHaveCount(0);
     await menuItem(page, T('btn-harvest')).click();
     await expect(page.getByText(/Tess harvests the Mushroom patch for 3 cave mushrooms \(\d+ vs 100%\)\./)).toBeVisible();

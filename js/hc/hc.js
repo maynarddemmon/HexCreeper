@@ -181,7 +181,11 @@
         // the skillCheck rule's (see SkillUses.js): the skill's value, and the task's difficulty
         CHECK_VARS: ['value', 'difficulty'],
         USE_XP_VARS: ['difficulty', 'value', 'success'], // the useXp rule's: with the skill's value
-        FIRST_AID_VARS: ['value'], // the firstAidHeal rule's: First Aid's value
+        // the firstAidDifficulty rule's (see SkillUses.js): the wound's amount, and 1 if it's
+        // critical (else 0)
+        FIRST_AID_VARS: ['amount', 'crit'],
+        // the firstAidBonus rule's: the healer's level and stats, and First Aid's level and value
+        FIRST_AID_BONUS_VARS: [VAR_LEVEL, ...STATS, 'skill', 'value'],
         LOCK_VARS: ['skill'], // the lockPickBreak rule's: Lockpicking's level
         DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
         // the critChance and fumbleChance rules' (see Combat.critOdds): the hit chance (in

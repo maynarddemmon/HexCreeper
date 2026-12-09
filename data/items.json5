@@ -809,10 +809,11 @@
 		"bandage":{
 			"category":"medical",
 			"name":"bandage",
-			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid).",
+			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats injuries, cuts, crushes and burns, once each.",
 			"material":"cloth",
 			"volume":40,
-			"stack":20
+			"stack":20,
+			"treat":{"heal":[1, 6], "fumble":[1, 6], "wounds":["injury", "cut", "crush", "burn"]}
 		},
 		
 		// Materials: what a blow knocks off a solid or fixture (its material's "debris": see

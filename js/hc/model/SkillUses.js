@@ -10,14 +10,20 @@
     Skills.earnXp). What a check is for can be done once (a wound, a lock, a corpse), so
     it can't be repeated for XP.
     
-    First Aid ('bandage:<wound id>', with Use: see Fixtures.useActions): a piece of yours
-    carrying a bandage (an item of kind ITEM_BANDAGE, anywhere in what it carries)
-    bandages a wound of a piece of yours next to it, or of itself, one of a type a bandage
-    treats (see Vitals.js: Wounds) that isn't bandaged yet (wound.bandaged), for an
-    action: a First Aid check against the firstAidDifficulty rule's, and it heals that
-    wound (a critical one too) by the firstAidHeal rule's HP (of value, its First Aid's
-    value), half that on a failure; the bandage is used either way. Each wound is
-    bandaged once.
+    First Aid ('treat:<item kind>:<wound id>', with Use: see Fixtures.useActions): a piece
+    of yours carrying an item that treats (its kind's treat: a bandage, say; see
+    Items.js), anywhere in what it carries, treats a wound of a piece of yours next to it,
+    or of itself, one of a type the item treats (see Vitals.js: Wounds) and not treated
+    yet, for an action, rolled as an attack is (a d100 against its chance, the skillCheck
+    rule's of the firstAidDifficulty rule's, of the wound: see treatOdds; and critical
+    successes and fumbles, the critChance and fumbleChance rules', of its own luck: see
+    Combat.critOdds). A success heals that wound, a critical one too, by the item's heal
+    range rolled, plus the firstAidBonus rule's; a critical success by the most of it,
+    and a critical wound becomes a wound. Either way, the item is used, and the wound is
+    treated (wound.treated): no more First Aid for it, other healing still. A miss does
+    nothing, the item kept, so it can be tried again; a fumble uses the item, and makes
+    the wound critical, or a critical one worse by the item's fumble range (which can
+    kill). Only a success earns XP (see playerTreat).
     
     Lockpicking ('pick-lock', with Use): a piece of yours trained in Lockpicking, carrying a
     lock pick (ITEM_LOCK_PICK), picks the lock of a locked fixture you know of next to it
@@ -53,8 +59,8 @@
     
     const {
             attrs:{evaluate},
-            XP_UNIT, ITEM_BANDAGE, ITEM_LOCK_PICK, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
-            CLIMB_FALL_VARS, clamp, rollBetween, rollD100
+            XP_UNIT, ITEM_LOCK_PICK, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, FIRST_AID_BONUS_VARS, LOCK_VARS,
+            CLIMB_FALL_VARS, OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_FUMBLE, clamp, rollBetween, rollD100
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
@@ -64,11 +70,11 @@
         SKILL_HARVESTING = 'harvesting',
         SKILL_CLIMBING = 'climbing',
         BUTCHER = 'butcher:', // a Use action's name's start: then the corpse's item id
-        BANDAGE = 'bandage:'; // a Use action's name's start: then the wound's id
+        TREAT = 'treat:'; // a Use action's name's start: then the item's kind and the wound's id
     
     pkg.SkillUses = new JS.Module('SkillUses', {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER, BANDAGE},
+        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER, TREAT},
         
         // ---- Checks ----
         /*  How likely (in %) piece p is to succeed at a task of difficulty with the skill with
@@ -87,13 +93,17 @@
         skillCheck: function(p, id, difficulty, learn = 'always') {
             const chance = this.checkChance(p, id, difficulty),
                 roll = rollD100(() => this.combatRoll()),
-                success = roll <= chance,
-                vars = {difficulty, value:this.skillValue(p, id), success},
-                xp = evaluate(this.gameMap.rules.useXp, USE_XP_VARS, vars);
-            if (learn === 'always' || (learn === 'success' && success)) {
-                this.earnXp(p, id, Math.max(0, Math.round(XP_UNIT * xp)) || 0);
-            }
+                success = roll <= chance;
+            if (learn === 'always' || (learn === 'success' && success)) this.earnUseXp(p, id, difficulty, success);
             return {success, roll, chance};
+        },
+        
+        /*  Piece p's skill with this id earns the useXp rule's XP for a task of difficulty,
+            done or not (success). */
+        earnUseXp: function(p, id, difficulty, success) {
+            const vars = {difficulty, value:this.skillValue(p, id), success},
+                xp = evaluate(this.gameMap.rules.useXp, USE_XP_VARS, vars);
+            this.earnXp(p, id, Math.max(0, Math.round(XP_UNIT * xp)) || 0);
         },
         
         /** @private Rolls list (an item list: see Items.parseItemList) with rng, giving
@@ -117,47 +127,127 @@
         },
         
         // ---- First Aid ----
-        /*  Piece q's wounds a bandage could treat: of a type a bandage treats (see
-            Vitals.js, Wounds), not bandaged yet. */
-        bandageable: function(q) {
-            return (q?.wounds ?? []).filter(w => pkg.woundTypes.get(w.type)?.bandage && !w.bandaged);
+        /*  The kinds of item piece p carries (anywhere in what it carries) that First Aid
+            treats with (see Items.js, treat): their ids. */
+        treatKinds: function(p) {
+            return pkg.items.list().filter(k => k.treat && this.countOf(p, k.id) > 0).map(k => k.id);
         },
         
-        /*  Whether piece p (yours) can bandage piece q (wound id woundId of it, if given,
-            else any): q is yours, it or next to it (in reach, any of it, feet to head: see
-            Terrain.reachOf), with a wound a bandage could treat (see bandageable); p has a
-            bandage and the points, and isn't asleep. */
-        canBandage: function(p, q, woundId = null) {
+        /*  Piece q's wounds the kind of item with id kind could treat: of a type it treats,
+            not treated yet (see above). */
+        treatable: function(q, kind) {
+            const types = pkg.items.get(kind)?.treat?.wounds ?? [];
+            return (q?.wounds ?? []).filter(w => types.includes(w.type) && !w.treated);
+        },
+        
+        /*  Whether piece p (yours) can treat piece q (wound id woundId of it, with the kind
+            of item with id kind, if given, else any): q is yours, it or next to it (in
+            reach, any of it, feet to head: see Terrain.reachOf), with a wound something p
+            carries could treat (see treatKinds, treatable); p has the points, and isn't
+            asleep. */
+        canTreat: function(p, q, kind = null, woundId = null) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' &&
-                this.inReach(p, q.x, q.y, this.heightOf(q)) &&
-                this.bandageable(q).some(w => woundId === null || w.id === woundId) &&
-                this.countOf(p, ITEM_BANDAGE) > 0 && this.canAfford(p);
+                this.inReach(p, q.x, q.y, this.heightOf(q)) && this.canAfford(p) &&
+                this.treatKinds(p).some(k => (kind === null || k === kind) &&
+                    this.treatable(q, k).some(w => woundId === null || w.id === woundId));
         },
         
-        /*  What bandaging would heal piece p's patient: the firstAidHeal rule's HP, of its
-            First Aid's value (half on a failure). */
-        firstAidHeal: function(p) {
-            return Math.max(0, evaluate(this.gameMap.rules.firstAidHeal, FIRST_AID_VARS, {
-                value:this.skillValue(p, SKILL_FIRST_AID)
-            })) || 0;
+        /*  The Use actions of piece p treating piece q (see canTreat): TREAT + '<kind>:<wound
+            id>' for each kind of item it carries that treats, and each wound of q's it
+            could. */
+        treatActions: function(p, q) {
+            return this.canTreat(p, q) ?
+                this.treatKinds(p).flatMap(k => this.treatable(q, k).map(w => TREAT + k + ':' + w.id)) : [];
         },
         
-        /*  Piece p of yours bandages wound woundId of piece q (see canBandage), for an
-            action: a First Aid check, a bandage used, and that wound healed, a critical one
-            too (all of firstAidHeal, or half on a failure), and bandaged. Returns whether
-            it did. */
-        playerBandage: function(p, q, woundId) {
-            const done = this.canBandage(p, q, woundId);
+        /*  A treat Use action's name (see treatActions) as {kind, woundId}, or null if it
+            isn't one. */
+        treatOf: name => {
+            const m = /^treat:(.+):(\d+)$/.exec(name);
+            return m ? {kind:m[1], woundId:Number(m[2])} : null;
+        },
+        
+        /*  How hard wound w is to treat: the firstAidDifficulty rule's, of its amount and
+            whether it's critical. */
+        treatDifficulty: function(w) {
+            return evaluate(this.gameMap.rules.firstAidDifficulty, FIRST_AID_VARS, {
+                amount:w.amount, crit:w.isCrit ? 1 : 0
+            }) || 0;
+        },
+        
+        /*  How likely piece p is to treat wound w, as an attack is to hit (see
+            Combat.critOdds, with its own luck): {chance, crit, fumble}, in %. */
+        treatOdds: function(p, w) {
+            const chance = this.checkChance(p, SKILL_FIRST_AID, this.treatDifficulty(w));
+            return {chance, ...this.critOdds(p, null, chance)};
+        },
+        
+        /*  What piece p adds to what it heals treating: the firstAidBonus rule's, rounded
+            down. */
+        firstAidBonus: function(p) {
+            const vars = {
+                ...this.statVars(p), skill:this.skillLevel(p, SKILL_FIRST_AID), value:this.skillValue(p, SKILL_FIRST_AID)
+            };
+            return Math.floor(evaluate(this.gameMap.rules.firstAidBonus, FIRST_AID_BONUS_VARS, vars)) || 0;
+        },
+        
+        /*  What piece p treating with the kind of item with id kind heals on a success:
+            [min, max], its heal range plus p's firstAidBonus, not below 0. */
+        treatHeal: function(p, kind) {
+            const [min, max] = pkg.items.get(kind).treat.heal, bonus = this.firstAidBonus(p);
+            return [Math.max(0, min + bonus), Math.max(0, max + bonus)];
+        },
+        
+        /*  Piece p of yours treats wound woundId of piece q with the kind of item with id
+            kind (see canTreat), for an action: a d100 roll as an attack's (see treatOdds,
+            Combat.outcomeOf). A success heals that wound (a critical one too) by kind's
+            heal range, rolled as damage is (see Combat.rollRange), plus p's firstAidBonus;
+            a critical success, by the most of that, and a critical wound is made a wound
+            first (see Vitals.setCritical). Either way the item is used, the wound treated
+            (wound.treated: no more First Aid for it), and First Aid earns its useXp. A
+            miss does nothing (the item's kept). A fumble uses the item and makes the wound
+            critical, or a critical one worse by kind's fumble range, rolled (see
+            Vitals.worsenWound: that can kill). Logged, and shown. Returns whether it did. */
+        playerTreat: function(p, q, kind, woundId) {
+            const done = this.canTreat(p, q, kind, woundId);
             if (done) {
-                const difficulty = this.gameMap.rules.firstAidDifficulty,
-                    {success, roll, chance} = this.skillCheck(p, SKILL_FIRST_AID, difficulty),
-                    wound = q.wounds.find(w => w.id === woundId),
-                    hp = this.heal(q, this.firstAidHeal(p) * (success ? 1 : 0.5), {crit:true, treats:w => w === wound});
-                this.removeKind(p, ITEM_BANDAGE, 1);
-                wound.bandaged = true;
-                this.logCombat({kind:'bandage', a:this.whoOf(p), d:this.whoOf(q), self:p === q, roll, chance, hp});
-                this.fx(q.x, q.y, `+${hp} HP`, '--heal', {});
-                this.spend(p);
+                const wound = q.wounds.find(w => w.id === woundId),
+                    item = pkg.items.get(kind),
+                    difficulty = this.treatDifficulty(wound),
+                    {chance, crit, fumble} = this.treatOdds(p, wound),
+                    roll = rollD100(() => this.combatRoll()),
+                    outcome = this.outcomeOf(roll, chance, {crit, fumble}),
+                    entry = {
+                        kind:'treat', outcome, a:this.whoOf(p), d:this.whoOf(q), self:p === q, item:item.name,
+                        wound:pkg.woundTypes.get(wound.type)?.name ?? wound.type, roll, chance
+                    };
+                let lost = 0;
+                if (outcome === OUTCOME_CRIT || outcome === OUTCOME_HIT) {
+                    const bonus = this.firstAidBonus(p),
+                        [min, max] = item.treat.heal,
+                        n = Math.max(0, (outcome === OUTCOME_CRIT ? max : this.rollRange(min, max)) + bonus);
+                    if (outcome === OUTCOME_CRIT && wound.isCrit) this.setCritical(q, wound, false);
+                    entry.hp = this.heal(q, n, {crit:true, treats:w => w === wound});
+                    wound.treated = true;
+                    this.removeKind(p, kind, 1);
+                    this.earnUseXp(p, SKILL_FIRST_AID, difficulty, true);
+                    this.fx(q.x, q.y, `+${entry.hp} HP`, '--heal', {});
+                } else if (outcome === OUTCOME_FUMBLE) {
+                    this.removeKind(p, kind, 1);
+                    entry.worse = wound.isCrit ? this.worsenWound(q, wound, this.rollRange(...item.treat.fumble)) : 0;
+                    if (!wound.isCrit) this.setCritical(q, wound, true);
+                    lost = entry.worse;
+                    this.fx(p.x, p.y, i18n('fx-fumble'), '--miss', {follow:p.id});
+                } else {
+                    this.fx(q.x, q.y, 'miss', '--miss', {});
+                }
+                this.logCombat(entry);
+                // (What a fumble did, as a wound's: a kill, then: see Game.hurt)
+                if (lost > 0) {
+                    this.bleed(q, lost);
+                    this.hurt(q, Math.ceil(lost), null);
+                }
+                if (this.pieces.has(p.id)) this.spend(p);
                 this.afterPlayerAction();
             }
             return done;

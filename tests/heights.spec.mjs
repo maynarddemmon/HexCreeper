@@ -156,16 +156,16 @@ test('by hand, a piece does nothing out of reach: no Use, bandaging or collectin
         out.push(g.nextCollect(c));
         g.addItem(g.groundAt(0, -1, true), g.makeItem('arrow', 3), true);
         out.push(g.nextCollect(c)?.from.holder === g.groundAt(0, -1));
-        // A hurt piece of yours 3 m down can't be bandaged (it's 1.7 m tall: its head is
+        // A hurt piece of yours 3 m down can't be treated (it's 1.7 m tall: its head is
         // 1.3 m below); 2 m down, it can (its head's 0.3 m below)
         g.setGold(100);
         g.playerPlace(1, -1, c);
         const k = g.pieceAt(1, -1);
         g.damage(k, 3, null);
         g.addItem(c, g.makeItem('bandage'));
-        out.push(g.canBandage(c, k));
+        out.push(g.canTreat(c, k));
         g.gameMap.terrain.set(g.key(1, -1), g.makeTerrain(1, -1, {top:-20}));
-        out.push(g.canBandage(c, k));
+        out.push(g.canTreat(c, k));
         return out;
     });
     expect(r).toEqual([[false, false, true], 'a step', null, true, false, true]);

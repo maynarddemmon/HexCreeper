@@ -19,7 +19,8 @@
     points (hpShown): rounded down, but at least 1 while it's alive.
     
     Wounds: what a piece's HP has lost is its wounds (piece.wounds, saved with it, oldest
-    first: [{id, type, amount, isCrit, bandaged}], amount in points), its HP its max less
+    first: [{id, type, amount, isCrit, treated}], amount in points; treated, once First
+    Aid has healed it: see SkillUses.js), its HP its max less
     them, so a piece whose max goes up (a level) has as much more HP. Each loss is a
     wound of its type (rules.json5's "woundTypes": an attack's or a harm's is an injury,
     a fall's a crush, a gas's or a drink's poison, a need's that need's), but one of a
@@ -29,9 +30,10 @@
     together), so nothing heals the piece past it but what heals critical wounds. Healing
     closes wounds, oldest first, the critical ones first if it heals those (crit), and
     only those of the types it treats; partly, a wound is left the smaller (see heal).
-    Healing that heals critical wounds: a bandage (First Aid, one wound at a time, of a
-    type a bandage treats: see SkillUses.js) and holy water (healsCrit: see Items.js);
-    nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
+    Healing that heals critical wounds: First Aid (one wound at a time, of a type its
+    item treats: see SkillUses.js; a critical success makes a critical wound a wound, a
+    fumble a wound critical, or a critical one worse: see setCritical, worsenWound) and
+    holy water (healsCrit: see Items.js); nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
     point, at least (see syncHp). */
 (pkg => {
     'use strict';
@@ -54,9 +56,9 @@
     AbsoluteMaxModifier.register(MODIFIER_CRITICAL, Critical);
     
     /*  The types of wound (rules.json5's "woundTypes": see Wounds, above): {name, aggregates
-        (a wound of it adds to the one of its type there), bandage (a bandage treats it)}. */
-    pkg.woundTypes = new Subtypes('wound type', e => [e.aggregates, e.bandage].every(isFlag) ?
-        {aggregates:e.aggregates === true, bandage:e.bandage === true} : null);
+        (a wound of it adds to the one of its type there)}. What treats each is up to the
+        items (see Items.js, treat). */
+    pkg.woundTypes = new Subtypes('wound type', e => isFlag(e.aggregates) ? {aggregates:e.aggregates === true} : null);
     
     pkg.Vitals = new JS.Module('Vitals', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -72,7 +74,7 @@
             /*  Whether a piece's wounds as saved make sense (see Wounds, above). */
             isWounds: v => Array.isArray(v) && v.every(w => isObj(w) && Number.isInteger(w.id) &&
                 typeof w.type === 'string' && Number.isFinite(w.amount) && w.amount > 0 &&
-                typeof w.isCrit === 'boolean' && (w.bandaged === undefined || typeof w.bandaged === 'boolean'))
+                typeof w.isCrit === 'boolean' && (w.treated === undefined || typeof w.treated === 'boolean'))
         },
         
         // ---- Bounds ----
@@ -216,6 +218,25 @@
                 p.woundSeq = (p.woundSeq ?? 0) + 1;
                 wounds.push({id:p.woundSeq, type, amount:lost, isCrit});
             }
+            this.syncHp(p, true);
+            return lost;
+        },
+        
+        /*  Piece p's wound w is made critical (isCrit true) or not: its HP the same, its
+            max the less, or the more, by w's amount (see Wounds, above). */
+        setCritical: function(p, w, isCrit) {
+            w.isCrit = isCrit;
+            this.syncHp(p);
+        },
+        
+        /*  Piece p's wound w gets amount points worse (no more than the HP it has: what it
+            loses), as if it were a new wound (to its min: then it's dead, see Game.hurt).
+            Returns the points it lost. */
+        worsenWound: function(p, w, amount) {
+            const stat = p.vitals.hp,
+                lost = hundredths(Math.min(amount, (stat.value - stat.min) / VITAL_UNIT));
+            if (!(lost > 0)) return 0;
+            w.amount = hundredths(w.amount + lost);
             this.syncHp(p, true);
             return lost;
         },

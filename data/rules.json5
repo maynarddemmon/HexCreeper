@@ -155,10 +155,16 @@
 		"skillCheckMax":95,
 		"useXp":"Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)",
 		
-		// First Aid (bandaging, with Use): its difficulty, and the HP it heals (of value, First
-		// Aid's value: half on a failure).
-		"firstAidDifficulty":10,
-		"firstAidHeal":"Math.max(1, (value - 5) / 3)",
+		// First Aid (treating a wound with an item, a bandage say, with Use: see
+		// js/hc/model/SkillUses.js): a check against firstAidDifficulty, of the wound
+		// ("amount", its HP, and "crit", 1 if it's critical, else 0), that can be a critical
+		// success or a fumble as an attack can (critChance and fumbleChance); a success heals
+		// the item's "heal" range, rolled as damage is (damageRoll), plus firstAidBonus (of
+		// the healer's level and stats, and First Aid's level, "skill", and "value"). With a
+		// fresh character (First Aid's value 10), a 3 HP cut is 53% to treat, a 6 HP one 48%,
+		// a critical 4 HP one 34%, a critical 10 HP one 25%; a bandage heals 1d6.
+		"firstAidDifficulty":"5 + amount + 10 * crit",
+		"firstAidBonus":"(wis - 10) / 2 + Math.max(0, skill) / 10",
 		
 		// Lockpicking (with Use, on a locked door or chest, trained, with a lock pick): how
 		// likely (%) the pick is to break each try, success or not, of skill (Lockpicking's
@@ -448,7 +454,7 @@
 		
 		"thirstLowAPRecovery":"-0.25",
 		"thirstHighAPRecovery":"0.1",
-		"thirstLowHp":"0",
+		"thirstLowHp":"-0.1",
 		"thirstHighHp":"0",
 		"thirstLowStats":{"con":"-1", "cha":"-1"},
 		"thirstHighStats":"0",
@@ -490,14 +496,14 @@
 		// Fatigue, Rest and Sleep /////////////////////////////////////////////////////////////////
 		
 		// How many turns a the "rallying" effect lasts.
-		"rallyTurns":"5",
+		"rallyTurns":"3",
 		
 		// How much HP a piece gets back at the end of each turn while the "rallying" effect exists.
-		"rallyAmount":"(con / 10) * level",
+		"rallyAmount":"(con / 10) * Math.ceil(level / 3)",
 		
 		// How many turns the "rallied" effect lasts after the "rallying" effect ends. While
 		// "rallied" the piece can't rally again.
-		"rallyRefresh":"Math.max(10, 150 - level)",
+		"rallyRefresh":"Math.max(10, 150 - con)",
 		
 		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
 		// fatigue not going down), then resting for restTurns (its fatigue coming up by
@@ -551,14 +557,15 @@
 	// The types of wound (see js/hc/model/Vitals.js: Wounds): each loss of HP is a wound of
 	// its type ("name" to show). "aggregates":true: a wound of it adds to the one of its
 	// type a piece has, if it has one (a need's, poison, disease), rather than being one
-	// of its own; "bandage":true: a bandage (First Aid) treats it. Attacks and harms give
-	// injuries (till attacks have damage types: cut, crush, burn...), falls crushes, gases
-	// and drink poison, each need its own.
+	// of its own. What treats each is up to the items (items.json5's "treat": a bandage
+	// treats injuries, cuts, crushes and burns). Attacks and harms give injuries (till
+	// attacks have damage types: cut, crush, burn...), falls crushes, gases and drink
+	// poison, each need its own.
 	"woundTypes":{
-		"injury":{"name":"injury", "bandage":true},
-		"cut":{"name":"cut", "bandage":true},
-		"crush":{"name":"crush", "bandage":true},
-		"burn":{"name":"burn", "bandage":true},
+		"injury":{"name":"injury"},
+		"cut":{"name":"cut"},
+		"crush":{"name":"crush"},
+		"burn":{"name":"burn"},
 		"poison":{"name":"poison", "aggregates":true},
 		"disease":{"name":"disease", "aggregates":true},
 		"thirst":{"name":"thirst", "aggregates":true},

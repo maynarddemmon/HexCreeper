@@ -21,7 +21,8 @@
             cfg,
             STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
             MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
-            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, LOCK_VARS,
+            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS,
+            FIRST_AID_BONUS_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
             INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS
         } = pkg,
@@ -177,8 +178,8 @@
             rnum('skillCheckMin', 0, 100),
             rnum('skillCheckMax', 0, 100),
             rexpr('useXp', USE_XP_VARS),
-            rnum('firstAidDifficulty', 0, 200),
-            rexpr('firstAidHeal', FIRST_AID_VARS),
+            rexpr('firstAidDifficulty', FIRST_AID_VARS),
+            rexpr('firstAidBonus', FIRST_AID_BONUS_VARS),
             rexpr('lockPickBreak', LOCK_VARS), // how likely (%) a lock pick is to break, each try
             rexpr('apPool', STAT_VARS),
             rexpr('apRecovery', STAT_VARS),
