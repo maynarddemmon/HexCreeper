@@ -396,8 +396,11 @@
                     blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
                 }
                 if (blood?.parts[ALCOHOL] > 0 || this.intoxicationOn(p)) this.updateDrink(p);
-                const hurts = (p.effects ?? []).reduce((n, e) => n + (pkg.effects.get(e.id)?.hurts ?? 0), 0);
-                if (hurts > 0) this.changeHp(p, -hurts);
+                // (Each effect's a wound of its type: see Effects.js, woundType)
+                for (const e of [...p.effects ?? []]) {
+                    const effect = pkg.effects.get(e.id);
+                    if (effect?.hurts > 0 && this.pieces.has(p.id)) this.changeHp(p, -effect.hurts, effect.woundType);
+                }
             }
         }
     });

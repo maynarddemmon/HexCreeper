@@ -424,8 +424,9 @@
             }));
             self._rowSlots = self._pickRows.map(() => null);
             
-            // Level, XP, status, thirst, hunger, fatigue, equipment, encumbrance and backgrounds
-            self._infoRows = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => row(container));
+            // Level, XP, status, wounds, thirst, hunger, fatigue, equipment, encumbrance and
+            // backgrounds
+            self._infoRows = Array.from({length:10}, () => row(container));
             
             // Stats on the left, combat on the right
             const columns = self._columns = new WideView(container),
@@ -482,7 +483,7 @@
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
             start from, or null for none), creates a character (see _create).
             describe(q) gives the lines for a piece q, as it is or would be:
-            {info:[[label, value], ...], combat:[[label, value], ...]} (nine of each), and
+            {info:[[label, value], ...], combat:[[label, value], ...]} (ten and nine), and
             skills:[{id, name, tip (its description), group (its group's name), level,
             value, xp (towards the next level, in words), share (how far it is towards the
             next level, from 0 to 1: 1 at the most), trained, favored, innate, usable

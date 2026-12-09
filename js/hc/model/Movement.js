@@ -44,7 +44,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {EFFECT_EXHAUSTED, TRACK_VARS, attrs:{evaluate}} = pkg,
+        {EFFECT_EXHAUSTED, TRACK_VARS, WOUND_CRUSH, attrs:{evaluate}} = pkg,
         
         // Whether key a comes before key b, comparing their entries in turn.
         before = (a, b) => {
@@ -541,7 +541,7 @@
                 this.fx(x, y, 'jump', '--place-ink', {});
                 if (hp > 0) {
                     this.logCombat({kind:'jump-down', a:this.whoOf(p), height, hp});
-                    this.damage(p, hp, null);
+                    this.damage(p, hp, null, null, {type:WOUND_CRUSH});
                 }
                 done = true;
             }

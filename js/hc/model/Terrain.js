@@ -499,7 +499,8 @@
         
         /*  An attack on wall (its terrain record) that hits (see Attacks.strikeThing): it
             takes the attacker's damage roll (with attack, a reach, throw or shot: see
-            Attacks.js) less its DR (after penetration), knocking off its material's debris
+            Attacks.js) less its DR (after penetration; a critical hit's, crit true, its
+            critical part through it: see Combat.hitDamage), knocking off its material's debris
             (see dropDebris). Returns whether that broke it, leaving open ground of its solid
             (a new record: see Game.applyHits) as high as its map makes open ground there
             (see GameMap.reliefAt), with the surface mix its solid leaves on it
@@ -507,8 +508,7 @@
             Flow.settleAround). */
         damageWall: function(wall, attacker, attack = null, crit = false) {
             const solid = this.solidOf(wall),
-                dmg = this.rollDamage(attacker, attack, crit) -
-                    this.armorAgainst(attacker, solid?.dr ?? Infinity, attack);
+                dmg = this.hitDamage(attacker, attack, crit, this.armorAgainst(attacker, solid?.dr ?? Infinity, attack)).total;
             let broken = false;
             if (dmg > 0) {
                 wall.hp -= dmg;

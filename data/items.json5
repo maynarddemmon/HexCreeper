@@ -528,7 +528,7 @@
 			"category":"drink",
 			"name":"holy water",
 			"plural":"holy water",
-			"description":"Water from a font, that heals: a sip (50 ml) heals 5 HP, a vial too.",
+			"description":"Water from a font, that heals, critical wounds too: a sip (50 ml) heals 5 HP, a vial too.",
 			"material":"water",
 			"volume":1,
 			"stack":1000000,
@@ -537,7 +537,8 @@
 			"spill":{"color":"#bcdcf4", "opacity":0.5, "full":1, "deep":300},
 			"dose":50,
 			"quench":50,
-			"heals":5
+			"heals":5,
+			"healsCrit":true
 		},
 		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
 		// goes into the blood (see js/hc/model/Liquids.js, Bodies), and its malt, grape

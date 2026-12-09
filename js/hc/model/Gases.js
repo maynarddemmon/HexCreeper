@@ -17,23 +17,25 @@
 (pkg => {
     'use strict';
 
-    const {Subtypes, isObj} = pkg,
+    const {Subtypes, isObj, WOUND_POISON} = pkg,
         {isText} = Subtypes,
 
         TRACE = 0.05,   // a cloud thinner than this is gone
 
         isShare = v => Number.isFinite(v) && v >= 0 && v <= 1;
 
-    /*  The kinds of gas: {id:{name, description, color, heals, hurts, fade, spread}}: color,
-        how it's drawn (any CSS color; see RenderTerrain.drawTerrain); heals and hurts, HP
-        a turn to each piece in it (0 if not given); fade and spread, the shares of it a
-        turn that are gone and that drift to the cells round it (0.1 and 0.2 if not
-        given). */
+    /*  The kinds of gas: {id:{name, description, color, heals, hurts, woundType, fade,
+        spread}}: color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain);
+        heals and hurts, HP a turn to each piece in it (0 if not given), what it hurts a
+        wound of woundType (poison if not given: see Vitals.js, Wounds); fade and spread,
+        the shares of it a turn that are gone and that drift to the cells round it (0.1
+        and 0.2 if not given). */
     pkg.gases = new Subtypes('gas', e => {
         const own = {
-            color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? 0, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
+            color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? 0, woundType:e.woundType || WOUND_POISON,
+            fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
         };
-        return isText(e.color) && !!own.color &&
+        return isText(e.color) && !!own.color && isText(e.woundType) &&
             [own.heals, own.hurts].every(v => Number.isFinite(v) && v >= 0) &&
             isShare(own.fade) && isShare(own.spread) ? own : null;
     });
@@ -90,7 +92,7 @@
                     if (gas.hurts > 0) {
                         this.logCombat({kind:'gas', d:this.whoOf(p), dmg:gas.hurts, gas:gas.name});
                         this.fx(p.x, p.y, `-${gas.hurts}`, '--dmg');
-                        this.damage(p, gas.hurts, null);
+                        this.damage(p, gas.hurts, null, null, {type:gas.woundType});
                         used = true;
                     }
                     if (used) c.parts[id] = n - 1;

@@ -185,8 +185,9 @@ test('vitals are saved: needs, HP in hundredths, and what changes their max', as
         return [g.needValue(again, 'thirst'), g.hpOf(again), again.vitals.hp.modifiers.map(m => m.toData()),
             g.maxHpOf(again)];
     });
-    // (Its max HP is 2: less the wound's half a point)
-    expect(r).toEqual([1234, 1.25, [{type:'wound', value:-50, description:'A cut.'}], 1.5]);
+    // (Its max HP is 2: less the modifier's half a point; its HP that less its wounds' 0.75:
+    // see Vitals.js, Wounds)
+    expect(r).toEqual([1234, 0.75, [{type:'wound', value:-50, description:'A cut.'}], 1.5]);
 });
 
 test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async ({page}) => {

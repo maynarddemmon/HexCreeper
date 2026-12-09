@@ -26,6 +26,8 @@
                    "hobgoblin":90, "*":5}, a species' own, else that of the nearest it
                    extends (a hobgoblin would have a goblin's), else "*"'s, else 0 (see
                    consumeEffects)
+        healsCrit  whether what it heals heals critical wounds too (holy water: see
+                   Vitals.js, Wounds)
         dose       how many of it are eaten or drunk at once (1 if not given; what's left,
                    if fewer, does as much less)
         consumeCost  the action points eating or drinking it takes, in place of the
@@ -151,7 +153,7 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false,
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
                     soaks = FLUID_FLOW.soaks
                 } = entry,
@@ -168,7 +170,7 @@
                     (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
                     decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
                     typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
-                    typeof loose === 'boolean' && (!loose || fluid) && isNum(flow) && flow >= 0 && flow <= 1 &&
+                    typeof loose === 'boolean' && (!loose || fluid) && typeof healsCrit === 'boolean' && isNum(flow) && flow >= 0 && flow <= 1 &&
                     [film, evaporates].every(v => isNum(v) && v >= 0) && isNum(soaks) && soaks >= 0 && soaks <= 1 &&
                     spill !== undefined;
             return ok ? {
@@ -178,7 +180,7 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, ...effects, dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
-                flow, film, evaporates, soaks, spill
+                healsCrit, flow, film, evaporates, soaks, spill
             } : null;
         },
         
@@ -322,7 +324,7 @@
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null,
             quench:{}, satiates:{}, heals:{}, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
-            ...FLUID_FLOW
+            healsCrit:false, ...FLUID_FLOW
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.
@@ -1416,13 +1418,16 @@
             before what its needs make of it: {quench, satiates, heals, rests}. */
         _rawEffects: function(p, kind, n) {
             const lineage = pkg.species.lineage(p.species),
-                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose;
-            return Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * n / kind.dose,
+                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+            // (How much of what it heals heals critical wounds too: see healsCrit)
+            return {...effects, healsCrit:kind.healsCrit ? effects.heals : 0};
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
             piece p now, by its species (see parseItem: its own, else the nearest it
-            extends, else "*"): {quench, satiates, heals, rests}, in points (as much less
+            extends, else "*"): {quench, satiates, heals, rests, healsCrit (how much of
+            heals heals critical wounds too: see healsCrit)}, in points (as much less
             as n is less than a dose). For a liquid (an item: see Liquids.js), n
             milliliters of it (a dose, if not given), each of its fluids doing as much as
             its share of that is of it. What quench and satiates add counts for more the
@@ -1430,7 +1435,7 @@
         consumeEffects: function(p, kind, n = this.isLiquid(kind) ? this.liquidDose(kind) : kind.dose) {
             let effects;
             if (this.isLiquid(kind)) {
-                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, 0]));
+                effects = Object.fromEntries([...CONSUME_EFFECTS, 'healsCrit'].map(e => [e, 0]));
                 for (const [f, share] of Object.entries(this.liquidShares(kind))) {
                     const fluid = pkg.items.get(f);
                     if (fluid) {
@@ -1454,12 +1459,13 @@
             Liquids.absorb); and its HP goes by its heals (see Needs.changeHp: it can kill
             it). */
         _consume: function(p, it, n) {
-            const {quench, satiates, heals, rests} = this.consumeEffects(p, this.consumedAs(it), n);
+            const {quench, satiates, heals, rests, healsCrit} = this.consumeEffects(p, this.consumedAs(it), n);
             this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
             this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
             this.changeNeed(p, 'fatigue', VITAL_UNIT * rests);
             if (this.isLiquid(it)) this.absorb(p, it, n);
-            if (heals) this.changeHp(p, heals);
+            // (Critical wounds first, if it heals those: see Vitals.heal)
+            if (heals) this.changeHp(p, heals, undefined, {crit:healsCrit > 0});
         },
         
         /*  What piece p would eat or drink for item id (wherever it can get at it): it, or

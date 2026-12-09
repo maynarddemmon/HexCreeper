@@ -454,16 +454,19 @@
             return !!r && !r.attack;
         },
         
-        // Damage a piece: it loses dmg HP points (see hurt), and bleeds for those it had
-        // (see Liquids.bleed). With skill (the id of the skill attacker hit it with), a
-        // piece of yours earns of an enemy's damage share, by the HP it took (see
+        // Damage a piece: it loses crit HP points as a critical wound (a critical hit's
+        // critical part: see Combat.critDamage), then dmg as a wound, both of type (an
+        // injury, if not given: see Vitals.js, Wounds; and hurt), and bleeds for those it
+        // had (see Liquids.bleed). With skill (the id of the skill attacker hit it
+        // with), a piece of yours earns of an enemy's damage share, by the HP it took (see
         // Skills.damaged).
-        damage: function(target, dmg, attacker, skill = null) {
-            const hp = target.vitals.hp, was = hp.value;
-            hp.adjValue(-Math.round(VITAL_UNIT * dmg));
+        damage: function(target, dmg, attacker, skill = null, {type = pkg.WOUND_INJURY, crit = 0} = {}) {
+            const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min);
+            if (crit > 0) this.addWound(target, type, crit, true);
+            if (dmg > 0) this.addWound(target, type, dmg);
             this.bleed(target, (was - hp.value) / VITAL_UNIT);
-            if (skill) this.damaged(attacker, target, skill, (was - hp.value) / Math.max(1, hp.effectiveMax - hp.min));
-            return this.hurt(target, dmg, attacker, skill);
+            if (skill) this.damaged(attacker, target, skill, (was - hp.value) / span);
+            return this.hurt(target, crit + dmg, attacker, skill);
         },
         
         // A piece has lost shown HP points (its HP already down: see damage, and
@@ -476,7 +479,6 @@
         // (see Skills.settleXp); killed by anything else (a harm), no one does.
         hurt: function(target, shown, attacker, skill = null) {
             this.breakRest(target); // (being hurt ends a rest: see Needs.js)
-            delete target.bandaged; // (it can be bandaged again: see SkillUses.js)
             this.fx(target.x, target.y, `-${shown}`, '--dmg', {flash:true, bump:attacker ? {from:attacker} : null});
             if (!target.vitals.hp.isEmpty()) return [];
             const lost = this.group(target),

@@ -10,12 +10,14 @@
     Skills.earnXp). What a check is for can be done once (a wound, a lock, a corpse), so
     it can't be repeated for XP.
     
-    First Aid ('bandage', with Use: see Fixtures.useActions): a piece of yours carrying a
-    bandage (an item of kind ITEM_BANDAGE, anywhere in what it carries) bandages a hurt
-    piece of yours next to it, or itself, that isn't bandaged yet (piece.bandaged, saved,
-    till it's hurt again: see Game.hurt), for an action: a First Aid check against the
-    firstAidDifficulty rule's, and it heals the firstAidHeal rule's HP (of value, its
-    First Aid's value), half that on a failure; the bandage is used either way.
+    First Aid ('bandage:<wound id>', with Use: see Fixtures.useActions): a piece of yours
+    carrying a bandage (an item of kind ITEM_BANDAGE, anywhere in what it carries)
+    bandages a wound of a piece of yours next to it, or of itself, one of a type a bandage
+    treats (see Vitals.js: Wounds) that isn't bandaged yet (wound.bandaged), for an
+    action: a First Aid check against the firstAidDifficulty rule's, and it heals that
+    wound (a critical one too) by the firstAidHeal rule's HP (of value, its First Aid's
+    value), half that on a failure; the bandage is used either way. Each wound is
+    bandaged once.
     
     Lockpicking ('pick-lock', with Use): a piece of yours trained in Lockpicking, carrying a
     lock pick (ITEM_LOCK_PICK), picks the lock of a locked fixture you know of next to it
@@ -61,11 +63,12 @@
         SKILL_BUTCHERING = 'butchering',
         SKILL_HARVESTING = 'harvesting',
         SKILL_CLIMBING = 'climbing',
-        BUTCHER = 'butcher:'; // a Use action's name's start: then the corpse's item id
+        BUTCHER = 'butcher:', // a Use action's name's start: then the corpse's item id
+        BANDAGE = 'bandage:'; // a Use action's name's start: then the wound's id
     
     pkg.SkillUses = new JS.Module('SkillUses', {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER},
+        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER, BANDAGE},
         
         // ---- Checks ----
         /*  How likely (in %) piece p is to succeed at a task of difficulty with the skill with
@@ -114,13 +117,21 @@
         },
         
         // ---- First Aid ----
-        /*  Whether piece p (yours) can bandage piece q: q is yours, it or next to it (in
-            reach, any of it, feet to head: see Terrain.reachOf), hurt and not bandaged; p has
-            a bandage and the points, and isn't asleep. */
-        canBandage: function(p, q) {
+        /*  Piece q's wounds a bandage could treat: of a type a bandage treats (see
+            Vitals.js, Wounds), not bandaged yet. */
+        bandageable: function(q) {
+            return (q?.wounds ?? []).filter(w => pkg.woundTypes.get(w.type)?.bandage && !w.bandaged);
+        },
+        
+        /*  Whether piece p (yours) can bandage piece q (wound id woundId of it, if given,
+            else any): q is yours, it or next to it (in reach, any of it, feet to head: see
+            Terrain.reachOf), with a wound a bandage could treat (see bandageable); p has a
+            bandage and the points, and isn't asleep. */
+        canBandage: function(p, q, woundId = null) {
             return !this.over && p?.owner === 'player' && q?.owner === 'player' &&
                 this.inReach(p, q.x, q.y, this.heightOf(q)) &&
-                this.isHurt(q) && !q.bandaged && this.countOf(p, ITEM_BANDAGE) > 0 && this.canAfford(p);
+                this.bandageable(q).some(w => woundId === null || w.id === woundId) &&
+                this.countOf(p, ITEM_BANDAGE) > 0 && this.canAfford(p);
         },
         
         /*  What bandaging would heal piece p's patient: the firstAidHeal rule's HP, of its
@@ -131,17 +142,19 @@
             })) || 0;
         },
         
-        /*  Piece p of yours bandages piece q (see canBandage), for an action: a First Aid
-            check, a bandage used, and q healed (all of firstAidHeal, or half on a failure).
-            Returns whether it did. */
-        playerBandage: function(p, q) {
-            const done = this.canBandage(p, q);
+        /*  Piece p of yours bandages wound woundId of piece q (see canBandage), for an
+            action: a First Aid check, a bandage used, and that wound healed, a critical one
+            too (all of firstAidHeal, or half on a failure), and bandaged. Returns whether
+            it did. */
+        playerBandage: function(p, q, woundId) {
+            const done = this.canBandage(p, q, woundId);
             if (done) {
                 const difficulty = this.gameMap.rules.firstAidDifficulty,
                     {success, roll, chance} = this.skillCheck(p, SKILL_FIRST_AID, difficulty),
-                    hp = this.heal(q, this.firstAidHeal(p) * (success ? 1 : 0.5));
+                    wound = q.wounds.find(w => w.id === woundId),
+                    hp = this.heal(q, this.firstAidHeal(p) * (success ? 1 : 0.5), {crit:true, treats:w => w === wound});
                 this.removeKind(p, ITEM_BANDAGE, 1);
-                q.bandaged = true;
+                wound.bandaged = true;
                 this.logCombat({kind:'bandage', a:this.whoOf(p), d:this.whoOf(q), self:p === q, roll, chance, hp});
                 this.fx(q.x, q.y, `+${hp} HP`, '--heal', {});
                 this.spend(p);
@@ -281,7 +294,7 @@
             const hp = this.fallDamage(height);
             this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
-            if (hp > 0) this.damage(p, hp, null);
+            if (hp > 0) this.damage(p, hp, null, null, {type:pkg.WOUND_CRUSH});
         }
     });
 })(hc);

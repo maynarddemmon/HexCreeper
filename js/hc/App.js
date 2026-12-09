@@ -145,6 +145,14 @@
             };
         },
         
+        /*  Wound w (see Vitals.js, Wounds), to show: "cut, 4.5 HP", "critical cut, 6 HP",
+            and if it's been bandaged, saying so. */
+        woundText = w => {
+            const text = i18n(w.isCrit ? 'wound-crit' : 'wound', pkg.woundTypes.get(w.type)?.name ?? w.type,
+                Math.round(10 * w.amount) / 10);
+            return w.bandaged ? i18n('wound-bandaged', text) : text;
+        },
+        
         /*  Piece p's need, for the character sheet: "62/100", and what it's like, if it isn't
             in the middle ("62/100 · Parched"); or a dash, without needs. */
         formatNeed = (p, need) => {
@@ -267,6 +275,8 @@
                 [i18n('sheet-level'), q.level],
                 [i18n('sheet-xp'), formatXp(q.xp) + '/' + formatXp(game.xpRule('xpToLevel', q))],
                 [i18n('sheet-effects'), formatEffects(q) || i18n('sheet-effects-none')],
+                // (Its wounds, newest first: see Vitals.js, Wounds)
+                [i18n('sheet-wounds'), [...q.wounds ?? []].reverse().map(woundText).join(', ') || i18n('sheet-wounds-none')],
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
                 // (What it lacks the stats for, saying so: see Items.statMisfit)
                 [i18n('sheet-equipment'), game.equipment(q).map(it => {
@@ -701,7 +711,9 @@
                 {SkillUses} = pkg,
                 // (On a piece: see Fixtures.useActions)
                 rouse = name => name === 'rouse',
-                bandage = name => name === 'bandage',
+                // (The wound: see SkillUses.bandageable)
+                wound = name => name.startsWith(SkillUses.BANDAGE) ? (game.pieceAt(x, y)?.wounds ?? [])
+                    .find(w => w.id === Number(name.slice(SkillUses.BANDAGE.length))) : null,
                 // (Skills' uses: see SkillUses.js)
                 skilled = name => name === 'pick-lock' || name === 'harvest',
                 corpse = name => name.startsWith(SkillUses.BUTCHER) ?
@@ -718,11 +730,11 @@
                     pkg.species.get(it.remainsOf.species).butchered.difficulty));
             return new pkg.PieceMenu(gameView, {
                 items:game.useActions(p, x, y).map(name => ({
-                    label:() => rouse(name) ? i18n('btn-rouse') : bandage(name) ? i18n('btn-bandage') :
+                    label:() => rouse(name) ? i18n('btn-rouse') : wound(name) ? i18n('btn-bandage', woundText(wound(name))) :
                         skilled(name) ? i18n('btn-' + name) : corpse(name) ? i18n('btn-butcher', game.itemName(corpse(name))) :
                         switching(name) ? i18n('btn-' + name) : kind.actions[name].label,
                     tip:() => rouse(name) ? i18n('tip-rouse', game.pieceAt(x, y)?.name ?? '') :
-                        bandage(name) ? i18n('tip-bandage', who(), Math.round(10 * game.firstAidHeal(p)) / 10,
+                        wound(name) ? i18n('tip-bandage', who(), woundText(wound(name)), Math.round(10 * game.firstAidHeal(p)) / 10,
                             game.checkChance(p, SkillUses.SKILL_FIRST_AID, game.gameMap.rules.firstAidDifficulty)) :
                         skilled(name) ? skillTip(name) : corpse(name) ? butcherTip(corpse(name)) :
                         switching(name) ? i18n('tip-' + name) :

@@ -91,7 +91,7 @@
                 goldFound:this.goldFound,
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
-                    skills:structuredClone(p.skills ?? {}),
+                    skills:structuredClone(p.skills ?? {}), wounds:structuredClone(p.wounds ?? []),
                     vitals:this.vitalsToData(p)
                 })),
                 lastSaveTurn:this.lastSaveTurn,
@@ -199,7 +199,7 @@
             const isNum = v => Number.isFinite(v),
                 isArr = Array.isArray;
             const {isInventory} = pkg.Items,
-                {isVitals} = pkg.Vitals,
+                {isVitals, isWounds} = pkg.Vitals,
                 // A piece's skills (see Skills.js): {id:{xp, trained, favored, bought}}
                 isSkills = v => pkg.isObj(v) && Object.values(v).every(s => pkg.isObj(s) && pkg.isNatNum(s.xp) &&
                     typeof s.trained === 'boolean' && typeof s.favored === 'boolean' && pkg.isNatNum(s.bought));
@@ -213,7 +213,7 @@
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
                     isInventory(p.inventory) && isVitals(p.vitals) && isSkills(p.skills) &&
                     (p.favorBase === undefined || Number.isInteger(p.favorBase)) &&
-                    (p.bandaged === undefined || typeof p.bandaged === 'boolean') &&
+                    isWounds(p.wounds) && (p.woundSeq === undefined || Number.isInteger(p.woundSeq)) &&
                     (p.xpPaid === undefined ||
                         (pkg.isObj(p.xpPaid) && isNum(p.xpPaid.damage) && isNum(p.xpPaid.defend))))
             ) throw new Error('Malformed game data');
@@ -254,7 +254,7 @@
                     piece = {
                         ...p, trail, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
                         skillPoints:{...p.skillPoints},
-                        inventory:structuredClone(p.inventory),
+                        inventory:structuredClone(p.inventory), wounds:p.wounds.map(w => ({...w})),
                         body:structuredClone(p.body ?? {inventory:{items:[]}}),
                         // (Skills there are none of now are dropped)
                         skills:Object.fromEntries(Object.entries(p.skills).filter(([id]) => pkg.skills.get(id))

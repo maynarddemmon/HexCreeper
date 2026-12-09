@@ -86,11 +86,13 @@
     which can't go below 0: armor can soak a hit completely.
     
     Critical hits and fumbles are on the same roll (see critOdds, outcomeOf): a roll at or
-    under the critChance rule's is a critical hit (the most its weapon does, before its
-    damage bonus, on top of what's rolled: see rollDamage), and one in the top
+    under the critChance rule's is a critical hit, and one in the top
     fumbleChance rule's a fumble (see fumble: off balance, a dropped weapon, or what's
     thrown or shot broken), both of the hit chance and the attacker's Luck less its
-    target's (see Skills.js: Luck).
+    target's (see Skills.js: Luck). A critical hit's damage comes in two parts (see
+    critDamage, hitDamage): its weapon's range rolled, without its damage bonus (at least
+    1), a critical wound that armor doesn't stop (see Vitals.js: Wounds); then the most
+    its weapon does, with its damage bonus, less armor, a wound as any hit's.
     Rolls come from the game's seed, in turn, so a game plays the same again.
     
     Fighting enemies earns their xp, by skill, and shares some up the links (see
@@ -788,18 +790,40 @@
         },
         
         /*  A roll of attacker a's damage, before armor (the damageRoll rule, of its range
-            and two rolls), a whole number, not below 0. A critical hit (crit true) does the
-            most its weapon does (or what's thrown or shot: see attackDamage), before its
-            damage bonus, on top of that (see critBonus). */
-        rollDamage: function(a, attack, crit = false) {
+            and two rolls), a whole number, not below 0. */
+        rollDamage: function(a, attack) {
             const [min, max] = this.damageRange(a, attack);
-            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll()) +
-                (crit ? this.critBonus(a, attack) : 0);
+            return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
-        /*  What a critical hit by attacker a (with attack) adds to the damage rolled: the
-            most its weapon does, before its damage bonus (see attackDamage). */
-        critBonus: function(a, attack) {return this.attackDamage(a, attack)[0][1];},
+        /*  A critical hit's damage by attacker a (with attack), before armor, in its two
+            parts (see above): {crit: its weapon's range (or what's thrown or shot: see
+            attackDamage) rolled as rollDamage does, without its damage bonus, at least 1;
+            rest: the most its weapon does, with its damage bonus (not below 0)}. */
+        critDamage: function(a, attack) {
+            const [[min, max]] = this.attackDamage(a, attack);
+            return {
+                crit:Math.max(1, rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll())),
+                rest:this.critRest(a, attack)
+            };
+        },
+        
+        /*  A critical hit's second part (see critDamage): the most attacker a's weapon does,
+            with its damage bonus, not below 0. */
+        critRest: function(a, attack) {
+            const [[, max], rule] = this.attackDamage(a, attack);
+            return Math.max(0, max + this.attackRule(rule, a, attack));
+        },
+        
+        /*  What a hit by attacker a (with attack) does against armor (see armorAgainst for
+            what gets through), critical if crit: {crit: a critical hit's critical part,
+            which armor doesn't stop (0 if not one), rolled: the rest, before armor, dmg: what
+            of it gets through, total: crit + dmg} (see critDamage, rollDamage). */
+        hitDamage: function(a, attack, crit, armor) {
+            const parts = crit ? this.critDamage(a, attack) : {crit:0, rest:this.rollDamage(a, attack)},
+                dmg = Math.max(0, parts.rest - armor);
+            return {crit:parts.crit, rolled:parts.rest, dmg, total:parts.crit + dmg};
+        },
         
         /*  Piece p's luck, for criticals and fumbles: its Luck's value (see Skills.js); a
             wall's or a fixture's (anything with no species), 0. */
@@ -869,34 +893,37 @@
             that a hit does k. Worked out from the damageRoll rule over an even grid of
             ODDS_STEPS by ODDS_STEPS rolls, so it's exact for one roll over a range whose
             size divides ODDS_STEPS, and close otherwise. With critShare (0 to 1), that share
-            of the hits are critical hits (see rollDamage, critBonus). */
+            of the hits are critical hits (see critDamage, hitDamage). */
         damageOdds: function(a, d, attack, critShare = 0) {
             const [min, max] = this.damageRange(a, attack),
                 armor = this.armorAgainst(a, this.armorOf(d), attack),
                 rules = this.gameMap.rules,
-                memo = rules.damageRoll + '|' + min + '|' + max;
-            let raw = ROLL_ODDS.get(memo);
-            if (!raw) {
-                const each = 1 / (ODDS_STEPS * ODDS_STEPS);
-                raw = [];
-                for (let i = 0; i < ODDS_STEPS; i++) {
-                    for (let j = 0; j < ODDS_STEPS; j++) {
-                        const k = rolled(rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS);
-                        raw[k] = (raw[k] ?? 0) + each;
+                // (How likely each roll of min to max is, worked out once)
+                rollOdds = (min, max) => {
+                    const memo = rules.damageRoll + '|' + min + '|' + max;
+                    let raw = ROLL_ODDS.get(memo);
+                    if (!raw) {
+                        const each = 1 / (ODDS_STEPS * ODDS_STEPS);
+                        raw = [];
+                        for (let i = 0; i < ODDS_STEPS; i++) {
+                            for (let j = 0; j < ODDS_STEPS; j++) {
+                                const k = rolled(rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS);
+                                raw[k] = (raw[k] ?? 0) + each;
+                            }
+                        }
+                        ROLL_ODDS.set(memo, raw);
                     }
-                }
-                ROLL_ODDS.set(memo, raw);
+                    return raw;
+                },
+                odds = [],
+                add = (at, v) => {odds[at] = (odds[at] ?? 0) + v;};
+            rollOdds(min, max).forEach((v, k) => add(Math.max(0, k - armor), v * (1 - critShare)));
+            // (A critical hit: its weapon's range rolled, at least 1, through armor, and the rest)
+            if (critShare > 0) {
+                const [[rawMin, rawMax]] = this.attackDamage(a, attack),
+                    rest = Math.max(0, this.critRest(a, attack) - armor);
+                rollOdds(rawMin, rawMax).forEach((v, k) => add(Math.max(1, k) + rest, v * critShare));
             }
-            const odds = [],
-                bonus = critShare > 0 ? this.critBonus(a, attack) : 0,
-                add = (k, v) => {
-                    const at = Math.max(0, k - armor);
-                    odds[at] = (odds[at] ?? 0) + v;
-                };
-            raw.forEach((v, k) => {
-                add(k, v * (1 - critShare));
-                if (critShare > 0) add(k + bonus, v * critShare);
-            });
             return Array.from(odds, v => v ?? 0);
         },
         
@@ -960,15 +987,15 @@
                     if (outcome === OUTCOME_FUMBLE) broken = this.fumble(a, attack);
                 } else {
                     if (crit) this.fx(d.x, d.y, i18n('fx-crit'), '--dmg', {});
-                    const rolledDmg = this.rollDamage(a, attack, crit),
-                        armor = this.armorAgainst(a, this.armorOf(d), attack),
-                        dmg = Math.max(0, rolledDmg - armor);
-                    if (rolledDmg > 0 && armor > 0) {
-                        this.defended(d, a, this.armorSkills(d), Math.min(rolledDmg, armor) / rolledDmg);
+                    // (A critical hit's critical part gets through armor: see hitDamage)
+                    const armor = this.armorAgainst(a, this.armorOf(d), attack),
+                        hit = this.hitDamage(a, attack, crit, armor);
+                    if (hit.rolled > 0 && armor > 0) {
+                        this.defended(d, a, this.armorSkills(d), Math.min(hit.rolled, armor) / hit.rolled);
                     }
-                    if (dmg > 0) {
-                        this.logCombat({kind:'hit', ...entry, dmg});
-                        lost = this.damage(d, dmg, a, this.attackSkill(a, attack));
+                    if (hit.total > 0) {
+                        this.logCombat({kind:'hit', ...entry, dmg:hit.total});
+                        lost = this.damage(d, hit.dmg, a, this.attackSkill(a, attack), {crit:hit.crit});
                     } else {
                         this.logCombat({kind:'soak', ...entry});
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
@@ -998,11 +1025,10 @@
         },
         
         /*  Piece p's max HP worked out again (after a level or stats changed), its HP going
-            up by as much as it does. */
+            with it: its max less its wounds (see Vitals.js, Wounds). */
         updateMaxHp: function(p) {
-            const hp = p.vitals.hp, was = hp.baseMax;
-            hp.setBounds(this.vitalBounds(p, 'hp'));
-            hp.adjValue(Math.max(0, hp.baseMax - was));
+            p.vitals.hp.setBounds(this.vitalBounds(p, 'hp'));
+            this.syncHp(p);
         },
         
         /*  The range piece p's stat can be in: [min, max], from its species. */

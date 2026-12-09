@@ -61,7 +61,7 @@ JS.Packages(file => {
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.woundTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -98,7 +98,7 @@ JS.Packages(file => {
         'hc.FAVORED_VARS'
     );
     file(MODEL_ROOT + 'NumericStat.js').provides('hc.NumericStat','hc.AbsoluteMaxModifier').requires('hc.VITAL_UNIT');
-    file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT');
+    file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals','hc.woundTypes').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT','hc.Subtypes');
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires(
         'hc.attrs','hc.STAT_VARS','hc.SLEEP_VARS','hc.NEEDS','hc.VITAL_UNIT','hc.NumericStat',
         'hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED',

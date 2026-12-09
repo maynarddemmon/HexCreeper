@@ -16,15 +16,47 @@
                stats
     
     A piece dies when its HP comes to its min (see Game.damage). HP is shown in whole
-    points (hpShown): rounded down, but at least 1 while it's alive. */
+    points (hpShown): rounded down, but at least 1 while it's alive.
+    
+    Wounds: what a piece's HP has lost is its wounds (piece.wounds, saved with it, oldest
+    first: [{id, type, amount, isCrit, bandaged}], amount in points), its HP its max less
+    them, so a piece whose max goes up (a level) has as much more HP. Each loss is a
+    wound of its type (rules.json5's "woundTypes": an attack's or a harm's is an injury,
+    a fall's a crush, a gas's or a drink's poison, a need's that need's), but one of a
+    type that aggregates (a need, poison, disease) adds to the one of its type already
+    there, if there's one (see addWound). A critical wound (isCrit: a critical hit's)
+    takes its amount off HP's max too (one MODIFIER_CRITICAL modifier, all of them
+    together), so nothing heals the piece past it but what heals critical wounds. Healing
+    closes wounds, oldest first, the critical ones first if it heals those (crit), and
+    only those of the types it treats; partly, a wound is left the smaller (see heal).
+    Healing that heals critical wounds: a bandage (First Aid, one wound at a time, of a
+    type a bandage treats: see SkillUses.js) and holy water (healsCrit: see Items.js);
+    nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
+    point, at least (see syncHp). */
 (pkg => {
     'use strict';
     
     const {
-            isObj, NumericStat, VITAL_UNIT, NEEDS
+            isObj, NumericStat, AbsoluteMaxModifier, Subtypes, VITAL_UNIT, NEEDS, MODIFIER_CRITICAL, WOUND_INJURY
         } = pkg,
         
-        {floor:mathFloor, max:mathMax, round:mathRound} = Math;
+        {floor:mathFloor, max:mathMax, min:mathMin, round:mathRound} = Math,
+        
+        isFlag = v => v === undefined || typeof v === 'boolean',
+        
+        /*  What critical wounds take off HP's max (see above): one to a stat, set whole each
+            time (see syncHp). */
+        Critical = new JS.Class('Critical', AbsoluteMaxModifier, {isUnique:() => true}),
+        
+        // A wound's amount, kept to hundredths of a point
+        hundredths = n => mathRound(n * VITAL_UNIT) / VITAL_UNIT;
+    
+    AbsoluteMaxModifier.register(MODIFIER_CRITICAL, Critical);
+    
+    /*  The types of wound (rules.json5's "woundTypes": see Wounds, above): {name, aggregates
+        (a wound of it adds to the one of its type there), bandage (a bandage treats it)}. */
+    pkg.woundTypes = new Subtypes('wound type', e => [e.aggregates, e.bandage].every(isFlag) ?
+        {aggregates:e.aggregates === true, bandage:e.bandage === true} : null);
     
     pkg.Vitals = new JS.Module('Vitals', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -35,7 +67,12 @@
                 const has = NEEDS.filter(n => v?.[n] !== undefined);
                 return isObj(v) && NumericStat.isData(v.hp) && (has.length === 0 || has.length === NEEDS.length) &&
                     has.every(n => NumericStat.isData(v[n]));
-            }
+            },
+            
+            /*  Whether a piece's wounds as saved make sense (see Wounds, above). */
+            isWounds: v => Array.isArray(v) && v.every(w => isObj(w) && Number.isInteger(w.id) &&
+                typeof w.type === 'string' && Number.isFinite(w.amount) && w.amount > 0 &&
+                typeof w.isCrit === 'boolean' && (w.bandaged === undefined || typeof w.bandaged === 'boolean'))
         },
         
         // ---- Bounds ----
@@ -66,11 +103,14 @@
         syncVitals: function(p) {
             const vitals = p.vitals ?? {};
             for (const id of [...NEEDS, 'hp']) vitals[id]?.setBounds(this.vitalBounds(p, id));
+            if (vitals.hp && p.wounds) this.syncHp(p);
         },
         
-        /*  Piece p gets its vitals: HP at its max (and no needs: see Needs.giveNeeds). */
+        /*  Piece p gets its vitals: HP at its max, no wounds (and no needs: see
+            Needs.giveNeeds). */
         giveVitals: function(p) {
             p.vitals = {hp:new NumericStat()};
+            p.wounds = [];
             this.syncVitals(p);
             p.vitals.hp.setValue(Infinity);
         },
@@ -108,8 +148,17 @@
         /*  Piece p's max HP in whole points, as it's shown. */
         maxHpShown: function(p) {return mathFloor(this.maxHpOf(p));},
         
-        /*  Piece p's HP is set to hp points (kept within its bounds). */
-        setHp: function(p, hp) {p.vitals.hp.setValue(mathRound(VITAL_UNIT * hp));},
+        /*  Piece p's HP is set to hp points (kept within its bounds): its wounds, one
+            injury for what it's lost of its max, or none. */
+        setHp: function(p, hp) {
+            const stat = p.vitals.hp;
+            p.wounds = [];
+            stat.removeModifier(stat.findModifier(MODIFIER_CRITICAL));
+            const lost = (stat.effectiveMax - mathMax(stat.min, mathMin(stat.effectiveMax, mathRound(VITAL_UNIT * hp)))) /
+                VITAL_UNIT;
+            if (lost > 0) this.addWound(p, WOUND_INJURY, lost);
+            this.syncHp(p);
+        },
         
         /*  Piece p's max HP is fixed at n points (as a profile's hp fixes it), and its HP set
             to hp (its max, if not given). */
@@ -119,17 +168,79 @@
             this.setHp(p, hp);
         },
         
-        /*  Whether piece p has less HP than its max. */
-        isHurt: function(p) {return !p.vitals.hp.isFull();},
+        /*  Whether piece p has a wound that healing (opts: see heal) would close: by
+            default, one that isn't critical (it has less HP than its max). */
+        isHurt: function(p, opts = {}) {return (p.wounds ?? []).some(w => this._heals(w, opts));},
         
-        /*  Piece p's HP goes up by up to n points (no more than its max), and it makes
-            back blood for them (see Liquids.restoreBlood). Returns how many whole points
-            that shows (see hpShown). */
-        heal: function(p, n) {
-            const was = this.hpShown(p), before = p.vitals.hp.value;
-            p.vitals.hp.adjValue(mathRound(VITAL_UNIT * n));
+        /** @private Whether healing with opts (see heal) closes wound w. */
+        _heals: (w, {crit = false, treats = null} = {}) => (crit || !w.isCrit) && (!treats || treats(w)),
+        
+        /*  Piece p's HP goes up by up to n points: its wounds closing (see Wounds, above),
+            oldest first, its critical ones first if crit (healing that heals critical
+            wounds), only those treats (wound => whether it treats it) says, if given; and
+            it makes back blood for them (see Liquids.restoreBlood). Returns how many whole
+            points that shows (see hpShown). */
+        heal: function(p, n, {crit = false, treats = null} = {}) {
+            const was = this.hpShown(p), before = p.vitals.hp.value,
+                wounds = p.wounds ?? [],
+                order = [...crit ? wounds.filter(w => w.isCrit) : [], ...wounds.filter(w => !w.isCrit)]
+                    .filter(w => this._heals(w, {crit, treats}));
+            let left = hundredths(n);
+            for (const w of order) {
+                if (left <= 0) break;
+                const closed = Math.min(left, w.amount);
+                w.amount = hundredths(w.amount - closed);
+                left = hundredths(left - closed);
+            }
+            p.wounds = wounds.filter(w => w.amount > 0);
+            this.syncHp(p);
             this.restoreBlood(p, (p.vitals.hp.value - before) / VITAL_UNIT);
             return this.hpShown(p) - was;
+        },
+        
+        // ---- Wounds (see above) ----
+        /*  Piece p takes a wound of type (see woundTypes) of amount points (no more than the
+            HP it has: what it loses), critical if isCrit: added to its wounds, or, of a type
+            that aggregates (and not critical), to the one of its type there. Its HP comes
+            down by it (to its min: then it's dead, see Game.hurt). Returns the points it
+            lost. */
+        addWound: function(p, type, amount, isCrit = false) {
+            const stat = p.vitals.hp,
+                lost = hundredths(Math.min(amount, (stat.value - stat.min) / VITAL_UNIT));
+            if (!(lost > 0)) return 0;
+            const wounds = p.wounds ??= [],
+                same = !isCrit && pkg.woundTypes.get(type)?.aggregates ? wounds.find(w => w.type === type && !w.isCrit) : null;
+            if (same) {
+                same.amount = hundredths(same.amount + lost);
+            } else {
+                p.woundSeq = (p.woundSeq ?? 0) + 1;
+                wounds.push({id:p.woundSeq, type, amount:lost, isCrit});
+            }
+            this.syncHp(p, true);
+            return lost;
+        },
+        
+        /*  How much piece p's wounds come to, in points: all of them, or only its critical
+            ones (crit true). */
+        woundTotal: function(p, crit = false) {
+            return hundredths((p.wounds ?? []).filter(w => !crit || w.isCrit).reduce((n, w) => n + w.amount, 0));
+        },
+        
+        /*  Piece p's HP worked out from its wounds (see above): its critical ones off its
+            max, and its HP its max less the rest. Not to its min (a kill) unless mayKill:
+            a lower max alone leaves it a hundredth. */
+        syncHp: function(p, mayKill = false) {
+            const stat = p.vitals.hp,
+                crit = mathRound(VITAL_UNIT * this.woundTotal(p, true)),
+                mod = stat.findModifier(MODIFIER_CRITICAL);
+            if (mod && !crit) {
+                stat.removeModifier(mod);
+            } else if (crit && mod?.value !== -crit) {
+                stat.removeModifier(mod);
+                stat.addModifier({type:MODIFIER_CRITICAL, value:-crit, description:''});
+            }
+            const v = stat.effectiveMax - mathRound(VITAL_UNIT * (this.woundTotal(p) - this.woundTotal(p, true)));
+            stat.setValue(mayKill ? v : mathMax(stat.min + 1, v));
         },
         
         // ---- Over time ----

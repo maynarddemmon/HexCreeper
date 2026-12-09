@@ -80,7 +80,7 @@
             NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
             STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS, approach
+            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS, approach, WOUND_INJURY
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -299,8 +299,16 @@
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     if (this.effectOn(p, EFFECT_SLEEPING)) this.sleepTurn(p);
                     // (Sleeping, it heals as if its hunger were high: see Sleep, above.)
-                    const sleepHeals = this.isSleeping(p) && this.needLevel(p, 'hunger') !== 'high';
-                    this.changeHp(p, this.needsEffect(p, 'Hp') + (sleepHeals ? this.needRule('hungerHighHp', p) : 0));
+                    // (What each need takes is a wound of its own type, and what they give heals:
+                    // see Vitals.js, Wounds)
+                    const sleepHeals = this.isSleeping(p) && this.needLevel(p, 'hunger') !== 'high',
+                        effects = NEEDS.map(n => [n, this.needEffect(p, n, 'Hp')]);
+                    for (const [n, v] of effects) {
+                        if (v < 0 && this.pieces.has(p.id)) this.changeHp(p, v, n);
+                    }
+                    const gain = effects.reduce((t, [, v]) => t + Math.max(0, v), 0) +
+                        (sleepHeals ? this.needRule('hungerHighHp', p) : 0);
+                    if (gain > 0 && this.pieces.has(p.id)) this.changeHp(p, gain);
                 }
             }
         },
@@ -515,17 +523,18 @@
             return done;
         },
         
-        /*  Piece p's HP changes by delta points (with hundredths): gained up to its max, or
-            lost, which can kill it. It shows (and a loss hurts it: see Game.hurt) as the
-            whole points shown change (see Vitals.hpShown). */
-        changeHp: function(p, delta) {
+        /*  Piece p's HP changes by delta points (with hundredths): healed (see Vitals.heal:
+            with heal, its options, crit and treats), or lost, as a wound of type (see
+            Vitals.js: Wounds), which can kill it. It shows (and a loss hurts it: see
+            Game.hurt) as the whole points shown change (see Vitals.hpShown). */
+        changeHp: function(p, delta, type = WOUND_INJURY, heal = {}) {
             const d = Math.round(VITAL_UNIT * delta);
             if (d > 0) {
-                const n = this.heal(p, delta);
+                const n = this.heal(p, delta, heal);
                 if (n) this.fx(p.x, p.y, `+${n} HP`, '--heal', {});
             } else if (d < 0) {
                 const was = this.hpShown(p);
-                p.vitals.hp.adjValue(d);
+                this.addWound(p, type, -delta);
                 const lost = was - this.hpShown(p);
                 if (lost > 0) this.hurt(p, lost);
             }

@@ -159,6 +159,7 @@
                             }
                         }
                         pkg.effects.define(data.effects);
+                        pkg.woundTypes.define(data.woundTypes);
                         
                         // Items (after the materials they're made of)
                         pkg.items.define(data.items);

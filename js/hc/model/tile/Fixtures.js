@@ -453,13 +453,14 @@
         },
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
-            damage roll (a critical hit's, crit true: see Combat.rollDamage) less its DR,
+            damage roll less its DR (a critical hit's, crit true, its critical part through
+            it: see Combat.hitDamage),
             knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). */
         damageFixture: function(f, attacker, attack = null, crit = false) {
-            const dmg = this.rollDamage(attacker, attack, crit) -
-                this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack);
+            const dmg = this.hitDamage(attacker, attack, crit,
+                this.armorAgainst(attacker, this.fixtureType(f).material?.hardness ?? 0, attack)).total;
             let broken = false;
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
@@ -555,8 +556,8 @@
         },
         
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
-            piece of yours asleep there: see Needs.canRouse), 'bandage' (a hurt piece of yours
-            there: see SkillUses.canBandage), then the actions it can do to the fixture there
+            piece of yours asleep there: see Needs.canRouse), 'bandage:<wound id>' for each of
+            the wounds of a piece of yours there it can bandage (see SkillUses.canBandage), then the actions it can do to the fixture there
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
             canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
@@ -567,9 +568,9 @@
             if (!this.canAfford(p)) return [];
             const f = this.fixtureAt(x, y),
                 butcher = this.butcherables(p, x, y).map(it => pkg.SkillUses.BUTCHER + it.id);
-            if (x === p.x && y === p.y) {
-                return [...this.canBandage(p, p) ? ['bandage'] : [], ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
-            }
+            // (Each wound it can bandage: see SkillUses.bandageable)
+            const bandage = q => this.canBandage(p, q) ? this.bandageable(q).map(w => pkg.SkillUses.BANDAGE + w.id) : [];
+            if (x === p.x && y === p.y) return [...bandage(p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
                 known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y)),
@@ -577,7 +578,7 @@
                 reach = this.inReach(p, x, y);
             return [
                 ...q && this.canRouse(p, q) ? ['rouse'] : [],
-                ...q && this.canBandage(p, q) ? ['bandage'] : [],
+                ...q ? bandage(q) : [],
                 ...reach ? this.fixtureActions(p, f) : [],
                 ...this.canPickLock(p, f) ? ['pick-lock'] : [],
                 ...this.canHarvest(p, f) ? ['harvest'] : [],
@@ -601,7 +602,8 @@
             whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
-            if (name === 'bandage') return this.playerBandage(p, this.pieceAt(x, y));
+            const {BANDAGE} = pkg.SkillUses;
+            if (name.startsWith(BANDAGE)) return this.playerBandage(p, this.pieceAt(x, y), Number(name.slice(BANDAGE.length)));
             if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));
             if (name === 'harvest') return this.playerHarvest(p, this.fixtureAt(x, y));
             if (name.startsWith(pkg.SkillUses.BUTCHER)) {

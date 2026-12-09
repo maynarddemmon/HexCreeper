@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
 
-// Critical hits and fumbles (see Combat.js: critOdds, outcomeOf, rollDamage, fumble). The
+// Critical hits and fumbles (see Combat.js: critOdds, outcomeOf, critDamage, fumble). The
 // test rules have neither (critChance and fumbleChance 0): these tests set them.
 
 // The game's rules for them (data/rules.json5's)
@@ -52,24 +52,41 @@ test('a critical hit is a roll at or under its chance, a fumble one in the top o
     expect(r).toEqual(['crit', 'crit', 'hit', 'hit', 'miss', 'miss', 'fumble']);
 });
 
-test('a critical hit does its weapon\'s most on top of what\'s rolled, and says so', async ({page}) => {
+test('a critical hit: its weapon\'s range rolled, at least 1, a critical wound through armor; then its most with its damage bonus, less armor, a wound; it says so', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), club = g.makeItem('club');
+        const g = hc.app.game, c = g.getPlayerCore(), club = g.makeItem('club'), rules = g.gameMap.rules,
+            e = g.addPiece('core', 'enemy', 1, 0), out = {};
         g.addItem(c, club);
         g.playerEquip(c, club.id);
-        const [range] = g.attackDamage(c), n = g.combatRolls, plain = g.rollDamage(c);
-        g.combatRolls = n;
-        const crit = g.rollDamage(c, null, true),
-            e = g.addPiece('core', 'enemy', 1, 0);
-        e.fixedHp = 50;
+        Object.assign(rules, {critChance:'100', damageBonus:'2'});
         g.fixMaxHp(e, 50);
-        g.gameMap.rules.critChance = '100';
+        e.armor = 3;
         g.strike(c, e);
-        return {extra:crit - plain, most:range[1], log:g.combatLog.at(-2) ?? null, last:g.combatLog.at(-1)};
+        out.range = g.attackDamage(c)[0];
+        out.wounds = e.wounds.map(w => [w.amount, w.isCrit]);
+        out.max = g.maxHpOf(e);
+        out.hit = g.combatLog.findLast(l => l?.kind === 'hit');
+        // Armor stopping the rest: the critical wound alone
+        e.armor = 100;
+        g.strike(c, e);
+        out.through = e.wounds.slice(2).map(w => w.isCrit);
+        out.odds = g.damageOdds(c, e, null, 1).map((v, k) => v > 0 ? k : null).filter(k => k !== null);
+        // Nothing to roll: 1 all the same
+        hc.items.get('club').equip.damage = [0, 0];
+        out.least = g.critDamage(c, null).crit;
+        return out;
     });
-    expect(r.extra).toBe(r.most);
-    const hit = [r.log, r.last].find(e => e?.kind === 'hit');
-    expect(hit.crit).toBe(true);
+    const [crit, normal] = r.wounds;
+    expect(crit[1]).toBe(true);
+    expect(crit[0]).toBeGreaterThanOrEqual(r.range[0]);
+    expect(crit[0]).toBeLessThanOrEqual(r.range[1]);
+    expect(normal).toEqual([r.range[1] + 2 - 3, false]);
+    expect(r.max).toBe(50 - crit[0]);
+    expect([r.hit.crit, r.hit.dmg]).toEqual([true, crit[0] + normal[0]]);
+    expect(r.through).toEqual([true]);
+    expect(r.least).toBe(1);
+    // (All its armor stops the rest: what it can do is the club's range, through it)
+    expect(r.odds).toEqual([1, 2, 3, 4, 5, 6]);
 });
 
 test('a fumble: off balance till its next turn, a dropped weapon, or what\'s thrown broken', async ({page}) => {

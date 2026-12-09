@@ -548,6 +548,24 @@
 		"bloodLoss":"hp / maxHp * blood * 0.4"
 	},
 	
+	// The types of wound (see js/hc/model/Vitals.js: Wounds): each loss of HP is a wound of
+	// its type ("name" to show). "aggregates":true: a wound of it adds to the one of its
+	// type a piece has, if it has one (a need's, poison, disease), rather than being one
+	// of its own; "bandage":true: a bandage (First Aid) treats it. Attacks and harms give
+	// injuries (till attacks have damage types: cut, crush, burn...), falls crushes, gases
+	// and drink poison, each need its own.
+	"woundTypes":{
+		"injury":{"name":"injury", "bandage":true},
+		"cut":{"name":"cut", "bandage":true},
+		"crush":{"name":"crush", "bandage":true},
+		"burn":{"name":"burn", "bandage":true},
+		"poison":{"name":"poison", "aggregates":true},
+		"disease":{"name":"disease", "aggregates":true},
+		"thirst":{"name":"thirst", "aggregates":true},
+		"hunger":{"name":"hunger", "aggregates":true},
+		"fatigue":{"name":"fatigue", "aggregates":true}
+	},
+	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
 	// "icon", drawn above a piece that has it: one of img/icons', by name). "muted":true:
 	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere. What
