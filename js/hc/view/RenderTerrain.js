@@ -6,12 +6,12 @@
     const V = pkg.view,
         {ctx, game, cam, css, scaleAt, cellZ, heightOf, cutZ, focusZ} = V,
         
-        {cfg:{SHADOW, PERSPECTIVE, GRID_MIN_SIZE}, FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
+        {cfg:{SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES}, FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         {
             CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutColor, cutToHex, dataColor,
             drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea,
-            rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep
+            rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep, turning
         } = pkg.renderKit,
         
         // A cloud's haze (see drawTerrain): how strong it is, at the least, and more for each
@@ -58,6 +58,28 @@
         SPILL_GRID_HALF = 0.62,
         SPILL_LEVEL_EPS = 0.001, // how much higher (meters) the next cell has to be for it to wick up (see drawSpill)
         SPILL_POINTS = 40,
+        
+        // Bubbles on running water (see drawBubbles): how big one is at its biggest, across
+        // (world units: a cell is one across; none drawn where that's less than a pixel); how
+        // long one lasts (s, give or take a quarter); how fast it drifts, cells a second, for
+        // the water moving a cell a turn (as the square root of that), and at the most; how
+        // far from the middle of its cell, at the most, the middle of its drift is (none
+        // drifting slower than BUBBLE_SLOWEST: a pool's water hardly moving); how many
+        // there are on a cell, and with at least BUBBLE_MORE_MM a turn running through it;
+        // the least running through a cell that has them (mm a turn); how much of the
+        // liquid's color they are (the rest white), and how see-through at their biggest.
+        BUBBLE_SIZE = 0.06,
+        BUBBLE_LIFE = 2,
+        BUBBLE_PACE = 0.5,
+        BUBBLE_FASTEST = 0.25,
+        BUBBLE_SLOWEST = 0.03,
+        BUBBLE_SPREAD = 0.18,
+        BUBBLE_COUNT = 2,
+        BUBBLE_MORE = 3,
+        BUBBLE_MORE_MM = 1,
+        BUBBLE_LEAST = 0.05,
+        BUBBLE_TINT = 0.35,
+        BUBBLE_ALPHA = 0.8,
         
         // ---- Terrain ----
         // Whether (x, y) is a wall of the same solid as wall t, or a hole of the same kind as
@@ -426,8 +448,9 @@
             side (a meniscus), so it's lit the other way: shadowed facing the light,
             highlighted facing away (a blob too, where it touches that edge). Zoomed out, not a
             blob less than SPILL_MIN_PX across, nor highlights and shadows thinner than
-            SPILL_EDGE_MIN_PX. */
-        drawSpill = (spill, key, x, y, pts, cx, cy, sk, alpha) => {
+            SPILL_EDGE_MIN_PX. With flow ({current, now}: see drawBubbles), bubbles drifting
+            on it, under its highlights and shadows. */
+        drawSpill = (spill, key, x, y, pts, cx, cy, sk, alpha, flow = null) => {
             const full = spill.cover >= 1,
                 lit = SPILL_EDGE * sk >= SPILL_EDGE_MIN_PX;
             if (!full && 2 * Math.sqrt(blobShare(spill.cover) * HEX_AREA / Math.PI) * sk < SPILL_MIN_PX) return;
@@ -461,9 +484,14 @@
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.fillStyle = spill.color;
+            // (Bubbles drifting on it, in the path drawn: see drawBubbles)
+            const bubbles = () => {
+                if (flow && drawBubbles(spill, key, cx, cy, sk, flow.current, flow.now)) turning.bubbles = true;
+            };
             if (full) {
                 topPath(pts, cx, cy, 1 + 0.5 / (sk * HEX_RADIUS));
                 ctx.fill();
+                bubbles();
                 if (!lit) {
                     ctx.restore();
                     return;
@@ -514,6 +542,11 @@
                 ctx.beginPath();
                 path(own, 0, 0);
                 ctx.fill('evenodd');
+                if (flow) {
+                    bubbles();
+                    ctx.beginPath();
+                    path(own, 0, 0);
+                }
                 if (!lit) {
                     ctx.restore();
                     return;
@@ -547,6 +580,71 @@
                 }
             }
             ctx.restore();
+        },
+        
+        /*  Bubbles drifting on the liquid spilled on cell key (spill: see spillOf), the way
+            what runs through it goes (current: [x, y], mm a turn: see World.currents), as fast
+            as the water moves (what runs through it over how deep it is, cells a turn: as
+            BUBBLE_PACE its square root, cells a second, up to BUBBLE_FASTEST): BUBBLE_COUNT
+            of them (BUBBLE_MORE with BUBBLE_MORE_MM running through), each growing and
+            fading in, drifting, then shrinking and fading out, over BUBBLE_LIFE (give or take
+            a quarter, by the cell and the bubble), its drift somewhere about the cell's
+            middle (BUBBLE_SPREAD), somewhere else each time round; none slower than
+            BUBBLE_SLOWEST. Where it is and how big
+            is all of the time now (ms) and the cell, so nothing's kept. Pale in the
+            liquid's color, rimmed with it once they're big enough. In the path drawn so far
+            (the liquid's shape on it: clipped to it). On the screen, (cx, cy) the cell's
+            middle, sk a hex's size. None with less than BUBBLE_LEAST running through, or
+            where one would be less than a pixel across. Returns whether it drew any. */
+        drawBubbles = (spill, key, cx, cy, sk, current, now) => {
+            const [vx, vy] = current, flux = Math.hypot(vx, vy);
+            if (flux < BUBBLE_LEAST || BUBBLE_SIZE * sk < 1) return false;
+            const speed = Math.min(BUBBLE_FASTEST, BUBBLE_PACE * Math.sqrt(flux / Math.max(1, spill.depth * 1000)));
+            if (speed < BUBBLE_SLOWEST) return false;
+            const ux = vx / flux, uy = vy / flux,
+                [r, g, b] = rgbaOf(spill.color),
+                pale = n => Math.round(255 + (n - 255) * BUBBLE_TINT),
+                fill = `rgb(${pale(r)},${pale(g)},${pale(b)})`,
+                rim = `rgb(${r},${g},${b})`,
+                base = ctx.globalAlpha,
+                t = now / 1000,
+                cell = pkg.hashString(String(key)) >>> 0,
+                // (A number from 0 to 1, by a, b and c)
+                hash = (a, b, c) => {
+                    let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
+                    n = Math.imul(n ^ (n >>> 15), 0x2C1B3C6D);
+                    n = Math.imul(n ^ (n >>> 12), 0x297A2D39);
+                    return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+                };
+            ctx.save();
+            ctx.clip('evenodd');
+            for (let i = 0, n = flux >= BUBBLE_MORE_MM ? BUBBLE_MORE : BUBBLE_COUNT; i < n; i++) {
+                const life = BUBBLE_LIFE * (0.75 + 0.5 * hash(cell, i, 1)),
+                    p = t / life + hash(cell, i, 2),
+                    round = Math.floor(p),
+                    phase = p - round,
+                    // (Where its drift's middle is, this time round, and how far it drifts)
+                    a = 2 * Math.PI * hash(cell, i, 3 + 2 * round),
+                    d = BUBBLE_SPREAD * Math.sqrt(hash(cell, i, 4 + 2 * round)),
+                    along = speed * life * (phase - 0.5),
+                    px = cx + (d * Math.cos(a) + ux * along) * sk,
+                    py = cy + (d * Math.sin(a) + uy * along) * sk,
+                    swell = Math.sin(Math.PI * phase),
+                    rad = BUBBLE_SIZE / 2 * swell * sk;
+                if (rad < 0.25) continue;
+                ctx.globalAlpha = base * BUBBLE_ALPHA * swell;
+                ctx.beginPath();
+                ctx.arc(px, py, rad, 0, 2 * Math.PI);
+                ctx.fillStyle = fill;
+                ctx.fill();
+                if (rad >= 2) {
+                    ctx.lineWidth = Math.max(0.5, rad * 0.25);
+                    ctx.strokeStyle = rim;
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+            return true;
         },
         
         /*  A wall's outline, in color, along the edges of its top (pts, its corners on the
@@ -845,7 +943,11 @@
                 // basin), but not over where it's cut off
                 // (How high its top is: the liquid's, covering it all)
                 const zl = spill?.cover >= 1 ? Math.max(z, Math.min(z + spill.depth, cut)) : z,
-                    skl = zl > z ? s * scaleAt(zl) : sk;
+                    skl = zl > z ? s * scaleAt(zl) : sk,
+                    // (In sight, bubbles drifting on it the way it runs, if they're on: see
+                    // drawBubbles; not where it's cut off)
+                    current = spill && !dim && BUBBLES.on && zl < cut ? game.world.currents.get(key) : null,
+                    flow = current ? {current, now} : null;
                 if (spill) {
                     if (zl > z) {
                         const cxl = W2 + (wx - camX) * skl,
@@ -855,9 +957,9 @@
                             ptsl[2 * c] = W2 + (wx + CORNERS[c][0] - camX) * skl;
                             ptsl[2 * c + 1] = H2 + (wy + CORNERS[c][1] - camY) * skl;
                         }
-                        drawSpill(spill, key, x, y, ptsl, cxl, cyl, skl, veil ? 1 - rgbaOf(veil)[3] : 1);
+                        drawSpill(spill, key, x, y, ptsl, cxl, cyl, skl, veil ? 1 - rgbaOf(veil)[3] : 1, flow);
                     } else {
-                        drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
+                        drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1, flow);
                     }
                 }
                 

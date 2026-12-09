@@ -182,6 +182,25 @@ test('at the end of each turn what\'s spilled runs, in the maps in play; saved, 
     expect(r).toEqual({after:[998, 0], settling:true, still:true, same:true});
 });
 
+test('what runs through a cell is its current, the way it went: down a slope, downhill; none where nothing runs', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game,
+            top = (x, y, n) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:n}));
+        // (A slope down to the east, 10 cm a cell: down to the cells east and north-east of
+        // it)
+        for (let x = 0; x <= 8; x++) for (let y = -2; y <= 2; y++) top(x, y, 10 - x);
+        g.addToMix(3, 0, {water:5000});
+        g.flowStep(g.liveMaps());
+        const [vx, vy] = g.world.currents.get(g.key(3, 0)) ?? [0, 0],
+            out = {east:vx > 1 && Math.abs(vy) < vx, dry:g.world.currents.has(g.key(7, 2))};
+        // (Gone, once nothing runs there)
+        g.world.settling.clear();
+        g.flowStep(g.liveMaps());
+        return {...out, gone:g.world.currents.size};
+    });
+    expect(r).toEqual({east:true, dry:false, gone:0});
+});
+
 test('out of sight, with fog of war, a cell seen before is drawn and named as it was last seen, however what lies on it changes, till it\'s seen again; saved so', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, w = g.world, c = g.getPlayerCore(),

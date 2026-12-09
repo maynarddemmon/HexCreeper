@@ -127,6 +127,8 @@
                 // (What your pieces last saw on cells out of sight that have changed since,
                 // records, and those that were plain ground: see Terrain.seenTerrainAt)
                 ...this.rememberedToObj(m),
+                // (What ran through its cells, for the view: see World.currents)
+                currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
                 objectives:m.objectives.map(s => ({...s})),
@@ -149,6 +151,24 @@
                 remembered:packTerrain(mine.filter(([, t]) => t).map(([, t]) => t)),
                 rememberedPlain:packKeys(mine.filter(([, t]) => !t).map(([k]) => k))
             };
+        },
+        
+        /*  What ran through map m's cells (see World.currents), for mapToObj: {keys (packed:
+            see packKeys), v ([x, y, x, y...], each to a thousandth, in the keys' order)}. */
+        currentsToObj: function(m) {
+            const mine = [...this.world.currents].filter(([k]) => m.has(...keyCell(k))).sort((a, b) => a[0] - b[0]),
+                round = n => Math.round(n * 1000) / 1000;
+            return {keys:packKeys(mine.map(([k]) => k)), v:mine.flatMap(([, [x, y]]) => [round(x), round(y)])};
+        },
+        
+        /*  What ran through map m's cells (see currentsToObj), from mapToObj's currents, into
+            world: none from a save from before it, or one that makes no sense. */
+        currentsFromObj: function(o, m, world) {
+            if (!pkg.isObj(o) || !isArr(o.keys) || !o.keys.every(Number.isInteger) || !isArr(o.v) ||
+                o.v.length !== 2 * o.keys.length || !o.v.every(Number.isFinite)) return;
+            unpackKeys(o.keys).forEach((k, i) => {
+                if (m.has(...keyCell(k))) world.currents.set(k, [o.v[2 * i], o.v[2 * i + 1]]);
+            });
         },
         
         /*  Map m's quiet streams (see World.quiet) from mapToObj's quiet, into world: those
@@ -219,6 +239,7 @@
             for (const k of unpackKeys(o.settling)) world.settling.add(k);
             this.quietFromObj(o.quiet, m, world);
             this.rememberedFromObj(o, m, world);
+            this.currentsFromObj(o.currents, m, world);
             this.gasesFromObj(o.gases, m, world);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];

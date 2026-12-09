@@ -99,6 +99,11 @@
                         ({buffer name:mL} a turn, what its springs and sinks together put
                         into each of its map's buffers, on paper)}
             quietAt     key -> the quiet stream a cell or a spring's or drain's is of
+            currents    key -> [x, y]: what ran through a cell in the last turn's flow, mm,
+                        the way it went (world units: half of what it gave each cell round
+                        it and what each gave it, each the way from the one to the other);
+                        a quiet stream's as it was when it went quiet (see Flow.flowStep),
+                        for the view (see RenderTerrain.drawBubbles)
             remembered  key -> the terrain record of a cell as your pieces last saw it (null:
                         plain ground), for one out of sight what lies on which has changed
                         since (see Terrain.seenTerrainAt)
@@ -136,6 +141,7 @@
             this.settling = new Set();
             this.quiet = new Set();
             this.quietAt = new Map();
+            this.currents = new Map();
             this.remembered = new Map();
             this.gases = new Map();
         }

@@ -241,6 +241,7 @@ myt.I18N.setDictionary({
 "setting-combatLog":"Show the combat log",
 "setting-otherMapsGoals":"Show the goals of maps the selected piece isn't on",
 "setting-shadows":"Shadows",
+"setting-bubbles":"Bubbles on running water",
 "setting-units":"Weights and volumes in",
 "units-metric":"kg and liters",
 "units-imperial":"pounds and gallons",

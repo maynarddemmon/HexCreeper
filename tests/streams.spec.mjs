@@ -259,12 +259,15 @@ test('a stream gone steady goes quiet: its cells stop running, its springs and d
             springs = q.works.filter(k => w.fixtures.get(k)?.subtype === 'spring'),
             // (Its springs' cells among them, so they put nothing out)
             records = cells.map(k => w.terrain.get(k)),
+            currents = new Map(w.currents),
             before = water();
         for (let i = 0; i < 50; i++) step();
         const quiet = {
             settling:cells.some(k => w.settling.has(k)),
             unchanged:cells.every((k, i) => w.terrain.get(k) === records[i]),
             springsOn:springs.every(k => q.cells.has(k)),
+            // (What ran through it as it was: see World.currents)
+            currents:cells.some(k => w.currents.has(k)) && cells.every(k => w.currents.get(k) === currents.get(k)),
             // (What its springs and sinks do on paper, and drying elsewhere: none made or lost)
             kept:Math.abs(water() - before) < 1
         };
@@ -279,7 +282,8 @@ test('a stream gone steady goes quiet: its cells stop running, its springs and d
             [cq] = copy.world.quiet;
         const save = !!cq && [...cq.cells].sort().join() === cells.sort().join() &&
             cq.works.sort().join() === [...q.works].sort().join() && JSON.stringify(cq.net) === JSON.stringify(q.net) &&
-            cells.every(k => copy.world.quietAt.get(k) === cq);
+            cells.every(k => copy.world.quietAt.get(k) === cq) &&
+            cells.every(k => copy.world.currents.get(k)?.join() === w.currents.get(k)?.map(v => Math.round(v * 1000) / 1000).join());
         // Poured on, it wakes, all of it; drunk from, too; and with a spring's buffer short
         const [x, y] = hc.keyCell(cells[0]);
         g.addToMix(x, y, {water:100});
@@ -293,7 +297,7 @@ test('a stream gone steady goes quiet: its cells stop running, its springs and d
     });
     expect(r.turns).toBeLessThan(3000);
     expect(r.springs).toBeGreaterThan(0);
-    expect(r).toMatchObject({quiet:{settling:false, unchanged:true, springsOn:true, kept:true}, save:true,
+    expect(r).toMatchObject({quiet:{settling:false, unchanged:true, springsOn:true, currents:true, kept:true}, save:true,
         poured:true, drunk:true, short:true});
 });
 

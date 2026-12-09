@@ -64,6 +64,9 @@
         SPRING_SETTLE_TURNS = 30, // ...with springs, which keep it running
         STEADY_TURNS = 20,       // how many turns a stream's watched to see if it's steady (see quietSteady)
         STEADY_MM = 1,           // the most a cell of a steady stream changes in that, mm
+        CURRENT_LEAST = 0.01,    // less running through a cell than this, mm a turn, and it has no current (see World.currents)
+        // (The way to each cell round one, a unit long, world units)
+        UNITS = DIRS.map(([dx, dy]) => pkg.hex.center(dx, dy)),
         UNDRAWN_FULL = 1,        // the full (mm) of a fluid with no spill (see liquidOf)
         
         perMm = () => pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
@@ -236,6 +239,22 @@
             for (const k of r.works) w.quietAt.delete(k);
         },
         
+        /*  What ran through each cell in a turn's flow (moved: key -> [x, y], what it gave
+            and was given, see World.currents), in the maps live, becomes the world's
+            currents: with those of the quiet streams and the maps not in play, as they
+            were. */
+        keepCurrents: function(moved, live) {
+            const w = this.world, inPlay = new Set(live), currents = new Map();
+            for (const [k, v] of w.currents) {
+                const m = this.mapAt(...pkg.keyCell(k));
+                if (w.quietAt.has(k) || m && !inPlay.has(m)) currents.set(k, v);
+            }
+            for (const [k, [vx, vy]] of moved) {
+                if (Math.hypot(vx, vy) / 2 >= CURRENT_LEAST) currents.set(k, [vx / 2, vy / 2]);
+            }
+            w.currents = currents;
+        },
+        
         // Cell (x, y) is disturbed: the quiet stream it's of, if any, wakes (see above).
         wakeAt: function(x, y) {
             const r = this.world.quietAt.get(this.key(x, y));
@@ -356,11 +375,25 @@
         },
         
         /*  A turn's flow (see above), in the maps live (in play: see Game.liveMaps): what's
-            on each settling cell runs, then what dries there goes. Returns how many cells
-            gave some. */
+            on each settling cell runs, then what dries there goes; what ran through each
+            cell is its current (see World.currents). Returns how many cells gave some. */
         flowStep: function(live) {
-            const settling = this.world.settling;
-            if (!settling.size) return 0;
+            const settling = this.world.settling,
+                // (What ran through each cell: key -> [x, y], see keepCurrents)
+                moved = new Map(),
+                move = (k, [ux, uy], mm) => {
+                    const v = moved.get(k);
+                    if (v) {
+                        v[0] += ux * mm;
+                        v[1] += uy * mm;
+                    } else {
+                        moved.set(k, [ux * mm, uy * mm]);
+                    }
+                };
+            if (!settling.size) {
+                this.keepCurrents(moved, live);
+                return 0;
+            }
             const mm = perMm(),
                 inPlay = new Set(live),
                 // What's to lie on each cell that changes: key -> {x, y, t (its record now),
@@ -395,13 +428,13 @@
                 if (depth - liquid.film < SETTLED) continue;
                 // The lower cells round it, and how much it holds toward each, most first
                 const lower = [];
-                for (const [dx, dy] of DIRS) {
+                DIRS.forEach(([dx, dy], i) => {
                     const n = this.flowCell(x + dx, y + dy);
                     if (n && n.level < c.level) {
                         lower.push({x:x + dx, y:y + dy, n, q:(c.level - n.level) / 7 * liquid.flow,
-                            hold:holdToward(c, n, liquid, c.drop)});
+                            hold:holdToward(c, n, liquid, c.drop), u:UNITS[i]});
                     }
-                }
+                });
                 lower.sort((a, b) => b.hold - a.hold);
                 // (What it gives those it holds as much toward, together: what they'd take, or
                 // as much of it as leaves it its hold, shared by what each would)
@@ -416,11 +449,13 @@
                 if (depth - left < SETTLED) continue;
                 gave.add(k);
                 const from = mixAfter(k, x, y, c);
-                for (const {x:nx, y:ny, n, give} of lower) {
+                for (const {x:nx, y:ny, n, give, u} of lower) {
                     if (!(give > 0)) continue;
-                    const nk = this.key(nx, ny),
-                        // (A hole swallows it)
-                        to = n.hole ? null : mixAfter(nk, nx, ny, n),
+                    const nk = this.key(nx, ny);
+                    move(k, u, give);
+                    if (!n.hole) move(nk, u, give);
+                    // (A hole swallows it)
+                    const to = n.hole ? null : mixAfter(nk, nx, ny, n),
                         ml = give * mm;
                     for (const [part, has] of Object.entries(liquid.parts)) {
                         const v = ml * has / liquid.ml;
@@ -457,6 +492,7 @@
                 this.rememberSeen(x, y);
                 this.world.terrain.set(k, this.makeTerrain(x, y, {...t, mix}));
             }
+            this.keepCurrents(moved, live);
             // (Running onto a quiet stream wakes it: see above)
             for (const k of gained) {
                 settling.add(k);

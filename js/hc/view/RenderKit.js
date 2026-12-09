@@ -288,8 +288,10 @@
         },
         
         // Whether a teleporter's turning in this frame (see RenderCells.js: drawTeleporter),
-        // and the timer to draw the next, if one's set (see Render.js: render)
-        turning = {on:false, timer:null};
+        // whether bubbles are drifting on running water in it (bubbles: see
+        // RenderTerrain.drawBubbles), and the timer to draw the next, if one's set (see
+        // Render.js: render)
+        turning = {on:false, bubbles:false, timer:null};
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     pkg.renderKit = {

@@ -372,7 +372,7 @@
         path, links, pieces and effects. */
     V.render = (now) => {
         V.rafPending = false;
-        turning.on = false;
+        turning.on = turning.bubbles = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
         // map (see Game.getSelected); and on the piece, if it's following it (see follow)
@@ -392,12 +392,13 @@
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
         if (game.effects.length || game.motions.length || panning || focusing) {
             draw();
-        } else if (turning.on && !turning.timer) {
-            // (Turning teleporters on screen: drawn again, but no oftener than FRAME_MS)
+        } else if ((turning.on || turning.bubbles) && !turning.timer) {
+            // (Turning teleporters or bubbles on running water on the screen: drawn again,
+            // but no oftener than their FRAME_MS)
             turning.timer = setTimeout(() => {
                 turning.timer = null;
                 draw();
-            }, TELEPORTER.FRAME_MS);
+            }, turning.on ? TELEPORTER.FRAME_MS : pkg.cfg.BUBBLES.FRAME_MS);
         }
         
         // Update HUD

@@ -336,3 +336,34 @@ test('drawn together: cells next to each other with the same fluid, each coverin
         expect(s).toBeLessThan(0.65);
     }
 });
+
+test('bubbles drift on running water in sight, the way it runs, as fast as it does; none on still water, out of sight, with them off, or zoomed out where they\'d be under a pixel', async ({page}) => {
+    // (Water 50 mm deep on three cells, full, each far from the others: one with water
+    // running through it east, 5 mm a turn, one with a trickle too slow to show, one still)
+    await put(page, [[2, {water:50}], [40, {water:50}], [80, {water:50}]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), {turning} = hc.renderKit,
+            k = dx => g.key(c.x + dx, c.y);
+        g.world.currents.set(k(2), [5, 0]);
+        g.world.currents.set(k(40), [0.001, 0]);
+        // What's drawn on cell dx, its pixels, at time now; and whether bubbles were drawn
+        const at = (dx, now, size = 90) => {
+            V.panTo(...hc.hex.center(c.x + dx, c.y), false, size);
+            V.stopPan();
+            V.render(now);
+            const ctx = V.canvas.getContext('2d'), d = V.dpr, [sx, sy] = V.cellCenter(c.x + dx, c.y),
+                n = Math.round(0.3 * size * d);
+            return [[...ctx.getImageData(Math.round(sx * d) - n, Math.round(sy * d) - n, 2 * n, 2 * n).data].join(), turning.bubbles];
+        };
+        const [a, running] = at(2, 1000), [b] = at(2, 1600), [, slow] = at(40, 1000), [, still] = at(80, 1000),
+            [, tiny] = at(2, 1000, 12);
+        hc.cfg.BUBBLES.on = false;
+        const [, off] = at(2, 1000);
+        hc.cfg.BUBBLES.on = true;
+        hc.cfg.VISION.fog = true;
+        g.cellsInSight = () => new Set();
+        const [, fogged] = at(2, 1000);
+        return {running, moved:a !== b, slow, still, tiny, off, fogged};
+    });
+    expect(r).toEqual({running:true, moved:true, slow:false, still:false, tiny:false, off:false, fogged:false});
+});
