@@ -455,7 +455,7 @@
 		// goes down (its ticks are added) every turn (TurnTick) and for each action point
 		// spent (ApTick). At or below its lower it's low, above its upper high, and at its
 		// min the low effects are MinMultiplier times as much. Low and high it adds its
-		// LowRecovery or HighRecovery to the piece's AP recovery, its LowHp or HighHp to its
+		// LowAPRecovery or HighAPRecovery to the piece's AP recovery, its LowHp or HighHp to its
 		// HP each turn, and its LowStats or HighStats to its stats: a formula for every stat,
 		// or {"stat":formula} for some (the rest 0). Its max HP follows what they do to con.
 		// (A need's own bounds are of the piece's own stats, not what needs make them.)

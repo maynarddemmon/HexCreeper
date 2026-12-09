@@ -23,7 +23,7 @@
     A need is low at or below its lower, high above its upper, and in between does
     nothing. Low or high it adds to:
         recovery  the action points the piece gets back each turn (thirstLowAPRecovery,
-                  thirstHighRecovery)
+                  thirstHighAPRecovery)
         HP        its HP each turn, at the end of the turn (thirstLowHp, thirstHighHp):
                   in hundredths, like HP itself (see Vitals.js), and HP lost this way can
                   kill it
@@ -168,7 +168,7 @@
             needs. */
         needLevel: function(p, need) {return p.vitals?.[need]?.level() ?? null;},
         
-        /*  What need does to what (Recovery or Hp; Stats: what it does to them all, added
+        /*  What need does to what (APRecovery or Hp; Stats: what it does to them all, added
             up) for piece p now, in points (see above): 0 in the middle, or without needs. */
         needEffect: function(p, need, what) {
             const level = this.needLevel(p, need);
@@ -183,7 +183,7 @@
             return retval;
         },
         
-        /*  What all piece p's needs do to what (Recovery or Hp), in points. */
+        /*  What all piece p's needs do to what (APRecovery or Hp), in points. */
         needsEffect: function(p, what) {
             return this.hasNeeds(p) ? NEEDS.reduce((n, need) => n + this.needEffect(p, need, what), 0) : 0;
         },

@@ -438,10 +438,10 @@ test('the info panel: a need\'s value is green while it does the piece good, red
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), b = n => g.needBounds(c, n);
-        g.gameMap.rules.thirstHighRecovery = '0.1';
+        g.gameMap.rules.thirstHighAPRecovery = '0.1';
         g.gameMap.rules.hungerLowHp = '-0.25';
         g.gameMap.rules.fatigueLowStats = '0';
-        g.gameMap.rules.fatigueLowRecovery = '0';
+        g.gameMap.rules.fatigueLowAPRecovery = '0';
         g.gameMap.rules.fatigueLowHp = '0';
         g.setNeed(c, 'thirst', b('thirst').max);
         g.setNeed(c, 'hunger', b('hunger').min);

@@ -585,7 +585,7 @@
         // (And what it carries: more for little, less for a lot: see
         // Items.encumbranceAPRecoveryFactor.)
         apRecovery: function(p) {
-            const base = this.apRule('apRecovery', p) + Math.round(AP_UNIT * this.needsEffect(p, 'Recovery'));
+            const base = this.apRule('apRecovery', p) + Math.round(AP_UNIT * this.needsEffect(p, 'APRecovery'));
             return Math.max(0, Math.round(base * this.encumbranceAPRecoveryFactor(p)));
         },
         

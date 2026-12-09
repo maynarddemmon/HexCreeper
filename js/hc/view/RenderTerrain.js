@@ -75,8 +75,9 @@
             drawSpill): its fluids with a spill (see items.json5), however little, as one,
             {main (the deepest of them), color (theirs, blended by how deep each is: an
             rgba, its alpha their opacity, a deep one's more), cover (how much of the cell it
-            covers, 0 to 1: each one's depth over its full, added up), under (the surface t
-            would have without them, drawn under it: blood on ice shows the ice)}; or null:
+            covers, 0 to 1: each one's depth over its full, added up), depth (theirs, in
+            meters), under (the surface t would have without them, drawn under it: blood on
+            ice shows the ice)}; or null:
             none, or on a surface that soaks them in (absorbs: mud). Pools and puddles alike,
             what a generator laid down too. Worked out once for each record. */
         spills = new WeakMap(),
@@ -108,7 +109,7 @@
                     }
                     const [r, g, b, a] = sum.map(n => n / depth);
                     v = {
-                        main:main.part, cover:Math.min(1, cover),
+                        main:main.part, cover:Math.min(1, cover), depth:depth / 1000,
                         color:`rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`,
                         under:game.surfaceFrom(t.solid, rest, game.mapAt(t.x, t.y) ?? game.gameMap, !!t.bed)
                     };
@@ -540,8 +541,24 @@
                 ctx.fill();
                 if (record) V.addDrawn(x, y, pts);
                 // What's spilled on it, as a blob (under the fog, faded as much as the fog
-                // covers)
-                if (spill) drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
+                // covers); covering it all, at its top (a pool's surface, not the floor of its
+                // basin), but not over where it's cut off
+                if (spill) {
+                    const zl = spill.cover >= 1 ? Math.max(z, Math.min(z + spill.depth, cut)) : z;
+                    if (zl > z) {
+                        const skl = s * scaleAt(zl),
+                            cxl = W2 + (wx - camX) * skl,
+                            cyl = H2 + (wy - camY) * skl,
+                            ptsl = new Array(12);
+                        for (let c = 0; c < 6; c++) {
+                            ptsl[2 * c] = W2 + (wx + CORNERS[c][0] - camX) * skl;
+                            ptsl[2 * c + 1] = H2 + (wy + CORNERS[c][1] - camY) * skl;
+                        }
+                        drawSpill(spill, key, x, y, ptsl, cxl, cyl, skl, veil ? 1 - rgbaOf(veil)[3] : 1);
+                    } else {
+                        drawSpill(spill, key, x, y, pts, cx, cy, sk, veil ? 1 - rgbaOf(veil)[3] : 1);
+                    }
+                }
                 
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
                 // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]; of

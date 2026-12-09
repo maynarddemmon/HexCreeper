@@ -11,8 +11,8 @@ const pinNeeds = page => page.evaluate(() => {
     for (const n of ['Thirst', 'Hunger', 'Fatigue']) {
         Object.assign(r, {['min' + n]:'0', ['lower' + n]:'25 * (con / 10)', ['upper' + n]:'75 * (con / 10)', ['max' + n]:'100 * (con / 10)'});
     }
-    set('thirst', {TurnTick:'-0.25', ApTick:'-0.05', LowRecovery:'-0.25', HighRecovery:'0.1', LowHp:'0', HighHp:'0', MinMultiplier:'2'});
-    set('hunger', {TurnTick:'-0.25', ApTick:'-0.05', LowRecovery:'0', HighRecovery:'0', LowHp:'-0.25', HighHp:'0.1', MinMultiplier:'2'});
+    set('thirst', {TurnTick:'-0.25', ApTick:'-0.05', LowAPRecovery:'-0.25', HighAPRecovery:'0.1', LowHp:'0', HighHp:'0', MinMultiplier:'2'});
+    set('hunger', {TurnTick:'-0.25', ApTick:'-0.05', LowAPRecovery:'0', HighAPRecovery:'0', LowHp:'-0.25', HighHp:'0.1', MinMultiplier:'2'});
     set('fatigue', {TurnTick:'-0.1', ApTick:'-0.15', LowStats:'0', HighStats:'0'});
     Object.assign(hc.items.get('mushroom_jerky'), {satiates:{'*':10}, quench:{'*':-2}, heals:{}, rests:{}});
     Object.assign(hc.items.get('centipede_jerky'), {satiates:{'*':15}, quench:{'*':-3}, heals:{}, rests:{}});

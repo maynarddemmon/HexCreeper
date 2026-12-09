@@ -1076,7 +1076,7 @@
                             const {lower, upper, max, baseMax} = game.needBounds(sel, n),
                                 scale = Math.max(max, baseMax);
                             // Its value green while it does the piece good, red while it does it harm
-                            const effect = ['Recovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
+                            const effect = ['APRecovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
                                 text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(max / VITAL_UNIT);
                             show(bars[n], v, max, text, [lower / scale, upper / scale], {
                                 textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText, baseMax
