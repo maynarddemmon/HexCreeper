@@ -154,19 +154,20 @@ test('drawn: a blob as much of the cell as it covers, the whole cell full, lit a
                 }
                 return hit / all;
             },
-            // (Just inside a cell's edge toward the cell (dx2, dy2) from it: its color, as
-            // [r, g, b])
-            edge = (dx, dx2, dy2 = 0) => {
-                const [sx, sy] = V.cellCenter(c.x + dx, c.y), [tx, ty] = V.cellCenter(c.x + dx + dx2, c.y + dy2),
-                    f = 0.45;
-                return px(sx + (tx - sx) * f, sy + (ty - sy) * f).slice(0, 3);
+            // (Just inside a cell's edge toward the cell (dx2, dy2) from it, f of the way to
+            // its middle, on the top of what's spilled there (a full one's drawn at its top:
+            // 60 mm up): its color, as [r, g, b])
+            edge = (dx, dx2, dy2 = 0, f = 0.48) => {
+                const [x, y] = [c.x + dx, c.y], z = V.cellZ(x, y) + 0.06,
+                    [wx, wy] = hc.hex.center(x, y), [tx, ty] = hc.hex.center(x + dx2, y + dy2);
+                return px(...V.worldToScreen(wx + (tx - wx) * f, wy + (ty - wy) * f, z)).slice(0, 3);
             },
             middle = dx => px(...V.cellCenter(c.x + dx, c.y)).slice(0, 3);
         return {
             shares:[2, 4, 6].map(share), middle:middle(10),
             // (Round the one alone: lighter along the edges facing the light, darker along
-            // those facing away; between the two full ones, as its middle)
-            round:hc.hex.dirs.map(([dx, dy]) => edge(10, dx, dy)), between:[edge(6, 1), edge(7, -1)]
+            // those facing away; between the two full ones, as its middle, off the grid line)
+            round:hc.hex.dirs.map(([dx, dy]) => edge(10, dx, dy)), between:[edge(6, 1, 0, 0.45), edge(7, -1, 0, 0.45)]
         };
     });
     // (About a fifth and three fifths of the cell, inside a circle that's a little less)
