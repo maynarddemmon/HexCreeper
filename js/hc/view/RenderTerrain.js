@@ -41,14 +41,20 @@
         SPILL_EDGE_MIN_PX = 1,
         
         SPILL_SHADE = 0.3,
-        // ...drawn together with the cell next to it (see pieceOf): the least of the edge an
-        // opening between them is, how far round (radians) a shape's drawn out toward its
-        // ends, and how many points go round it
-        SPILL_OPEN = 1 / 3,
-        SPILL_FUNNEL = 0.9,
-        SPILL_BAND_POINTS = 72,
-        SPILL_LOBE_GAP = 0.12,
-        TAU = 2 * Math.PI,
+        // ...drawn together with the cells next to it (see pieceOf): how far a cell's bump
+        // in the field reaches (world units), how much the ripple moves its edge, a full
+        // cell's weight, the steps a cell's weight is looked up by, and how finely the
+        // field's traced (squares each way, out so far from a cell's middle), how finely
+        // how much of a cell it covers is counted, and the halvings a weight's found by
+        SPILL_FIELD_REACH = 1,
+        SPILL_FIELD_NOISE = 0.12,
+        SPILL_FULL_WEIGHT = 4,
+        SPILL_WEIGHT_PASSES = 2,
+        SPILL_WEIGHTS = 400,
+        SPILL_GRID = 30,
+        SPILL_AREA_GRID = 18,
+        SPILL_WEIGHT_STEPS = 11,
+        SPILL_GRID_HALF = 0.62,
         SPILL_LEVEL_EPS = 0.001, // how much higher (meters) the next cell has to be for it to wick up (see drawSpill)
         SPILL_POINTS = 40,
         
@@ -183,12 +189,20 @@
         },
         
         // ---- Spills drawn together ----
-        /*  Whether what's spilled on cell (x, y) (spill: see spillOf) is drawn together with
-            the cells next to it (see pieceOf): by hex.dirs, how much of each it covers (as
-            blobShare has it: 1 full) where it has the same fluid on it (its main one), both
-            covering at least cfg.SPILL.drawnTogetherFluidCoverageThreshold, else 0; or null
-            if none is. */
+        /*  The cells next to cell (x, y) whose spill (see spillOf) is drawn together with
+            this one's (spill: see pieceOf): by hex.dirs, its spill where it has the same fluid
+            on it (its main one), both covering at least
+            cfg.SPILL.drawnTogetherFluidCoverageThreshold, else null; or null if none is. */
+        // (What's worked out for each cell in the drawing under way: see drawTerrain)
+        frame = {joins:new Map(), weights:new Map(), pieces:new Map()},
         joinsOf = (spill, x, y) => {
+            const k = pkg.cellKey(x, y);
+            if (frame.joins.has(k)) return frame.joins.get(k);
+            const v = cellJoins(spill, x, y);
+            frame.joins.set(k, v);
+            return v;
+        },
+        cellJoins = (spill, x, y) => {
             const least = pkg.cfg.SPILL.drawnTogetherFluidCoverageThreshold,
                 game = pkg.app.game;
             if (!(spill.cover >= least)) return null;
@@ -197,210 +211,189 @@
                 const next = spillOf(game.terrainAt(x + dx, y + dy)),
                     joined = next?.main === spill.main && next.cover >= least;
                 any ||= joined;
-                return joined ? blobShare(next.cover) : 0;
+                return joined ? next : null;
             });
             return any ? joins : null;
         },
         
-        // (Whether CORNERS go round the way angles grow, or the other way)
-        CORNERS_TURN = Math.sign(CORNERS[0][0] * CORNERS[1][1] - CORNERS[0][1] * CORNERS[1][0]),
-        
-        /*  The shape what's spilled on the cell keyed key, covering share of it (see
-            blobShare), is drawn as, drawn together with the cells next to it (joins: see
-            joinsOf): {rings ([[x, y], ...], world units from its middle, cut to the cell),
-            filled even-odd}. Each kept.
-            Where it's drawn together with a cell, the edge between them has an opening: a
-            stretch of it, from SPILL_OPEN of the edge (the thinner of the two at the
-            threshold) to all of it (full), about the edge's middle (off it a little, by a hash
-            of the two cells' keys, the same for both); running on round the corner to the
-            next edge's where the cell across that one is drawn together with it too (the
-            three of them meeting at the corner). The openings, end to end round the rim:
-            - less than half of it: it's the openings and what reaches out to them: a blob
-              (a circle with waves round it, by the cell's hash) with a wedge out to each
-              (see star), as big as covers its share; but with them on more than one side and
-              its share less than cfg.SPILL.drawnThroughFluidCoverageThreshold, a lobe toward
-              each side (none through its middle), sharing its share by how long they are,
-              if they don't come within SPILL_LOBE_GAP of each other (a thin dry slit);
-            - more than half: it's the whole cell but a dry patch toward each stretch of the
-              rim between them, sharing what it doesn't cover likewise, or with none, a dry
-              hole about its middle.
-            So two cells drawn together meet along the opening between them, and a run of
-            them, each that full, reads as one shape. */
-        pieces = new Map(),
-        pieceOf = (key, x, y, share, joins) => {
-            const k = key + ':' + Math.round(share * 1000) + ':' + joins.map(j => Math.round(j * 1000)).join();
-            let v = pieces.get(k);
-            if (v) return v;
-            if (pieces.size > 20000) pieces.clear();
-            const least = pkg.cfg.SPILL.drawnTogetherFluidCoverageThreshold,
-                through = pkg.cfg.SPILL.drawnThroughFluidCoverageThreshold,
-                rand = seededRand(key),
-                waves = [2, 3, 4].map(n => [n, 0.03 + 0.07 * rand(), 2 * Math.PI * rand()]),
-                wave = t => 1 + waves.reduce((s, [n, a, p]) => s + a * Math.sin(n * t + p), 0),
-                // Each opening, by edge: [from, to], along it from its corner to the next
-                // (0 to 1), or null
-                opens = joins.map((next, e) => {
-                    if (!next) return null;
-                    const [dx, dy] = pkg.hex.dirs[e],
-                        other = pkg.cellKey(x + dx, y + dy),
-                        width = SPILL_OPEN + (1 - SPILL_OPEN) * clamp((Math.min(share, next) - least) / (1 - least), 0, 1),
-                        // (Off the middle the same way for both: along the edge from the
-                        // lower key's side)
-                        jitter = (seededRand(Math.min(key, other) + ':' + Math.max(key, other))() - 0.5) *
-                            (1 - width) * 0.5 * (key < other ? 1 : -1),
-                        from = joins[(e + 5) % 6] ? 0 : 0.5 + jitter - width / 2,
-                        to = joins[(e + 1) % 6] ? 1 : 0.5 + jitter + width / 2;
-                    return [from, to];
-                }),
-                // (The point u round the rim: edge floor(u), u's fraction along it)
-                at = u => {
-                    const e = Math.floor(u) % 6, s = u - Math.floor(u),
-                        [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
-                    return [ax + (bx - ax) * s, ay + (by - ay) * s];
-                },
-                // The openings run together round the rim: [[from, to]] (see at: to past
-                // from, maybe past 6), in CORNERS' order
-                runs = [];
-            let first = opens.findIndex((o, e) => o && !(o[0] === 0 && opens[(e + 5) % 6]));
-            if (first < 0) first = 0;
-            for (let i = 0; i < 6; i++) {
-                const e = (first + i) % 6, o = opens[e];
-                if (!o) continue;
-                const last = runs[runs.length - 1];
-                if (last && o[0] === 0 && opens[(e + 5) % 6]?.[1] === 1) {
-                    last[1] = first + i + o[1];
-                } else {
-                    runs.push([first + i + o[0], first + i + o[1]]);
+        /*  Cells drawn together are one shape, smooth across their edges and within them:
+            where a field, each cell's bump (fieldBump: its weight, out to SPILL_FIELD_REACH,
+            a cell's width, so only the cells next to it reach into it) added up, comes to
+            at least 1, give or take SPILL_FIELD_NOISE (a ripple by where it is, see
+            fieldNoise, so its edge isn't round). A full cell's weight is SPILL_FULL_WEIGHT,
+            enough to cover the whole edge it shares; another's, as it has to be to cover as
+            much of its cell as it does, given the cells next to it drawn together with it at
+            theirs, worked out SPILL_WEIGHT_PASSES times over, each from the last (at first,
+            the weight that alone would: see baseWeight): less than 0 where they'd cover more
+            of it than that, so it has a dry hole in its middle. */
+        fieldBump = (w, d) => d >= SPILL_FIELD_REACH ? 0 : w * (1 - (d / SPILL_FIELD_REACH) ** 2) ** 3,
+        fieldNoise = (wx, wy) => (Math.sin(7.3 * wx + 2.1 * wy) + Math.sin(-3.7 * wx + 6.9 * wy + 1.7) +
+            Math.sin(2.9 * wx - 5.3 * wy + 4.1)) / 3,
+        // (The points the field's worked out at, about a cell's middle, and of them, those in
+        // it, for how much of it it covers)
+        GRID_STEP = 2 * SPILL_GRID_HALF / SPILL_GRID,
+        gridInside = (() => {
+            const inside = [], n = SPILL_AREA_GRID, step = 2 * SPILL_GRID_HALF / n;
+            for (let j = 0; j < n; j++) {
+                for (let i = 0; i < n; i++) {
+                    const px = -SPILL_GRID_HALF + (i + 0.5) * step, py = -SPILL_GRID_HALF + (j + 0.5) * step;
+                    if (NORMALS.every(([nx, ny]) => px * nx + py * ny <= HEX_APOTHEM * Math.hypot(nx, ny))) inside.push([px, py]);
                 }
             }
-            const wet = runs.reduce((s, [a, b]) => s + b - a, 0),
-                // (As stretches of the rim: [start, end, how long (edges)])
-                spans = runs.map(([a, b]) => [at(a), at(b), b - a]),
-                target = share * HEX_AREA,
-                sized = (make, want) => {
-                    // (As big as covers want: its radius found by halving)
-                    let lo = 0, hi = HEX_RADIUS * 2, poly = cutToHex(make(hi / 2), 0, 0);
-                    for (let i = 0; i < 14; i++) {
-                        const r = (lo + hi) / 2;
-                        poly = cutToHex(make(r), 0, 0);
-                        if (polyArea(poly) > want) {
-                            hi = r;
-                        } else {
-                            lo = r;
-                        }
+            return inside;
+        })(),
+        // (Alone, how much of its cell a weight covers, without the ripple: by SPILL_WEIGHTS steps)
+        weightCovers = Array.from({length:SPILL_WEIGHTS + 1}, (_, i) => {
+            const w = SPILL_FULL_WEIGHT * i / SPILL_WEIGHTS;
+            return gridInside.filter(([px, py]) => fieldBump(w, Math.hypot(px, py)) >= 1).length / gridInside.length;
+        }),
+        // The weight that alone covers share of a cell
+        baseWeight = share => {
+            if (share >= 1) return SPILL_FULL_WEIGHT;
+            const i = weightCovers.findIndex(c => c >= share);
+            return SPILL_FULL_WEIGHT * (i < 0 ? 1 : i / SPILL_WEIGHTS);
+        },
+        // (The field over cell (x, y), from its middle: its own weight w, the weights of the
+        // cells next to it, by hex.dirs (0 if not drawn together); less 1 and its ripple)
+        fieldAt = (x, y, w, around) => {
+            const [cx, cy] = pkg.hex.center(x, y);
+            return (px, py) => {
+                let f = fieldBump(w, Math.hypot(px, py));
+                for (let e = 0; e < 6; e++) {
+                    if (around[e]) f += fieldBump(around[e], Math.hypot(px - NORMALS[e][0], py - NORMALS[e][1]));
+                }
+                return f - 1 - SPILL_FIELD_NOISE * fieldNoise(cx + px, cy + py);
+            };
+        },
+        /*  Cell (x, y)'s weight (see above) after pass passes, its spill (see spillOf), the
+            cells next to it drawn together with it, joins (see joinsOf). Each kept. */
+        weights = new Map(),
+        weightOf = (x, y, spill, joins, pass = SPILL_WEIGHT_PASSES) => {
+            const share = blobShare(spill.cover);
+            if (share >= 1) return SPILL_FULL_WEIGHT;
+            if (pass === 0 || !joins) return baseWeight(share);
+            const fk = pkg.cellKey(x, y) * 8 + pass;
+            if (frame.weights.has(fk)) return frame.weights.get(fk);
+            const around = joins.map((j, e) => {
+                    if (!j) return 0;
+                    const [dx, dy] = pkg.hex.dirs[e];
+                    return weightOf(x + dx, y + dy, j, joinsOf(j, x + dx, y + dy), pass - 1);
+                }),
+                k = pkg.cellKey(x, y) + ':' + share + ':' + around.map(v => v.toFixed(4)).join();
+            let w = weights.get(k);
+            if (w === undefined) {
+                if (weights.size > 20000) weights.clear();
+                let lo = -SPILL_FULL_WEIGHT * 2, hi = SPILL_FULL_WEIGHT * 2;
+                for (let i = 0; i < SPILL_WEIGHT_STEPS; i++) {
+                    const mid = (lo + hi) / 2, f = fieldAt(x, y, mid, around),
+                        covers = gridInside.filter(([px, py]) => f(px, py) >= 0).length / gridInside.length;
+                    if (covers > share) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
                     }
-                    return poly;
-                },
-                // (A point toward stretch [a, b] of the rim from the middle, f of the way)
-                toward = ([a, b], f) => {
-                    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(mx, my) || 1;
-                    return [mx / d * HEX_APOTHEM * f, my / d * HEX_APOTHEM * f];
-                };
-            if (wet === 6) {
-                // A dry hole about its middle
-                const [ox, oy] = [(rand() - 0.5) * 0.1, (rand() - 0.5) * 0.1];
-                v = [hexRing(), sized(r => star(ox, oy, [], r, wave), (1 - share) * HEX_AREA)];
-            } else if (wet > 3) {
-                // The cell but a dry patch toward each stretch between the openings
-                const gaps = runs.map(([, b], i) => {
-                        const [a] = runs[(i + 1) % runs.length], next = a + (a < b ? 6 : 0);
-                        return [at(b), at(next), next - b];
-                    }).filter(g => g[2] > 1e-9),
-                    all = gaps.reduce((s, g) => s + g[2], 0) || 1;
-                v = [hexRing(), ...gaps.map(g => {
-                    const [ox, oy] = toward(g, 0.35);
-                    return sized(r => star(ox, oy, [g], r, wave), (1 - share) * HEX_AREA * g[2] / all);
-                })];
-            } else if (spans.length > 1 && share < through &&
-                !nearlyMeet(v = spans.map(s => {
-                    // A lobe toward each side, if they don't come near each other (else as below)
-                    const [ox, oy] = toward(s, 0.3);
-                    return sized(r => star(ox, oy, [s], r, wave), target * s[2] / wet);
-                }))) {
-                // (As they are)
-            } else {
-                // One shape out to them all, its middle drawn toward them
-                const [px, py] = spans.reduce(([sx, sy], s) => {
-                        const [tx, ty] = toward(s, 1);
-                        return [sx + tx, sy + ty];
-                    }, [0, 0]),
-                    n = Math.hypot(px, py) || 1,
-                    pull = Math.min(0.15, 0.15 * n / HEX_APOTHEM);
-                v = [sized(r => star(px / n * pull, py / n * pull, spans, r, wave), target)];
+                }
+                weights.set(k, w = (lo + hi) / 2);
             }
-            v = {rings:v};
-            pieces.set(k, v);
+            frame.weights.set(fk, w);
+            return w;
+        },
+        
+        /*  The piece of the shape what's spilled on cell (x, y) (spill: see spillOf) is part
+            of, drawn together with the cells next to it (joins: see joinsOf): [[[x, y], ...],
+            ...], rings (world units from its middle, cut to the cell; the field's outline,
+            traced over SPILL_GRID squares: see fieldRings), filled even-odd. Each kept. */
+        pieces = new Map(),
+        pieceOf = (spill, x, y, joins) => {
+            const fk = pkg.cellKey(x, y);
+            if (frame.pieces.has(fk)) return frame.pieces.get(fk);
+            const w = weightOf(x, y, spill, joins),
+                around = joins.map((j, e) => {
+                    if (!j) return 0;
+                    const [dx, dy] = pkg.hex.dirs[e];
+                    return weightOf(x + dx, y + dy, j, joinsOf(j, x + dx, y + dy));
+                }),
+                k = pkg.cellKey(x, y) + ':' + w.toFixed(4) + ':' + around.map(v => v.toFixed(4)).join();
+            let v = pieces.get(k);
+            if (!v) {
+                if (pieces.size > 20000) pieces.clear();
+                pieces.set(k, v = fieldRings(fieldAt(x, y, w, around)).map(ring => cutToHex(ring, 0, 0)).filter(r => r.length > 2));
+            }
+            frame.pieces.set(fk, v);
             return v;
         },
         
-        // (Whether any of rings come within SPILL_LOBE_GAP of each other: corner to corner,
-        // or one's inside another)
-        nearlyMeet = rings => rings.some((a, i) => rings.slice(i + 1).some(b =>
-            a.some(([ax, ay]) => b.some(([bx, by]) => Math.hypot(ax - bx, ay - by) < SPILL_LOBE_GAP)) ||
-            a.some(p => insideRing(b, p)) || b.some(p => insideRing(a, p)))),
-        insideRing = (ring, [px, py]) => {
-            let inside = false;
-            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-                const [xi, yi] = ring[i], [xj, yj] = ring[j];
-                if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside;
+        /*  The outline of where f (of a point from a cell's middle) is at least 0: closed
+            rings, traced across SPILL_GRID squares SPILL_GRID_HALF out from the middle each
+            way (marching squares, its saddles settled by the square's middle), what's past
+            them taken as outside. */
+        fieldRings = f => {
+            const n = SPILL_GRID, step = GRID_STEP, o = -SPILL_GRID_HALF,
+                v = new Float64Array((n + 1) * (n + 1));
+            for (let j = 0; j <= n; j++) {
+                for (let i = 0; i <= n; i++) {
+                    v[j * (n + 1) + i] = i === 0 || j === 0 || i === n || j === n ? -1 : f(o + i * step, o + j * step);
+                }
             }
-            return inside;
-        },
-        
-        // (The cell's own rim, as a ring)
-        hexRing = () => CORNERS.map(([x, y]) => [x, y]),
-        
-        /*  A ring round (ox, oy) (world units from the cell's middle): r out, times wave(t) at
-            angle t, but out past the rim across each of spans ([[start, end]]: stretches of
-            the rim, in CORNERS' order), meeting it at their ends, and drawn out toward those
-            ends over SPILL_FUNNEL each side of them; not cut to the cell. */
-        star = (ox, oy, spans, r, wave) => {
-            const angle = ([x, y]) => ((Math.atan2(y - oy, x - ox) % TAU) + TAU) % TAU,
-                arcs = spans.map(([a, b]) => {
-                    const [lo, hi] = CORNERS_TURN > 0 ? [a, b] : [b, a];
-                    return {lo:angle(lo), span:((angle(hi) - angle(lo)) % TAU + TAU) % TAU, ends:[lo, hi]};
-                }),
-                ts = Array.from({length:SPILL_BAND_POINTS}, (_, i) => TAU * i / SPILL_BAND_POINTS),
-                points = [];
-            for (const a of arcs) ts.push(a.lo, (a.lo + a.span) % TAU);
-            ts.sort((p, q) => p - q);
-            for (const t of ts) {
-                let rho = r * wave(t), end = null;
-                for (const a of arcs) {
-                    const into = ((t - a.lo) % TAU + TAU) % TAU;
-                    if (Math.abs(into) < 1e-9) {
-                        end = a.ends[0];
-                    } else if (Math.abs(into - a.span) < 1e-9) {
-                        end = a.ends[1];
-                    } else if (into < a.span) {
-                        rho = 2 * HEX_RADIUS;
-                    } else {
-                        // (Drawn out toward the nearer end)
-                        const before = TAU - into, after = into - a.span,
-                            [d, p] = before < after ? [before, a.ends[0]] : [after, a.ends[1]],
-                            w = clamp(1 - d / SPILL_FUNNEL, 0, 1), s = w * w * (3 - 2 * w),
-                            reach = Math.hypot(p[0] - ox, p[1] - oy);
-                        rho = Math.max(rho, reach * s + r * wave(t) * (1 - s));
+            const val = (i, j) => v[j * (n + 1) + i],
+                // (Where the outline crosses each side of a square, by its key)
+                cross = new Map(),
+                point = (key, i0, j0, i1, j1) => {
+                    let p = cross.get(key);
+                    if (!p) {
+                        const a = val(i0, j0), b = val(i1, j1), t = a / (a - b);
+                        cross.set(key, p = [o + (i0 + (i1 - i0) * t) * step, o + (j0 + (j1 - j0) * t) * step]);
+                    }
+                    return p;
+                },
+                links = new Map(), // side key -> the side keys it's joined to
+                link = (a, b) => {
+                    if (!links.has(a)) links.set(a, []);
+                    if (!links.has(b)) links.set(b, []);
+                    links.get(a).push(b);
+                    links.get(b).push(a);
+                };
+            for (let j = 0; j < n; j++) {
+                for (let i = 0; i < n; i++) {
+                    const c = (val(i, j) >= 0 ? 1 : 0) | (val(i + 1, j) >= 0 ? 2 : 0) |
+                            (val(i + 1, j + 1) >= 0 ? 4 : 0) | (val(i, j + 1) >= 0 ? 8 : 0);
+                    if (c === 0 || c === 15) continue;
+                    const side = [
+                            ['h' + i + ',' + j, i, j, i + 1, j], ['v' + (i + 1) + ',' + j, i + 1, j, i + 1, j + 1],
+                            ['h' + i + ',' + (j + 1), i, j + 1, i + 1, j + 1], ['v' + i + ',' + j, i, j, i, j + 1]
+                        ],
+                        mid = (val(i, j) + val(i + 1, j) + val(i + 1, j + 1) + val(i, j + 1)) / 4 >= 0,
+                        pairs = MARCHING[c] ?? (c === 5 ? (mid ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]]) :
+                            mid ? [[3, 0], [1, 2]] : [[0, 1], [2, 3]]);
+                    for (const [a, b] of pairs) {
+                        point(...side[a]);
+                        point(...side[b]);
+                        link(side[a][0], side[b][0]);
                     }
                 }
-                if (end) {
-                    if (!points.some(([x, y]) => x === end[0] && y === end[1])) points.push([end[0], end[1]]);
-                } else {
-                    points.push([ox + rho * Math.cos(t), oy + rho * Math.sin(t)]);
-                }
             }
-            return points;
+            const rings = [], seen = new Set();
+            for (const start of links.keys()) {
+                if (seen.has(start)) continue;
+                const ring = [];
+                let at = start, from = null;
+                while (at && !seen.has(at)) {
+                    seen.add(at);
+                    ring.push(cross.get(at));
+                    const next = links.get(at).find(k => k !== from && !seen.has(k));
+                    from = at;
+                    at = next;
+                }
+                if (ring.length > 2) rings.push(ring);
+            }
+            return rings;
         },
-        
-        // (A seeded random, mulberry32, by a hash of key)
-        seededRand = key => {
-            let seed = pkg.hashString(String(key)) >>> 0;
-            return () => {
-                seed = (seed + 0x6D2B79F5) >>> 0;
-                let n = Math.imul(seed ^ (seed >>> 15), seed | 1);
-                n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-                return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-            };
+        // (Marching squares: by which of a square's corners are in (bits 1, 2, 4, 8: its
+        // first, the next along, the far one, the last), the sides the outline joins (0 the
+        // first's, 1 the next's, 2 the far side, 3 the last's); 5 and 10, saddles, by its middle)
+        MARCHING = {
+            1:[[3, 0]], 2:[[0, 1]], 3:[[3, 1]], 4:[[1, 2]], 6:[[0, 2]], 7:[[3, 2]], 8:[[2, 3]],
+            9:[[0, 2]], 11:[[1, 2]], 12:[[1, 3]], 13:[[0, 1]], 14:[[3, 0]]
         },
         
         /*  Draws what's spilled on cell (x, y) (spill: see spillOf; key, its cell key) on its
@@ -473,22 +466,35 @@
                 // (Alone, a blob; drawn together with the cells next to it, its piece of the
                 // shape they make: see pieceOf)
                 const joins = joinsOf(spill, x, y),
-                    rings = joins ? pieceOf(key, x, y, blobShare(spill.cover), joins).rings : [blobOf(key, spill.cover)],
-                    path = (ox, oy) => {
-                        for (const ring of rings) {
-                            ring.forEach(([px, py], i) => {
-                                const X = cx + (px + ox) * sk, Y = cy + (py + oy) * sk;
-                                if (i) {
-                                    ctx.lineTo(X, Y);
-                                } else {
-                                    ctx.moveTo(X, Y);
-                                }
-                            });
-                            ctx.closePath();
+                    rings = joins ? pieceOf(spill, x, y, joins) : [blobOf(key, spill.cover)],
+                    // (For its light and shade, the whole shape it's part of near it: its piece
+                    // and those of the cells drawn together with it, each where it lies, a
+                    // full one all of its cell; so there's none along an edge it runs on
+                    // across, and what runs on across one is lit as one)
+                    own = [[0, 0, rings]],
+                    whole = joins ? [...own, ...joins.map((j, e) => {
+                        if (!j) return null;
+                        const [dx, dy] = pkg.hex.dirs[e];
+                        return [NORMALS[e][0], NORMALS[e][1],
+                            j.cover >= 1 ? [CORNERS] : pieceOf(j, x + dx, y + dy, joinsOf(j, x + dx, y + dy))];
+                    }).filter(Boolean)] : own,
+                    path = (shapes, ox, oy) => {
+                        for (const [mx, my, rs] of shapes) {
+                            for (const ring of rs) {
+                                ring.forEach(([px, py], i) => {
+                                    const X = cx + (px + mx + ox) * sk, Y = cy + (py + my + oy) * sk;
+                                    if (i) {
+                                        ctx.lineTo(X, Y);
+                                    } else {
+                                        ctx.moveTo(X, Y);
+                                    }
+                                });
+                                ctx.closePath();
+                            }
                         }
                     };
                 ctx.beginPath();
-                path(0, 0);
+                path(own, 0, 0);
                 ctx.fill('evenodd');
                 if (!lit) {
                     ctx.restore();
@@ -496,23 +502,21 @@
                 }
                 ctx.clip('evenodd');
                 // (Where it touches an edge with higher ground across it, lit the other way:
-                // left out of its own light and shade, then a band along that edge; and none
-                // along the edges it's drawn together with the next across)
-                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joins?.[e]),
-                    open = [0, 1, 2, 3, 4, 5].filter(e => joins?.[e]);
+                // left out of its own light and shade, then a band along that edge)
+                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joins?.[e]);
                 ctx.save();
-                if (wicks.length || open.length) {
+                if (wicks.length) {
                     ctx.beginPath();
                     ctx.rect(-1e6, -1e6, 2e6, 2e6);
-                    for (const e of [...wicks, ...open]) strip(e);
+                    for (const e of wicks) strip(e);
                     ctx.clip('evenodd');
                 }
                 // (Its edge facing the light: what moving it away from the light uncovers;
                 // and facing away, toward)
                 for (const [way, shade] of [[1, light], [-1, dark]]) {
                     ctx.beginPath();
-                    path(0, 0);
-                    path(way * ux * SPILL_EDGE, way * uy * SPILL_EDGE);
+                    path(whole, 0, 0);
+                    path(whole, way * ux * SPILL_EDGE, way * uy * SPILL_EDGE);
                     ctx.fillStyle = shade;
                     ctx.fill('evenodd');
                 }
@@ -627,6 +631,8 @@
             View.drawn). */
         drawTerrain = (cells, isKnown, inSight, src, shadows, record, now) => {
             if (!cells.length) return;
+            // (Afresh: what's spilled may have changed)
+            for (const memo of Object.values(frame)) memo.clear();
             const s = cam.size,
                 W = V.W,
                 H = V.H,

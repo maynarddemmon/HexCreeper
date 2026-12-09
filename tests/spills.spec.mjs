@@ -258,7 +258,7 @@ test('drawn: along an edge where the next cell stands higher (a bank, a wall), i
     expect(r.wall[r.e]).toBe(-1);
 });
 
-test('drawn together: cells next to each other with the same fluid, each covering at least the threshold, are one shape across the edge between them, each as much of its cell as it covers; with it all round, a dry hole in the middle', async ({page}) => {
+test('drawn together: cells next to each other with the same fluid, each covering at least the threshold, are one shape across the edge between them, each as much of its cell as it covers; with it all round, a dry hole about the middle', async ({page}) => {
     // Two of six tenths together; two of three tenths apart; a cell of seven tenths with
     // six round it
     await put(page, [[2, {blood:30}], [3, {blood:30}], [6, {blood:15}], [7, {blood:15}]]);
@@ -302,7 +302,16 @@ test('drawn together: cells next to each other with the same fluid, each coverin
         const out = {
             together:meet(c.x + 2, c.y), apart:meet(c.x + 6, c.y),
             shares:[share(c.x + 2, c.y), share(c.x + 3, c.y)],
-            hole:!red(px(...V.cellCenter(mx, my))),
+            // (Somewhere near its middle: the ripple moves it about)
+            hole:(() => {
+                const [hx, hy] = hc.hex.center(mx, my);
+                for (let r = 0; r <= 0.25; r += 0.05) {
+                    for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) {
+                        if (!red(px(...V.worldToScreen(hx + r * Math.cos(a), hy + r * Math.sin(a), 0)))) return true;
+                    }
+                }
+                return false;
+            })(),
             round:hc.hex.dirs.every(([dx, dy]) => meet(mx, my, dx, dy))
         };
         // (With the threshold above them, apart)
