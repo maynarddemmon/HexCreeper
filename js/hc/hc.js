@@ -248,6 +248,18 @@
             ZOOM_MIN:8,
             ZOOM_MAX:140,
             
+            // What's spilled (see RenderTerrain.drawSpill, pieceOf): two cells next to each
+            // other with the same fluid on them, each covering at least
+            // drawnTogetherFluidCoverageThreshold of its cell (a share, 0 to 1), are drawn as
+            // one shape across the edge between them. A cell drawn together that way with
+            // cells on more than one side of it (cells not next to each other) is one shape
+            // through its middle if it covers at least drawnThroughFluidCoverageThreshold,
+            // else a lobe toward each side.
+            SPILL:{
+                drawnTogetherFluidCoverageThreshold:0.5,
+                drawnThroughFluidCoverageThreshold:0.75
+            },
+            
             // Open ground's grid lines (see RenderTerrain.drawTerrain): only in sight, and none zoomed
             // out past this (a hex this many px across), where they'd crowd the board.
             GRID_MIN_SIZE:12,

@@ -257,3 +257,64 @@ test('drawn: along an edge where the next cell stands higher (a bank, a wall), i
     // (The wall's edge: the rest are in its shadow)
     expect(r.wall[r.e]).toBe(-1);
 });
+
+test('drawn together: cells next to each other with the same fluid, each covering at least the threshold, are one shape across the edge between them, each as much of its cell as it covers; with it all round, a dry hole in the middle', async ({page}) => {
+    // Two of six tenths together; two of three tenths apart; a cell of seven tenths with
+    // six round it
+    await put(page, [[2, {blood:30}], [3, {blood:30}], [6, {blood:15}], [7, {blood:15}]]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), perMm = hc.TERRAIN_CELL_AREA * 1000,
+            [mx, my] = [c.x + 4, c.y + 4];
+        for (const {x, y} of hc.hex.disk(mx, my, 1)) {
+            g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{blood:35 * perMm}}));
+        }
+        g.world.changed();
+        V.panTo(...hc.hex.center(c.x + 4, c.y + 2), false, 50);
+        V.stopPan();
+        const ctx = V.canvas.getContext('2d'), d = V.dpr,
+            red = ([r, gr]) => r > 120 && r > 2 * gr,
+            px = (sx, sy) => [...ctx.getImageData(Math.round(sx * d), Math.round(sy * d), 1, 1).data],
+            // (Either side of the edge between cell (x, y) and the next (dx, dy) over, just in
+            // from it)
+            meet = (x, y, dx = 1, dy = 0) => {
+                const [sx, sy] = V.cellCenter(x, y), [tx, ty] = V.cellCenter(x + dx, y + dy);
+                return [0.44, 0.56].every(f => red(px(sx + (tx - sx) * f, sy + (ty - sy) * f)));
+            },
+            // (The share of the pixels in cell (x, y) that are red: in it, nearer its middle than
+            // any other's)
+            share = (x, y) => {
+                const [sx, sy] = V.cellCenter(x, y), [ax] = V.cellCenter(x, y), [bx] = V.cellCenter(x + 1, y),
+                    n = Math.ceil((bx - ax) * d), data = ctx.getImageData(Math.round(sx * d) - n, Math.round(sy * d) - n, 2 * n, 2 * n).data;
+                let all = 0, hit = 0;
+                for (let j = 0; j < 2 * n; j++) {
+                    for (let i = 0; i < 2 * n; i++) {
+                        const [wx, wy] = V.screenToWorld(sx + (i - n) / d, sy + (j - n) / d), q = hc.hex.cellAtWorld(wx, wy);
+                        if (q.x !== x || q.y !== y) continue;
+                        all++;
+                        const k = 4 * (j * 2 * n + i);
+                        if (red([data[k], data[k + 1]])) hit++;
+                    }
+                }
+                return hit / all;
+            },
+            draw = () => V.render(performance.now());
+        draw();
+        const out = {
+            together:meet(c.x + 2, c.y), apart:meet(c.x + 6, c.y),
+            shares:[share(c.x + 2, c.y), share(c.x + 3, c.y)],
+            hole:!red(px(...V.cellCenter(mx, my))),
+            round:hc.hex.dirs.every(([dx, dy]) => meet(mx, my, dx, dy))
+        };
+        // (With the threshold above them, apart)
+        hc.cfg.SPILL.drawnTogetherFluidCoverageThreshold = 0.7;
+        draw();
+        out.above = meet(c.x + 2, c.y);
+        hc.cfg.SPILL.drawnTogetherFluidCoverageThreshold = 0.5;
+        return out;
+    });
+    expect(r).toMatchObject({together:true, apart:false, hole:true, round:true, above:false});
+    for (const s of r.shares) {
+        expect(s).toBeGreaterThan(0.55);
+        expect(s).toBeLessThan(0.65);
+    }
+});
