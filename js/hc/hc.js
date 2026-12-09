@@ -138,6 +138,10 @@
         FALL_VARS: ['height'],
         WADE_VARS: ['depth'], // the wadeCost and swimCost rules': how deep the liquid is, a share of the piece's height
         SWIM_VARS: ['depth', 'load'], // the swimDifficulty rule's: as WADE_VARS, and the share of its most it carries
+        // the currentPush rule's (see Liquids.currentStep): as WADE_VARS; how fast the current
+        // runs (cells a turn); the liquid's density (water 1) and flow (how runny: water 1);
+        // and how much the piece weighs, with what it carries (kg)
+        CURRENT_VARS: ['depth', 'speed', 'density', 'flow', 'weight'],
         // the climbFallShare rule's (see SkillUses.fallHeight): how far a failed climb's
         // d100 roll was over its chance
         CLIMB_FALL_VARS: ['miss'],

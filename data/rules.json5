@@ -341,6 +341,19 @@
 		"swimDifficulty":"5 + 30 * load",
 		"swimCost":"2 + depth",
 		"swimExhaustion":1,
+		// Currents (see js/hc/model/Liquids.js, currentStep): at each turn's end, a piece in
+		// liquid that's running is pushed a cell the way it runs at currentPush's chance, of
+		// depth (as above), speed (how fast it runs: cells a turn), density (the liquid's:
+		// water 1, honey 1.42, lava 3.1), flow (how runny it is: water 1, oil 0.5, honey 0.1:
+		// a thick one clings) and weight (the piece's, kg, with what it carries: a human 70
+		// and its gear); never more than speed, and never in it no deeper than
+		// currentPushDepth of its height, nor slower than currentPushSpeed. So a human (70 kg,
+		// 10 of gear) in water up to its thighs (0.4 of its height) is pushed at about a
+		// quarter of the current's speed, up to its waist (0.55) about half, swimming at all of
+		// it. Pushed into a chasm, it falls to its death.
+		"currentPush":"min(1, depth / 0.75) ^ 2 * density * (2 - flow) * 80 / weight",
+		"currentPushDepth":0.2,
+		"currentPushSpeed":0.05,
 		
 		// Spills (see js/hc/model/Flow.js): liquid on a cell holds, toward each cell round it,
 		// as much as covers it all as it's drawn (its spill's full: items.json5) when that

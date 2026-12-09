@@ -25,7 +25,7 @@
             FIRST_AID_BONUS_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
             INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS,
-            WADE_VARS, SWIM_VARS
+            WADE_VARS, SWIM_VARS, CURRENT_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -209,6 +209,12 @@
             rexpr('swimDifficulty', SWIM_VARS),
             rexpr('swimCost', WADE_VARS),
             rnum('swimExhaustion', 0, 10),
+            // A current: the chance a turn it pushes a piece a cell (no more than how fast it
+            // runs), and the least share of its height it's in and the least speed (cells a
+            // turn) it takes (see Liquids.currentStep)
+            rexpr('currentPush', CURRENT_VARS),
+            rnum('currentPushDepth', 0, 1, 0.05),
+            rnum('currentPushSpeed', 0, 10, 0.01),
             // How far (meters) a cell's ground must drop below a spill's for the spill to hold
             // no more than its film toward it, not all its full (see Flow.js)
             rnum('spillHoldDrop', 0, 10, 0.05),

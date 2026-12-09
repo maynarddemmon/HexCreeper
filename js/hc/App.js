@@ -232,6 +232,10 @@
                 case 'swim': text = i18n(e.tread ? 'log-swim-tread' : 'log-swim', a, e.roll, e.chance); break;
                 case 'swim-fail': text = i18n('log-swim-fail', a, e.liquid, e.hp, e.roll, e.chance); break;
                 case 'sink': text = i18n('log-sink', a, e.liquid, e.hp); break;
+                // (Swept along by a current: see Liquids.currentStep)
+                case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
+                case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
+                case 'swept-apart': text = i18n('log-swept-apart', a, d); break;
                 case 'climb':  // (a failed one is a fall)
                     text = i18n('log-climb', a,
                         i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),

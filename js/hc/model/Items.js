@@ -873,8 +873,13 @@
         /*  Piece p has died: its remains are left on the ground where it was, its corpse
             (its species' corpse: see above) holding all it had, or with no corpse, what it
             had (what it wore still equipped: see _equipItem). Its corpse is named for it:
-            by its name, if it has one, or its species'. */
+            by its name, if it has one, or its species'. Where it was is a hole (it fell
+            in: see Liquids.currentStep), they're lost with it. */
         leaveRemains: function(p) {
+            if (this.isHoleRecord(this.terrainAt(p.x, p.y))) {
+                p.inventory = {items:[]};
+                return;
+            }
             const species = pkg.species.get(p.species),
                 corpse = species?.corpse ?? DEFAULT_CORPSE,
                 ground = this.groundAt(p.x, p.y, true),

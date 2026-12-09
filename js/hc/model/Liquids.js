@@ -56,15 +56,30 @@
     1d6 if it doesn't say) and the swimExhaustion rule's turns of exhaustion (no action
     points back), but still moves. In one that can't be swum, there's no check: it takes
     the drowning damage. See swimStep. Routes and the enemies keep off where they'd swim
-    (see mustSwim). */
+    (see mustSwim).
+    A current (what runs through a cell: see Flow.js, World.currents) pushes a piece in it
+    a cell the way it runs (see currentStep), at the end of each turn, at the currentPush
+    rule's chance (of how deep it's in, a share of its height; how fast the liquid runs,
+    cells a turn, what runs through over how deep it is; the liquid's density and flow; and
+    the piece's weight, see weightOf), never more than that speed, and never in it no
+    deeper than the currentPushDepth rule's or slower than currentPushSpeed's. Into a hole,
+    it falls to its death. */
 (pkg => {
     'use strict';
     
     const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED, WADE_VARS,
-            SWIM_VARS} = pkg,
+            SWIM_VARS, CURRENT_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
+        {I18N:{get:i18n}} = myt,
         
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
+        BODY_WEIGHT = 70,      // how much a piece WADE_HEIGHT tall weighs (kg), itself (see weightOf)
+        // (The way to each cell round one, a unit long, world units, as hex.dirs; and its
+        // angle)
+        WAYS = pkg.hex.dirs.map(([dx, dy]) => {
+            const [ux, uy] = pkg.hex.center(dx, dy);
+            return {dx, dy, angle:Math.atan2(uy, ux)};
+        }),
         SKILL_SWIMMING = 'swimming', // the skill a swim is a check of (see swimStep)
         
         LIQUID = 'liquid',     // the item kind a liquid is
@@ -256,6 +271,102 @@
             if (total > 0) this.damage(p, parts, null);
             else this.fx(p.x, p.y, '0', '--miss', {});
             return false;
+        },
+        
+        /*  How much piece p weighs, kg: itself (BODY_WEIGHT for a human's height, as the
+            cube of its height) and what it carries (see Items.inventoryTotals). */
+        weightOf: function(p) {
+            return BODY_WEIGHT * (this.heightOf(p) / WADE_HEIGHT) ** 3 + (this.inventoryTotals(p)?.weight ?? 0) / 1000;
+        },
+        
+        /*  The current where piece p is (see above): {speed (cells a turn: what runs
+            through over how deep it is, a millimeter at the least), x, y (the way it runs, a
+            unit long), chance (that it pushes p a cell this turn)}, or null if there's
+            none, or it can't push p. */
+        currentOn: function(p) {
+            const liquid = this.liquidOn(p.x, p.y), current = this.world.currents.get(this.key(p.x, p.y));
+            if (!liquid || !current) return null;
+            const [vx, vy] = current, flux = Math.hypot(vx, vy),
+                speed = flux / Math.max(1, liquid.mm),
+                rules = this.gameMap.rules,
+                depth = liquid.mm / 1000 / this.heightOf(p);
+            if (!(flux > 0) || depth <= rules.currentPushDepth || speed < rules.currentPushSpeed) return null;
+            // (The liquid's density, its materials', and flow, by their shares)
+            let all = 0, density = 0, flow = 0;
+            for (const [f, ml] of Object.entries(liquid.fluids)) {
+                const kind = pkg.items.get(f);
+                all += ml;
+                density += ml * (pkg.solids.getMaterial(kind?.material)?.density || 1);
+                flow += ml * (kind?.flow ?? 1);
+            }
+            const v = evaluate(rules.currentPush, CURRENT_VARS,
+                    {depth, speed, density:density / all, flow:flow / all, weight:this.weightOf(p)}),
+                chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);
+            return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance} : null;
+        },
+        
+        /*  At a turn's end, the current where piece p is may push it a cell (see above, and
+            currentOn): one of the two ways round it either side of the way it runs, the
+            nearer the likelier, or the other if that's blocked (a wall, a piece, a fixture
+            in the way, a teleporter, a climb up, too low a ceiling); down a drop of more
+            than a step, it takes the fall's damage (see Terrain.fallDamage); into a hole, it
+            falls to its death (what it had lost with it, see Items.leaveRemains). Swept
+            out of range of a piece it's linked to, the link breaks. It's moved as a step
+            moves it (see Movement.applyMoves), costing nothing; logged. Returns whether it
+            was pushed. */
+        currentStep: function(p) {
+            const current = this.pieces.has(p.id) && !this.over ? this.currentOn(p) : null;
+            if (!current || this.combatRoll() >= current.chance) return false;
+            // (The two ways either side of it, by how near each is)
+            const angle = Math.atan2(current.y, current.x),
+                off = w => Math.abs(Math.atan2(Math.sin(w.angle - angle), Math.cos(w.angle - angle))),
+                [a, b] = [...WAYS].sort((u, v) => off(u) - off(v)),
+                ways = this.combatRoll() < 1 - off(a) / (Math.PI / 3) ? [a, b] : [b, a],
+                liquid = this.liquidOn(p.x, p.y),
+                all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}});
+            for (const {dx, dy} of ways) {
+                const [x, y] = this.step(p.x, p.y, dx, dy), t = this.terrainAt(x, y);
+                if (this.isHoleRecord(t)) {
+                    this.logCombat({kind:'swept-in', a:this.whoOf(p), liquid:name,
+                        hole:this.surfaceOf(t)?.name?.toLowerCase() ?? ''});
+                    this.motionFx(p, [p.x, p.y], [x, y]);
+                    this.gameMap.board.delete(this.key(p.x, p.y));
+                    p.x = x;
+                    p.y = y;
+                    this.placed(p);
+                    this.gameMap.board.set(this.key(x, y), p.id);
+                    const hp = p.vitals.hp;
+                    this.damage(p, Math.ceil((hp.value - hp.min) / VITAL_UNIT) + 1, null);
+                    return true;
+                }
+                const rise = this.riseOf(p.x, p.y, x, y);
+                if (!this.isOpen(x, y) || this.pieceAt(x, y) || !this.roomFor(p, x, y) ||
+                    rise > 0 && this.isClimb(rise, p)) continue;
+                const hp = rise < 0 && this.isClimb(rise, p) ? this.fallDamage(-rise) : 0;
+                this.applyMoves(p, [[p.id, x, y]]);
+                this.fx(x, y, i18n('fx-swept'), '--miss', {});
+                this.logCombat({kind:'swept', a:this.whoOf(p), liquid:name, hp});
+                if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
+                if (this.pieces.has(p.id)) this.sweptApart(p);
+                return true;
+            }
+            return false;
+        },
+        
+        /*  Piece p has been swept along (see currentStep): its links to the pieces it's
+            linked to (its parent, its children) that are out of the linkRange rule's now
+            break, each logged. */
+        sweptApart: function(p) {
+            const range = this.gameMap.rules.linkRange,
+                parent = this.parent(p),
+                cut = [...parent && this.cellDist(p, parent) > range ? [[p, parent]] : [],
+                    ...this.children(p).filter(c => this.cellDist(p, c) > range).map(c => [c, p])];
+            for (const [child, from] of cut) {
+                child.parentId = null;
+                this.logCombat({kind:'swept-apart', a:this.whoOf(p), d:this.whoOf(child === p ? from : child)});
+            }
+            if (cut.length) this.recomputeRanks();
         },
         
         /*  Whether the liquid on (x, y) hurts what's in it (a fluid with immersion there). */
@@ -540,12 +651,15 @@
             }
         },
         
-        /*  Housekeeping: each piece in a liquid that hurts is hurt by it (see immerse), one
+        /*  Housekeeping: each piece in a current may be swept along a cell (see
+            currentStep), then each in a liquid that hurts is hurt by it (see immerse), one
             over its head swims or sinks (see swimStep), its
             alcohol goes (see alcoholBurn), its drink effect follows (see updateDrink), and an
             effect that hurts takes its HP (which can kill it). */
         tickBodies: function() {
             for (const p of [...this.mapPieces()]) {
+                // (Swept along first, by a current: see currentStep)
+                this.currentStep(p);
                 const blood = this.bloodOf(p);
                 if (!this.pieces.has(p.id) || this.over) continue;
                 // (In a liquid that hurts, or over its head: see immerse, swimStep)
