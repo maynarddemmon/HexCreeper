@@ -143,6 +143,9 @@
 	// action, and a group steps at the cost of the dearest cell any of it lands on, never
 	// more than a piece's whole pool. Jumps don't pay it. "fillColor" (any CSS color, or a
 	// --variable from index.html) is what it's drawn in; without it it's the usual floor.
+	// A surface of a liquid (a pool, a stream, a puddle) has none: what's spilled on a cell
+	// is drawn in its fluids' own colors (items.json5's "spill"), over the surface the
+	// cell would have without them, so its own color would never show.
 	// "noJump":true: a piece standing on it can't jump (mud, water). "absorbs":true: what's
 	// spilled on it soaks in, so it's drawn as it is (mud), not as a blob of its fluids
 	// over what it would be without them, as every other is (pools and puddles, see
@@ -163,18 +166,19 @@
 	// description, a "fillColor" (else the usual near-black) and "mix" (what one is made
 	// holding: a surface mix).
 	"surfaces":{
-		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm)
-		"lava_pool":    {"when":"lava >= 50", "name":"Lava pool", "extends":"pool", "description":"A pool of molten rock.", "fillColor":"#c2410c"},
-		"acid_pool":    {"when":"acid >= 50", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid.", "fillColor":"#7a9a1a"},
-		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "fillColor":"#151210", "moveCost":3.0},
-		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up.", "fillColor":"#1e1a14"},
-		"blood_pool":   {"when":"blood >= 50", "name":"Blood pool", "extends":"pool", "description":"A pool of blood.", "fillColor":"#6a0f14"},
-		"slime_pool":   {"when":"slime >= 50 && slime > water", "name":"Slime pool", "extends":"pool", "description":"A pool of green slime.", "fillColor":"#4a6a1a"},
-		"brine_pool":   {"when":"water >= 50 && salt_granules > water * 0.02", "name":"Brine pool", "extends":"pool", "description":"A pool of salt water.", "fillColor":"#2a5a7a"},
-		"brackish_pool":{"when":"water >= 50 && slime > water * 0.25", "name":"Brackish pool", "extends":"pool", "description":"A pool of murky water.", "fillColor":"#3a5a4a"},
+		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm; drawn in their
+		// fluids' colors, see items.json5's "spill")
+		"lava_pool":    {"when":"lava >= 50", "name":"Lava pool", "extends":"pool", "description":"A pool of molten rock."},
+		"acid_pool":    {"when":"acid >= 50", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid."},
+		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "moveCost":3.0},
+		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up."},
+		"blood_pool":   {"when":"blood >= 50", "name":"Blood pool", "extends":"pool", "description":"A pool of blood."},
+		"slime_pool":   {"when":"slime >= 50 && slime > water", "name":"Slime pool", "extends":"pool", "description":"A pool of green slime."},
+		"brine_pool":   {"when":"water >= 50 && salt_granules > water * 0.02", "name":"Brine pool", "extends":"pool", "description":"A pool of salt water."},
+		"brackish_pool":{"when":"water >= 50 && slime > water * 0.25", "name":"Brackish pool", "extends":"pool", "description":"A pool of murky water."},
 		// Water (wading through it costs by how deep it is: see rules.json5's wadeCost)
-		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
-		"stream":       {"when":"water >= 100 || bed && water >= 0.05", "name":"Stream", "description":"Shallow running water.", "fillColor":"#039", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
+		"stream":       {"when":"water >= 100 || bed && water >= 0.05", "name":"Stream", "description":"Shallow running water.", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
 		// Ice
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},

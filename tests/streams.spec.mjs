@@ -124,19 +124,27 @@ test('a stream runs from its springs down the tunnels to its sinks, never rising
     expect(r.streams).toBeGreaterThan(0.8);
 });
 
-test('a stream has a pool in each cavern it runs through (at pools%: not its sinks\'), a basin full to the bed where it leaves, the ground round it as high', async ({page}) => {
+test('a stream has a pool in each cavern it runs through (at pools%: not its sinks\'), a basin full to the bed where it leaves, shallower toward its edge, the ground round it as high', async ({page}) => {
     await inCaverns(page, {junctionChance:0}, [{liquid:'water', generators:2, sinks:1, pools:100, poolSize:30}]);
     const r = await page.evaluate(() => {
         const g = hc.app.game, m = g.gameMap, T = m.tileGenerator, C = T.mapCells,
             top = (x, y) => C.terrain(x, y)?.top ?? 0,
-            pools = [...T.water].filter(([, w]) => w.mix?.water >= 100000).map(([k]) => k.split(',').map(Number));
+            pools = [...T.water].filter(([, w]) => w.mix?.water >= 100000).map(([key]) => key.split(',').map(Number)),
+            // (Its surface: its floor and how deep the water is, mm)
+            surface = (x, y) => top(x, y) * 100 + C.terrain(x, y).mix.water / 1000,
+            pool = new Set(pools.map(c => c.join()));
         return {
             pools:pools.length,
-            // (400 mm: four steps deep, full, less what's dried, and more run in)
-            full:pools.every(([x, y]) => C.terrain(x, y).mix.water > 399000),
+            // (Up to 400 mm, four steps, a step at least, full to one level, less what's
+            // dried and more run in)
+            full:pools.every(([x, y]) => C.terrain(x, y).mix.water > 99000 && C.terrain(x, y).mix.water < 420000) &&
+                pools.every(([x, y]) => hc.hex.dirs.every(([dx, dy]) => !pool.has([x + dx, y + dy].join()) ||
+                    Math.abs(surface(x + dx, y + dy) - surface(x, y)) < 5)),
+            graded:pools.some(([x, y]) => C.terrain(x, y).mix.water < 350000) &&
+                pools.some(([x, y]) => C.terrain(x, y).mix.water > 390000),
             rim:pools.every(([x, y]) => hc.hex.dirs.every(([dx, dy]) => {
                 const [qx, qy] = [x + dx, y + dy];
-                return !C.isOpen(qx, qy) || T.water.has(qx + ',' + qy) || top(qx, qy) >= top(x, y) + 4;
+                return !C.isOpen(qx, qy) || T.water.has(qx + ',' + qy) || top(qx, qy) * 100 >= surface(x, y) - 50;
             })),
             sinks:[...m.own(m.fixtures)].filter(f => f.subtype === 'drain').every(f => {
                 const {x, y} = C.where(f);
@@ -145,7 +153,7 @@ test('a stream has a pool in each cavern it runs through (at pools%: not its sin
         };
     });
     expect(r.pools).toBeGreaterThan(20);
-    expect(r).toMatchObject({full:true, rim:true, sinks:true});
+    expect(r).toMatchObject({full:true, graded:true, rim:true, sinks:true});
 });
 
 test('a frozen stream is laid still, its bed and pools its surfaces, with no springs, sinks or buffer', async ({page}) => {

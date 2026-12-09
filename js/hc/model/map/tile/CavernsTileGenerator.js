@@ -79,6 +79,7 @@
         CELL_AREA = sqrt(3) / 2, // a cell's area in world units (1 across, flat to flat)
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
         BASIN_LIQUID = 50,       // the least liquid (mm) a patch of a surface has to be a pool in a basin (see basinTop)
+        POOL_GRADE = 3,          // how many cells in from its edge a pool's floor comes down to its full depth (see poolDepth)
         BED_FALL = 1 / 16,       // the least a stream's line falls (steps a world unit along it: see layStream)
         VALLEY = 3,              // how far past a stream's banks the ground is drawn to its line (world units: see bedOf)
         CLIMB_COST = 4,          // what a step of rise on a stream's way costs it, as world units of length (see layStream)
@@ -1343,7 +1344,8 @@
             ground round it is drawn to its line, so it runs in a valley, its banks above it
             (see bedOf), with no holes or patches on them (see isBank). In a cavern it runs
             through, at pools%, a pool: the cells nearest the cavern's middle, poolSize% of
-            it, a basin poolDepth deep, level with the bed where the stream leaves it.
+            it, a basin poolDepth deep (shallower toward its edge: see poolDepth), level with
+            the bed where the stream leaves it.
             A stream of a liquid (a fluid) has a buffer of its own, named for the stream (see
             Flow.js: Running water), a spring on each generator's middle cell, at a rate rolled
             from generatorRate (mL a turn), and on each sink's a sinkKinds: a drain (a
@@ -1563,9 +1565,9 @@
             the lowest point whose channel reaches it, and the ground round it, its banks
             (within a world unit) and out VALLEY past them, is drawn to the line (see
             this.valley, reliefAt), so it lies in a valley, its banks a carve above it,
-            wherever the ground round it would be. A pool lies a
-            carve below the line where it leaves the pool, its floor poolDepth below that,
-            the ground round it at the line. */
+            wherever the ground round it would be. A pool lies a carve below the line where it
+            leaves the pool, its floor poolDepth below that (less toward its edge, see
+            poolDepth), the ground round it at the line. */
         bedOf: function(spec, edges, pools, rng) {
             const {tunnelWidthMax} = this.attrs,
                 carve = new Map(edges.map(([, , tk]) => [tk, spec.carve[0] + floor(rng() * (spec.carve[1] - spec.carve[0] + 1))])),
@@ -1620,10 +1622,12 @@
                 const level = poolLevel.get(site);
                 if (level === undefined) continue;
                 // (Its ground, and round it, at its banks')
-                const [x, y] = k.split(',').map(Number);
+                const [x, y] = k.split(',').map(Number),
+                    // (Shallower toward its edge: see poolDepth)
+                    depth = this.poolDepth(x, y, steps, (qx, qy) => poolAt.get(qx + ',' + qy) === site);
                 for (const q of hex.disk(x, y, 1)) this.valley.set(q.x + ',' + q.y, [level + spec.carve[1], 0]);
                 this.water.set(k, liquid ?
-                    {top:level - steps, mix:{[liquid]:steps * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false} :
+                    {top:level - depth, mix:{[liquid]:depth * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false} :
                     {top:level, mix:spec.poolSurface ?? spec.surface, still:true});
             }
         },
@@ -1951,9 +1955,35 @@
             return mm >= BASIN_LIQUID ? Math.max(1, Math.round(mm * STEPS / 1000)) : 0;
         },
         
+        /*  How deep (steps) cell (x, y) of a pool full steps deep is (inPool(x, y) saying
+            which cells are in it): full, less toward its edge, by how near the nearest cell
+            out of it is, full * (cells away / POOL_GRADE), give or take half a step (by
+            the seed), and at least a step. So its floor slopes down from its rim, and it's
+            shallower (paler) round its edge. */
+        poolDepth: function(x, y, full, inPool) {
+            let edge = POOL_GRADE;
+            for (const c of hex.disk(x, y, POOL_GRADE - 1)) {
+                const d = hexDist(c, {x, y});
+                if (d < edge && !inPool(c.x, c.y)) edge = d;
+            }
+            const jitter = this.game.rngFor('cave-pool', x + ',' + y)() - 0.5;
+            return clamp(Math.round(full * edge / POOL_GRADE + jitter), 1, full);
+        },
+        
+        // How deep (steps) cell (x, y) of patch's pool is (see poolDepth: by how near the
+        // edge of the patches of pools there it is), or 0 if the patch isn't a pool.
+        patchPoolDepth: function(x, y, patch) {
+            const full = this.poolSteps(patch.subtype);
+            return full ? this.poolDepth(x, y, full, (qx, qy) => {
+                const q = this.patchAt(qx, qy);
+                return !!q && !!this.poolSteps(q.subtype) && !this.water.has(qx + ',' + qy) && !this.isBank(qx, qy);
+            }) : 0;
+        },
+        
         // How high (steps) the floor of a patch's basin is, if it's a pool (see poolSteps),
-        // else null: as far below its liquid's level as it's deep, so its liquid stays (see
-        // Flow.js). Its level is the lowest ground the relief makes in it or round it (see
+        // else null: as far below its liquid's level as it's deep at the most, so its
+        // liquid stays (see Flow.js; each cell's floor as much higher as it's shallower,
+        // see patchPoolDepth). Its level is the lowest ground the relief makes in it or round it (see
         // reliefAt), or a stream's bed there (see bedOf), or in or round any pool patch
         // touching it (and any touching that...), so pools that run together lie at one
         // level, and none runs out into a stream. Worked out once each.
@@ -2136,7 +2166,7 @@
                 const game = this.game,
                     cells = this.mapCells,
                     near = this.near(bi, bj),
-                    basins = new Map(), // "x,y" -> the patch whose basin it's in (see basinTop)
+                    basins = new Map(), // "x,y" -> [the patch whose basin it's in, how much shallower it is there] (see basinTop)
                     beds = new Map();   // "x,y" -> how high a stream's bed or pool is there (see bedOf)
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = x + ',' + y,
@@ -2159,11 +2189,16 @@
                             cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true});
                             beds.set(k, w.top);
                         } else if (terrain?.surface) {
-                            // (A pool's in a basin, and flows: see basinTop. The rest stays:
+                            // (A pool's in a basin, and flows: see basinTop; as much of it on
+                            // a cell as it's deep there, see patchPoolDepth. The rest stays:
                             // mud's water)
-                            const pool = !!terrain.patch && this.basinTop(terrain.patch) !== null;
-                            cells.setSurface(x, y, terrain.surface, {still:!pool});
-                            if (pool) basins.set(k, terrain.patch);
+                            const pool = !!terrain.patch && this.basinTop(terrain.patch) !== null,
+                                full = pool ? this.poolSteps(terrain.patch.subtype) : 0,
+                                depth = pool ? this.patchPoolDepth(x, y, terrain.patch) : 0,
+                                mix = depth < full ? Object.fromEntries(Object.entries(pkg.surfaceMix(terrain.surface))
+                                    .map(([part, ml]) => [part, ml * depth / full])) : terrain.surface;
+                            cells.setSurface(x, y, mix, {still:!pool});
+                            if (pool) basins.set(k, [terrain.patch, full - depth]);
                         }
                         const door = sealed ? null : near.doors.get(k),
                             formation = sealed || this.forced.has(k) ? null : this.formationOf(x, y, near),
@@ -2194,7 +2229,7 @@
                         const k = x + ',' + y,
                             basin = basins.get(k),
                             top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 :
-                                beds.has(k) ? beds.get(k) : basin ? this.basinTop(basin) : this.reliefAt(x, y);
+                                beds.has(k) ? beds.get(k) : basin ? this.basinTop(basin[0]) + basin[1] : this.reliefAt(x, y);
                         if (top) cells.raise(x, y, top);
                     }
                 }

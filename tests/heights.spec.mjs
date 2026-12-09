@@ -420,14 +420,16 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
             const t = g.terrainAt(x, y);
             return T.madeBlocks.has(T.blocks.key(x, y)) && !g.isWallRecord(t) && !g.isHoleRecord(t);
         };
-        // (A pool's basin is carved below it: see CavernsTileGenerator.basinTop)
-        const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null;
+        // (A pool's basin is carved below it, shallower toward its edge: see
+        // CavernsTileGenerator.basinTop, patchPoolDepth)
+        const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null,
+            floor = (x, y, p = T.patchAt(x, y)) => T.basinTop(p) + T.poolSteps(p.subtype) - T.patchPoolDepth(x, y, p);
         let same = true;
         for (const {x, y} of hc.hex.disk(0, 0, 40)) {
             if (!open(x, y)) continue;
             const top = g.standingTop(x, y);
             tops.push(top);
-            if (top !== (basin(x, y) ? T.basinTop(T.patchAt(x, y)) : T.reliefAt(x, y))) same = false;
+            if (top !== (basin(x, y) ? floor(x, y) : T.reliefAt(x, y))) same = false;
             for (const [dx, dy] of hc.hex.dirs.slice(0, 3)) {
                 if (open(x + dx, y + dy) && !basin(x, y) && !basin(x + dx, y + dy)) {
                     rises.push(Math.abs(g.standingTop(x + dx, y + dy) - top));

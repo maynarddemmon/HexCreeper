@@ -21,7 +21,7 @@ test.beforeEach(async ({page}) => {
 // (Piece p's wounds, plain: [type, amount])
 const WOUNDS = 'p => p.wounds.map(w => [w.type, w.amount])';
 
-test('a pool in the caverns lies in a basin, level with the lowest ground round it, and flows: it\'s settled when the map\'s made, and stays; mud is still', async ({page}) => {
+test('a pool in the caverns lies in a basin, level with the lowest ground round it, shallower toward its edge, and flows: it\'s settled when the map\'s made, and stays; mud is still', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         g.mapDef = {...g.mapDef, tileGenerator:{type:'caverns', attrs:{
@@ -33,26 +33,34 @@ test('a pool in the caverns lies in a basin, level with the lowest ground round 
         const T = g.gameMap.tileGenerator, pools = [], mud = [];
         for (const [k, t] of g.gameMap.terrain) {
             const [x, y] = hc.keyCell(k), s = g.surfaceAt(x, y)?.id, patch = T.patchAt(x, y);
-            if (s === 'pool' && patch && T.basinTop(patch) !== null) pools.push({x, y, t, patch});
+            // (A pool's patch: a Pool where it's deep, shallower toward its edge)
+            if (patch && T.basinTop(patch) !== null && (g.liquidOn(x, y)?.mm ?? 0) > 0 && !g.isWallRecord(t) && !g.isHoleRecord(t)) {
+                pools.push({x, y, t, patch});
+            }
             if (s === 'mud') mud.push(t);
         }
         // (Its liquid's level, mm over the map's base: its floor and how deep the water is)
-        const level = ({x, y}) => (g.terrainAt(x, y).top ?? 0) * 100 + g.liquidOn(x, y).mm,
+        const level = ({x, y}) => (g.terrainAt(x, y).top ?? 0) * 100 + (g.liquidOn(x, y)?.mm ?? 0),
             before = pools.map(level);
         for (let i = 0; i < 20; i++) g.flowStep([g.gameMap]);
         const after = pools.map(level);
         return {
             pools:pools.length > 10,
-            carved:pools.every(({t, patch}) => (t.top ?? 0) === T.basinTop(patch)),
-            // (At or below the lowest ground round it: lower, with a lower pool touching it)
-            atRim:pools.every(({t, patch}) => (t.top ?? 0) + 4 <= Math.min(...hc.hex.disk(patch.x, patch.y, patch.radius + 1)
+            // (Its floor 4 steps down at the most, less toward its edge, at least a step)
+            carved:pools.every(({x, y, t, patch}) => (t.top ?? 0) === T.basinTop(patch) + 4 - T.patchPoolDepth(x, y, patch)),
+            graded:pools.some(({x, y, patch}) => T.patchPoolDepth(x, y, patch) < 4) &&
+                pools.some(({x, y, patch}) => T.patchPoolDepth(x, y, patch) === 4) &&
+                pools.every(({x, y, patch}) => T.patchPoolDepth(x, y, patch) >= 1),
+            // (Its level at or below the lowest ground round it: lower, with a lower pool
+            // touching it)
+            atRim:pools.every(({patch}) => T.basinTop(patch) + 4 <= Math.min(...hc.hex.disk(patch.x, patch.y, patch.radius + 1)
                 .map(c => T.reliefAt(c.x, c.y)))),
             flows:pools.every(({t}) => !t.still), still:mud.every(t => t.still) && mud.length > 0,
             // (Settled: what runs has run, only what dries goes, a little)
             stays:after.every((v, i) => Math.abs(v - before[i]) < 1)
         };
     });
-    expect(r).toEqual({pools:true, carved:true, atRim:true, flows:true, still:true, stays:true});
+    expect(r).toEqual({pools:true, carved:true, graded:true, atRim:true, flows:true, still:true, stays:true});
 });
 
 test('wading: a step into liquid costs wadeCost times as much, of its depth as a share of the piece\'s height', async ({page}) => {
