@@ -236,6 +236,67 @@ test('a stream keeps out of the start\'s and the places\' caverns if it can, and
     expect(r).toEqual({works:true, rubble:true, doors:true, others:true});
 });
 
+test('a stream gone steady goes quiet: its cells stop running, its springs and drains stop, what they do done on paper, none made or lost; saved so; it wakes when liquid\'s poured on it or taken from it, or a spring\'s buffer runs short', async ({page}) => {
+    await inCaverns(page, {junctionChance:0}, [{liquid:'water', buffer:100000, generators:2, generatorRate:1000, sinks:1, pools:100, poolSize:30}]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, w = g.world,
+            step = (game = g) => {
+                game.waterworksStep(game.liveMaps());
+                game.flowStep(game.liveMaps());
+            },
+            water = (game = g) => {
+                const gm = game.gameMap;
+                return [...gm.own(gm.terrain)].reduce((s, t) => s + (t.mix?.water ?? 0), 0) +
+                    [...gm.buffers.values()].reduce((s, b) => s + b.ml, 0);
+            };
+        let turns = 0;
+        while (!w.quiet.size && turns < 3000) {
+            step();
+            turns++;
+        }
+        const [q] = w.quiet,
+            cells = [...q.cells],
+            springs = q.works.filter(k => w.fixtures.get(k)?.subtype === 'spring'),
+            // (Its springs' cells among them, so they put nothing out)
+            records = cells.map(k => w.terrain.get(k)),
+            before = water();
+        for (let i = 0; i < 50; i++) step();
+        const quiet = {
+            settling:cells.some(k => w.settling.has(k)),
+            unchanged:cells.every((k, i) => w.terrain.get(k) === records[i]),
+            springsOn:springs.every(k => q.cells.has(k)),
+            // (What its springs and sinks do on paper, and drying elsewhere: none made or lost)
+            kept:Math.abs(water() - before) < 1
+        };
+        // A save carries on with it
+        const saved = JSON.stringify(g.exportToObj()),
+            load = () => {
+                const copy = new hc.Game();
+                copy.importFromObj(JSON.parse(saved));
+                return copy;
+            },
+            copy = load(),
+            [cq] = copy.world.quiet;
+        const save = !!cq && [...cq.cells].sort().join() === cells.sort().join() &&
+            cq.works.sort().join() === [...q.works].sort().join() && JSON.stringify(cq.net) === JSON.stringify(q.net) &&
+            cells.every(k => copy.world.quietAt.get(k) === cq);
+        // Poured on, it wakes, all of it; drunk from, too; and with a spring's buffer short
+        const [x, y] = hc.keyCell(cells[0]);
+        g.addToMix(x, y, {water:100});
+        const poured = !w.quiet.size && cells.every(k => w.settling.has(k)) && !w.quietAt.size;
+        copy.takeFluids(x, y, 100);
+        const drunk = !copy.world.quiet.size && cells.every(k => copy.world.settling.has(k));
+        const short = load();
+        short.gameMap.buffers.get(short.world.fixtures.get(springs[0]).buffer).ml = 0;
+        step(short);
+        return {turns, springs:springs.length, quiet, save, poured, drunk, short:!short.world.quiet.size};
+    });
+    expect(r.turns).toBeLessThan(3000);
+    expect(r.springs).toBeGreaterThan(0);
+    expect(r).toMatchObject({quiet:{settling:false, unchanged:true, springsOn:true, kept:true}, save:true,
+        poured:true, drunk:true, short:true});
+});
+
 test('the same seed lays the same streams; a save carries on with them, its bed and buffer', async ({page}) => {
     const streams = [{liquid:'water', generators:[1, 3], sinks:[1, 2], sinkKinds:['drain', 'chasm']}],
         laid = () => page.evaluate(() => {

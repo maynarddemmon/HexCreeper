@@ -121,6 +121,12 @@
                 seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
                 // (What's spilled there still running or drying: see Flow.js)
                 settling:packKeys([...this.world.settling].filter(k => m.has(...keyCell(k)))),
+                // (Its streams gone quiet, and what they do on paper: see Flow.js)
+                quiet:[...this.world.quiet].filter(r => r.slot === m.slot)
+                    .map(r => ({cells:packKeys(r.cells), works:packKeys(r.works), net:{...r.net}})),
+                // (What your pieces last saw on cells out of sight that have changed since,
+                // records, and those that were plain ground: see Terrain.seenTerrainAt)
+                ...this.rememberedToObj(m),
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
                 objectives:m.objectives.map(s => ({...s})),
@@ -132,6 +138,40 @@
                 teleportersOn:Object.fromEntries([...m.teleporters.byId.values()].filter(t => t.switchable)
                     .map(t => [t.id, t.on]))
             };
+        },
+        
+        /*  What's remembered of map m's cells (see World.remembered), for mapToObj:
+            {remembered (their records: see packTerrain), rememberedPlain (the keys of
+            those that were plain ground)}. */
+        rememberedToObj: function(m) {
+            const mine = [...this.world.remembered].filter(([k]) => m.has(...keyCell(k)));
+            return {
+                remembered:packTerrain(mine.filter(([, t]) => t).map(([, t]) => t)),
+                rememberedPlain:packKeys(mine.filter(([, t]) => !t).map(([k]) => k))
+            };
+        },
+        
+        /*  Map m's quiet streams (see World.quiet) from mapToObj's quiet, into world: those
+            that make sense (a save from before them has none). */
+        quietFromObj: function(quiet, m, world) {
+            const isKeys = v => isArr(v) && v.every(Number.isInteger);
+            for (const q of isArr(quiet) ? quiet : []) {
+                if (!pkg.isObj(q) || !isKeys(q.cells) || !isKeys(q.works) || !pkg.isObj(q.net) ||
+                    !Object.values(q.net).every(Number.isFinite)) continue;
+                const r = {slot:m.slot, cells:new Set(unpackKeys(q.cells)), works:unpackKeys(q.works), net:{...q.net}};
+                world.quiet.add(r);
+                for (const k of [...r.cells, ...r.works]) world.quietAt.set(k, r);
+            }
+        },
+        
+        /*  What's remembered of map m's cells (see rememberedToObj), from mapToObj's data o,
+            into world: none from a save from before it, or one that makes no sense. */
+        rememberedFromObj: function(o, m, world) {
+            const records = o.remembered === undefined ? null : unpackTerrain(o.remembered, this);
+            for (const t of records ?? []) if (m.has(t.x, t.y)) world.remembered.set(this.key(t.x, t.y), t);
+            if (isArr(o.rememberedPlain) && o.rememberedPlain.every(Number.isInteger)) {
+                for (const k of unpackKeys(o.rememberedPlain)) if (m.has(...keyCell(k))) world.remembered.set(k, null);
+            }
         },
         
         /*  A map in play (see GameMap.js) from mapToObj's data o, in world (see World),
@@ -177,6 +217,8 @@
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
             for (const k of unpackKeys(o.seenCells)) world.seenCells.add(k);
             for (const k of unpackKeys(o.settling)) world.settling.add(k);
+            this.quietFromObj(o.quiet, m, world);
+            this.rememberedFromObj(o, m, world);
             this.gasesFromObj(o.gases, m, world);
             m.objectives = defs.map((obj, i) => {
                 const s = o.objectives?.[i];

@@ -93,6 +93,15 @@
             seenCells   the keys of the cells that have been in sight (fog of war)
             settling    the keys of the cells with spilled liquid still running or drying
                         (see Flow.js)
+            quiet       the streams gone quiet, steady (see Flow.quietSteady): each {slot (its
+                        map's), cells (the keys of its cells, which aren't settling), works
+                        (the keys of its springs' and drains' cells, which don't work), net
+                        ({buffer name:mL} a turn, what its springs and sinks together put
+                        into each of its map's buffers, on paper)}
+            quietAt     key -> the quiet stream a cell or a spring's or drain's is of
+            remembered  key -> the terrain record of a cell as your pieces last saw it (null:
+                        plain ground), for one out of sight what lies on which has changed
+                        since (see Terrain.seenTerrainAt)
             gases       key -> {x, y, parts:{gas id:density}}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
@@ -125,6 +134,9 @@
             this.board = new Map();
             this.seenCells = new Set();
             this.settling = new Set();
+            this.quiet = new Set();
+            this.quietAt = new Map();
+            this.remembered = new Map();
             this.gases = new Map();
         }
         

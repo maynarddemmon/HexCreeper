@@ -39,11 +39,12 @@
         // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
         // as the liquid they make if a liquid name other than the catch-all's ("*") fits
         // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
-        // water, 3 cm of gravel"); '' if nothing does.
+        // water, 3 cm of gravel"); '' if nothing does. Out of sight, as it was last seen (see
+        // Terrain.seenTerrainAt).
         lyingText = (x, y) => {
             const perMm = pkg.TERRAIN_CELL_AREA * 1000,
                 depth = (ml, id) => i18n('status-mix', formatDepth(ml / perMm), pkg.items.get(id)?.name ?? id),
-                parts = Object.entries(game.mixAt(x, y) ?? {}).filter(([, ml]) => ml > 0).sort((a, b) => b[1] - a[1]),
+                parts = Object.entries(game.mixAt(x, y, true) ?? {}).filter(([, ml]) => ml > 0).sort((a, b) => b[1] - a[1]),
                 isLoose = ([part]) => !!pkg.items.get(part)?.loose,
                 fluids = parts.filter(p => !isLoose(p)),
                 all = fluids.reduce((n, [, ml]) => n + ml, 0),
@@ -134,7 +135,8 @@
                 const at = game.pieceAt(V.hover.x, V.hover.y),
                     enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
                     sel = game.getSelected(),
-                    tile = game.terrainAt(V.hover.x, V.hover.y),
+                    // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
+                    tile = game.seenTerrainAt(V.hover.x, V.hover.y),
                     solid = game.solidOf(tile) ?? null,
                     fixture = game.fixtureAt(V.hover.x, V.hover.y),
                     other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
@@ -209,7 +211,7 @@
                     // above it, if that's low: Terrain.headroomAt), and what lies on
                     // it.
                     const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
-                        game.surfaceAt(V.hover.x, V.hover.y);
+                        tile ? game.surfaceOf(tile) : game.surfaceAt(V.hover.x, V.hover.y);
                     if (floor) {
                         // (Times a fixture's you know of, if it isn't in the way.)
                         const {x:hx, y:hy} = V.hover,

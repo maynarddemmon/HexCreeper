@@ -127,6 +127,27 @@
             plain ground (see surfaceAt). */
         terrainAt: function(x, y) {return this.gameMap.terrain.get(this.key(x, y)) ?? null;},
         
+        /*  The terrain record on (x, y) as your pieces last saw it (or null: plain ground):
+            out of sight, with fog of war, as it was then if what lies on it has changed
+            since (see rememberSeen), so a spill there is drawn and named as it was till
+            it's seen again; else as it is (see terrainAt). Out of sight as the view last
+            worked it out (see Sight.cellsInSight). */
+        seenTerrainAt: function(x, y) {
+            const k = this.key(x, y), {remembered} = this.world, sight = this._sight;
+            return remembered.size && remembered.has(k) && pkg.cfg.VISION.fog && !this.over && sight && !sight.has(k) ?
+                remembered.get(k) : this.terrainAt(x, y);
+        },
+        
+        /*  What lies on cell (x, y) is about to change (see addToMix, takeFluids, Flow):
+            out of sight but seen before, with fog of war, its record as it was is kept,
+            unless one already is (see seenTerrainAt). Once it's in sight again, it's let
+            go (see Sight.cellsInSight). */
+        rememberSeen: function(x, y) {
+            const w = this.world, k = this.key(x, y), sight = this._sight;
+            if (!pkg.cfg.VISION.fog || this.over || !sight || sight.has(k) || w.remembered.has(k) || !w.seenCells.has(k)) return;
+            w.remembered.set(k, w.terrain.get(k) ?? null);
+        },
+        
         /*  Whether terrain record t (null: plain ground) makes its cell a wall (its top at
             its map's ceiling), a hole (at its bottom), or open ground with something of its
             own (in between: see above, GameMap.classOf; the current map's for a cell in
@@ -182,9 +203,9 @@
         
         /*  What lies on (x, y), {part:mL} (a copy): its record's mix (nothing: {}), or with
             no record its map's plain ground's (its tile generator's baseMix); null on a
-            wall. */
-        mixAt: function(x, y) {
-            const t = this.terrainAt(x, y);
+            wall. With seen, as your pieces last saw it (see seenTerrainAt). */
+        mixAt: function(x, y, seen = false) {
+            const t = seen ? this.seenTerrainAt(x, y) : this.terrainAt(x, y);
             if (t) return this.isWallRecord(t) ? null : {...t.mix};
             return pkg.surfaceMix((this.mapAt(x, y) ?? this.gameMap).tileGenerator?.attrs.baseMix) ?? {};
         },
@@ -469,13 +490,15 @@
             const there = this.mixAt(x, y);
             if (!there) return;
             for (const [part, ml] of Object.entries(parts)) if (ml > 0) there[part] = (there[part] ?? 0) + ml;
+            this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
             this.settle(x, y);
         },
         
         /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:
             see mixAt; or the parts takes says), each in its share, its record replaced (as
-            addToMix). Returns what was taken, {fluid:mL}. */
+            addToMix), waking a quiet stream it's of (see Flow.js). Returns what was taken,
+            {fluid:mL}. */
         takeFluids: function(x, y, ml, takes = part => !pkg.items.get(part)?.loose) {
             const there = this.mixAt(x, y) ?? {},
                 fluids = Object.keys(there).filter(takes),
@@ -488,6 +511,8 @@
                 there[f] -= taken[f];
                 if (there[f] < 1e-6) delete there[f];
             }
+            this.wakeAt(x, y);
+            this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
             return taken;
         },

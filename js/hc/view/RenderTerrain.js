@@ -209,7 +209,7 @@
             if (!(spill.cover >= least)) return null;
             let any = false;
             const joins = pkg.hex.dirs.map(([dx, dy]) => {
-                const next = spillOf(game.terrainAt(x + dx, y + dy)),
+                const next = spillOf(game.seenTerrainAt(x + dx, y + dy)),
                     joined = next?.main === spill.main && next.cover >= least;
                 any ||= joined;
                 return joined ? next : null;
@@ -472,7 +472,7 @@
                     const way = facing(e);
                     if (!way) continue;
                     const [dx, dy] = pkg.hex.dirs[e],
-                        next = spillOf(game.terrainAt(x + dx, y + dy));
+                        next = spillOf(game.seenTerrainAt(x + dx, y + dy));
                     // (Not where it's drawn together with the next: see pieceOf)
                     if (next?.main === spill.main && next.cover >= joinLeast()) continue;
                     ctx.beginPath();
@@ -752,7 +752,8 @@
                 const sl = s * scaleAt(low), r = sl * HEX_RADIUS,
                     lx = W2 + (wx - camX) * sl, ly = H2 + (wy - camY) * sl;
                 if (lx + r < 0 || lx - r > W || ly + r < 0 || ly - r > H) continue;
-                const t = game.terrainAt(x, y),
+                // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
+                const t = game.seenTerrainAt(x, y),
                     key = pkg.cellKey(x, y),
                     fixture = fixtures.get(key),
                     port = teleporters.get(key),

@@ -181,3 +181,35 @@ test('at the end of each turn what\'s spilled runs, in the maps in play; saved, 
     });
     expect(r).toEqual({after:[998, 0], settling:true, still:true, same:true});
 });
+
+test('out of sight, with fog of war, a cell seen before is drawn and named as it was last seen, however what lies on it changes, till it\'s seen again; saved so', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, w = g.world, c = g.getPlayerCore(),
+            [x, y] = [c.x + 30, c.y], k = g.key(x, y),
+            water = (game, seen) => Math.round(game.mixAt(x, y, seen).water ?? 0);
+        hc.cfg.VISION.fog = true;
+        w.seenCells.add(k);
+        const away = !g.cellsInSight().has(k);
+        // (Poured there, and run: one never seen as it is)
+        g.addToMix(x, y, {water:5000});
+        g.addToMix(x + 3, y, {water:5000});
+        g.flowStep(g.liveMaps());
+        const out = {away, now:water(g), seen:water(g, true), record:g.seenTerrainAt(x, y),
+            unseen:g.seenTerrainAt(x + 3, y) === g.terrainAt(x + 3, y)};
+        // A save keeps it
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        out.saved = copy.world.remembered.has(k) && copy.world.remembered.get(k) === null;
+        // Without fog of war, as it is
+        hc.cfg.VISION.fog = false;
+        out.noFog = water(g, true);
+        hc.cfg.VISION.fog = true;
+        // In sight again, as it is, and let go
+        g.visionOf = () => 40;
+        g.cellsInSight();
+        out.back = [water(g, true), w.remembered.has(k)];
+        return out;
+    });
+    expect(r.now).toBeGreaterThan(900);
+    expect(r).toMatchObject({away:true, seen:0, record:null, unseen:true, saved:true, noFog:r.now, back:[r.now, false]});
+});
