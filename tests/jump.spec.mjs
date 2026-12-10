@@ -129,7 +129,7 @@ test('J, then a highlighted cell, jumps the selected piece there', async ({page}
     await page.mouse.click(...await cellOnPage(page, 0, 2));
     expect(await page.evaluate(() => {
         const core = hc.app.game.getPlayerCore();
-        return [core.x, core.y, hc.view.jumpMode];
+        return [core.x, core.y, hc.view.mode?.id === 'jump'];
     })).toEqual([0, 2, false]);
 });
 
@@ -146,12 +146,12 @@ test('pointing at a jump that would hurt (down more than half a meter) shows its
                     return markCell.call(this, x, y, color, ...rest);
                 };
                 V.hover = c;
-                V.jumpMode = jumpMode;
+                V.mode = jumpMode ? {id:'jump'} : null;
                 try {
                     V.render(performance.now());
                 } finally {
                     V.markCell = markCell;
-                    V.jumpMode = false;
+                    V.mode = null;
                 }
                 return colors.includes(css('--harm-hover'));
             };

@@ -266,7 +266,7 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
     await expect(page.getByText(T('status-attack'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     expect(await page.evaluate(() => [hc.app.game.gameMap.fixtures.get(hc.cellKey(1, 0)).hp,
-        hc.view.attackMode])).toEqual([1, false]);
+        hc.view.mode?.id === 'attack'])).toEqual([1, false]);
 });
 
 test('a damaged feature shows its HP bar', async ({page}) => {
@@ -415,7 +415,7 @@ test('Use (U, or the menu) highlights what the piece can do something to; a clic
     await expect(menuItem(page, 'Open')).toBeVisible();
     await menuItem(page, 'Bar it').click();
     expect(await page.evaluate(() => [hc.app.game.gameMap.fixtures.get(hc.cellKey(1, 0)).state,
-        hc.view.useChoice])).toEqual([{open:false, barred:true}, null]);
+        hc.view.mode])).toEqual([{open:false, barred:true}, null]);
     await expect(menuItem(page, 'Open')).toHaveCount(0);
 });
 

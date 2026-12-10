@@ -315,29 +315,19 @@
             dpr:1,
             W:1, // the canvas size in CSS pixels.
             H:1,
-            placeMode:false, // choosing the cell to place a piece on, next to the selected piece
             menuOpen:false, // whether the selected piece's menu is open
-            attachMode:false, // choosing which piece to attach the selected piece to
-            swapMode:false, // choosing which piece the selected piece swaps with
-            jumpMode:false, // choosing the cell the selected piece jumps to
-            attackMode:false, // choosing the cell the selected piece attacks
-            throwingId:null, // in attack mode, the id of the item it's throwing (see App: Throw)
-            throwChoice:false, // choosing what the selected piece throws (see App: Throw)
-            useMode:false, // choosing the fixture next to the selected piece it does something to
-            useChoice:null, // {x, y}: the fixture there, choosing which of its actions (see App: Use)
-            pouringId:null, // choosing where the selected piece pours out what's in item pouringId (see App: Pour)
-            pourMode:'pour', // or 'wring', wringing it out (a rag or sponge: see Absorbents.js)
-            digMode:false, // choosing the cell the selected piece digs (see App: Dig)
-            shovelMode:false, // choosing the cells the selected piece shovels from and onto (see App: Shovel)
-            shovelFrom:null, // {x, y}: where, once that's chosen
-            gotoMode:false, // choosing the cell the selected piece goes to (see App: Go to)
+            // What the selected piece is choosing a cell (or a piece) for on the board, {id,
+            // ...its own}, or null (see BoardModes.js): {id:'attack', throwingId}, {id:'pour',
+            // itemId, wring}...
+            mode:null,
             shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)
             rafPending:false,
-            // What the selected piece is throwing (see throwingId), if it still has it, or null
-            throwing:() => {
-                const sel = V.game.getSelected();
-                return V.throwingId === null ? null : sel?.inventory?.items.find(it => it.id === V.throwingId) ?? null;
+            // What the selected piece is throwing in mode (attack's throwingId: see
+            // BoardModes.js), if it still has it, or null
+            throwing:(mode = V.mode) => {
+                const sel = V.game.getSelected(), id = mode?.id === 'attack' ? mode.throwingId ?? null : null;
+                return id === null ? null : sel?.inventory?.items.find(it => it.id === id) ?? null;
             },
             css,
             draw,

@@ -455,21 +455,7 @@
         afterLoad = () => {
             stopNav('');
             gameOverShown = false;
-            V.placeMode = false;
-            V.attachMode = false;
-            V.swapMode = false;
-            V.jumpMode = false;
-            V.attackMode = false;
-            V.throwingId = null;
-            V.pouringId = null;
-            V.useMode = false;
-            V.digMode = false;
-            V.shovelMode = false;
-            V.shovelFrom = null;
-            V.useChoice = null;
-            V.throwChoice = false;
-            V.gotoMode = false;
-            V.menuOpen = false;
+            endModes();
             centerOn(false);
             draw();
         },
@@ -492,20 +478,7 @@
             the selected piece's menu stays open (see update). */
         endTurn = () => {
             if (game.over || game.animationEnd() > performance.now()) return;
-            V.placeMode = false;
-            V.attachMode = false;
-            V.swapMode = false;
-            V.jumpMode = false;
-            V.attackMode = false;
-            V.throwingId = null;
-            V.pouringId = null;
-            V.useMode = false;
-            V.digMode = false;
-            V.shovelMode = false;
-            V.shovelFrom = null;
-            V.useChoice = null;
-            V.throwChoice = false;
-            V.gotoMode = false;
+            V.mode = null;
             game.playerWait();
             gameView.afterTurn();
         },
@@ -516,9 +489,9 @@
             formations. */
         menuItems = () => {
             const sel = () => game.getSelected(),
-                choose = mode => () => {
+                choose = id => () => {
                     cancelModes();
-                    V[mode] = true;
+                    V.mode = {id};
                     draw();
                 };
             return [
@@ -543,7 +516,7 @@
                     label:() => i18n('btn-goto'),
                     tip:() => i18n('tip-goto'),
                     enabled:() => !game.over && !!sel(),
-                    run:choose('gotoMode')
+                    run:choose('goto')
                 },{
                     id:'explore',
                     label:() => i18n('btn-explore'),
@@ -558,13 +531,13 @@
                     label:() => i18n('btn-swap'),
                     tip:() => i18n('tip-swap'),
                     enabled:() => game.canSwap(sel()),
-                    run:choose('swapMode')
+                    run:choose('swap')
                 },{
                     id:'jump',
                     label:() => i18n('btn-jump'),
                     tip:() => i18n('tip-jump'),
                     enabled:() => game.canJump(sel()),
-                    run:choose('jumpMode')
+                    run:choose('jump')
                 },
                 
                 // Actions
@@ -574,7 +547,7 @@
                     tip:() => i18n('tip-attack'),
                     // (With nothing in range, too: its range shows how near they are)
                     enabled:() => !game.over && sel()?.owner === 'player',
-                    run:choose('attackMode')
+                    run:choose('attack')
                 },{
                     id:'throw',
                     label:() => i18n('btn-throw'),
@@ -588,19 +561,19 @@
                     label:() => i18n('btn-use'),
                     tip:() => i18n('tip-use'),
                     enabled:() => game.canUse(sel()),
-                    run:choose('useMode')
+                    run:choose('use')
                 },{
                     id:'dig',
                     label:() => i18n('btn-dig'),
                     tip:() => i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
                     enabled:() => game.canDig(sel()),
-                    run:choose('digMode')
+                    run:choose('dig')
                 },{
                     id:'shovel',
                     label:() => i18n('btn-shovel'),
                     tip:() => i18n('tip-shovel', formatWeight(game.shovelOf(sel()))),
                     enabled:() => game.canShovel(sel()),
-                    run:choose('shovelMode')
+                    run:choose('shovel')
                 },{
                     id:'rally',
                     label:() => i18n('btn-rally'),
@@ -656,13 +629,13 @@
                     label:() => i18n('btn-place', game.placeCost()),
                     tip:() => i18n('tip-place', game.placeCost()),
                     enabled:() => !game.over && game.canAffordPlace() && !!sel() && game.placeCells(sel()).length > 0,
-                    run:choose('placeMode')
+                    run:choose('place')
                 },{
                     id:'attach',
                     label:() => i18n('btn-attach'),
                     tip:() => i18n('tip-attach'),
                     enabled:() => game.canAttach(sel()),
-                    run:choose('attachMode')
+                    run:choose('attach')
                 },{
                     id:'detach',
                     label:() => i18n('btn-detach'),
@@ -697,38 +670,35 @@
         },
         
         /*  Throw: piece p throws something it carries (see Attacks.throwables): what, from a
-            menu beside it if there's more than one (V.throwChoice: see throwMenu), then
-            where, in attack mode (V.throwingId), its range shown whether or not there's an
-            enemy in it. With nothing to throw, it says so. */
+            menu beside it if there's more than one (the throwChoice mode: see throwMenu),
+            then where, in attack mode (its throwingId: see BoardModes.js), its range shown
+            whether or not there's an enemy in it. With nothing to throw, it says so. */
         startThrow = p => {
             const items = p ? game.throwables(p) : [];
             cancelModes();
             if (items.length === 1) {
                 throwWith(items[0]);
             } else if (items.length > 1) {
-                V.throwChoice = true;
+                V.mode = {id:'throwChoice'};
             } else {
                 stopNav('throw-nothing');
             }
             draw();
         },
         throwWith = it => {
-            V.throwChoice = false;
-            V.attackMode = true;
-            V.throwingId = it.id;
+            V.mode = {id:'attack', throwingId:it.id};
             draw();
         },
         
         /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
-            dialog, on a cell it chooses on the board, its own or one next to it (V.pouringId:
-            see GameView, and Items.pourTargets); or with mode 'wring', wrings it out there
-            (a rag or sponge: V.pourMode; see Absorbents.wringTargets). It's selected, if it
+            dialog, on a cell it chooses on the board, its own or one next to it (the pour
+            mode: see BoardModes.js, and Items.pourTargets); or with mode 'wring', wrings it
+            out there (a rag or sponge: see Absorbents.wringTargets). It's selected, if it
             wasn't. */
         startPour = (p, id, mode = 'pour') => {
             cancelModes();
             game.selectedId = p.id;
-            V.pouringId = id;
-            V.pourMode = mode;
+            V.mode = {id:'pour', itemId:id, wring:mode === 'wring'};
             draw();
         },
         
@@ -740,7 +710,7 @@
                 enabled:() => game.throwables(p).includes(it),
                 run:() => throwWith(it)
             })),
-            onPick:() => {V.throwChoice = false;}
+            onPick:() => {V.mode = null;}
         }),
         
         /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
@@ -795,7 +765,7 @@
                         draw();
                     }
                 })),
-                onPick:() => {V.useChoice = null;}
+                onPick:() => {V.mode = null;}
             });
         },
         
@@ -845,22 +815,13 @@
             if (side !== undefined && stepSelected(dirs[side])) upDownSide = 1 - side;
         },
         
-        cancelModes = () => {
-            V.placeMode = false;
-            V.attachMode = false;
-            V.swapMode = false;
-            V.jumpMode = false;
-            V.attackMode = false;
-            V.throwingId = null;
-            V.pouringId = null;
-            V.useMode = false;
-            V.digMode = false;
-            V.shovelMode = false;
-            V.shovelFrom = null;
-            V.useChoice = null;
-            V.throwChoice = false;
-            V.gotoMode = false;
+        // No mode (see BoardModes.js), and the selected piece's menu shut; and drawn again
+        endModes = () => {
+            V.mode = null;
             V.menuOpen = false;
+        },
+        cancelModes = () => {
+            endModes();
             draw();
         },
         
@@ -1409,39 +1370,41 @@
                 pieceMenu.refresh();
                 pieceMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
             }
-            // What to do to a fixture, beside it, while that's being chosen (see Use): a menu
-            // made for each choice, of the actions the selected piece can do to it then.
-            if (V.useChoice && (!sel || gameOver)) V.useChoice = null;
-            if (actionMenu && actionMenu.choice !== V.useChoice) {
+            // A menu beside the board (see BoardModes.js), with no piece selected or the game
+            // over, is gone
+            if (pkg.boardModes[V.mode?.id]?.menu && (!sel || gameOver)) V.mode = null;
+            // What to do to a fixture, beside it, while that's being chosen (the useChoice
+            // mode: see Use): a menu made for each choice, of the actions the selected piece
+            // can do to it then.
+            const useChoice = V.mode?.id === 'useChoice' ? V.mode : null;
+            if (actionMenu && actionMenu.choice !== useChoice) {
                 actionMenu.destroy();
                 actionMenu = null;
             }
-            if (V.useChoice && !actionMenu) {
-                actionMenu = makeActionMenu(sel, V.useChoice);
-                actionMenu.choice = V.useChoice;
+            if (useChoice && !actionMenu) {
+                actionMenu = makeActionMenu(sel, useChoice);
+                actionMenu.choice = useChoice;
             }
             if (actionMenu) {
                 actionMenu.refresh();
-                actionMenu.placeNear(...V.shownAt(V.useChoice.x, V.useChoice.y), V.cam.size);
+                actionMenu.placeNear(...V.shownAt(useChoice.x, useChoice.y), V.cam.size);
                 actionMenu.setVisible(true);
             }
-            // What to throw, beside the selected piece, while that's being chosen (see Throw)
-            if (V.throwChoice && (!sel || gameOver)) V.throwChoice = false;
-            if (throwMenu && !V.throwChoice) {
+            // What to throw, beside the selected piece, while that's being chosen (the
+            // throwChoice mode: see Throw)
+            const throwChoice = V.mode?.id === 'throwChoice';
+            if (throwMenu && !throwChoice) {
                 throwMenu.destroy();
                 throwMenu = null;
             }
-            if (V.throwChoice && !throwMenu) throwMenu = makeThrowMenu(sel);
+            if (throwChoice && !throwMenu) throwMenu = makeThrowMenu(sel);
             if (throwMenu) {
                 throwMenu.refresh();
                 throwMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
                 throwMenu.setVisible(true);
             }
             // Throwing what's run out (the last of it gone): attack mode ends
-            if (V.attackMode && V.throwingId !== null && !V.throwing()) {
-                V.attackMode = false;
-                V.throwingId = null;
-            }
+            if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;
             
             
             infoPanel.update();
@@ -1492,21 +1455,7 @@
         newGame: () => {
             stopNav('');
             gameOverShown = false;
-            V.placeMode = false;
-            V.attachMode = false;
-            V.swapMode = false;
-            V.jumpMode = false;
-            V.attackMode = false;
-            V.throwingId = null;
-            V.pouringId = null;
-            V.useMode = false;
-            V.digMode = false;
-            V.shovelMode = false;
-            V.shovelFrom = null;
-            V.useChoice = null;
-            V.throwChoice = false;
-            V.gotoMode = false;
-            V.menuOpen = false;
+            endModes();
             game.reset();
             centerOn(false);
         },
@@ -1692,8 +1641,9 @@
                 if (k === 'Escape') {cancelModes(); return;}
                 // F in attack mode, or T throwing (or choosing what to), leaves it, as Esc
                 // does; T in attack mode, or F throwing, goes to the other (their menu items).
-                const throwing = V.throwingId !== null || V.throwChoice;
-                if ((k === 'f' && V.attackMode && !throwing) || (k === 't' && throwing)) {
+                const attacking = V.mode?.id === 'attack',
+                    throwing = (attacking && V.mode.throwingId != null) || V.mode?.id === 'throwChoice';
+                if ((k === 'f' && attacking && !throwing) || (k === 't' && throwing)) {
                     handled();
                     cancelModes();
                     return;
@@ -1731,21 +1681,18 @@
                 // In attack mode (or throwing), ending the turn keeps it: for the points back,
                 // then the attack, without Esc and F again.
                 const endKey = k === ' ' || k === '.' || k === 'Numpad5';
-                if (V.attackMode && endKey) {
+                if (attacking && endKey) {
                     handled();
-                    const throwingId = V.throwingId;
+                    const mode = V.mode;
                     endTurn();
                     if (!game.over) {
-                        V.attackMode = true;
-                        V.throwingId = throwingId;
+                        V.mode = mode;
                         draw();
                     }
                     return;
                 }
-                if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||
-                    V.throwChoice || V.gotoMode || V.pouringId !== null || V.digMode || V.shovelMode) {
-                    return;
-                }
+                // (Choosing something, keys don't move it or open its menu)
+                if (V.mode) return;
                 if (k === 'Enter') {
                     // Opens the selected piece's menu, its first item focused.
                     if (game.getSelected()) {

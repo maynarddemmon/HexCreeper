@@ -527,17 +527,20 @@
         
         const sel = game.getSelected(),
             // (Its range: drawing through a bridge, only if it's in front of it)
-            ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1);
+            ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1),
+            // (What it's choosing a cell or a piece for: see BoardModes.js)
+            mode = sel ? V.mode : null,
+            placing = V.mode?.id === 'place';
         let selGroupIds = new Set(),
             ghost = null,
             linkTargets = new Set();
         
-        if (V.placeMode && sel) {
+        if (mode?.id === 'place') {
             // The cells next to the selected piece a piece could be placed on.
             for (const q of game.placeCells(sel)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--place-hover' : '--place');
             }
-        } else if (V.jumpMode && sel) {
+        } else if (mode?.id === 'jump') {
             // The cells the selected piece can jump to (over one, red if the jump would hurt:
             // down past a step, see Movement.jumpDamage)
             fillCell(sel.x, sel.y, '--sel-bg');
@@ -546,39 +549,16 @@
                     game.jumpDamage(sel, q.x, q.y) > 0 ? '--harm-hover' : '--move-hover');
             }
             if (V.jumpAt(sel, V.hover)) ghost = [[sel.id, V.hover.x, V.hover.y]];
-        } else if (V.useMode && sel) {
-            // The cells with a fixture the selected piece can do something to.
+        } else if (mode && pkg.boardModes[mode.id].cells) {
+            // The cells the selected piece can choose (see BoardModes.js: those with a fixture
+            // it can do something to, to dig, to shovel from, then onto, to pour on), on its
+            // own; one already chosen (to shovel from) as a place.
             fillCell(sel.x, sel.y, '--sel-bg');
-            for (const q of game.useTargets(sel)) {
+            if (mode.from) fillCell(mode.from.x, mode.from.y, '--place');
+            for (const q of pkg.boardModes[mode.id].cells(sel, mode)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
-        } else if (V.digMode && sel) {
-            // The cells the selected piece can dig: its own, and those next to it (see
-            // App: Dig).
-            fillCell(sel.x, sel.y, '--sel-bg');
-            for (const q of game.digTargets(sel)) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
-            }
-        } else if (V.shovelMode && sel) {
-            // The cells the selected piece can shovel from, then (that one chosen) onto (see
-            // App: Shovel).
-            fillCell(sel.x, sel.y, '--sel-bg');
-            const from = V.shovelFrom,
-                targets = from ? game.shovelTargets(sel, from.x, from.y) : game.shovelSources(sel);
-            if (from) fillCell(from.x, from.y, '--place');
-            for (const q of targets) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
-            }
-        } else if (V.pouringId !== null && sel) {
-            // The cells the selected piece can pour out what it's pouring on: its own, and
-            // those next to it (see App: Pour).
-            fillCell(sel.x, sel.y, '--sel-bg');
-            const targets = V.pourMode === 'wring' ? game.wringTargets(sel, V.pouringId).cells :
-                game.pourTargets(sel, V.pouringId);
-            for (const q of targets) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
-            }
-        } else if (V.attackMode && sel) {
+        } else if (mode?.id === 'attack') {
             // Its range, tinted, and the cells the selected piece can attack (throwing, what
             // it's throwing: see App: Throw).
             fillCell(sel.x, sel.y, '--sel-bg');
@@ -592,13 +572,13 @@
                     fillCell(q.x, q.y, '--attack');
                 }
             }
-        } else if ((V.attachMode || V.swapMode) && sel) {
+        } else if (mode?.id === 'attach' || mode?.id === 'swap') {
             // The pieces the selected one can attach to, or swap with.
             fillCell(sel.x, sel.y, '--sel-bg');
-            for (const p of V.attachMode ? game.attachTargets(sel) : game.swapTargets(sel)) {
+            for (const p of mode.id === 'attach' ? game.attachTargets(sel) : game.swapTargets(sel)) {
                 linkTargets.add(p.id);
             }
-            const q = V.swapMode && V.swapAt(sel, V.hover);
+            const q = mode.id === 'swap' && V.swapAt(sel, V.hover);
             if (q) ghost = [[sel.id, q.x, q.y], [q.id, sel.x, sel.y]];
         } else if (sel) {
             // Link-range box around the selected piece's parent
@@ -702,7 +682,7 @@
         
         // The selected piece's range lines (in attack mode, its weapon's or what it's
         // throwing)
-        if (sel?.owner === 'player' && ranged) drawRange(sel, V.attackMode ? V.throwing() : null, shift);
+        if (sel?.owner === 'player' && ranged) drawRange(sel, V.mode?.id === 'attack' ? V.throwing() : null, shift);
         
         // Origin marker: the map's cell (0, 0) (see GameMap.js), dimmed out of sight
         {
@@ -816,7 +796,7 @@
         }
         // The link a piece placed on the hovered cell would have (across a bridge, from each
         // end through it, as a piece's link: see placeFrom)
-        if (V.placeMode && sel && V.hover && game.placeCells(sel).some(q => sameCell(q, V.hover))) {
+        if (placing && sel && V.hover && game.placeCells(sel).some(q => sameCell(q, V.hover))) {
             const way = bridged ? game.wayTo(V.hover, sel) : null,
                 rFrom = linkEndOf(null),
                 rTo = linkEndOf(sel);
@@ -860,8 +840,8 @@
             const place = placeOf(p);
             if (place.cross) {
                 if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{
-                    selected: !V.placeMode && p.id === game.selectedId,
-                    hl: !V.placeMode && selGroupIds.has(p.id),
+                    selected: !placing && p.id === game.selectedId,
+                    hl: !placing && selGroupIds.has(p.id),
                     root: p.id === game.playerCoreId,
                     linkTarget: linkTargets.has(p.id),
                     spent: p.owner === 'player' && !game.canMove(p)
@@ -892,8 +872,8 @@
             ctx.save();
             ctx.translate(sx, sy); ctx.scale(scale, scale);
             PIECE_TYPES[p.type].draw(ctx, 0, 0, ps, p, {
-                selected: !V.placeMode && p.id === game.selectedId,
-                hl: !V.placeMode && selGroupIds.has(p.id),
+                selected: !placing && p.id === game.selectedId,
+                hl: !placing && selGroupIds.has(p.id),
                 root: p.id === game.playerCoreId,
                 linkTarget: linkTargets.has(p.id),
                 spent: p.owner === 'player' && !game.canMove(p),
@@ -913,7 +893,7 @@
         
         // In attack mode, above the selected piece (over its effect icons): what it's
         // attacking with, shooting or throwing.
-        if (V.attackMode && sel?.owner === 'player') {
+        if (V.mode?.id === 'attack' && sel?.owner === 'player') {
             const throwing = V.throwing(),
                 weapon = game.equippedIn(sel, 'weapon'),
                 shooting = !throwing && game.rangeBands(sel)?.kind === 'ranged',

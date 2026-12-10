@@ -70,115 +70,22 @@
             // Stops the selected piece going somewhere by itself, and that's all (but not
             // the turns going by while all your pieces are down: see AutoPilot.interrupt).
             if (pkg.app.interrupt(true)) return;
-            // With a menu open, a click anywhere on the board just closes it.
-            if (V.menuOpen || V.useChoice || V.throwChoice) {
+            // With a menu open (the selected piece's, or one beside the board: see
+            // BoardModes.js), a click anywhere on the board just closes it.
+            const def = pkg.boardModes[V.mode?.id];
+            if (V.menuOpen || def?.menu) {
                 V.menuOpen = false;
-                V.useChoice = null;
-                V.throwChoice = false;
+                if (def?.menu) V.mode = null;
                 draw();
                 return;
             }
             if (!game.over) {
-                if (V.placeMode) {
-                    this._handlePlaceClick(c);
-                    return;
-                }
-                if (V.swapMode) {
-                    V.swapMode = false;
-                    if (game.playerSwap(game.getSelected(), game.pieceAt(c.x, c.y))) {
-                        this.afterTurn();
-                    } else {
-                        draw();
-                    }
-                    return;
-                }
-                if (V.gotoMode) {
-                    V.gotoMode = false;
-                    pkg.app.goTo(c);
-                    return;
-                }
-                if (V.jumpMode) {
-                    V.jumpMode = false;
-                    if (game.playerJump(game.getSelected(), c.x, c.y)) {
-                        this.afterTurn();
-                    } else {
-                        draw();
-                    }
-                    return;
-                }
-                if (V.pouringId !== null) {
-                    // Pour: what's in the flask, there (see App: Pour); or wring out a rag
-                    const id = V.pouringId;
-                    V.pouringId = null;
-                    if (V.pourMode === 'wring' ? game.playerWring(game.getSelected(), id, {x:c.x, y:c.y}) :
-                        game.playerPour(game.getSelected(), id, c.x, c.y)) {
-                        this.afterTurn();
-                    } else {
-                        draw();
-                    }
-                    return;
-                }
-                if (V.digMode) {
-                    // Dig: the ground there (see App: Dig)
-                    V.digMode = false;
-                    if (game.playerDig(game.getSelected(), c.x, c.y)) {
-                        this.afterTurn();
-                    } else {
-                        draw();
-                    }
-                    return;
-                }
-                if (V.shovelMode) {
-                    // Shovel: from there, then onto there (see App: Shovel)
-                    const sel = game.getSelected(), from = V.shovelFrom;
-                    if (!from) {
-                        if (game.shovelSources(sel).some(q => q.x === c.x && q.y === c.y)) {
-                            V.shovelFrom = {x:c.x, y:c.y};
-                        } else {
-                            V.shovelMode = false;
-                        }
-                        draw();
-                    } else {
-                        V.shovelMode = false;
-                        V.shovelFrom = null;
-                        if (game.playerShovel(sel, from.x, from.y, c.x, c.y)) {
-                            this.afterTurn();
-                        } else {
-                            draw();
-                        }
-                    }
-                    return;
-                }
-                if (V.useMode) {
-                    // Use: the one thing the selected piece can do there (rouse the piece
-                    // there, or something to the fixture), or a choice of them (see App:
-                    // actionMenu).
-                    V.useMode = false;
-                    const sel = game.getSelected(),
-                        actions = game.useActions(sel, c.x, c.y);
-                    if (actions.length === 1 && game.playerUse(sel, c.x, c.y, actions[0])) {
-                        this.afterTurn();
-                    } else {
-                        if (actions.length > 1) V.useChoice = {x:c.x, y:c.y};
-                        draw();
-                    }
-                    return;
-                }
-                if (V.attackMode) {
-                    // (Throwing: what it's throwing, see App: Throw)
-                    const throwing = V.throwing();
-                    V.attackMode = false;
-                    V.throwingId = null;
-                    if (game.playerAttack(game.getSelected(), c.x, c.y, throwing)) {
-                        this.afterTurn();
-                    } else {
-                        draw();
-                    }
-                    return;
-                }
-                if (V.attachMode) {
-                    V.attachMode = false;
-                    if (game.playerAttach(game.getSelected(), game.pieceAt(c.x, c.y))) {
+                // Choosing a cell (or a piece) for something (see BoardModes.js): the mode's
+                // over, and the click is its (it may start another mode, or go on).
+                if (def) {
+                    const mode = V.mode;
+                    V.mode = null;
+                    if (def.click(game.getSelected(), c, mode)) {
                         this.afterTurn();
                     } else {
                         draw();
@@ -217,18 +124,6 @@
                 }
             }
             return true;
-        },
-        
-        /*  Place mode: a click on a cell next to the selected piece places a piece there,
-            linked to it; anywhere else cancels. @private */
-        _handlePlaceClick: function(c) {
-            const sel = game.getSelected();
-            V.placeMode = false;
-            if (sel && game.placeCells(sel).some(q => sameCell(q, c)) && game.playerPlace(c.x, c.y, sel)) {
-                this.afterTurn();
-            } else {
-                draw();
-            }
         },
         
         /*  Mouse handling on the canvas: click, drag to pan and scroll to zoom.

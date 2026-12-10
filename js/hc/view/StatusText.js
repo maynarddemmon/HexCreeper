@@ -2,16 +2,17 @@
     'use strict';
     
     /*  What the status (top right: see App.js, statusTxt) says, as its text: what the mode
-        you're in asks for, else what your pieces doing things by themselves have to say,
-        else what's under the pointer, a line each part (see statusLines). And the words
-        for a piece's effects and encumbrance, which the info panel uses too. */
+        you're in asks for (see BoardModes.js), else what your pieces doing things by
+        themselves have to say, else what's under the pointer, a line each part (see
+        statusLines). And the words for a piece's effects and encumbrance, which the info
+        panel uses too, and for an attack's chance to hit, which the modes use. */
     const {I18N:{get:i18n}} = myt,
         
         V = pkg.view,
         {game} = V,
         
         {
-            formatDepth, formatHeight, formatVolume, formatWeight, formatRange, signed, TERRAIN_STEPS_PER_METER
+            formatDepth, formatHeight, formatVolume, formatRange, signed, TERRAIN_STEPS_PER_METER
         } = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
@@ -94,55 +95,10 @@
             by themselves have to say (see AutoPilot.status), or ''. */
         statusText = auto => {
             let status = '';
-            if (V.placeMode) {
-                status = i18n('status-place');
-            } else if (V.attachMode) {
-                status = i18n('status-attach');
-            } else if (V.swapMode) {
-                status = i18n('status-swap');
-            } else if (V.jumpMode) {
-                status = i18n('status-jump');
-            } else if (V.attackMode) {
-                // Over a target: how it would be attacked, how likely to hit, and for
-                // how much (see Attacks.js)
-                // (an enemy, a solid or a fixture: see Attacks.thingAt; or throwing, a
-                // cell with nothing in it)
-                const sel = game.getSelected(),
-                    t = V.hover && sel && game.attackTargets(sel, V.throwing())
-                        .find(c => c.x === V.hover.x && c.y === V.hover.y),
-                    attack = t?.attack,
-                    thing = t?.solid || t?.fixture;
-                status = !t ? (V.throwing() ? i18n('status-throw', game.itemName(V.throwing())) : i18n('status-attack')) :
-                    !t.target ? i18n(attack.kind === 'thrown' ? 'status-throw-at' : 'status-shoot-at', attack.dist) :
-                    i18n('status-attack-' + attack.kind,
-                        chanceText(sel, thing ? null : t.target, thing ?
-                            game.thingHitChance(sel, t.target, t.solid, attack) : game.hitChance(sel, t.target, {attack})),
-                        formatRange(thing ? game.damageAgainstThing(sel, t) : game.damageAgainst(sel, t.target, attack)),
-                        attack.dist);
-            } else if (V.useMode) {
-                status = i18n('status-use');
-            } else if (V.digMode) {
-                // (Over a cell it can dig: how likely it is to hit, what it does, and how much
-                // is left of the block it's at: see Digging.js)
-                const sel = game.getSelected(), h = V.hover,
-                    can = sel && h && game.digTargets(sel).some(q => q.x === h.x && q.y === h.y);
-                if (can) {
-                    const {left, block} = game.digLeft(h.x, h.y);
-                    status = i18n('status-dig-at', chanceText(sel, null, game.digHitChance(sel, h.x, h.y)),
-                        formatRange(game.digDamage(sel, h.x, h.y)), Math.round(left * 10) / 10, Math.round(block * 10) / 10,
-                        formatDepth(pkg.Digging.BLOCK_MM));
-                } else {
-                    status = i18n('status-dig');
-                }
-            } else if (V.shovelMode) {
-                status = i18n(V.shovelFrom ? 'status-shovel-to' : 'status-shovel-from',
-                    formatWeight(game.shovelOf(game.getSelected())));
-            } else if (V.pouringId !== null) {
-                // (What it's pouring out, by name: "flask")
-                const sel = game.getSelected(), it = sel ? game.reachItem(sel, V.pouringId)?.item : null;
-                status = i18n(V.pourMode === 'wring' ? 'status-wring' : 'status-pour', game.itemName(it ?? {kind:''}));
-            } else if (V.gotoMode) {
-                status = i18n('status-goto');
+            // (What the mode you're in asks for: see BoardModes.js)
+            const mode = V.mode, def = pkg.boardModes[mode?.id];
+            if (def?.status) {
+                status = def.status(game.getSelected(), mode);
             } else if (auto) {
                 status = auto;
             } else if (V.hover) {
@@ -276,5 +232,5 @@
             return status;
         };
     
-    pkg.statusText = {statusText, formatEffects, encumbranceWord};
+    pkg.statusText = {statusText, chanceText, formatEffects, encumbranceWord};
 })(hc);

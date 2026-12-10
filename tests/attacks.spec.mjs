@@ -236,7 +236,7 @@ test('T: a menu of what it can throw (none for one thing), then a click throws',
         g.gameMap.enemyAI.takeTurn = () => {};
         return {spear:give('spear').id, darts:give('dart', 2).id};
     });
-    const mode = () => page.evaluate(() => [hc.view.attackMode, hc.view.throwingId, hc.view.throwChoice]);
+    const mode = () => page.evaluate(() => [hc.view.mode?.id === 'attack', hc.view.mode?.throwingId ?? null, hc.view.mode?.id === 'throwChoice']);
     await page.keyboard.press('t');
     expect(await mode()).toEqual([false, null, true]);
     await page.getByText('2 darts', {exact:true}).click();
@@ -285,12 +285,11 @@ test('the range the board shows: a shot\'s increments, else a reach past 1; thro
         give('arrow', 3);
         out.bow = bands();
         // Drawn without trouble, in attack mode and out of it
-        hc.view.attackMode = true;
+        hc.view.mode = {id:'attack'};
         hc.view.render(performance.now());
-        hc.view.throwingId = darts.id;
+        hc.view.mode = {id:'attack', throwingId:darts.id};
         hc.view.render(performance.now());
-        hc.view.throwingId = null;
-        hc.view.attackMode = false;
+        hc.view.mode = null;
         hc.view.render(performance.now());
         return out;
     });
@@ -317,7 +316,7 @@ test('T with nothing to throw says so; with nothing in range, it still shows the
     await page.keyboard.press('t');
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        return [hc.view.attackMode, hc.view.throwingId,
+        return [hc.view.mode?.id === 'attack', hc.view.mode?.throwingId ?? null,
             g.attackTargets(g.getPlayerCore(), hc.view.throwing()).filter(t => t.target).length];
     })).toEqual([true, id, 0]);
 });
@@ -395,7 +394,7 @@ test('Space in attack mode (or throwing) ends the turn and stays in it', async (
         g.gameMap.enemyAI.takeTurn = () => {};
         return give('dart', 2).id;
     });
-    const state = () => page.evaluate(() => [hc.app.game.turn, hc.view.attackMode, hc.view.throwingId]);
+    const state = () => page.evaluate(() => [hc.app.game.turn, hc.view.mode?.id === 'attack', hc.view.mode?.throwingId ?? null]);
     const [turn] = await state();
     await page.keyboard.press('t');
     await page.keyboard.press(' ');
@@ -412,7 +411,7 @@ test('F in attack mode and T throwing leave it, as Esc does; T in attack mode th
         hc.app.game.selectedId = hc.app.game.playerCoreId;
         return give('dart', 2).id;
     });
-    const mode = () => page.evaluate(() => [hc.view.attackMode, hc.view.throwingId]);
+    const mode = () => page.evaluate(() => [hc.view.mode?.id === 'attack', hc.view.mode?.throwingId ?? null]);
     await page.keyboard.press('f');
     expect(await mode()).toEqual([true, null]);
     await page.keyboard.press('f');
