@@ -357,10 +357,12 @@
                 dist = (p, q) => this._dist(p, q),
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
-            // (Not an overloaded piece: it can't move. Not a climb for either of them.)
-            const rise = this.riseOf(...pa, ...pb);
+            // (Not an overloaded piece: it can't move. Not a climb for either of them: see
+            // Liquids.climbRiseOf.)
+            const pieceA = this.pieces.get(a), pieceB = this.pieces.get(b);
             if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
-                this.isClimb(rise, this.pieces.get(a)) || this.isClimb(rise, this.pieces.get(b)) ||
+                this.isClimb(this.climbRiseOf(...pa, ...pb, this.heightOf(pieceA)), pieceA) ||
+                this.isClimb(this.climbRiseOf(...pb, ...pa, this.heightOf(pieceB)), pieceB) ||
                 !this.roomFor(this.pieces.get(a), ...pb) || !this.roomFor(this.pieces.get(b), ...pa)) return false;
             for (const id of [a, b]) {
                 const par = parentOf(id);
@@ -479,7 +481,7 @@
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
-                    (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.riseOf(px, py, x, y)) &&
+                    (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.climbRiseOf(px, py, x, y, this.heightOf(piece))) &&
                     this.roomFor(piece, x, y) && linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }
@@ -535,7 +537,7 @@
             let done = false;
             const cells = this.jumpCells(this.boardView(p.owner !== 'player'), p.id, false, drops);
             if (cells.some(c => c.x === x && c.y === y)) {
-                const hp = this.jumpDamage(p, x, y), height = -this.riseOf(p.x, p.y, x, y);
+                const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
                 this.applyMoves(p, [[p.id, x, y]], true);
                 this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
                 this.fx(x, y, 'jump', '--place-ink', {});
@@ -549,10 +551,12 @@
         },
         
         /*  The HP piece p would lose jumping to (x, y): the fallDamage rule's, of how far it
-            drops (see Terrain.fallDamage), if that's more than a step, else 0. */
+            drops (see Terrain.fallDamage: into a liquid, to its surface, see
+            Liquids.climbRiseOf, and cushioned, see Liquids.fallCushion), if that's more than a
+            step, else 0. */
         jumpDamage: function(p, x, y) {
-            const rise = this.riseOf(p.x, p.y, x, y);
-            return this.isClimb(rise, p) && rise < 0 ? this.fallDamage(-rise) : 0;
+            const rise = this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
+            return this.isClimb(rise, p) && rise < 0 ? this.fallDamage(-rise, x, y) : 0;
         },
         
         // A piece of yours can jump, for an action (see Combat.js), down any way too (see

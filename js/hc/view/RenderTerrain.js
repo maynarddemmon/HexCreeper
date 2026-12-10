@@ -1064,7 +1064,7 @@
                         const [dx, dy] = pkg.hex.dirs[e], nx = x + dx, ny = y + dy;
                         if (zl > z || z - nw[e] <= stepHeight || !isKnown(nx, ny) ||
                             kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
-                            !game.isClimb(game.riseOf(x, y, nx, ny) + nw[e] - nz[e], stepper)) continue;
+                            !game.isClimb(game.climbRiseOf(x, y, nx, ny, stepper ? game.heightOf(stepper) : undefined), stepper)) continue;
                         const a = 2 * e, b = 2 * ((e + 1) % 6);
                         if (!marked) ctx.beginPath();
                         marked = true;

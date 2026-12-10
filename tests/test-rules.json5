@@ -83,6 +83,7 @@
 	"climbExhaustion":"0",
 	"climbFallShare":"miss / 100",
 	"fallDamage":"Math.floor(1.5 * height)",
+	"fallCushion":"min(1, depth / 3) * max(0, min(0.9, 0.9 * (1 - Math.log(density / 0.5) / Math.log(30))))",
 	"wadeDepth":0.75,
 	"wadeCost":"1",
 	"swimDifficulty":"10",

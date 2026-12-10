@@ -1,9 +1,7 @@
 {
 	"tileGenerator":{
 		"type":"caverns",
-		// A river, wide and deep (its banks stepping down to it, three cells to its full
-		// depth), from two springs into a chasm, with pools deep enough to swim; and a stream from a spring or two down to a drain, where there's room for it
-		// (laid first, the river gets the best way: see
+		// A stream from a spring or two down to a drain (see
 		// js/hc/model/map/tile/CavernsTileGenerator.js: parseStreams)
 		"streams":[{
 			"name":"stream", "liquid":"water", "buffer":500000, 

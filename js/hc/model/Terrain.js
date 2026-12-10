@@ -367,23 +367,25 @@
         
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
             (moveCostAt: its wading for a piece height meters tall, a human if not given: see
-            Liquids.wadeFactor) times its climb (climbFactor). */
+            Liquids.wadeFactor) times its climb (climbFactor, of its climb in a liquid: see
+            Liquids.climbRiseOf). */
         stepCost: function(ax, ay, bx, by, height) {
-            return this.moveCostAt(bx, by, height) * this.climbFactor(this.riseOf(ax, ay, bx, by));
+            return this.moveCostAt(bx, by, height) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height));
         },
         
         /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each
             piece going from where posOf(id) has it ([x, y]: where it is, if not given; the
             enemies' planning gives where it would be): [{id, rise, difficulty}] (see
-            climbDifficulty), each piece's whose step is a climb for it (see isClimb). */
+            climbDifficulty), each piece's whose step is a climb for it (see isClimb; in a
+            liquid, see Liquids.climbRiseOf). */
         climbsOf: function(moves, posOf = id => {
             const q = this.pieces.get(id);
             return [q.x, q.y];
         }) {
             const out = [];
             for (const [id, x, y] of moves) {
-                const rise = this.riseOf(...posOf(id), x, y);
-                if (this.isClimb(rise, this.pieces.get(id))) out.push({id, rise, difficulty:this.climbDifficulty(rise)});
+                const p = this.pieces.get(id), rise = this.climbRiseOf(...posOf(id), x, y, this.heightOf(p));
+                if (this.isClimb(rise, p)) out.push({id, rise, difficulty:this.climbDifficulty(rise)});
             }
             return out;
         },
@@ -397,10 +399,12 @@
         },
         
         /*  What falling height meters does to a piece: the fallDamage rule's HP, whole, at
-            least 0. */
-        fallDamage: function(height) {
-            const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height});
-            return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+            least 0; onto cell (x, y), if given, less a liquid's cushion there (see
+            Liquids.fallCushion), rounded. */
+        fallDamage: function(height, x, y) {
+            const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height}),
+                hp = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+            return hp && x !== undefined ? Math.round(hp * (1 - this.fallCushion(x, y))) : hp;
         },
         
         /*  How high piece p's eyes are above the ground it stands on, in meters: the
@@ -692,16 +696,18 @@
                 kindAt = (x, y) => infoAt(x, y) & 3,
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
                 // Cell (nx, ny), from which a step onto a cell d from the sources goes up or
-                // down to its height, top, and costs onto (times its climb: not rounded) and
+                // down to its height, top (down, only to surface, a liquid's on it, in steps:
+                // see Liquids.climbRiseOf; they keep off where they'd swim), and costs onto
+                // (times its climb: not rounded) and
                 // added (see below; flat, all of it, with no climb), if that's nearer than it's
                 // been reached yet (no step costs less than a tenth, so what was reached no
                 // further than that isn't looked at again) and a step can go from it
-                stepFrom = (nx, ny, d, top, onto, added, flat) => {
+                stepFrom = (nx, ny, d, top, onto, added, flat, surface) => {
                     const nk = numKey(nx, ny), was = dist.get(nk);
                     if (was <= d + 1) return;
                     const n = infoAt(nx, ny), k = n & 3;
                     if (k !== OPEN && k !== BARRIER) return;
-                    const rise = top - (n >> 2),
+                    const rise = top < (n >> 2) ? Math.min(0, surface - (n >> 2)) : top - (n >> 2),
                         step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
                         next = d + step;
                     if (next <= far && !(was <= next)) {
@@ -747,6 +753,7 @@
                         // stepped from, plus a barrier's hits or a door's opening
                         const info = infoAt(x, y),
                             top = info >> 2,
+                            surface = top + (this.liquidOn(x, y)?.mm ?? 0) * STEPS / 1000,
                             barrier = (info & 3) === BARRIER ? this.barrierAt(x, y) : null,
                             onto = TENTHS * this.moveCostAt(x, y),
                             added = barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0,
@@ -754,7 +761,7 @@
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
                         if (bridged) {
-                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat);
+                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const ka = kindAt(...over[0]),
                                     kb = kindAt(...(over[1] ?? over[0]));
@@ -762,7 +769,7 @@
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat);
+                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),

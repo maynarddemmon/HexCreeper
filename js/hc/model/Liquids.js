@@ -63,13 +63,18 @@
     cells a turn, the currentSpeed rule's, see currentSpeed; the liquid's density and flow; and
     the piece's weight, see weightOf), never more than that speed, and never in it no
     deeper than the currentPushDepth rule's or slower than currentPushSpeed's. Into a hole,
-    it falls to its death. */
+    it falls to its death.
+    Climbing in a liquid (see climbRiseOf): a piece swimming can be anywhere up to the
+    liquid's surface, so it climbs from there, and within deep water it doesn't climb;
+    wading, from the ground under it; up, to the ground; and down, only to the surface of a
+    liquid it steps or falls into. A fall into a liquid is cushioned (see fallCushion): the fallCushion
+    rule's share of its damage less, of how deep it is and its density. */
 (pkg => {
     'use strict';
     
     const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED, WADE_VARS,
-            SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
+            SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, FALL_CUSHION_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
         {I18N:{get:i18n}} = myt,
         
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
@@ -273,6 +278,45 @@
             return false;
         },
         
+        /*  How far a step from (ax, ay) onto (bx, by) climbs, in meters, up (above 0) or down
+            (see Terrain.isClimb), for a piece height meters tall (a human, if not given): from
+            as high as it can be where it is (the ground, see Terrain.riseOf; swimming, see
+            mustSwim, anywhere up to the liquid's surface) up to the ground there, or from as
+            low as it can be down to the surface of a liquid there (into a lake is to its
+            surface), or 0 if it can be at the same height in both (within deep water, there's
+            no climbing). */
+        climbRiseOf: function(ax, ay, bx, by, height = WADE_HEIGHT) {
+            const rise = this.riseOf(ax, ay, bx, by),
+                da = (this.liquidOn(ax, ay)?.mm ?? 0) / 1000,
+                db = (this.liquidOn(bx, by)?.mm ?? 0) / 1000;
+            if (!da && !db) return rise;
+            // (Where it can be, each, from where it is: [the ground, as high as it can get])
+            const high = da && this.mustSwim(ax, ay, height) ? da : 0;
+            return rise > high ? rise - high : rise + db < 0 ? rise + db : 0;
+        },
+        
+        /*  How dense liquid is ({fluids}: see liquidOn), water 1: its fluids' materials', by
+            their shares (1 for one with none). */
+        liquidDensity: function(liquid) {
+            let all = 0, density = 0;
+            for (const [f, ml] of Object.entries(liquid?.fluids ?? {})) {
+                all += ml;
+                density += ml * (pkg.solids.getMaterial(pkg.items.get(f)?.material)?.density || 1);
+            }
+            return all ? density / all : 1;
+        },
+        
+        /*  The share of a fall's damage the liquid on (x, y) takes off, falling into it: the
+            fallCushion rule's, of depth (m) and density (see liquidDensity), from 0 to 1; 0
+            with none. See Terrain.fallDamage. */
+        fallCushion: function(x, y) {
+            const liquid = this.liquidOn(x, y);
+            if (!(liquid?.mm > 0)) return 0;
+            const v = evaluate(this.gameMap.rules.fallCushion, FALL_CUSHION_VARS,
+                {depth:liquid.mm / 1000, density:this.liquidDensity(liquid)});
+            return Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+        },
+        
         /*  How much piece p weighs, kg: itself (BODY_WEIGHT for a human's height, as the
             cube of its height) and what it carries (see Items.inventoryTotals). */
         weightOf: function(p) {
@@ -302,16 +346,14 @@
                 rules = this.gameMap.rules,
                 depth = liquid.mm / 1000 / this.heightOf(p);
             if (!(flux > 0) || depth <= rules.currentPushDepth || speed < rules.currentPushSpeed) return null;
-            // (The liquid's density, its materials', and flow, by their shares)
-            let all = 0, density = 0, flow = 0;
+            // (The liquid's flow, by its fluids' shares)
+            let all = 0, flow = 0;
             for (const [f, ml] of Object.entries(liquid.fluids)) {
-                const kind = pkg.items.get(f);
                 all += ml;
-                density += ml * (pkg.solids.getMaterial(kind?.material)?.density || 1);
-                flow += ml * (kind?.flow ?? 1);
+                flow += ml * (pkg.items.get(f)?.flow ?? 1);
             }
             const v = evaluate(rules.currentPush, CURRENT_VARS,
-                    {depth, speed, density:density / all, flow:flow / all, weight:this.weightOf(p)}),
+                    {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)}),
                 chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);
             return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance} : null;
         },
@@ -351,10 +393,10 @@
                     this.damage(p, Math.ceil((hp.value - hp.min) / VITAL_UNIT) + 1, null);
                     return true;
                 }
-                const rise = this.riseOf(p.x, p.y, x, y);
+                const rise = this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
                 if (!this.isOpen(x, y) || this.pieceAt(x, y) || !this.roomFor(p, x, y) ||
                     rise > 0 && this.isClimb(rise, p)) continue;
-                const hp = rise < 0 && this.isClimb(rise, p) ? this.fallDamage(-rise) : 0;
+                const hp = rise < 0 && this.isClimb(rise, p) ? this.fallDamage(-rise, x, y) : 0;
                 this.applyMoves(p, [[p.id, x, y]]);
                 this.fx(x, y, i18n('fx-swept'), '--miss', {});
                 this.logCombat({kind:'swept', a:this.whoOf(p), liquid:name, hp});

@@ -370,9 +370,9 @@ test('the same seed lays the same streams; a save carries on with them, its bed 
     expect(r.chasm.every(c => c.join() === 'chasm,stream_1')).toBe(true);
 });
 
-test('the Caverns have a river and a stream of water, the Lower Caverns a stream, the Ice Caverns two frozen ones; the old random streams are gone', async ({page}) => {
+test('the Caverns and Lower Caverns have a stream of water, the Ice Caverns two frozen ones; the old random streams are gone', async ({page}) => {
     const r = await page.evaluate(() => Promise.all(['caverns', 'caverns_2', 'ice_caverns'].map(id => new Promise(ok => {
         hc.maps.loadMap(id, m => ok([m.tileGenerator.streams.map(s => s.liquid ?? s.surface), 'streamChance' in m.tileGenerator.attrs]));
     }))));
-    expect(r).toEqual([[['water', 'water'], false], [['water'], false], [['stream_frozen', 'stream_frozen'], false]]);
+    expect(r).toEqual([[['water'], false], [['water'], false], [['stream_frozen', 'stream_frozen'], false]]);
 });

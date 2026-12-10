@@ -111,7 +111,7 @@
                     costs.set(nk, v);
                 }
                 if (v && fk !== undefined && known.has(nk) && known.has(fk)) {
-                    const rise = this.riseOf(fx, fy, x, y);
+                    const rise = this.climbRiseOf(fx, fy, x, y, height);
                     if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
                 }
                 return v;

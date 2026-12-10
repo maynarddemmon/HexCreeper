@@ -386,9 +386,10 @@
         
         /*  Piece p has fallen height meters, failing a climb (check, its Climbing check:
             see climbCheck, fallHeight) where it is now: it takes the fallDamage rule's HP
-            (see Terrain.fallDamage, Game.damage), shown and logged. */
+            (see Terrain.fallDamage, Game.damage; less, into a liquid there, see
+            Liquids.fallCushion), shown and logged. */
         fall: function(p, height, check) {
-            const hp = this.fallDamage(height);
+            const hp = this.fallDamage(height, p.x, p.y);
             this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
             if (hp > 0) this.damage(p, hp, null, null, {type:pkg.DAMAGE_BLUDGEONING});

@@ -321,10 +321,19 @@
 		// so falls that much less (a 60% climb 2 m up rolled 75 falls 1.7 m), and going down
 		// it was that far above the bottom (0.3 m), so falls that. Failing one up, it falls
 		// back to where it started.
+		// In a liquid (see js/hc/model/Liquids.js, climbRiseOf, fallCushion): a piece
+		// swimming climbs from as high as the liquid's surface (so in deep water it doesn't
+		// climb at all); wading, from the ground under it; up, to the ground (from 1 m of water
+		// up to 10 cm is a 0.9 m climb); and down, only as far as the surface of the liquid it
+		// steps or falls into. A fall into a liquid does fallCushion's share less
+		// damage, of depth (m) and density (water 1, lava 3.1, quicksilver 13.5): the deeper,
+		// up to 3 m, the more; the denser, the less, from 90% at 0.5 or less to none at 15
+		// (as its logarithm: water 72%, honey 62%, lava 42%, quicksilver 3%, in 3 m of it).
 		"climbDifficulty":"-35 + 15 * up + 10 * down",
 		"climbExhaustion":"up / 2 + down / 3",
 		"climbFallShare":"miss / 100",
 		"fallDamage":"Math.floor(1.5 * height)",
+		"fallCushion":"min(1, depth / 3) * max(0, min(0.9, 0.9 * (1 - Math.log(density / 0.5) / Math.log(30))))",
 		
 		// Wading (see js/hc/model/Liquids.js): a piece wades through liquid up to wadeDepth of
 		// its height (above it, it'll swim, later); a step into liquid costs wadeCost times as
