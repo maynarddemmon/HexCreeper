@@ -1,0 +1,5 @@
+# Ideas parked
+- Chess-like piece types via `steps()`: leapers (knight), sliders (rook, bishop). Both have hex equivalents (e.g. Gliński's hex chess). Open question: does a slider carry its subtree several cells, or only one?
+- Varied enemy types (faster, different movement).
+- Tools to make moving large swarms less tedious.
+- An isometric view: rows squashed to 60%, the floor a unit thick, solids as raised hex prisms, holes as pits, pieces as upright tokens drawn back to front, clicks on tokens picking their cell. A prototype worked and showed promise, but would need a fair amount of work to feel good to play (readability of distances, solids hiding what's behind them, tuning), so it's set aside.

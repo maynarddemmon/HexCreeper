@@ -13,7 +13,7 @@
 	// Materials solids are made of. hardness is the damage reduction (DR) of a solid made of
 	// it: an attack does the attacker's damage less the DR (after its penetration). density isn't used yet. opacity
 	// (0-100, default 100) is how much it blocks sight: 100 blocks it, 0 not at all, and in
-	// between, sight past it is shortened (see docs/DESIGN.md, Fog of war). "debris" is what
+	// between, sight past it is shortened (see docs/design/fog-of-war.md). "debris" is what
 	// a blow that damages a solid or fixture made of it knocks off: [{"kind" (an item kind),
 	// "perDamage" (how many a point of damage; past a whole one, the chance of one more)}],
 	// on the ground on its cell (a solid still standing: the open cell next to it nearest

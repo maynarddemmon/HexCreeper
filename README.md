@@ -99,7 +99,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | `data/gamemap/` | One JSON5 file per map |
 | `lib/` | The script loader, myt and JSON5 |
 | `fonts/`, `img/` | Space Mono (OFL), the GitHub mark, and in `img/icons/` the [Lucide](https://lucide.dev) icons the UI uses (ISC; only the ones used are copied in, from the `lucide-static` package) |
-| `docs/DESIGN.md` | The design notes: every rule, its numbers and the reasoning behind them, as the game is now |
+| `docs/DESIGN.md`, `docs/design/` | The design notes: every rule, its numbers and the reasoning behind them, as the game is now. DESIGN.md is the index; each topic is a file in `docs/design/` |
 | `docs/CHANGELOG.md` | What changed when, and what it replaced |
 | `docs/PLAYTESTS.md` | The playtest log |
 | `tests/` | Playwright tests (`npm test`) and their static server |

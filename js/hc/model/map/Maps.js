@@ -107,7 +107,7 @@
         own file, data/gamemap/<id>.json5, holds what's needed to play it, and is loaded
         only when it's played.
         
-        A map's file has (see docs/DESIGN.md, Maps):
+        A map's file has (see docs/design/maps.md):
             rules: gameplay values in place of their defaults, {id:value} (see Settings.js);
             tileGenerator: {type, ...attrs}: what makes its tiles: a type registered with
                 TileGenerator, and values for that type's attrs (see Generators.js);
