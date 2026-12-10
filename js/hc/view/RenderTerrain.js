@@ -14,7 +14,7 @@
         
         {
             CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutColor, cutToHex, dataColor,
-            drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea, deckCorners, drawDeck,
+            addPoly, drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea, deckCorners, drawDeck,
             rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep, turning
         } = pkg.renderKit,
         
@@ -744,7 +744,8 @@
             fixture, its teleporter (turning at the time now), the marker for what's on its
             ground, and its marks (highlights, the range's tints: see View.marks, which it
             takes as it draws them); and out of sight, with fog of war, the fog's dimming over
-            all of it, its sides too (with nothing on it, each color it's drawn in under the
+            all of it, its sides and its fixture too, where that reaches past it, as a tall
+            one seen in perspective does (with nothing on it, each color it's drawn in under the
             fog instead, see fogged: the same, with a fill less). isKnown: whether a cell is;
             inSight, whether it's
             in sight. With record, each top and side drawn is kept for the pointer (see
@@ -1111,7 +1112,7 @@
                     onDecks.push({f:ramp, dim, lying, marks});
                     if (marks) V.marks.delete(key);
                 }
-                if (fixture && !ramp) drawFixture(fixture);
+                if (fixture && !ramp) drawFixture(fixture, sides);
                 if (port) drawTeleporter(port, now);
                 if (lying && !ramp) drawGround(lying);
                 // The clouds in the air over it, while it's in sight (see Gases.js): a haze of
@@ -1139,25 +1140,22 @@
                     V.marks.delete(key);
                 }
                 
-                // Out of sight, with something on it: dimmed over all of it
+                // Out of sight, with something on it: dimmed over all of it, its sides and its
+                // fixture's (sides holds them all), each part once
                 if (sides) {
-                    topPath(pts, cx, cy, 1);
-                    for (const q of sides) {
-                        ctx.moveTo(q[0], q[1]);
-                        ctx.lineTo(q[2], q[3]);
-                        ctx.lineTo(q[4], q[5]);
-                        ctx.lineTo(q[6], q[7]);
-                        ctx.closePath();
-                    }
+                    ctx.beginPath();
+                    addPoly(pts);
+                    for (const q of sides) addPoly(q);
                     ctx.fillStyle = fog;
                     ctx.fill();
                 }
             }
             // The ramps' and bridges' decks (see Fixtures.js, ramp; RenderCells.drawDeck), over
             // the board, as the pieces are, so what's below them in nearer cells doesn't hide
-            // them; then what's on them, their marks, and out of sight, dimmed
+            // them; then what's on them, their marks, and out of sight, dimmed, its sides too
             for (const {f, dim, lying, marks} of onDecks) {
-                const top = drawDeck(f),
+                const faces = dim ? [] : null,
+                    top = drawDeck(f, faces),
                     path = () => {
                         ctx.beginPath();
                         top.forEach(([sx, sy], i) => i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy));
@@ -1172,7 +1170,8 @@
                 }
                 ctx.globalAlpha = 1;
                 if (dim) {
-                    path();
+                    ctx.beginPath();
+                    for (const q of faces) addPoly(q);
                     ctx.fillStyle = fog;
                     ctx.fill();
                 }

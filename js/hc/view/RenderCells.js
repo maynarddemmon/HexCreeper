@@ -9,8 +9,19 @@
         {cfg:{ANIM, TELEPORTER}, FIXTURE_HEAL, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         {
-            CORNERS, HEX_APOTHEM, HEX_RADIUS, cutColor, dataColor, drawDamage, litColor, sizeAt, turning
+            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutColor, dataColor, drawDamage, litColor, sizeAt, turning
         } = pkg.renderKit,
+        
+        /*  Clips what's drawn next to faces ([x0, y0, ...] each, on the screen; undone by
+            ctx.restore()): so the strokes along their edges, out of sight, don't reach past
+            them, where the fog's dimming over them wouldn't cover them (see
+            RenderTerrain.drawTerrain). */
+        clipTo = faces => {
+            ctx.save();
+            ctx.beginPath();
+            for (const q of faces) addPoly(q);
+            ctx.clip();
+        },
         
         // Where a heal or harm tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
@@ -107,10 +118,12 @@
             middle) on the cell's top, z0 (meters) up, standing h meters (none: flat), its top
             taper smaller (see Fixtures.js); cut off where the board is (see View.cutZ), its
             top then a cut face; its sides toward the camera (over the middle of the view)
-            lit or shaded as the light has them (see litColor), its top in fill, edged in edge
-            (lineWidth, px). Each top and side drawn kept for the pointer, as the cell's (see
-            View.drawn). Returns its top's middle, on the screen, and a hex's size there. */
-        drawPrism = (x, y, foot, z0, h, taper, fill, edge, lineWidth) => {
+            lit or shaded as the light has them (see litColor), its top in fill (no outline).
+            Each top and side drawn kept for the pointer, as the cell's (see
+            View.drawn), and put in faces, if given ([x0, y0, ...] on the screen: the cell's out
+            of sight; then nothing's drawn past them, see clipTo). Returns its top's middle, on
+            the screen, and a hex's size there. */
+        drawPrism = (x, y, foot, z0, h, taper, fill, faces) => {
             const [wx, wy] = pkg.hex.center(x, y),
                 full = z0 + h,
                 z1 = Math.min(full, cutZ()),
@@ -128,21 +141,30 @@
                     });
                     ctx.closePath();
                 };
+            // (A side shows if it turns the same way round on the screen as its footprint does
+            // on the board, as its top does: a tapered one's, leaning back, can show from
+            // above. Each edged in its own color, when it's drawn solid, so no seams show
+            // between them.)
+            const n = foot.length,
+                turns = pts => pts.reduce((v, [ax, ay], i) => {
+                    const [bx, by] = pts[(i + 1) % pts.length];
+                    return v + ax * by - bx * ay;
+                }, 0),
+                way = Math.sign(turns(foot)),
+                sides = [];
             if (z1 - z0 > 0.01) {
-                // (A side shows if it turns the same way round on the screen as its footprint
-                // does on the board, as its top does: a tapered one's, leaning back, can show
-                // from above. Each edged in its own color, when it's drawn solid, so no seams
-                // show between them.)
-                const n = foot.length,
-                    turns = pts => pts.reduce((v, [ax, ay], i) => {
-                        const [bx, by] = pts[(i + 1) % pts.length];
-                        return v + ax * by - bx * ay;
-                    }, 0),
-                    way = Math.sign(turns(foot)),
-                    seams = ctx.globalAlpha === 1;
                 for (let i = 0; i < n; i++) {
                     const quad = [base[i], base[(i + 1) % n], top[(i + 1) % n], top[i]];
-                    if (turns(quad) * way <= 0) continue;
+                    if (turns(quad) * way > 0) sides.push([i, quad]);
+                }
+            }
+            if (faces) {
+                faces.push(...sides.map(([, quad]) => quad.flat()), top.flat());
+                clipTo(faces.slice(-sides.length - 1));
+            }
+            if (sides.length) {
+                const seams = ctx.globalAlpha === 1;
+                for (const [i, quad] of sides) {
                     const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % n],
                         l = Math.hypot(bx - ax, by - ay) || 1,
                         // (Outward)
@@ -162,10 +184,8 @@
             path(top);
             ctx.fillStyle = full > z1 + 1e-9 ? cutColor(fill) : fill;
             ctx.fill();
-            ctx.lineWidth = lineWidth;
-            ctx.strokeStyle = edge;
-            ctx.stroke();
             V.addDrawn(x, y, top.flat());
+            if (faces) ctx.restore();
             return [worldToScreen(wx, wy, z1), cam.size * scaleAt(z1)];
         },
         
@@ -176,8 +196,9 @@
         // SkillUses.js); a keyhole (a dot in its edge color) on its top if it's locked; what
         // it holds, if it holds a liquid (a font: see Fixtures.js, holds), a round pool on its
         // top, as much of it as it's full, in its main fluid's spill color (see
-        // items.json5); with its HP bar once it's damaged.
-        drawFeature = t => {
+        // items.json5); with its HP bar once it's damaged. Each top and side drawn put in
+        // faces, if given (see drawPrism).
+        drawFeature = (t, faces) => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
                 edge = dataColor(kind.borderColor, '--solid-edge'),
@@ -187,7 +208,7 @@
                 kind.harvest && !t.state?.grown ? 0.25 : 0.6;
             let topAt = null;
             for (const [foot, h] of footprintsOf(t, kind)) {
-                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, fill, edge, Math.max(1, s * 0.04));
+                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, fill, faces);
                 topAt ??= drawn;
             }
             ctx.globalAlpha = 1;
@@ -233,9 +254,11 @@
             colors: DECK_THICK thick below its top, its long sides that face the camera lit or
             shaded as the light has them (see litColor); deckLines lines across it, planks or
             blocks, in its edge color; with its HP bar once it's damaged. Its top kept for the
-            pointer (see View.drawn), as its cell's. Returns its top's corners on the screen
+            pointer (see View.drawn), as its cell's; its top and the sides drawn put in faces,
+            if given ([x0, y0, ...] on the screen: the cell's out of sight; then nothing's
+            drawn past them, see clipTo). Returns its top's corners on the screen
             ([[sx, sy]...]). */
-        drawDeck = t => {
+        drawDeck = (t, faces) => {
             const kind = game.fixtureType(t),
                 fill = dataColor(kind.fillColor, '--solid'),
                 edge = dataColor(kind.borderColor, '--solid-edge'),
@@ -250,13 +273,23 @@
                     ctx.closePath();
                 };
             // Its long sides, down DECK_THICK, those facing the camera
+            const sides = [];
             for (const [a, b] of [[1, 2], [3, 0]]) {
                 const [ax, ay, az] = corners[a], [bx, by, bz] = corners[b],
                     mx = (ax + bx) / 2 - wx, my = (ay + by) / 2 - wy,
                     l = Math.hypot(mx, my) || 1;
                 if (mx * (cam.x - wx - mx) + my * (cam.y - wy - my) <= 0) continue;
-                path([screen(corners[a]), screen(corners[b]), screen([bx, by, bz - DECK_THICK]), screen([ax, ay, az - DECK_THICK])]);
-                ctx.fillStyle = litColor(fill, mx / l, my / l);
+                sides.push([[screen(corners[a]), screen(corners[b]), screen([bx, by, bz - DECK_THICK]), screen([ax, ay, az - DECK_THICK])],
+                    litColor(fill, mx / l, my / l)]);
+            }
+            // (Out of sight, nothing drawn past them: see clipTo)
+            if (faces) {
+                faces.push(...sides.map(([side]) => side.flat()), top.flat());
+                clipTo(faces.slice(-sides.length - 1));
+            }
+            for (const [side, color] of sides) {
+                path(side);
+                ctx.fillStyle = color;
                 ctx.fill();
             }
             path(top);
@@ -278,12 +311,14 @@
             ctx.lineWidth = Math.max(1, s * 0.03);
             ctx.stroke();
             V.addDrawn(t.x, t.y, top.flat());
+            if (faces) ctx.restore();
             if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
             return top;
         },
         
         // A fixture (Fixtures.js): heal, harm or a feature, once it's revealed. Over its
-        // tile.
+        // tile. A feature's tops and sides drawn are put in faces, if given (see drawPrism):
+        // seen in perspective, they can reach past its cell.
         // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
         // each smaller; on, they turn (at the time now), each the other way from the next,
         // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
@@ -310,9 +345,9 @@
             ctx.restore();
         },
         
-        drawFixture = t => {
+        drawFixture = (t, faces) => {
             if (t.revealedAt != null && t.type === FIXTURE_FEATURE) {
-                drawFeature(t);
+                drawFeature(t, faces);
             } else if (t.revealedAt != null) {
                 const s = sizeAt(t.x, t.y),
                     [cx, cy] = cellCenter(t.x, t.y),

@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture} from './helpers.mjs';
 
 test.describe('fog of war', () => {
     test.beforeEach(async ({page}) => {
@@ -209,6 +209,42 @@ test('grid lines round open ground show only in sight, and none zoomed out past 
     expect([near(lit.line, grid), near(lit.inside, grid)]).toEqual([true, false]);
     expect(near(dimmed.line, dimmed.inside)).toBe(true);
     expect(near(far.line, far.inside)).toBe(true);
+});
+
+test('out of sight, a feature is dimmed all over, its outline too, where it leans past its cell in perspective', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await putFixture(page, 14, 0, 'stalagmite');
+    // (A point on its middle, most of the way up, off to the side of the view: past its
+    // cell. How light it is there, and the lightest round its top (its edge, a light
+    // ring), with fog of war (seen, out of sight), then without.)
+    const shaft = fog => page.evaluate(fog => {
+        const g = hc.app.game, V = hc.view;
+        hc.cfg.VISION.fog = fog;
+        g.fixtureType(g.gameMap.fixtures.get(g.key(14, 0))).height = 5; // (tall, to lean far)
+        for (const q of hc.hex.disk(0, 0, 16)) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        V.stopPan();
+        V.cam.size = 55;
+        [V.cam.x, V.cam.y] = hc.hex.center(9, -2);
+        V.render(performance.now());
+        const [wx, wy] = hc.hex.center(14, 0), z0 = V.cellZ(14, 0),
+            [sx, sy] = V.worldToScreen(wx, wy, z0 + 0.8 * (Math.min(z0 + 5, V.cutZ()) - z0)),
+            [cx, cy] = V.cellCenter(14, 0),
+            ctx = V.canvas.getContext('2d'),
+            [r, gr, b] = ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data,
+            zt = Math.min(z0 + 5, V.cutZ()),
+            [tx, ty] = V.worldToScreen(wx, wy, zt),
+            half = Math.ceil(Math.hypot(...V.worldToScreen(wx + 0.6, wy, zt).map((v, i) => v - [tx, ty][i])) * V.dpr),
+            box = ctx.getImageData(Math.round(tx * V.dpr) - half, Math.round(ty * V.dpr) - half, 2 * half, 2 * half).data;
+        let ring = 0;
+        for (let i = 0; i < box.length; i += 4) ring = Math.max(ring, box[i] + box[i + 1] + box[i + 2]);
+        return {past:Math.hypot(sx - cx, sy - cy) > V.cam.size, inSight:g.cellsInSight()?.has(hc.cellKey(14, 0)) ?? true,
+            light:r + gr + b, ring};
+    }, fog);
+    const dim = await shaft(true), lit = await shaft(false);
+    expect([dim.past, dim.inSight]).toEqual([true, false]);
+    expect(dim.light).toBeLessThan(0.6 * lit.light);
+    expect(dim.ring).toBeLessThan(0.6 * lit.ring);
 });
 
 test('a white arrow at the edge points to the map\'s origin while it\'s off the board', async ({page}) => {

@@ -287,6 +287,27 @@
             return `rgba(${tone(r)},${tone(g)},${tone(b)},${a})`;
         },
         
+        // Adds a polygon to the path, its corners on the screen, q ([x0, y0, ...]), always the
+        // same way round, so that filling or clipping to several takes in where they overlap
+        // only once (by the nonzero rule).
+        addPoly = q => {
+            let area = 0;
+            for (let i = 0; i < q.length; i += 2) {
+                const j = (i + 2) % q.length;
+                area += q[i] * q[j + 1] - q[j] * q[i + 1];
+            }
+            const n = q.length / 2;
+            for (let k = 0; k < n; k++) {
+                const i = 2 * (area < 0 ? n - 1 - k : k);
+                if (k) {
+                    ctx.lineTo(q[i], q[i + 1]);
+                } else {
+                    ctx.moveTo(q[i], q[i + 1]);
+                }
+            }
+            ctx.closePath();
+        },
+        
         // Whether a teleporter's turning in this frame (see RenderCells.js: drawTeleporter),
         // whether bubbles are drifting on running water in it (bubbles: see
         // RenderTerrain.drawBubbles), and the timer to draw the next, if one's set (see
@@ -297,6 +318,6 @@
     pkg.renderKit = {
         FOG_DIM, dataColor, iconPath, solidFillAlpha, shadowDir, CORNERS, NORMALS, HEX_RADIUS,
         HEX_APOTHEM, HEX_AREA, hullOf, polyArea, sweep, cutToHex, rgbaOf, sideColor, drawDamage,
-        cutColor, fogged, litColor, sizeAt, turning
+        cutColor, fogged, litColor, sizeAt, turning, addPoly
     };
 })(hc);
