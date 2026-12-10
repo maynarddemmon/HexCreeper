@@ -6,7 +6,7 @@
     const V = pkg.view,
         {ctx, game, cam, css, worldToScreen, scaleAt, cellZ, cutZ, cellCenter, addCellPath} = V,
         
-        {cfg:{ANIM, TELEPORTER}, FIXTURE_HEAL, FIXTURE_FEATURE} = pkg,
+        {cfg:{ANIM, TELEPORTER}, FIXTURE_HEAL, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         {
             CORNERS, HEX_APOTHEM, HEX_RADIUS, cutColor, dataColor, drawDamage, litColor, sizeAt, turning
@@ -23,6 +23,8 @@
         
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
+        // How thick a ramp's or a bridge's deck is drawn (see drawDeck), in meters
+        DECK_THICK = 0.15,
         // The angle (radians, on the board) of the way from a cell toward the one next to it
         // in direction d (see hex.dirs)
         dirAngle = d => {
@@ -213,6 +215,73 @@
             if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
         },
         
+        /*  Ramp or bridge t's deck (see Fixtures.js, ramp), on the screen: [[sx, sy, z]...],
+            its corners, from its low end's edge's (at its low height) to its high end's (the
+            opposite edge, at its high: a skewed rectangle across its cell, edge to edge), cut
+            off where the board is (see View.cutZ). */
+        deckCorners = t => {
+            const [wx, wy] = pkg.hex.center(t.x, t.y),
+                e = t.facing ?? 0,
+                low = Math.min(t.low / STEPS, cutZ()), high = Math.min(t.high / STEPS, cutZ());
+            return [[e, low], [e + 1, low], [e + 3, high], [e + 4, high]].map(([c, z]) => {
+                const [cx, cy] = CORNERS[c % 6];
+                return [wx + cx, wy + cy, z];
+            });
+        },
+        
+        /*  Ramp or bridge t's deck (see Fixtures.js, ramp; deckCorners), in its kind's
+            colors: DECK_THICK thick below its top, its long sides that face the camera lit or
+            shaded as the light has them (see litColor); deckLines lines across it, planks or
+            blocks, in its edge color; with its HP bar once it's damaged. Its top kept for the
+            pointer (see View.drawn), as its cell's. Returns its top's corners on the screen
+            ([[sx, sy]...]). */
+        drawDeck = t => {
+            const kind = game.fixtureType(t),
+                fill = dataColor(kind.fillColor, '--solid'),
+                edge = dataColor(kind.borderColor, '--solid-edge'),
+                s = sizeAt(t.x, t.y),
+                [wx, wy] = pkg.hex.center(t.x, t.y),
+                corners = deckCorners(t),
+                screen = ([x, y, z]) => worldToScreen(x, y, z),
+                top = corners.map(screen),
+                path = pts => {
+                    ctx.beginPath();
+                    pts.forEach(([sx, sy], i) => i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy));
+                    ctx.closePath();
+                };
+            // Its long sides, down DECK_THICK, those facing the camera
+            for (const [a, b] of [[1, 2], [3, 0]]) {
+                const [ax, ay, az] = corners[a], [bx, by, bz] = corners[b],
+                    mx = (ax + bx) / 2 - wx, my = (ay + by) / 2 - wy,
+                    l = Math.hypot(mx, my) || 1;
+                if (mx * (cam.x - wx - mx) + my * (cam.y - wy - my) <= 0) continue;
+                path([screen(corners[a]), screen(corners[b]), screen([bx, by, bz - DECK_THICK]), screen([ax, ay, az - DECK_THICK])]);
+                ctx.fillStyle = litColor(fill, mx / l, my / l);
+                ctx.fill();
+            }
+            path(top);
+            ctx.fillStyle = fill;
+            ctx.fill();
+            // (Across it, from one long side to the other)
+            const n = kind.deckLines;
+            ctx.beginPath();
+            for (let i = 1; i < n; i++) {
+                const u = i / n,
+                    at = (p, q) => screen(corners[p].map((v, j) => v + (corners[q][j] - v) * u));
+                ctx.moveTo(...at(0, 3));
+                ctx.lineTo(...at(1, 2));
+            }
+            ctx.lineWidth = Math.max(0.5, s * 0.015);
+            ctx.strokeStyle = edge;
+            ctx.stroke();
+            path(top);
+            ctx.lineWidth = Math.max(1, s * 0.03);
+            ctx.stroke();
+            V.addDrawn(t.x, t.y, top.flat());
+            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
+            return top;
+        },
+        
         // A fixture (Fixtures.js): heal, harm or a feature, once it's revealed. Over its
         // tile.
         // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
@@ -330,5 +399,5 @@
         };
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
-    Object.assign(pkg.renderKit, {footprintsOf, drawTeleporter, drawFixture, drawGround});
+    Object.assign(pkg.renderKit, {footprintsOf, drawTeleporter, drawFixture, drawGround, deckCorners, drawDeck});
 })(hc);

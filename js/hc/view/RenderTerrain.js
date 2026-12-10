@@ -10,7 +10,7 @@
         
         {
             CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutColor, cutToHex, dataColor,
-            drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea,
+            drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea, deckCorners, drawDeck,
             rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep, turning
         } = pkg.renderKit,
         
@@ -785,6 +785,8 @@
                 fog = css('--fog'),
                 {fixtures, teleporters, ground} = game.world,
                 pts = new Float64Array(12),
+                // (The ramps and bridges among them, drawn after them: see below)
+                onDecks = [],
                 nz = new Float64Array(6), // (how high each neighbor of a cell is drawn, by edge)
                 // (Color c as the cell being drawn has it: under the fog, if veil, see fogged)
                 tone = c => veil ? fogged(c, veil) : c;
@@ -833,10 +835,20 @@
             // their footprints {x, y (its middle, world units), q, r (its cell), top (meters:
             // as high as it's drawn), a (how much of its cell it covers), foot (the points
             // round it, world units), head (its top's, as much smaller as it tapers)}
-            const tall = [];
+            const tall = [],
+                // (And the decks of the ramps and bridges among them, each {x, y (its middle,
+                // world units), corners ([x, y, z]...: see RenderCells.deckCorners)}, whose
+                // shadows are their decks moved away from the light as far as each corner
+                // stands over what's under it)
+                decks = [];
             if (shadows) {
                 for (const {x, y} of cells) {
                     const f = fixtures.get(pkg.cellKey(x, y)), kind = f && game.fixtureType(f);
+                    if (kind?.ramp && f.revealedAt != null) {
+                        const [wx, wy] = pkg.hex.center(x, y);
+                        decks.push({x:wx, y:wy, corners:deckCorners(f)});
+                        continue;
+                    }
                     if (!kind || f.type !== FIXTURE_FEATURE || f.revealedAt == null || !(kind.height > 0)) continue;
                     const [wx, wy] = pkg.hex.center(x, y),
                         a = Math.min(1, Math.max(0, (game.fixtureValue(f, 'coverage') ?? 100) / 100));
@@ -1004,6 +1016,17 @@
                         if (!shades.has(f.a)) shades.set(f.a, []);
                         shades.get(f.a).push(shape);
                     }
+                    for (const d of decks) {
+                        const lens = d.corners.map(([, , dz]) => Math.max(0, dz - zl) * SHADOW.length),
+                            len = Math.max(...lens);
+                        // (Not one too short to see, nor one too far off to reach it)
+                        if (len * skl < 1 || Math.hypot(d.x - wx, d.y - wy) > len + 2 * HEX_RADIUS) continue;
+                        const shape = cutToHex(hullOf(d.corners.map(([px, py], i) => [px + ux * lens[i], py + uy * lens[i]])), wx, wy);
+                        if (shape.length < 3) continue;
+                        shades ??= new Map();
+                        if (!shades.has(1)) shades.set(1, []);
+                        shades.get(1).push(shape);
+                    }
                     for (const [dq, dr, ox, oy] of near) {
                         const qx = x + dq,
                             qy = y + dr,
@@ -1078,10 +1101,16 @@
                     }
                 }
                 
-                // What's on it, and its marks
-                if (fixture) drawFixture(fixture);
+                // What's on it, and its marks: a ramp's or a bridge's deck, what's on it and
+                // its marks, over the board (see below)
+                const ramp = fixture?.revealedAt != null && game.fixtureType(fixture).ramp ? fixture : null;
+                if (ramp) {
+                    onDecks.push({f:ramp, dim, lying, marks});
+                    if (marks) V.marks.delete(key);
+                }
+                if (fixture && !ramp) drawFixture(fixture);
                 if (port) drawTeleporter(port, now);
-                if (lying) drawGround(lying);
+                if (lying && !ramp) drawGround(lying);
                 // The clouds in the air over it, while it's in sight (see Gases.js): a haze of
                 // each, stronger the denser it is
                 const gases = dim ? null : game.gasAt(x, y);
@@ -1096,7 +1125,7 @@
                     }
                     ctx.globalAlpha = 1;
                 }
-                if (marks) {
+                if (marks && !ramp) {
                     for (const [color, alpha, inset] of marks) {
                         topPath(pts, cx, cy, 1 - inset / (sk * HEX_RADIUS));
                         ctx.globalAlpha = alpha;
@@ -1117,6 +1146,30 @@
                         ctx.lineTo(q[6], q[7]);
                         ctx.closePath();
                     }
+                    ctx.fillStyle = fog;
+                    ctx.fill();
+                }
+            }
+            // The ramps' and bridges' decks (see Fixtures.js, ramp; RenderCells.drawDeck), over
+            // the board, as the pieces are, so what's below them in nearer cells doesn't hide
+            // them; then what's on them, their marks, and out of sight, dimmed
+            for (const {f, dim, lying, marks} of onDecks) {
+                const top = drawDeck(f),
+                    path = () => {
+                        ctx.beginPath();
+                        top.forEach(([sx, sy], i) => i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy));
+                        ctx.closePath();
+                    };
+                if (lying) drawGround(lying);
+                for (const [color, alpha] of marks ?? []) {
+                    path();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+                if (dim) {
+                    path();
                     ctx.fillStyle = fog;
                     ctx.fill();
                 }

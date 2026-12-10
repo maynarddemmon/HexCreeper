@@ -226,15 +226,24 @@
             return z;
         },
         
+        /*  How high what stands on cell (x, y) is drawn, in meters: on a ramp or a bridge you
+            know of (see Fixtures.js, ramp), on its deck, halfway along it (see
+            Fixtures.rampTop); else on the cell's top (see cellZ). Cut off as cellZ is. */
+        standZ = (x, y) => {
+            const game = V.game, f = game.rampAt(x, y);
+            return f && f.revealedAt != null ? mathMin(game.rampTop(f) / STEPS, cutZ()) : cellZ(x, y);
+        },
+        
         /*  How high a point is drawn, given as a cell's fractional (x, y) (a piece on its
             way from one cell to the next, say): between the three cells round it, by how
-            near it is to each (on a line between two cells, between those two). */
+            near it is to each (on a line between two cells, between those two), each as
+            high as what stands on it (see standZ). */
         pointZ = (x, y) => {
             const q = mathFloor(x), r = mathFloor(y), fq = x - q, fr = y - r;
-            if (!fq && !fr) return cellZ(q, r);
+            if (!fq && !fr) return standZ(q, r);
             return fq + fr <= 1 ?
-                (1 - fq - fr) * cellZ(q, r) + fq * cellZ(q + 1, r) + fr * cellZ(q, r + 1) :
-                (fq + fr - 1) * cellZ(q + 1, r + 1) + (1 - fq) * cellZ(q, r + 1) + (1 - fr) * cellZ(q + 1, r);
+                (1 - fq - fr) * standZ(q, r) + fq * standZ(q + 1, r) + fr * standZ(q, r + 1) :
+                (fq + fr - 1) * standZ(q + 1, r + 1) + (1 - fq) * standZ(q, r + 1) + (1 - fr) * standZ(q + 1, r);
         },
         
         /*  Where world point (wx, wy), z meters up (see scaleAt), is on the screen, and the
@@ -248,8 +257,8 @@
             return [(sx - V.W / 2) / s + cam.x, (sy - V.H / 2) / s + cam.y];
         },
         
-        // Screen position of a cell's center, on its top (see cellZ; a fractional cell's,
-        // see pointZ).
+        // Screen position of a cell's center, where what stands on it does (see standZ: its
+        // top, or a ramp's deck; a fractional cell's, see pointZ).
         cellCenter = (x, y) => {
             const [wx, wy] = pkg.hex.center(x, y);
             return worldToScreen(wx, wy, pointZ(x, y));
@@ -449,6 +458,7 @@
             scaleAt,
             cellZ,
             heightOf,
+            standZ,
             pointZ,
             cellCenter,
             cellCorners,

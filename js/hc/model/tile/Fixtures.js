@@ -129,6 +129,8 @@
       something to rest on at both ends of its row (see rampSupported): when one of a row's
       is gone, broken or burnt, any of the rest left without is gone too, and a piece on one
       that's gone falls to what's under it (see rampFell), into a hole to its death.
+      Drawn as a deck across its cell (see RenderCells.drawDeck), deckLines lines across
+      it (planks, blocks: default 4).
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
@@ -325,6 +327,7 @@
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
                     ramp:e.ramp ?? false,
+                    deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[pkg.DAMAGE_BLUDGEONING]:1} : null),
@@ -346,7 +349,7 @@
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
                     own.spores !== undefined && own.holds !== undefined && own.spring !== undefined && own.drain !== undefined &&
-                    typeof own.ramp === 'boolean' && (!own.ramp || own.orientable) &&
+                    typeof own.ramp === 'boolean' && (!own.ramp || own.orientable) && isNatNum(own.deckLines) &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
