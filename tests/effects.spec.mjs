@@ -53,9 +53,16 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
         type:{name:'g', pool:1, type:'teleport'}
     });
     expect(await page.evaluate(() => hc.fixtures.list().map(s => s.id))).toEqual(['ok']);
-    expect(problems.errors.filter(e => /^Bad /.test(e))).toEqual(
-        ['wholeOfInfinite', 'noPool', 'shape', 'count', 'reveal', 'range', 'type'].map(id => 'Bad fixture ' + id)
-    );
+    // (Each saying what's wrong, and why: see Check.js)
+    expect(problems.errors.filter(e => /^Bad /.test(e))).toEqual([
+        'Bad fixture wholeOfInfinite: magnitude: should be n or {min, max}, for an infinite pool',
+        'Bad fixture noPool: pool: should be n, {min, max} or "infinite"',
+        'Bad fixture shape: area: should be a radius, or {radius, shape ("flat", "ring" or "fade")} (it\'s {"radius":1,"shape":"square"})',
+        'Bad fixture count: duration: should be "exhausted", "once", {count:n} or {countdown:n} (n at least 1) (it\'s {"count":0})',
+        'Bad fixture reveal: revealMode: should be "instant", "hidden" or {proximity:n} (it\'s "soon")',
+        'Bad fixture range: pool: should be n, {min, max} or "infinite" (it\'s {"min":3,"max":2})',
+        'Bad fixture type: type: should be one of heal, harm, feature (it\'s "teleport")'
+    ]);
 });
 
 test('each use gives the magnitude while the pool lasts, then the fixture is gone', async ({page}) => {

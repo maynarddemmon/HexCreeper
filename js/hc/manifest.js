@@ -51,8 +51,10 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Goals.js').provides('hc.goals','hc.Goals').requires('hc.hex','hc.expr');
     file(MODEL_ROOT + 'Attrs.js').provides('hc.attrs').requires('hc');
     
+    file(MODEL_ROOT + 'Check.js').provides('hc.check').requires('hc');
+    
     // Tile
-    file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc');
+    file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc','hc.check');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions').requires(
@@ -80,7 +82,7 @@ JS.Packages(file => {
         'hc.Subtypes','hc.STATS','hc.EFFECT_SETTLING','hc.EFFECT_NODDING_OFF'
     );
     file(MODEL_ROOT + 'Liquids.js').provides('hc.Liquids','hc.liquids').requires(
-        'hc.attrs','hc.items','hc.effects','hc.species','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS',
+        'hc.check','hc.attrs','hc.items','hc.effects','hc.species','hc.BLOOD_ALCOHOL_VARS','hc.ALCOHOL_BURN_VARS',
         'hc.BLOOD_LOSS_VARS','hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat','hc.species','hc.backgrounds','hc.enemies').requires(
@@ -119,7 +121,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Gases.js').provides('hc.Gases','hc.gases').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist','hc.COST_VARS','hc.attrs');
-    file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.PIECE_TYPES','hc.FIXTURE_TYPES');
+    file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.check','hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');
     file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires(
         'hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.DEFENSE_VARS'
@@ -127,10 +129,10 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Absorbents.js').provides('hc.Absorbents').requires('hc.items','hc.liquids');
     file(MODEL_ROOT + 'Digging.js').provides('hc.Digging').requires('hc.solids');
-    file(MODEL_ROOT + 'Durability.js').provides('hc.Durability','hc.durability').requires('hc.attrs');
+    file(MODEL_ROOT + 'Durability.js').provides('hc.Durability','hc.durability').requires('hc.check','hc.attrs');
     file(MODEL_ROOT + 'Repair.js').provides('hc.Repair').requires('hc.durability');
-    file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.hex');
-    file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.hex');
+    file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.check','hc.hex');
+    file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.check','hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
     file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.Absorbents','hc.Digging','hc.Durability','hc.Repair','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Flow','hc.Gases','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');

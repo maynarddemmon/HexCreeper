@@ -43,7 +43,8 @@
         BRIDGE_SOLID = 'level_bridge',
         
         isInt = Number.isInteger,
-        isText = v => typeof v === 'string' && v !== '',
+        isText = pkg.check.text,
+        
         key = (x, y) => pkg.cellKey(x, y),
         
         // A bridge's id in the world: its map's and its own (see index)

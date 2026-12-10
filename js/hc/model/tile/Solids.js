@@ -44,22 +44,31 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, isIntOfAtLeast, isObj} = pkg,
-        {isNum, isText, isPercent} = Subtypes,
+    const {
+            Subtypes, isIntOfAtLeast, isObj,
+            check:{nonNeg, optString, optPercent, text, pos, optBool}
+        } = pkg,
+        
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         // A material's debris, as above, or null if it doesn't make sense
         parseDebris = (v = []) => Array.isArray(v) &&
-            v.every(d => isObj(d) && isText(d.kind) && d.kind && isNum(d.perDamage) && d.perDamage > 0) ?
+            v.every(d => isObj(d) && text(d.kind) && pos(d.perDamage)) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
         // {id:{name, hardness, density, opacity, debris, soaks, organic, description}}: soaks,
         // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
         // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool)
-        materials = new Subtypes('material', m => {
-            const debris = parseDebris(m.debris);
-            const ok = isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity) &&
-                debris && (m.soaks === undefined || (isNum(m.soaks) && m.soaks >= 0)) &&
-                (m.organic === undefined || typeof m.organic === 'boolean');
+        materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {
+            const debris = parseDebris(m.debris),
+                ok = at.all(m, [
+                    ['hardness', nonNeg],
+                    ['density', m.density === undefined || nonNeg(m.density), 'should be ' + nonNeg.says],
+                    ['opacity', optPercent],
+                    ['debris', !!debris, 'should be a list of {kind (an item id), perDamage (above 0)}'],
+                    ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
+                    ['organic', optBool]
+                ]);
             return ok ? {
                 hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris, soaks:m.soaks ?? 0,
                 organic:!!m.organic
@@ -69,13 +78,18 @@
         // {id:{name, composition, hp, digHp, coverage, defense, description, fillColor, borderColor, leaves,
         // height}}: height a column's, in meters (above 0; else null: a wall); digHp, each 10 cm
         // of a floor of it's (dug down: see Digging.js), a quarter of hp if not given
-        parseSolid = s => {
+        parseSolid = (s, id, at=pkg.check.problems()) => {
             const material = materials.get(s.composition);
             let own = null;
-            if (material && isIntOfAtLeast(s.hp, 1) && isPercent(s.coverage) && (s.defense === undefined || isNum(s.defense)) &&
-                isText(s.fillColor) && isText(s.borderColor) && isText(s.leaves) &&
-                (s.digHp === undefined || (isNum(s.digHp) && s.digHp > 0)) &&
-                (s.height === undefined || (isNum(s.height) && s.height > 0))) {
+            if (at.all(s, [
+                ['composition', !!material, 'should be a material (see materials)'],
+                ['hp', isIntOfAtLeast(s.hp, 1), 'should be a whole number, at least 1'],
+                ['coverage', optPercent],
+                ['defense', s.defense === undefined || nonNeg(s.defense), 'should be ' + nonNeg.says],
+                ['fillColor', optString], ['borderColor', optString], ['leaves', optString],
+                ['digHp', s.digHp === undefined || pos(s.digHp), 'should be ' + pos.says],
+                ['height', s.height === undefined || pos(s.height), 'should be ' + pos.says]
+            ])) {
                 const coverage = s.coverage ?? 100;
                 own = {
                     composition:s.composition, hp:s.hp, digHp:s.digHp ?? s.hp / 4, coverage, defense:s.defense ?? 0,
@@ -106,12 +120,16 @@
     // feet along with its liquid, as much again (mud, dirt: see Movement.pickUpTrack), or
     // null; mix and depth (meters, above 0; else null), a hole's, as above. (A when is
     // checked once the parts are known: see defineSurfaceMixes.)
-    pkg.surfaces = new Subtypes('surface', f => isText(f.when) && f.when !== '' && isText(f.fillColor) &&
-        (f.moveCost === undefined || (isNum(f.moveCost) && f.moveCost >= 0.1)) &&
-        [f.noJump, f.absorbs].every(v => v === undefined || typeof v === 'boolean') && isText(f.mix) &&
-        (f.tracks === undefined || (typeof f.tracks === 'string' && !!f.tracks)) &&
-        [f.offenseAdj, f.defenseAdj].every(v => v === undefined || Number.isFinite(v)) &&
-        (f.depth === undefined || (isNum(f.depth) && f.depth > 0))
+    pkg.surfaces = new Subtypes('surface', (f, id, at = pkg.check.problems()) => at.all(f, [
+        ['when', optString(f.when) && f.when !== '', 'should be a formula of the parts, if given (not "")'],
+        ['fillColor', optString],
+        ['moveCost', f.moveCost === undefined || (nonNeg(f.moveCost) && f.moveCost >= 0.1), 'should be a number, at least 0.1'],
+        ['noJump', optBool], ['absorbs', optBool], ['mix', optString],
+        ['tracks', pkg.check.optText],
+        ['offenseAdj', f.offenseAdj === undefined || Number.isFinite(f.offenseAdj), 'should be a number'],
+        ['defenseAdj', f.defenseAdj === undefined || Number.isFinite(f.defenseAdj), 'should be a number'],
+        ['depth', f.depth === undefined || pos(f.depth), 'should be ' + pos.says]
+    ])
         ? {
             when:f.when ?? null, fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1,
             noJump:f.noJump ?? false, offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0,
@@ -132,17 +150,16 @@
         make sense is left out. Returns what's wrong, in words ([] if nothing). */
     pkg.defineSurfaceMixes = data => {
         const problems = [],
-            perMm = pkg.TERRAIN_CELL_AREA * 1000,
             isPart = id => pkg.liquids.isLiquidId(id);
         whenNames = [...pkg.liquids.parts(), 'depth', 'liquid', 'loose', 'bed', ...materials.list().map(m => 'on_' + m.id)];
         whenZeros = Object.fromEntries(whenNames.map(n => [n, 0]));
         surfaceMixes = {};
         for (const [id, m] of Object.entries(isObj(data?.surfaceMixes) ? data.surfaceMixes : {})) {
-            if (isObj(m) && Object.entries(m).every(([part, mm]) => isPart(part) && isNum(mm))) {
+            if (isObj(m) && Object.entries(m).every(([part, mm]) => isPart(part) && nonNeg(mm))) {
                 const mix = {};
                 for (const [part, mm] of Object.entries(m)) {
                     for (const [f, share] of Object.entries(pkg.liquids.sharesOf(part))) {
-                        mix[f] = (mix[f] ?? 0) + Math.round(share * mm * perMm);
+                        mix[f] = (mix[f] ?? 0) + Math.round(share * mm * PER_MM);
                     }
                 }
                 surfaceMixes[id] = mix;
@@ -176,10 +193,9 @@
         for the column's material; and bed, 1 if it's a stream's bed (see
         CavernsTileGenerator.bedOf). */
     pkg.surfaceFor = (material, mix, bed = false) => {
-        const perMm = pkg.TERRAIN_CELL_AREA * 1000,
-            values = {...whenZeros};
+        const values = {...whenZeros};
         for (const [part, ml] of Object.entries(mix ?? {})) {
-            const mm = ml / perMm;
+            const mm = ml / PER_MM;
             values[part] = (values[part] ?? 0) + mm;
             values.depth += mm;
             values[pkg.items.get(part)?.loose ? 'loose' : 'liquid'] += mm;
@@ -197,8 +213,7 @@
         any that aren't. */
     pkg.defineShadow = data => {
         const shadow = pkg.cfg.SHADOW,
-            ok = {angle:isNum, color:v => typeof v === 'string' && v !== '', length:v => isNum(v) && v >= 0,
-                minSize:v => isNum(v) && v >= 0};
+            ok = {angle:nonNeg, color:text, length:nonNeg, minSize:nonNeg};
         for (const [id, value] of Object.entries(data ?? {})) {
             if (ok[id]?.(value)) {
                 shadow[id] = value;

@@ -32,7 +32,7 @@
 (pkg => {
     'use strict';
     
-    const {isObj, isIntOfAtLeast, rollBetween, Subtypes:{isText}} = pkg,
+    const {isObj, isIntOfAtLeast, rollBetween, check:{optString}} = pkg,
         
         // The sorts of thing that decay (see handle)
         handlers = [],
@@ -79,7 +79,7 @@
                 const insideOf = parsePlaces(v.insideOf), notInsideOf = parsePlaces(v.notInsideOf);
                 if (
                     (!Array.isArray(by) || by.length === 2) && isIntOfAtLeast(min, 1) && isIntOfAtLeast(max, min) &&
-                    (v.into === undefined || isText(v.into)) &&
+                    (v.into === undefined || optString(v.into)) &&
                     (v.contentsPreserved === undefined || typeof v.contentsPreserved === 'boolean') &&
                     insideOf !== undefined && notInsideOf !== undefined
                 ) {

@@ -36,7 +36,8 @@
         CARRIES = ['alone', 'tree'],
         
         isInt = Number.isInteger,
-        isText = v => typeof v === 'string' && v !== '',
+        // (Non-empty text: see Check.js)
+        isText = pkg.check.text,
         isCell = c => Array.isArray(c) && c.length === 2 && c.every(isInt),
         key = (x, y) => pkg.cellKey(x, y),
         

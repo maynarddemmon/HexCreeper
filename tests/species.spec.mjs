@@ -121,8 +121,10 @@ test('bad species and profiles are left out, with an error: no species, stats ou
         return [hc.species.list().map(s => s.id), hc.enemies.list().map(c => c.id)];
     });
     expect(r).toEqual([['ok'], ['fine']]);
-    expect(errors.some(e => e.includes('Bad species odd'))).toBe(true);
-    expect(errors.some(e => e.includes('Bad enemy unknown'))).toBe(true);
+    expect(errors).toContain('Bad species odd: stats.str: should be [min, max] or [min, typical, max]: ' +
+        'whole numbers, at least 0, in order (it\'s [3,20,18])');
+    expect(errors).toContain('Bad enemy unknown: species: should be a species id, or a list of them, that there is (it\'s "dwarf")');
+    expect(errors).toContain('Bad enemy strong: stats.str: should be from 0 to 5 (ok\'s range) (it\'s 6)');
 });
 
 test('stat points can\'t take a stat over its species\' max, and the sheet\'s + stops there', async ({page}) => {

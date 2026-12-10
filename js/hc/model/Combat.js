@@ -142,8 +142,11 @@
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
             isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100, clamp,
             HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER, CRIT_VARS,
-            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE,
+            check
         } = pkg,
+        {says, nat, natRange, pos, optBool, optText, listOf, string, text} = check,
+        
         {I18N:{get:i18n}} = myt,
         
         HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
@@ -162,24 +165,25 @@
             rolls roll and roll2: a whole number, not below 0. */
         rolled = (rules, min, max, roll, roll2) => Math.max(0, Math.floor(evaluate(rules.damageRoll, DAMAGE_VARS, {min, max, roll, roll2})) || 0),
         
-        isRange = v => Array.isArray(v) && v.length === 2 && v.every(isNatNum) && v[0] <= v[1],
         // A creature's damage (dice by damage type), and armor, penetration, resistance (n:
         // less than 0, a vulnerability) and immunities (%) by damage type: see Damage.js
-        isDice = v => pkg.Damage.isMap(v, isRange, {types:true}),
-        isAmounts = v => v === undefined || pkg.Damage.isMap(v, Number.isFinite, {number:true}),
-        isImmunities = v => v === undefined || pkg.Damage.isMap(v, n => Number.isFinite(n) && n >= 0 && n <= 100),
-        isIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string')),
-        isFlag = v => v === undefined || typeof v === 'boolean',
+        isDice = says(v => pkg.Damage.isMap(v, natRange, {types:true}), 'dice by damage type ({"slashing":[1, 8]})'),
+        isAmounts = says(v => v === undefined || pkg.Damage.isMap(v, Number.isFinite, {number:true}),
+            'a number, or {damage type:number}, if given'),
+        isImmunities = says(v => v === undefined || pkg.Damage.isMap(v, n => Number.isFinite(n) && n >= 0 && n <= 100),
+            '{damage type:% (0 to 100)}, if given'),
+        isIds = says(v => v === undefined || listOf(string)(v), 'a list of ids, if given'),
         // Skills a background or profile trains or favors (see Skills.js): a list of ids
-        isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
+        isSkillIds = says(v => v === undefined || listOf(text)(v), 'a list of skill ids, if given'),
         
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
             typical:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
             and immunities (by damage type, or null: see Damage.js), slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
             null, body: an item list, what's in its body: see Liquids.js}, images: the paths
-            of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't. */
-        parseSpecies = (entry, id) => {
+            of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
+            saying why in at (a Problems: see Check.js). */
+        parseSpecies = (entry, id, at = check.problems()) => {
             const ranges = {},
                 typical = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE,
@@ -188,13 +192,21 @@
                     {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
                 body = parseItemList(entry.body),
                 images = pkg.imagePaths(entry.image, 'creature/', id);
-            let ok = !!body && !!images && isDice(damage) && isFlag(entry.playable) && isIds(entry.backgrounds) &&
-                isAmounts(entry.resistance) && isImmunities(entry.immunities) &&
-                butchered !== undefined &&
-                (entry.slots === undefined || isNatNum(entry.slots)) &&
-                (entry.height === undefined || (Number.isFinite(entry.height) && entry.height > 0)) &&
-                (entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse)) &&
-                (entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill));
+            // (Each that's wrong, why: see Check.js)
+            let ok = at.all(entry, [
+                ['body', !!body, 'should be ' + parseItemList.says],
+                ['image', !!images, 'should be true, or {name, count (a whole number, at least 1)}'],
+                ['damage', isDice(damage), 'should be ' + isDice.says],
+                ['playable', optBool],
+                ['backgrounds', isIds],
+                ['resistance', isAmounts],
+                ['immunities', isImmunities],
+                ['butchered', butchered !== undefined, 'should be {difficulty, items}'],
+                ['slots', entry.slots === undefined || isNatNum(entry.slots), 'should be ' + nat.says],
+                ['height', entry.height === undefined || pos(entry.height), 'should be ' + pos.says],
+                ['corpse', optText],
+                ['attackSkill', optText]
+            ]);
             for (const s of STATS) {
                 const v = entry.stats?.[s] ?? DEFAULT_STAT,
                     [min, mid, max] = Array.isArray(v) && v.length === 2 ? [v[0], Math.round((v[0] + v[1]) / 2), v[1]] : Array.isArray(v) ? v : [];
@@ -202,7 +214,8 @@
                     ranges[s] = [min, max];
                     typical[s] = mid;
                 } else {
-                    ok = false;
+                    ok = at.at('stats').at(s).bad('should be [min, max] or [min, typical, max]: whole numbers, ' +
+                        'at least 0, in order', v);
                 }
             }
             return ok ? {
@@ -227,14 +240,22 @@
             })) : null,
         
         /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, slotAdj, items, trained, favored}), or null if it isn't. */
-        parseBackground = entry => {
+            null, statAdj:{stat:n}, slotAdj, items, trained, favored}), or null if it isn't,
+            saying why in at (a Problems: see Check.js). */
+        parseBackground = (entry, id, at = check.problems()) => {
             const adj = entry.statAdj ?? {},
                 items = parseItemList(entry.items),
-                ok = isFlag(entry.playable) && isIds(entry.species) && isObj(adj) && items &&
-                    (entry.slotAdj === undefined || Number.isInteger(entry.slotAdj)) &&
-                    Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)) && // (below 0 too)
-                    isSkillIds(entry.trained) && isSkillIds(entry.favored);
+                // (Each that's wrong, why: see Check.js)
+                ok = at.all(entry, [
+                    ['playable', optBool],
+                    ['species', isIds],
+                    ['statAdj', isObj(adj) && Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)),
+                        'should be {stat:a whole number (below 0 too)}, of the stats: ' + STATS.join(', ')],
+                    ['items', !!items, 'should be ' + parseItemList.says],
+                    ['slotAdj', entry.slotAdj === undefined || Number.isInteger(entry.slotAdj), 'should be a whole number'],
+                    ['trained', isSkillIds],
+                    ['favored', isSkillIds]
+                ]);
             return ok ? {
                 playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
                 slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []]
@@ -246,7 +267,7 @@
         DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
         DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
-        FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({})},
+        FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({}, '')},
         
         /*  The species a profile's "species" names (an id, or a list of them), or null if
             it names none, or any that isn't there. */
@@ -258,30 +279,42 @@
         
         /*  A profile as the data has it, made usable ({species:[ids], stats:{its own},
             damage (or null: its species'), items, ...}), or null if it isn't (its species
-            must be in pkg.species). */
-        parseProfile = (entry, id, species = speciesOf(entry.species)) => {
+            must be in pkg.species), saying why in at (a Problems: see Check.js). */
+        parseProfile = (entry, id, at = check.problems(), species = speciesOf(entry.species)) => {
             const stats = entry.stats ?? {}, level = entry.level ?? 1, damage = entry.damage,
-                items = parseItemList(entry.items);
+                items = parseItemList(entry.items),
+                backgrounds = parsePicks(entry.backgrounds ?? DEFAULT_ENEMY_BACKGROUNDS),
+                statsAt = at.at('stats');
             if (!species) {
-                console.error('Profile', id, 'has no species', JSON.stringify(entry.species), 'that there is');
-                return null;
+                return at.at('species').bad('should be a species id, or a list of them, that there is', entry.species), null;
             }
-            if (!(stats && typeof stats === 'object' && !Array.isArray(stats)) ||
-                !Object.entries(stats).every(([s, v]) => STATS.includes(s) && isNatNum(v) && species.every(sp => v >= sp.ranges[s][0] && v <= sp.ranges[s][1])) ||
-                !isIntOfAtLeast(level, 1) ||
-                !(damage === undefined || isDice(damage)) ||
-                ![entry.penetration, entry.armor, entry.resistance].every(isAmounts) || !isImmunities(entry.immunities) ||
-                !(entry.hp === undefined || isIntOfAtLeast(entry.hp, 1)) ||
-                !isNatNum(entry.xp ?? 0) || !items || !isSkillIds(entry.trained) || !isSkillIds(entry.favored) ||
-                !(entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)))) {
-                return null;
+            // (Each stat: one of them, and within every one of its species' ranges)
+            let ok = isObj(stats) || statsAt.bad('should be {stat:n}', stats);
+            for (const [s, v] of isObj(stats) ? Object.entries(stats) : []) {
+                const outOf = STATS.includes(s) && isNatNum(v) ? species.find(sp => v < sp.ranges[s][0] || v > sp.ranges[s][1]) : null;
+                if (!STATS.includes(s)) {
+                    ok = statsAt.at(s).bad('isn\'t a stat (' + STATS.join(', ') + ')');
+                } else if (!isNatNum(v)) {
+                    ok = statsAt.at(s).bad('should be ' + nat.says, v);
+                } else if (outOf) {
+                    ok = statsAt.at(s).bad(`should be from ${outOf.ranges[s][0]} to ${outOf.ranges[s][1]} (${outOf.id}'s range)`, v);
+                }
             }
-            const backgrounds = parsePicks(entry.backgrounds ?? DEFAULT_ENEMY_BACKGROUNDS);
-            if (!backgrounds) {
-                console.error('Profile', id, 'has backgrounds that aren\'t a background block:',
-                    JSON.stringify(entry.backgrounds));
-                return null;
-            }
+            // (Each that's wrong, why: see Check.js)
+            ok = at.all(entry, [
+                ['level', isIntOfAtLeast(level, 1), 'should be a whole number, at least 1'],
+                ['damage', damage === undefined || isDice(damage), 'should be ' + isDice.says],
+                ['penetration', isAmounts], ['armor', isAmounts], ['resistance', isAmounts],
+                ['immunities', isImmunities],
+                ['hp', entry.hp === undefined || isIntOfAtLeast(entry.hp, 1), 'should be a whole number, at least 1'],
+                ['xp', isNatNum(entry.xp ?? 0), 'should be ' + nat.says],
+                ['items', !!items, 'should be ' + parseItemList.says],
+                ['trained', isSkillIds], ['favored', isSkillIds],
+                ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
+                    'should be {skill id:level (a whole number, at least 0)}'],
+                ['backgrounds', !!backgrounds, 'should be a background block: [[count, a background id, a list of them, or "*"], ...]']
+            ]) && ok;
+            if (!ok) return null;
             return {species:species.map(sp => sp.id), backgrounds,
                 stats:{...stats}, level, damage:damage ? structuredClone(damage) : null,
                 penetration:structuredClone(entry.penetration ?? 0), armor:structuredClone(entry.armor ?? 0),
@@ -296,14 +329,14 @@
         DEFAULT_ENEMY_BACKGROUNDS = [[1, 'denizen']],
         // A character's background block if the data has none: one picked
         DEFAULT_CHARACTER = {backgrounds:parsePicks([[1, '*']])},
-        FALLBACK = parseProfile({}, '', [FALLBACK_SPECIES]),
+        FALLBACK = parseProfile({}, '', undefined, [FALLBACK_SPECIES]),
         
-        LOG_MAX = 200,                       // combat log entries kept
-        ROLL_ODDS = new Map(),                // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
-        ODDS_STEPS = 60,                     // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
+        LOG_MAX = 200,         // combat log entries kept
+        ROLL_ODDS = new Map(), // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
+        ODDS_STEPS = 60,       // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
         
-        MIN_COST = 10,                       // the least an action can cost (so there's an end to them)
-        LEVEL_UP_MS = 1400;                  // how long the rings of a level up take to play
+        MIN_COST = 10,         // the least an action can cost (so there's an end to them)
+        LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
     pkg.species = new Subtypes('species', parseSpecies);
     pkg.backgrounds = new Subtypes('background', parseBackground);

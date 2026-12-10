@@ -235,7 +235,10 @@ test('a material has an opacity (default 100) and a solid a coverage (default 10
         return out;
     });
     expect(r).toEqual([[100, 100], [100, 10], [100, 50], [20, 20], [null, null]]);
-    expect(problems.errors.filter(e => /^Bad (material|solid)/.test(e))).toEqual(['Bad material a', 'Bad solid c']);
+    expect(problems.errors.filter(e => /^Bad (material|solid)/.test(e))).toEqual([
+        'Bad material a: opacity: should be a percentage (0 to 100), if given (it\'s 150)',
+        'Bad solid c: coverage: should be a percentage (0 to 100), if given (it\'s -5)'
+    ]);
 });
 
 test('sight past a see-through solid is what\'s left of it, cut to the share the solid lets through', async ({page}) => {

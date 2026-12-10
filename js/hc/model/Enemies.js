@@ -21,7 +21,9 @@
         isNodes = v => Array.isArray(v) && v.every(isNode);
     
     // (Groups are only their members, so there's nothing for one to extend: see Subtypes.js.)
-    pkg.enemyGroups = new Subtypes('enemy group', entry => isNodes(entry.members) && entry.members.length ? {members:entry.members} : null, false);
+    pkg.enemyGroups = new Subtypes('enemy group', (entry, id, at = pkg.check.problems()) =>
+        at.all(entry, [['members', isNodes(entry.members) && entry.members.length > 0,
+            'should be a list of enemy or group ids, or {id:[those linked to it]}']]) ? {members:entry.members} : null, false);
     
     /*  Replaces the enemies and groups with those given, as the data has them. */
     pkg.defineEnemies = (enemies, groups) => {

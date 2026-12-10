@@ -92,7 +92,8 @@
         BLOOD = 'blood',       // what blood alcohol is of
         TRACE = 1e-6,          // less of a fluid than this (in milliliters) is none
         
-        isText = v => typeof v === 'string' && !!v,
+        // (Non-empty text: see Check.js)
+        isText = pkg.check.text,
         isShare = v => Number.isFinite(v) && v >= 0;
     
     // The data's liquid tables (see define): the fluids, in the order of their kinds; what

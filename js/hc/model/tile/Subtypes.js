@@ -1,9 +1,11 @@
 /*  A set of subtypes from the game's data (data/environs.json5, entities.json5): the kinds of a kind of thing (solids,
     surfaces, fixtures), or the materials solids are made of. Every entry has a
-    name and optionally a description; parse(entry, id) makes the rest of it usable, or
+    name and optionally a description; parse(entry, id, at) makes the rest of it usable, or
     gives null if it isn't, and the entry is left out with a console error ("Bad <kind>
-    <id>"). Solids.js and Fixtures.js make the sets (and Combat.js and Enemies.js, for
-    characters, enemies and enemy groups).
+    <id>"), saying why if parse said, at being a Problems (see Check.js) to record that
+    in: "Bad item pickaxe: volume: should be a number, at least 0 (it's -1)". Solids.js
+    and Fixtures.js make the sets (and Combat.js and Enemies.js, for characters, enemies
+    and enemy groups).
     
     An entry may extend another of the same set: "extends":"<id>" makes it that entry,
     with its own properties over it. Objects (like a profile's stats) merge a property at
@@ -15,9 +17,7 @@
 (pkg => {
     'use strict';
     
-    const {isObj} = pkg,
-        isText = v => v === undefined || typeof v === 'string',
-        isNum = v => Number.isFinite(v) && v >= 0,
+    const {isObj, check} = pkg,
         
         // over on top of base: objects merged a property at a time, all the way down
         merge = (base, over) => {
@@ -68,19 +68,9 @@
         };
     
     pkg.Subtypes = new JS.Class('Subtypes', {
-        // Class Methods and Attributes ////////////////////////////////////////
-        extend: {
-            /*  Helpers for parse functions: whether a value is a number that's not negative,
-                optional text, or an optional percentage (missing, or 0 to 100). (For whole
-                numbers, see pkg.isNatNum and the like.) */
-            isText,
-            isNum,
-            isPercent: v => v === undefined || (isNum(v) && v <= 100)
-        },
-        
-        /*  kind: what the subtypes are of, for error messages. parse(entry, id): the
-            subtype's own properties, {...}, or null. extendable: whether entries may
-            extend others (see above). */
+        /*  kind: what the subtypes are of, for error messages. parse(entry, id, at): the
+            subtype's own properties, {...}, or null (saying why in at, a Problems: see
+            Check.js). extendable: whether entries may extend others (see above). */
         initialize: function(kind, parse, extendable=true) {
             this.kind = kind;
             this.parse = parse;
@@ -91,7 +81,7 @@
         
         /*  Replaces the subtypes with those given, as the data has them: {id:entry},
             with any "extends" worked out. Each is {id, name, description, ...parse(entry,
-            id)}. */
+            id, at)}: one that isn't usable is left out, with an error saying why. */
         define: function(data) {
             this.byId = new Map();
             this.parentOf = new Map();
@@ -104,11 +94,13 @@
                 data = entries;
             }
             for (const [id, entry] of Object.entries(data ?? {})) {
-                const own = typeof entry?.name === 'string' && isText(entry.description) ? this.parse(entry, id) : null;
+                const at = check.problems(),
+                    own = at.all(entry, [['name', check.string], ['description', check.optString]]) ?
+                        this.parse(entry, id, at) : null;
                 if (own) {
                     this.byId.set(id, {id, name:entry.name, description:entry.description ?? '', ...own});
                 } else {
-                    console.error('Bad ' + this.kind, id);
+                    console.error('Bad ' + this.kind, id + (at.ok ? '' : ': ' + at));
                 }
             }
         },

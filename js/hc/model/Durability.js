@@ -26,19 +26,21 @@
     enemy's [50, 90], what's in a fixture [25, 100], or what its entry says. */
 (pkg => {
     'use strict';
-
+    
     const {I18N:{get:i18n}} = myt,
-        {Subtypes:{isNum, isText}, isObj, attrs:{evaluate}, WEAR_VARS, WEAR_LOSS_VARS, rollBetween} = pkg,
+        {check, isObj, attrs:{evaluate}, WEAR_VARS, WEAR_LOSS_VARS, rollBetween} = pkg,
+        // (What each of these checks: see Check.js)
+        {text, num, nonNeg, intBetween, range} = check,
         
         // The most and least durability
         WHOLE = 100,
         
-        isRange = r => Array.isArray(r) && r.length === 2 && r.every(n => Number.isInteger(n) && n >= 0 && n <= WHOLE) &&
-            r[0] <= r[1];
-
+        // [min, max] of durabilities (0 to WHOLE)
+        isRange = range(intBetween(0, WHOLE));
+    
     let conditions = [],        // [{name, min, accuracy, damage, armor, broken}], from the best
         brokenWeapon = null;    // {damage, subcategory}
-
+    
     pkg.durability = {
         WHOLE,
         
@@ -48,10 +50,17 @@
             const problems = [],
                 list = Array.isArray(data.itemConditions) ? data.itemConditions : [];
             conditions = [];
-            for (const c of list) {
-                if (!isObj(c) || !isText(c.name) || !Number.isInteger(c.min) || c.min < 0 || c.min > WHOLE ||
-                    ![c.accuracy ?? 0, c.damage ?? 0].every(Number.isFinite) || !isNum(c.armor ?? 1)) {
-                    problems.push(`item condition ${JSON.stringify(c)} needs a "name" and a "min" (0 to 100)`);
+            for (const [i, c] of list.entries()) {
+                const at = check.problems(`itemConditions[${i}]`),
+                    ok = isObj(c) ? at.all(c, [
+                        ['name', text],
+                        ['min', intBetween(0, WHOLE)],
+                        ['accuracy', num(c.accuracy ?? 0), 'should be ' + num.says],
+                        ['damage', num(c.damage ?? 0), 'should be ' + num.says],
+                        ['armor', nonNeg(c.armor ?? 1), 'should be ' + nonNeg.says]
+                    ]) : at.bad('should be {name, min, accuracy, damage, armor, broken, repair}', c);
+                if (!ok) {
+                    problems.push(...at.list);
                 } else {
                     const r = c.repair;
                     conditions.push({
@@ -65,10 +74,13 @@
             }
             conditions.sort((a, b) => b.min - a.min);
             if (conditions.length && conditions.at(-1).min !== 0) problems.push('no item condition has a "min" of 0');
-            const b = data.brokenWeapon;
-            brokenWeapon = isObj(b) && pkg.Damage.isMap(b.damage, isRange, {types:true}) && isText(b.subcategory) ?
-                {damage:structuredClone(b.damage), subcategory:b.subcategory} : null;
-            if (!brokenWeapon) problems.push('brokenWeapon needs a "damage" and a "subcategory"');
+            const b = data.brokenWeapon,
+                at = check.problems('brokenWeapon');
+            brokenWeapon = (isObj(b) ? at.all(b, [
+                ['damage', pkg.Damage.isMap(b.damage, isRange, {types:true}), 'should be dice by damage type ({"bludgeoning":[1, 2]})'],
+                ['subcategory', text]
+            ]) : at.bad('should be {damage, subcategory}', b)) ? {damage:structuredClone(b.damage), subcategory:b.subcategory} : null;
+            problems.push(...at.list);
             return problems;
         },
         
@@ -84,7 +96,7 @@
         
         brokenWeapon: () => brokenWeapon
     };
-
+    
     pkg.Durability = new JS.Module('Durability', {
         /*  Whether item it wears (its kind has a durability: see Items.parseItem). */
         isDurable: function(it) {return !!it && !!this.itemKind(it).durability;},

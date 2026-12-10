@@ -53,9 +53,9 @@
                 isId = v => v === null || (typeof v === 'string' && v !== ''),
                 isMix = v => v === null ||
                     (pkg.isObj(v) && Object.values(v).every(ml => Number.isFinite(ml) && ml >= 0)),
-                isFlag = v => v === 0 || v === 1,
+                isBit = v => v === 0 || v === 1,
                 isType = t => isArr(t) && t.length === 6 && isId(t[0]) && (t[1] === null || isInt(t[1])) &&
-                    isMix(t[2]) && isId(t[3]) && isFlag(t[4]) && isFlag(t[5]);
+                    isMix(t[2]) && isId(t[3]) && isBit(t[4]) && isBit(t[5]);
             if (!pkg.isObj(o) || ![o.types, o.keys, o.of, o.hp, o.more].every(isArr) || o.keys.length !== o.of.length ||
                 !o.types.every(isType) || !o.keys.every(isInt) || !o.of.every(i => isInt(i) && o.types[i]) ||
                 !o.hp.every(e => isArr(e) && isInt(e[0]) && Number.isFinite(e[1])) ||
@@ -198,7 +198,7 @@
             with what's on its cells; throws if it's malformed. The board is the game's to
             fill in. */
         mapFromObj: function(o, allDefs = {}, world = new pkg.World()) {
-            const isNum = v => Number.isFinite(v),
+            const {num:isNum} = pkg.check, // (any number: see Check.js)
                 {isInventory} = pkg.Items,
                 terrain = unpackTerrain(o?.terrain, this);
             if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !terrain ||
@@ -264,7 +264,7 @@
         // Replaces this game with one from exportToObj(). Throws, leaving this game as it
         // was, if the data is malformed.
         importFromObj: function(o) {
-            const isNum = v => Number.isFinite(v),
+            const {num:isNum} = pkg.check, // (any number: see Check.js)
                 isArr = Array.isArray;
             const {isInventory} = pkg.Items,
                 {isVitals, isWounds} = pkg.Vitals,

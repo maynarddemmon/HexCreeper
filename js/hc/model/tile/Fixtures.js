@@ -144,18 +144,18 @@
     const {
             Subtypes, Items:{parseLimits, parseItemList}, Decayable:{parseDecay},
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, FIXTURE_TYPES,
-            isNatNum, isIntOfAtLeast, clamp, rollBetween
+            TERRAIN_STEPS_PER_METER, DAMAGE_BLUDGEONING,
+            isNatNum, isIntOfAtLeast, clamp, rollBetween,
+            check
         } = pkg,
-        {isText, isPercent} = Subtypes,
+        {optString, optPercent, num, nonNeg, pos} = check,
         {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
-        STEPS = pkg.TERRAIN_STEPS_PER_METER,
         RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
         CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
         FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door'],
-        isNum = v => typeof v === 'number' && Number.isFinite(v),
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -233,7 +233,7 @@
                         ok = Array.isArray(from) && from.every(s => SIDES.includes(s)) && when !== undefined &&
                             set !== null && typeof set === 'object' && !Array.isArray(set) &&
                             Object.entries(set).every(([k, s]) => Object.hasOwn(state, k) && (typeof s === 'boolean' || parseFormula(s, 0, names) !== undefined)) &&
-                            (a.onStep === undefined || typeof a.onStep === 'boolean') && isText(a.label);
+                            (a.onStep === undefined || typeof a.onStep === 'boolean') && optString(a.label);
                     if (ok) {
                         actions[name] = {from, when, set, onStep:a.onStep ?? false, label:a.label || name[0].toUpperCase() + name.slice(1)};
                     } else {
@@ -252,7 +252,7 @@
         
         /*  A kind's lock (see lock), {chance, difficulty:{min, max}}: null without one,
             undefined if it doesn't make sense. */
-        parseLock = v => v === undefined ? null : isNatNum(v?.chance) && isPercent(v.chance) && parseSpan(v.difficulty) ?
+        parseLock = v => v === undefined ? null : isNatNum(v?.chance) && optPercent(v.chance) && parseSpan(v.difficulty) ?
             {chance:v.chance, difficulty:parseSpan(v.difficulty)} : undefined,
         
         /*  A kind's harvest (see harvest), {difficulty, items, regrow:{min, max}}: null
@@ -277,7 +277,7 @@
                 {fluid:v.fluid, capacity:v.capacity, refill:v.refill ?? 0} : undefined,
         
         // (A spring's or a drain's: see above)
-        parseFlow = v => v === undefined ? null : pkg.isObj(v) && isNum(v.rate ?? 0) && (v.rate ?? 0) >= 0 ?
+        parseFlow = v => v === undefined ? null : pkg.isObj(v) && nonNeg(v.rate ?? 0) ?
             {rate:v.rate ?? 0} : undefined,
         
         // [min, max] as {min, max}, or null.
@@ -288,8 +288,9 @@
         // an infinite pool or a magnitude of the whole pool (which needs a pool that isn't
         // infinite; a feature has neither); state, the formulas' variables (names), and
         // the rest as above (material: its composition's, or null; moveCost and coverage
-        // numbers or formulas).
-        parseFixture = e => {
+        // numbers or formulas). Null if it doesn't make sense, saying why in at (a
+        // Problems: see Check.js).
+        parseFixture = (e, id, at = check.problems()) => {
             const feature = e.type === FIXTURE_FEATURE,
                 infinite = e.pool === 'infinite',
                 wholePool = e.magnitude === undefined || e.magnitude === 'pool',
@@ -335,28 +336,65 @@
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
-                    damage:e.damage ?? (e.type === FIXTURE_HARM ? {[pkg.DAMAGE_BLUDGEONING]:1} : null),
+                    damage:e.damage ?? (e.type === FIXTURE_HARM ? {[DAMAGE_BLUDGEONING]:1} : null),
                     height:e.height ?? 0
                 },
-                ok = FIXTURE_TYPES.includes(own.type) && own.reveal && (feature || ((infinite || own.pool) && (wholePool ? !infinite : own.magnitude))) && own.showMagnitude &&
-                    typeof own.showPool === 'boolean' && own.area && own.duration && state && material !== undefined &&
-                    (own.damage === null || pkg.Damage.isMap(own.damage, v => isNum(v) && v > 0, {types:true})) &&
-                    (own.hp === null || isIntOfAtLeast(own.hp, 1)) && own.coverage !== undefined &&
-                    own.cover !== undefined && own.defense !== undefined &&
-                    own.moveCost !== undefined &&
-                    (typeof own.coverage !== 'number' || isPercent(own.coverage)) &&
-                    [e.leaves, e.destroyInto, e.fillColor, e.borderColor].every(isText) &&
-                    FEATURE_SHAPES.includes(own.shape) &&
-                    [own.size, own.depth].every(v => isNum(v) && v > 0 && v <= 1.2) &&
-                    isNum(own.taper) && own.taper >= 0 && own.taper <= 1 &&
-                    typeof own.orientable === 'boolean' && own.actions && own.describe &&
-                    own.inventory !== undefined && own.contents && own.breaksInto && own.access !== undefined && own.decay !== undefined &&
-                    own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
-                    own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
-                    own.spores !== undefined && own.holds !== undefined && own.spring !== undefined && own.drain !== undefined &&
-                    own.workshop !== undefined &&
-                    typeof own.ramp === 'boolean' && (!own.ramp || own.orientable) && isNatNum(own.deckLines) &&
-                    typeof own.height === 'number' && own.height >= 0;
+                // (Formulas' why: what they can use)
+                formula = what => `should be ${what}, or a formula of ${names.join(', ')}`,
+                ITEM_LIST = 'should be ' + parseItemList.says,
+                // (Each that's wrong, why: see Check.js. A state that isn't one is said once.)
+                ok = at.all(e, [
+                    ['type', FIXTURE_TYPES.includes(own.type), 'should be one of ' + FIXTURE_TYPES.join(', ')],
+                    ['revealMode', !!own.reveal, 'should be "instant", "hidden" or {proximity:n}'],
+                    ['pool', feature || infinite || !!own.pool, 'should be n, {min, max} or "infinite"'],
+                    ['magnitude', feature || (wholePool ? !infinite : !!own.magnitude), wholePool ?
+                        'should be n or {min, max}, for an infinite pool' : 'should be n, {min, max} or "pool"'],
+                    ['showMagnitude', !!own.showMagnitude, 'should be "instant", "hidden" or {proximity:n}'],
+                    ['showPool', typeof own.showPool === 'boolean', 'should be true or false'],
+                    ['area', !!own.area, 'should be a radius, or {radius, shape ("flat", "ring" or "fade")}'],
+                    ['duration', !!own.duration, 'should be "exhausted", "once", {count:n} or {countdown:n} (n at least 1)'],
+                    ['state', !!state, 'should be {name:true, false or a number} (none named hp)'],
+                    ['composition', material !== undefined, 'should be a material (see environs.json5: materials)'],
+                    ['damage', own.damage === null || pkg.Damage.isMap(own.damage, pos, {types:true}),
+                        'should be {damage type:points above 0}'],
+                    ['hp', own.hp === null || isIntOfAtLeast(own.hp, 1), 'should be a whole number, at least 1'],
+                    ['coverage', own.coverage !== undefined && (typeof own.coverage !== 'number' || optPercent(own.coverage)),
+                        formula('a percentage (0 to 100)')],
+                    ['cover', own.cover !== undefined, formula('a number')],
+                    ['defense', own.defense !== undefined, formula('a number')],
+                    ['moveCost', own.moveCost !== undefined, formula('a number')],
+                    ['leaves', optString], ['destroyInto', optString], ['fillColor', optString], ['borderColor', optString],
+                    ['shape', FEATURE_SHAPES.includes(own.shape), 'should be one of ' + FEATURE_SHAPES.join(', ')],
+                    ['size', num(own.size) && own.size > 0 && own.size <= 1.2, 'should be a number above 0, at most 1.2'],
+                    ['depth', num(own.depth) && own.depth > 0 && own.depth <= 1.2, 'should be a number above 0, at most 1.2'],
+                    ['taper', num(own.taper) && own.taper >= 0 && own.taper <= 1, 'should be a number from 0 to 1'],
+                    ['orientable', typeof own.orientable === 'boolean', 'should be true or false'],
+                    ['actions', !state || !!own.actions,
+                        'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],
+                    ['describe', !!own.describe, `should be a list of {when (a formula of ${names.join(', ')}), text}`],
+                    ['inventory', own.inventory !== undefined,
+                        'should be its limits: {capacity, weight, volume, fluids, withstands}'],
+                    ['contents', !!own.contents, ITEM_LIST],
+                    ['breaksInto', !!own.breaksInto, ITEM_LIST],
+                    ['access', own.access !== undefined, formula('a number')],
+                    ['decay', own.decay !== undefined,
+                        'should be {byCountdown (n or [min, max]), into, contentsPreserved, insideOf, notInsideOf}'],
+                    ['lock', own.lock !== undefined, 'should be {chance (%, a whole number), difficulty:[min, max]}'],
+                    ['lock', !own.lock || !state || typeof state.locked === 'boolean',
+                        'needs a state "locked" (true or false)'],
+                    ['harvest', own.harvest !== undefined, 'should be {difficulty, items (a list), regrow:[min, max]}'],
+                    ['harvest', !own.harvest || !state || typeof state.grown === 'boolean',
+                        'needs a state "grown" (true or false)'],
+                    ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
+                    ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
+                    ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
+                    ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
+                    ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
+                    ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
+                    ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
+                    ['deckLines', isNatNum(own.deckLines), 'should be ' + check.nat.says],
+                    ['height', typeof own.height === 'number' && own.height >= 0, 'should be a number, at least 0']
+                ]);
             return ok ? own : null;
         },
         
@@ -655,12 +693,12 @@
                 this.damage(p, Math.ceil((hp.value - hp.min) / pkg.VITAL_UNIT) + 1, null);
                 return;
             }
-            const drop = (top - this.standingTop(p.x, p.y)) / STEPS - (this.liquidOn(p.x, p.y)?.mm ?? 0) / 1000;
+            const drop = (top - this.standingTop(p.x, p.y)) / TERRAIN_STEPS_PER_METER - (this.liquidOn(p.x, p.y)?.mm ?? 0) / 1000;
             if (!this.isClimb(-drop, p) || drop <= 0) return;
             const hp = this.fallDamage(drop, p.x, p.y);
             this.logCombat({kind:'ramp-fell', a:this.whoOf(p), height:drop, hp});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
-            if (hp > 0) this.damage(p, hp, null, null, {type:pkg.DAMAGE_BLUDGEONING});
+            if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
         },
         
         // ---- Facing and actions ----
@@ -925,7 +963,7 @@
             if (t.type === FIXTURE_HEAL) {
                 used = this.applyHeal(p, amount);
             } else {
-                const shares = Object.entries(this.fixtureType(t).damage ?? {[pkg.DAMAGE_BLUDGEONING]:1}),
+                const shares = Object.entries(this.fixtureType(t).damage ?? {[DAMAGE_BLUDGEONING]:1}),
                     all = shares.reduce((n, [, w]) => n + w, 0),
                     hurts = {};
                 let left = amount;

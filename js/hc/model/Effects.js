@@ -38,19 +38,24 @@
     Other ways for an effect to end (a save, say) would be other properties beside id. */
 (pkg => {
     'use strict';
-
-    const {Subtypes, STATS, EFFECT_SETTLING, EFFECT_NODDING_OFF} = pkg,
-        {isText} = Subtypes,
-        isFlag = v => v === undefined || typeof v === 'boolean';
     
-    pkg.effects = new Subtypes('effect', e => {
+    const {Subtypes, STATS, EFFECT_SETTLING, EFFECT_NODDING_OFF} = pkg,
+        // (What each of these checks: see Check.js)
+        {optString, optBool} = pkg.check;
+    
+    pkg.effects = new Subtypes('effect', (e, id, at = pkg.check.problems()) => {
         const statAdj = e.statAdj ?? {};
-        return typeof statAdj === 'object' && !Array.isArray(statAdj) &&
-            Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)) &&
-            [e.muted, e.hidden, e.sleeps].every(isFlag) && isText(e.wakesAt) && isText(e.rousableAt) &&
-            (e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0)) &&
-            (e.hurts === undefined || pkg.Damage.isMap(e.hurts, n => Number.isFinite(n) && n >= 0, {types:true})) &&
-            (e.defenseAdj === undefined || Number.isFinite(e.defenseAdj)) ? {
+        return at.all(e, [
+            ['statAdj', typeof statAdj === 'object' && !Array.isArray(statAdj) &&
+                Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)), 'should be {stat:number}'],
+            ['muted', optBool], ['hidden', optBool], ['sleeps', optBool],
+            ['wakesAt', optString], ['rousableAt', optString],
+            ['bloodAlcohol', e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0),
+                'should be a number, at least 0'],
+            ['hurts', e.hurts === undefined || pkg.Damage.isMap(e.hurts, n => Number.isFinite(n) && n >= 0, {types:true}),
+                'should be {damage type:points}'],
+            ['defenseAdj', e.defenseAdj === undefined || Number.isFinite(e.defenseAdj), 'should be a number']
+        ]) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
                 statAdj:{...statAdj}, defenseAdj:e.defenseAdj ?? 0,
                 hurts:e.hurts ?? null, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,

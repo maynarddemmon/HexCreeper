@@ -36,7 +36,10 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
             done(out);
         }));
     })).toEqual([['ok', 1]]);
-    expect(errors.filter(e => /^Bad surface/.test(e)).sort()).toEqual(['Bad surface free', 'Bad surface odd']);
+    expect(errors.filter(e => /^Bad surface/.test(e)).sort()).toEqual([
+        'Bad surface free: moveCost: should be a number, at least 0.1 (it\'s 0)',
+        'Bad surface odd: moveCost: should be a number, at least 0.1 (it\'s "lots")'
+    ]);
 });
 
 test('a floor blocks neither sight nor movement, and a fixture can sit on it', async ({page}) => {

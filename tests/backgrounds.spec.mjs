@@ -129,7 +129,8 @@ test('an enemy\'s backgrounds are its profile\'s block, picked at random: named 
         pairs:['brute cook', 'brute raider', 'cook raider'],
         plain:['denizen'], bad:false, given:['cook']
     });
-    expect(errors.some(e => e.includes('Profile bad has backgrounds that aren\'t a background block'))).toBe(true);
+    expect(errors).toContain('Bad enemy bad: backgrounds: should be a background block: ' +
+        '[[count, a background id, a list of them, or "*"], ...] (it\'s ["raider"])');
 });
 
 test('the character block: given ones whether they fit or not, picks from fewer than their count get as many as there are', async ({page}) => {

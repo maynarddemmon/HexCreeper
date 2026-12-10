@@ -136,15 +136,16 @@
             Subtypes, isObj, attrs:{evaluate, evaluateTable}, Decayable:{parseDecay}, approach,
             STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
             formatVolume,
-            isNatNum, isIntOfAtLeast, rollBetween
+            isNatNum, isIntOfAtLeast, rollBetween,
+            check
         } = pkg,
-        {isText, isNum} = Subtypes,
+        {optString, nonNeg, natRange, optBool} = check,
         
         DEFAULT_CORPSE = 'corpse', // what a species leaves when it dies, if it doesn't say
         NO_CORPSE = 'none',        // a species that leaves no corpse
         
         // A list of ids (a fluid's traits, what holds fluids withstands), or null
-        isIdList = v => Array.isArray(v) && v.every(id => isText(id) && id),
+        isIdList = v => Array.isArray(v) && v.every(id => optString(id) && id),
         
         // An inventory's limits as the data has them, made usable ({capacity, weight,
         // volume}, Infinity for none; fluids: whether it holds fluids, and only them; and
@@ -155,7 +156,7 @@
                 weight:v?.weight ?? Infinity,
                 volume:v?.volume ?? Infinity
             };
-            return isObj(v) && Object.values(limits).every(n => n === Infinity || isNum(n)) &&
+            return isObj(v) && Object.values(limits).every(n => n === Infinity || nonNeg(n)) &&
                 (v.fluids === undefined || typeof v.fluids === 'boolean') && isIdList(v.withstands ?? []) ?
                 {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []]} : null;
         },
@@ -167,23 +168,23 @@
             if (v === undefined || v === null) return null;
             if (!isObj(v)) return undefined;
             const {color, opacity = 1, full = 1, deep = null} = v;
-            return fluid && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color ?? '') && isNum(opacity) && opacity > 0 &&
-                opacity <= 1 && isNum(full) && full > 0 &&
-                (deep === null || (isNum(deep) && deep > full)) ? {color, opacity, full, deep} : undefined;
+            return fluid && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color ?? '') && nonNeg(opacity) && opacity > 0 &&
+                opacity <= 1 && nonNeg(full) && full > 0 &&
+                (deep === null || (nonNeg(deep) && deep > full)) ? {color, opacity, full, deep} : undefined;
         },
         
         /*  An item kind as the data has it, made usable ({plural, material, volume,
             weight, capacity, stack, inventory}: inventory null if it holds nothing; for a
             fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js; for a
             fluid, spill, how it's drawn on the ground, or null: see parseSpill), or null if it
-            isn't. */
-        parseItem = entry => {
+            isn't, saying why in at (a Problems: see Check.js). */
+        parseItem = (entry, id, at = check.problems()) => {
             const material = entry.material === undefined ? null : pkg.solids.getMaterial(entry.material) ?? undefined,
                 volume = entry.volume,
                 capacity = entry.capacity ?? 1,
                 stack = entry.stack ?? 1,
                 inventory = entry.inventory === undefined ? null : parseLimits(entry.inventory) ?? undefined,
-                equip = entry.equip === undefined ? null : parseEquip(entry.equip),
+                equip = entry.equip === undefined ? null : parseEquip(entry.equip, at.at('equip')),
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 treat = entry.treat === undefined ? null : parseTreat(entry.treat),
@@ -208,27 +209,57 @@
                 immersion = entry.immersion ?? null,
                 swimmable = entry.swimmable ?? true,
                 drowning = entry.drowning ?? (entry.fluid === true ? DROWNING : null),
-                ok = isText(entry.plural) && material !== undefined && isNum(volume) &&
-                    (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
-                    isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
-                    equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
-                    absorbs !== undefined && !(absorbs && inventory) && tool !== undefined && durability !== undefined &&
-                    (repairKit === null || (isText(repairKit) && !!repairKit)) &&
-                    !(durability && stack > 1) &&
-                    Object.values(effects).every(Boolean) &&
-                    pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
-                    (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
-                    (immersion === null || (fluid === true && isDice(immersion))) && typeof swimmable === 'boolean' &&
-                    (drowning === null || (fluid === true && isDice(drowning))) &&
-                    isIntOfAtLeast(dose, 1) &&
-                    (consumeCost === null || (isNum(consumeCost) && consumeCost > 0)) && typeof fluid === 'boolean' &&
-                    (category === null || isText(category)) && (subcategory === null || isText(subcategory)) &&
-                    decay !== undefined && typeof autocollect === 'boolean' && typeof absorbed === 'boolean' &&
-                    typeof mixes === 'boolean' && (dissolves === null || (isText(dissolves) && !!dissolves && !fluid)) &&
-                    (adjective === null || (isText(adjective) && !!adjective)) &&
-                    typeof loose === 'boolean' && (!loose || fluid) && typeof healsCrit === 'boolean' && isNum(flow) && flow >= 0 && flow <= 1 &&
-                    [film, evaporates].every(v => isNum(v) && v >= 0) && isNum(soaks) && soaks >= 0 && soaks <= 1 &&
-                    spill !== undefined;
+                // (Each that's wrong, why: see Check.js)
+                ok = at.all(entry, [
+                    ['plural', optString],
+                    ['material', material !== undefined, 'should be a material (see environs.json5: materials)'],
+                    ['volume', nonNeg],
+                    ['weight', entry.weight === undefined || nonNeg(entry.weight), 'should be ' + nonNeg.says],
+                    ['capacity', isNatNum(capacity), 'should be ' + check.nat.says],
+                    ['stack', isIntOfAtLeast(stack, 1), 'should be a whole number, at least 1'],
+                    ['inventory', inventory !== undefined,
+                        'should be its limits: {capacity, weight, volume, fluids, withstands}'],
+                    ['stack', !(inventory && stack > 1), 'should be 1 for something with an inventory'],
+                    ['ammo', ammo !== undefined, 'should be {type, damage (dice by damage type), penetration}'],
+                    ['missile', missile !== undefined,
+                        'should be {shape ("line", "dot" or "cross"), length, width, size, spin}'],
+                    ['treat', treat !== undefined, 'should be {heal (dice by damage type), fumble:[min, max]}'],
+                    ['absorbs', absorbs !== undefined, 'should be {ml (above 0), keeps (less than ml), area}'],
+                    ['absorbs', !(absorbs && inventory), 'can\'t be on something with an inventory'],
+                    ['tool', tool !== undefined,
+                        'should be {solids, fixtures, organic: {penetration, damage}, debris:{large, small}, shovel}'],
+                    ['durability', durability !== undefined, 'should be {chance (%), loss:[min, max]}, or null'],
+                    ['repairKit', repairKit === null || (optString(repairKit) && !!repairKit), 'should be a skill id'],
+                    ['durability', !(durability && stack > 1), 'should be null for something that stacks'],
+                    ...CONSUME_EFFECTS.map(e => [e, !!effects[e], 'should be a number, or {species id:number}']),
+                    ['heals', pkg.Damage.isMap(heals, Number.isFinite, {number:true}),
+                        'should be HP, or {damage type:HP} (see Damage.js)'],
+                    ['hurts', hurts === null || pkg.Damage.isMap(hurts, v => nonNeg(v), {types:true}),
+                        'should be {damage type:points}'],
+                    ['immersion', immersion === null || (fluid === true && isDice(immersion)),
+                        'should be dice by damage type, on a fluid'],
+                    ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
+                    ['drowning', drowning === null || (fluid === true && isDice(drowning)),
+                        'should be dice by damage type, on a fluid'],
+                    ['dose', isIntOfAtLeast(dose, 1), 'should be a whole number, at least 1'],
+                    ['consumeCost', consumeCost === null || (nonNeg(consumeCost) && consumeCost > 0),
+                        'should be a number above 0'],
+                    ['fluid', typeof fluid === 'boolean', 'should be true or false'],
+                    ['category', category === null || optString(category), 'should be a category id'],
+                    ['subcategory', subcategory === null || optString(subcategory), 'should be a subcategory id'],
+                    ['decay', decay !== undefined, 'should be what it decays into, and when (see Decayable.js)'],
+                    ...['autocollect', 'absorbed', 'mixes', 'loose', 'healsCrit'].map(k =>
+                        [k, typeof {autocollect, absorbed, mixes, loose, healsCrit}[k] === 'boolean', 'should be true or false']),
+                    ['dissolves', dissolves === null || (optString(dissolves) && !!dissolves && !fluid),
+                        'should be a fluid\'s id, on something that isn\'t a fluid'],
+                    ['adjective', adjective === null || (optString(adjective) && !!adjective), 'should be text'],
+                    ['loose', !loose || fluid, 'should be on a fluid'],
+                    ['flow', nonNeg(flow) && flow >= 0 && flow <= 1, 'should be a number from 0 to 1'],
+                    ['film', nonNeg(film), 'should be ' + nonNeg.says],
+                    ['evaporates', nonNeg(evaporates), 'should be ' + nonNeg.says],
+                    ['soaks', nonNeg(soaks) && soaks >= 0 && soaks <= 1, 'should be a number from 0 to 1'],
+                    ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid']
+                ]) && equip !== undefined; // (parseEquip says why it isn't)
             return ok ? {
                 plural:entry.plural || entry.name + 's',
                 material:entry.material ?? null,
@@ -273,8 +304,6 @@
         },
         mostOf = m => isObj(m) ? Math.max(0, ...Object.values(m)) : m ?? 0,
         
-        isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
-        
         /*  A weapon's attacks as the data has them, made usable (see Attacks.js), or
             undefined if they aren't: {melee:{range:[min, max], close}, thrown:{increment,
             minRange, close}, ranged:{increment, maxIncrements, minRange, close, ammo}},
@@ -283,14 +312,14 @@
             MAX_INCREMENT hexes; ammo, the ammo types it shoots. */
         parseAttacks = v => {
             if (v === undefined) return {melee:{range:[1, 1], close:null}};
-            const close = c => c === undefined || c === null ? null : isNum(Math.abs(c)) ? c : undefined,
+            const close = c => c === undefined || c === null ? null : nonNeg(Math.abs(c)) ? c : undefined,
                 inc = n => Number.isInteger(n) && n >= 1 && n <= MAX_INCREMENT,
                 out = {};
             if (!isObj(v)) return undefined;
             if (v.melee) {
                 const range = v.melee.range ?? [1, 1];
                 out.melee = {range:[...range], close:close(v.melee.close)};
-                if (!isRange(range) || range[0] < 1 || out.melee.close === undefined) return undefined;
+                if (!natRange(range) || range[0] < 1 || out.melee.close === undefined) return undefined;
             }
             if (v.thrown) {
                 const t = v.thrown;
@@ -306,16 +335,12 @@
                 };
                 if (!inc(r.increment) || !isIntOfAtLeast(out.ranged.maxIncrements, 1) ||
                     !isIntOfAtLeast(out.ranged.minRange, 1) || out.ranged.close === undefined ||
-                    !Array.isArray(r.ammo) || !r.ammo.every(isText)) return undefined;
+                    !Array.isArray(r.ammo) || !r.ammo.every(optString)) return undefined;
             }
             // (One thrown, or shot, is melee only as far as it says.)
             return out;
         },
         
-        /*  An item kind's equip as the data has it, made usable ({slot, hands, damage (or
-            null), penetration, armor, cost (or null), attacks}), or undefined if it isn't.
-            hands: 2 for a two-handed weapon (equipping it takes the offhand's off: see
-            playerEquip). */
         /*  An equip's requires as the data has it, made usable ({stat:{min, max, hardMin,
             hardMax}}, null for no bound: {} if none), or undefined if it isn't: for any of
             STATS, {"min":n, "max":n, "hardMin":n, "hardMax":n}, any left out (no bound that
@@ -339,22 +364,31 @@
         
         // Dice by damage type ({"slashing":[1, 8]}), and amounts by damage type, or a number
         // for all of them (armor, penetration): see Damage.js
-        isDice = v => pkg.Damage.isMap(v, isRange, {types:true}),
+        isDice = v => pkg.Damage.isMap(v, natRange, {types:true}),
         isAmounts = v => pkg.Damage.isMap(v, Number.isFinite, {number:true}),
         
-        parseEquip = v => {
+        /*  An item kind's equip as the data has it, made usable ({slot, hands, damage (or
+            null), penetration, armor, cost (or null), attacks}), or undefined if it isn't,
+            saying why in at (a Problems: see Check.js). hands: 2 for a two-handed weapon
+            (equipping it takes the offhand's off: see playerEquip). */
+        parseEquip = (v, at = check.problems()) => {
             const equip = isObj(v) ? {
                     slot:v.slot, hands:v.hands ?? 1, damage:v.damage ?? null, penetration:v.penetration ?? 0,
                     armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
                     requires:parseRequires(v.requires)
                 } : null;
+            if (!equip) return at.bad('should be an object ({slot, damage, armor, ...})', v), undefined;
             // (No slot: it can't be equipped, but it has what it does: darts, thrown)
-            return equip && (equip.slot === undefined || EQUIP_SLOTS.includes(equip.slot)) &&
-                (equip.damage === null || isDice(equip.damage)) &&
-                (equip.hands === 1 || equip.hands === 2) && equip.attacks !== undefined && equip.requires !== undefined &&
-                isAmounts(equip.penetration) && isAmounts(equip.armor) &&
-                (equip.cost === null || (isNum(equip.cost) && equip.cost > 0)) ?
-                structuredClone(equip) : undefined;
+            return at.all(v, [
+                ['slot', equip.slot === undefined || EQUIP_SLOTS.includes(equip.slot), 'should be one of ' + EQUIP_SLOTS.join(', ')],
+                ['damage', equip.damage === null || isDice(equip.damage), 'should be dice by damage type ({"slashing":[1, 8]})'],
+                ['hands', equip.hands === 1 || equip.hands === 2, 'should be 1 or 2'],
+                ['attacks', equip.attacks !== undefined, 'should be {melee, thrown, ranged}, each as items.json5 says'],
+                ['requires', equip.requires !== undefined, 'should be {stat:{min, max, hardMin, hardMax}}'],
+                ['penetration', isAmounts(equip.penetration), 'should be a number, or {damage type:number}'],
+                ['armor', isAmounts(equip.armor), 'should be a number, or {damage type:number}'],
+                ['cost', equip.cost === null || (nonNeg(equip.cost) && equip.cost > 0), 'should be a number above 0']
+            ]) ? structuredClone(equip) : undefined;
         },
         
         // A tool (see parseItem): {solids, fixtures, organic, debris, shovel}, each given,
@@ -362,31 +396,31 @@
         parseTool = v => {
             const mult = (o, keys) => o === undefined ? Object.fromEntries(keys.map(k => [k, 1])) :
                     isObj(o) && Object.keys(o).every(k => keys.includes(k)) &&
-                    keys.every(k => o[k] === undefined || (isNum(o[k]) && o[k] >= 0)) ?
+                    keys.every(k => o[k] === undefined || (nonNeg(o[k]) && o[k] >= 0)) ?
                     Object.fromEntries(keys.map(k => [k, o[k] ?? 1])) : null,
                 bonus = ['penetration', 'damage'],
                 t = isObj(v) ? {
                     solids:mult(v.solids, bonus), fixtures:mult(v.fixtures, bonus), organic:mult(v.organic, bonus),
                     debris:mult(v.debris, ['large', 'small']), shovel:v.shovel ?? 0
                 } : null;
-            return t && t.solids && t.fixtures && t.organic && t.debris && isNum(t.shovel) && t.shovel >= 0 ? t : undefined;
+            return t && t.solids && t.fixtures && t.organic && t.debris && nonNeg(t.shovel) && t.shovel >= 0 ? t : undefined;
         },
         
         // How an item wears if it doesn't say (see parseItem: durability), and a durability
         // as the data has it, made usable ({chance, loss}), else undefined
         DEFAULT_DURABILITY = {chance:3, loss:[1, 3]},
-        parseDurability = v => isObj(v) && isNum(v.chance) && v.chance >= 0 && v.chance <= 100 && isRange(v.loss) ?
+        parseDurability = v => isObj(v) && nonNeg(v.chance) && v.chance >= 0 && v.chance <= 100 && natRange(v.loss) ?
             {chance:v.chance, loss:[...v.loss]} : undefined,
         
         // An absorbs (see parseItem): {ml, keeps, area}, else undefined
-        parseAbsorbs = v => isObj(v) && isNum(v.ml) && v.ml > 0 && isNum(v.keeps) && v.keeps >= 0 &&
-            v.keeps < v.ml && isNum(v.area) && v.area >= 0 ? {ml:v.ml, keeps:v.keeps, area:v.area} : undefined,
+        parseAbsorbs = v => isObj(v) && nonNeg(v.ml) && v.ml > 0 && nonNeg(v.keeps) && v.keeps >= 0 &&
+            v.keeps < v.ml && nonNeg(v.area) && v.area >= 0 ? {ml:v.ml, keeps:v.keeps, area:v.area} : undefined,
         
         /*  What First Aid does with an item (see treat, above), as the data has it, made
             usable, or undefined if it isn't. */
         parseTreat = v => {
             const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6]} : null;
-            return t && pkg.Damage.isMap(t.heal, isRange) && isRange(t.fumble) ? structuredClone(t) : undefined;
+            return t && pkg.Damage.isMap(t.heal, natRange) && natRange(t.fumble) ? structuredClone(t) : undefined;
         },
         
         /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
@@ -394,7 +428,7 @@
             does), or undefined if it isn't. */
         parseAmmo = v => {
             const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
-            return ammo && isText(ammo.type) && isDice(ammo.damage) && isAmounts(ammo.penetration) ?
+            return ammo && optString(ammo.type) && isDice(ammo.damage) && isAmounts(ammo.penetration) ?
                 structuredClone(ammo) : undefined;
         },
         
@@ -406,7 +440,7 @@
                 shape:v.shape, length:v.length ?? 0.5, width:v.width ?? 0.03, size:v.size ?? 0.1, spin:v.spin ?? false
             } : null;
             return m && ['line', 'dot', 'cross'].includes(m.shape) && typeof m.spin === 'boolean' &&
-                [m.length, m.width, m.size].every(n => isNum(n) && n > 0) ? m : undefined;
+                [m.length, m.width, m.size].every(n => nonNeg(n) && n > 0) ? m : undefined;
         },
         
         // The limits of what holds nothing
@@ -419,18 +453,17 @@
             not given), "durability":n or [min, max] (what wears starts at: see
             Durability.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
             "count":1000}]}. */
-        parseItemList = v => {
+        parseItemList = check.says(v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
-                isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
                 items = Array.isArray(v ?? []) ? (v ?? []).map(e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
                     isObj(e) && typeof e.kind === 'string' ? {
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
                         ...e.chance === undefined ? {} : {chance:e.chance},
                         ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)}
                     } : null) : [null];
-            return items.every(e => e && isRange(e.count) && e.contents && e.durability !== null &&
-                (e.chance === undefined || (isNum(e.chance) && e.chance >= 0 && e.chance <= 100))) ? items : null;
-        },
+            return items.every(e => e && natRange(e.count) && e.contents && e.durability !== null &&
+                (e.chance === undefined || (nonNeg(e.chance) && e.chance >= 0 && e.chance <= 100))) ? items : null;
+        }, 'a list of item ids, or {kind, count, contents, chance, durability}'),
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
@@ -449,17 +482,16 @@
         // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?,
         // butchered?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
         // the way down.
-        isFlag = v => v === undefined || typeof v === 'boolean',
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
-            [it.equipped, it.autocollect, it.left, it.searched, it.butchered].every(isFlag) &&
+            [it.equipped, it.autocollect, it.left, it.searched, it.butchered].every(optBool) &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
                 [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
-            (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => isNum(v) && v >= 0))) &&
+            (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => nonNeg(v) && v >= 0))) &&
             (it.durability === undefined || (Number.isInteger(it.durability) && it.durability >= 0 && it.durability <= 100)) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
@@ -479,7 +511,7 @@
                 data's itemCategories, ids. Returns whether they were usable (else there are
                 none). */
             defineCategories: list => {
-                const ok = Array.isArray(list) && list.every(isText);
+                const ok = Array.isArray(list) && list.every(optString);
                 categories = ok ? [...list] : [];
                 return ok;
             },

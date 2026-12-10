@@ -16,15 +16,14 @@
     pieces' routes (see Fixtures.isHarm). */
 (pkg => {
     'use strict';
-
+    
     const {Subtypes, isObj} = pkg,
-        {isText} = Subtypes,
-
+        
         TRACE = 0.05,   // a cloud thinner than this is gone
-
+        
         isShare = v => Number.isFinite(v) && v >= 0 && v <= 1,
         isPoints = v => Number.isFinite(v) && v >= 0;
-
+    
     /*  The kinds of gas: {id:{name, description, color, heals, hurts, fade, spread}}:
         color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain); heals, HP a
         turn to each piece in it (0 if not given; a heals map by damage type: see
@@ -32,15 +31,20 @@
         ({type:points}: see Damage.js; null if nothing), less its resistance; fade and spread,
         the shares of it a turn that are gone and that drift to the cells round it (0.1
         and 0.2 if not given). */
-    pkg.gases = new Subtypes('gas', e => {
+    pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
         const own = {
             color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? null, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
         };
-        return isText(e.color) && !!own.color && pkg.Damage.isMap(own.heals, isPoints, {number:true}) &&
-            (own.hurts === null || pkg.Damage.isMap(own.hurts, isPoints, {types:true})) &&
-            isShare(own.fade) && isShare(own.spread) ? own : null;
+        // (Each that's wrong, why: see Check.js)
+        return at.all(e, [
+            ['color', pkg.check.text],
+            ['heals', pkg.Damage.isMap(own.heals, isPoints, {number:true}), 'should be HP, or {damage type:HP}'],
+            ['hurts', own.hurts === null || pkg.Damage.isMap(own.hurts, isPoints, {types:true}), 'should be {damage type:points}'],
+            ['fade', isShare(own.fade), 'should be a number from 0 to 1'],
+            ['spread', isShare(own.spread), 'should be a number from 0 to 1']
+        ]) ? own : null;
     });
-
+    
     pkg.Gases = new JS.Module('Gases', {
         /*  Whether gas can be over cell (x, y): one that's made (see GameMap.isMade), and
             not a wall (open ground, a column or a hole, whatever stands on it). */
@@ -51,7 +55,7 @@
         
         /*  The gases over cell (x, y), {gas id:density}, or null if none. */
         gasAt: function(x, y) {return this.world.gases.get(this.key(x, y))?.parts ?? null;},
-
+        
         /*  Puts amount of gas id in the air over cell (x, y), if it can be there (see
             isAiry). */
         addGas: function(x, y, id, amount) {
@@ -62,14 +66,14 @@
             c.parts[id] = (c.parts[id] ?? 0) + amount;
             gases.set(k, c);
         },
-
+        
         /*  Releases amount of gas id round cell (x, y): shared between it and the cells round
             it that gas can be over (see isAiry). */
         releaseGas: function(x, y, id, amount) {
             const cells = [[x, y], ...this.neighbors(x, y)].filter(([cx, cy]) => this.isAiry(cx, cy));
             for (const [cx, cy] of cells) this.addGas(cx, cy, id, amount / cells.length);
         },
-
+        
         /*  Whether gas (a kind of gas) hurts (see above). */
         gasHurts: gas => !!gas?.hurts && Object.values(gas.hurts).some(n => n > 0),
         
@@ -78,7 +82,7 @@
             const parts = this.gasAt(x, y);
             return !!parts && Object.entries(parts).some(([id, n]) => n >= 1 && this.gasHurts(pkg.gases.get(id)));
         },
-
+        
         /*  A turn of the clouds in the maps in play, live (see above). */
         gasStep: function(live) {
             const gases = this.world.gases;
@@ -133,10 +137,10 @@
                 if (!was && Object.keys(c.parts).length) gases.set(k, c);
             }
         },
-
+        
         /*  The clouds over map m's cells, as plain data, for a save: [{x, y, parts}]. */
         gasesToObj: function(m) {return [...m.own(this.world.gases)].map(c => ({x:c.x, y:c.y, parts:{...c.parts}}));},
-
+        
         /*  Whether list is saved clouds (see gasesToObj). */
         isGasList: list => Array.isArray(list) && list.every(c => Number.isFinite(c?.x) && Number.isFinite(c.y) &&
             isObj(c.parts) && Object.values(c.parts).every(n => Number.isFinite(n) && n > 0)),

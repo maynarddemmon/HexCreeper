@@ -30,32 +30,31 @@
                     (see Vitals.heal); what hurts it (see Game.damage) */
 (pkg => {
     'use strict';
-
+    
     const {Subtypes, isObj} = pkg,
-        isFlag = v => v === undefined || typeof v === 'boolean',
         isCategory = k => /^[A-Z][A-Z_]*$/.test(k),
-
+        
         // category -> its types (a Set); type -> the categories it's in, smallest first
         CATEGORIES = new Map(),
         TYPE_CATEGORIES = new Map();
-
-    pkg.damageTypes = new Subtypes('damage type', e => isFlag(e.aggregates) &&
-        (e.wound === undefined || (typeof e.wound === 'string' && !!e.wound)) ?
-        {wound:e.wound ?? null, aggregates:e.aggregates === true} : null);
-
+    
+    pkg.damageTypes = new Subtypes('damage type', (e, id, at = pkg.check.problems()) =>
+        at.all(e, [['aggregates', pkg.check.optBool], ['wound', pkg.check.optText]]) ?
+            {wound:e.wound ?? null, aggregates:e.aggregates === true} : null);
+    
     const base = type => type.split('.')[0],
-
+        
         /*  Damage type, subtype or category k's keys to look for in a map, most specific
             first (see above). */
         keysOf = type => {
             const b = base(type);
             return [...type === b ? [type] : [type, b], ...TYPE_CATEGORIES.get(b) ?? []];
         };
-
+        
     pkg.Damage = {
         base,
         isCategory,
-
+        
         /*  The categories in data ({NAME:[types or categories]}) made usable, each to its
             types. Returns what's wrong with them (a list of messages: none if all is well). */
         defineCategories: data => {
@@ -106,15 +105,15 @@
             }
             return problems;
         },
-
+        
         /*  Whether k is a key a map can have: a damage type, a subtype of one, or a
             category (unless types, only types and subtypes). */
         isKey: (k, types = false) => typeof k === 'string' && (isCategory(k) ? !types && CATEGORIES.has(k) :
             !!pkg.damageTypes.get(base(k)) && !k.endsWith('.')),
-
+        
         /*  The types in category name (all of them for none): ids. */
         typesIn: name => name ? [...CATEGORIES.get(name) ?? []] : pkg.damageTypes.list().map(e => e.id).filter(t => base(t) === t),
-
+        
         /*  What map (see above: undefined or null for none) gives damage type (or subtype)
             type: its most specific key's value, or dflt if it has none. */
         valueOf: (map, type, dflt = 0) => {
@@ -123,25 +122,25 @@
             const k = keysOf(type).find(k => Object.hasOwn(map, k));
             return k === undefined ? dflt : map[k];
         },
-
+        
         /*  The sum of what each of maps gives type (see valueOf). */
         sumOf: (maps, type) => maps.reduce((n, m) => n + pkg.Damage.valueOf(m, type), 0),
-
+        
         /*  Whether a map's values (dice: see above) make sense: an object of keys (types
             only, with types) and values that ok says are good; or with number, a number
             ok says is. */
         isMap: (v, ok, {types = false, number = false} = {}) => number && typeof v === 'number' ? ok(v) :
             isObj(v) && Object.entries(v).every(([k, x]) => typeof k === 'string' && !!k &&
                 (!types || !isCategory(k)) && ok(x)),
-
+        
         /*  The keys of map that aren't damage types, subtypes of them or categories (types
             only, with types): for warnings, once the types are defined. */
         badKeys: (map, types = false) => isObj(map) ? Object.keys(map).filter(k => !pkg.Damage.isKey(k, types)) : [],
-
+        
         /*  Whether a wound of damage type type adds to the one of its type a piece has (see
             Vitals.addWound). */
         aggregates: type => pkg.damageTypes.get(base(type))?.aggregates === true,
-
+        
         /*  What a damage type (or subtype) is called, and what a wound of it is: {name,
             wound}. */
         namesOf: type => {
@@ -151,7 +150,7 @@
             const name = b?.name ?? type, wound = b?.wound ?? name;
             return sub ? {name:`${name} (${sub})`, wound:`${wound} (${sub})`} : {name, wound};
         },
-
+        
         /*  Map (see above), in words: its values (with format) by key, a category for its
             types where all of them have the same ("physical 4, fire 1"); none, ''. */
         describe: (map, format = String) => {

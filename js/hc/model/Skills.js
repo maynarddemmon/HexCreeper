@@ -87,21 +87,29 @@
         SKILL_UNARMED = 'unarmed', // what attacking with no weapon is
         SKILL_DODGE = 'dodge',     // what a miss by an enemy is
         
-        isFlag = v => v === undefined || typeof v === 'boolean',
-        isIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
+        // (What each of these checks: see Check.js)
+        {optBool, text, listOf} = pkg.check,
+        isIds = v => v === undefined || listOf(text)(v),
         
         // What a worn skill adds to (see wornBonuses), and the rule saying how much
         WORN = ['armor', 'defense'],
         WORN_RULES = {armor:'wornArmorBonus', defense:'wornDefenseBonus'},
         
         /*  A skill as the data has it, made usable ({group, abilityExpr, useUntrained,
-            npcOnly, innate, subcategories, worn}), or null if it isn't. */
-        parseSkill = entry => {
+            npcOnly, innate, subcategories, worn}), or null if it isn't, saying why in at (a
+            Problems: see Check.js). */
+        parseSkill = (entry, id, at = pkg.check.problems()) => {
             const {group, abilityExpr = '0', subcategories = [], worn = null, trainCost = null} = entry,
-                ok = typeof group === 'string' && !!group && typeof abilityExpr === 'string' &&
-                    !formulaProblem(abilityExpr, STAT_VARS) && isIds(subcategories) &&
-                    [entry.useUntrained, entry.npcOnly, entry.innate].every(isFlag) && [null, ...WORN].includes(worn) &&
-                    (trainCost === null || isNatNum(trainCost));
+                ok = at.all(entry, [
+                    ['group', text],
+                    ['abilityExpr', typeof abilityExpr === 'string' && !formulaProblem(abilityExpr, STAT_VARS),
+                        'should be a formula of the stats' + (typeof abilityExpr === 'string' ?
+                            ': ' + formulaProblem(abilityExpr, STAT_VARS) : '')],
+                    ['subcategories', isIds(subcategories), 'should be a list of subcategory ids'],
+                    ['useUntrained', optBool], ['npcOnly', optBool], ['innate', optBool],
+                    ['worn', [null, ...WORN].includes(worn), 'should be one of ' + WORN.join(', ')],
+                    ['trainCost', trainCost === null || isNatNum(trainCost), 'should be ' + pkg.check.nat.says]
+                ]);
             return ok ? {
                 group, abilityExpr, useUntrained:entry.useUntrained === true, npcOnly:entry.npcOnly === true,
                 innate:entry.innate === true, subcategories:[...subcategories], worn, trainCost
