@@ -72,9 +72,13 @@
 (pkg => {
     'use strict';
     
-    const {isObj, attrs:{evaluate, formulaProblem},
+    const {
+            isObj, attrs:{evaluate, formulaProblem},
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED,
-            VITAL_UNIT, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp} = pkg,
+            VITAL_UNIT, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp, Parts
+        } = pkg,
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
+        
         {I18N:{get:i18n}} = myt,
         
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
@@ -88,7 +92,7 @@
         LIQUID = 'liquid',     // the item kind a liquid is
         ALCOHOL = 'alcohol',   // the fluid that makes a piece drunk
         BLOOD = 'blood',       // what blood alcohol is of
-        TRACE = 1e-6,          // less of a fluid than this (in milliliters) is none
+        TRACE = Parts.TRACE,   // less of a fluid than this (in milliliters) is none (see Parts.js)
         
         // (Non-empty text: see Check.js)
         isText = pkg.check.text,
@@ -106,11 +110,7 @@
     
     // A liquid's shares, {part:share}, as values for a formula of its parts
     const shareValues = shares => Object.fromEntries(parts.map(f => [f, shares[f] ?? 0])),
-        holds = (when, shares) => when === '*' || !!evaluate(when, parts, shareValues(shares)),
-        sharesOfParts = parts => {
-            const total = Object.values(parts).reduce((n, v) => n + v, 0);
-            return total > 0 ? Object.fromEntries(Object.entries(parts).map(([f, v]) => [f, v / total])) : {};
-        };
+        holds = (when, shares) => when === '*' || !!evaluate(when, parts, shareValues(shares));
     
     pkg.liquids = {
         LIQUID,
@@ -127,7 +127,7 @@
             for (const [id, m] of Object.entries(data.liquidMixes ?? {})) {
                 if (isObj(m) && Object.entries(m).every(([f, v]) => parts.includes(f) && isShare(v)) &&
                     Object.values(m).some(v => v > 0)) {
-                    mixes[id] = sharesOfParts(m);
+                    mixes[id] = Parts.shares(m);
                 } else {
                     problems.push(`liquid mix ${id} should be {fluid:share}, of fluids there are: ${JSON.stringify(m)}`);
                 }
@@ -174,10 +174,7 @@
         
         /*  The first liquid name (see above) whose formula holds for shares ({fluid:share}),
             or null if there's none (or shares is of one fluid: it's named for that). */
-        nameFor: shares => {
-            const present = Object.keys(shares).filter(f => shares[f] > 0);
-            return present.length <= 1 ? null : names.find(n => holds(n.when, shares)) ?? null;
-        },
+        nameFor: shares => Parts.present(shares).length <= 1 ? null : names.find(n => holds(n.when, shares)) ?? null,
         
         /*  The traits a liquid of shares ({fluid:share}) has (see above): [ids]. */
         traitsFor: shares => Object.entries(traits).filter(([, when]) => holds(when, shares)).map(([id]) => id)
@@ -193,8 +190,7 @@
             const fluids = {},
                 // (Its record's mix as it is, not a copy: routes ask this of many cells)
                 t = this.terrainAt(x, y),
-                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y),
-                perMm = pkg.TERRAIN_CELL_AREA * 1000;
+                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y);
             let ml = 0;
             for (const [part, has] of Object.entries(mix ?? {})) {
                 if (has > TRACE && pkg.items.get(part)?.fluid && !pkg.items.get(part).loose) {
@@ -205,12 +201,12 @@
             const ramp = ml > 0 ? this.rampAt(x, y) : null;
             if (ramp) {
                 const stepMm = 1000 / pkg.TERRAIN_STEPS_PER_METER,
-                    over = (t?.top ?? 0) * stepMm + ml / perMm - this.rampTop(ramp) * stepMm;
+                    over = (t?.top ?? 0) * stepMm + ml / PER_MM - this.rampTop(ramp) * stepMm;
                 if (!(over > 0) || this.isHoleRecord(t)) return null;
-                for (const part of Object.keys(fluids)) fluids[part] *= over * perMm / ml;
-                ml = over * perMm;
+                for (const part of Object.keys(fluids)) fluids[part] *= over * PER_MM / ml;
+                ml = over * PER_MM;
             }
-            return ml > 0 ? {fluids, mm:ml / perMm} : null;
+            return ml > 0 ? {fluids, mm:ml / PER_MM} : null;
         },
         
         /*  How deep the liquid on (x, y) is, as a share of height (m: a piece's; a human's,
@@ -242,8 +238,8 @@
         canSwimIn: function(x, y) {
             const liquid = this.liquidOn(x, y);
             if (!liquid) return true;
-            const all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
-                swims = Object.entries(liquid.fluids).reduce((n, [f, v]) => n + (pkg.items.get(f)?.swimmable === false ? 0 : v), 0);
+            const all = Parts.total(liquid.fluids),
+                swims = Parts.total(liquid.fluids, f => pkg.items.get(f)?.swimmable !== false);
             return swims * 2 > all;
         },
         
@@ -263,7 +259,7 @@
         swimStep: function(p, tread = false) {
             if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
             const liquid = this.liquidOn(p.x, p.y),
-                all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                all = Parts.total(liquid.fluids),
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}}),
                 swims = this.canSwimIn(p.x, p.y),
                 check = swims ? this.skillCheck(p, SKILL_SWIMMING, this.swimDifficulty(p), 'success') : null;
@@ -388,7 +384,7 @@
                 [a, b] = [...WAYS].sort((u, v) => off(u) - off(v)),
                 ways = this.combatRoll() < 1 - off(a) / (Math.PI / 3) ? [a, b] : [b, a],
                 liquid = this.liquidOn(p.x, p.y),
-                all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+                all = Parts.total(liquid.fluids),
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}});
             for (const {dx, dy} of ways) {
                 const [x, y] = this.step(p.x, p.y, dx, dy), t = this.terrainAt(x, y);
@@ -447,7 +443,7 @@
         immerse: function(p) {
             const liquid = this.liquidOn(p.x, p.y);
             if (!liquid || !this.pieces.has(p.id) || this.over) return 0;
-            const all = Object.values(liquid.fluids).reduce((n, v) => n + v, 0),
+            const all = Parts.total(liquid.fluids),
                 times = Math.min(10, Math.ceil(10 * liquid.mm / 1000 / this.heightOf(p) - 1e-9)),
                 hurts = {},
                 names = [];
@@ -477,38 +473,33 @@
         /*  A liquid (not yet an item: no id) of ml milliliters of id, a fluid or a mix (see
             liquids.sharesOf); or in shares ({fluid:share}). */
         liquidOf: function(id, ml) {return this.liquidOfShares(pkg.liquids.sharesOf(id) ?? {}, ml);},
-        liquidOfShares: function(shares, ml) {
-            return {kind:LIQUID, count:ml, parts:Object.fromEntries(Object.entries(shares).map(([f, s]) => [f, s * ml]))};
-        },
+        liquidOfShares: function(shares, ml) {return {kind:LIQUID, count:ml, parts:Parts.scale(shares, ml)};},
         
         /*  A new item, a liquid of ml milliliters of id (see liquidOf). */
         makeLiquid: function(id, ml) {return {id:this.nextItemId++, ...this.liquidOf(id, ml)};},
         
         /*  What liquid it is made of, each fluid's share of it: {fluid:share}. */
-        liquidShares: function(it) {return sharesOfParts(it.parts ?? {});},
+        liquidShares: function(it) {return Parts.shares(it.parts ?? {});},
         
-        /** @private The fluid liquid it has the most of, or null if it's empty. */
-        _mainFluid: function(it) {
-            const [main] = Object.entries(it.parts ?? {}).sort((a, b) => b[1] - a[1]);
-            return main ? main[0] : null;
-        },
+        /*  The fluid liquid it has the most of, or null if it's empty. */
+        mainFluid: function(it) {return Parts.main(it.parts);},
         
         /*  What liquid it is called (see above). */
         liquidName: function(it) {
-            const shares = this.liquidShares(it), named = pkg.liquids.nameFor(shares), main = this._mainFluid(it);
+            const shares = this.liquidShares(it), named = pkg.liquids.nameFor(shares), main = this.mainFluid(it);
             return named?.name ?? (main ? pkg.items.get(main)?.name ?? main : pkg.items.get(LIQUID).name);
         },
         
         /*  What liquid it is, in words: its name's description, or its main fluid's. */
         liquidDescription: function(it) {
-            const named = pkg.liquids.nameFor(this.liquidShares(it)), main = this._mainFluid(it);
+            const named = pkg.liquids.nameFor(this.liquidShares(it)), main = this.mainFluid(it);
             return named?.description ?? (main ? pkg.items.get(main)?.description ?? '' : '');
         },
         
         /*  How much of liquid it is drunk at once, in milliliters: its name's dose, or its
             main fluid's (see Items.parseItem: dose, as many of it as its volume is). */
         liquidDose: function(it) {
-            const named = pkg.liquids.nameFor(this.liquidShares(it)), main = pkg.items.get(this._mainFluid(it));
+            const named = pkg.liquids.nameFor(this.liquidShares(it)), main = pkg.items.get(this.mainFluid(it));
             return named?.dose ?? (main ? main.dose * main.volume : 1);
         },
         
@@ -524,10 +515,7 @@
             liquid, or for something that dissolves (see Items.parseItem), the fluid it
             becomes, its volume of it. {fluid:ml} */
         _partsWith: function(parts, it) {
-            const out = {...parts},
-                add = this.isLiquid(it) ? it.parts : {[this.itemKind(it).dissolves]:this.itemVolume(it)};
-            for (const [f, ml] of Object.entries(add)) out[f] = (out[f] ?? 0) + ml;
-            return out;
+            return Parts.add(parts, this.isLiquid(it) ? it.parts : {[this.itemKind(it).dissolves]:this.itemVolume(it)});
         },
         
         /*  Why item it (a liquid, or something that dissolves) can't join liquid there:
@@ -536,29 +524,24 @@
             it can withstand: ids) doesn't have, or ''. */
         mixProblem: function(there, it, withstands) {
             const parts = there ? this._partsWith(there.parts, it) : this._partsWith({}, it),
-                present = Object.keys(parts).filter(f => parts[f] > TRACE),
+                present = Parts.present(parts, TRACE),
                 loner = present.length > 1 && present.some(f => pkg.items.get(f)?.mixes === false);
             return loner ? 'unmixable' :
-                pkg.liquids.traitsFor(sharesOfParts(parts)).find(t => !withstands.includes(t)) ?? '';
+                pkg.liquids.traitsFor(Parts.shares(parts)).find(t => !withstands.includes(t)) ?? '';
         },
         
         /*  Item it (a liquid, or something that dissolves) joins liquid there (it's used
             up). */
         mixInto: function(there, it) {
             there.parts = this._partsWith(there.parts, it);
-            there.count = Object.values(there.parts).reduce((n, v) => n + v, 0);
+            there.count = Parts.total(there.parts);
         },
         
         /*  Takes ml milliliters out of liquid it, each fluid in its share: a new item of
             them. */
         splitLiquid: function(it, ml) {
             const take = Math.min(ml, it.count), f = it.count > 0 ? take / it.count : 0,
-                out = {id:this.nextItemId++, kind:LIQUID, count:take, parts:{}};
-            for (const [fluid, v] of Object.entries(it.parts)) {
-                out.parts[fluid] = v * f;
-                it.parts[fluid] = v - v * f;
-                if (it.parts[fluid] < TRACE) delete it.parts[fluid];
-            }
+                out = {id:this.nextItemId++, kind:LIQUID, count:take, parts:Parts.split(it.parts, f)};
             it.count -= take;
             return out;
         },
@@ -584,7 +567,7 @@
             bloodLoss rule's, of its whole blood: see giveBody), or makes back for as many
             healed. */
         bloodLoss: function(p, hp) {
-            const whole = Object.values(p.body?.full ?? {}).reduce((n, v) => n + v, 0);
+            const whole = Parts.total(p.body?.full);
             return whole > 0 && hp > 0 ? Math.max(0, this.rule('bloodLoss', {hp, maxHp:this.maxHpOf(p), blood:whole}) || 0) : 0;
         },
         
@@ -593,16 +576,11 @@
             share, its alcohol too. */
         bleed: function(p, hp) {
             const blood = this.bloodOf(p),
-                all = blood ? Object.values(blood.parts).reduce((n, v) => n + v, 0) : 0,
+                all = blood ? Parts.total(blood.parts) : 0,
                 ml = Math.min(all, all > 0 ? this.bloodLoss(p, hp) : 0);
             if (ml > 0) {
-                const f = ml / all, out = {};
-                for (const [fluid, v] of Object.entries(blood.parts)) {
-                    out[fluid] = v * f;
-                    blood.parts[fluid] = v - v * f;
-                    if (blood.parts[fluid] < TRACE) delete blood.parts[fluid];
-                }
-                blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+                const out = Parts.split(blood.parts, ml / all);
+                blood.count = Parts.total(blood.parts);
                 this.addToMix(p.x, p.y, out);
             }
         },
@@ -612,14 +590,14 @@
             it has of it when whole. */
         restoreBlood: function(p, hp) {
             const blood = this.bloodOf(p), full = p.body?.full ?? {},
-                whole = Object.values(full).reduce((n, v) => n + v, 0),
+                whole = Parts.total(full),
                 ml = blood && whole > 0 ? this.bloodLoss(p, hp) : 0;
             if (ml > 0) {
                 for (const [fluid, v] of Object.entries(full)) {
                     const add = Math.min(ml * v / whole, Math.max(0, v - (blood.parts[fluid] ?? 0)));
                     if (add > 0) blood.parts[fluid] = (blood.parts[fluid] ?? 0) + add;
                 }
-                blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+                blood.count = Parts.total(blood.parts);
             }
         },
         
@@ -635,7 +613,7 @@
                 for (const [fluid, v] of Object.entries(it.parts)) {
                     if (pkg.items.get(fluid)?.absorbed && v * f > 0) blood.parts[fluid] = (blood.parts[fluid] ?? 0) + v * f;
                 }
-                blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+                blood.count = Parts.total(blood.parts);
                 this.updateDrink(p);
             }
         },
@@ -731,7 +709,7 @@
                 if (blood?.parts[ALCOHOL] > 0) {
                     blood.parts[ALCOHOL] = Math.max(0, blood.parts[ALCOHOL] - this.alcoholBurn(p));
                     if (blood.parts[ALCOHOL] < TRACE) delete blood.parts[ALCOHOL];
-                    blood.count = Object.values(blood.parts).reduce((n, v) => n + v, 0);
+                    blood.count = Parts.total(blood.parts);
                 }
                 if (blood?.parts[ALCOHOL] > 0 || this.intoxicationOn(p)) this.updateDrink(p);
                 // (What each effect hurts, by damage type: see Effects.js, hurts)

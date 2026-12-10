@@ -48,7 +48,8 @@
     const {
         hex:{keysNear, dirs:DIRS},
         hexDist,
-        TERRAIN_STEPS_PER_METER:STEPS
+        TERRAIN_STEPS_PER_METER:STEPS,
+        Parts
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
@@ -339,6 +340,19 @@
             there (see reachOf). */
         inReach: function(p, x, y, tall = 0) {return this.reachOf(p, x, y, tall) === 'hand';},
         
+        /*  Piece p's cell and the cells next to it (see neighbors: through a bridge too),
+            its own first: [{x, y}]. With reach, only those its hands reach (see reachOf):
+            'hand', to do things there by hand; 'down', to put things down there or pour
+            (by hand, or onto a cell lower than that). */
+        cellsAround: function(p, reach = null) {
+            const out = [{x:p.x, y:p.y}];
+            for (const [x, y] of this.neighbors(p.x, p.y)) {
+                const how = reach ? this.reachOf(p, x, y) : 'hand';
+                if (how === 'hand' || (how && reach === 'down')) out.push({x, y});
+            }
+            return out;
+        },
+        
         /*  What going up or down rise meters multiplies a step's cost by: the climbCost
             rule's, of up and down (one of them 0), at least 0.1. Remembered for each rise:
             every step of every route asks (see perRise). */
@@ -523,16 +537,10 @@
             {fluid:mL}. */
         takeFluids: function(x, y, ml, takes = part => !pkg.items.get(part)?.loose) {
             const there = this.mixAt(x, y) ?? {},
-                fluids = Object.keys(there).filter(takes),
-                all = fluids.reduce((n, f) => n + there[f], 0),
-                share = all > 0 ? Math.min(1, ml / all) : 0,
-                taken = {};
-            if (share <= 0) return taken;
-            for (const f of fluids) {
-                taken[f] = there[f] * share;
-                there[f] -= taken[f];
-                if (there[f] < 1e-6) delete there[f];
-            }
+                all = Parts.total(there, takes),
+                share = all > 0 ? Math.min(1, ml / all) : 0;
+            if (share <= 0) return {};
+            const taken = Parts.split(there, share, Parts.TRACE, takes);
             this.wakeAt(x, y);
             this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));

@@ -19,35 +19,25 @@
     consumeCost rule's) sucks a dose out of it, down to what it keeps, so a rag can get a
     drink out of a puddle too thin to drink from.
 
-    Each turn what it's soaked with dries as the ground does (see Flow.js: each fluid's
-    evaporates, mm a hundred turns, over its kind's absorbs.area square meters each), what
-    doesn't evaporate (blood, salt) staying. */
+    Each turn what it's soaked with dries as the ground does, and where the ground does, in
+    the maps in play (see Flow.js: each fluid's evaporates, mm a hundred turns, over its
+    kind's absorbs.area square meters each), what doesn't evaporate (blood, salt) staying. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
+        {Parts} = pkg,
         
         // Less than this many milliliters in each of a stack, it isn't called soaked (see
-        // soakAdjective); less than TRACE in all, it isn't soaked at all.
+        // soakAdjective); less than a trace in all (see Parts.js), it isn't soaked at all.
         DAMP_ML = 1,
-        TRACE = 1e-6,
         
         // At least this share of one fluid, it's called by that fluid's adjective, if no
         // liquid name but the catch-all ("*") fits (see soakAdjective)
         MAIN_SHARE = 0.9,
         
         // A flask's soak or wring ref (see soakSources, wringProblem): 'flask:<id>'
-        FLASK = 'flask:',
-        
-        // Parts added together ({fluid:mL})
-        addParts = (a, b) => {
-            const out = {...a};
-            for (const [f, v] of Object.entries(b ?? {})) out[f] = (out[f] ?? 0) + v;
-            return out;
-        },
-        // Parts, each times f
-        scaleParts = (parts, f) => Object.fromEntries(Object.entries(parts ?? {}).map(([k, v]) => [k, v * f])),
-        totalOf = parts => Object.values(parts ?? {}).reduce((n, v) => n + v, 0);
+        FLASK = 'flask:';
     
     pkg.Absorbents = new JS.Module('Absorbents', {
         // ---- What it's soaked with ----
@@ -56,7 +46,7 @@
         absorbsOf: function(it) {return it ? this.itemKind(it).absorbs ?? null : null;},
         
         /*  How many milliliters item it is soaked with: all its stack, or each of it. */
-        soakedTotal: function(it) {return totalOf(it?.soaked);},
+        soakedTotal: function(it) {return Parts.total(it?.soaked);},
         soakedEach: function(it) {return it?.count > 0 ? this.soakedTotal(it) / it.count : 0;},
         
         /*  What item it is soaked with, in a word ("wet", "oily", "bloody"): its liquid's
@@ -69,7 +59,7 @@
             const liquid = {parts:it.soaked},
                 shares = this.liquidShares(liquid),
                 named = pkg.liquids.nameFor(shares),
-                mainId = this._mainFluid(liquid),
+                mainId = this.mainFluid(liquid),
                 main = pkg.items.get(mainId),
                 caught = named?.when === '*' && shares[mainId] >= MAIN_SHARE;
             return (caught ? null : named?.adjective) ?? main?.adjective ?? named?.adjective ?? i18n('soaked-damp');
@@ -79,9 +69,9 @@
             to item to (n of a stack going from one to the other). */
         moveSoaked: function(from, to, n, of = from.count) {
             if (!from.soaked || !(of > 0)) return;
-            const moved = scaleParts(from.soaked, Math.min(1, n / of));
-            to.soaked = addParts(to.soaked, moved);
-            for (const [f, v] of Object.entries(moved)) from.soaked[f] -= v;
+            const moved = Parts.scale(from.soaked, Math.min(1, n / of));
+            to.soaked = Parts.add(to.soaked, moved);
+            Parts.subtract(from.soaked, moved);
             this._tidySoaked(from);
             this._tidySoaked(to);
         },
@@ -90,8 +80,7 @@
             none of). */
         _tidySoaked: function(it) {
             if (!it.soaked) return;
-            for (const [f, v] of Object.entries(it.soaked)) if (!(v > TRACE)) delete it.soaked[f];
-            if (!Object.keys(it.soaked).length) delete it.soaked;
+            if (!Object.keys(Parts.prune(it.soaked)).length) delete it.soaked;
         },
         
         /*  Whether piece p carries anything that soaks up liquid (anywhere in what it
@@ -112,15 +101,13 @@
             Items.reachHolders), its own first, not what its party carries; with liquid,
             only those with a liquid in them. */
         _flasksInReach: function(p, liquid = false) {
-            const out = [],
-                walk = holder => {
-                    for (const it of holder?.inventory?.items ?? []) {
-                        if (this.itemKind(it).inventory?.fluids && (!liquid || this.liquidIn(it))) out.push(it);
-                        walk(it);
-                    }
-                };
+            const out = [];
             for (const top of this.reachHolders(p)) {
-                if (top.open && !top.down && !top.ref.startsWith('party:')) walk(top.holder);
+                if (top.open && !top.down && !top.ref.startsWith('party:')) {
+                    this.eachItem(top.holder, it => {
+                        if (this.itemKind(it).inventory?.fluids && (!liquid || this.liquidIn(it))) out.push(it);
+                    });
+                }
             }
             return out;
         },
@@ -220,7 +207,7 @@
             } else {
                 taken = this.takeSource(source.x, source.y, room);
             }
-            it.soaked = addParts(it.soaked, taken);
+            it.soaked = Parts.add(it.soaked, taken);
             this._tidySoaked(it);
             return taken;
         },
@@ -241,7 +228,7 @@
                     label = this.itemLabel(one);
                 if (one !== item) this.addItem(holder, one, true);
                 this.fx(p.x, p.y, i18n('fx-soak', label, this.itemLabel(this.liquidOfShares(
-                    this.liquidShares({parts:taken}), totalOf(taken)
+                    this.liquidShares({parts:taken}), Parts.total(taken)
                 ))), '--heal', {});
                 this.tidyAround(p);
                 this.spend(p, this.soakCost(p));
@@ -298,8 +285,8 @@
                 return flask ? this.addProblem(flask, sample, 1) : 'nowhere';
             }
             const near = Number.isInteger(to?.x) && Number.isInteger(to?.y) &&
-                this._pourCells(p).some(c => c.x === to.x && c.y === to.y);
-            return near ? this._pourWhy(to.x, to.y, sample) : 'nowhere';
+                this.cellsAround(p, 'down').some(c => c.x === to.x && c.y === to.y);
+            return near ? this.pourAtProblem(to.x, to.y, sample) : 'nowhere';
         },
         
         /*  Where piece p could wring out item id (see wringProblem): {flasks (their refs,
@@ -310,7 +297,7 @@
                 ok = it && this.absorbsOf(it) && (any || !this.wringProblem(p, id));
             return ok ? {
                 flasks:this._flasksInReach(p).map(f => FLASK + f.id).filter(to => !this._wringWhy(p, it, to)),
-                cells:this._pourCells(p).filter(c => !this._wringWhy(p, it, c))
+                cells:this.cellsAround(p, 'down').filter(c => !this._wringWhy(p, it, c))
             } : {flasks:[], cells:[]};
         },
         
@@ -327,7 +314,7 @@
                     ml = flask ? Math.min(this._wringable(item), this.fitCount(flask, this._soakedLiquid(item, 1e9))) :
                         this._wringable(item),
                     out = this._soakedLiquid(item, ml);
-                for (const [f, v] of Object.entries(out.parts)) item.soaked[f] -= v;
+                Parts.subtract(item.soaked, out.parts);
                 this._tidySoaked(item);
                 this.fx(p.x, p.y, i18n('fx-wring', this.itemLabel(item), this.itemLabel(out)), '--place-ink', {});
                 if (flask) {
@@ -385,24 +372,25 @@
             const done = !this.suckProblem(p, id);
             if (done) {
                 const {item} = this.findItem(p, id), drink = this.suckDrink(p, id);
-                for (const [f, v] of Object.entries(drink.parts)) item.soaked[f] -= v;
+                Parts.subtract(item.soaked, drink.parts);
                 this._tidySoaked(item);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
-                this._consume(p, drink, drink.count); // (last: it can kill p)
+                this.consume(p, drink, drink.count); // (last: it can kill p)
                 this.afterPlayerAction();
             }
             return done;
         },
         
         // ---- Drying ----
-        /*  What every rag and sponge (in every map, wherever it is) is soaked with dries a
-            turn's worth: each fluid its evaporates (mm a hundred turns) over its kind's
-            area (m²) for each of its stack, so a liter a hundred turns for each millimeter
-            and square meter. */
-        drySoaked: function() {
-            const walk = holder => {
-                for (const it of holder.inventory?.items ?? []) {
+        /*  What every rag and sponge in maps (the maps in play, if not given: see
+            Game.liveMaps; where what's spilled dries too, see Flow.js), wherever it is
+            there, is soaked with dries a turn's worth: each fluid its evaporates (mm a
+            hundred turns) over its kind's area (m²) for each of its stack, so a liter a
+            hundred turns for each millimeter and square meter. */
+        drySoaked: function(maps = this.liveMaps()) {
+            for (const top of this.itemTops(maps)) {
+                this.eachItem(top, it => {
                     const absorbs = it.soaked ? this.absorbsOf(it) : null;
                     if (absorbs) {
                         for (const f of Object.keys(it.soaked)) {
@@ -411,10 +399,8 @@
                         }
                         this._tidySoaked(it);
                     }
-                    if (it.inventory) walk(it);
-                }
-            };
-            for (const top of this.itemTops()) walk(top);
+                });
+            }
         }
     });
 })(hc);

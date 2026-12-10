@@ -19,13 +19,13 @@
     Navigation.exploreGoal). */
 (pkg => {
     'use strict';
-
+    
     const {ITEM_GOLD} = pkg;
     
     pkg.Collect = new JS.Module('Collect', {
         /*  Whether item it can be flagged to auto-collect (it stacks). */
         canAutocollect: function(it) {return this.itemKind(it).stack > 1;},
-
+        
         /*  Piece p flags (or unflags) a stack it carries, item id, to auto-collect, for
             nothing. Returns whether it did. */
         toggleAutocollect: function(p, id) {
@@ -40,7 +40,7 @@
             }
             return done;
         },
-
+        
         /*  The stacks piece p has flagged with room for more: [{item, holder}], in the
             order it carries them (what's in a thing after it); then, if it carries no gold,
             a stack of it to start (item a stand-in, with none in it; holder p; start). */
@@ -56,7 +56,7 @@
             if (!this.countOf(p, ITEM_GOLD)) out.push({item:{kind:ITEM_GOLD, count:0}, holder:p, start:true});
             return out;
         },
-
+        
         /*  What's on the ground on (x, y), loose or in what's there (a corpse, or a pouch
             in one), that isn't equipped: [{item, holder}]. */
         _groundItems: function(x, y) {
@@ -71,16 +71,15 @@
             if (g) look(g);
             return out;
         },
-
+        
         /*  What piece p would collect next (see above, but whether it can now): {stack
             ({item, holder}: the flagged stack), from ({item, holder}: where it comes from),
             count}, or null. */
         nextCollect: function(p) {
             const stacks = p?.owner === 'player' ? this.collectingStacks(p) : [];
             if (!stacks.length) return null;
-            for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
-                // (Only in reach: see Terrain.reachOf)
-                if (!this.inReach(p, x, y)) continue;
+            // (Only in reach: see Terrain.cellsAround)
+            for (const {x, y} of this.cellsAround(p, 'hand')) {
                 for (const from of this._groundItems(x, y)) {
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
@@ -88,8 +87,8 @@
                     for (const stack of stacks) {
                         if (!this.stacksWith({...stack.item, equipped:false}, from.item)) continue;
                         const k = this.itemKind(from.item),
-                            fits = this._fits(stack.holder, from.item),
-                            room = this._carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'),
+                            fits = this.fitsByLimit(stack.holder, from.item),
+                            room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'),
                             // (A stack to start needs room for one, as well: see Items.fitCount)
                             count = stack.start ? Math.min(from.item.count, this.fitCount(p, from.item), room) :
                                 Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume, room);
@@ -99,14 +98,14 @@
             }
             return null;
         },
-
+        
         /*  Whether piece p could collect now (see above): yours, not resting or asleep, no
             enemy in sight, and the points for a take. */
         canCollect: function(p) {
             return !this.over && p?.owner === 'player' && !this.isDown(p) && this.canAfford(p, this.takeCost(p)) &&
                 !this.piecesOf('enemy').some(e => this.inSight(e.x, e.y));
         },
-
+        
         /*  Piece p collects what it would next (see nextCollect), for a take's points, if
             it can. Returns whether it did. */
         collectOnce: function(p) {
@@ -131,18 +130,17 @@
             }
             return !!c;
         },
-
+        
         /*  Marks the corpses on piece p's cell or next to it (in reach: see
             Terrain.reachOf) searched (see above). */
         searchAround: function(p) {
-            for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
-                if (!this.inReach(p, x, y)) continue;
+            for (const {x, y} of this.cellsAround(p, 'hand')) {
                 for (const {item} of this._groundItems(x, y)) {
                     if (item.remainsOf && item.inventory) item.searched = true;
                 }
             }
         },
-
+        
         /*  Each of your pieces collects all it can (see above), and looks in the corpses
             round it. */
         autoCollect: function() {

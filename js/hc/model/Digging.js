@@ -25,15 +25,15 @@
     that on its own stays), left there (see Collect.js). Not into a wall or a hole. */
 (pkg => {
     'use strict';
-
+    
     const {I18N:{get:i18n}} = myt,
         {OUTCOME_CRIT, OUTCOME_MISS, OUTCOME_FUMBLE, TERRAIN_STEPS_PER_METER, rollD100} = pkg,
-
+        
         // How deep a block is, mm: a step of the ground's (see Terrain.js)
         BLOCK_MM = 1000 / TERRAIN_STEPS_PER_METER,
         // More than this many mm of liquid standing on a cell, it can't be dug.
         DEEP_MM = 200;
-
+    
     pkg.Digging = new JS.Module('Digging', {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {BLOCK_MM, DEEP_MM},
@@ -46,20 +46,19 @@
             return t && !this.isGroundRecord(t) ? null :
                 pkg.solids.get(t?.solid ?? m.tileGenerator?.attrs.baseSolid) ?? null;
         },
-
+        
         /*  The cells piece p could dig (see digProblem): its own and those next to it. */
         digTargets: function(p) {
-            return p?.owner === 'player' ? [{x:p.x, y:p.y}, ...this.neighbors(p.x, p.y).map(([x, y]) => ({x, y}))]
-                .filter(c => !this.digProblem(p, c.x, c.y)) : [];
+            return p?.owner === 'player' ? this.cellsAround(p).filter(c => !this.digProblem(p, c.x, c.y)) : [];
         },
-
+        
         /*  Whether piece p could dig anywhere now (see digTargets). */
         canDig: function(p) {return this.digTargets(p).length > 0;},
-
+        
         /*  What against means for the ground at (x, y), for a digging tool (see
             Combat.toolBonus). */
         _floorAgainst: function(x, y) {return {solid:true, material:this.floorSolidAt(x, y)?.material};},
-
+        
         /*  Why piece p can't dig the ground at (x, y) (see above): '' if it can, else 'over',
             'player', 'nowhere' (not its own cell or one next to it, or out of its reach),
             'wall', 'hole', 'column', 'fixture', 'piece', 'fixed' (a bridge's or teleporter's
@@ -105,25 +104,25 @@
             }
             return retval;
         },
-
+        
         /*  The damage piece p's blow at the ground at (x, y) would do, after its DR (and a
             digging tool's bonus: see above): [min, max]. */
         digDamage: function(p, x, y) {
             const solid = this.floorSolidAt(x, y);
             return solid ? this.rangeThrough(p, null, this.guardOf(solid.dr, p, null, this._floorAgainst(x, y))) : [0, 0];
         },
-
+        
         /*  How likely (in %) piece p's blow at the ground at (x, y) is to hit (see
             Combat.hitChance: defense 0). */
         digHitChance: function(p, x, y) {return this.hitChance(p, {x, y}, {attack:null, defense:0, flank:0});},
-
+        
         /*  How much of the block the ground at (x, y) is at, and of each block, is left to
             dig: {left, block} (HP). */
         digLeft: function(x, y) {
             const block = this.floorSolidAt(x, y)?.digHp ?? 0, t = this.terrainAt(x, y);
             return {left:t?.hp ?? block, block};
         },
-
+        
         /*  Piece p digs the ground at (x, y), for an action, if it can (see digProblem): a
             hit roll, then its damage (see damageFloor), or a miss (a fumble's: see
             Combat.fumble). Returns whether it did. */
@@ -144,7 +143,7 @@
             }
             return done;
         },
-
+        
         /*  A blow by attacker at the ground at (x, y) that hits (crit: a critical hit): its
             damage, less its DR (see digDamage), digs it down a step for each digHp (see
             above), what's left over going on into the next, down to a step above its map's
@@ -184,7 +183,7 @@
             }
             return steps;
         },
-
+        
         /*  The ground at (x, y) has gone down: each row of ramps next to it that no longer
             rests on both ends (see Fixtures.rampSupported) falls (see Fixtures.rampGone). */
         rampsRestOn: function(x, y) {
@@ -197,7 +196,7 @@
                 }
             }
         },
-
+        
         // ---- Shoveling ----
         /*  What piece p's shovel lifts at once, in grams (see Items.parseItem, tool): its
             weapon's, or 0 if it has none equipped. */
@@ -205,14 +204,13 @@
             const it = p ? this.equippedIn(p, 'weapon') : null;
             return it && !this.isUnusable(p, it) && !this.isBroken(it) ? this.itemKind(it).tool?.shovel ?? 0 : 0;
         },
-
+        
         /** @private The cells piece p could shovel from or onto: its own, and those next to
             it in its reach, not a wall or a hole. */
         _shovelCells: function(p) {
-            return [{x:p.x, y:p.y}, ...this.neighbors(p.x, p.y).filter(([x, y]) => this.inReach(p, x, y))
-                .map(([x, y]) => ({x, y}))].filter(c => !this.isWall(c.x, c.y) && !this.isHole(c.x, c.y));
+            return this.cellsAround(p, 'hand').filter(c => !this.isWall(c.x, c.y) && !this.isHole(c.x, c.y));
         },
-
+        
         /*  The cells piece p could shovel from (see shovelProblem): with something lying on
             them its shovel can lift. */
         shovelSources: function(p) {
@@ -220,21 +218,21 @@
             return most > 0 ? this._shovelCells(p).filter(c => (this.groundAt(c.x, c.y)?.inventory.items ?? [])
                 .some(it => this.itemWeight(it) / it.count <= most)) : [];
         },
-
+        
         /*  The cells piece p could shovel onto from (x, y) (see shovelProblem). */
         shovelTargets: function(p, x, y) {
             return this.shovelSources(p).some(c => c.x === x && c.y === y) ?
                 this._shovelCells(p).filter(c => c.x !== x || c.y !== y) : [];
         },
-
+        
         /*  Whether piece p could shovel anything now. */
         canShovel: function(p) {
             return p?.owner === 'player' && !this.over && this.canAfford(p, this.shovelCost(p)) &&
                 this.shovelSources(p).length > 0 && this._shovelCells(p).length > 1;
         },
-
+        
         // (What shovelling costs: shovelCost, see Combat.js, ACTION_COSTS.)
-
+        
         /*  Why piece p can't shovel from (x, y) onto (tx, ty) (see above): '' if it can,
             else 'over', 'player', 'noshovel' (it has none equipped), 'empty' (nothing there
             it can lift), 'nowhere' (either isn't a cell it can shovel, or they're the same)
@@ -247,7 +245,7 @@
                 !has(tx, ty) || (x === tx && y === ty) ? 'nowhere' :
                 !this.canAfford(p, this.shovelCost(p)) ? 'ap' : '';
         },
-
+        
         /*  Piece p shovels what lies on (x, y) onto (tx, ty), if it can (see shovelProblem):
             as much as its shovel lifts, in the order it lies there (splitting a stack; what's
             heavier than what's left of that stays), left there (see Collect.js). Returns

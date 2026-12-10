@@ -55,7 +55,7 @@
 (pkg => {
     'use strict';
     
-    const {hex:{dirs:DIRS}, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
+    const {hex:{dirs:DIRS}, TERRAIN_STEPS_PER_METER:STEPS, Parts} = pkg,
         
         PER_STEP = 1000 / STEPS, // mm in a step of height
         SETTLED = 0.01,          // a cell gives less than this, in mm, and it's settled
@@ -69,7 +69,7 @@
         UNITS = DIRS.map(([dx, dy]) => pkg.hex.center(dx, dy)),
         UNDRAWN_FULL = 1,        // the full (mm) of a fluid with no spill (see liquidOf)
         
-        perMm = () => pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
         
         /*  Buffers of fluids for running water ({name:{fluid:mL}}: see above) as a map's file
             has them: {name:{fluid, ml}}, those that make sense (one fluid, at least 0 mL),
@@ -155,14 +155,13 @@
         quietSteady: function(live) {
             const w = this.world,
                 watch = this.flowWatch(),
-                mm = perMm(),
                 inPlay = new Set(live),
                 depthOf = k => {
                     let ml = 0;
                     for (const [part, has] of Object.entries(w.terrain.get(k)?.mix ?? {})) {
                         if (!pkg.items.get(part)?.loose) ml += has;
                     }
-                    return ml / mm;
+                    return ml / PER_MM;
                 },
                 now = new Map(),
                 {depths:then, tally, turns} = watch;
@@ -215,7 +214,7 @@
                 for (const k of new Set([...cells, ...works])) {
                     for (const [name, ml] of Object.entries(tally.get(k) ?? {})) net[name] = (net[name] ?? 0) + ml;
                 }
-                for (const [name, ml] of drew) net[name] += stored * mm * ml / -given;
+                for (const [name, ml] of drew) net[name] += stored * PER_MM * ml / -given;
                 for (const name of Object.keys(net)) net[name] /= turns;
                 const r = {slot:this.mapAt(...pkg.keyCell(first)).slot, cells:new Set(cells), works:[...works], net};
                 w.quiet.add(r);
@@ -344,16 +343,15 @@
             if (kind === 'wall') return null;
             if (kind === 'hole') return {t, hole:true, ground:t.top * PER_STEP, level:t.top * PER_STEP};
             const mix = this.mixAt(x, y),
-                mm = perMm(),
                 column = pkg.solids.get(t?.solid ?? m.tileGenerator?.attrs.baseSolid);
             let loose = 0, liquid = 0, soak = column?.material.soaks ?? 0;
             for (const [part, has] of Object.entries(mix)) {
                 const k = pkg.items.get(part);
                 if (k?.loose) {
-                    loose += has / mm;
-                    soak += has / mm * k.soaks;
+                    loose += has / PER_MM;
+                    soak += has / PER_MM * k.soaks;
                 } else {
-                    liquid += has / mm;
+                    liquid += has / PER_MM;
                 }
             }
             const ground = (t?.top ?? 0) * PER_STEP + loose;
@@ -394,8 +392,7 @@
                 this.keepCurrents(moved, live);
                 return 0;
             }
-            const mm = perMm(),
-                inPlay = new Set(live),
+            const inPlay = new Set(live),
                 // What's to lie on each cell that changes: key -> {x, y, t (its record now),
                 // mix}
                 after = new Map(),
@@ -424,7 +421,7 @@
             }
             // What runs, from where things stand
             for (const [k, x, y, c, liquid, m] of cells) {
-                const depth = liquid.ml / mm - c.soak;
+                const depth = liquid.ml / PER_MM - c.soak;
                 if (depth - liquid.film < SETTLED) continue;
                 // The lower cells round it, and how much it holds toward each, most first
                 const lower = [];
@@ -456,7 +453,7 @@
                     if (!n.hole) move(nk, u, give);
                     // (A hole swallows it)
                     const to = n.hole ? null : mixAfter(nk, nx, ny, n),
-                        ml = give * mm;
+                        ml = give * PER_MM;
                     for (const [part, has] of Object.entries(liquid.parts)) {
                         const v = ml * has / liquid.ml;
                         from[part] -= v;
@@ -476,7 +473,7 @@
                 for (const [part, has] of Object.entries(mix)) {
                     const rate = pkg.items.get(part)?.evaporates;
                     if (rate && has > TRACE) {
-                        const ml = Math.min(has, rate / 100 * mm);
+                        const ml = Math.min(has, rate / 100 * PER_MM);
                         mix[part] = has - ml;
                         sunk(k, m, part, ml, c.t?.stream ?? null);
                         dries = true;
@@ -488,7 +485,7 @@
             }
             // (Each record replaced: see Terrain.js)
             for (const [k, {x, y, t, mix}] of after) {
-                for (const part of Object.keys(mix)) if (!(mix[part] > TRACE)) delete mix[part];
+                Parts.prune(mix, TRACE);
                 this.rememberSeen(x, y);
                 this.world.terrain.set(k, this.makeTerrain(x, y, {...t, mix}));
             }

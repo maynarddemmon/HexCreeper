@@ -6,7 +6,11 @@
     const V = pkg.view,
         {ctx, game, cam, css, scaleAt, cellZ, heightOf, cutZ, focusZ} = V,
         
-        {cfg:{SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES}, FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
+        {
+            cfg:{SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES}, 
+            FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS
+        } = pkg,
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         {
             CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutColor, cutToHex, dataColor,
@@ -123,12 +127,11 @@
             let v = spills.get(t);
             if (v === undefined) {
                 const game = pkg.app.game,
-                    perMm = pkg.TERRAIN_CELL_AREA * 1000,
                     parts = [];
                 v = null;
                 for (const [part, ml] of Object.entries(t.mix)) {
                     const spill = pkg.items.get(part)?.spill,
-                        mm = ml / perMm;
+                        mm = ml / PER_MM;
                     if (spill && mm > 0) parts.push({part, spill, mm});
                 }
                 if (parts.length && !game.surfaceOf(t)?.absorbs) {

@@ -133,7 +133,7 @@ test('an enemy picks up its missiles next to it, and equips its weapon again', a
         const g = hc.app.game, e = enemy('hobgoblin_spearman', 4, 0),
             spear = g.equippedIn(e, 'weapon'), darts = e.inventory.items.find(it => it.kind === 'dart');
         g.takeOut(e, spear);
-        g._unequip(spear);
+        g.unequip(spear);
         g.addItem(g.groundAt(5, 0, true), spear, true);
         g.takeOut(e, darts);
         g.addItem(g.groundAt(4, 0, true), darts, true);

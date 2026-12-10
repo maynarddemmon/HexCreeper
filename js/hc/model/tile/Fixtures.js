@@ -146,7 +146,7 @@
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, FIXTURE_TYPES,
             TERRAIN_STEPS_PER_METER, DAMAGE_BLUDGEONING,
             isNatNum, isIntOfAtLeast, clamp, rollBetween,
-            check
+            check, Parts
         } = pkg,
         {optString, optPercent, num, nonNeg, pos} = check,
         {I18N:{get:i18n}} = myt,
@@ -1010,18 +1010,13 @@
         },
         
         /*  How much liquid fixture f holds (see holds), in mL (0 for one that holds none). */
-        heldMl: function(f) {return Object.values(f.liquid ?? {}).reduce((n, ml) => n + ml, 0);},
+        heldMl: function(f) {return Parts.total(f.liquid);},
         
         /*  Takes up to ml mL of the liquid fixture f holds (see holds), each fluid in its
             share. Returns what was taken, {fluid:mL}. */
         takeHeld: function(f, ml) {
-            const all = this.heldMl(f), share = all > 0 ? Math.min(1, ml / all) : 0, taken = {};
-            for (const [fluid, has] of Object.entries(f.liquid ?? {})) {
-                taken[fluid] = has * share;
-                f.liquid[fluid] = has - taken[fluid];
-                if (f.liquid[fluid] < 1e-6) delete f.liquid[fluid];
-            }
-            return taken;
+            const all = this.heldMl(f);
+            return Parts.split(f.liquid ?? {}, all > 0 ? Math.min(1, ml / all) : 0);
         },
         
         /*  Turns left before a countdown fixture is gone, or null. */

@@ -277,7 +277,7 @@ test('the range the board shows: a shot\'s increments, else a reach past 1; thro
         out.darts = [bands(), bands(darts)];     // (increment 2, twice: str 11)
         const pike = give('pike', 1, 'weapon');
         out.pike = [bands(), bands(darts)];
-        g._unequip(pike);
+        g.unequip(pike);
         give('spear', 1, 'weapon');
         out.spear = bands();
         give('short_bow', 1, 'weapon');

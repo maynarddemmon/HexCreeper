@@ -1381,6 +1381,5 @@
             const [sx, sy] = cellCenter(core.x, core.y);
             if (offBoard(sx, sy)) edgeArrow(core, sx, sy, '--core', 1);
         }
-        
     };
 })(hc);

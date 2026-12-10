@@ -44,7 +44,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING} = pkg,
+        {EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, Parts} = pkg,
         
         // Whether key a comes before key b, comparing their entries in turn.
         before = (a, b) => {
@@ -385,13 +385,13 @@
         pickUpTrack: function(p, x, y) {
             const carries = part => (kind => !kind?.loose || !!kind.spill)(pkg.items.get(part)),
                 mix = this.mixAt(x, y),
-                ml = Object.entries(mix ?? {}).reduce((n, [part, has]) => n + (carries(part) ? has : 0), 0);
+                ml = Parts.total(mix, carries);
             if (!(ml > 0)) return null;
             const take = this.rule('trackedLiquid', {ml, height:this.heightOf(p)});
             if (!(take > 0)) return null;
             const loose = this.surfaceAt(x, y)?.tracks,
                 carried = this.takeFluids(x, y, Math.min(take, ml), carries);
-            if (loose && !(mix[loose] > 0)) carried[loose] = Object.values(carried).reduce((n, v) => n + v, 0);
+            if (loose && !(mix[loose] > 0)) carried[loose] = Parts.total(carried);
             return Object.keys(carried).length ? carried : null;
         },
         

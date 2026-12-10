@@ -1071,7 +1071,7 @@
                 this.addEffect(a, EFFECT_OFF_BALANCE, a.owner === 'player' ? 1 : 2);
             } else if (what === FUMBLE_DROP) {
                 const it = this.takeOut(a, weapon, weapon.count ?? 1);
-                this._unequip(it);
+                this.unequip(it);
                 this.addItem(this.groundAt(a.x, a.y, true), it, true);
             } else if (what === FUMBLE_WEAR) {
                 this.wear(a, weapon, {fumble:true});

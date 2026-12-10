@@ -715,7 +715,7 @@
             this.gasStep(live);
             if (this.over) return;
             this.tickDecay();
-            this.drySoaked(); // (see Absorbents.js)
+            this.drySoaked(live); // (see Absorbents.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();
                 this.tickVitals();

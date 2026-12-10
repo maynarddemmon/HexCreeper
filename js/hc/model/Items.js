@@ -140,6 +140,7 @@
             check
         } = pkg,
         {optString, nonNeg, natRange, optBool} = check,
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         DEFAULT_CORPSE = 'corpse', // what a species leaves when it dies, if it doesn't say
         NO_CORPSE = 'none',        // a species that leaves no corpse
@@ -772,7 +773,7 @@
         /*  How many of item it would fit in holder (from 0 to its count): stacks of its
             kind there take what they have room for, and the rest need new stacks. */
         fitCount: function(holder, it) {
-            return Math.min(it.count, ...Object.values(this._fits(holder, it)));
+            return Math.min(it.count, ...Object.values(this.fitsByLimit(holder, it)));
         },
         
         /*  The liquid holder holds (it holds fluids, and there's one in it), or null. */
@@ -807,10 +808,10 @@
             return retval;
         },
         
-        /** @private How many of item it fit in holder, by each limit: {capacity, weight,
-            volume}. None, if it would go in itself, or can't (see _misfit). What joins the
-            liquid there (see _joins) takes no more capacity. */
-        _fits: function(holder, it) {
+        /*  How many of item it fit in holder, by each limit: {capacity, weight, volume}.
+            None, if it would go in itself, or can't (see _misfit). What joins the liquid
+            there (see _joins) takes no more capacity. (See fitCount, for how many fit.) */
+        fitsByLimit: function(holder, it) {
             const k = this.itemKind(it),
                 limits = this.inventoryLimits(holder),
                 totals = this.inventoryTotals(holder),
@@ -831,7 +832,7 @@
             _misfit: 'fluid', 'solid', 'unmixable', or a trait such as 'hot'), or
             'capacity', 'weight' or 'volume' (the first limit it's over). */
         addProblem: function(holder, it, count = it.count) {
-            const fits = this._fits(holder, it);
+            const fits = this.fitsByLimit(holder, it);
             return holder.kind !== undefined && this.holdsItem(it, holder) ? 'loop' :
                 this._misfit(holder, it) || (['capacity', 'weight', 'volume'].find(limit => fits[limit] < count) ?? '');
         },
@@ -1015,7 +1016,7 @@
             p.inventory = {items:[]};
             if (corpse === NO_CORPSE) {
                 for (const it of had) {
-                    this._unequip(it);
+                    this.unequip(it);
                     this.addItem(ground, it, true);
                 }
             } else {
@@ -1034,13 +1035,23 @@
         
         // ---- Decay (see Decayable.js) ----
         /*  What holds things at the top: the pieces, the ground, and the fixtures that hold
-            things. */
-        itemTops: function() {
-            // (Every map's: see GameMap.js, World)
-            return [
+            things; in every map (see GameMap.js, World), or with maps, only in those. */
+        itemTops: function(maps = null) {
+            const tops = [
                 ...this.pieces.values(), ...this.world.ground.values(),
                 ...[...this.world.fixtures.values()].filter(f => f.inventory)
             ];
+            return maps ? tops.filter(t => maps.includes(t.mapId !== undefined ? this.maps.get(t.mapId) :
+                this.world.mapAt(t.x, t.y))) : tops;
+        },
+        
+        /*  Calls fn(it, holder) for each item holder holds, at any depth: each before what's
+            in it. */
+        eachItem: function(holder, fn) {
+            for (const it of holder?.inventory?.items ?? []) {
+                fn(it, holder);
+                this.eachItem(it, fn);
+            }
         },
         
         /*  Where item it is in the game: {holder (what holds it), top (what holds that, and
@@ -1080,7 +1091,7 @@
                 put(into);
             }
             for (const thing of decay.contentsPreserved ? it.inventory?.items ?? [] : []) {
-                this._unequip(thing);
+                this.unequip(thing);
                 put(thing);
             }
             if (this.gameMap.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
@@ -1170,12 +1181,12 @@
                 off = [this.equippedIn(p, slot)];
             if (slot === 'weapon' && this.itemKind(it).equip.hands === 2) off.push(this.equippedIn(p, 'offhand'));
             if (slot === 'offhand') off.push(this.equipment(p).find(twoHanded));
-            for (const x of off) if (x && x !== it) this._unequip(x);
+            for (const x of off) if (x && x !== it) this.unequip(x);
             it.equipped = true;
         },
         
-        /** @private Item it isn't equipped. */
-        _unequip: function(it) {delete it.equipped;},
+        /*  Item it isn't equipped. */
+        unequip: function(it) {delete it.equipped;},
         
         /*  What a piece wore when it died stays equipped on its corpse (see leaveRemains),
             and has to be unequipped there before it can be taken (see moveProblem: 'worn'),
@@ -1264,7 +1275,7 @@
             if (done) {
                 const it = this._equipItem(p, id, unequip);
                 if (unequip) {
-                    this._unequip(it);
+                    this.unequip(it);
                 } else {
                     this._equipIn(p, it, this.slotOf(it));
                 }
@@ -1364,7 +1375,7 @@
             equipped on a corpse, or on another piece of yours: see _equipItem), 'nowhere'
             (or at that), 'there' (that's where it is), 'ap' (not the points), or why it doesn't fit (see addProblem:
             'loop' for into itself; 'weight' too, if it would take the piece of yours that
-            would carry it past the most it can: see _carrierRoom). */
+            would carry it past the most it can: see carrierRoom). */
         moveProblem: function(p, id, ref, cost) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
                 to = found ? this.reachHolder(p, ref) : null;
@@ -1384,7 +1395,7 @@
             } else if (!this.canAfford(p, cost)) {
                 retval = 'ap';
             } else {
-                retval = this.addProblem(to, found.item, 1) || (this._carrierRoom(p, found, ref) < 1 ? 'weight' : '');
+                retval = this.addProblem(to, found.item, 1) || (this.carrierRoom(p, found, ref) < 1 ? 'weight' : '');
             }
             return retval;
         },
@@ -1405,11 +1416,11 @@
             return retval;
         },
         
-        /** @private How many of the item found (see reachItem) the piece of yours that
-            would carry it, in the holder ref names, has the weight left for (not past its
-            most: see encumbrance), or Infinity if none would, or it carries it already (a
-            container's weight is what's in it too, so that's for what goes into one). */
-        _carrierRoom: function(p, found, ref) {
+        /*  How many of the item found (see reachItem) the piece of yours that would carry
+            it, in the holder ref names, has the weight left for (not past its most: see
+            encumbrance), or Infinity if none would, or it carries it already (a container's
+            weight is what's in it too, so that's for what goes into one). */
+        carrierRoom: function(p, found, ref) {
             const carrier = this._carrierOf(p, ref),
                 from = found.top.ref === 'piece' || found.top.ref.startsWith('party:') ? found.top.holder : null;
             if (!carrier || carrier === from) return Infinity;
@@ -1420,14 +1431,14 @@
         
         /*  How many of item id piece p could move into the holder ref names (see
             moveProblem; 'ground' for the ground under it): {count, fits}, how many there
-            are, and how many of them fit there (see fitCount and _carrierRoom); or null if
+            are, and how many of them fit there (see fitCount and carrierRoom); or null if
             it can't get at it. */
         moveCount: function(p, id, ref) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
                 to = !found ? null : ref === 'ground' ? this.reachHolder(p, 'ground') : this.reachHolder(p, ref);
             return found && to ? {
                 count:found.item.count,
-                fits:Math.min(found.item.count, this.fitCount(to, found.item), this._carrierRoom(p, found, ref))
+                fits:Math.min(found.item.count, this.fitCount(to, found.item), this.carrierRoom(p, found, ref))
             } : null;
         },
         
@@ -1444,9 +1455,9 @@
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
                 to = at ? this.groundAt(at.x, at.y, true) : this.reachHolder(p, ref),
-                n = Math.max(1, Math.min(this.fitCount(to, item), this._carrierRoom(p, found, ref), count)),
+                n = Math.max(1, Math.min(this.fitCount(to, item), this.carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
-            this._unequip(item); // (it's no longer carried as it was)
+            this.unequip(item); // (it's no longer carried as it was)
             const moved = this.takeOut(holder, item, n);
             if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
@@ -1557,7 +1568,7 @@
                 held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
                 fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
                 ml = fluids.reduce((n, [, v]) => n + v, 0),
-                thin = !held && ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000;
+                thin = !held && ml < SOURCE_DEPTH * PER_MM;
             return ml < 1 || (thin && !shallow) ? null : {
                 name:held ? this.fixtureType(f).name : this.surfaceAt(x, y).name,
                 shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null,
@@ -1650,12 +1661,12 @@
             return effects;
         },
         
-        /** @private Piece p eats or drinks n of item it (see consumeEffects): its thirst goes
+        /*  Piece p eats or drinks n of item it (see consumeEffects): its thirst goes
             by its quench, its hunger by its satiates, its fatigue by its rests (see
             Needs.js); what's absorbed of a liquid goes into its blood (see
             Liquids.absorb); it's healed by its heals (see Vitals.healMap), and hurt by its
             hurts, less its resistance (see Game.harmParts, Needs.changeHp: it can kill it). */
-        _consume: function(p, it, n) {
+        consume: function(p, it, n) {
             const {quench, satiates, heals, hurts, rests, healsCrit} = this.consumeEffects(p, this.consumedAs(it), n);
             this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
             this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
@@ -1720,7 +1731,7 @@
                 const eaten = this.takeOut(holder, item, n);
                 this.tidyAround(p);
                 this.spend(p, cost);
-                this._consume(p, eaten, n); // (last: it can kill p)
+                this.consume(p, eaten, n); // (last: it can kill p)
                 this.afterPlayerAction();
             }
             return done;
@@ -1770,7 +1781,7 @@
                 this.takeSource(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
-                this._consume(p, drink, drink.count);
+                this.consume(p, drink, drink.count);
                 this.afterPlayerAction();
             }
             return done;
@@ -1841,25 +1852,20 @@
             } else if (!this.canAfford(p, this.pourCost(p))) {
                 retval = 'ap';
             } else if (x === null) {
-                const whys = this._pourCells(p).map(c => this._pourWhy(c.x, c.y, found.item));
+                const whys = this.cellsAround(p, 'down').map(c => this.pourAtProblem(c.x, c.y, found.item));
                 retval = whys.includes('') ? '' : whys.includes('unmixable') ? 'unmixable' : 'nowhere';
             } else {
-                const near = this._pourCells(p).some(c => c.x === x && c.y === y);
-                retval = near ? this._pourWhy(x, y, found.item) : 'nowhere';
+                const near = this.cellsAround(p, 'down').some(c => c.x === x && c.y === y);
+                retval = near ? this.pourAtProblem(x, y, found.item) : 'nowhere';
             }
             return retval;
         },
         
-        /** @private The cells piece p can pour something out on: its own, then those next to
-            it, but not one too high to reach (any way down: see Terrain.reachOf). [{x, y}] */
-        _pourCells: function(p) {
-            return [{x:p.x, y:p.y}, ...this.neighbors(p.x, p.y).filter(([x, y]) => this.reachOf(p, x, y))
-                .map(([x, y]) => ({x, y}))];
-        },
-        
-        /** @private Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
-            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. */
-        _pourWhy: function(x, y, it) {
+        /*  Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
+            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. (The
+            cells a piece can pour on: its own, then those next to it, but not one too high
+            to reach, see Terrain.cellsAround, 'down'.) */
+        pourAtProblem: function(x, y, it) {
             const there = this.mixAt(x, y);
             return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
         },
@@ -1868,7 +1874,7 @@
             first: [{x, y}]. */
         pourTargets: function(p, id) {
             const it = this.pourProblem(p, id) ? null : this.consumeTarget(p, id).item;
-            return it ? this._pourCells(p).filter(c => !this._pourWhy(c.x, c.y, it)) : [];
+            return it ? this.cellsAround(p, 'down').filter(c => !this.pourAtProblem(c.x, c.y, it)) : [];
         },
         
         /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
@@ -1899,8 +1905,7 @@
                 const {item} = this.reachItem(p, id),
                     {x, y, shares} = this._fillSource(p, item, ref),
                     parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
-                    added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts,
-                        count:Object.values(parts).reduce((n, v) => n + v, 0)};
+                    added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts, count:pkg.Parts.total(parts)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
                 this.spend(p, this.fillCost(p));
@@ -1915,13 +1920,7 @@
         is:thing => thing.kind !== undefined && thing.count !== undefined,
         decayOf:function(it) {return this.itemKind(it).decay;},
         each:function(fn) {
-            const walk = holder => {
-                for (const it of holder.inventory?.items ?? []) {
-                    fn(it);
-                    walk(it);
-                }
-            };
-            for (const top of this.itemTops()) walk(top);
+            for (const top of this.itemTops()) this.eachItem(top, it => fn(it));
         },
         where:function(it) {return this.whereItem(it)?.top ?? null;},
         decay:function(it, decay) {this.decayItem(it, decay);}

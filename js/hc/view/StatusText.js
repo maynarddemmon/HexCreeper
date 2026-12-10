@@ -10,7 +10,10 @@
         V = pkg.view,
         {game} = V,
         
-        {formatDepth, formatHeight, formatVolume, formatWeight, formatRange, signed, TERRAIN_STEPS_PER_METER} = pkg,
+        {
+            formatDepth, formatHeight, formatVolume, formatWeight, formatRange, signed, TERRAIN_STEPS_PER_METER
+        } = pkg,
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         // Between the parts of a line of the status (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
@@ -42,8 +45,7 @@
         // water, 3 cm of gravel"); '' if nothing does. Out of sight, as it was last seen (see
         // Terrain.seenTerrainAt).
         lyingText = (x, y) => {
-            const perMm = pkg.TERRAIN_CELL_AREA * 1000,
-                depth = (ml, id) => i18n('status-mix', formatDepth(ml / perMm), pkg.items.get(id)?.name ?? id),
+            const depth = (ml, id) => i18n('status-mix', formatDepth(ml / PER_MM), pkg.items.get(id)?.name ?? id),
                 parts = Object.entries(game.mixAt(x, y, true) ?? {}).filter(([, ml]) => ml > 0).sort((a, b) => b[1] - a[1]),
                 isLoose = ([part]) => !!pkg.items.get(part)?.loose,
                 fluids = parts.filter(p => !isLoose(p)),
@@ -51,7 +53,7 @@
                 shares = Object.fromEntries(fluids.map(([f, ml]) => [f, ml / all])),
                 named = all > 0 ? pkg.liquids.nameFor(shares) : null;
             return [
-                ...named && named.when !== '*' ? [i18n('status-mix', formatDepth(all / perMm), named.name)] :
+                ...named && named.when !== '*' ? [i18n('status-mix', formatDepth(all / PER_MM), named.name)] :
                     fluids.map(([f, ml]) => depth(ml, f)),
                 ...parts.filter(isLoose).map(([part, ml]) => depth(ml, part))
             ].join(', ');

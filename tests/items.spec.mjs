@@ -763,3 +763,20 @@ test('the Inventory dialog gets the focus back once the quantity dialog hides; a
     await page.keyboard.press('Escape');
     await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
 });
+
+test('walking an inventory: each item, at any depth, before what\'s in it', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), pouch = g.makeItem('belt_pouch'), vial = g.makeItem('vial'),
+            out = [];
+        g.addItem(vial, g.makeLiquid('water', 10), true);
+        g.addItem(pouch, vial, true);
+        g.addItem(pouch, g.makeItem('dart', 3), true);
+        const holder = {inventory:{items:[pouch, g.makeItem('rag')]}};
+        g.eachItem(holder, (it, within) => out.push(it.kind + ' in ' + (within === holder ? 'holder' : within.kind)));
+        g.eachItem(c.body, () => {});
+        g.eachItem(null, () => out.push('none'));
+        return out;
+    });
+    expect(r).toEqual(['belt_pouch in holder', 'vial in belt_pouch', 'liquid in vial', 'dart in belt_pouch', 'rag in holder']);
+});

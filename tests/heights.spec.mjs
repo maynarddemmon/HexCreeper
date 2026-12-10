@@ -114,6 +114,10 @@ test('a piece reaches as far up as it\'s tall, and down half that; further down,
         // Drinking and filling only from pools in reach; pouring anywhere not too far up
         out.push(g.fluidSources(c).map(s => s.ref), g.playerFill(c, flask.id, 'source:-1,0'));
         out.push(g.pourTargets(c, flask.id).map(q => q.x + ',' + q.y).sort());
+        // The cells round it (its own first), all, those in reach by hand, and those in reach
+        // only down too
+        const cells = reach => g.cellsAround(c, reach).map(q => q.x + ',' + q.y);
+        out.push(cells(), cells('hand'), cells('down'));
         // (They're rules: twice as far up, and the club's in reach)
         g.gameMap.rules.interactUp = 'height * 2';
         out.push(g.takeProblem(c, club.id));
@@ -125,6 +129,9 @@ test('a piece reaches as far up as it\'s tall, and down half that; further down,
         '', true, ['pebble'],
         ['source:-1,0', 'source:0,-1'], true,
         ['-1,0', '-1,1', '0,-1', '0,0', '1,-1', '1,0'],
+        ['0,0', '1,-1', '1,0', '0,1', '-1,1', '-1,0', '0,-1'],
+        ['0,0', '-1,1', '-1,0', '0,-1'],
+        ['0,0', '1,-1', '1,0', '-1,1', '-1,0', '0,-1'],
         ''
     ]);
 });

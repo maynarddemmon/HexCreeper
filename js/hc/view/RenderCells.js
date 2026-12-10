@@ -194,7 +194,7 @@
             const holds = kind.holds, held = holds ? game.heldMl(t) : 0;
             if (held > 0 && topAt) {
                 const [[cx, cy], ts] = topAt,
-                    main = Object.entries(t.liquid).sort((a, b) => b[1] - a[1])[0][0],
+                    main = pkg.Parts.main(t.liquid),
                     spill = pkg.items.get(main)?.spill,
                     full = Math.sqrt(Math.min(1, held / holds.capacity)),
                     r = ts * kind.size * HEX_APOTHEM * (1 - kind.taper) * HELD_SIZE * full;

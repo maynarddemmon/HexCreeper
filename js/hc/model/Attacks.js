@@ -531,7 +531,7 @@
             let one = null;
             if (attack.kind === 'thrown') {
                 one = this.takeOut(p, attack.item, 1);
-                this._unequip(one);
+                this.unequip(one);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
                     odds = this.rule('ammoBreak', this.statVars(p)) || 0;

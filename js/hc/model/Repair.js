@@ -37,11 +37,9 @@
         /*  A workshop for the skill with this id (see above) piece p is on or next to, in
             reach (a fixture you know of), or null. */
         workshopNear: function(p, skill) {
-            for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
+            for (const {x, y} of this.cellsAround(p, 'hand')) {
                 const f = this.fixtureAt(x, y);
-                if (f && this.fixtureType(f).workshop?.includes(skill) && (x === p.x && y === p.y || this.inReach(p, x, y))) {
-                    return f;
-                }
+                if (f && this.fixtureType(f).workshop?.includes(skill)) return f;
             }
             return null;
         },

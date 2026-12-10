@@ -74,17 +74,22 @@
     'use strict';
     
     const {
-        attrs:{num, choice, table, pick},
-        TileGenerator:{optionsOf},
-        hex, hexDist,
-        FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions, ITEM_GOLD,
-        TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, clamp, rollBetween
-    } = pkg,
+            attrs:{num, choice, table, pick},
+            TileGenerator:{optionsOf},
+            hex, hexDist,
+            FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions, ITEM_GOLD,
+            TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, clamp, rollBetween, Parts
+        } = pkg,
+        
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         {sqrt, sin, cos, atan2, hypot, ceil, floor, max, PI} = Math,
         TAU = 2 * PI,
         
         CELL_AREA = sqrt(3) / 2, // a cell's area in world units (1 across, flat to flat)
+        // Whether a part of what lies on a cell (see Terrain.mixAt) is a liquid: a fluid, not
+        // a loose material
+        isLiquid = part => !!pkg.items.get(part)?.fluid && !pkg.items.get(part).loose,
         // Bridges (see layBridges): how much further than across it walking round on dry
         // ground must be, at the least, steps; how far a walk round is looked for; how far
         // apart two are, at the least, cells; how steep a row can be, steps a cell
@@ -551,9 +556,7 @@
                     const {x, y} = cells.where(t);
                     return [x + ',' + y, t];
                 })),
-                liquidMm = t => Object.entries(t?.mix ?? {})
-                    .reduce((s, [p, ml]) => s + (pkg.items.get(p)?.fluid && !pkg.items.get(p).loose ? ml : 0), 0) /
-                    (pkg.TERRAIN_CELL_AREA * 1000),
+                liquidMm = t => Parts.total(t?.mix, isLiquid) / PER_MM,
                 gap = (x, y) => {
                     const k = x + ',' + y, w = this.water.get(k);
                     return cells.isHole(x, y) || !!w && !w.hole && liquidMm(records.get(k)) > 0;
@@ -1720,7 +1723,6 @@
             const liquid = pkg.items.get(spec.liquid),
                 full = liquid.spill?.full ?? 1,
                 flow = liquid.flow ?? 1,
-                perMm = pkg.TERRAIN_CELL_AREA * 1000,
                 total = rates.reduce((s, r) => s + r, 0),
                 // What runs along each tunnel (mL a turn)
                 runs = new Map(),
@@ -1748,11 +1750,11 @@
             for (const [k, [d, tk]] of cells) {
                 if (level.has(k)) continue;
                 const w = this.water.get(k), [x, y] = k.split(',').map(Number),
-                    depth = c => (c.mix?.[spec.liquid] ?? 0) / perMm,
+                    depth = c => (c.mix?.[spec.liquid] ?? 0) / PER_MM,
                     ground = w.top * 1000 / STEPS,
                     below = hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy))
                         .filter(n => level.has(n) && along.get(n)[0] < d - DOWN_STREAM).map(n => level.get(n)),
-                    give = (runs.get(tk) ?? total) / perMm / width(d) / flow,
+                    give = (runs.get(tk) ?? total) / PER_MM / width(d) / flow,
                     // (No higher than its lowest bank: more than its bed can carry overflows)
                     bank = Math.min(...hex.dirs.map(([dx, dy]) => [x + dx, y + dy]).filter(([qx, qy]) => !along.has(qx + ',' + qy))
                         .map(([qx, qy]) => this.reliefAt(qx, qy) * 1000 / STEPS));
@@ -1776,7 +1778,7 @@
                 for (const n of flat) {
                     const c = this.water.get(n), mm = at - c.top * 1000 / STEPS;
                     level.set(n, at);
-                    if (mm > depth(c)) c.mix = {...c.mix ?? {}, [spec.liquid]:mm * perMm};
+                    if (mm > depth(c)) c.mix = {...c.mix ?? {}, [spec.liquid]:mm * PER_MM};
                 }
             }
         },
@@ -1882,7 +1884,7 @@
                 liquid = spec.liquid,
                 // (A liquid's bed wet from the start, as much as lies on level ground: see
                 // Flow.holdToward)
-                wet = liquid ? {[liquid]:(pkg.items.get(liquid).spill?.full ?? 1) * pkg.TERRAIN_CELL_AREA * 1000} : null;
+                wet = liquid ? {[liquid]:(pkg.items.get(liquid).spill?.full ?? 1) * PER_MM} : null;
             for (const [k, top] of beds) {
                 if (!poolAt.has(k)) this.water.set(k, {top, mix:liquid ? wet : spec.surface, still:!liquid, stream:liquid ? spec.name : null});
             }
@@ -1899,7 +1901,7 @@
                     depth = spec.bankSteps > 1 ?
                         max(1, Math.round((c + steps) * Math.min(1, (inFrom.get(k) ?? 1) / (spec.bankSteps + POOL_GRADE)))) - c :
                         this.poolDepth(x, y, steps, (qx, qy) => poolAt.get(qx + ',' + qy) === site),
-                    full = liquid ? max(0, depth) * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000 : 0;
+                    full = liquid ? max(0, depth) * 1000 / STEPS * PER_MM : 0;
                 for (const q of hex.disk(x, y, 1)) this.valley.set(q.x + ',' + q.y, [level + spec.carve[1], 0]);
                 this.water.set(k, liquid ?
                     {top:level - depth, mix:full > 0 ? {[liquid]:full} : wet, still:false, pool:true, stream:spec.name} :
@@ -2232,10 +2234,7 @@
         // How deep (steps) a patch of surface subtype's liquid is, if it has at least
         // BASIN_LIQUID mm (a pool, of anything; not mud's water), else 0 (see basinTop).
         poolSteps: subtype => {
-            const mix = pkg.surfaceMix(subtype) ?? {},
-                ml = Object.entries(mix).reduce((n, [part, has]) =>
-                    n + (pkg.items.get(part)?.fluid && !pkg.items.get(part).loose ? has : 0), 0),
-                mm = ml / (pkg.TERRAIN_CELL_AREA * 1000);
+            const mm = Parts.total(pkg.surfaceMix(subtype), isLiquid) / PER_MM;
             return mm >= BASIN_LIQUID ? Math.max(1, Math.round(mm * STEPS / 1000)) : 0;
         },
         

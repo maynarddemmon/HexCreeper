@@ -204,3 +204,20 @@ test('what a rag is soaked with is saved', async ({page}) => {
     });
     expect(r).toEqual([{oil:50, water:5}, 'rag (oily)']);
 });
+
+test('what a rag is soaked with dries only in the maps in play, as what\'s spilled does', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, rag = g.makeItem('rag');
+        rag.soaked = {water:100};
+        g.addItem(g.groundAt(1, 0, true), rag);
+        const out = [g.itemTops([]).length, g.itemTops([g.gameMap]).includes(g.groundAt(1, 0))];
+        // (No maps in play: nothing dries; this one in play, it does)
+        g.drySoaked([]);
+        out.push(rag.soaked.water);
+        g.drySoaked();
+        out.push(rag.soaked.water < 100);
+        return out;
+    });
+    expect(r).toEqual([0, true, 100, true]);
+});
