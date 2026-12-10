@@ -556,7 +556,9 @@
             // The cells the selected piece can pour out what it's pouring on: its own, and
             // those next to it (see App: Pour).
             fillCell(sel.x, sel.y, '--sel-bg');
-            for (const q of game.pourTargets(sel, V.pouringId)) {
+            const targets = V.pourMode === 'wring' ? game.wringTargets(sel, V.pouringId).cells :
+                game.pourTargets(sel, V.pouringId);
+            for (const q of targets) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
         } else if (V.attackMode && sel) {

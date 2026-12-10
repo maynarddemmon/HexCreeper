@@ -1,0 +1,206 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, readData, cellOnPage, T} from './helpers.mjs';
+
+/*  Rags and sponges: soaking them in a liquid, wringing them out, drinking from them, and
+    what they're soaked with drying. See js/hc/model/Absorbents.js. */
+
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        c.inventory.items.length = 0;
+        // (What a rag is soaked with, rounded: {fluid:mL})
+        window.soaked = it => Object.fromEntries(Object.entries(it.soaked ?? {}).map(([f, v]) => [f, Math.round(v * 1000) / 1000]));
+        window.carried = kind => c.inventory.items.filter(it => it.kind === kind);
+    });
+});
+
+test('the data: rags (cloth) and sponges absorb and stack, fluids have adjectives, most backgrounds start with rags', () => {
+    const {items, liquidNames} = readData('items.json5', {real:true}),
+        {materials} = readData('environs.json5', {real:true}),
+        {backgrounds} = readData('entities.json5', {real:true}),
+        withRags = Object.keys(backgrounds).filter(id => (backgrounds[id].items ?? []).some(e => e.kind === 'rag'));
+    expect([items.rag.material, items.rag.category, items.rag.stack > 1, items.rag.absorbs])
+        .toEqual(['cloth', 'tool', true, {ml:100, keeps:20, area:0.25}]);
+    expect([items.sponge.material, items.sponge.category, items.sponge.stack > 1, items.sponge.absorbs])
+        .toEqual(['sponge', 'tool', true, {ml:250, keeps:10, area:0.15}]);
+    expect(materials.sponge).toBeTruthy();
+    expect(Object.keys(backgrounds).filter(id => !withRags.includes(id))).toEqual(['denizen', 'noble']);
+    for (const [id, it] of Object.entries(items)) {
+        if (it.fluid && !it.loose && !['lava', 'liquid'].includes(id)) expect(it.adjective, id).toBeTruthy();
+    }
+    expect([items.water.adjective, items.blood.adjective, items.oil.adjective]).toEqual(['wet', 'bloody', 'oily']);
+    for (const n of liquidNames) expect(n.adjective, n.name).toBeTruthy();
+});
+
+test('soaking one of a stack in a puddle too thin to drink from: it holds what it soaked up, weighs it, is called by it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], rags = g.makeItem('rag', 3);
+        g.addItem(c, rags);
+        // (5 mm: too thin to drink or fill from)
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
+        out.push(g.fluidSources(c).length, g.soakSources(c).map(s => [s.ref, s.shallow]), g.soakProblem(c, rags.id));
+        const weight = g.itemWeight(rags) / 3;
+        out.push(g.playerSoak(c, rags.id), g.mixAt(1, 0).water, window.carried('rag').map(it => g.itemLabel(it)));
+        const wet = window.carried('rag')[1];
+        out.push(window.soaked(wet), g.itemWeight(wet) - weight, g.soakProblem(c, wet.id));
+        // (Another of the stack, soaked, joins it: what they're soaked with pooled)
+        out.push(g.playerSoak(c, rags.id), window.carried('rag').map(it => g.itemLabel(it)), window.soaked(wet));
+        // (One taken off a stack takes its share)
+        const one = g.takeOut(c, wet, 1);
+        out.push(window.soaked(one), window.soaked(wet), g.itemLabel(one));
+        return out;
+    });
+    expect(r).toEqual([
+        0, [['source:1,0', true]], '',
+        true, 4900, ['2 rags', 'rag (wet)'],
+        {water:100}, 100, 'full',
+        true, ['rag', '2 rags (wet)'], {water:200},
+        {water:100}, {water:100}, 'rag (wet)'
+    ]);
+});
+
+test('wringing out: into a flask or onto the ground, all but what each keeps', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            rags = g.makeItem('rag', 2), canteen = g.makeItem('canteen'), vial = g.makeItem('vial');
+        rags.soaked = {water:200};
+        g.addItem(c, rags);
+        g.addItem(c, canteen);
+        out.push(g.wringTargets(c, rags.id).flasks.length, g.wringTargets(c, rags.id).cells.length,
+            g.wringProblem(c, rags.id, 'flask:' + canteen.id));
+        out.push(g.playerWring(c, rags.id, 'flask:' + canteen.id), window.soaked(rags), canteen.inventory.items[0].count,
+            g.itemLabel(rags), g.wringProblem(c, rags.id), g.suckProblem(c, rags.id));
+        // (A vial takes only what it has room for.)
+        const sponge = g.makeItem('sponge');
+        sponge.soaked = {oil:250};
+        g.addItem(c, sponge);
+        g.addItem(c, vial);
+        out.push(g.itemLabel(sponge), g.playerWring(c, sponge.id, 'flask:' + vial.id), window.soaked(sponge), vial.inventory.items[0].count);
+        // (Onto the ground: its own cell, or one next to it)
+        out.push(g.wringProblem(c, sponge.id, {x:2, y:0}), g.playerWring(c, sponge.id, {x:0, y:1}),
+            window.soaked(sponge), g.mixAt(0, 1));
+        return out;
+    });
+    expect(r).toEqual([
+        1, 7, '',
+        true, {water:40}, 160, '2 rags (wet)', 'wrung', 'wrung',
+        'sponge (oily)', true, {oil:200}, 50,
+        'nowhere', true, {oil:10}, {oil:190}
+    ]);
+});
+
+test('what lingers mixes with what it soaks up next: soaked in water and wrung out, a bloody rag comes clean', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], rag = g.makeItem('rag');
+        rag.soaked = {blood:20};
+        g.addItem(c, rag);
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'pool'));
+        out.push(g.itemLabel(rag));
+        for (let i = 0; i < 3; i++) {
+            g.playerSoak(c, rag.id, 'source:1,0');
+            out.push(g.itemLabel(rag));
+            g.playerWring(c, rag.id, {x:0, y:1});
+        }
+        out.push(window.soaked(rag));
+        return out;
+    });
+    // (A fifth blood is a mystery liquid; a twenty-fifth, cloudy water.)
+    expect(r).toEqual(['rag (bloody)', 'rag (stained)', 'rag (wet)', 'rag (wet)', {blood:0.16, water:19.84}]);
+});
+
+test('drinking from a rag: a dose of what it\'s soaked with, down to what it keeps; it can\'t soak up what\'s hot', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], rag = g.makeItem('rag'), canteen = g.makeItem('canteen');
+        g.addItem(c, rag);
+        g.addItem(c, canteen);
+        g.addItem(canteen, g.makeLiquid('water', 500));
+        // (In a flask too)
+        out.push(g.soakSources(c).map(s => s.ref).join() === 'flask:' + canteen.id,
+            g.playerSoak(c, rag.id, 'flask:' + canteen.id), canteen.inventory.items[0].count, window.soaked(rag));
+        const thirst = g.needValue(c, 'thirst');
+        out.push(g.suckDrink(c, rag.id).count, g.playerSuck(c, rag.id), window.soaked(rag), g.needValue(c, 'thirst') > thirst,
+            g.suckProblem(c, rag.id));
+        // (Lava: a dry rag can't take the heat, and what's in a wet one doesn't mix with it)
+        g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'lava_pool'));
+        const dry = g.makeItem('rag');
+        g.addItem(c, dry);
+        out.push(g.soakProblem(c, rag.id, 'source:1,0'), g.soakProblem(c, dry.id, 'source:1,0'));
+        return out;
+    });
+    expect(r).toEqual([true, true, 400, {water:100}, 80, true, {water:20}, true, 'wrung', 'unmixable', 'hot']);
+});
+
+test('what a rag is soaked with dries as the ground does, over its area; blood stays', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], rags = g.makeItem('rag', 2);
+        rags.soaked = {water:200, blood:4};
+        g.addItem(c, rags);
+        // (Water: 0.2 mm a hundred turns, over a quarter of a square meter, each: half a
+        // milliliter a turn)
+        for (let i = 0; i < 10; i++) g.drySoaked();
+        out.push(window.soaked(rags));
+        for (let i = 0; i < 200; i++) g.drySoaked();
+        out.push(window.soaked(rags), g.itemLabel(rags));
+        return out;
+    });
+    expect(r).toEqual([{water:190, blood:4}, {blood:4}, '2 rags (bloody)']);
+});
+
+test('the Inventory dialog soaks a rag, wrings it out into a flask, or onto the ground, and drinks from it', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), rag = g.makeItem('rag'), canteen = g.makeItem('canteen');
+        g.addItem(c, rag);
+        g.addItem(c, canteen);
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
+        return {rag:rag.id, canteen:canteen.id};
+    });
+    await page.keyboard.press('i');
+    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`),
+        rag = action => btn(`data-item="${ids.rag}"`, action);
+    // (A puddle too thin to drink from: its section says so; one place to soak it, so no asking)
+    await expect(page.getByText(T('inv-source-shallow', 'water'))).toBeVisible();
+    await expect(rag('wring')).toHaveCount(0);
+    await rag('soak').click();
+    await expect(page.getByText('rag (wet)')).toBeVisible();
+    // Wring asks where to: the canteen, or the ground
+    await rag('wring').click();
+    await expect(page.getByText(T('inv-wringing', 'rag (wet)'))).toBeVisible();
+    await btn(`data-item="${ids.canteen}"`, 'wring').click();
+    expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item.inventory.items[0].count,
+        ids.canteen)).toBeCloseTo(80, 6);
+    // (Now the canteen's a liquid to soak it in too: Soak asks where)
+    const fromPuddle = async () => {
+        await rag('soak').click();
+        await expect(page.getByText(T('inv-soaking', 'rag (wet)'))).toBeVisible();
+        await expect(btn(`data-item="${ids.canteen}"`, 'soak')).toBeVisible();
+        await btn('data-holder="source:1,0"', 'soak').click();
+    };
+    await fromPuddle();
+    await rag('suck').click();
+    await fromPuddle();
+    await rag('wring').click();
+    await page.locator('[data-action="wringGround"]').click();
+    await expect(page.getByText(T('status-wring', 'rag (wet)'))).toBeVisible();
+    await page.evaluate(() => hc.app.centerOn(false));
+    await page.mouse.click(...await cellOnPage(page, 0, 1));
+    await expect(page.getByText(T('status-wring', 'rag (wet)'))).toHaveCount(0);
+    expect(await page.evaluate(() => Math.round(hc.app.game.mixAt(0, 1).water))).toBe(80);
+});
+
+test('what a rag is soaked with is saved', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), rag = g.makeItem('rag');
+        rag.soaked = {oil:50, water:5};
+        g.addItem(c, rag);
+        const saved = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.reset();
+        g.importFromObj(saved);
+        const it = g.getPlayerCore().inventory.items.find(i => i.kind === 'rag');
+        return [it.soaked, g.itemLabel(it)];
+    });
+    expect(r).toEqual([{oil:50, water:5}, 'rag (oily)']);
+});

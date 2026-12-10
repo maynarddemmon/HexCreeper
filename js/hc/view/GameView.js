@@ -107,10 +107,11 @@
                     return;
                 }
                 if (V.pouringId !== null) {
-                    // Pour: what's in the flask, there (see App: Pour)
+                    // Pour: what's in the flask, there (see App: Pour); or wring out a rag
                     const id = V.pouringId;
                     V.pouringId = null;
-                    if (game.playerPour(game.getSelected(), id, c.x, c.y)) {
+                    if (V.pourMode === 'wring' ? game.playerWring(game.getSelected(), id, {x:c.x, y:c.y}) :
+                        game.playerPour(game.getSelected(), id, c.x, c.y)) {
                         this.afterTurn();
                     } else {
                         draw();

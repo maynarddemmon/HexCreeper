@@ -137,11 +137,15 @@
             for (const n of Array.isArray(data.liquidNames) ? data.liquidNames : []) {
                 const problem = !isObj(n) || !isText(n.when) || !isText(n.name) ? 'needs "when" and "name"' :
                     n.dose !== undefined && !(Number.isFinite(n.dose) && n.dose > 0) ? 'has a bad dose' :
+                    n.adjective !== undefined && !isText(n.adjective) ? 'has a bad adjective' :
                     n.when !== '*' && formulaProblem(n.when, parts);
                 if (problem) {
                     problems.push(`liquid name ${JSON.stringify(n)} ${problem}`);
                 } else {
-                    names.push({when:n.when, name:n.name, dose:n.dose ?? null, description:n.description ?? null});
+                    names.push({
+                        when:n.when, name:n.name, dose:n.dose ?? null, description:n.description ?? null,
+                        adjective:n.adjective ?? null
+                    });
                 }
             }
             traits = {};

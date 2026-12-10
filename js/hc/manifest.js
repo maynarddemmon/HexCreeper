@@ -125,11 +125,12 @@ JS.Packages(file => {
         'hc.attrs','hc.hexDist','hc.STAT_VARS','hc.RANGE_VARS','hc.MISFIT_VARS','hc.DEFENSE_VARS'
     );
     file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex','hc.ITEM_GOLD');
+    file(MODEL_ROOT + 'Absorbents.js').provides('hc.Absorbents').requires('hc.items','hc.liquids');
     file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.hex');
     file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Flow','hc.Gases','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Collect','hc.Absorbents','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Flow','hc.Gases','hc.Items','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.STAT_VARS','hc.XP_VARS','hc.MULTI_KILL_VARS','hc.DAMAGE_VARS',
         'hc.SKILL_LEVEL_VARS','hc.SKILL_VALUE_VARS','hc.DEFEND_VARS','hc.ATTACK_VARS','hc.DEFENSE_VARS','hc.WORN_VARS',

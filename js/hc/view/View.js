@@ -326,6 +326,7 @@
             useMode:false, // choosing the fixture next to the selected piece it does something to
             useChoice:null, // {x, y}: the fixture there, choosing which of its actions (see App: Use)
             pouringId:null, // choosing where the selected piece pours out what's in item pouringId (see App: Pour)
+            pourMode:'pour', // or 'wring', wringing it out (a rag or sponge: see Absorbents.js)
             gotoMode:false, // choosing the cell the selected piece goes to (see App: Go to)
             shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)

@@ -698,11 +698,14 @@
         
         /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
             dialog, on a cell it chooses on the board, its own or one next to it (V.pouringId:
-            see GameView, and Items.pourTargets). It's selected, if it wasn't. */
-        startPour = (p, id) => {
+            see GameView, and Items.pourTargets); or with mode 'wring', wrings it out there
+            (a rag or sponge: V.pourMode; see Absorbents.wringTargets). It's selected, if it
+            wasn't. */
+        startPour = (p, id, mode = 'pour') => {
             cancelModes();
             game.selectedId = p.id;
             V.pouringId = id;
+            V.pourMode = mode;
             draw();
         },
         

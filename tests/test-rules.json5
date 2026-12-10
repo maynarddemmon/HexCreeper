@@ -107,6 +107,8 @@
 	"consumeCost":"0.25",
 	"fillCost":"0.5",
 	"pourCost":"0.5",
+	"soakCost":"0.5",
+	"wringCost":"0.5",
 	"minThirst":"0",
 	"lowerThirst":"250 * (con / 10)",
 	"upperThirst":"750 * (con / 10)",

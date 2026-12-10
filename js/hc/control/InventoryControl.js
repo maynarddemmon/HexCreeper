@@ -7,7 +7,7 @@
     pkg.InventoryControl(deps) makes one, for the App: deps are appView (what the dialog
     goes in), logName(who, first) (a piece's name, as the log says it), openSheet(p) (its
     character sheet: the dialog's Character), endTurn() (Space, in the dialog),
-    startPour(p, id) (Pour: where, on the board) and afterTurn() (after an action:
+    startPour(p, id, mode) (Pour, or wringing out a rag: where, on the board) and afterTurn() (after an action:
     GameView.afterTurn). It gives open(p). */
 (pkg => {
     'use strict';
@@ -81,9 +81,15 @@
                             actions.fill = why(game.fillProblem(p, it.id));
                             actions.pour = why(game.pourProblem(p, it.id));
                         }
-                        // A rag or sponge it carries soaks up a film too thin to fill from,
-                        // into a flask it carries (see Items.soakProblem).
-                        if (carried && !party && kind.soakUp) actions.soak = why(game.soakProblem(p));
+                        // A rag or sponge it carries is soaked (from where, if there's a
+                        // choice), and, soaked, wrung out (where to: a flask, or the ground)
+                        // or drunk from (see Absorbents.js).
+                        const absorbs = carried && !party && !!kind.absorbs, soaked = absorbs && !!it.soaked;
+                        if (absorbs) actions.soak = why(game.soakProblem(p, it.id));
+                        if (soaked) {
+                            actions.wring = why(game.wringProblem(p, it.id));
+                            actions.suck = why(game.suckProblem(p, it.id));
+                        }
                         // Food, a drink, or a flask (to drink what's in it)
                         if (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids) {
                             actions.consume = why(game.consumeProblem(p, it.id));
@@ -124,6 +130,10 @@
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
+                            soakFrom:absorbs ? game.soakSources(p).map(s => s.ref) : [],
+                            // (A flask, to wring a rag out into; one with a liquid in it, to soak
+                            // one in)
+                            flask:!!kind.inventory?.fluids, liquid:!!game.liquidIn(it),
                             rows:rows(it, carried, party)
                         };
                     }),
@@ -164,16 +174,14 @@
                         ref === 'ground' ? i18n('inv-ground') :
                         ref.startsWith('near:') ? where(i18n('inv-ground'), dir, down) :
                         where(game.fixtureType(holder).name, dir, down),
-                    // A stream or pool's section: something to drink, or fill a flask from
-                    // (or too thin for that, to soak up with a rag or sponge: see
-                    // Items.fluidAt)
+                    // A stream or pool's section: something to drink, or fill a flask from, or
+                    // soak a rag in; or a puddle too thin to drink or fill from, only to soak a
+                    // rag in (shown when p has one: see Items.fluidAt, shallow)
                     sourceSection = s => ({
                         ref:s.ref, title:where(s.name, s.dir), totals:null, open:true, expanded:null, rows:[],
                         note:[s.shallow ? 'inv-source-shallow' : 'inv-source',
                             game.liquidName(game.liquidOfShares(s.shares, 1))],
-                        drink:why(game.drinkProblem(p, s.ref)),
-                        // (Too thin to drink: Soak up in place of Drink)
-                        ...s.shallow ? {soak:why(game.soakProblem(p, s.ref))} : {}
+                        drink:why(s.shallow ? 'shallow' : game.drinkProblem(p, s.ref)), shallow:!!s.shallow
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
                     // words ("thirst +25, HP +2.5", "mold poisoning 1"), or that it does nothing
@@ -224,7 +232,7 @@
                                 ref:'party', title:i18n('inv-party'), totals:null, open:true, expanded:null,
                                 gold:true, group:true, rows:party.map(memberRow)
                             }] : [],
-                            ...game.fluidSources(p).map(sourceSection)
+                            ...game.fluidSources(p, game.hasAbsorbent(p)).map(sourceSection)
                         ];
                     },
                     tips:{
@@ -243,35 +251,27 @@
                         eat:(what, id) => consumeTip('tip-eat', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drinkFrom:sourceTip,
-                        // (With a rag or sponge, from a film too thin to fill from: see
-                        // Items.fillSoaker)
-                        fill:(what, id) => {
-                            const soaker = game.fillSoaker(p, id);
-                            return soaker ? i18n('tip-soak', what, game.itemKind(soaker).name, cost(game.fillCost(p))) :
-                                i18n('tip-fill', what, cost(game.fillCost(p)));
-                        },
-                        fillFrom:(what, from, id, ref) => {
-                            const soaker = game.fillSoaker(p, id, ref);
-                            return soaker ?
-                                i18n('tip-soak-from', what, from, game.itemKind(soaker).name, cost(game.fillCost(p))) :
-                                i18n('tip-fill-from', what, from, cost(game.fillCost(p)));
-                        },
+                        fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
+                        fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
                         pour:what => i18n('tip-pour', what, cost(game.pourCost(p))),
-                        // (Of the rag or sponge it'd use, the flask, and from where)
-                        soak:ref => {
-                            const soaker = game.soakerOf(p), {source, flask} = game.soakTarget(p, ref);
-                            return soaker && source && flask ? i18n(
-                                'tip-soak-up', game.itemKind(soaker).name, where(source.name, source.dir),
-                                game.itemLabel(flask), cost(game.fillCost(p)),
-                                game.liquidName(game.liquidOfShares(source.shares, 1))
-                            ) : i18n('tip-soak-up-none');
-                        },
+                        // (A rag or sponge: see Absorbents.js)
+                        soak:what => i18n('tip-soak', what, cost(game.soakCost(p))),
+                        soakFrom:(what, from) => i18n('tip-soak-from', what, from, cost(game.soakCost(p))),
+                        wring:what => i18n('tip-wring', what, cost(game.wringCost(p))),
+                        wringInto:(what, into) => i18n('tip-wring-into', what, into, cost(game.wringCost(p))),
+                        wringGround:what => i18n('tip-wring-ground', what, cost(game.wringCost(p))),
+                        suck:(what, id) => consumeTip('tip-suck', what, game.suckDrink(p, id) ?? {kind:''}),
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
                         ))
                     },
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
                     fillProblem:(id, ref) => why(game.fillProblem(p, id, ref)),
+                    soakProblem:(id, ref) => why(game.soakProblem(p, id, ref)),
+                    // (Into a flask, ref its id; or onto the ground, anywhere it could)
+                    wringProblem:(id, ref) => why(ref == null ?
+                        game.wringProblem(p, id) || (game.wringTargets(p, id).cells.length ? '' : 'nowhere') :
+                        game.wringProblem(p, id, 'flask:' + ref)),
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
@@ -288,10 +288,11 @@
                         afterAction();
                     },
                     onAction:(action, id, ref, count) => {
-                        // Pour asks where, on the board (see App: Pour), so the dialog goes.
-                        if (action === 'pour') {
+                        // Pour, and wringing out onto the ground, ask where, on the board (see App:
+                        // Pour), so the dialog goes.
+                        if (action === 'pour' || action === 'wringGround') {
                             inventoryDialog.hide();
-                            startPour(p, id);
+                            startPour(p, id, action === 'pour' ? 'pour' : 'wring');
                             return;
                         }
                         const done = action === 'equip' || action === 'unequip' ?
@@ -301,7 +302,9 @@
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
-                            action === 'soak' ? game.playerSoak(p, ref ?? null) :
+                            action === 'soak' ? game.playerSoak(p, id, ref ?? null) :
+                            action === 'wring' ? game.playerWring(p, id, 'flask:' + ref) :
+                            action === 'suck' ? game.playerSuck(p, id) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
                             game.playerFill(p, id, ref ?? null);

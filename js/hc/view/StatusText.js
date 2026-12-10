@@ -122,7 +122,7 @@
             } else if (V.pouringId !== null) {
                 // (What it's pouring out, by name: "flask")
                 const sel = game.getSelected(), it = sel ? game.reachItem(sel, V.pouringId)?.item : null;
-                status = i18n('status-pour', game.itemName(it ?? {kind:''}));
+                status = i18n(V.pourMode === 'wring' ? 'status-wring' : 'status-pour', game.itemName(it ?? {kind:''}));
             } else if (V.gotoMode) {
                 status = i18n('status-goto');
             } else if (auto) {

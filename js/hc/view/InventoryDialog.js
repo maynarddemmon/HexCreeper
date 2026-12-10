@@ -28,6 +28,9 @@
         LOAD_BAR_WIDTH = 240,
         LOAD_BAR_HEIGHT = 8,
         MOVING_X = 420,        // a Transfer's words, right of the load bar's
+        // What the top row says, by what's being chosen: where to transfer, fill from, soak
+        // in or wring out into
+        MOVING_TEXT = {transfer:'inv-moving', fill:'inv-filling', soak:'inv-soaking', wring:'inv-wringing'},
 
         /*  Each section's columns, left to right: id, width (the least, for name, which
             takes what's left), and whether it sorts (sort). The rest hold buttons, with no
@@ -226,7 +229,7 @@
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
                     drinkFrom, fill, fillFrom, pour}: each action's tooltip, of what it's for
                     in words (and its id, or for drinkFrom the source's ref; for fillFrom,
-                    the source's title, then the item's id and the source's ref)
+                    the source's title)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
                 fillProblem(id, ref)  why item id can't be filled from the source ref names
                 quantity(action, id, ref)  for take, drop or transfer (to holder ref):
@@ -257,7 +260,7 @@
             const self = this,
                 scroller = self.getContentView().getIDE(),
                 scrollTop = scroller.scrollTop,
-                {describe, tips, hereProblem, fillProblem, onAction, onToggle, quantity} = self._opts,
+                {describe, tips, hereProblem, fillProblem, soakProblem, wringProblem, onAction, onToggle, quantity} = self._opts,
                 moving = self._moving,
                 sort = self._sort,
                 container = self._container,
@@ -313,7 +316,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, pour, soak, collect} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, pour, soak, wring, suck, collect} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -332,7 +335,26 @@
                         ).getIDE();
                         if (row[id + 'Tip']) text.title = row[id + 'Tip'];
                     }
-                    if (moving) {
+                    if (moving?.soak) {
+                        // (Soaking a rag: in a flask with a liquid in it, or see the sections)
+                        if (row.liquid) {
+                            actionBtn(
+                                useGroup(cell('use')), 'soak', tips.soakFrom(moving.label, row.label),
+                                soakProblem(moving.id, 'flask:' + row.id), act('soak', moving.id, 'flask:' + row.id),
+                                item, true
+                            );
+                        }
+                        return;
+                    } else if (moving?.wring) {
+                        // (Wringing a rag out: into a flask, or onto the ground, above)
+                        if (row.flask) {
+                            actionBtn(
+                                useGroup(cell('use')), 'wring', tips.wringInto(moving.label, row.label),
+                                wringProblem(moving.id, row.id), act('wring', moving.id, row.id), item, true
+                            );
+                        }
+                        return;
+                    } else if (moving) {
                         // (Filling, nothing here: see the sections)
                         if (!moving.fill && row.container && row.id !== moving.id) {
                             here(useGroup(cell('use')), row.id, item);
@@ -359,14 +381,27 @@
                         uses.push([action, tips[action](row.label, row.id), consume, act(action, row.id)]);
                     }
                     if (fill != null) {
-                        uses.push(['fill', tips.fill(row.label, row.id), fill, (row.fillFrom ?? []).length > 1 ? () => {
+                        uses.push(['fill', tips.fill(row.label), fill, (row.fillFrom ?? []).length > 1 ? () => {
                             self._moving = {id:row.id, label:row.name, fill:true};
                             self.refresh();
                         } : act('fill', row.id)]);
                     }
                     if (pour != null) uses.push(['pour', tips.pour(row.label), pour, act('pour', row.id)]);
-                    // (A rag or sponge: from the first film in reach, into the first flask)
-                    if (soak != null) uses.push(['soak', tips.soak(null), soak, act('soak', row.id)]);
+                    // A rag or sponge: Drink from it, Soak it (choosing where, if there's more
+                    // than one place) and Wring it out (choosing where to)
+                    if (suck != null) uses.push(['suck', tips.suck(row.label, row.id), suck, act('suck', row.id)]);
+                    if (soak != null) {
+                        uses.push(['soak', tips.soak(row.label), soak, (row.soakFrom ?? []).length > 1 ? () => {
+                            self._moving = {id:row.id, label:row.name, soak:true};
+                            self.refresh();
+                        } : act('soak', row.id)]);
+                    }
+                    if (wring != null) {
+                        uses.push(['wring', tips.wring(row.label), wring, () => {
+                            self._moving = {id:row.id, label:row.name, wring:true};
+                            self.refresh();
+                        }]);
+                    }
                     if (uses.length) {
                         const group = useGroup(cell('use'));
                         uses.forEach(([action, tip, problem, onClick], i) => {
@@ -444,23 +479,27 @@
                         {textColor:colorTextMuted}, ICON_SIZE
                     );
                     if (totals) for (const id of NUMERIC) hdrs[id].addText(CELL_PAD, totals[id], NUMBER, ICON_SIZE);
-                    if (moving?.fill) {
-                        // (Filling: from a stream or pool)
+                    if (moving?.soak) {
+                        // (Soaking a rag: in a stream, pool or puddle)
                         if (section.drink != null) {
                             actionBtn(
-                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title, moving.id, section.ref),
+                                useGroup(hdrs.use), 'soak', tips.soakFrom(moving.label, section.title),
+                                soakProblem(moving.id, section.ref), act('soak', moving.id, section.ref), data, true
+                            );
+                        }
+                    } else if (moving?.wring) {
+                        // (Wringing a rag out: not into a stream; onto the ground, above)
+                    } else if (moving?.fill) {
+                        // (Filling: from a stream or pool, not a puddle too thin to)
+                        if (section.drink != null && !section.shallow) {
+                            actionBtn(
+                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title),
                                 fillProblem(moving.id, section.ref), act('fill', moving.id, section.ref), data, true
                             );
                         }
                     } else if (moving) {
                         // (A stream isn't somewhere to put anything.)
                         if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);
-                    } else if (section.soak != null) {
-                        // (A film too thin to drink: soaked up with a rag or sponge)
-                        actionBtn(
-                            useGroup(hdrs.use), 'soak', tips.soak(section.ref), section.soak,
-                            act('soak', null, section.ref), data, true
-                        );
                     } else if (section.drink != null) {
                         actionBtn(
                             useGroup(hdrs.use), 'drink', tips.drinkFrom(section.title, section.ref), section.drink,
@@ -484,19 +523,30 @@
             const top = new WideView(container, {height:ROW_HEIGHT});
             if (load) loadBar(top, load);
             if (moving) {
+                const mode = moving.fill ? 'fill' : moving.soak ? 'soak' : moving.wring ? 'wring' : 'transfer';
                 new Text(top, {
-                    x:MOVING_X, valign:'middle', width:GRID_WIDTH - MOVING_X - 64,
-                    text:i18n(moving.fill ? 'inv-filling' : 'inv-moving', moving.label),
+                    x:MOVING_X, valign:'middle', width:GRID_WIDTH - MOVING_X - (moving.wring ? 200 : 64),
+                    text:i18n(MOVING_TEXT[mode], moving.label),
                     fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'
                 }).enableEllipsis();
                 const cancel = new UnderlineBtn(top, {
                     align:'right', alignOffset:padding, valign:'middle', fontSize:fontSizeMedium,
-                    text:i18n('btn-cancel'), tooltip:i18n(moving.fill ? 'tip-cancel-fill' : 'tip-cancel-transfer')
+                    text:i18n('btn-cancel'), tooltip:i18n('tip-cancel-' + mode)
                 }, [{doActivated:() => {
                     self._moving = null;
                     self.refresh();
                 }}]);
                 cancel.getIDE().dataset.action = 'cancel';
+                // (Wringing a rag out onto the ground: where, on the board)
+                if (moving.wring) {
+                    const problem = wringProblem(moving.id, null),
+                        ground = new UnderlineBtn(top, {
+                            align:'right', alignOffset:padding + cancel.width + 16, valign:'middle',
+                            fontSize:fontSizeMedium, text:i18n('btn-wring-ground'), disabled:!!problem,
+                            tooltip:problem || tips.wringGround(moving.label)
+                        }, [{doActivated:act('wringGround', moving.id)}]);
+                    ground.getIDE().dataset.action = 'wringGround';
+                }
             }
             for (const section of describe()) addSection(section);
             self.setContentHeightToFit(container.height);

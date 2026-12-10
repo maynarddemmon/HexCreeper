@@ -422,6 +422,8 @@
 		"consumeCost":"0.25",              // eating or drinking (an item's consumeCost if it has one)
 		"fillCost":"0.5",                  // filling a flask (or the like) from a stream or pool
 		"pourCost":"0.5",                  // pouring a liquid out on the ground
+		"soakCost":"0.5",                  // soaking a rag or sponge in a liquid (see Absorbents.js)
+		"wringCost":"0.5",                 // wringing one out, into a flask or onto the ground
 		
 		
 		// Load, inventory and encumbrance /////////////////////////////////////////////////////////

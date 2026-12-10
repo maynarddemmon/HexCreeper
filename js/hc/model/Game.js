@@ -30,7 +30,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
             pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Absorbents, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
@@ -705,6 +705,7 @@
             this.gasStep(live);
             if (this.over) return;
             this.tickDecay();
+            this.drySoaked(); // (see Absorbents.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();
                 this.tickVitals();

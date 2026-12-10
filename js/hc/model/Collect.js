@@ -119,6 +119,7 @@
                     taken.autocollect = true;
                     this.addItem(p, taken, true);
                 } else {
+                    this.moveSoaked(taken, stack.item, count); // (see Absorbents.js)
                     stack.item.count += count;
                     this.soonerDecay(stack.item, taken);
                 }

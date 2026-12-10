@@ -151,18 +151,20 @@
 	// What a liquid is called: the name of the fluid it's all of, if it is; else the first
 	// of these whose "when" holds (a formula of each fluid's share, 0 to 1, by its id: 0
 	// for one that isn't there; "*" for any), with what drinking it is ("dose", in
-	// milliliters: its main fluid's, if not given) and "description" (its fluids', if not).
+	// milliliters: its main fluid's, if not given) and "description" (its fluids', if not),
+	// and "adjective", what something soaked with it is ("rag (beery)": its main fluid's
+	// adjective, if not given; see js/hc/model/Absorbents.js).
 	"liquidNames":[
-		{"when":"alcohol > 0.3", "name":"whisky", "dose":50, "description":"Strong spirit: a shot is 50 ml."},
-		{"when":"alcohol > 0.08 && grape > 0.01", "name":"wine", "description":"Wine: a cup is a quarter of a liter."},
-		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "description":"Honey wine: a cup is a quarter of a liter."},
-		{"when":"alcohol > 0.03 && malt > 0.01", "name":"ale", "description":"Ale: a mug is a quarter of a liter."},
-		{"when":"holy_water > 0.5", "name":"holy water", "dose":50, "description":"Holy water, a little watered down: it heals."},
-		{"when":"water > 0.9 && salt_granules > 0.02", "name":"salt water", "description":"Sea-salty water: drinking it leaves you thirstier."},
-		{"when":"water > 0.5 && slime > 0.25", "name":"brackish water", "description":"Murky water: it quenches, a little."},
-		{"when":"water > 0.5 && alcohol > 0.005", "name":"watered-down drink"},
-		{"when":"water > 0.9", "name":"cloudy water"},
-		{"when":"*", "name":"mystery liquid", "description":"Who knows what's in it."}
+		{"when":"alcohol > 0.3", "name":"whisky", "adjective":"boozy", "dose":50, "description":"Strong spirit: a shot is 50 ml."},
+		{"when":"alcohol > 0.08 && grape > 0.01", "name":"wine", "adjective":"wine-stained", "description":"Wine: a cup is a quarter of a liter."},
+		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "adjective":"sticky", "description":"Honey wine: a cup is a quarter of a liter."},
+		{"when":"alcohol > 0.03 && malt > 0.01", "name":"ale", "adjective":"beery", "description":"Ale: a mug is a quarter of a liter."},
+		{"when":"holy_water > 0.5", "name":"holy water", "adjective":"blessed", "dose":50, "description":"Holy water, a little watered down: it heals."},
+		{"when":"water > 0.9 && salt_granules > 0.02", "name":"salt water", "adjective":"briny", "description":"Sea-salty water: drinking it leaves you thirstier."},
+		{"when":"water > 0.5 && slime > 0.25", "name":"brackish water", "adjective":"murky", "description":"Murky water: it quenches, a little."},
+		{"when":"water > 0.5 && alcohol > 0.005", "name":"watered-down drink", "adjective":"boozy"},
+		{"when":"water > 0.9", "name":"cloudy water", "adjective":"wet"},
+		{"when":"*", "name":"mystery liquid", "adjective":"stained", "description":"Who knows what's in it."}
 	],
 	// What a liquid is like, that what holds it must withstand (see "inventory"): a trait's
 	// id, and when the liquid has it (a formula of its fluids' shares, as for names).
@@ -528,6 +530,7 @@
 		"water":{
 			"category":"drink",
 			"name":"water",
+			"adjective":"wet",
 			"plural":"water",
 			"description":"Water: a drink is a quarter of a liter.",
 			"material":"water",
@@ -545,6 +548,7 @@
 		"holy_water":{
 			"category":"drink",
 			"name":"holy water",
+			"adjective":"blessed",
 			"plural":"holy water",
 			"description":"Water from a font, that heals, critical wounds too: a sip (50 ml) heals 5 HP, a vial too.",
 			"material":"water",
@@ -564,6 +568,7 @@
 		"alcohol":{
 			"category":"drink",
 			"name":"alcohol",
+			"adjective":"boozy",
 			"plural":"alcohol",
 			"description":"Pure spirit: it goes to your head, and leaves you thirstier.",
 			"spill":{"color":"#d8dccf", "opacity":0.25},
@@ -579,6 +584,7 @@
 		"malt":{
 			"category":"food",
 			"name":"malt",
+			"adjective":"sticky",
 			"plural":"malt",
 			"description":"Malted grain, steeped: what ale is brewed from.",
 			"spill":{"color":"#8a5a1e", "opacity":0.8},
@@ -593,6 +599,7 @@
 		"grape":{
 			"category":"food",
 			"name":"grape juice",
+			"adjective":"stained",
 			"plural":"grape juice",
 			"description":"Pressed grapes: what wine is made from.",
 			"spill":{"color":"#5a1846", "opacity":0.9},
@@ -608,6 +615,7 @@
 		"milk":{
 			"category":"drink",
 			"name":"milk",
+			"adjective":"milky",
 			"plural":"milk",
 			"description":"Milk: a drink and a little food.",
 			"spill":{"color":"#ece6d6"},
@@ -622,6 +630,7 @@
 		"sap":{
 			"category":"drink",
 			"name":"sap",
+			"adjective":"sappy",
 			"plural":"sap",
 			"description":"Thin, sweet sap from cave growths.",
 			"spill":{"color":"#b9b46a", "opacity":0.7},
@@ -636,6 +645,7 @@
 		"blood":{
 			"category":"drink",
 			"name":"blood",
+			"adjective":"bloody",
 			"plural":"blood",
 			"description":"Blood: you could drink it, if you had to.",
 			"material":"blood",
@@ -652,6 +662,7 @@
 		"honey":{
 			"category":"food",
 			"name":"honey",
+			"adjective":"sticky",
 			"plural":"honey",
 			"description":"Thick honey: a spoonful or two is filling, and it never spoils.",
 			"spill":{"color":"#c88a18", "opacity":0.95, "full":3},
@@ -667,6 +678,7 @@
 		"fat":{
 			"category":"food",
 			"name":"fat",
+			"adjective":"greasy",
 			"plural":"fat",
 			"description":"Rendered animal fat: greasy, but it fills you.",
 			"spill":{"color":"#e6d9a8", "opacity":0.95, "full":2},
@@ -682,6 +694,7 @@
 		"vinegar":{
 			"category":"material",
 			"name":"vinegar",
+			"adjective":"sour",
 			"plural":"vinegar",
 			"description":"Sour vinegar, for preserving and cooking (later).",
 			"spill":{"color":"#b39a5e", "opacity":0.4},
@@ -695,6 +708,7 @@
 		"oil":{
 			"category":"material",
 			"name":"oil",
+			"adjective":"oily",
 			"plural":"oil",
 			"description":"Lamp oil: it burns (later).",
 			"material":"oil",
@@ -708,6 +722,7 @@
 		"tar":{
 			"category":"material",
 			"name":"tar",
+			"adjective":"tarry",
 			"plural":"tar",
 			"description":"Thick, sticky tar: it burns slowly (later).",
 			"material":"tar",
@@ -721,6 +736,7 @@
 		"slime":{
 			"category":"material",
 			"name":"slime",
+			"adjective":"slimy",
 			"plural":"slime",
 			"description":"Green slime from an ooze.",
 			"material":"slime",
@@ -734,6 +750,7 @@
 		"ichor":{
 			"category":"material",
 			"name":"ichor",
+			"adjective":"ichor-stained",
 			"plural":"ichor",
 			"description":"A monster's thin, foul blood.",
 			"material":"ichor",
@@ -747,6 +764,7 @@
 		"quicksilver":{
 			"category":"material",
 			"name":"quicksilver",
+			"adjective":"silvered",
 			"plural":"quicksilver",
 			"description":"Liquid metal: heavy, poisonous, and worth something.",
 			"spill":{"color":"#b8bcc4"},
@@ -774,6 +792,7 @@
 		"acid":{
 			"category":"material",
 			"name":"acid",
+			"adjective":"acid-burnt",
 			"plural":"acid",
 			"description":"A caustic liquid that eats at what it touches.",
 			"spill":{"color":"#9ac22a", "opacity":0.7},
@@ -1007,26 +1026,28 @@
 			"stack":10
 		},
 		
-		// For soaking up liquid too thin on the ground to fill a flask from, and wringing it
-		// into one ("soakUp": {"ml", the most taken at a time; "loss", the share of that
-		// lost}: see js/hc/model/Items.js, playerFill). Rags are for crafting too, later.
+		// Absorbents: soaked in a liquid, even one too thin on the ground to fill a flask
+		// from, they hold it ("absorbs": {"ml", the most each holds; "keeps", what wringing
+		// one out leaves in it; "area", square meters it dries over}: see
+		// js/hc/model/Absorbents.js), to wring out into a flask or onto the ground, or drink
+		// from. Rags are for crafting too, later.
 		"rag":{
 			"category":"tool",
 			"name":"rag",
-			"description":"A scrap of cloth. Carried, it soaks up a film of liquid too thin to fill a flask from, to wring into one (Fill): a little at a time, and much of it lost.",
+			"description":"A scrap of cloth: Soak it in a liquid, even a puddle too thin to drink from, then wring it out into a flask, or drink from it. Wrung out, it stays a little wet with what it held.",
 			"material":"cloth",
 			"volume":100,
 			"stack":20,
-			"soakUp":{"ml":100, "loss":0.4}
+			"absorbs":{"ml":100, "keeps":20, "area":0.25}
 		},
 		"sponge":{
 			"category":"tool",
 			"name":"sponge",
-			"description":"A dried sea sponge. Carried, it soaks up a film of liquid too thin to fill a flask from, to wring into one (Fill): more at a time than a rag, and less of it lost.",
+			"description":"A dried sea sponge: Soak it in a liquid, even a puddle too thin to drink from, then wring it out into a flask, or drink from it. It holds more than a rag, and wrings out cleaner.",
 			"material":"sponge",
 			"volume":400,
 			"stack":10,
-			"soakUp":{"ml":250, "loss":0.15}
+			"absorbs":{"ml":250, "keeps":10, "area":0.15}
 		},
 		
 		// Salt (halite's debris: see environs.json5): put in water, it makes salt water
@@ -1042,6 +1063,7 @@
 		"salt_granules":{
 			"category":"material",
 			"name":"salt",
+			"adjective":"salty",
 			"plural":"salt",
 			"description":"A pinch of salt granules: they dissolve in water, and make you thirsty.",
 			"material":"halite",
