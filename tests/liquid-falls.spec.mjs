@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard} from './helpers.mjs';
 
-/*  Climbing and falling in a liquid (see js/hc/model/Liquids.js: climbRiseOf, fallCushion):
+/*  Climbing and falling in a liquid (see js/hc/model/Swimming.js: climbRiseOf, fallCushion):
     a piece swimming climbs from the liquid's surface and to where it'd swim, so it doesn't
     climb in deep water; wading, from and to the ground under it; down, only to the surface
     of a liquid it steps or falls into. A fall into a liquid does the fallCushion rule's

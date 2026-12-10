@@ -363,14 +363,14 @@
         disabled), a background for each of its picks (a row each, up to PICK_ROWS: what
         each pick can be, for the species; choosing one another row of the same pick has
         changes that one to the first not taken), a skill to train and one to favor (see
-        Combat.creationSkills: Trained and Favored on what can be, what its backgrounds
+        Characters.creationSkills: Trained and Favored on what can be, what its backgrounds
         train and favor checked and disabled; checking another moves the pick, and
         unchecking it leaves none, which Confirm needs; whenever the species, a background
         or the skill trained changes, what still can be is kept, favoring the one trained
         if what was favored can't be), and the stats, from the species'
         typical ones with its backgrounds' adjustments (again whenever the species or a
         background changes), + and − on each (lowering one
-        gives a point back), within what creation allows (see Combat.characterProblem).
+        gives a point back), within what creation allows (see Characters.characterProblem).
         Confirm, once it has a name and every point is in, makes it; Cancel doesn't.
         
         Levelling or creating, what would change shows beside what it is now, in green.
@@ -784,7 +784,7 @@
             let ready = !editing || left === 0;
             if (self._mode === 'create') {
                 // (A skill to train and one to favor, where there's one to pick: see
-                // Combat.characterProblem)
+                // Characters.characterProblem)
                 const can = self._canPick(self._train);
                 ready = ready && !!(self._nameInput.input.value ?? '').trim() &&
                     !!self._speciesInput.input.getIDE().value && self._picked().every(id => !!id) &&
@@ -809,7 +809,7 @@
                 plan = self._plan,
                 creating = mode === 'create',
                 levelling = mode === 'level',
-                // (Creating, what can be picked: see Combat.creationSkills)
+                // (Creating, what can be picked: see Characters.creationSkills)
                 canTrain = creating ? self._canPick(null).train : [],
                 canFavor = creating ? self._canPick(self._train).favor : [],
                 fine = p => !skills.check(p);

@@ -4,7 +4,7 @@
     gives null if it isn't, and the entry is left out with a console error ("Bad <kind>
     <id>"), saying why if parse said, at being a Problems (see Check.js) to record that
     in: "Bad item pickaxe: volume: should be a number, at least 0 (it's -1)". Solids.js
-    and Fixtures.js make the sets (and Combat.js and Enemies.js, for characters, enemies
+    and Fixtures.js make the sets (and Characters.js and Enemies.js, for characters, enemies
     and enemy groups).
     
     An entry may extend another of the same set: "extends":"<id>" makes it that entry,

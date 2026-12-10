@@ -111,7 +111,7 @@
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
       fluid source your pieces next to it can drink from and fill flasks from (see
-      Items.fluidAt), drawn on its top (see RenderCells.drawFeature).
+      Flasks.fluidAt), drawn on its top (see RenderCells.drawFeature).
     - spring, drain: {"rate"}: it's a generator (a spring: it puts up to rate mL of its
       buffer's fluid on its cell a turn, as much as its buffer has) or a sink (a drain: it
       takes up to rate mL a turn of what lies on its cell: what's of its buffer's fluid
@@ -122,7 +122,7 @@
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
       other; it must be orientable): a deck a piece stands on, over whatever's under it (a
       hole, a liquid, mud: what it steps onto is the deck, see Terrain.moveCostAt, and it's
-      in a liquid only as far as that's over the deck, see Liquids.liquidOn), running from
+      in a liquid only as far as that's over the deck, see Swimming.liquidOn), running from
       its low end, the edge its facing is toward, up to its high end, the opposite edge.
       Each has its own heights, f.low and f.high (steps from its map's base). A piece
       steps onto it, or off it, across its low end at its low height, its high end at its
@@ -448,7 +448,7 @@
         },
         
         // A harm you know of, a cloud thick enough to hurt (see Gases.isGasHarm), or a liquid
-        // that hurts what's in it (see Liquids.liquidHarms). (Harms
+        // that hurts what's in it (see Swimming.liquidHarms). (Harms
         // only hurt what you set them off on, so the enemies, who keep off them, needn't
         // know of hidden ones.)
         isHarm: function(x, y) {
@@ -897,7 +897,7 @@
         /*  Your pieces that just moved set off the fixtures they're on: harms first, then
             heals. */
         landOnFixtures: function(pieces) {
-            // (A liquid that hurts, or over its head: see Liquids.immerse, swimStep)
+            // (A liquid that hurts, or over its head: see Swimming.immerse, swimStep)
             for (const p of pieces) {
                 if (this.pieces.has(p.id) && this.liquidHarms(p.x, p.y)) this.immerse(p);
                 if (this.pieces.has(p.id) && this.mustSwim(p.x, p.y, this.heightOf(p))) this.swimStep(p);

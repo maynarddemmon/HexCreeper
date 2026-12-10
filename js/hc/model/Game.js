@@ -6,10 +6,14 @@
         Links.js      link trees: ranks, placing pieces, heal flow, detach and attach
         Movement.js   how a swarm steps, swaps and jumps
         Navigation.js, Formation.js   Go to and Explore's routes, Snake and Tree
+        Characters.js what a creature is (species, backgrounds, profile), character creation
         Combat.js     stats, levels, attacks, action points, rally
         Effects.js    status effects
-        Items.js      items, inventories and equipment
-        Liquids.js    liquids (mixes of fluids), and bodies: blood, and drink
+        Items.js      items and inventories (and Equipment.js, equipping; Reach.js, what a
+                      piece can get at, and taking, dropping and transferring it; Eating.js;
+                      Flasks.js, fluid sources, filling and pouring)
+        Liquids.js    liquids (mixes of fluids; and Bodies.js, blood and drink; Swimming.js,
+                      wading, swimming and currents)
         Needs.js      thirst, hunger, fatigue and rest
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
@@ -53,9 +57,11 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
-            pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Absorbents, pkg.Digging, pkg.Durability, pkg.Repair, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Characters, pkg.Combat,
+            pkg.Skills, pkg.SkillUses, pkg.Goals,
+            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
+            pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
+            pkg.Repair, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
@@ -81,7 +87,7 @@
             this.mapDefs = {};
             this.gameMap = null; // the current map in play (see GameMap.js, and Maps in play, below), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
-            this.character = null; // your core as created, set before reset (see Combat.characterProblem), or null for the default
+            this.character = null; // your core as created, set before reset (see Characters.characterProblem), or null for the default
             this.reset();
         },
         
@@ -317,7 +323,7 @@
             piece of theirs has it (piece.band). */
         newBand: function() {return this.nextBand++;},
         
-        /*  A new piece, with the profile profileId (see Combat.giveProfile: an enemy's; if
+        /*  A new piece, with the profile profileId (see Characters.giveProfile: an enemy's; if
             not given, a creeper), at full HP. */
         addPiece: function(type, owner, x, y, parentId = null, profileId) {
             const piece = {
@@ -497,7 +503,7 @@
         // Damage a piece: dmg HP points of type (bludgeoning, if not given), or parts,
         // [{type, crit, dmg}] (a hit's: see Combat.hitDamage), each its crit HP as a
         // critical wound, then its dmg as a wound, of its damage type (see Vitals.js,
-        // Wounds; and hurt), and it bleeds for those it had (see Liquids.bleed). With
+        // Wounds; and hurt), and it bleeds for those it had (see Bodies.bleed). With
         // skill (the id of the skill attacker hit it with), a piece of yours earns of an
         // enemy's damage share, by the HP it took (see Skills.damaged).
         damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING} = {}) {

@@ -2,7 +2,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putFixture, T, TEST_RULES} from './helpers.mjs';
 
-/*  What equipping takes of a piece's stats (an equip's requires: see Items.statMisfit).
+/*  What equipping takes of a piece's stats (an equip's requires: see Equipment.statMisfit).
     The core is at (0, 0), alone, with stats of 10 and plenty of points. */
 const setUp = async page => {
     await startGame(page);

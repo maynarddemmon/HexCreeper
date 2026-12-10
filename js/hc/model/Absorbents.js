@@ -9,11 +9,11 @@
 
     Soak (playerSoak, for the soakCost rule's action points) soaks one of a stack your piece
     carries in a liquid in reach (see soakSources): one lying on its cell or one next to it,
-    however thin, at least a milliliter (see Items.fluidAt, shallow), a font's, or a flask's
+    however thin, at least a milliliter (see Flasks.fluidAt, shallow), a font's, or a flask's
     (a flask in reach), taking as much as it has room for, what it's soaked with already
     mixing with it. Wring out (playerWring, wringCost) wrings a stack out into a flask in
     reach, or onto a cell (its own, or one next to it, as Pour pours: see
-    Items.pourProblem), all but what its kind keeps (absorbs.keeps, each), so what it was
+    Flasks.pourProblem), all but what its kind keeps (absorbs.keeps, each), so what it was
     soaked with lingers in it, mixing with what it soaks up next (a bloody rag soaked in
     water and wrung out a few times comes clean). Drinking from it (playerSuck, the
     consumeCost rule's) sucks a dose out of it, down to what it keeps, so a rag can get a
@@ -98,7 +98,7 @@
         },
         
         /** @private The flasks (that hold fluids) piece p can get at (see
-            Items.reachHolders), its own first, not what its party carries; with liquid,
+            Reach.reachHolders), its own first, not what its party carries; with liquid,
             only those with a liquid in them. */
         _flasksInReach: function(p, liquid = false) {
             const out = [];
@@ -123,7 +123,7 @@
         // see Combat.js, ACTION_COSTS.)
         
         /*  The liquids piece p could soak something in: those lying on its cell and next to
-            it, however thin, and fonts' (see Items.fluidSources: shallow), then the flasks
+            it, however thin, and fonts' (see Flasks.fluidSources: shallow), then the flasks
             it can get at with a liquid in them, each {ref ('source:x,y', 'flask:<id>'),
             name, shares, ml, and a lying one's x, y, dir, shallow, fixture; a flask's
             flask}. */
@@ -215,7 +215,7 @@
         /*  Piece p soaks one of item id (a rag or sponge it carries) in the liquid ref
             names, or the first it can (see soakProblem), for the soakCost rule's action
             points, if it can: as much as it has room for, taken from there (see
-            Items.takeSource; a flask's, out of it), mixing with what it's soaked with. One
+            Flasks.takeSource; a flask's, out of it), mixing with what it's soaked with. One
             taken from a stack goes back where it was, stacking with any called the same
             (see soakAdjective). Returns whether it did. */
         playerSoak: function(p, id, ref = null) {
@@ -242,7 +242,7 @@
         
         /*  Why piece p can't wring out item id (a rag or sponge it carries: all its
             stack) into what to names ('flask:<id>', a flask it can get at; or {x, y}, its
-            own cell or one next to it, as Pour pours: see Items.pourProblem), or anywhere,
+            own cell or one next to it, as Pour pours: see Flasks.pourProblem), or anywhere,
             without it: '' if it can, else 'over', 'player', 'missing', 'unabsorbent',
             'wrung' (there's nothing in it to wring out: no more than it keeps), 'ap' (the
             wringCost rule's), 'nowhere' (there, or anywhere), or why the liquid wouldn't

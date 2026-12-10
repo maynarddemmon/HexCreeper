@@ -174,7 +174,7 @@
             oldest first, its critical ones first if crit (healing that heals critical
             wounds), only those treats (wound => whether it treats it) says, if given, and
             each by no more than capOf (wound => points) says, if given; and it makes back
-            blood for them (see Liquids.restoreBlood). Returns how many whole points that
+            blood for them (see Bodies.restoreBlood). Returns how many whole points that
             shows (see hpShown). */
         heal: function(p, n, {crit = false, treats = null, capOf = null} = {}) {
             const was = this.hpShown(p), before = p.vitals.hp.value,

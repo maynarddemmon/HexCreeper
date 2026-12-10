@@ -35,7 +35,7 @@
     surfaceFor), else its map's plain ground's. One without a when is what a hole can be,
     for its name, its fillColor (else the usual hole color) and mix: the surface mix a
     hole of it is made holding (a lava pool's lava, which can be drunk or filled from: see
-    Items.fluidAt). One with a depth (in meters: a pit, a sinkhole) makes a hollow
+    Flasks.fluidAt). One with a depth (in meters: a pit, a sinkhole) makes a hollow
     instead: open ground that far down, its floor its map's plain ground, told by its
     depth rather than its name (see Terrain.makeHole).
     
@@ -191,7 +191,7 @@
         each part's depth in millimeters, by its id (0 if it isn't there); depth, liquid and
         loose, the whole mix's, its fluids' and its loose materials'; on_<material>, 1
         for the column's material; and bed, 1 if it's a stream's bed (see
-        CavernsTileGenerator.bedOf). */
+        CavernsStreams.bedOf). */
     pkg.surfaceFor = (material, mix, bed = false) => {
         const values = {...whenZeros};
         for (const [part, ml] of Object.entries(mix ?? {})) {

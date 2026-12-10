@@ -587,7 +587,7 @@
         /*  Bubbles drifting on the liquid spilled on cell key (spill: see spillOf), the way
             what runs through it goes (current: [x, y], mm a turn: see World.currents), as fast
             as the current runs, as many cells a second as it does a turn (see
-            Liquids.currentSpeed: what a current can push at most): BUBBLE_COUNT of them
+            Swimming.currentSpeed: what a current can push at most): BUBBLE_COUNT of them
             (BUBBLE_MORE with BUBBLE_MORE_MM running through), each growing and fading in,
             drifting, then shrinking and fading out, over BUBBLE_LIFE (give or take a
             quarter, by the cell and the bubble; less, so it drifts no more than

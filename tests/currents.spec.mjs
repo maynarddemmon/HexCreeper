@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, T} from './helpers.mjs';
 
-/*  Currents (see js/hc/model/Liquids.js, currentStep): a piece in liquid that's running
+/*  Currents (see js/hc/model/Swimming.js, currentStep): a piece in liquid that's running
     is pushed a cell the way it runs, at the currentPush rule's chance (the tests' "0":
     each test sets its own), never more than how fast it runs, and not at all in it no
     deeper than currentPushDepth (0.2) of its height, or slower than currentPushSpeed

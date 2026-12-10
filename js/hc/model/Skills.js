@@ -25,7 +25,7 @@
     bought is levels it has from elsewhere (bought with points, later; an enemy's
     profile's). What its backgrounds say it's trained in and favors, it is (see
     giveSkills); an enemy's profile can add more, and levels. Your character also trains
-    a skill and favors one in character creation (see Combat.characterProblem).
+    a skill and favors one in character creation (see Characters.characterProblem).
     
     A skill's level (skillLevel): the trainedStartLevel rule's if it's trained, else the
     untrainedPenalties rule's for it (0 or below), its levels from XP (the skillLevelXp

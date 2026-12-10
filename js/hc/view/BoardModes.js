@@ -132,7 +132,7 @@
         },
         
         // Pour: where the selected piece pours out what's in item itemId (a flask: see
-        // Items.pourTargets), or with wring, wrings it out (a rag or sponge: see
+        // Flasks.pourTargets), or with wring, wrings it out (a rag or sponge: see
         // Absorbents.wringTargets): its own cell or one next to it
         pour:{
             status:(sel, mode) => {

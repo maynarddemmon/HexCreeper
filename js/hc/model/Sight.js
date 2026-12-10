@@ -229,7 +229,7 @@
         
         /** @private How high a line of fire from piece a aims at cell b (way: see canSee),
             in meters from its map's base: the end of the line (see lineEnd), and the middle
-            of the piece on it (b itself, if it's one: see Combat.heightOf), or a fixture's,
+            of the piece on it (b itself, if it's one: see Characters.heightOf), or a fixture's,
             FIXTURE_AIM up. */
         aimTop: function(a, b, way, ground) {
             const end = this.lineEnd(a, b, way, ground),

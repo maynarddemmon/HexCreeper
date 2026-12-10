@@ -9,7 +9,7 @@
         FACE_BORDER = 0.05, // the border round a piece's picture (of a cell), so its owner's color shows
         
         /*  The picture piece's token shows (a path: see Sprites.js), if its species has any
-            (see Combat.js, a species' "image"): one of them, picked by a hash of its id, so
+            (see Characters.js, a species' "image"): one of them, picked by a hash of its id, so
             it's always the same one; or null. */
         imageOf = piece => pkg.pickImage(pkg.species?.get(piece.species)?.images, piece.id),
         

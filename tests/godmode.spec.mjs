@@ -68,7 +68,7 @@ test('gm.checkReach: the Lower Caverns\' bridges, teleporter and places can all 
     await withDev(page);
     const r = [];
     // (Games where a doorway's wall shut a tunnel that wound back into it, further on, and
-    // one place or another was cut off: see CavernsTileGenerator.doorway)
+    // one place or another was cut off: see CavernsCells.doorway)
     for (const seed of [112, 257, 290, 369]) {
         await caverns(page, seed);
         r.push(await page.evaluate(() => {

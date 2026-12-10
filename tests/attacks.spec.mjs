@@ -19,7 +19,7 @@ const setUp = async page => {
         g.gameMap.rules.apPool = '100';
         const c = g.getPlayerCore();
         c.ap = g.apMax(c);
-        // (Enough to equip a spear and a bow: see Items.statMisfit)
+        // (Enough to equip a spear and a bow: see Equipment.statMisfit)
         c.stats.str = 11;
         c.stats.dex = 12;
         // (Gives the core n of kind, equipped in slot if given; returns it)

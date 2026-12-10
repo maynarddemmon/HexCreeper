@@ -61,9 +61,9 @@
         },
         
         /*  What piece p has to throw: what it carries itself (not in something it
-            carries) that can be thrown (see Items.isThrowable; its weapon too, a spear),
+            carries) that can be thrown (see Equipment.isThrowable; its weapon too, a spear),
             and, for your piece, that its stats aren't past the hard limits of (see
-            Items.statMisfit). */
+            Equipment.statMisfit). */
         throwables: function(p) {
             return (p.inventory?.items ?? []).filter(it => this.isThrowable(it) &&
                 (p.owner !== 'player' || !this.statMisfit(p, it, true).length));
@@ -170,7 +170,7 @@
         /*  How far piece p's melee reaches up or down past its own body, in meters (see
             meleeReaches): the meleeHeightReach rule's, of reach, the most hexes its weapon
             reaches (see weaponAttacks; 1 without one), and how tall it is (see
-            Combat.heightOf). */
+            Characters.heightOf). */
         meleeHeightReachOf: function(p, reach = this.weaponAttacks(p).melee?.range[1] ?? 1) {
             const height = this.heightOf(p),
                 v = this.rule('meleeHeightReach', {reach, height});
@@ -180,7 +180,7 @@
         /*  Whether piece p, standing at (ax, ay), can reach t (a piece, a solid or a fixture,
             or a cell) at (tx, ty) in melee for their heights: the gap between their bodies,
             each from the ground it stands on up as tall as it is (a piece: see
-            Combat.heightOf; a fixture or a cell, its ground; 0 if they overlap), is no more
+            Characters.heightOf; a fixture or a cell, its ground; 0 if they overlap), is no more
             than by, how far p's melee reaches past its body (see meleeHeightReachOf). A wall
             goes the whole way up: always. */
         meleeReaches: function(p, ax, ay, t, tx = t.x, ty = t.y, by = this.meleeHeightReachOf(p)) {
@@ -202,7 +202,7 @@
         },
         
         /*  Whether piece p, at (x, y), has something next to it at least half as tall as it
-            (see Combat.heightOf), from the ground it stands on: a wall; a cell whose ground
+            (see Characters.heightOf), from the ground it stands on: a wall; a cell whose ground
             is that much higher (a column, a ledge: see Terrain.riseOf); or a fixture that
             tall (its kind's height: see Fixtures.js), with the ground it's on. Next to it
             through a bridge too (see Terrain.neighbors). */
@@ -219,7 +219,7 @@
             target's defense: its kind's accuracy rule (of its skill: see
             Skills.attackRule), with its adj, and, for your piece,
             the misfitPenalty rule's (of misfit: how many points its stats are outside what
-            it attacks with requires, see Items.misfitOf; none, nothing). */
+            it attacks with requires, see Equipment.misfitOf; none, nothing). */
         accuracyOf: function(p, attack) {
             // (And what its weapon's condition adds: see Durability.js)
             const with_ = this.attackingWith(p, attack);
@@ -232,7 +232,7 @@
             shield: see Skills.wornBonuses), and for what it wears (all it has equipped
             but its weapon: armor, a shield), the misfitPenalty
             rule's (of how many points its stats are outside what they require, all told: see
-            Items.misfitOf). */
+            Equipment.misfitOf). */
         defenseOf: function(p) {
             const misfit = this.equipment(p).filter(it => this.slotOf(it) !== 'weapon')
                     .reduce((n, it) => n + this.misfitOf(p, it), 0),
@@ -315,7 +315,7 @@
         // ---- Enemy attacks ----
         // An enemy attacks as your pieces do (see above), but it sees everything (it strikes
         // past the cells next to it only from where you can see it), and stat requirements
-        // are only for your pieces (see Items.statMisfit). The enemy AI picks
+        // are only for your pieces (see Equipment.statMisfit). The enemy AI picks
         // its attacks from its kits (see enemyKits: see SquadAI.js). What it has to throw or
         // shoot it remembers (missiles: the kinds it started with), and picks them up off the
         // ground on its cell or next to it (see enemyPickUp).

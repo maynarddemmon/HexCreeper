@@ -481,7 +481,7 @@
         },
         
         /*  Piece p wakes, if it's asleep (and not passed out: that wakes it only when its
-            blood alcohol is down far enough; see Liquids.updateDrink). */
+            blood alcohol is down far enough; see Bodies.updateDrink). */
         wake: function(p) {
             if (this.isAsleep(p) && !this.isPassedOut(p)) {
                 this.removeEffect(p, EFFECT_NODDING_OFF);
@@ -498,7 +498,7 @@
         },
         
         /*  Whether piece p of yours can rouse piece q: q's yours and asleep (passed out,
-            only once its blood alcohol is down far enough: see Liquids.drinkRousable), next
+            only once its blood alcohol is down far enough: see Bodies.drinkRousable), next
             to it (in reach, any of it, feet to head: see Terrain.reachOf), and p has the
             points. */
         canRouse: function(p, q) {

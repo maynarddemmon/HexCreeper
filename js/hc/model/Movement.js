@@ -358,7 +358,7 @@
                 pa = posOf(a), pb = posOf(b),
                 after = id => id === a ? pb : id === b ? pa : posOf(id);
             // (Not an overloaded piece: it can't move. Not a climb for either of them: see
-            // Liquids.climbRiseOf.)
+            // Swimming.climbRiseOf.)
             const pieceA = this.pieces.get(a), pieceB = this.pieces.get(b);
             if (!this.adjacent({x:pa[0], y:pa[1]}, {x:pb[0], y:pb[1]}) || view.pinned?.(a) || view.pinned?.(b) ||
                 this.isClimb(this.climbRiseOf(...pa, ...pb, this.heightOf(pieceA)), pieceA) ||
@@ -378,7 +378,7 @@
             (see Terrain.takeFluids; a pool laid down too): the trackedLiquid rule's mL (of
             ml, what lies there that it can carry: its liquid, and the loose materials that
             stain, drawn where they lie (with a spill: dirt; not gravel or ice); and height,
-            how tall p is: see Combat.heightOf) of that, each part in its share; and from a
+            how tall p is: see Characters.heightOf) of that, each part in its share; and from a
             surface that tracks a loose material (mud, dirt: see environs.json5) with none of
             it lying there (a dirt floor's mud), as much of it again as it carries, from the
             floor itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
@@ -547,7 +547,7 @@
         
         /*  The HP piece p would lose jumping to (x, y): the fallDamage rule's, of how far it
             drops (see Terrain.fallDamage: into a liquid, to its surface, see
-            Liquids.climbRiseOf, and cushioned, see Liquids.fallCushion), if that's more than a
+            Swimming.climbRiseOf, and cushioned, see Swimming.fallCushion), if that's more than a
             step, else 0. */
         jumpDamage: function(p, x, y) {
             const rise = this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
@@ -570,7 +570,7 @@
         },
         
         /*  A view of the board as it is, for resolveStep. With avoidHarm, harm
-            tiles count as closed, and where a human would swim (see Liquids.mustSwim). */
+            tiles count as closed, and where a human would swim (see Swimming.mustSwim). */
         boardView: function(avoidHarm = false) {
             const kids = new Map(),
                 // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and

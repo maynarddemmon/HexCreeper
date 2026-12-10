@@ -230,7 +230,7 @@ test('melee reaches across the gap between two bodies a meter for each hex of th
                 g.addItem(c, it, true);
                 g._equipIn(c, it, 'weapon');
             };
-        c.stats.str = 11; // (enough for a spear: see Items.statMisfit)
+        c.stats.str = 11; // (enough for a spear: see Equipment.statMisfit)
         // A dagger, a hex: up, the enemy's feet a meter above your core's head, and no
         // more; down, its head a meter below your core's feet
         arm('dagger');
@@ -428,7 +428,7 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
             return T.madeBlocks.has(T.blocks.key(x, y)) && !g.isWallRecord(t) && !g.isHoleRecord(t);
         };
         // (A pool's basin is carved below it, shallower toward its edge: see
-        // CavernsTileGenerator.basinTop, patchPoolDepth)
+        // CavernsCells.basinTop, patchPoolDepth)
         const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null,
             floor = (x, y, p = T.patchAt(x, y)) => T.basinTop(p) + T.poolSteps(p.subtype) - T.patchPoolDepth(x, y, p);
         let same = true;
@@ -479,7 +479,7 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             for (const {x, y} of hc.hex.disk(p.x, p.y, 16)) made.add(T.blocks.key(x, y));
         }
         for (const k of made) T.makeBlock(...k.split(',').map(Number));
-        // (Not a pool's basin, carved into it: see CavernsTileGenerator.basinTop)
+        // (Not a pool's basin, carved into it: see CavernsCells.basinTop)
         const basin = (x, y) => T.patchAt(x, y) && T.basinTop(T.patchAt(x, y)) !== null,
             open = (x, y) => made.has(T.blocks.key(x, y)) && !g.isWall(x, y) && !g.isHole(x, y) && !basin(x, y),
             tops = [];

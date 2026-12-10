@@ -23,12 +23,12 @@
         defenseAdj  added to the piece's defense while it lasts (see
                     Attacks.defenseOf): off balance, after a fumble (see Combat.fumble).
         hurts       what it does to the piece each turn, by damage type ({type:points}:
-                    see Damage.js; less its resistance: see Liquids.tickBodies), which
+                    see Damage.js; less its resistance: see Bodies.tickBodies), which
                     can kill.
         bloodAlcohol, sleeps, wakesAt, rousableAt
                     drink (tipsy, drunk, smashed, passed out, alcohol poisoning): the blood
                     alcohol it starts at. A piece has one at most, by its blood alcohol (see
-                    Liquids.js: Bodies). One that sleeps puts it to sleep, and nothing wakes
+                    Bodies.js). One that sleeps puts it to sleep, and nothing wakes
                     it till it's down to wakesAt's (or rousableAt's, roused).
     
     A piece's effects are plain data, saved with it: piece.effects, [{id, countdown}].
@@ -103,12 +103,12 @@
         intoxicationOn: function(p) {return p.effects?.find(e => (pkg.effects.get(e.id)?.bloodAlcohol ?? null) !== null);},
         
         /*  Whether piece p has an effect that sleeps (passed out: see above), so nothing
-            wakes it (but its blood alcohol going down: see Liquids.updateDrink). */
+            wakes it (but its blood alcohol going down: see Bodies.updateDrink). */
         isPassedOut: function(p) {return !!p.effects?.some(e => pkg.effects.get(e.id)?.sleeps);},
         
         /*  Housekeeping: every piece's effects count down a turn, and end at 0. Settling
             that ends so becomes resting (see Needs.startResting), and nodding off sleeping
-            (Needs.startSleeping). (Drink goes by blood alcohol: see Liquids.tickBodies,
+            (Needs.startSleeping). (Drink goes by blood alcohol: see Bodies.tickBodies,
             just before.) */
         tickEffects: function() {
             for (const p of this.mapPieces()) {

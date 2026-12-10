@@ -285,7 +285,7 @@
             place's cell, open ground, in place of any other fixture there, unless one of its
             kind's there already (made before, or loaded); not on a bridge's or a
             teleporter's cell, or under a piece (with a warning). Its cell isn't made by its
-            tile generator after (see CavernsTileGenerator.makeBlock: a cell with a fixture
+            tile generator after (see CavernsCells.makeBlock: a cell with a fixture
             is left as it is). (On loading a game: see Saving.) */
         placeWaiting: function(game, name = null) {
             // Bridges: their rows (from, dir) where the generator made room for them (see

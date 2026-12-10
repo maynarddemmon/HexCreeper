@@ -3,7 +3,7 @@ import {startGame, clearBoard, putTerrain} from './helpers.mjs';
 
 // Pools in basins, wading and immersion (stage 4c, patch 2: see
 // claude/terrain-stage4c-running-water.md; js/hc/model/Liquids.js, In liquid;
-// CavernsTileGenerator.basinTop). Your core alone on a cleared board (see clearBoard), its
+// CavernsCells.basinTop). Your core alone on a cleared board (see clearBoard), its
 // max HP 1000, not bleeding (so nothing joins the liquid it's in).
 
 test.beforeEach(async ({page}) => {

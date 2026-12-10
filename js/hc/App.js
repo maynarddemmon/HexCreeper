@@ -50,9 +50,9 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            formatAp, formatXp, formatWeight, formatHeight, formatDepth, formatRange, clamp,
-            VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT, SKILL_LOCKPICKING, SKILL_HARVESTING, SKILL_BUTCHERING,
-            statusText:{statusText, formatEffects, encumbranceWord}
+            formatAp, formatXp, formatWeight, formatDepth, formatRange, clamp,
+            NEEDS, VITAL_UNIT, AP_UNIT, SKILL_LOCKPICKING, SKILL_HARVESTING, SKILL_BUTCHERING,
+            statusText:{statusText, formatEffects, encumbranceWord}, logText:{logLine, logName}
         } = pkg,
         
         {game, draw} = V,
@@ -166,100 +166,9 @@
             return retval;
         },
         
-        // ---- The combat log ----
+        // ---- The combat log (its lines, in words: see LogText.js) ----
         LOG_LINES = 8,
         LOG_WIDTH = 360,
-        
-        /*  The name of who (see Combat.whoOf) in the log: an enemy's, or your core or piece.
-            Capitalised if first in the line. */
-        logName = (who, first=false) => {
-            // (A name of yours, as you gave it.)
-            if (who.name) return who.name;
-            const name = who.owner === 'enemy'
-                ? pkg.enemies.get(who.enemyId ?? 'creeper')?.name ?? who.enemyId ?? '?'
-                : i18n(who.core ? 'log-your-core' : 'log-your-piece');
-            return first ? name.charAt(0).toUpperCase() + name.slice(1) : name;
-        },
-        
-        // A skill's name, by its id (the id, if there's none: data since changed).
-        skillName = id => pkg.skills.get(id)?.name ?? id,
-        
-        /*  An entry of the combat log (see Combat.js) in words, after its turn. */
-        logLine = e => {
-            const a = e.a && logName(e.a, true),
-                d = e.d && logName(e.d, !e.a);
-            let text;
-            switch (e.kind) {
-                case 'hit': text = i18n(e.crit ? 'log-crit' : 'log-hit', a, d, e.roll, e.chance, e.dmg); break;
-                case 'soak': text = i18n(e.crit ? 'log-crit-soak' : 'log-soak', a, d, e.roll, e.chance); break;
-                case 'fumble': text = i18n('log-fumble-' + e.what, a, e.item); break;
-                case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;
-                case 'harm': text = i18n('log-harm', d, e.dmg); break;
-                case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;
-                case 'destroyed': text = e.linked ? i18n('log-destroyed-linked', d, e.linked) : i18n('log-destroyed', d); break;
-                case VAR_XP:
-                    text = e.skills?.length ? i18n('log-xp-skills', a, formatXp(e.xp),
-                        e.skills.map(([id, n]) => i18n('log-xp-skill', skillName(id), formatXp(n))).join(', ')) :
-                        i18n('log-xp', a, formatXp(e.xp));
-                    break;
-                case 'skill': text = i18n('log-skill', a, skillName(e.skill), e.level); break;
-                case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
-                case 'multikill': text = i18n('log-multikill', e.count); break;
-                case 'left': text = i18n('log-left', d); break;
-                case 'teleport':
-                    text = e.carried ?
-                        i18n(e.links ? 'log-teleport-carried-unlinked' : 'log-teleport-carried', a, e.carried) :
-                        i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
-                    break;
-                case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
-                case 'treat': {
-                    // (Whose wound, and what came of it: see SkillUses.playerTreat)
-                    const whose = e.self ? i18n('log-treat-own', e.wound) : i18n('log-treat-other', d, e.wound),
-                        what = e.outcome === 'fumble' ? (e.worse > 0 ? 'fumble-worse' : 'fumble') : e.outcome;
-                    text = i18n('log-treat-' + what, a, whose, e.item, e.outcome === 'fumble' ? e.worse : e.hp, e.roll, e.chance);
-                    break;
-                }
-                case 'pick-lock':
-                    text = i18n(e.success ? 'log-pick-lock' : 'log-pick-lock-fail', a, e.what, e.roll, e.chance) +
-                        (e.broke ? ' ' + i18n('log-pick-broke', a) : '');
-                    break;
-                case 'butcher':
-                case 'harvest':
-                    text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
-                        i18n('log-' + e.kind + '-fail', a, e.what, e.roll, e.chance);
-                    break;
-                // (Swimming, sinking: see Liquids.swimStep)
-                case 'swim': text = i18n(e.tread ? 'log-swim-tread' : 'log-swim', a, e.roll, e.chance); break;
-                case 'swim-fail': text = i18n('log-swim-fail', a, e.liquid, e.hp, e.roll, e.chance); break;
-                case 'sink': text = i18n('log-sink', a, e.liquid, e.hp); break;
-                // (Swept along by a current: see Liquids.currentStep)
-                case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
-                case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
-                case 'swept-apart': text = i18n('log-swept-apart', a, d); break;
-                // (A ramp or bridge gone from under it: see Fixtures.rampFell)
-                case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;
-                case 'ramp-fell-in': text = i18n('log-ramp-fell-in', a, e.hole); break;
-                case 'climb':  // (a failed one is a fall)
-                    text = i18n('log-climb', a,
-                        i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),
-                        e.roll, e.chance);
-                    break;
-                case 'fall':
-                    text = e.hp ? i18n('log-fall', a, formatHeight(e.height), e.hp, e.roll, e.chance) :
-                        i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
-                    break;
-                case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
-                case 'collect': text = i18n('log-collect', a, e.what); break;
-                case 'shovel': text = i18n('log-shovel', a, e.what); break;
-                case 'worn': text = i18n('log-worn', a, e.item, e.condition); break;
-                case 'broke': text = i18n('log-broke', a, e.item); break;
-                case 'repair': text = i18n(e.success ? 'log-repaired' : 'log-repair-failed', a, e.item, e.condition,
-                    e.roll, e.chance) + (e.kit ? ' ' + i18n('log-repair-kit', e.kit) : ''); break;
-                case 'pickup': text = i18n('log-pickup', a, e.what); break;
-                default: text = e.kind;
-            }
-            return i18n('log-line', e.turn, text);
-        },
         
         /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
         // The names of the backgrounds with these ids, in a list ('' for none)
@@ -297,7 +206,7 @@
                 // (Its wounds, newest first: see Vitals.js, Wounds)
                 [i18n('sheet-wounds'), [...q.wounds ?? []].reverse().map(woundText).join(', ') || i18n('sheet-wounds-none')],
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
-                // (What it lacks the stats for, saying so: see Items.statMisfit)
+                // (What it lacks the stats for, saying so: see Equipment.statMisfit)
                 [i18n('sheet-equipment'), game.equipment(q).map(it => {
                     const label = game.itemLabel(it), short = game.misfitText(q, it);
                     return short ? i18n('sheet-equipment-misfit', label, short) : label;
@@ -420,7 +329,7 @@
                 picks:species => game.characterSlots(species, block).filter(s => !s.fixed).map(({count, choices}) => ({
                     count, choices:choices.map(id => ({id, name:pkg.backgrounds.get(id).name}))
                 })),
-                // (What it can train and favor: see Combat.creationSkills)
+                // (What it can train and favor: see Characters.creationSkills)
                 skills:(species, picked, train) => game.creationSkills(all(species, picked), train),
                 baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
                 range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
@@ -694,7 +603,7 @@
         
         /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
             dialog, on a cell it chooses on the board, its own or one next to it (the pour
-            mode: see BoardModes.js, and Items.pourTargets); or with mode 'wring', wrings it
+            mode: see BoardModes.js, and Flasks.pourTargets); or with mode 'wring', wrings it
             out there (a rag or sponge: see Absorbents.wringTargets). It's selected, if it
             wasn't. */
         startPour = (p, id, mode = 'pour') => {

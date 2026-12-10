@@ -166,7 +166,7 @@
         // ---- Doing ----
         /*  Whether an enemy of profile profileId (the default's, without one) would have
             room to stand on its cell (x, y): no taller than the room above its ground (see
-            Combat.enemyHeight, Terrain.headroomAt). */
+            Characters.enemyHeight, Terrain.headroomAt). */
         roomFor(x, y, profileId) {
             return this.game.headroomAt(...this.at(x, y)) >= this.game.enemyHeight(profileId) - 1e-9;
         }

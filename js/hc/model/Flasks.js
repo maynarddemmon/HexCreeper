@@ -1,0 +1,177 @@
+/*  Fluid sources, and flasks: the liquid a piece of yours can get at, on its cell or
+    next to it (what lies there, a font's), and filling what holds fluids from it, or
+    pouring that out (a module included in Game). */
+(pkg => {
+    'use strict';
+    
+    const {I18N:{get:i18n}} = myt,
+        PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
+        
+        // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
+        // fluidAt)
+        SOURCE_DEPTH = 10;
+    
+    pkg.Flasks = new JS.Module('Flasks', {
+        /*  The liquid at (x, y): what a fixture you know of there holds (a font: see
+            Fixtures.js, holds), any of it; else the fluids of what lies there (see
+            Terrain.mixAt: a stream's water, a pool's, or a lava pool's lava, a hole's), not
+            its loose materials, if they're at least SOURCE_DEPTH deep, or with shallow, a
+            milliliter (to soak up: see Absorbents.js): {name (the fixture's, or the
+            surface's: see Terrain.surfaceAt), shares (of each fluid, {fluid:share}), ml (how
+            much there is), fixture (the fixture, or null), shallow (whether it's less than
+            SOURCE_DEPTH deep: only to soak up)}; else null. */
+        fluidAt: function(x, y, shallow = false) {
+            const f = this.fixtureAt(x, y),
+                held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
+                fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
+                ml = fluids.reduce((n, [, v]) => n + v, 0),
+                thin = !held && ml < SOURCE_DEPTH * PER_MM;
+            return ml < 1 || (thin && !shallow) ? null : {
+                name:held ? this.fixtureType(f).name : this.surfaceAt(x, y).name,
+                shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null,
+                shallow:thin
+            };
+        },
+        
+        /*  Takes up to ml mL from the fluid source at (x, y) (see fluidAt): what its fixture
+            holds, else what lies there (see Terrain.takeFluids). Returns what was taken,
+            {fluid:mL}. */
+        takeSource: function(x, y, ml) {
+            const f = this.fluidAt(x, y)?.fixture;
+            return f ? this.takeHeld(f, ml) : this.takeFluids(x, y, ml);
+        },
+        
+        /*  The fluids piece p can get at: on its cell and next to it, in reach (see
+            Terrain.reachOf), each {ref ('source:x,y'), x, y, dir (as reachHolders'), surface,
+            shares, shallow} (see fluidAt): with shallow, those too thin to drink or fill
+            from too, to soak up (see Absorbents.js). */
+        fluidSources: function(p, shallow = false) {
+            const out = [];
+            for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
+                const at = this.inReach(p, x, y) ? this.fluidAt(x, y, shallow) : null;
+                if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
+            }
+            return out;
+        },
+        
+        /*  The fluid sources piece p could fill item id from (see fluidSources): those in
+            reach whose liquid would go in it (see addProblem), [] if none (or it isn't in
+            reach). */
+        fillSources: function(p, id) {
+            const item = p?.owner === 'player' ? this.reachItem(p, id)?.item : null,
+                fits = s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1);
+            return item ? this.fluidSources(p).filter(fits) : [];
+        },
+        
+        /** @private The fluid source piece p would fill item from: the one ref names (see
+            fluidSources), or without one the first whose liquid would go in it (see
+            addProblem), else the first; or null if there's none in reach. */
+        _fillSource: function(p, item, ref = null) {
+            const sources = this.fluidSources(p);
+            return ref ? sources.find(s => s.ref === ref) ?? null :
+                sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
+        },
+        
+        /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
+            get at) from the fluid source ref names, or one it can get at (see _fillSource):
+            '' if it can (with at least a milliliter), else 'over', 'player', 'missing',
+            'unfillable' (it doesn't hold fluids), 'dry' (there's no source in reach, or none
+            such), 'ap' (the fillCost rule's), or why the liquid doesn't fit (see addProblem). */
+        fillProblem: function(p, id, ref = null) {
+            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+                source = found ? this._fillSource(p, found.item, ref) : null;
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!found) {
+                retval = 'missing';
+            } else if (!this.itemKind(found.item).inventory?.fluids) {
+                retval = 'unfillable';
+            } else if (!source) {
+                retval = 'dry';
+            } else if (!this.canAfford(p, this.fillCost(p))) {
+                retval = 'ap';
+            } else {
+                retval = this.addProblem(found.item, this.liquidOfShares(source.shares, 1), 1);
+            }
+            return retval;
+        },
+        
+        /*  Why piece p can't pour out what's in item id (a flask, or a liquid, that it can
+            get at: see consumeTarget) on cell (x, y), its own or one next to it, or without
+            one, on any of them (see pourTargets): '' if it can, else 'over', 'player',
+            'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the pourCost
+            rule's), 'nowhere' (a wall, or out of its reach) or 'unmixable' (it, or what's
+            there, has a fluid that doesn't mix: lava; without a cell, wherever it could). */
+        pourProblem: function(p, id, x = null, y = null) {
+            const found = p?.owner === 'player' ? this.consumeTarget(p, id) : null;
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!found) {
+                retval = 'missing';
+            } else if (!this.isLiquid(found.item)) {
+                retval = 'empty';
+            } else if (!this.canAfford(p, this.pourCost(p))) {
+                retval = 'ap';
+            } else if (x === null) {
+                const whys = this.cellsAround(p, 'down').map(c => this.pourAtProblem(c.x, c.y, found.item));
+                retval = whys.includes('') ? '' : whys.includes('unmixable') ? 'unmixable' : 'nowhere';
+            } else {
+                const near = this.cellsAround(p, 'down').some(c => c.x === x && c.y === y);
+                retval = near ? this.pourAtProblem(x, y, found.item) : 'nowhere';
+            }
+            return retval;
+        },
+        
+        /*  Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
+            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. (The
+            cells a piece can pour on: its own, then those next to it, but not one too high
+            to reach, see Terrain.cellsAround, 'down'.) */
+        pourAtProblem: function(x, y, it) {
+            const there = this.mixAt(x, y);
+            return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
+        },
+        
+        /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
+            first: [{x, y}]. */
+        pourTargets: function(p, id) {
+            const it = this.pourProblem(p, id) ? null : this.consumeTarget(p, id).item;
+            return it ? this.cellsAround(p, 'down').filter(c => !this.pourAtProblem(c.x, c.y, it)) : [];
+        },
+        
+        /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
+            own or one next to it, where it joins what lies there (see Terrain.addToMix), for
+            the pourCost rule's action points, if it can. Returns whether it did. */
+        playerPour: function(p, id, x, y) {
+            const ok = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
+            return this.doAction(p, ok, () => this.pourCost(p), () => {
+                const {item, holder} = this.consumeTarget(p, id);
+                this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
+                this.takeOut(holder, item);
+                this.addToMix(x, y, item.parts);
+                this.tidyAround(p);
+            });
+        },
+        
+        /*  Piece p fills item id from the fluid source ref names, or one in reach (see
+            _fillSource), as full as it'll go, for the fillCost rule's action points, if it
+            can (see fillProblem): what it takes is gone from there (see
+            Terrain.takeFluids). What's in it already mixes with what's put in. Returns
+            whether it did. */
+        playerFill: function(p, id, ref = null) {
+            return this.doAction(p, !this.fillProblem(p, id, ref), () => this.fillCost(p), () => {
+                const {item} = this.reachItem(p, id),
+                    {x, y, shares} = this._fillSource(p, item, ref),
+                    parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts, count:pkg.Parts.total(parts)};
+                this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
+                this.addItem(item, added, true);
+            });
+        }
+    });
+})(hc);

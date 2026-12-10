@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putFixture, cellOnPage} from './helpers.mjs';
 
-// Fonts and basins of holy water (see Fixtures.js: holds; Items.fluidAt), and the fixtures a
+// Fonts and basins of holy water (see Fixtures.js: holds; Flasks.fluidAt), and the fixtures a
 // map's file puts at places (GameMap.placeWaiting).
 
 test.beforeEach(async ({page}) => {

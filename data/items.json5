@@ -93,7 +93,7 @@
 	//              false for the thick ones, tar, honey, quicksilver, lava; a mix can be if
 	//              most of it can), and what it does to a piece that fails to stay afloat in
 	//              it, or is in over its head in one it can't swim in, by damage type
-	//              ({"suffocation":[1, 6]} if not given; see js/hc/model/Liquids.js: swimStep)
+	//              ({"suffocation":[1, 6]} if not given; see js/hc/model/Swimming.js: swimStep)
 	//   immersion: for a fluid, what it does to a piece in it, by damage type ({"fire":[1, 10]}:
 	//              see rules.json5's "damageTypes"), rolled once for each tenth of the
 	//              piece's height it's in, rounded up, on each step into it and at the end

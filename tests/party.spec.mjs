@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, T, INVENTORY_TITLE} from './helpers.mjs';
 
 /*  Your pieces next to one another: what each carries, in reach of the other (see
-    Items.reachHolders), and the Inventory dialog's Nearby Party. */
+    Reach.reachHolders), and the Inventory dialog's Nearby Party. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);

@@ -189,7 +189,7 @@
                     if (floor) {
                         // (Times a fixture's you know of, if it isn't in the way.)
                         const {x:hx, y:hy} = V.hover,
-                            // (Its climb, in a liquid: see Liquids.climbRiseOf)
+                            // (Its climb, in a liquid: see Swimming.climbRiseOf)
                             rise = sel && game.adjacent(sel, V.hover) ? game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)) : 0,
                             onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
                             cost = game.climbFactor(rise) * (onIt ?

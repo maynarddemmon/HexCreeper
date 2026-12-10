@@ -163,7 +163,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
 
 /*  The character tests play: a human urchin (its one background, as the tests' character
     block has it: see test-data.json5), its stats the pair's baseline (the human's
-    typical ones with the urchin's statAdj: see Combat.baselineStats), with its creation
+    typical ones with the urchin's statAdj: see Characters.baselineStats), with its creation
     points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet, and
     Polearms trained and favored. All from the
     data, so it can always be created. Tests that depend on its stats read them from the
@@ -288,7 +288,7 @@ export const clearBoard = page => page.evaluate(() => {
     g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '1';
     g.gameMap.rules.apInitiative = '0';
     sure(hc.enemies, 'creeper', 1);
-    // (Yours have no profile of their own to make sure: see Combat.giveProfile.)
+    // (Yours have no profile of their own to make sure: see Characters.giveProfile.)
     const giveProfile = g.giveProfile;
     g.giveProfile = function(p, ...args) {
         giveProfile.call(this, p, ...args);

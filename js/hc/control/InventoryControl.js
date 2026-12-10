@@ -28,7 +28,7 @@
                 V.menuOpen = false;
                 draw();
                 inventoryDialog ??= new pkg.InventoryDialog(appView);
-                // (What item needs of p's stats that it hasn't, in words: see Items.statMisfit)
+                // (What item needs of p's stats that it hasn't, in words: see Equipment.statMisfit)
                 const misfit = it => game.misfitText(p, it),
                     why = (problem, it) => problem === 'stats' ? i18n('inv-why-stats', game.misfitText(p, it, true)) :
                         problem ? i18n('inv-why-' + problem) : '',
@@ -143,7 +143,7 @@
                             rows:rows(it, carried, party)
                         };
                     }),
-                    // A row for another piece of yours next to p (top: see Items.reachHolders),
+                    // A row for another piece of yours next to p (top: see Reach.reachHolders),
                     // what it carries under it (not below p, where things can only be put),
                     // its totals against its limits
                     memberRow = ({ref, holder:q, dir, down}) => {
@@ -173,7 +173,7 @@
                         };
                     },
                     // Something named, where it is: "Chest (here)", "Stream (east)", "On the
-                    // ground (east, below)" (too far down to reach: see Items.reachHolders)
+                    // ground (east, below)" (too far down to reach: see Reach.reachHolders)
                     where = (name, dir, down = false) => dir < 0 ? i18n('inv-fixture-here', name) :
                         i18n(down ? 'inv-fixture-below' : 'inv-fixture-near', name, i18n('dir-' + dir)),
                     title = ({ref, holder, dir, down}) => ref === 'piece' ? i18n('inv-carried') :
@@ -182,7 +182,7 @@
                         where(game.fixtureType(holder).name, dir, down),
                     // A stream or pool's section: something to drink, or fill a flask from, or
                     // soak a rag in; or a puddle too thin to drink or fill from, only to soak a
-                    // rag in (shown when p has one: see Items.fluidAt, shallow)
+                    // rag in (shown when p has one: see Flasks.fluidAt, shallow)
                     sourceSection = s => ({
                         ref:s.ref, title:where(s.name, s.dir), totals:null, open:true, expanded:null, rows:[],
                         note:[s.shallow ? 'inv-source-shallow' : 'inv-source',
@@ -191,7 +191,7 @@
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
                     // words ("thirst +25, HP +2.5", "mold poisoning 1"), or that it does nothing
-                    // (see Items.consumeEffects: what heals, the most it does; what hurts, by
+                    // (see Eating.consumeEffects: what heals, the most it does; what hurts, by
                     // damage type)
                     consumeWords = kind => {
                         const {healsCrit:_crit, hurts, heals, ...rest} = game.consumeEffects(p, kind),
@@ -219,7 +219,7 @@
                         const tops = game.reachHolders(p),
                             party = tops.filter(top => top.ref.startsWith('party:'));
                         // (Below p, down a climb, somewhere to put things, what's there out of
-                        // reach: see Items.reachHolders)
+                        // reach: see Reach.reachHolders)
                         return [
                             ...tops.filter(top => !party.includes(top)).map(top => ({
                                 ref:top.ref,

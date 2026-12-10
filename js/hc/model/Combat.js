@@ -1,78 +1,7 @@
 /*  Stats, levels and combat (a module included in Game).
     
-    Every piece has a species, its backgrounds and, for an enemy, a profile, from
-    data/entities.json5.
-    
-    A species (`species`) is what a creature is, a template for it: in "stats", for each
-    stat, the range it can be in and its typical value, [min, typical, max], or [min,
-    max] for a typical value half way (rounded); [3, 10, 18] if not given (a species
-    that goes down to 0 should say so). It has a base "damage", [min, max] ([1, 4] if
-    not given), "attackSkill", the skill it attacks with without a weapon (Unarmed if not
-    given: Bite, say; see Skills.js), "butchered" (what butchering its corpse gives: see
-    SkillUses.js), "slots", how many stacks it can carry (15 if not given: see
-    Items.inventoryLimits), is "playable" (true or false: false if not given) if you can choose it
-    for a character, and may have "backgrounds", the ids of the backgrounds it can go
-    with (any, if not given), and "corpse", the item kind it leaves when it dies ("corpse"
-    if not given; "none" for nothing: see Items.js). Entries can extend others (a sub-species: see
-    Subtypes.js), a stat's whole entry replacing the other's. Stats can't go outside the
-    range (spending stat points can't raise one above its max). It may have an "image",
-    the picture its pieces' tokens show (see PieceTypes.js): {"name", "count"}, or true for
-    {}: name, the file's, in img/sprites/creature/ (its id if not given); count, how many
-    there are, numbered from 0 after an underscore ("goblin_0.webp" to "goblin_3.webp" for
-    4), or if not given, one with no number ("goblin.webp"). A sub-species has its parent's
-    unless it says otherwise (null for none), its own id the name if it doesn't give one.
-    
-    A background (`backgrounds`) is where a creature comes from: for now a name and a
-    description, "playable" (false if not given) if you can choose it for a character,
-    and maybe "species", the ids of the species it can go with (any, if not given),
-    "statAdj", "slotAdj" (what it adds to its species' slots, up or down), "items", and
-    "trained" and "favored", the skills it trains and favors (see Skills.js). Later it
-    will give abilities. A species and a
-    background fit if each allows the other (see backgroundFits).
-    
-    A creature has backgrounds (piece.backgrounds: [{id, picked}], in order), as a
-    background block says: a list of [count, what], what being
-        an id        that background, given (if count isn't 0), whether it fits or not
-        [ids]        count of those, picked (whether they fit or not)
-        "*"          count picked from every background that fits the species (and is
-                     playable, for a character) that the block doesn't name
-    For a character, `character`'s "backgrounds" (in entities.json5, or a map's own
-    "character", which replaces it: see characterBlock); you pick, in character
-    creation. For an enemy, its profile's; picked at random. A pick from fewer than its
-    count gets as many as there are. Their statAdjs add up, and what each gives is rolled
-    and equipped in turn (see giveBackgroundItems). Only picked ones show in a
-    character sheet's title.
-    
-    Your pieces are, until character creation, the first playable species (a human)
-    with the block's backgrounds, each pick its first choice. An enemy's profile is
-    what it is in a fight, from `enemies` (its enemyId, or "creeper" for one without).
-    A profile has
-        species      the id of the species it's for, or a list of them (it must have at
-                     least one). A piece is the first, unless it's given another of them
-                     (see giveProfile)
-        backgrounds  its background block (see above: [[1, "denizen"]] if not given),
-                     picked at random for each piece
-        stats        str, agl, con, dex, int, wis, wil, cha, its own: its species'
-                     typical values for any it doesn't give (and it must be within every
-                     one of its species' ranges)
-        level        1 if not given
-        damage       [min, max], what it does unarmed (before its str bonus): its
-                     species' base damage if not given; a weapon it has equipped
-                     replaces it (see Items.js)
-        penetration  how much of a target's damage reduction it goes through, unarmed (a
-                     weapon's replaces it)
-        armor        its damage reduction: taken off each hit's damage (what it has
-                     equipped adds to it)
-        hp           its max HP, if fixed (else the maxHp rule works it out)
-        xp           (enemies) what killing it is worth (the xpValue rule's if not given)
-        items        what it carries, whatever it can (see Items.js): item kind ids, or
-                     {"kind":id, "count":n or [min, max]} for more than one (rolled for
-                     each piece: it may have none)
-        trained, favored  the skills it trains and favors, with its backgrounds' (see
-                     Skills.js)
-        skills       {id:n}: levels it has in skills (trained), on top of what it earned
-                     getting to its level (see Skills.levelSkills)
-    and a piece gets a copy (so it can change: a level, and later more), with its xp.
+    What a creature is (its species, backgrounds and profile), and character creation:
+    see Characters.js.
     
     The rules this uses are formulas (expr attrs: see Settings.js), their defaults in
     rules.json5's "rules", to tune them there (or a map, for itself).
@@ -135,17 +64,13 @@
     'use strict';
     
     const {
-            Subtypes, isObj, Items:{parseItemList},
-            AP_UNIT, XP_UNIT, STATS,
+            AP_UNIT, STATS,
             VAR_LEVEL,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
-            CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
-            isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100, clamp,
+            isNatNum, rollD100, clamp,
             TERRAIN_STEPS_PER_METER,
-            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE,
-            check
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE
         } = pkg,
-        {says, nat, natRange, pos, optBool, optText, listOf, string, text} = check,
         
         {I18N:{get:i18n}} = myt,
         
@@ -155,180 +80,10 @@
         FUMBLE_BREAK = 'break',
         FUMBLE_WEAR = 'wear',
         
-        // What wears starts at (see Durability.js, Items.rollItems): what your piece's
-        // backgrounds give it, and an enemy's
-        WORN = {background:[75, 100], enemy:[50, 90]},
-        
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
         rolled = (rules, min, max, roll, roll2) =>
             Math.max(0, Math.floor(pkg.settings.evaluateRule(rules, 'damageRoll', {min, max, roll, roll2})) || 0),
-        
-        // A creature's damage (dice by damage type), and armor, penetration, resistance (n:
-        // less than 0, a vulnerability) and immunities (%) by damage type: see Damage.js
-        isDice = says(v => pkg.Damage.isMap(v, natRange, {types:true}), 'dice by damage type ({"slashing":[1, 8]})'),
-        isAmounts = says(v => v === undefined || pkg.Damage.isMap(v, Number.isFinite, {number:true}),
-            'a number, or {damage type:number}, if given'),
-        isImmunities = says(v => v === undefined || pkg.Damage.isMap(v, n => Number.isFinite(n) && n >= 0 && n <= 100),
-            '{damage type:% (0 to 100)}, if given'),
-        isIds = says(v => v === undefined || listOf(string)(v), 'a list of ids, if given'),
-        // Skills a background or profile trains or favors (see Skills.js): a list of ids
-        isSkillIds = says(v => v === undefined || listOf(text)(v), 'a list of skill ids, if given'),
-        
-        /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
-            typical:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
-            and immunities (by damage type, or null: see Damage.js), slots, playable, backgrounds:[ids] or null,
-            corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null, body: an item list, what's in its body: see Liquids.js}, images: the paths
-            of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
-            saying why in at (a Problems: see Check.js). */
-        parseSpecies = (entry, id, at = check.problems()) => {
-            const ranges = {},
-                typical = {},
-                damage = entry.damage ?? DEFAULT_DAMAGE,
-                butchered = entry.butchered === undefined ? null : isObj(entry.butchered) &&
-                    isNatNum(entry.butchered.difficulty ?? 0) && parseItemList(entry.butchered.items) ?
-                    {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
-                body = parseItemList(entry.body),
-                images = pkg.imagePaths(entry.image, 'creature/', id);
-            // (Each that's wrong, why: see Check.js)
-            let ok = at.all(entry, [
-                ['body', !!body, 'should be ' + parseItemList.says],
-                ['image', !!images, 'should be true, or {name, count (a whole number, at least 1)}'],
-                ['damage', isDice(damage), 'should be ' + isDice.says],
-                ['playable', optBool],
-                ['backgrounds', isIds],
-                ['resistance', isAmounts],
-                ['immunities', isImmunities],
-                ['butchered', butchered !== undefined, 'should be {difficulty, items}'],
-                ['slots', entry.slots === undefined || isNatNum(entry.slots), 'should be ' + nat.says],
-                ['height', entry.height === undefined || pos(entry.height), 'should be ' + pos.says],
-                ['corpse', optText],
-                ['attackSkill', optText]
-            ]);
-            for (const s of STATS) {
-                const v = entry.stats?.[s] ?? DEFAULT_STAT,
-                    [min, mid, max] = Array.isArray(v) && v.length === 2 ? [v[0], Math.round((v[0] + v[1]) / 2), v[1]] : Array.isArray(v) ? v : [];
-                if (Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(isNatNum) && min <= mid && mid <= max) {
-                    ranges[s] = [min, max];
-                    typical[s] = mid;
-                } else {
-                    ok = at.at('stats').at(s).bad('should be [min, max] or [min, typical, max]: whole numbers, ' +
-                        'at least 0, in order', v);
-                }
-            }
-            return ok ? {
-                ranges, typical, damage:structuredClone(damage), resistance:structuredClone(entry.resistance ?? null),
-                immunities:structuredClone(entry.immunities ?? null), slots:entry.slots ?? DEFAULT_SLOTS,
-                playable:entry.playable === true,
-                backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images
-            } : null;
-        },
-        
-        /*  A background block as the data has it ([[count, what], ...]: see above), made
-            usable ([{count, ids, fixed}]: ids a list, or null for "*"; fixed for a single
-            id), or null if it isn't. */
-        isPickId = s => typeof s === 'string' && !!s,
-        parsePicks = v => Array.isArray(v) && v.every(e => Array.isArray(e) && e.length === 2 && isNatNum(e[0]) &&
-            (isPickId(e[1]) || (Array.isArray(e[1]) && e[1].every(s => isPickId(s) && s !== '*')))) ?
-            v.map(([count, what]) => ({
-                count,
-                ids:what === '*' ? null : typeof what === 'string' ? [what] : [...what],
-                fixed:typeof what === 'string' && what !== '*'
-            })) : null,
-        
-        /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, slotAdj, items, trained, favored}), or null if it isn't,
-            saying why in at (a Problems: see Check.js). */
-        parseBackground = (entry, id, at = check.problems()) => {
-            const adj = entry.statAdj ?? {},
-                items = parseItemList(entry.items),
-                // (Each that's wrong, why: see Check.js)
-                ok = at.all(entry, [
-                    ['playable', optBool],
-                    ['species', isIds],
-                    ['statAdj', isObj(adj) && Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)),
-                        'should be {stat:a whole number (below 0 too)}, of the stats: ' + STATS.join(', ')],
-                    ['items', !!items, 'should be ' + parseItemList.says],
-                    ['slotAdj', entry.slotAdj === undefined || Number.isInteger(entry.slotAdj), 'should be a whole number'],
-                    ['trained', isSkillIds],
-                    ['favored', isSkillIds]
-                ]);
-            return ok ? {
-                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
-                slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []]
-            } : null;
-        },
-        
-        DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
-        DEFAULT_DAMAGE = {bludgeoning:[1, 4]}, // a species' base damage, if it doesn't give one
-        DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
-        DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
-        // A species for a profile with none (only the fallback profile below)
-        FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({}, '')},
-        
-        /*  The species a profile's "species" names (an id, or a list of them), or null if
-            it names none, or any that isn't there. */
-        speciesOf = v => {
-            const ids = typeof v === 'string' ? [v] : Array.isArray(v) && v.length && v.every(s => typeof s === 'string') ? v : [],
-                list = ids.map(s => pkg.species.get(s));
-            return list.length && list.every(Boolean) ? list : null;
-        },
-        
-        /*  A profile as the data has it, made usable ({species:[ids], stats:{its own},
-            damage (or null: its species'), items, ...}), or null if it isn't (its species
-            must be in pkg.species), saying why in at (a Problems: see Check.js). */
-        parseProfile = (entry, id, at = check.problems(), species = speciesOf(entry.species)) => {
-            const stats = entry.stats ?? {}, level = entry.level ?? 1, damage = entry.damage,
-                items = parseItemList(entry.items),
-                backgrounds = parsePicks(entry.backgrounds ?? DEFAULT_ENEMY_BACKGROUNDS),
-                statsAt = at.at('stats');
-            if (!species) {
-                return at.at('species').bad('should be a species id, or a list of them, that there is', entry.species), null;
-            }
-            // (Each stat: one of them, and within every one of its species' ranges)
-            let ok = isObj(stats) || statsAt.bad('should be {stat:n}', stats);
-            for (const [s, v] of isObj(stats) ? Object.entries(stats) : []) {
-                const outOf = STATS.includes(s) && isNatNum(v) ? species.find(sp => v < sp.ranges[s][0] || v > sp.ranges[s][1]) : null;
-                if (!STATS.includes(s)) {
-                    ok = statsAt.at(s).bad('isn\'t a stat (' + STATS.join(', ') + ')');
-                } else if (!isNatNum(v)) {
-                    ok = statsAt.at(s).bad('should be ' + nat.says, v);
-                } else if (outOf) {
-                    ok = statsAt.at(s).bad(`should be from ${outOf.ranges[s][0]} to ${outOf.ranges[s][1]} (${outOf.id}'s range)`, v);
-                }
-            }
-            // (Each that's wrong, why: see Check.js)
-            ok = at.all(entry, [
-                ['level', isIntOfAtLeast(level, 1), 'should be a whole number, at least 1'],
-                ['damage', damage === undefined || isDice(damage), 'should be ' + isDice.says],
-                ['penetration', isAmounts], ['armor', isAmounts], ['resistance', isAmounts],
-                ['immunities', isImmunities],
-                ['hp', entry.hp === undefined || isIntOfAtLeast(entry.hp, 1), 'should be a whole number, at least 1'],
-                ['xp', isNatNum(entry.xp ?? 0), 'should be ' + nat.says],
-                ['items', !!items, 'should be ' + parseItemList.says],
-                ['trained', isSkillIds], ['favored', isSkillIds],
-                ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
-                    'should be {skill id:level (a whole number, at least 0)}'],
-                ['backgrounds', !!backgrounds, 'should be a background block: [[count, a background id, a list of them, or "*"], ...]']
-            ]) && ok;
-            if (!ok) return null;
-            return {species:species.map(sp => sp.id), backgrounds,
-                stats:{...stats}, level, damage:damage ? structuredClone(damage) : null,
-                penetration:structuredClone(entry.penetration ?? 0), armor:structuredClone(entry.armor ?? 0),
-                resistance:structuredClone(entry.resistance ?? null), immunities:structuredClone(entry.immunities ?? null),
-                hp:entry.hp, xp:entry.xp, items,
-                trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills}};
-        },
-        
-        // What a profile is if the data doesn't say (or has no such one), and yours
-        // (nothing of its own: all from its species)
-        DEFAULT_ENEMTY = 'creeper',
-        DEFAULT_ENEMY_BACKGROUNDS = [[1, 'denizen']],
-        // A character's background block if the data has none: one picked
-        DEFAULT_CHARACTER = {backgrounds:parsePicks([[1, '*']])},
-        FALLBACK = parseProfile({}, '', undefined, [FALLBACK_SPECIES]),
         
         LOG_MAX = 200,         // combat log entries kept
         ROLL_ODDS = new Map(), // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
@@ -348,278 +103,7 @@
             'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost'],
         LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
-    pkg.species = new Subtypes('species', parseSpecies);
-    pkg.backgrounds = new Subtypes('background', parseBackground);
-    pkg.enemies = new Subtypes('enemy', parseProfile);
-    
-    /*  A "character" block as the data has it ({backgrounds}: see above), made usable, or
-        null (with an error, saying where) if it isn't. */
-    pkg.parseCharacter = (v, where) => {
-        const backgrounds = isObj(v) && parsePicks(v.backgrounds ?? [[1, '*']]);
-        if (!backgrounds) console.error(where, 'has a "character" that isn\'t one:', JSON.stringify(v));
-        return backgrounds ? {backgrounds} : null;
-    };
-    pkg.character = DEFAULT_CHARACTER; // the data's (see Maps.loadIndex)
-    
-    /*  Warns of the backgrounds a background block (parsed) names that there are none of,
-        saying whose block it is. */
-    pkg.warnBackgrounds = (picks, whose) => {
-        for (const id of picks.flatMap(p => p.ids ?? [])) {
-            if (!pkg.backgrounds.get(id)) console.warn(whose, 'names background', id, 'which there is none of');
-        }
-    };
-    
     pkg.Combat = new JS.Module('Combat', {
-        /*  The stats a creature of the species with this id and the backgrounds with these
-            ids starts from: the species' typical ones, with the backgrounds' statAdjs
-            added, each kept in the species' range. */
-        baselineStats: function(speciesId, backgroundIds) {
-            const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
-                adjs = backgroundIds.map(id => pkg.backgrounds.get(id)?.statAdj ?? {});
-            return Object.fromEntries(STATS.map(s => {
-                const [min, max] = species.ranges[s],
-                    adj = adjs.reduce((n, a) => n + (a[s] ?? 0), 0);
-                return [s, Math.min(max, Math.max(min, species.typical[s] + adj))];
-            }));
-        },
-        
-        /*  How many stacks piece p can carry, by its kind (the carryCapacity rule's slots:
-            see Items.inventoryLimits): its species' slots, with its backgrounds' slotAdj
-            added (not below 0). */
-        slotsOf: function(p) {
-            const species = pkg.species.get(p.species) ?? FALLBACK_SPECIES,
-                adj = (p.backgrounds ?? []).reduce((n, b) => n + (pkg.backgrounds.get(b.id)?.slotAdj ?? 0), 0);
-            return Math.max(0, species.slots + adj);
-        },
-        
-        /*  Whether the species and background with these ids fit: each is there, and
-            allows the other (if it says which it allows). */
-        backgroundFits: function(speciesId, backgroundId) {
-            const s = pkg.species.get(speciesId),
-                b = pkg.backgrounds.get(backgroundId);
-            return !!s && !!b && (!s.backgrounds || s.backgrounds.includes(b.id)) && (!b.species || b.species.includes(s.id));
-        },
-        
-        // ---- Backgrounds ----
-        /*  What a background block (picks, parsed: see parsePicks) comes to for a creature
-            of the species with this id, in its order: {fixed:id, count} for a given one,
-            or {count, choices:[ids]} for a pick ("*" being every background that fits the
-            species, and is playable if playable, that the block doesn't name). */
-        backgroundSlots: function(picks, speciesId, playable) {
-            const named = new Set(picks.flatMap(p => p.ids ?? [])),
-                any = pkg.backgrounds.list()
-                    .filter(b => !named.has(b.id) && (!playable || b.playable) && this.backgroundFits(speciesId, b.id))
-                    .map(b => b.id);
-            return picks.map(({count, ids, fixed}) => fixed ? {fixed:ids[0], count} :
-                {count, choices:(ids ?? any).filter(id => pkg.backgrounds.get(id))});
-        },
-        
-        /*  The backgrounds slots (from backgroundSlots) come to, [{id, picked}], in their
-            order: a given one (if its count isn't 0, and there is one), and for a pick of
-            count n, n of its choices (as many as it has, each once): picked's next ones
-            (the ids picked, in order), or where one isn't a choice left, or there are no
-            more, one at random with rng, else the first left. */
-        fillSlots: function(slots, picked = [], rng = null) {
-            const out = [], next = [...picked];
-            for (const s of slots) {
-                if (s.fixed) {
-                    if (s.count > 0 && pkg.backgrounds.get(s.fixed)) out.push({id:s.fixed, picked:false});
-                    continue;
-                }
-                const left = [...s.choices];
-                for (let n = Math.min(s.count, left.length); n > 0; n--) {
-                    let id = next.shift();
-                    if (!left.includes(id)) id = rng ? left[Math.floor(rng() * left.length)] : left[0];
-                    left.splice(left.indexOf(id), 1);
-                    out.push({id, picked:true});
-                }
-            }
-            return out;
-        },
-        
-        /*  The background block characters have in the map whose file says def (the one
-            in play's, if not given: see GameMap.js): its own "character", or the data's. */
-        characterBlock: function(def = this.gameMap?.def) {return def?.character ?? pkg.character;},
-        
-        /*  The background slots of a character of the species with this id, in block
-            (characterBlock, if not given): see backgroundSlots. */
-        characterSlots: function(speciesId, block = this.characterBlock()) {
-            return this.backgroundSlots(block.backgrounds, speciesId, true);
-        },
-        
-        /*  The backgrounds ([{id, picked}]) character ch has, in block (characterBlock, if
-            not given): what its block gives, with ch.backgrounds (the ids picked) in its
-            picks. */
-        characterBackgrounds: function(ch, block = this.characterBlock()) {
-            const picked = Array.isArray(ch.backgrounds) ? ch.backgrounds : [];
-            return this.fillSlots(this.characterSlots(ch.species, block), picked);
-        },
-        
-        /*  The ids of piece p's backgrounds, in order. */
-        backgroundIds: function(p) {return (p.backgrounds ?? []).map(b => b.id);},
-        
-        // ---- Character creation ----
-        // Your core is created at the start of a game (see Game.reset, and the character
-        // sheet): a name (1 to NAME_MAX letters, not all space), a description (up to
-        // DESCRIPTION_MAX), a playable species, a pick for each of its block's picks (see
-        // characterBlock), and its stats: from its baseline (its species' typical ones
-        // with all its backgrounds' adjustments: see baselineStats), each at most
-        // creationNegAdj below and
-        // creationPosAdj above (and in its species' range), and creationPoints more in all
-        // (lowering one gives a point to raise another).
-        
-        /*  What's wrong with character ch ({name, description, species, backgrounds (the
-            ids picked), stats, train, favor}) in block (characterBlock, if not given): ''
-            if nothing, else 'name', 'description', 'species', 'background', 'stats' or
-            'skills' (the skill it trains and the one it favors must be ones it can: see
-            creationSkills; none, if it can't). */
-        characterProblem: function(ch, block = this.characterBlock()) {
-            const species = pkg.species.get(ch?.species),
-                full = species ? this.characterBackgrounds(ch, block) : [],
-                ids = full.map(b => b.id),
-                picked = full.filter(b => b.picked).map(b => b.id);
-            let retval = '';
-            if (typeof ch?.name !== 'string' || !ch.name.trim() || ch.name.length > NAME_MAX) {
-                retval = 'name';
-            } else if (typeof ch.description !== 'string' || ch.description.length > DESCRIPTION_MAX) {
-                retval = 'description';
-            } else if (!species?.playable) {
-                retval = 'species';
-            } else if (!Array.isArray(ch.backgrounds) || ch.backgrounds.length !== picked.length ||
-                picked.some((id, i) => ch.backgrounds[i] !== id)) {
-                retval = 'background';
-            } else if (!(ch.stats && STATS.every(s => {
-                const [min, max] = this.creationRange(species.id, ids, s);
-                return isIntBetween(ch.stats[s], min, max);
-            }) && STATS.reduce((n, s) => n + ch.stats[s] - this.baselineStats(species.id, ids)[s], 0) ===
-                this.creationPoints())) {
-                retval = 'stats';
-            } else {
-                const can = this.creationSkills(ids, ch.train);
-                if (!pickFits(can.train, ch.train) || !pickFits(can.favor, ch.favor)) retval = 'skills';
-            }
-            return retval;
-        },
-        
-        /*  The skills a character with the backgrounds with these ids can pick in creation
-            (see Skills.js), ids in the data's order: {train, favor}. It trains one it isn't
-            (not npcOnly, nor innate), then favors one it's trained in, that one (train) or
-            one its backgrounds train, that they don't favor. */
-        creationSkills: function(backgroundIds, train = null) {
-            const {trained, favored} = this.backgroundSkills(backgroundIds),
-                pickable = pkg.skills.list().filter(s => !s.npcOnly && !s.innate),
-                can = pickable.filter(s => !trained.has(s.id)).map(s => s.id),
-                trains = id => trained.has(id) || (id === train && can.includes(train));
-            return {train:can, favor:pickable.filter(s => trains(s.id) && !favored.has(s.id)).map(s => s.id)};
-        },
-        
-        /*  The stat points to spend creating a character. */
-        creationPoints: function() {return Math.max(0, Math.round(this.gameMap.rules.creationPoints)) || 0;},
-        
-        /*  The range a created character of the species and backgrounds with these ids
-            can have stat in: [min, max], its baseline value less creationNegAdj to it plus
-            creationPosAdj, within the species' range. */
-        creationRange: function(speciesId, backgroundIds, stat) {
-            const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
-                base = this.baselineStats(speciesId, backgroundIds)[stat],
-                [min, max] = species.ranges[stat];
-            const {creationNegAdj, creationPosAdj} = this.gameMap.rules;
-            return [Math.max(min, base - creationNegAdj), Math.min(max, base + creationPosAdj)];
-        },
-        
-        /*  Makes piece p (yours) character ch (see characterProblem) in block
-            (characterBlock, if not given): its species, backgrounds, the skill it trains and
-            the one it favors, stats, name and description, at full HP, carrying what its
-            backgrounds give it, with what it can equipped. */
-        makeCharacter: function(p, ch, block = this.characterBlock()) {
-            this.giveProfile(p, undefined, ch.species, this.characterBackgrounds(ch, block));
-            if (ch.train) this.trainSkill(p, ch.train);
-            if (ch.favor) this.favorSkill(p, ch.favor);
-            this.noteFavorBase(p);
-            this.giveBackgroundItems(p);
-            p.stats = {...ch.stats};
-            p.name = ch.name.trim();
-            p.description = ch.description;
-            this.giveVitals(p);
-            this.giveNeeds(p);
-        },
-        
-        /*  Piece p gets what its backgrounds give it (see items), each in turn, equipping
-            what it can of each before the next (as your character does, and enemies, after
-            their own: see giveProfile). */
-        giveBackgroundItems: function(p) {
-            // (What wears starts worn: an enemy's more than yours, see Durability.js)
-            const worn = p.owner === 'player' ? WORN.background : WORN.enemy;
-            for (const id of this.backgroundIds(p)) {
-                this.rollItems(p, pkg.backgrounds.get(id)?.items ?? [], this.rngFor('items', p.id, 'background', id), worn);
-                this.equipAll(p);
-            }
-        },
-        
-        /*  A piece of yours as character ch would be in block (characterBlock, if not
-            given), not on the board: for the character sheet to show. */
-        characterPiece: function(ch, block = this.characterBlock()) {
-            const p = {
-                type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase, trail:[]
-            };
-            this.makeCharacter(p, {name:'', description:'', ...ch}, block);
-            return p;
-        },
-        
-        /*  Gives piece p its species, backgrounds and profile, at full HP, with no status
-            effects; an enemy carrying what its profile and then its backgrounds give it
-            (and nothing else), with what it can equipped, and one of yours nothing (your
-            character gets what its backgrounds give it: see makeCharacter), with its
-            needs (see Needs.js). An enemy's profile is its table's for id (its enemyId's;
-            "creeper" if none), and its species speciesId if that's one of the profile's
-            (else its first). Yours are the species speciesId if there is one (else the
-            first playable one). Its backgrounds are backgrounds ([{id, picked}]), if
-            given; else an enemy's are its profile's block's, picked at random, and yours
-            the character block's, each pick its first choice. */
-        giveProfile: function(p, id, speciesId, backgrounds) {
-            const enemy = p.owner === 'enemy',
-                profile = enemy ? pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK : FALLBACK,
-                species = (enemy ? pkg.species.get(profile.species.includes(speciesId) ? speciesId : profile.species[0]) :
-                    pkg.species.get(speciesId) ?? pkg.species.list().find(s => s.playable)) ?? FALLBACK_SPECIES;
-            delete p.vitals; // (what its needs would do to its stats isn't its profile's)
-            delete p.background;
-            p.species = species.id;
-            backgrounds ??= enemy ?
-                this.fillSlots(this.backgroundSlots(profile.backgrounds, species.id, false), [], this.rngFor('background', p.id)) :
-                this.characterBackgrounds({species:species.id});
-            p.backgrounds = backgrounds.map(b => ({id:b.id, picked:b.picked}));
-            p.stats = {...this.baselineStats(species.id, this.backgroundIds(p)), ...profile.stats};
-            p.level = profile.level;
-            p.xp = 0;
-            delete p.xpPaid;
-            p.statPoints = {available:0, spent:0};
-            p.skillPoints = {available:0, spent:0};
-            // (Its own: its species' resistance and immunities go with them, see Combat.resistanceFor)
-            p.damage = structuredClone(profile.damage ?? species.damage);
-            p.penetration = structuredClone(profile.penetration);
-            p.armor = structuredClone(profile.armor);
-            p.resistance = structuredClone(profile.resistance);
-            p.immunities = structuredClone(profile.immunities);
-            p.fixedHp = profile.hp;
-            p.xpValue = profile.xp != null ? profile.xp * XP_UNIT : this.xpRule('xpValue', p);
-            // (An enemy's are what a character of its level would have: see Skills.js)
-            this.giveSkills(p, profile);
-            if (enemy) this.levelSkills(p);
-            this.giveVitals(p);
-            p.ap = 0;
-            p.effects = [];
-            p.inventory = {items:[]};
-            this.giveBody(p); // (its blood: see Liquids.js)
-            if (enemy) {
-                this.rollItems(p, profile.items, this.rngFor('items', p.id), WORN.enemy);
-                this.equipAll(p);
-                this.giveBackgroundItems(p);
-                this.noteMissiles(p); // (see Attacks.js)
-            } else {
-                this.giveNeeds(p);
-            }
-        },
-        
         // ---- Action points ----
         // A rule's formula (of a piece's level and stats) for piece p, in hundredths of a
         // point, rounded, and not below 0.
@@ -658,7 +142,7 @@
         }) {
             const action = this.actionCost(p);
             if (m.attack || !m.moves?.length) return action;
-            // (Each by its own height, for wading: see Liquids.wadeFactor)
+            // (Each by its own height, for wading: see Swimming.wadeFactor)
             const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y,
                 this.heightOf(this.pieces.get(id)))));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
@@ -836,7 +320,7 @@
         
         /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
             [{type, min, max, raw:[min, max]}], in the dice's order: its weapon's (what it
-            has equipped as its weapon: see Items.equipment), or if it has none (or one
+            has equipped as its weapon: see Equipment.equipment), or if it has none (or one
             without damage), its own; or with attack (a throw or shot: see Attacks.js),
             what's thrown or shot. Its damage bonus (its rule's) goes on the first; none
             below 0. */
@@ -1239,21 +723,6 @@
         updateMaxHp: function(p) {
             p.vitals.hp.setBounds(this.vitalBounds(p, 'hp'));
             this.syncHp(p);
-        },
-        
-        /*  The range piece p's stat can be in: [min, max], from its species. */
-        statRange: function(p, stat) {
-            return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).ranges[stat];
-        },
-        
-        /*  How tall piece p stands (anything with a species: an id), in meters: its
-            species' height (see Terrain.js, Heights). And an enemy of profile id's (the
-            default's, without one), as it would be made: its first species' (see
-            giveProfile). */
-        heightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
-        enemyHeight: function(id) {
-            const profile = pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK;
-            return (pkg.species.get(profile.species[0]) ?? FALLBACK_SPECIES).height;
         },
         
         /*  Piece p as it would be with the points of adds ({stat:n}) put into its stats: a

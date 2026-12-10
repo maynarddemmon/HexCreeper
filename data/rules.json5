@@ -332,7 +332,7 @@
 		// so falls that much less (a 60% climb 2 m up rolled 75 falls 1.7 m), and going down
 		// it was that far above the bottom (0.3 m), so falls that. Failing one up, it falls
 		// back to where it started.
-		// In a liquid (see js/hc/model/Liquids.js, climbRiseOf, fallCushion): a piece
+		// In a liquid (see js/hc/model/Swimming.js, climbRiseOf, fallCushion): a piece
 		// swimming climbs from as high as the liquid's surface (so in deep water it doesn't
 		// climb at all); wading, from the ground under it; up, to the ground (from 1 m of water
 		// up to 10 cm is a 0.9 m climb); and down, only as far as the surface of the liquid it
@@ -361,7 +361,7 @@
 		"swimDifficulty":"5 + 30 * load",
 		"swimCost":"2 + depth",
 		"swimExhaustion":1,
-		// Currents (see js/hc/model/Liquids.js, currentStep): how fast a current runs, cells a
+		// Currents (see js/hc/model/Swimming.js, currentStep): how fast a current runs, cells a
 		// turn, is currentSpeed, of rate, how fast the flow moves its liquid (what runs
 		// through a cell over how deep it is: the flow moves deep water slowly, a seventh of
 		// the difference in level a turn however deep it is, so this makes it more of it);

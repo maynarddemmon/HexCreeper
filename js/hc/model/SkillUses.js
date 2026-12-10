@@ -34,7 +34,7 @@
     
     Butchering ('butcher:<item id>', with Use): a piece of yours butchers a corpse on the
     ground on its cell or next to it (an item with remainsOf.species, not yet butchered)
-    whose species has a butchered table (see Combat.js), for an action: a check against its
+    whose species has a butchered table (see Characters.js), for an action: a check against its
     difficulty, and on a success, what its items roll to, given to the piece (what it
     can't carry falls under it). Either way, the corpse is butchered (item.butchered).
     
@@ -364,7 +364,7 @@
         /*  Piece p has fallen height meters, failing a climb (check, its Climbing check:
             see climbCheck, fallHeight) where it is now: it takes the fallDamage rule's HP
             (see Terrain.fallDamage, Game.damage; less, into a liquid there, see
-            Liquids.fallCushion), shown and logged. */
+            Swimming.fallCushion), shown and logged. */
         fall: function(p, height, check) {
             const hp = this.fallDamage(height, p.x, p.y);
             this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});

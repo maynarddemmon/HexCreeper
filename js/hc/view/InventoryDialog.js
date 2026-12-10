@@ -193,7 +193,7 @@
         /*  Shows it. opts:
                 title
                 describe()  what to show: [{ref, title, totals, open, expanded, rows}], a
-                    section for each holder (ref: what names it: see Items.reachHolder;
+                    section for each holder (ref: what names it: see Reach.reachHolder;
                     totals: {count, weight, volume}, what it holds, in
                     words, against what it can; open: whether what's in it can be got at;
                     expanded: whether what's in it shows, or null if it always does; gold:

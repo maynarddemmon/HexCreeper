@@ -261,7 +261,7 @@
             stepCost): its surface's moveCost (see surfaceAt, Solids.js), or 1, times its
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
             what its floor does once it's open), times its wading for a piece height meters tall
-            (a human's, if not given: see Liquids.wadeFactor). */
+            (a human's, if not given: see Swimming.wadeFactor). */
         moveCostAt: function(x, y, height) {
             // (On a ramp, its deck's, not what's under it: see Fixtures.js, ramp)
             return (this.rampAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) *
@@ -296,7 +296,7 @@
         isClimb: function(rise, p) {return Math.abs(rise) > this.stepHeightOf(p) + 1e-9;},
         
         /*  The most piece p steps up or down without climbing, in meters: the stepHeight
-            rule's, of how tall it is (see Combat.heightOf; null: the fallback species'), at
+            rule's, of how tall it is (see Characters.heightOf; null: the fallback species'), at
             least 0. Remembered for each species while the rule's the same: every step asks. */
         stepHeightOf: function(p) {
             const rules = this.gameMap.rules,
@@ -318,7 +318,7 @@
             than interactOf's up above where it stands, nor more than its down below, or
             with tall, the meters what's there stands, a piece, any of it, feet to head:
             whatever it does by hand), 'down' (one next to it lower than that: only to put
-            things down there, or pour; see Items.reachHolders, pourProblem), or null (one
+            things down there, or pour; see Reach.reachHolders, pourProblem), or null (one
             higher than that, or further off). */
         reachOf: function(p, x, y, tall = 0, at = p) {
             if (x === at.x && y === at.y) return 'hand';
@@ -329,7 +329,7 @@
         
         /*  How far piece p's hands reach, in meters above and below the ground it stands
             on: {up, down}, the interactUp and interactDown rules', of how tall it is (see
-            Combat.heightOf). */
+            Characters.heightOf). */
         interactOf: function(p) {
             const height = this.heightOf(p),
                 of = rule => Math.max(0, this.rule(rule, {height}) || 0);
@@ -396,8 +396,8 @@
         
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
             (moveCostAt: its wading for a piece height meters tall, a human if not given: see
-            Liquids.wadeFactor) times its climb (climbFactor, of its climb in a liquid: see
-            Liquids.climbRiseOf). */
+            Swimming.wadeFactor) times its climb (climbFactor, of its climb in a liquid: see
+            Swimming.climbRiseOf). */
         stepCost: function(ax, ay, bx, by, height) {
             return this.moveCostAt(bx, by, height) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height));
         },
@@ -406,7 +406,7 @@
             piece going from where posOf(id) has it ([x, y]: where it is, if not given; the
             enemies' planning gives where it would be): [{id, rise, difficulty}] (see
             climbDifficulty), each piece's whose step is a climb for it (see isClimb; in a
-            liquid, see Liquids.climbRiseOf). */
+            liquid, see Swimming.climbRiseOf). */
         climbsOf: function(moves, posOf = id => {
             const q = this.pieces.get(id);
             return [q.x, q.y];
@@ -429,7 +429,7 @@
         
         /*  What falling height meters does to a piece: the fallDamage rule's HP, whole, at
             least 0; onto cell (x, y), if given, less a liquid's cushion there (see
-            Liquids.fallCushion), rounded. */
+            Swimming.fallCushion), rounded. */
         fallDamage: function(height, x, y) {
             const v = this.rule('fallDamage', {height}),
                 hp = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
@@ -437,7 +437,7 @@
         },
         
         /*  How high piece p's eyes are above the ground it stands on, in meters: the
-            eyeHeight rule's, of how tall it is (see Combat.heightOf). Remembered for each
+            eyeHeight rule's, of how tall it is (see Characters.heightOf). Remembered for each
             species while the rule's the same: sight asks of each of your pieces each time
             (see Sight.js). */
         eyeHeightOf: function(p) {
@@ -463,7 +463,7 @@
         /*  How much room there is above the ground on (x, y), in meters: from its top up to
             its map's ceiling (see GameMap.frame); none on a wall. And whether piece p
             (anything with a species) has room to stand there: it's no taller (see
-            Combat.heightOf). */
+            Characters.heightOf). */
         headroomAt: function(x, y) {
             const top = this.terrainAt(x, y)?.top ?? 0;
             return Math.max(0, (this.mapAt(x, y) ?? this.gameMap).frame().ceiling - top) / STEPS;
@@ -727,7 +727,7 @@
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
                 // Cell (nx, ny), from which a step onto a cell d from the sources goes up or
                 // down to its height, top (down, only to surface, a liquid's on it, in steps:
-                // see Liquids.climbRiseOf; they keep off where they'd swim), and costs onto
+                // see Swimming.climbRiseOf; they keep off where they'd swim), and costs onto
                 // (times its climb: not rounded) and
                 // added (see below; flat, all of it, with no climb), if that's nearer than it's
                 // been reached yet (no step costs less than a tenth, so what was reached no

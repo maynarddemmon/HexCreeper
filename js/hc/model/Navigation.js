@@ -102,7 +102,7 @@
                     const k = this.key(x, y), seen = this.hasSeen(k);
                     if (seen) known.add(nk);
                     // (Not where there's no room for p: see Terrain.roomFor)
-                    // (Not where it'd swim: see Liquids.mustSwim)
+                    // (Not where it'd swim: see Swimming.mustSwim)
                     v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) &&
                         this.roomFor(p, x, y) ? pieceCost(k, x, y) :
                         this.stepOpens(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) ? pieceCost(k, x, y) + TENTHS :

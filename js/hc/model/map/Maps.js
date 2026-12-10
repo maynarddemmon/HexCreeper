@@ -130,7 +130,7 @@
             surfaces to pkg.surfaces and its surface mixes to pkg.surfaceMix (see Solids.js), its
             fixtures to pkg.fixtures (see Fixtures.js), its items to pkg.items (see
             Items.js), its species and backgrounds to
-            pkg.species and pkg.backgrounds (see Combat.js), its skills to pkg.skills (see
+            pkg.species and pkg.backgrounds (see Characters.js), its skills to pkg.skills (see
             Skills.js), and its enemies and groups to pkg.enemies and pkg.enemyGroups (see
             Enemies.js). */
         loadIndex: callback => {

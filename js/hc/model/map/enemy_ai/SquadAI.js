@@ -381,7 +381,7 @@
             // Player pieces (static during planning), and each one's line up to its top,
             // for the chance it's still there.
             const players = this.game.piecesOf('player'),
-                // (Where the squad's shortest would swim, it keeps off: see Liquids.mustSwim)
+                // (Where the squad's shortest would swim, it keeps off: see Swimming.mustSwim)
                 shortest = Math.min(...squad.map(p => this.game.heightOf(p))),
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,

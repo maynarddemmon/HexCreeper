@@ -115,7 +115,7 @@
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
             rnum('linkRange', 1, 20),       // the farthest a linked piece can get from the one it's linked to
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Skills.awardXp)
-            // Character creation (see Combat.characterProblem): the stat points to spend, and
+            // Character creation (see Characters.characterProblem): the stat points to spend, and
             // how far a stat can go below and above its species' typical value.
             rnum('creationPoints', 0, 30),
             rnum('creationNegAdj', 0, 15),
@@ -185,7 +185,7 @@
             rexpr('pieceInLine', STAT_VARS),
             rexpr('ammoBreak', STAT_VARS),
             // What's taken from accuracy (or defense) when a piece's stats are outside what
-            // its equipment requires (see Items.misfitOf), of misfit, how many points
+            // its equipment requires (see Equipment.misfitOf), of misfit, how many points
             rexpr('misfitPenalty', ['misfit']),
             rexpr('xpToLevel', STAT_VARS),
             rexpr('xpValue', STAT_VARS),
@@ -244,7 +244,7 @@
             // the climber for, how much of a failed climb's height it falls (of miss, how far
             // its d100 roll was over its chance: see SkillUses.fallHeight), what a fall does
             // (HP, of the meters fallen), and how much of that the liquid fallen into takes off
-            // (of how deep it is, m, and its density, water 1: see Liquids.fallCushion)
+            // (of how deep it is, m, and its density, water 1: see Swimming.fallCushion)
             rexpr('stepHeight', ['height']),
             rexpr('climbCost', CLIMB_VARS),
             rexpr('climbDifficulty', CLIMB_VARS),
@@ -253,22 +253,22 @@
             rexpr('fallDamage', ['height']),
             rexpr('fallCushion', ['depth', 'density']),
             // Wading: the deepest liquid (a share of a piece's height) it wades through, and
-            // what a step into liquid costs, times its surface's (see Liquids.wadeFactor)
+            // what a step into liquid costs, times its surface's (see Swimming.wadeFactor)
             rnum('wadeDepth', 0, 1, 0.05),
             rexpr('wadeCost', WADE_VARS),
             // Swimming: the check's difficulty (of the depth, as for wading, and the share of
             // its most the piece carries, load), a step's cost, and the turns' exhaustion
-            // failing it (see Liquids.swimStep)
+            // failing it (see Swimming.swimStep)
             rexpr('swimDifficulty', ['depth', 'load']),
             rexpr('swimCost', WADE_VARS),
             rnum('swimExhaustion', 0, 10),
             // A current: how fast it runs, cells a turn (of rate, how fast the flow moves the
-            // liquid: what runs through a cell over how deep it is: see Liquids.currentSpeed);
+            // liquid: what runs through a cell over how deep it is: see Swimming.currentSpeed);
             // the chance a turn it pushes a piece a cell (no more than how fast it runs: of the
             // depth, as for wading, its speed, the liquid's density, water 1, and flow, how
             // runny, water 1, and how much the piece weighs, kg, with what it carries), and
             // the least share of its height it's in and the least speed (cells a turn) it
-            // takes (see Liquids.currentStep)
+            // takes (see Swimming.currentStep)
             rexpr('currentSpeed', ['rate']),
             rexpr('currentPush', ['depth', 'speed', 'density', 'flow', 'weight']),
             rnum('currentPushDepth', 0, 1, 0.05),
@@ -319,7 +319,7 @@
             // turns it rested or slept (restTurns, sleepTurns: see Needs.startCooldowns)
             rexpr('restCooldown', COOLDOWN_VARS),
             rexpr('sleepCooldown', COOLDOWN_VARS),
-            // Bodies (see Liquids.js): how drunk a piece is, of the alcohol and blood in it,
+            // Bodies (see Bodies.js): how drunk a piece is, of the alcohol and blood in it,
             // mL; how much of its alcohol goes each turn, of its blood and its level and
             // stats; what a wound bleeds, and healing makes back, of the HP lost (or healed),
             // its max HP, and its whole blood, mL
@@ -332,7 +332,7 @@
             // What a piece can carry (see Items.js): the most stacks (each its kind's
             // capacity), grams and cubic centimeters, of its level and stats (and the
             // stacks of its slots too: its species', with its backgrounds' slotAdj: see
-            // Combat.slotsOf).
+            // Characters.slotsOf).
             rexpr('carryCapacity', [...STAT_VARS, 'slots']),
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),

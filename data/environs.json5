@@ -215,7 +215,7 @@
 	// so a millimeter deep is a liter. Each makes the surface of its id, but frost (frozen
 	// floor). A patch of one with liquid in it (a pool) is carved as a basin, as deep as its
 	// liquid, so it lies level with the lowest ground round it and stays (see
-	// js/hc/model/map/tile/CavernsTileGenerator.js: basinTop).
+	// js/hc/model/map/tile/CavernsCells.js: basinTop).
 	"surfaceMixes":{
 		"loose_stone":{"gravel":30},
 		"mud":{"dirt":40, "water":8},
