@@ -112,12 +112,10 @@
         },
         
         /** @private Piece p has done a skill's thing (see above): logged (entry, with a and
-            the turn), shown over (x, y) as text, then its action spent. */
+            the turn), and shown over (x, y) as text. */
         usedSkill: function(p, entry, x, y, text) {
             this.logCombat({a:this.whoOf(p), ...entry});
             this.fx(x, y, text, entry.success ? '--gain' : '--miss', {});
-            this.spend(p);
-            this.afterPlayerAction();
         },
         
         // ---- First Aid ----
@@ -146,8 +144,7 @@
             carries could treat (see treatKinds, treatable); p has the points, and isn't
             asleep. */
         canTreat: function(p, q, kind = null, woundId = null) {
-            return !this.over && p?.owner === 'player' && q?.owner === 'player' &&
-                this.inReach(p, q.x, q.y, this.heightOf(q)) && this.canAfford(p) &&
+            return this.canAct(p) && q?.owner === 'player' && this.inReach(p, q.x, q.y, this.heightOf(q)) &&
                 this.treatKinds(p).some(k => (kind === null || k === kind) &&
                     this.treatable(q, k).some(w => woundId === null || w.id === woundId));
         },
@@ -208,8 +205,7 @@
             critical, or a critical one worse by kind's fumble range, rolled (see
             Vitals.worsenWound: that can kill). Logged, and shown. Returns whether it did. */
         playerTreat: function(p, q, kind, woundId) {
-            const done = this.canTreat(p, q, kind, woundId);
-            if (done) {
+            return this.doAction(p, this.canTreat(p, q, kind, woundId), null, () => {
                 const wound = q.wounds.find(w => w.id === woundId),
                     item = pkg.items.get(kind),
                     difficulty = this.treatDifficulty(wound),
@@ -246,10 +242,7 @@
                     this.bleed(q, lost);
                     this.hurt(q, Math.ceil(lost), null);
                 }
-                if (this.pieces.has(p.id)) this.spend(p);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Lockpicking ----
@@ -257,10 +250,8 @@
             it (in reach: see Terrain.reachOf), locked; p is trained in Lockpicking, has a
             lock pick and the points. */
         canPickLock: function(p, f) {
-            return !this.over && p?.owner === 'player' && f?.revealedAt != null && !!f.state?.locked &&
-                this.adjacent(p, f) && this.inReach(p, f.x, f.y) && this.canUseSkill(p, SKILL_LOCKPICKING) &&
-                this.countOf(p, ITEM_LOCK_PICK) > 0 &&
-                this.canAfford(p);
+            return this.canAct(p) && f?.revealedAt != null && !!f.state?.locked && this.adjacent(p, f) &&
+                this.inReach(p, f.x, f.y) && this.canUseSkill(p, SKILL_LOCKPICKING) && this.countOf(p, ITEM_LOCK_PICK) > 0;
         },
         
         /*  How likely (%) piece p's lock pick is to break, each try: the lockPickBreak rule's,
@@ -274,8 +265,7 @@
             a check against its lockDifficulty (XP only on a success), unlocking it on a
             success; then its pick may break (see lockPickBreak). Returns whether it tried. */
         playerPickLock: function(p, f) {
-            const done = this.canPickLock(p, f);
-            if (done) {
+            return this.doAction(p, this.canPickLock(p, f), null, () => {
                 const {success, roll, chance} = this.skillCheck(p, SKILL_LOCKPICKING, f.lockDifficulty ?? 0, 'success'),
                     broke = this.combatRoll() * 100 < this.lockPickBreak(p),
                     what = this.fixtureType(f).name;
@@ -286,8 +276,7 @@
                 if (broke) this.removeKind(p, ITEM_LOCK_PICK, 1);
                 this.usedSkill(p, {kind:'pick-lock', what, success, roll, chance, broke}, f.x, f.y,
                     i18n(success ? 'fx-unlocked' : 'fx-still-locked') + (broke ? ' ' + i18n('fx-pick-broke') : ''));
-            }
-            return done;
+            });
         },
         
         // ---- Butchering ----
@@ -295,7 +284,7 @@
             next to it (in reach: see Terrain.reachOf): items with remainsOf.species, not
             butchered, whose species has a butchered table, if p has the points. */
         butcherables: function(p, x, y) {
-            if (this.over || p?.owner !== 'player' || !this.canAfford(p) || !this.inReach(p, x, y)) return [];
+            if (!this.canAct(p) || !this.inReach(p, x, y)) return [];
             return (this.groundAt(x, y)?.inventory.items ?? [])
                 .filter(it => !it.butchered && pkg.species.get(it.remainsOf?.species)?.butchered);
         },
@@ -305,9 +294,8 @@
             success, what its butchered table rolls to, given to p. The corpse is butchered
             either way. Returns whether it did. */
         playerButcher: function(p, x, y, id) {
-            const it = this.butcherables(p, x, y).find(i => i.id === id),
-                done = !!it;
-            if (done) {
+            const it = this.butcherables(p, x, y).find(i => i.id === id);
+            return this.doAction(p, !!it, null, () => {
                 const table = pkg.species.get(it.remainsOf.species).butchered,
                     what = this.itemName(it),
                     {success, roll, chance} = this.skillCheck(p, SKILL_BUTCHERING, table.difficulty),
@@ -315,8 +303,7 @@
                 it.butchered = true;
                 this.usedSkill(p, {kind:'butcher', what, success, roll, chance, got}, x, y,
                     got.length ? got.join(', ') : i18n('fx-nothing'));
-            }
-            return done;
+            });
         },
         
         // ---- Harvesting ----
@@ -324,8 +311,8 @@
             (see Fixtures.js), grown, on its cell or next to it (in reach: see
             Terrain.reachOf), and p has the points. */
         canHarvest: function(p, f) {
-            return !this.over && p?.owner === 'player' && f?.revealedAt != null && !!this.fixtureType(f).harvest &&
-                !!f.state?.grown && this.inReach(p, f.x, f.y) && this.canAfford(p);
+            return this.canAct(p) && f?.revealedAt != null && !!this.fixtureType(f).harvest && !!f.state?.grown &&
+                this.inReach(p, f.x, f.y);
         },
         
         /*  Piece p of yours harvests fixture f (see canHarvest), for an action: a check
@@ -333,8 +320,7 @@
             what its items roll to, given to p. Either way it's picked, and grows back
             regrow turns later (regrowAt). Returns whether it did. */
         playerHarvest: function(p, f) {
-            const done = this.canHarvest(p, f);
-            if (done) {
+            return this.doAction(p, this.canHarvest(p, f), null, () => {
                 const harvest = this.fixtureType(f).harvest,
                     rng = this.rngFor('harvest', this.key(f.x, f.y), this.turn),
                     {success, roll, chance} = this.skillCheck(p, SKILL_HARVESTING, harvest.difficulty,
@@ -346,8 +332,7 @@
                 f.harvested = true;
                 this.usedSkill(p, {kind:'harvest', what:this.fixtureType(f).name, success, roll, chance, got}, f.x, f.y,
                     got.length ? got.join(', ') : i18n('fx-nothing'));
-            }
-            return done;
+            });
         },
         
         // ---- Climbing ----

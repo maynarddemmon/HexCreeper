@@ -219,8 +219,7 @@
             taken from a stack goes back where it was, stacking with any called the same
             (see soakAdjective). Returns whether it did. */
         playerSoak: function(p, id, ref = null) {
-            const done = !this.soakProblem(p, id, ref);
-            if (done) {
+            return this.doAction(p, !this.soakProblem(p, id, ref), () => this.soakCost(p), () => {
                 const {item, holder} = this._absorbent(p, id),
                     source = this._soakSource(p, item, ref),
                     one = item.count > 1 ? this.takeOut(holder, item, 1) : item,
@@ -231,10 +230,7 @@
                     this.liquidShares({parts:taken}), Parts.total(taken)
                 ))), '--heal', {});
                 this.tidyAround(p);
-                this.spend(p, this.soakCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Wringing out ----
@@ -307,8 +303,7 @@
             has room for, joining what's there (a cell's: see Terrain.addToMix). Returns
             whether it did. */
         playerWring: function(p, id, to) {
-            const done = !this.wringProblem(p, id, to);
-            if (done) {
+            return this.doAction(p, !this.wringProblem(p, id, to), () => this.wringCost(p), () => {
                 const {item} = this.findItem(p, id),
                     flask = typeof to === 'string' ? this._flasksInReach(p).find(f => FLASK + f.id === to) : null,
                     ml = flask ? Math.min(this._wringable(item), this.fitCount(flask, this._soakedLiquid(item, 1e9))) :
@@ -322,10 +317,7 @@
                 } else {
                     this.addToMix(to.x, to.y, out.parts);
                 }
-                this.spend(p, this.wringCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Drinking from it ----
@@ -369,17 +361,15 @@
         /*  Piece p drinks from item id (see suckDrink), if it can (see suckProblem): it
             sucks a dose out of it. Returns whether it did. */
         playerSuck: function(p, id) {
-            const done = !this.suckProblem(p, id);
-            if (done) {
+            // (It spends before it drinks: see below)
+            return this.doAction(p, !this.suckProblem(p, id), false, () => {
                 const {item} = this.findItem(p, id), drink = this.suckDrink(p, id);
                 Parts.subtract(item.soaked, drink.parts);
                 this._tidySoaked(item);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this.consume(p, drink, drink.count); // (last: it can kill p)
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Drying ----

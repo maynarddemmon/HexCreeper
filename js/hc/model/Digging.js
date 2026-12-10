@@ -127,8 +127,7 @@
             hit roll, then its damage (see damageFloor), or a miss (a fumble's: see
             Combat.fumble). Returns whether it did. */
         playerDig: function(p, x, y) {
-            const done = !this.digProblem(p, x, y);
-            if (done) {
+            return this.doAction(p, !this.digProblem(p, x, y), null, () => {
                 const chance = this.digHitChance(p, x, y),
                     outcome = this.outcomeOf(rollD100(() => this.combatRoll()), chance, this.critOdds(p, null, chance));
                 if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
@@ -138,10 +137,7 @@
                     if (outcome === OUTCOME_CRIT) this.fx(x, y, i18n('fx-crit'), '--dmg', {});
                     this.damageFloor(x, y, p, outcome === OUTCOME_CRIT);
                 }
-                if (this.pieces.has(p.id)) this.spend(p);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  A blow by attacker at the ground at (x, y) that hits (crit: a critical hit): its
@@ -227,8 +223,7 @@
         
         /*  Whether piece p could shovel anything now. */
         canShovel: function(p) {
-            return p?.owner === 'player' && !this.over && this.canAfford(p, this.shovelCost(p)) &&
-                this.shovelSources(p).length > 0 && this._shovelCells(p).length > 1;
+            return this.canAct(p, 'shovelCost') && this.shovelSources(p).length > 0 && this._shovelCells(p).length > 1;
         },
         
         // (What shovelling costs: shovelCost, see Combat.js, ACTION_COSTS.)
@@ -251,8 +246,7 @@
             heavier than what's left of that stays), left there (see Collect.js). Returns
             whether it did. */
         playerShovel: function(p, x, y, tx, ty) {
-            const done = !this.shovelProblem(p, x, y, tx, ty);
-            if (done) {
+            return this.doAction(p, !this.shovelProblem(p, x, y, tx, ty), () => this.shovelCost(p), () => {
                 const from = this.groundAt(x, y), to = this.groundAt(tx, ty, true), moved = [];
                 let room = this.shovelOf(p);
                 for (const it of [...from.inventory.items]) {
@@ -269,10 +263,7 @@
                 this.tidyGround(x, y);
                 this.fx(tx, ty, i18n('fx-shovel'), '--place-ink', {});
                 this.logCombat({kind:'shovel', a:this.whoOf(p), what:moved.join(', ')});
-                this.spend(p, this.shovelCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         }
     });
 })(hc);

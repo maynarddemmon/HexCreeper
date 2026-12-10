@@ -102,7 +102,7 @@
         /*  Whether piece p could collect now (see above): yours, not resting or asleep, no
             enemy in sight, and the points for a take. */
         canCollect: function(p) {
-            return !this.over && p?.owner === 'player' && !this.isDown(p) && this.canAfford(p, this.takeCost(p)) &&
+            return this.canAct(p, 'takeCost') && !this.isDown(p) &&
                 !this.piecesOf('enemy').some(e => this.inSight(e.x, e.y));
         },
         
@@ -129,6 +129,13 @@
                 this.logCombat({kind:'collect', a:this.whoOf(p), what:label});
             }
             return !!c;
+        },
+        
+        /*  Piece p of yours collects what it would next (see collectOnce), as an action of
+            yours (see Game.doAction): Explore's. Returns whether it did. */
+        playerCollect: function(p) {
+            // (It spends as it collects)
+            return this.doAction(p, true, false, () => this.collectOnce(p));
         },
         
         /*  Marks the corpses on piece p's cell or next to it (in reach: see

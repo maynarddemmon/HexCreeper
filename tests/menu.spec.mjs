@@ -1,13 +1,13 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
-// The items' labels (as the game words them), each with its key (Place's cost as the test
-// rules make it for two pieces of level 1)
-const ITEMS = [
+// The items' ids, each with its key; and their labels, as the game words them (Place's cost as
+// the test rules make it for two pieces of level 1)
+const IDS = [
     ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
     ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['shovel', '⇧M'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'], ['place', 'P'],
     ['attach', 'L'], ['detach', 'B'], ['snake', '⇧N'], ['tree', '⇧T']
-].map(([id, key]) => T('btn-' + id, 5) + ` (${key})`);
+], ITEMS = IDS.map(([id, key]) => T('btn-' + id, 5) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -156,6 +156,14 @@ test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or 
         await page.mouse.click(...await cellOnPage(page, 5, 5));
         expect(await now()).toEqual(before);
     }
+});
+
+test('the menu\'s items are what a piece can do on the board, as the game has it (but a move), and its own', async ({page}) => {
+    await startGame(page);
+    const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
+    // (The menu's own: looking at the piece, going by itself, throwing, placing a piece, formations)
+    const own = ['sheet', 'inventory', 'goto', 'explore', 'throw', 'place', 'snake', 'tree'];
+    expect([...actions.filter(id => id !== 'move'), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 
 test('each menu item with a key shows it after its label', async ({page}) => {

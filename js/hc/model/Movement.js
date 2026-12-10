@@ -434,7 +434,7 @@
         // planSquad).
         swapTargets: function(p) {
             let out = [];
-            if (!this.over && p?.owner === 'player' && this.canMove(p)) {
+            if (this.canAct(p)) {
                 const view = this.boardView();
                 out = this.piecesOf('player').filter(q => q !== p && this.canMove(q) && this.swapOk(view, p.id, q.id));
             }
@@ -442,16 +442,11 @@
         },
         canSwap: function(p) {return this.swapTargets(p).length > 0;},
         playerSwap: function(p, q) {
-            let done = false;
-            if (this.swapTargets(p).includes(q)) {
+            return this.doAction(p, this.swapTargets(p).includes(q), null, () => {
                 this.swapPieces(p, q);
-                this.spend(p);
-                this.spend(q);
+                this.spend(q); // (and p, as for any action)
                 this.fx(p.x, p.y, 'swap', '--place-ink', {});
-                this.afterPlayerAction();
-                done = true;
-            }
-            return done;
+            });
         },
         
         // ---- Jump ----
@@ -563,20 +558,15 @@
         // jumpCells: drops). Enemies can jump too (see planSquad), not down past a step.
         jumpTargets: function(p) {
             let out = [];
-            if (p?.owner === 'player' && this.canAfford(p)) {
+            if (this.canAct(p)) {
                 out = this.jumpCells(this.boardView(), p.id, false, true);
             }
             return out;
         },
         canJump: function(p) {return this.jumpTargets(p).length > 0;},
         playerJump: function(p, x, y) {
-            let done = false;
-            if (this.jumpTargets(p).some(c => c.x === x && c.y === y) && this.jumpPiece(p, x, y, true)) {
-                this.spend(p);
-                this.afterPlayerAction();
-                done = true;
-            }
-            return done;
+            return this.doAction(p, this.jumpTargets(p).some(c => c.x === x && c.y === y), null,
+                () => this.jumpPiece(p, x, y, true));
         },
         
         /*  A view of the board as it is, for resolveStep. With avoidHarm, harm
@@ -668,54 +658,54 @@
                         ![...landed.values()].some(([lx, ly]) => lx === cx && ly === cy) &&
                         (!this.pieceAt(cx, cy) || leaving.has(k));
                 };
-            this.withMap(target, () => {
-                this.arrival = {...dest, piece:p};
-                this.gameMap.tileGenerator.piecesMoved();
-                this.arrival = null;
-                const at = pkg.teleporters.landing(dest, dx, dy, free(p));
-                if (!at) return;
-                landed.set(p, at);
-                for (const q of group.slice(1)) {
-                    const seen = this.wayTo(p, q).to,
-                        there = {x:at[0] + seen.x - p.x, y:at[1] + seen.y - p.y},
-                        spot = pkg.teleporters.landing(there, dx, dy, free(q));
-                    if (spot) landed.set(q, spot);
-                }
-            });
-            const to = landed.get(p);
-            if (!to) {
-                this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
-                return false;
-            }
-            // Its link above breaks, and so does every link that doesn't go with it or ends
-            // up too long (alone, all of them: see Teleporters.js)
-            const range = target.rules.linkRange,
-                cut = [...group, ...this.children(p).filter(q => !group.includes(q))].filter(q => {
-                    if (q === p) return !!q.parentId;
-                    const parent = this.pieces.get(q.parentId);
-                    return landed.has(q) !== landed.has(parent) ||
-                        (landed.has(q) && this._dist(landed.get(q), landed.get(parent)) > range);
+            return this.doAction(p, true, () => cost, () => {
+                this.withMap(target, () => {
+                    this.arrival = {...dest, piece:p};
+                    this.gameMap.tileGenerator.piecesMoved();
+                    this.arrival = null;
+                    const at = pkg.teleporters.landing(dest, dx, dy, free(p));
+                    if (!at) return;
+                    landed.set(p, at);
+                    for (const q of group.slice(1)) {
+                        const seen = this.wayTo(p, q).to,
+                            there = {x:at[0] + seen.x - p.x, y:at[1] + seen.y - p.y},
+                            spot = pkg.teleporters.landing(there, dx, dy, free(q));
+                        if (spot) landed.set(q, spot);
+                    }
                 });
-            for (const q of cut) q.parentId = null;
-            if (cut.length) this.recomputeRanks();
-            const from = [p.x, p.y],
-                was = this.gameMap;
-            // (Into another map: it's the current one now, the piece's: see Game.Maps in play)
-            this.gameMap = target;
-            this.applyMoves(p, [...landed].map(([q, [lx, ly]]) => [q.id, lx, ly]), 'teleport');
-            for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n('fx-teleported') : '', '--place-ink', {});
-            this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length, carried:landed.size - 1});
-            // (Into another map: its name, over it, and in the log; and the maps bridged to
-            // it are in play, see Game.makeBridged)
-            if (target !== was) {
-                this.makeBridged();
-                this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
-                this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
-            }
-            this.teleported = {id:p.id, from, to, mapId:target.id};
-            this.spend(p, cost);
-            this.afterPlayerAction();
-            return true;
+                const to = landed.get(p);
+                if (!to) {
+                    this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
+                    return false;
+                }
+                // Its link above breaks, and so does every link that doesn't go with it or
+                // ends up too long (alone, all of them: see Teleporters.js)
+                const range = target.rules.linkRange,
+                    cut = [...group, ...this.children(p).filter(q => !group.includes(q))].filter(q => {
+                        if (q === p) return !!q.parentId;
+                        const parent = this.pieces.get(q.parentId);
+                        return landed.has(q) !== landed.has(parent) ||
+                            (landed.has(q) && this._dist(landed.get(q), landed.get(parent)) > range);
+                    });
+                for (const q of cut) q.parentId = null;
+                if (cut.length) this.recomputeRanks();
+                const from = [p.x, p.y],
+                    was = this.gameMap;
+                // (Into another map: it's the current one now, the piece's: see Game.Maps in
+                // play)
+                this.gameMap = target;
+                this.applyMoves(p, [...landed].map(([q, [lx, ly]]) => [q.id, lx, ly]), 'teleport');
+                for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n('fx-teleported') : '', '--place-ink', {});
+                this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length, carried:landed.size - 1});
+                // (Into another map: its name, over it, and in the log; and the maps bridged
+                // to it are in play, see Game.makeBridged)
+                if (target !== was) {
+                    this.makeBridged();
+                    this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
+                    this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
+                }
+                this.teleported = {id:p.id, from, to, mapId:target.id};
+            });
         },
         
         /*  The last teleport of one of your pieces (see teleportStep), {id, from, to, mapId}

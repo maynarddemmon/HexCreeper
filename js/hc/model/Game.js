@@ -21,7 +21,32 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, rollD100} = pkg;
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, rollD100} = pkg,
+        
+        /*  What a piece of yours can do on the board on its turn, by id: a move (a click or a
+            key), and what the piece menu's items of the same ids do (see App.js, menuItems).
+            Each has its check (can: the name of the game's method that says whether piece p
+            can now; it enables the menu's item, but for Attack, which is always there to
+            show the piece's range) and whether being able to keeps the turn from ending by
+            itself (keepsTurn: see afterPlayerAction; resting and sleeping cost nothing, so
+            they don't). The turn's end asks them in this order. The menu's other items look
+            at the piece, send it off by itself, throw, place a piece (which keeps the turn
+            while there's gold for one) or form up. */
+        PIECE_ACTIONS = {
+            move:{can:'hasMoves', keepsTurn:true},
+            detach:{can:'canDetach', keepsTurn:true},
+            attach:{can:'canAttach', keepsTurn:true},
+            swap:{can:'canSwap', keepsTurn:true},
+            jump:{can:'canJump', keepsTurn:true},
+            rally:{can:'canRally', keepsTurn:true},
+            attack:{can:'canAttack', keepsTurn:true},
+            use:{can:'canUse', keepsTurn:true},
+            dig:{can:'canDig', keepsTurn:true},
+            shovel:{can:'canShovel', keepsTurn:true},
+            rest:{can:'canRest', keepsTurn:false},
+            sleep:{can:'canSleep', keepsTurn:false}
+        },
+        KEEPS_TURN = Object.keys(PIECE_ACTIONS).filter(id => PIECE_ACTIONS[id].keepsTurn);
     
     // ---------------------------------------------------------------------------
     // Game state
@@ -42,7 +67,8 @@
                 tileGenerator:{type:'proximity', attrs:{}},
                 spawnGenerator:{type:'proximity', attrs:{}},
                 enemyAI:{type:'squad', attrs:{}}
-            }
+            },
+            PIECE_ACTIONS
         },
         
         initialize: function() {
@@ -380,6 +406,9 @@
             return out;
         },
         
+        // Has piece p a move it can make now (see legalMoves)?
+        hasMoves: function(p) {return this.legalMoves(p).length > 0;},
+        
         // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
         // optionally refuse to step any piece that moves onto an active harm tile, or (not
         // climbing) to make a climb (see Terrain.hardestClimb).
@@ -567,11 +596,9 @@
             if (step !== undefined) return !!step && this.playerUse(piece, x, y, step.action);
             const m = piece?.owner === 'player' ? this.findMove(piece, x, y, mode) : null;
             if (!m) return false;
+            // (What it costs from where it is, before it goes)
             const cost = this.moveCost(piece, m);
-            if (!this.act(piece, x, y, mode)) return false;
-            this.spend(piece, cost);
-            this.afterPlayerAction();
-            return true;
+            return this.doAction(piece, true, () => cost, () => this.act(piece, x, y, mode));
         },
         
         // ---- Attack ----
@@ -605,7 +632,7 @@
             could do it any harm), or throwing, with nothing there (target null: what's
             thrown lands there). None if it isn't yours or hasn't the points. */
         attackTargets: function(p, throwing = null) {
-            if (p?.owner !== 'player' || !this.canAfford(p)) return [];
+            if (!this.canAct(p)) return [];
             const out = [],
                 reach = Math.max(1, ...(this.rangeBands(p, throwing)?.bands ?? []).map(b => b.to)),
                 kit = this.attackKit(p, throwing),
@@ -637,7 +664,7 @@
             could break (see attackAt). For the turn ending by itself (and quicker than
             attackTargets). */
         canAttack: function(p) {
-            return p?.owner === 'player' && this.canAfford(p) &&
+            return this.canAct(p) &&
                 (this.piecesOf('enemy').some(e => this.attackOption(p, e)) ||
                     this.neighbors(p.x, p.y).some(([x, y]) => {
                         const hit = this.attackAt(p, x, y);
@@ -650,18 +677,38 @@
             Attacks.strikeThing), or throwing at a cell with nothing to hit, one of what it
             throws lands there. Returns whether it did. */
         playerAttack: function(p, x, y, throwing = null) {
-            const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
-                done = !!t;
-            if (done) {
+            const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y);
+            return this.doAction(p, !!t, null, () => {
                 if (t.target) {
                     this.applyHits(p, [{attacker:p, target:t.target, solid:t.solid, fixture:t.fixture, attack:t.attack}]);
                 } else {
                     this.flight(p, t.attack, x, y, () => this.spendMissile(p, t.attack, x, y));
                 }
-                if (this.pieces.has(p.id)) this.spend(p);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
+        },
+        
+        // ---- Your actions ----
+        /*  Piece p of yours does an action (every player* method's but rest's and sleep's,
+            which cost nothing: see Needs.js), if ok says it can (its checks: the *Problem
+            methods, can* and *Targets, see Combat.canAct). act does it (or says false: it
+            couldn't after all, and that's all). Then p spends what it cost, if it's still
+            there (an action can kill it): cost(), worked out once it's done; an action's if
+            cost is null; nothing if it's false (it spends at a moment of its own, saying so,
+            or it's paid for in gold). Then comes what follows each of your actions (see
+            afterPlayerAction). Whatever its checks say, nothing's done once the game's over,
+            or by a piece that isn't yours. Returns whether it did. */
+        doAction: function(p, ok, cost, act) {
+            if (!ok || this.over || p?.owner !== 'player' || act() === false) return false;
+            if (cost !== false && this.pieces.has(p.id)) this.spend(p, cost?.());
+            this.afterPlayerAction();
+            return true;
+        },
+        
+        /*  Whether piece p can do what PIECE_ACTIONS has as id now (see above). */
+        canDo: function(id, p) {
+            const a = PIECE_ACTIONS[id];
+            if (!a) throw new Error('No piece action ' + id);
+            return this[a.can](p);
         },
         
         afterPlayerAction: function() {
@@ -670,13 +717,12 @@
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
-            // Auto-end once no piece can act and there's nothing to spend gold on (in any
-            // map with a piece of yours).
-            const canAct = this.liveMaps().some(m => this.withMap(m, () => this.piecesOf('player').some(p =>
-                this.legalMoves(p).length || this.canDetach(p) || this.canAttach(p) || this.canSwap(p) ||
-                this.canJump(p) || this.canRally(p) || this.canAttack(p) || this.canUse(p) || this.canDig(p) ||
-                this.canShovel(p)) || this.canAffordPlace()));
-            if (!canAct) { this.endPlayerTurn(); return; }
+            // Auto-end once no piece of yours can do anything that keeps the turn (see
+            // PIECE_ACTIONS) and there's nothing to spend gold on (in any map with a piece of
+            // yours).
+            const more = this.liveMaps().some(m => this.withMap(m, () =>
+                this.piecesOf('player').some(p => KEEPS_TURN.some(id => this.canDo(id, p))) || this.canAffordPlace()));
+            if (!more) { this.endPlayerTurn(); return; }
             // The selection stays where it is, even on a piece that has acted.
         },
         

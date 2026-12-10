@@ -75,22 +75,23 @@
                 !this.adjacent(parent, {x, y}) || (core && !this.roomFor(core, x, y))) {
                 return false;
             }
-            const cost = this.placeCost();
-            // (From what parent carries first: see Items.spendGold.)
-            this.spendGold(cost, parent);
-            const p = this.addPiece('core', 'player', x, y, parent.id);
-            // (Of your core's species and backgrounds.)
-            if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
-            this.piecesPlaced++;
-            this.recomputeRanks();
-            this.setHp(p, Infinity);
-            this.fx(x, y, `-${cost} gold`, '--place-ink', { spawn: true });
-            // (Put through a bridge into another map: the maps bridged to it are in play now)
-            if (p.mapId !== parent.mapId) this.makeBridged();
-            this.landOnFixtures([p]);
-            this.piecesMoved();
-            this.afterPlayerAction();
-            return true;
+            // (Paid for in gold, not action points)
+            return this.doAction(parent, true, false, () => {
+                const cost = this.placeCost();
+                // (From what parent carries first: see Items.spendGold.)
+                this.spendGold(cost, parent);
+                const p = this.addPiece('core', 'player', x, y, parent.id);
+                // (Of your core's species and backgrounds.)
+                if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
+                this.piecesPlaced++;
+                this.recomputeRanks();
+                this.setHp(p, Infinity);
+                this.fx(x, y, `-${cost} gold`, '--place-ink', { spawn: true });
+                // (Put through a bridge into another map: the maps bridged to it are in play now)
+                if (p.mapId !== parent.mapId) this.makeBridged();
+                this.landOnFixtures([p]);
+                this.piecesMoved();
+            });
         },
         
         // ---- Heal flow ----
@@ -159,11 +160,11 @@
         // keeps its own, but what it was linked to may drop. Only player pieces can do
         // either.
         canDetach: function(p) {
-            return !this.over && p?.owner === 'player' && p.id !== this.playerCoreId && !!p.parentId && this.canMove(p);
+            return this.canAct(p) && p.id !== this.playerCoreId && !!p.parentId;
         },
         attachTargets: function(p) {
             let targets = [];
-            if (!this.over && p?.owner === 'player' && p.id !== this.playerCoreId && !p.parentId && this.canMove(p)) {
+            if (this.canAct(p) && p.id !== this.playerCoreId && !p.parentId) {
                 const below = new Set(this.group(p).map(g => g.id));
                 targets = this.piecesOf('player').filter(t => !below.has(t.id) && this.adjacent(t, p));
             }
@@ -171,28 +172,22 @@
         },
         canAttach: function(p) {return this.attachTargets(p).length > 0;},
         playerDetach: function(p) {
-            let done = false;
-            if (this.canDetach(p)) {
+            return this.doAction(p, this.canDetach(p), null, () => {
                 p.parentId = null;
                 this.afterLinkChange(p, 'detached');
-                done = true;
-            }
-            return done;
+            });
         },
         playerAttach: function(p, target) {
-            let done = false;
-            if (this.attachTargets(p).includes(target)) {
+            return this.doAction(p, this.attachTargets(p).includes(target), null, () => {
                 p.parentId = target.id;
                 this.afterLinkChange(p, 'attached');
-                done = true;
-            }
-            return done;
+            });
         },
+        // Piece p's link has changed (text says how): ranks are worked out again, and it's
+        // shown over it.
         afterLinkChange: function(p, text) {
-            this.spend(p);
             this.recomputeRanks();
             this.fx(p.x, p.y, text, '--place-ink', {});
-            this.afterPlayerAction();
         }
     });
 })(hc);

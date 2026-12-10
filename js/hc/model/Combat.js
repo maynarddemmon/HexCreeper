@@ -672,6 +672,15 @@
             return !this.over && !!p && p.ap >= (cost ?? this.actionCost(p)) && !this.isSleeping(p);
         },
         
+        /*  Whether piece p is yours and can act now: the game's on, it isn't asleep, and it
+            has the points for an action, or for what cost costs it (the id of one of
+            ACTION_COSTS: 'rallyCost'...). What a piece of yours can do is checked with this
+            (the can* and *Targets methods), or by naming why not, 'over', 'player' or 'ap'
+            (the *Problem methods). See Game.doAction. */
+        canAct: function(p, cost = 'actionCost') {
+            return p?.owner === 'player' && this.canAfford(p, this[cost](p));
+        },
+        
         /*  Piece p spends cost action points (an action's if not given), and its needs go
             down for them (see Needs.needsSpend). */
         spend: function(p, cost) {
@@ -718,19 +727,17 @@
         },
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
-            return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
-                !this.effectOn(p, EFFECT_RALLIED) && !p.rallied && this.canAfford(p, this.rallyCost(p));
+            return this.canAct(p, 'rallyCost') && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
+                !this.effectOn(p, EFFECT_RALLIED) && !p.rallied;
         },
         playerRally: function(p) {
-            const done = this.canRally(p);
-            if (done) {
+            // (It spends first, then it rallies)
+            return this.doAction(p, this.canRally(p), false, () => {
                 this.spend(p, this.rallyCost(p));
                 // (Rallied, its cooldown, once it's over: see Needs.startCooldowns)
                 this.addEffect(p, EFFECT_RALLYING, Math.max(1, this.statRule('rallyTurns', p)));
                 p.rallied = true;
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  Housekeeping: every rallying piece gets back its rallyAmount in HP, up to its max. */

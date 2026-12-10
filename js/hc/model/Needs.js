@@ -502,25 +502,21 @@
             to it (in reach, any of it, feet to head: see Terrain.reachOf), and p has the
             points. */
         canRouse: function(p, q) {
-            return !this.over && p?.owner === 'player' && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
+            return this.canAct(p) && q?.owner === 'player' && p !== q && this.isAsleep(q) &&
                 (!this.isPassedOut(q) || this.drinkRousable(q)) && this.adjacent(p, q) &&
-                this.inReach(p, q.x, q.y, this.heightOf(q)) && this.canAfford(p);
+                this.inReach(p, q.x, q.y, this.heightOf(q));
         },
         
         /*  Piece p of yours rouses piece q (see canRouse), for an action. Returns whether it
             did. */
         playerRouse: function(p, q) {
-            const done = this.canRouse(p, q);
-            if (done) {
+            return this.doAction(p, this.canRouse(p, q), null, () => {
                 if (this.isPassedOut(q)) {
                     this.updateDrink(q, true);
                 } else {
                     this.wake(q);
                 }
-                this.spend(p);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  Piece p's HP changes by delta points (with hundredths): healed (see Vitals.heal:

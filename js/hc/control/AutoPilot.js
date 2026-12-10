@@ -139,8 +139,7 @@
                     // it (see Collect.js), with the points, else the turn ends to wait for them.
                     if (!game.canAfford(p, game.takeCost(p))) {
                         endTurn();
-                    } else if (game.collectOnce(p)) {
-                        game.afterPlayerAction();
+                    } else if (game.playerCollect(p)) {
                         did = 'take';
                     } else {
                         stop = 'nav-blocked';

@@ -93,8 +93,7 @@
             from a workshop, a kit is used up either way. Only a success earns XP. Logged,
             and shown. Returns whether it tried. */
         playerRepair: function(p, id) {
-            const done = !this.repairProblem(p, id);
-            if (done) {
+            return this.doAction(p, !this.repairProblem(p, id), () => this.repairCost(p), () => {
                 const {item} = this.findItem(p, id),
                     {skill, target, difficulty, kit} = this.repairOdds(p, id),
                     name = this.itemName({...item, durability:undefined}),
@@ -106,10 +105,7 @@
                     kit:kit ? this.itemKind(kit).name : null
                 });
                 this.fx(p.x, p.y, i18n(success ? 'fx-repaired' : 'fx-repair-failed', name), success ? '--gain' : '--miss', {});
-                this.spend(p, this.repairCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         }
     });
 })(hc);

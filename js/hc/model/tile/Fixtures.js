@@ -780,7 +780,7 @@
         /*  The cells next to piece p, and its own, with something it can do with Use (see
             useActions). */
         useTargets: function(p) {
-            return p?.owner === 'player' && this.canAfford(p) ?
+            return this.canAct(p) ?
                 [...this.neighbors(p.x, p.y), [p.x, p.y]].map(([x, y]) => ({x, y}))
                     .filter(c => this.useActions(p, c.x, c.y).length) : [];
         },
@@ -800,25 +800,16 @@
             }
             if (name === 'teleporter-on' || name === 'teleporter-off') {
                 // (A switchable teleporter: on, or off)
-                const t = this.teleporterAt(x, y),
-                    ok = !this.over && p?.owner === 'player' && this.useActions(p, x, y).includes(name);
-                if (ok) {
-                    t.on = name === 'teleporter-on';
+                return this.doAction(p, this.canAct(p) && this.useActions(p, x, y).includes(name), null, () => {
+                    this.teleporterAt(x, y).on = name === 'teleporter-on';
                     this.fx(x, y, i18n('fx-' + name), '--place-ink', {});
-                    this.spend(p);
-                    this.afterPlayerAction();
-                }
-                return ok;
+                });
             }
             const f = this.fixtureAt(x, y),
-                done = !this.over && p?.owner === 'player' && this.canAfford(p) && this.inReach(p, x, y) &&
-                    this.fixtureActions(p, f).includes(name);
-            if (done) {
+                ok = this.canAct(p) && this.inReach(p, x, y) && this.fixtureActions(p, f).includes(name);
+            return this.doAction(p, ok, null, () => {
                 this.actOnFixture(f, name);
-                this.spend(p);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  Enemy piece p steps into (x, y), if a step there does something to the fixture

@@ -1271,19 +1271,15 @@
             unequip, unequips it, for its kind's equip cost (see Combat.equipCostOf), if it
             can (see equipProblem). Returns whether it did. */
         playerEquip: function(p, id, unequip = false) {
-            const done = !this.equipProblem(p, id, unequip);
-            if (done) {
-                const it = this._equipItem(p, id, unequip);
+            const it = this._equipItem(p, id, unequip);
+            return this.doAction(p, !this.equipProblem(p, id, unequip), () => this.equipCostOf(p, it), () => {
                 if (unequip) {
                     this.unequip(it);
                 } else {
                     this._equipIn(p, it, this.slotOf(it));
                 }
                 this.fx(p.x, p.y, i18n(unequip ? 'fx-unequip' : 'fx-equip', this.itemLabel(it)), '--place-ink', {});
-                this.spend(p, this.equipCostOf(p, it));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Reach: what your pieces can get at ----
@@ -1443,11 +1439,11 @@
         },
         
         /** @private Piece p moves item id into the holder ref names, as much as fits (or no
-            more than count, if given), for cost action points (moveProblem has said it
-            can). Returns what it moved, in words (see itemLabel). The gold in it is found
-            (see goldFound, above) if it goes from anywhere but your pieces into what one of
-            them carries, and none of them left it there. */
-        _move: function(p, id, ref, cost, count = Infinity) {
+            more than count, if given: moveProblem has said it can; what it costs is spent by
+            its caller). Returns what it moved, in words (see itemLabel). The gold in it is
+            found (see goldFound, above) if it goes from anywhere but your pieces into what
+            one of them carries, and none of them left it there. */
+        _move: function(p, id, ref, count = Infinity) {
             const found = this.reachItem(p, id),
                 {item, holder} = found,
                 yours = found.top.ref === 'piece' || found.top.ref.startsWith('party:'),
@@ -1470,7 +1466,6 @@
             }
             this.addItem(to, moved, true);
             this.tidyAround(p);
-            this.spend(p, cost);
             return label;
         },
         
@@ -1478,12 +1473,9 @@
             holder ref names, for cost action points, if it can (see moveProblem), saying so
             with text (an I18N key). Returns whether it did. */
         _playerMove: function(p, id, ref, cost, text, count) {
-            const done = !this.moveProblem(p, id, ref, cost);
-            if (done) {
-                this.fx(p.x, p.y, i18n(text, this._move(p, id, ref, cost, count)), '--place-ink', {});
-                this.afterPlayerAction();
-            }
-            return done;
+            return this.doAction(p, !this.moveProblem(p, id, ref, cost), () => cost, () => {
+                this.fx(p.x, p.y, i18n(text, this._move(p, id, ref, count)), '--place-ink', {});
+            });
         },
         
         /*  Taking, dropping and transferring: piece p moves item id (wherever it can get
@@ -1538,20 +1530,19 @@
             points), for as long as it has the points: what doesn't fit, it leaves. Returns
             whether it took anything. */
         playerTakeAll: function(p, ref) {
-            const done = !this.takeAllProblem(p, ref);
-            if (done) {
+            // (It spends a take's points on each thing, as it takes it)
+            return this.doAction(p, !this.takeAllProblem(p, ref), false, () => {
                 const from = this.reachHolder(p, ref),
                     cost = this.takeCost(p),
                     took = [];
                 for (const it of from.inventory.items.filter(i => !i.equipped)) {
                     if (this.canAfford(p, cost) && !this.addProblem(p, it, 1)) {
-                        took.push(this._move(p, it.id, 'piece', cost));
+                        took.push(this._move(p, it.id, 'piece'));
+                        this.spend(p, cost);
                     }
                 }
                 this.fx(p.x, p.y, i18n('fx-take', took.join(', ')), '--place-ink', {});
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         // ---- Eating and drinking ----
@@ -1721,8 +1712,8 @@
         /*  Piece p eats or drinks item id (a dose of it, or what's left), for its consume
             cost, if it can (see consumeProblem). Returns whether it did. */
         playerConsume: function(p, id) {
-            const done = !this.consumeProblem(p, id);
-            if (done) {
+            // (It spends before it eats or drinks: see below)
+            return this.doAction(p, !this.consumeProblem(p, id), false, () => {
                 const {item, holder} = this.consumeTarget(p, id),
                     n = Math.min(this.doseOf(item), item.count),
                     cost = this.consumeCostOf(p, item);
@@ -1732,9 +1723,7 @@
                 this.tidyAround(p);
                 this.spend(p, cost);
                 this.consume(p, eaten, n); // (last: it can kill p)
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  What piece p would drink from the fluid source ref names (see fluidSources): a
@@ -1774,17 +1763,15 @@
             drinkProblem), which takes it from what lies there (see Terrain.takeFluids).
             Returns whether it did. */
         playerDrink: function(p, ref) {
-            const done = !this.drinkProblem(p, ref);
-            if (done) {
+            // (It spends before it drinks, which can kill it)
+            return this.doAction(p, !this.drinkProblem(p, ref), false, () => {
                 const drink = this.sourceDrink(p, ref),
                     {x, y} = this.fluidSources(p).find(s => s.ref === ref);
                 this.takeSource(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this.consume(p, drink, drink.count);
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  The fluid sources piece p could fill item id from (see fluidSources): those in
@@ -1881,17 +1868,14 @@
             own or one next to it, where it joins what lies there (see Terrain.addToMix), for
             the pourCost rule's action points, if it can. Returns whether it did. */
         playerPour: function(p, id, x, y) {
-            const done = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
-            if (done) {
+            const ok = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
+            return this.doAction(p, ok, () => this.pourCost(p), () => {
                 const {item, holder} = this.consumeTarget(p, id);
                 this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
                 this.takeOut(holder, item);
                 this.addToMix(x, y, item.parts);
                 this.tidyAround(p);
-                this.spend(p, this.pourCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         },
         
         /*  Piece p fills item id from the fluid source ref names, or one in reach (see
@@ -1900,18 +1884,14 @@
             Terrain.takeFluids). What's in it already mixes with what's put in. Returns
             whether it did. */
         playerFill: function(p, id, ref = null) {
-            const done = !this.fillProblem(p, id, ref);
-            if (done) {
+            return this.doAction(p, !this.fillProblem(p, id, ref), () => this.fillCost(p), () => {
                 const {item} = this.reachItem(p, id),
                     {x, y, shares} = this._fillSource(p, item, ref),
                     parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
                     added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts, count:pkg.Parts.total(parts)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
-                this.spend(p, this.fillCost(p));
-                this.afterPlayerAction();
-            }
-            return done;
+            });
         }
     });
     

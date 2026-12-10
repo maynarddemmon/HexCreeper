@@ -489,6 +489,8 @@
             formations. */
         menuItems = () => {
             const sel = () => game.getSelected(),
+                // (Enabled as the game says the piece can, on its turn: see Game.PIECE_ACTIONS)
+                can = id => () => game.canDo(id, sel()),
                 choose = id => () => {
                     cancelModes();
                     V.mode = {id};
@@ -530,13 +532,13 @@
                     id:'swap',
                     label:() => i18n('btn-swap'),
                     tip:() => i18n('tip-swap'),
-                    enabled:() => game.canSwap(sel()),
+                    enabled:can('swap'),
                     run:choose('swap')
                 },{
                     id:'jump',
                     label:() => i18n('btn-jump'),
                     tip:() => i18n('tip-jump'),
-                    enabled:() => game.canJump(sel()),
+                    enabled:can('jump'),
                     run:choose('jump')
                 },
                 
@@ -560,19 +562,19 @@
                     id:'use',
                     label:() => i18n('btn-use'),
                     tip:() => i18n('tip-use'),
-                    enabled:() => game.canUse(sel()),
+                    enabled:can('use'),
                     run:choose('use')
                 },{
                     id:'dig',
                     label:() => i18n('btn-dig'),
                     tip:() => i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
-                    enabled:() => game.canDig(sel()),
+                    enabled:can('dig'),
                     run:choose('dig')
                 },{
                     id:'shovel',
                     label:() => i18n('btn-shovel'),
                     tip:() => i18n('tip-shovel', formatWeight(game.shovelOf(sel()))),
-                    enabled:() => game.canShovel(sel()),
+                    enabled:can('shovel'),
                     run:choose('shovel')
                 },{
                     id:'rally',
@@ -586,7 +588,7 @@
                                 game.rallyRefresh(p)
                             ) : '';
                     },
-                    enabled:() => game.canRally(sel()),
+                    enabled:can('rally'),
                     run:() => {
                         if (game.playerRally(sel())) gameView.afterTurn();
                         draw();
@@ -600,7 +602,7 @@
                             why = known ? i18n('rest-why-' + problem) + ' ' : '';
                         return why + i18n('tip-rest', game.gameMap.rules.settleTurns, game.gameMap.rules.restTurns);
                     },
-                    enabled:() => game.canRest(sel()),
+                    enabled:can('rest'),
                     run:() => {
                         // (With all your pieces down now, the turns go by by themselves.)
                         if (game.playerRest(sel()) && game.allDown()) startNav('down');
@@ -615,7 +617,7 @@
                             why = known ? i18n('sleep-why-' + problem) + ' ' : '';
                         return why + i18n('tip-sleep', game.gameMap.rules.sleepTurns);
                     },
-                    enabled:() => game.canSleep(sel()),
+                    enabled:can('sleep'),
                     run:() => {
                         // (With all your pieces down now, the turns go by by themselves.)
                         if (game.playerSleep(sel()) && game.allDown()) startNav('down');
@@ -634,13 +636,13 @@
                     id:'attach',
                     label:() => i18n('btn-attach'),
                     tip:() => i18n('tip-attach'),
-                    enabled:() => game.canAttach(sel()),
+                    enabled:can('attach'),
                     run:choose('attach')
                 },{
                     id:'detach',
                     label:() => i18n('btn-detach'),
                     tip:() => i18n('tip-detach'),
-                    enabled:() => game.canDetach(sel()),
+                    enabled:can('detach'),
                     run:() => {
                         if (game.playerDetach(sel())) gameView.afterTurn();
                         draw();
