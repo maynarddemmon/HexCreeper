@@ -25,7 +25,7 @@
             FIRST_AID_BONUS_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
             INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS,
-            WADE_VARS, SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, FALL_CUSHION_VARS
+            WADE_VARS, SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, FALL_CUSHION_VARS, WEAR_VARS, WEAR_LOSS_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -126,6 +126,9 @@
             rnum('fumbleOffBalance', 0, 100),
             rnum('fumbleDrop', 0, 100),
             rnum('fumbleBreak', 0, 100),
+            rnum('fumbleWear', 0, 100),
+            rexpr('wearChance', WEAR_VARS),
+            rexpr('wearLoss', WEAR_LOSS_VARS),
             rexpr('damageBonus', ATTACK_VARS),
             rexpr('penetrationBonus', STAT_VARS),
             // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,

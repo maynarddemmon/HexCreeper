@@ -131,6 +131,8 @@
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
                             soakFrom:absorbs ? game.soakSources(p).map(s => s.ref) : [],
+                            // (What wears: how worn, for the name's tooltip; see Durability.js)
+                            durability:game.durabilityOf(it),
                             // (A flask, to wring a rag out into; one with a liquid in it, to soak
                             // one in)
                             flask:!!kind.inventory?.fluids, liquid:!!game.liquidIn(it),

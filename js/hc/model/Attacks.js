@@ -225,8 +225,10 @@
             the misfitPenalty rule's (of misfit: how many points its stats are outside what
             it attacks with requires, see Items.misfitOf; none, nothing). */
         accuracyOf: function(p, attack) {
+            // (And what its weapon's condition adds: see Durability.js)
+            const with_ = this.attackingWith(p, attack);
             return this.attackRule(ACCURACY[attack?.kind ?? 'melee'], p, attack) + (attack?.adj ?? 0) +
-                this.misfitAdj(this.misfitOf(p, this.attackingWith(p, attack)));
+                this.misfitAdj(this.misfitOf(p, with_)) + (this.conditionOf(with_)?.accuracy ?? 0);
         },
         
         /*  Piece p's defense: the defense rule's (of dodge, its Dodge's value, as well as its
@@ -253,9 +255,10 @@
             it attacks with its own, as with a bow next to it); or null. */
         attackingWith: function(p, attack) {
             const weapon = this.equippedIn(p, 'weapon'),
-                attacks = weapon && this.itemKind(weapon).equip.attacks;
+                // (A broken one is swung, whatever it was: see Durability.js)
+                attacks = weapon && (this.isBroken(weapon) ? null : this.itemKind(weapon).equip.attacks);
             return attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? weapon :
-                attacks && (attacks.melee || !attacks.ranged) ? weapon : null;
+                weapon && (!attacks || attacks.melee || !attacks.ranged) ? weapon : null;
         },
         
         /*  Piece p's attack's damage, before armor, and its damage bonus rule: [dice (by
@@ -507,6 +510,8 @@
                     const crit = outcome === OUTCOME_CRIT;
                     if (crit) this.fx(x, y, i18n('fx-crit'), '--dmg', {});
                     broken = solid ? this.damageWall(t, a, attack, crit) : this.damageFixture(t, a, attack, crit);
+                    // (What hit it wears, the harder it is the more: see Durability.js)
+                    this.wearWeapon(a, attack, this.thingDr(t, solid), this.thingAgainst(t, solid));
                 }
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly, lost);
                 return broken;

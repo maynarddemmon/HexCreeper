@@ -493,8 +493,11 @@
             attackSkill (Bite, say), or Unarmed. */
         attackSkill: function(p, attack) {
             if (attack?.kind === 'thrown') return SKILL_THROWING;
-            const it = this.attackingWith(p, attack);
-            return (it && this.itemSkill(it)) ?? pkg.species.get(p.species)?.attackSkill ?? SKILL_UNARMED;
+            const it = this.attackingWith(p, attack),
+                // (A broken weapon's improvised's: see Durability.js)
+                skill = it && (this.isBroken(it) ? pkg.subcategorySkill(pkg.durability.brokenWeapon()?.subcategory) :
+                    this.itemSkill(it));
+            return skill ?? pkg.species.get(p.species)?.attackSkill ?? SKILL_UNARMED;
         },
         
         /*  What a rule of an attack's (the accuracy and damage bonus rules: ATTACK_VARS)

@@ -150,6 +150,7 @@
         SHAPES = ['flat', 'ring', 'fade'],
         STEPS = pkg.TERRAIN_STEPS_PER_METER,
         RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
+        CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
         FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door'],
         isNum = v => typeof v === 'number' && Number.isFinite(v),
@@ -437,7 +438,7 @@
             }
             if (kind.inventory) {
                 f.inventory = {items:[]};
-                this.rollItems(f, kind.contents, rng);
+                this.rollItems(f, kind.contents, rng, CONTENTS_WORN); // (see Durability.js)
             }
             this.startDecay(f, {x, y}); // (in its hex)
             return f;

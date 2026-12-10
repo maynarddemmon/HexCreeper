@@ -152,6 +152,11 @@
         FUMBLE_OFF_BALANCE = 'off_balance',
         FUMBLE_DROP = 'drop',
         FUMBLE_BREAK = 'break',
+        FUMBLE_WEAR = 'wear',
+        
+        // What wears starts at (see Durability.js, Items.rollItems): what your piece's
+        // backgrounds give it, and an enemy's
+        WORN = {background:[75, 100], enemy:[50, 90]},
         
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
@@ -500,8 +505,10 @@
             what it can of each before the next (as your character does, and enemies, after
             their own: see giveProfile). */
         giveBackgroundItems: function(p) {
+            // (What wears starts worn: an enemy's more than yours, see Durability.js)
+            const worn = p.owner === 'player' ? WORN.background : WORN.enemy;
             for (const id of this.backgroundIds(p)) {
-                this.rollItems(p, pkg.backgrounds.get(id)?.items ?? [], this.rngFor('items', p.id, 'background', id));
+                this.rollItems(p, pkg.backgrounds.get(id)?.items ?? [], this.rngFor('items', p.id, 'background', id), worn);
                 this.equipAll(p);
             }
         },
@@ -561,7 +568,7 @@
             p.inventory = {items:[]};
             this.giveBody(p); // (its blood: see Liquids.js)
             if (enemy) {
-                this.rollItems(p, profile.items, this.rngFor('items', p.id));
+                this.rollItems(p, profile.items, this.rngFor('items', p.id), WORN.enemy);
                 this.equipAll(p);
                 this.giveBackgroundItems(p);
                 this.noteMissiles(p); // (see Attacks.js)
@@ -793,7 +800,8 @@
             below 0. */
         damageParts: function(a, attack) {
             const [dice, rule] = this.attackDamage(a, attack),
-                bonus = this.attackRule(rule, a, attack);
+                // (And what its weapon's condition adds: see Durability.js)
+                bonus = this.attackRule(rule, a, attack) + (this.conditionOf(this.attackingWith(a, attack))?.damage ?? 0);
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
             }));
@@ -806,10 +814,14 @@
         },
         
         /*  What piece p has equipped as its weapon (its kind's equip: {damage,
-            penetration, ...}), or undefined. */
+            penetration, ...}), or for a broken one an improvised weapon's (see
+            Durability.js: items.json5's brokenWeapon's damage, no penetration, reach or
+            shots), or undefined. */
         weaponOf: function(p) {
-            const it = this.equippedIn(p, 'weapon');
-            return it && this.itemKind(it).equip;
+            const it = this.equippedIn(p, 'weapon'), equip = it && this.itemKind(it).equip;
+            if (!equip || !this.isBroken(it)) return equip;
+            const {attacks:_attacks, ...rest} = equip;
+            return {...rest, damage:pkg.durability.brokenWeapon()?.damage ?? {bludgeoning:[1, 1]}, penetration:0};
         },
         
         // ---- What stops damage (see Damage.js) ----
@@ -818,8 +830,10 @@
             skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
             more. */
         armorFor: function(p, type) {
-            const {valueOf, sumOf} = pkg.Damage,
-                worn = sumOf(this.equipment(p).map(it => this.itemKind(it).equip?.armor), type);
+            // (Each times what its condition multiplies it by, rounded: see Durability.js)
+            const {valueOf} = pkg.Damage,
+                worn = Math.round(this.equipment(p).reduce((n, it) =>
+                    n + valueOf(this.itemKind(it).equip?.armor, type) * (this.conditionOf(it)?.armor ?? 1), 0));
             return valueOf(p.armor, type) + worn + (worn > 0 ? this.wornBonus(p, 'armor') : 0);
         },
         
@@ -859,8 +873,9 @@
             floor's, or {fixture:true}; or null: a piece), a digging tool's (see
             Items.parseItem, tool): {penetration, damage}, each 1 if it isn't one. */
         toolBonus: function(a, attack, against) {
-            const tool = against && a && (!attack || attack.kind === 'melee') ?
-                    this.itemKind(this.equippedIn(a, 'weapon') ?? {kind:''}).tool : null,
+            // (Not a broken one: see Durability.js)
+            const weapon = against && a && (!attack || attack.kind === 'melee') ? this.equippedIn(a, 'weapon') : null,
+                tool = weapon && !this.isBroken(weapon) ? this.itemKind(weapon).tool : null,
                 parts = !tool ? [] : against.solid ? [tool.solids, against.material?.organic ? tool.organic : null] :
                     against.fixture ? [tool.fixtures] : [];
             return parts.filter(Boolean).reduce((b, m) => ({penetration:b.penetration * m.penetration, damage:b.damage * m.damage}),
@@ -993,10 +1008,11 @@
         
         /*  Attacker a fumbles its attack (with attack, if given: see Attacks.attackOption):
             one of these, picked by the rules' weights (fumbleOffBalance, fumbleDrop,
-            fumbleBreak) from those that can happen: it's off balance (EFFECT_OFF_BALANCE,
-            till its next turn: through the enemies' turn for one of yours, through yours for
-            an enemy); a melee attacker with a weapon drops it, onto its own cell; what's
-            thrown or shot breaks. Logged, and shown. Returns whether what's thrown or shot
+            fumbleBreak, fumbleWear) from those that can happen: it's off balance
+            (EFFECT_OFF_BALANCE, till its next turn: through the enemies' turn for one of
+            yours, through yours for an enemy); a melee attacker with a weapon drops it, onto
+            its own cell; what's thrown or shot breaks; a melee attacker's weapon that wears,
+            and isn't broken, wears badly (see Durability.wear). Logged, and shown. Returns whether what's thrown or shot
             broke (see Attacks.spendMissile). */
         fumble: function(a, attack) {
             const rules = this.gameMap.rules,
@@ -1004,7 +1020,8 @@
                 weapon = melee ? this.equippedIn(a, 'weapon') : null,
                 options = [
                     [FUMBLE_OFF_BALANCE, rules.fumbleOffBalance], [FUMBLE_DROP, weapon ? rules.fumbleDrop : 0],
-                    [FUMBLE_BREAK, melee ? 0 : rules.fumbleBreak]
+                    [FUMBLE_BREAK, melee ? 0 : rules.fumbleBreak],
+                    [FUMBLE_WEAR, weapon && this.durabilityOf(weapon) > 0 ? rules.fumbleWear : 0]
                 ].filter(([, w]) => w > 0),
                 total = options.reduce((n, [, w]) => n + w, 0);
             let r = this.combatRoll() * total,
@@ -1022,6 +1039,8 @@
                 const it = this.takeOut(a, weapon, weapon.count ?? 1);
                 this._unequip(it);
                 this.addItem(this.groundAt(a.x, a.y, true), it, true);
+            } else if (what === FUMBLE_WEAR) {
+                this.wear(a, weapon, {fumble:true});
             }
             this.logCombat({kind:OUTCOME_FUMBLE, a:this.whoOf(a), what, item:weapon ? this.itemLabel(weapon) : null});
             this.fx(a.x, a.y, i18n('fx-fumble'), '--miss', {follow:a.id});
@@ -1139,6 +1158,9 @@
                     if (hit.rolled > 0) {
                         this.defended(d, a, this.armorSkills(d, hit.parts[0]?.type), hit.stopped / hit.rolled);
                     }
+                    // (What hit wears, and what stopped some of it: see Durability.js)
+                    this.wearWeapon(a, attack);
+                    if (hit.stopped > 0) this.wearArmor(d, hit.parts[0]?.type);
                     if (hit.parts.some(h => h.immune)) this.fx(d.x, d.y, i18n('fx-immune'), '--miss', {});
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});

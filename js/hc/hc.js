@@ -139,6 +139,12 @@
         // the fallCushion rule's (see Liquids.fallCushion): how deep the liquid fallen into is
         // (m), and its density (water 1)
         FALL_CUSHION_VARS: ['depth', 'density'],
+        // What wears an item (see model/Durability.js): the wearChance rule's (its kind's
+        // chance, %; the DR of what it hit, and its own material's hardness; whether that's
+        // a wall or floor, and its digging tool's work: 1 or 0), and the wearLoss rule's (a
+        // roll of its kind's loss; and whether it's a fumble)
+        WEAR_VARS: ['chance', 'hard', 'own', 'solid', 'tool'],
+        WEAR_LOSS_VARS: ['loss', 'solid', 'tool', 'fumble'],
         WADE_VARS: ['depth'], // the wadeCost and swimCost rules': how deep the liquid is, a share of the piece's height
         SWIM_VARS: ['depth', 'load'], // the swimDifficulty rule's: as WADE_VARS, and the share of its most it carries
         // the currentPush rule's (see Liquids.currentStep): as WADE_VARS; how fast the current

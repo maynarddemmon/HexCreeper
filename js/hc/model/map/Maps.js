@@ -174,6 +174,8 @@
                         if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
                             console.warn('itemCategories should be a list of ids:', data.itemCategories);
                         }
+                        // (What wears: see Durability.js)
+                        for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
                         // Liquids (see Liquids.js: after the items, their fluids)
                         for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
                         for (const f of pkg.fixtures.list()) {

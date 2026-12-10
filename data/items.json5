@@ -136,6 +136,26 @@
 	// corpse", "creeper husk", "corpse of Tess").
 	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
 	
+	// Durability (see js/hc/model/Durability.js): what can be equipped that doesn't stack
+	// (weapons, armor, shields, tools) has a durability, 100 down to 0, and is in the first
+	// of these conditions whose "min" it's at least: "accuracy", what it adds to its
+	// attacks' accuracy (a weapon); "damage", to their damage (its first type's, as the
+	// damage bonus is); "armor", what its armor is multiplied by. Shown in its name ("long
+	// sword (fair)"), but for the first. One at "broken" is an improvised weapon
+	// ("brokenWeapon": its damage and the subcategory, so the skill, it's used with), its
+	// armor gone, a digging tool no longer one. How a kind wears is its "durability"
+	// ({"chance":% a hit (or a blow its armor stops), "loss":[min, max]}: 3% and [1, 3]
+	// if not given; null: it doesn't wear), by the wearChance and wearLoss rules.
+	"itemConditions":[
+		{"name":"perfect",  "min":100, "accuracy":1,  "damage":0,  "armor":1.1},
+		{"name":"good",     "min":75,  "accuracy":-1, "damage":0,  "armor":1},
+		{"name":"fair",     "min":50,  "accuracy":-2, "damage":-1, "armor":0.75},
+		{"name":"poor",     "min":25,  "accuracy":-4, "damage":-2, "armor":0.5},
+		{"name":"battered", "min":1,   "accuracy":-6, "damage":-3, "armor":0.25},
+		{"name":"broken",   "min":0,   "accuracy":0,  "damage":0,  "armor":0, "broken":true}
+	],
+	"brokenWeapon":{"damage":{"bludgeoning":[1, 3]}, "subcategory":"club"},
+	
 	// Liquids (see js/hc/model/Liquids.js): a liquid is a mix of fluids (the items with
 	// "fluid":true), so much of each, in milliliters. Pour two together and they mix.
 	// Mixes to make by name, as a fluid's id is (a canteen's contents, a pool's "fluid"):
@@ -1031,7 +1051,8 @@
 			"volume":1800,
 			"weight":2700,
 			"equip":{"slot":"weapon", "hands":2, "damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":12, "hardMin":9}}},
-			"tool":{"solids":{"penetration":2}, "fixtures":{"penetration":1.5}, "debris":{"large":2, "small":0.5}}
+			"tool":{"solids":{"penetration":2}, "fixtures":{"penetration":1.5}, "debris":{"large":2, "small":0.5}},
+			"durability":{"chance":1, "loss":[1, 1]}
 		},
 		"sledgehammer":{
 			"category":"weapon",
@@ -1042,7 +1063,8 @@
 			"volume":2200,
 			"weight":4500,
 			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}}},
-			"tool":{"fixtures":{"penetration":2}, "solids":{"penetration":1.5}, "debris":{"large":0.5, "small":2}}
+			"tool":{"fixtures":{"penetration":2}, "solids":{"penetration":1.5}, "debris":{"large":0.5, "small":2}},
+			"durability":{"chance":1, "loss":[1, 1]}
 		},
 		"shovel":{
 			"category":"weapon",
@@ -1053,7 +1075,8 @@
 			"volume":3000,
 			"weight":2000,
 			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[1, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":10, "hardMin":8}}},
-			"tool":{"organic":{"damage":2}, "shovel":9000}
+			"tool":{"organic":{"damage":2}, "shovel":9000},
+			"durability":{"chance":1, "loss":[1, 1]}
 		},
 		
 		// Tools (see js/hc/model/SkillUses.js)

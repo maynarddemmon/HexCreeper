@@ -254,6 +254,17 @@
 		"fumbleOffBalance":6,
 		"fumbleDrop":2,
 		"fumbleBreak":2,
+		"fumbleWear":2,                    // a weapon that wears (see items.json5: itemConditions) wears badly
+		// How what wears wears (see js/hc/model/Durability.js): the % chance a hit with a weapon
+		// (or a blow its armor stops) wears it, of its kind's "chance", the DR of what it hit
+		// ("hard": a piece's 0) and its own material's hardness ("own"), whether that's a wall
+		// or floor ("solid") and whether that's what it's a digging tool for ("tool"): four
+		// times as likely on a wall or floor, more the harder that is than half its own; a
+		// digging tool doing its work, only its chance. And how much it loses, of a roll of
+		// its "loss": twice that on a wall or floor (not a digging tool's work), five times on
+		// a fumble.
+		"wearChance":"tool ? chance : chance * (solid ? 4 : 1) * Math.max(1, 1 + (hard - own / 2) / 4)",
+		"wearLoss":"fumble ? loss * 5 : (solid && !tool ? loss * 2 : loss)",
 		
 		"damageBonus":"(str - 10) / 2 + Math.max(0, skill) / 10",
 		"penetrationBonus":"(str - 10) / 4",

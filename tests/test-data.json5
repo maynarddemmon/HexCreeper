@@ -4,6 +4,12 @@
 // tests depend on the numbers of are here; add one when a test comes to. To play with the
 // real data (to test the data itself): startGame(page, {realData:true}).
 {
+	// (Conditions that change nothing, so the tests' numbers don't move with an item's
+	// condition: a test of durability gives them.)
+	"itemConditions":[
+		{"name":"perfect","min":100},{"name":"good","min":75},{"name":"fair","min":50},{"name":"poor","min":25},
+		{"name":"battered","min":1},{"name":"broken","min":0,"armor":0,"broken":true}
+	],
 	"character":{
 		"backgrounds":[[1,"*"]]
 	},

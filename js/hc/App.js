@@ -251,6 +251,8 @@
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 case 'shovel': text = i18n('log-shovel', a, e.what); break;
+                case 'worn': text = i18n('log-worn', a, e.item, e.condition); break;
+                case 'broke': text = i18n('log-broke', a, e.item); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
             }

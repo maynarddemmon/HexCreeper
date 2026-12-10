@@ -44,6 +44,9 @@
                    HP a success heals a wound of it ([min, max], rolled as damage is: a
                    type it heals nothing it doesn't treat); fumble, the range a fumble adds
                    to a critical wound ([1, 6] if not given)}
+        durability how it wears, if it does (see Durability.js): {chance, % a use; loss,
+                   [min, max]}; what can be equipped (has a slot) and doesn't stack wears
+                   (3% and [1, 3]) if it doesn't say; null, it doesn't
         tool       a digging tool's (a pickaxe, sledgehammer or shovel), what it does
                    better than a weapon, swung (see Digging.js): {solids, fixtures,
                    organic: each {penetration, damage}, what its penetration and damage are
@@ -184,6 +187,9 @@
                 treat = entry.treat === undefined ? null : parseTreat(entry.treat),
                 absorbs = entry.absorbs === undefined ? null : parseAbsorbs(entry.absorbs),
                 tool = entry.tool === undefined ? null : parseTool(entry.tool),
+                durability = entry.durability === undefined ?
+                    (equip?.slot && stack === 1 ? {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
+                    entry.durability === null ? null : parseDurability(entry.durability),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
@@ -203,7 +209,8 @@
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
-                    absorbs !== undefined && !(absorbs && inventory) && tool !== undefined &&
+                    absorbs !== undefined && !(absorbs && inventory) && tool !== undefined && durability !== undefined &&
+                    !(durability && stack > 1) &&
                     Object.values(effects).every(Boolean) &&
                     pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
                     (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
@@ -223,7 +230,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, ...effects, heals:structuredClone(heals),
+                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -346,11 +353,6 @@
                 structuredClone(equip) : undefined;
         },
         
-        /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
-            penetration}: what it is for (see parseAttacks: ranged's ammo), and what it
-            does), or undefined if it isn't. */
-        /*  What First Aid does with an item (see treat, above), as the data has it, made
-            usable, or undefined if it isn't. */
         // A tool (see parseItem): {solids, fixtures, organic, debris, shovel}, each given,
         // else undefined
         parseTool = v => {
@@ -366,15 +368,26 @@
             return t && t.solids && t.fixtures && t.organic && t.debris && isNum(t.shovel) && t.shovel >= 0 ? t : undefined;
         },
         
+        // How an item wears if it doesn't say (see parseItem: durability), and a durability
+        // as the data has it, made usable ({chance, loss}), else undefined
+        DEFAULT_DURABILITY = {chance:3, loss:[1, 3]},
+        parseDurability = v => isObj(v) && isNum(v.chance) && v.chance >= 0 && v.chance <= 100 && isRange(v.loss) ?
+            {chance:v.chance, loss:[...v.loss]} : undefined,
+        
         // An absorbs (see parseItem): {ml, keeps, area}, else undefined
         parseAbsorbs = v => isObj(v) && isNum(v.ml) && v.ml > 0 && isNum(v.keeps) && v.keeps >= 0 &&
             v.keeps < v.ml && isNum(v.area) && v.area >= 0 ? {ml:v.ml, keeps:v.keeps, area:v.area} : undefined,
         
+        /*  What First Aid does with an item (see treat, above), as the data has it, made
+            usable, or undefined if it isn't. */
         parseTreat = v => {
             const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6]} : null;
             return t && pkg.Damage.isMap(t.heal, isRange) && isRange(t.fumble) ? structuredClone(t) : undefined;
         },
         
+        /*  An ammo kind's ammo as the data has it, made usable ({type, damage,
+            penetration}: what it is for (see parseAttacks: ranged's ammo), and what it
+            does), or undefined if it isn't. */
         parseAmmo = v => {
             const ammo = isObj(v) ? {type:v.type, damage:v.damage, penetration:v.penetration ?? 0} : null;
             return ammo && isText(ammo.type) && isDice(ammo.damage) && isAmounts(ammo.penetration) ?
@@ -399,7 +412,8 @@
             contents), made usable ([{kind, count:[min, max], contents}]: it may be none),
             or null if it isn't: item kind ids, or {"kind":id, "count":n or [min, max],
             "contents":a list of what's in each, "chance":% (that there's any at all: 100 if
-            not given)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
+            not given), "durability":n or [min, max] (what wears starts at: see
+            Durability.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
             "count":1000}]}. */
         parseItemList = v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
@@ -407,16 +421,17 @@
                 items = Array.isArray(v ?? []) ? (v ?? []).map(e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
                     isObj(e) && typeof e.kind === 'string' ? {
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
-                        ...e.chance === undefined ? {} : {chance:e.chance}
+                        ...e.chance === undefined ? {} : {chance:e.chance},
+                        ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)}
                     } : null) : [null];
-            return items.every(e => e && isRange(e.count) && e.contents &&
+            return items.every(e => e && isRange(e.count) && e.contents && e.durability !== null &&
                 (e.chance === undefined || (isNum(e.chance) && e.chance >= 0 && e.chance <= 100))) ? items : null;
         },
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            absorbs:null, tool:null,
+            absorbs:null, tool:null, durability:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
@@ -428,8 +443,8 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?,
-        // butchered?, decayAt?, decayLeft?, remainsOf?, soaked?, inventory?}, all the way
-        // down.
+        // butchered?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
+        // the way down.
         isFlag = v => v === undefined || typeof v === 'boolean',
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
@@ -441,6 +456,7 @@
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
                 [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
             (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => isNum(v) && v >= 0))) &&
+            (it.durability === undefined || (Number.isInteger(it.durability) && it.durability >= 0 && it.durability <= 100)) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
     pkg.items = new Subtypes('item', parseItem);
@@ -514,9 +530,11 @@
         itemName: function(it) {
             const k = this.itemKind(it),
                 name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : it.count === 1 ? k.name : k.plural);
-            // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js)
-            const soaked = this.soakAdjective(it), called = it.butchered ? i18n('item-butchered', name) : name;
-            return soaked ? i18n('item-soaked', called, soaked) : called;
+            // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js;
+            // and its condition, "long sword (fair)": see Durability.js)
+            const tags = [this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
+                called = it.butchered ? i18n('item-butchered', name) : name;
+            return tags.length ? i18n('item-soaked', called, tags.join(', ')) : called;
         },
         
         /*  Item it in words, as count of it (all of it if not given): "dagger", "12 gold
@@ -878,21 +896,35 @@
         },
         
         /*  Puts in holder (whatever its limits) the items a list of them (see
-            parseItemList) gives, how many of each rolled by rng, with what's in them. */
-        rollItems: function(holder, list, rng) {
-            for (const {kind, count:[min, max], contents, chance} of list) {
+            parseItemList) gives, how many of each rolled by rng, with what's in them; what
+            wears (see Durability.js) at its entry's durability, else worn ([min, max]),
+            else perfect (each rolled on its own). */
+        rollItems: function(holder, list, rng, worn = null) {
+            const wearIn = (it, range) => {
+                if (range && this.isDurable(it)) {
+                    this.setDurability(it, rollBetween(...range, this.rngFor('durability', it.id)));
+                }
+                return it;
+            };
+            for (const {kind, count:[min, max], contents, chance, durability} of list) {
                 // (Only one with a chance rolls for it, so the rest roll as they did)
                 if (chance !== undefined && rng() * 100 >= chance) continue;
                 const n = rollBetween(min, max, rng);
                 if (contents.length) {
                     // Each its own, with what's in it
                     for (let i = 0; i < n; i++) {
-                        const it = this.makeItem(kind);
-                        this.rollItems(it, contents, rng);
+                        const it = wearIn(this.makeItem(kind), durability ?? worn);
+                        this.rollItems(it, contents, rng, worn);
                         this.addItem(holder, it, true);
                     }
                 } else if (n > 0) {
-                    this.addItem(holder, this.makeItem(kind, n), true);
+                    const it = this.makeItem(kind, n);
+                    if (this.isDurable(it)) {
+                        // (Each its own: what wears doesn't stack)
+                        for (let i = 1; i < n; i++) this.addItem(holder, wearIn(this.makeItem(kind), durability ?? worn), true);
+                        it.count = 1;
+                    }
+                    this.addItem(holder, wearIn(it, durability ?? worn), true);
                 }
             }
         },

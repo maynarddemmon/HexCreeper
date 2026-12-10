@@ -169,6 +169,8 @@
                 ...t ?? {}, top, hp:left, mix:t ? t.mix : this.mixAt(x, y)
             }));
             this.dropDebris(solid.material, {x, y, hp:left + steps}, dmg, attacker, false);
+            // (What dug it wears: see Durability.js)
+            this.wearWeapon(attacker, null, solid.dr, this._floorAgainst(x, y));
             if (steps) {
                 this.wakeAt(x, y);
                 this.settle(x, y);
@@ -196,7 +198,7 @@
             weapon's, or 0 if it has none equipped. */
         shovelOf: function(p) {
             const it = p ? this.equippedIn(p, 'weapon') : null;
-            return it && !this.isUnusable(p, it) ? this.itemKind(it).tool?.shovel ?? 0 : 0;
+            return it && !this.isUnusable(p, it) && !this.isBroken(it) ? this.itemKind(it).tool?.shovel ?? 0 : 0;
         },
 
         /** @private The cells piece p could shovel from or onto: its own, and those next to
