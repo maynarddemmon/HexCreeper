@@ -273,6 +273,85 @@ test('drinking and filling take what lies on the cell, till there\'s too little 
     expect(r).toEqual(['wet_floor', true, 11750, true, true, true, 9850, 0, 'nowhere']);
 });
 
+test('the data: rags (cloth) and sponges are tools that soak up, stack, and most backgrounds start with rags', () => {
+    const {items} = readData('items.json5', {real:true}),
+        {materials} = readData('environs.json5', {real:true}),
+        {backgrounds} = readData('entities.json5', {real:true}),
+        withRags = Object.keys(backgrounds).filter(id => (backgrounds[id].items ?? []).some(e => e.kind === 'rag'));
+    expect([items.rag.material, items.rag.category, items.rag.stack > 1, items.rag.soakUp])
+        .toEqual(['cloth', 'tool', true, {ml:100, loss:0.4}]);
+    expect([items.sponge.material, items.sponge.category, items.sponge.stack > 1, items.sponge.soakUp])
+        .toEqual(['sponge', 'tool', true, {ml:250, loss:0.15}]);
+    expect(materials.sponge).toBeTruthy();
+    expect(Object.keys(backgrounds).filter(id => !withRags.includes(id))).toEqual(['denizen', 'noble']);
+});
+
+test('a rag or sponge carried soaks up a film too thin to fill from, a little at a time, some of it lost', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            canteen = g.makeItem('canteen'), vial = g.makeItem('vial'),
+            water = () => Math.round(g.mixAt(1, 0).water * 1000) / 1000,
+            inside = it => Math.round((it.inventory.items[0]?.count ?? 0) * 1000) / 1000;
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        g.addItem(c, canteen);
+        g.addItem(c, vial);
+        // (5 mm: too thin to fill from, or drink, without a rag)
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
+        out.push(g.fluidSources(c).length, g.fillProblem(c, canteen.id));
+        const rags = g.makeItem('rag');
+        rags.count = 3;
+        g.addItem(c, rags);
+        const [s] = g.fluidSources(c);
+        out.push(s.ref, s.shallow, g.drinkProblem(c, s.ref), g.fillSoaker(c, canteen.id)?.kind);
+        // (A rag takes 100 mL, 60 going in; its stack takes no more)
+        out.push(g.playerFill(c, canteen.id), water(), inside(canteen));
+        // (A sponge does better: 250 mL, 212.5 going in; the vial only has room for 50)
+        g.addItem(c, g.makeItem('sponge'));
+        out.push(g.fillSoaker(c, canteen.id)?.kind, g.playerFill(c, canteen.id), water(), inside(canteen));
+        out.push(g.playerFill(c, vial.id), water(), inside(vial));
+        // (One deep enough to fill from comes first, filled as ever: to the whole milliliter)
+        g.gameMap.terrain.set(g.key(-1, 0), g.makeTerrain(-1, 0, {mix:{water:12000}}));
+        out.push(g.fillSoaker(c, canteen.id), g.fillSoaker(c, canteen.id, 'source:1,0')?.kind,
+            g.playerFill(c, canteen.id), inside(canteen));
+        return out;
+    });
+    expect(r).toEqual([0, 'dry', 'source:1,0', true, 'shallow', 'rag', true, 4900, 60, 'sponge', true, 4650, 272.5,
+        true, 4591.176, 50, null, 'sponge', true, 999.5]);
+});
+
+test('Soak up, on a rag or a film\'s section, wrings into the first flask carried that takes it', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], vial = g.makeItem('vial'), canteen = g.makeItem('canteen');
+        g.gameMap.rules.apPool = '10';
+        g.gameMap.rules.fillCost = '0.5';
+        c.ap = g.apMax(c);
+        c.inventory.items.length = 0;
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
+        out.push(g.soakProblem(c));
+        const rag = g.makeItem('rag');
+        g.addItem(c, rag);
+        out.push(g.soakProblem(c));
+        // (The vial full of oil won't take water; the canteen will.)
+        g.addItem(c, vial);
+        g.addItem(vial, g.makeLiquid('oil', 50));
+        out.push(g.soakProblem(c));
+        g.addItem(c, canteen);
+        out.push(g.soakProblem(c), g.soakTarget(c).flask === canteen, g.soakProblem(c, 'source:2,0'));
+        return {rag:rag.id, canteen:canteen.id, out};
+    });
+    expect(ids.out).toEqual(['nosoaker', 'noflask', 'volume', '', true, 'nofilm']);
+    await page.keyboard.press('i');
+    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
+    await expect(btn('data-holder="source:1,0"', 'drink')).toHaveCount(0);
+    await expect(btn('data-holder="source:1,0"', 'soak'))
+        .toHaveAttribute('title', T('tip-soak-up', 'rag', 'Wet floor (east)', 'canteen', 0.5, 'water'));
+    await btn('data-holder="source:1,0"', 'soak').click();
+    await btn(`data-item="${ids.rag}"`, 'soak').click();
+    expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item.inventory.items[0].count,
+        ids.canteen)).toBeCloseTo(120, 6);
+});
+
 test('with more than one source in reach, a flask fills from the one chosen', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), out = [];

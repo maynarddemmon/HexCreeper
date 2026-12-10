@@ -226,7 +226,7 @@
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
                     drinkFrom, fill, fillFrom, pour}: each action's tooltip, of what it's for
                     in words (and its id, or for drinkFrom the source's ref; for fillFrom,
-                    the source's title)
+                    the source's title, then the item's id and the source's ref)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
                 fillProblem(id, ref)  why item id can't be filled from the source ref names
                 quantity(action, id, ref)  for take, drop or transfer (to holder ref):
@@ -313,7 +313,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, pour, collect} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, pour, soak, collect} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -359,12 +359,14 @@
                         uses.push([action, tips[action](row.label, row.id), consume, act(action, row.id)]);
                     }
                     if (fill != null) {
-                        uses.push(['fill', tips.fill(row.label), fill, (row.fillFrom ?? []).length > 1 ? () => {
+                        uses.push(['fill', tips.fill(row.label, row.id), fill, (row.fillFrom ?? []).length > 1 ? () => {
                             self._moving = {id:row.id, label:row.name, fill:true};
                             self.refresh();
                         } : act('fill', row.id)]);
                     }
                     if (pour != null) uses.push(['pour', tips.pour(row.label), pour, act('pour', row.id)]);
+                    // (A rag or sponge: from the first film in reach, into the first flask)
+                    if (soak != null) uses.push(['soak', tips.soak(null), soak, act('soak', row.id)]);
                     if (uses.length) {
                         const group = useGroup(cell('use'));
                         uses.forEach(([action, tip, problem, onClick], i) => {
@@ -446,13 +448,19 @@
                         // (Filling: from a stream or pool)
                         if (section.drink != null) {
                             actionBtn(
-                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title),
+                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title, moving.id, section.ref),
                                 fillProblem(moving.id, section.ref), act('fill', moving.id, section.ref), data, true
                             );
                         }
                     } else if (moving) {
                         // (A stream isn't somewhere to put anything.)
                         if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);
+                    } else if (section.soak != null) {
+                        // (A film too thin to drink: soaked up with a rag or sponge)
+                        actionBtn(
+                            useGroup(hdrs.use), 'soak', tips.soak(section.ref), section.soak,
+                            act('soak', null, section.ref), data, true
+                        );
                     } else if (section.drink != null) {
                         actionBtn(
                             useGroup(hdrs.use), 'drink', tips.drinkFrom(section.title, section.ref), section.drink,

@@ -31,6 +31,7 @@
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
 		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
+		"sponge":   {"name":"sponge",    "hardness":0, "density":0.08, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
 		// Liquids (see items.json5: Liquids)
 		"blood":      {"name":"blood",       "hardness":0, "density":1.06, "description":""},
 		"oil":        {"name":"oil",         "hardness":0, "density":0.91, "description":""},

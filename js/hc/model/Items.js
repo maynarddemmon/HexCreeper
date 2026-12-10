@@ -44,6 +44,11 @@
                    HP a success heals a wound of it ([min, max], rolled as damage is: a
                    type it heals nothing it doesn't treat); fumble, the range a fumble adds
                    to a critical wound ([1, 6] if not given)}
+        soakUp     a rag's or a sponge's: what it soaks up from liquid lying too thin on
+                   the ground to fill a flask from (see fluidAt), to wring into one, while
+                   it's carried: {ml, the most it takes from there at a time; loss, the
+                   share of that lost in the wringing (at least 0, under 1)} (see soakerOf,
+                   playerFill)
         dose       how many of it are eaten or drunk at once (1 if not given; what's left,
                    if fewer, does as much less)
         consumeCost  the action points eating or drinking it takes, in place of the
@@ -168,6 +173,7 @@
                 ammo = entry.ammo === undefined ? null : parseAmmo(entry.ammo),
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 treat = entry.treat === undefined ? null : parseTreat(entry.treat),
+                soakUp = entry.soakUp === undefined ? null : parseSoakUp(entry.soakUp),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
@@ -186,6 +192,7 @@
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
+                    soakUp !== undefined &&
                     Object.values(effects).every(Boolean) &&
                     pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
                     (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
@@ -204,7 +211,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, ...effects, heals:structuredClone(heals),
+                capacity, stack, inventory, equip, ammo, missile, treat, soakUp, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose,
@@ -332,6 +339,10 @@
             does), or undefined if it isn't. */
         /*  What First Aid does with an item (see treat, above), as the data has it, made
             usable, or undefined if it isn't. */
+        // A soakUp (see parseItem): {ml, loss}, else undefined
+        parseSoakUp = v => isObj(v) && isNum(v.ml) && v.ml > 0 && isNum(v.loss) && v.loss >= 0 && v.loss < 1 ?
+            {ml:v.ml, loss:v.loss} : undefined,
+        
         parseTreat = v => {
             const t = isObj(v) ? {heal:v.heal, fumble:v.fumble ?? [1, 6]} : null;
             return t && pkg.Damage.isMap(t.heal, isRange) && isRange(t.fumble) ? structuredClone(t) : undefined;
@@ -374,6 +385,7 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
+            soakUp:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             healsCrit:false, ...FLUID_FLOW
@@ -1419,19 +1431,38 @@
         /*  The liquid at (x, y): what a fixture you know of there holds (a font: see
             Fixtures.js, holds), any of it; else the fluids of what lies there (see
             Terrain.mixAt: a stream's water, a pool's, or a lava pool's lava, a hole's), not
-            its loose materials, if they're at least SOURCE_DEPTH deep: {name (the fixture's,
-            or the surface's: see Terrain.surfaceAt), shares (of each fluid,
-            {fluid:share}), ml (how much there is), fixture (the fixture, or null)}; else
-            null. */
-        fluidAt: function(x, y) {
+            its loose materials, if they're at least SOURCE_DEPTH deep, or with shallow, a
+            milliliter (to soak up with a rag or sponge: see soakerOf): {name (the
+            fixture's, or the surface's: see Terrain.surfaceAt), shares (of each fluid,
+            {fluid:share}), ml (how much there is), fixture (the fixture, or null), shallow
+            (whether it's less than SOURCE_DEPTH: only soaked up)}; else null. */
+        fluidAt: function(x, y, shallow = false) {
             const f = this.fixtureAt(x, y),
                 held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
                 fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
-                ml = fluids.reduce((n, [, v]) => n + v, 0);
-            return (held ? ml < 1 : ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000) ? null : {
+                ml = fluids.reduce((n, [, v]) => n + v, 0),
+                thin = !held && ml < SOURCE_DEPTH * pkg.TERRAIN_CELL_AREA * 1000;
+            return ml < 1 || (thin && !shallow) ? null : {
                 name:held ? this.fixtureType(f).name : this.surfaceAt(x, y).name,
-                shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null
+                shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null,
+                shallow:thin
             };
+        },
+        
+        /*  The rag or sponge piece p carries (anywhere in what it carries: see parseItem,
+            soakUp) that wrings the most into a flask at a time, after its loss; or null if
+            it has none (or isn't a player's). */
+        soakerOf: function(p) {
+            let best = null, most = 0;
+            const walk = holder => {
+                for (const it of holder?.inventory?.items ?? []) {
+                    const s = this.itemKind(it).soakUp, n = s ? s.ml * (1 - s.loss) : 0;
+                    if (n > most) [best, most] = [it, n];
+                    walk(it);
+                }
+            };
+            if (p?.owner === 'player') walk(p);
+            return best;
         },
         
         /*  Takes up to ml mL from the fluid source at (x, y) (see fluidAt): what its fixture
@@ -1444,11 +1475,12 @@
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
             Terrain.reachOf), each {ref ('source:x,y'), x, y, dir (as reachHolders'), surface,
-            shares} (see fluidAt). */
+            shares, shallow} (see fluidAt): with a rag or sponge (see soakerOf), those too
+            thin to fill from but to soak up too. */
         fluidSources: function(p) {
-            const out = [];
+            const out = [], shallow = !!this.soakerOf(p);
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
-                const at = this.inReach(p, x, y) ? this.fluidAt(x, y) : null;
+                const at = this.inReach(p, x, y) ? this.fluidAt(x, y, shallow) : null;
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
             }
             return out;
@@ -1596,16 +1628,17 @@
         
         /*  What piece p would drink from the fluid source ref names (see fluidSources): a
             dose of its liquid (see Liquids.liquidOf), no more than there is, or null if it
-            isn't in reach. */
+            isn't in reach (or is too thin to drink: see fluidAt, shallow). */
         sourceDrink: function(p, ref) {
-            const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref) : null,
+            const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref && !s.shallow) : null,
                 sample = source ? this.liquidOfShares(source.shares, 1) : null;
             return sample ? this.liquidOfShares(source.shares, Math.min(source.ml, this.liquidDose(sample))) : null;
         },
         
         /*  Why piece p can't drink from the fluid source ref names (see fluidSources: a
-            dose of its liquid): '' if it can, else 'over', 'player', 'nowhere' (it isn't in
-            reach), 'inedible', 'needless' or 'ap' (the consumeCost rule's). */
+            dose of its liquid): '' if it can, else 'over', 'player', 'shallow' (it's only
+            to soak up: see fluidAt), 'nowhere' (it isn't in reach), 'inedible', 'needless'
+            or 'ap' (the consumeCost rule's). */
         drinkProblem: function(p, ref) {
             const drink = this.sourceDrink(p, ref);
             let retval;
@@ -1613,6 +1646,8 @@
                 retval = 'over';
             } else if (p?.owner !== 'player') {
                 retval = 'player';
+            } else if (!drink && this.fluidSources(p).some(s => s.ref === ref)) {
+                retval = 'shallow';
             } else if (!drink) {
                 retval = 'nowhere';
             } else if (!this.isConsumable(drink)) {
@@ -1655,11 +1690,21 @@
         
         /** @private The fluid source piece p would fill item from: the one ref names (see
             fluidSources), or without one the first whose liquid would go in it (see
-            addProblem), else the first; or null if there's none in reach. */
+            addProblem), one deep enough to fill from before one only to soak up, else the
+            first; or null if there's none in reach. */
         _fillSource: function(p, item, ref = null) {
-            const sources = this.fluidSources(p);
+            const sources = this.fluidSources(p),
+                fits = s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1);
             return ref ? sources.find(s => s.ref === ref) ?? null :
-                sources.find(s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1)) ?? sources[0] ?? null;
+                sources.find(s => !s.shallow && fits(s)) ?? sources.find(fits) ?? sources[0] ?? null;
+        },
+        
+        /*  The rag or sponge (see soakerOf) piece p would soak item id's liquid up with,
+            from the fluid source ref names or the one it would fill from (see _fillSource),
+            if that's too thin to fill from; else null. */
+        fillSoaker: function(p, id, ref = null) {
+            const item = p?.owner === 'player' ? this.reachItem(p, id)?.item : null;
+            return item && this._fillSource(p, item, ref)?.shallow ? this.soakerOf(p) : null;
         },
         
         /*  Why piece p can't fill item id (a flask: something that holds fluids, that it can
@@ -1756,20 +1801,68 @@
             return done;
         },
         
+        /*  What piece p would Soak up with its rag or sponge (see soakerOf): from
+            the fluid source ref names, or the first in reach too thin to fill from (see
+            fluidAt, shallow), into the first flask it carries (anywhere in what it carries)
+            that can take it (see fillProblem): {source, flask}; either null if there's none
+            (the flask, of those it carries, if none can: the first). */
+        soakTarget: function(p, ref = null) {
+            const source = (p?.owner === 'player' ? this.fluidSources(p) : [])
+                    .find(s => s.shallow && (ref === null || s.ref === ref)) ?? null,
+                flasks = [],
+                walk = holder => {
+                    for (const it of holder?.inventory?.items ?? []) {
+                        if (this.itemKind(it).inventory?.fluids) flasks.push(it);
+                        walk(it);
+                    }
+                };
+            if (source) walk(p);
+            return {source, flask:flasks.find(f => !this.fillProblem(p, f.id, source.ref)) ?? flasks[0] ?? null};
+        },
+        
+        /*  Why piece p can't Soak up (with its rag or sponge: see soakerOf) a film too thin
+            to fill from, from the fluid source ref names or the first in reach, into a
+            flask it carries (see soakTarget): '' if it can, else 'over', 'player',
+            'nosoaker' (it has no rag or sponge), 'nofilm' (there's no such film in reach),
+            'noflask' (it carries nothing that holds fluids), or why it can't fill that
+            (see fillProblem: 'ap', 'capacity', 'unmixable'...). */
+        soakProblem: function(p, ref = null) {
+            const {source, flask} = this.soakTarget(p, ref);
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !this.soakerOf(p) ? 'nosoaker' :
+                !source ? 'nofilm' : !flask ? 'noflask' : this.fillProblem(p, flask.id, source.ref);
+        },
+        
+        /*  Piece p soaks up a film too thin to fill from with its rag or sponge (see
+            soakTarget) and wrings it into a flask it carries, if it can (see soakProblem):
+            Fill from there (see playerFill). Returns whether it did. */
+        playerSoak: function(p, ref = null) {
+            const {source, flask} = this.soakProblem(p, ref) ? {} : this.soakTarget(p, ref);
+            return !!flask && this.playerFill(p, flask.id, source.ref);
+        },
+        
         /*  Piece p fills item id from the fluid source ref names, or one in reach (see
             _fillSource), as full as it'll go, for the fillCost rule's action points, if it
             can (see fillProblem): what it takes is gone from there (see
-            Terrain.takeFluids). What's in it already mixes with what's put in. Returns
-            whether it did. */
+            Terrain.takeFluids). What's in it already mixes with what's put in. From a
+            source too thin to fill from, it soaks up with its rag or sponge (see
+            fillSoaker) no more than that takes at a time, and wrings it in, some of it
+            lost (see parseItem: soakUp). Returns whether it did. */
         playerFill: function(p, id, ref = null) {
             const done = !this.fillProblem(p, id, ref);
             if (done) {
                 const {item} = this.reachItem(p, id),
                     {x, y, shares} = this._fillSource(p, item, ref),
-                    parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    soaker = this.fillSoaker(p, id, ref),
+                    soak = soaker ? this.itemKind(soaker).soakUp : null,
+                    room = this.fitCount(item, this.liquidOfShares(shares, 1e9)),
+                    taken = this.takeSource(x, y, soak ? Math.min(soak.ml, room / (1 - soak.loss)) : room),
+                    parts = soak ? Object.fromEntries(Object.entries(taken).map(([f, v]) => [f, v * (1 - soak.loss)])) :
+                        taken,
                     added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts,
                         count:Object.values(parts).reduce((n, v) => n + v, 0)};
-                this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
+                this.fx(p.x, p.y, soaker ?
+                    i18n('fx-soak', this.itemLabel(item), this.itemLabel(added), this.itemKind(soaker).name) :
+                    i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);
                 this.spend(p, this.fillCost(p));
                 this.afterPlayerAction();

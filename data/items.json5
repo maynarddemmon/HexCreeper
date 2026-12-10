@@ -1007,6 +1007,28 @@
 			"stack":10
 		},
 		
+		// For soaking up liquid too thin on the ground to fill a flask from, and wringing it
+		// into one ("soakUp": {"ml", the most taken at a time; "loss", the share of that
+		// lost}: see js/hc/model/Items.js, playerFill). Rags are for crafting too, later.
+		"rag":{
+			"category":"tool",
+			"name":"rag",
+			"description":"A scrap of cloth. Carried, it soaks up a film of liquid too thin to fill a flask from, to wring into one (Fill): a little at a time, and much of it lost.",
+			"material":"cloth",
+			"volume":100,
+			"stack":20,
+			"soakUp":{"ml":100, "loss":0.4}
+		},
+		"sponge":{
+			"category":"tool",
+			"name":"sponge",
+			"description":"A dried sea sponge. Carried, it soaks up a film of liquid too thin to fill a flask from, to wring into one (Fill): more at a time than a rag, and less of it lost.",
+			"material":"sponge",
+			"volume":400,
+			"stack":10,
+			"soakUp":{"ml":250, "loss":0.15}
+		},
+		
 		// Salt (halite's debris: see environs.json5): put in water, it makes salt water
 		"salt_crystal":{
 			"category":"material",
