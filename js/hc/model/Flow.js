@@ -405,9 +405,9 @@
                     return a.mix;
                 },
                 cells = [],      // the settling cells in play: [key, x, y, how it lies, its liquid, its map]
-                // (What a sink takes, from cell key k, goes to its map's buffers: see
-                // bufferInto)
-                sunk = (k, m, part, ml) => this.tallyFlow(k, this.bufferInto(m, part, ml), ml),
+                // (What a sink takes, from cell key k, goes to its map's buffers, to stream's
+                // if it's of one: see bufferInto)
+                sunk = (k, m, part, ml, stream = null) => this.tallyFlow(k, this.bufferInto(m, part, ml, stream), ml),
                 gave = new Set(),  // the keys of those that gave some
                 gained = new Set(); // the keys of the cells it ran onto (not still)
             for (const k of settling) {
@@ -463,7 +463,7 @@
                         if (to) {
                             to[part] = (to[part] ?? 0) + v;
                         } else {
-                            sunk(k, m, part, v);
+                            sunk(k, m, part, v, n.t?.stream ?? c.t?.stream ?? null);
                         }
                     }
                     if (to && !n.t?.still) gained.add(nk);
@@ -478,7 +478,7 @@
                     if (rate && has > TRACE) {
                         const ml = Math.min(has, rate / 100 * mm);
                         mix[part] = has - ml;
-                        sunk(k, m, part, ml);
+                        sunk(k, m, part, ml, c.t?.stream ?? null);
                         dries = true;
                     }
                 }

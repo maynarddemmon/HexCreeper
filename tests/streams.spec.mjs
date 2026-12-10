@@ -53,7 +53,7 @@ test('a map\'s streams come from its tile generator\'s file, with their defaults
     expect(r.one).toEqual([{
         name:'stream_1', liquid:'water', surface:null, poolSurface:null, buffer:100000, generators:[1, 1],
         generatorRate:[500, 2000], sinks:[1, 1], sinkKinds:['drain'], sinkRate:null, width:70, carve:[1, 2], pools:40,
-        poolSize:[15, 40], poolDepth:400
+        poolSize:[15, 40], poolDepth:400, bankSteps:1
     }]);
     expect(r.some).toEqual(['brook', 'stream_9']);
     expect(r.none).toEqual([]);
@@ -192,6 +192,40 @@ test('a stream starts out running steadily: its bed and pools as full as what it
     expect(r.deeper).toBe(true);
 });
 
+test('with bankSteps, a stream\'s banks step down to its bed and pools, its full carve that many cells in: no sheer drop', async ({page}) => {
+    const drops = async bankSteps => {
+        await inCaverns(page, {junctionChance:0}, [{liquid:'water', generators:1, sinks:1, width:100, carve:6, bankSteps,
+            pools:100, poolSize:30, poolDepth:600}]);
+        return page.evaluate(() => {
+            const g = hc.app.game, T = g.gameMap.tileGenerator, C = T.mapCells,
+                top = (x, y) => C.terrain(x, y)?.top ?? 0;
+            // (The most a step from open ground by it down into it drops, steps; and the
+            // deepest any of it is below that ground)
+            let most = 0, deepest = 0;
+            for (const [k, w] of T.water) {
+                if (w.hole) continue;
+                const [x, y] = k.split(',').map(Number);
+                for (const [dx, dy] of hc.hex.dirs) {
+                    const [qx, qy] = [x + dx, y + dy];
+                    if (T.water.has(qx + ',' + qy) || !C.isOpen(qx, qy)) continue;
+                    most = Math.max(most, top(qx, qy) - top(x, y));
+                }
+            }
+            for (const [k, w] of T.water) {
+                const [x, y] = k.split(',').map(Number);
+                if (!w.hole && !w.pool) deepest = Math.max(deepest, T.reliefAt(x, y) - top(x, y));
+            }
+            return {most, deepest};
+        });
+    };
+    const sheer = await drops(1), stepped = await drops(3);
+    // (A carve of 6 steps: a sheer drop of at least that; stepped, 2 a cell, give or take
+    // the ground's relief and the line's rounding; its middle still the whole carve down)
+    expect(sheer.most).toBeGreaterThanOrEqual(6);
+    expect(stepped.most).toBeLessThanOrEqual(4);
+    expect(stepped.deepest).toBeGreaterThanOrEqual(5);
+});
+
 test('a frozen stream is laid still, its bed and pools its surfaces, with no springs, sinks or buffer', async ({page}) => {
     await inCaverns(page, {}, [{surface:'stream_frozen', poolSurface:'ice', generators:2, sinks:2, pools:100}]);
     const r = await page.evaluate(() => {
@@ -302,7 +336,7 @@ test('a stream gone steady goes quiet: its cells stop running, its springs and d
 });
 
 test('the same seed lays the same streams; a save carries on with them, its bed and buffer', async ({page}) => {
-    const streams = [{liquid:'water', generators:[1, 3], sinks:[1, 2], sinkKinds:['drain', 'chasm']}],
+    const streams = [{liquid:'water', generators:[1, 3], sinks:[1, 2], sinkKinds:['chasm']}],
         laid = () => page.evaluate(() => {
             const T = hc.app.game.gameMap.tileGenerator;
             return {wet:[...T.network.wetEdges].sort(), cells:[...T.water.keys()].sort()};
@@ -321,15 +355,24 @@ test('the same seed lays the same streams; a save carries on with them, its bed 
         return {
             wet:[...cm.tileGenerator.network.wetEdges].sort().join() === [...T.network.wetEdges].sort().join(),
             buffer:cm.buffers.get('stream_1'),
-            beds:beds() === [...m.own(m.terrain)].filter(r => r.bed).length && beds() > 0
+            beds:beds() === [...m.own(m.terrain)].filter(r => r.bed).length && beds() > 0,
+            // (Its bed's and its chasm's records name it, so what dries there or falls in
+            // goes back to its buffer, saved so)
+            named:[...cm.own(cm.terrain)].filter(r => r.bed || r.surface === 'chasm' && r.stream)
+                .map(r => r.stream).filter((s, i, all) => all.indexOf(s) === i),
+            // (Its sinks that are holes)
+            chasm:[...T.water].filter(([, w]) => w.hole).map(([k]) => cm.mapCells.terrain(...k.split(',').map(Number)))
+                .map(t => [t?.surface, t?.stream])
         };
     });
-    expect(r).toEqual({wet:true, buffer:{fluid:'water', ml:1234}, beds:true});
+    expect(r).toMatchObject({wet:true, buffer:{fluid:'water', ml:1234}, beds:true, named:['stream_1']});
+    expect(r.chasm.length).toBeGreaterThan(0);
+    expect(r.chasm.every(c => c.join() === 'chasm,stream_1')).toBe(true);
 });
 
-test('the Caverns and Lower Caverns have a stream of water, the Ice Caverns two frozen ones; the old random streams are gone', async ({page}) => {
+test('the Caverns have a river and a stream of water, the Lower Caverns a stream, the Ice Caverns two frozen ones; the old random streams are gone', async ({page}) => {
     const r = await page.evaluate(() => Promise.all(['caverns', 'caverns_2', 'ice_caverns'].map(id => new Promise(ok => {
         hc.maps.loadMap(id, m => ok([m.tileGenerator.streams.map(s => s.liquid ?? s.surface), 'streamChance' in m.tileGenerator.attrs]));
     }))));
-    expect(r).toEqual([[['water'], false], [['water'], false], [['stream_frozen', 'stream_frozen'], false]]);
+    expect(r).toEqual([[['water', 'water'], false], [['water'], false], [['stream_frozen', 'stream_frozen'], false]]);
 });

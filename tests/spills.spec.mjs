@@ -367,3 +367,40 @@ test('bubbles drift on running water in sight, the way it runs, as fast as it do
     });
     expect(r).toEqual({running:true, moved:true, slow:false, still:false, tiny:false, off:false, fogged:false});
 });
+
+test('a cell\'s sides go down only to a liquid covering the cell next to it, its surface: none within a liquid', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), perMm = hc.TERRAIN_CELL_AREA * 1000,
+            [x, y] = [c.x + 4, c.y],
+            ring = hc.hex.dirs.map(([dx, dy]) => [x + dx, y + dy]),
+            lay = (cx, cy, top, mm) => g.gameMap.terrain.set(g.key(cx, cy), g.makeTerrain(cx, cy, {top, mix:mm ? {water:mm * perMm} : null})),
+            // (How many sides cell (x, y) was drawn with: its shapes of four corners)
+            sides = () => {
+                V.panTo(...hc.hex.center(x, y + 3), false, 60);
+                V.stopPan();
+                V.render(performance.now());
+                const {buf, off, n} = V.drawn;
+                let count = 0;
+                for (let i = 0; i < n; i++) {
+                    const o = off[i];
+                    if (buf[o] === x && buf[o + 1] === y && buf[o + 3] === 4) count++;
+                }
+                return count;
+            };
+        // (A cell a meter up, the ground round it at 0: dry; then under a meter of water; then
+        // it under water too, 30 cm, the cells round it under 1.3 m)
+        lay(x, y, 10, 0);
+        for (const [qx, qy] of ring) lay(qx, qy, 0, 0);
+        g.world.changed();
+        const dry = sides();
+        for (const [qx, qy] of ring) lay(qx, qy, 0, 1000);
+        g.world.changed();
+        const flooded = sides();
+        lay(x, y, 10, 300);
+        for (const [qx, qy] of ring) lay(qx, qy, 0, 1300);
+        g.world.changed();
+        return {dry, flooded, under:sides()};
+    });
+    expect(r.dry).toBeGreaterThan(0);
+    expect(r).toMatchObject({flooded:0, under:0});
+});

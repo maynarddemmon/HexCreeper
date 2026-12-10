@@ -59,13 +59,13 @@
             const [wx, wy] = this.at(x, y);
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeWall(wx, wy, solid, this.map));
         }
-        setHole(x, y, surface) {
+        setHole(x, y, surface, stream = null) {
             const [wx, wy] = this.at(x, y);
-            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeHole(wx, wy, surface, this.map, stream));
         }
-        setSurface(x, y, mix, {still = false, bed = false} = {}) {
+        setSurface(x, y, mix, {still = false, bed = false, stream = null} = {}) {
             const [wx, wy] = this.at(x, y);
-            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix, {still, bed}));
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeGround(wx, wy, mix, {still, bed, stream}));
             if (!still) this.game.settle(wx, wy);
         }
         

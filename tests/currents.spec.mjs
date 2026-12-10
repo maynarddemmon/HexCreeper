@@ -16,9 +16,10 @@ test.beforeEach(async ({page}) => {
 
 // Sets up: water `depth` (a share of the creeper's height) on the row from 2 to 9 east of
 // your core, the current at each [x, y] mm a turn (world units), the creeper at 4 east, and
-// the currentPush rule; then runs fn(g, e, at) in the page (at(dx, dy): the cell dx, dy
-// from your core), returning what it does.
-const inWater = (page, {depth = 0.6, current = [2000, 0], rule = '1'}, fn) => page.evaluate(([depth, current, rule, fn]) => {
+// the currentPush rule, and the currentSpeed rule ("rate": as fast as the flow moves the
+// water); then runs fn(g, e, at) in the page (at(dx, dy): the cell dx, dy from your core),
+// returning what it does.
+const inWater = (page, {depth = 0.6, current = [2000, 0], rule = '1', speed = 'rate'}, fn) => page.evaluate(([depth, current, rule, speed, fn]) => {
     const g = hc.app.game, c = g.getPlayerCore(),
         at = (dx, dy = 0) => [c.x + dx, c.y + dy],
         e = g.addPiece('core', 'enemy', ...at(4)),
@@ -31,8 +32,18 @@ const inWater = (page, {depth = 0.6, current = [2000, 0], rule = '1'}, fn) => pa
         }
     }
     g.gameMap.rules.currentPush = rule;
+    g.gameMap.rules.currentSpeed = speed;
     return new Function('g', 'e', 'at', `return (${fn})(g, e, at);`)(g, e, at);
-}, [depth, current, rule, fn.toString()]);
+}, [depth, current, rule, speed, fn.toString()]);
+
+test('a current runs faster than the flow moves deep water: the currentSpeed rule (half its square root, up to a cell a turn); none with nothing running', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        // (40 mm a turn through a meter deep, 0.04 cells a turn; 4 cells a turn; none)
+        return [g.currentSpeed(40, 1000), g.currentSpeed(4000, 1000), g.currentSpeed(0, 1000)];
+    });
+    expect(r).toEqual([0.1, 1, 0]);
+});
 
 test('a piece in a current is pushed a cell the way it runs, logged; no further than one a turn', async ({page}) => {
     const r = await inWater(page, {}, (g, e, at) => {

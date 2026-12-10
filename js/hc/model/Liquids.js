@@ -59,8 +59,8 @@
     (see mustSwim).
     A current (what runs through a cell: see Flow.js, World.currents) pushes a piece in it
     a cell the way it runs (see currentStep), at the end of each turn, at the currentPush
-    rule's chance (of how deep it's in, a share of its height; how fast the liquid runs,
-    cells a turn, what runs through over how deep it is; the liquid's density and flow; and
+    rule's chance (of how deep it's in, a share of its height; how fast the current runs,
+    cells a turn, the currentSpeed rule's, see currentSpeed; the liquid's density and flow; and
     the piece's weight, see weightOf), never more than that speed, and never in it no
     deeper than the currentPushDepth rule's or slower than currentPushSpeed's. Into a hole,
     it falls to its death. */
@@ -69,7 +69,7 @@
     
     const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED, WADE_VARS,
-            SWIM_VARS, CURRENT_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
+            SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
         {I18N:{get:i18n}} = myt,
         
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
@@ -279,15 +279,26 @@
             return BODY_WEIGHT * (this.heightOf(p) / WADE_HEIGHT) ** 3 + (this.inventoryTotals(p)?.weight ?? 0) / 1000;
         },
         
-        /*  The current where piece p is (see above): {speed (cells a turn: what runs
-            through over how deep it is, a millimeter at the least), x, y (the way it runs, a
+        /*  How fast a current runs, cells a turn (see above): the currentSpeed rule's, of
+            how fast the flow moves the liquid (what runs through a cell, flux, mm a turn,
+            over how deep it is, mm, a millimeter at the least: see World.currents), 0 for
+            none; on map m (the current one, if not given). The bubbles on it drift as fast,
+            cells a second (see RenderTerrain.drawBubbles). */
+        currentSpeed: function(flux, mm, m = this.gameMap) {
+            if (!(flux > 0)) return 0;
+            const v = evaluate(m.rules.currentSpeed, CURRENT_SPEED_VARS, {rate:flux / Math.max(1, mm)});
+            return Number.isFinite(v) && v > 0 ? v : 0;
+        },
+        
+        /*  The current where piece p is (see above): {speed (cells a turn: see
+            currentSpeed), x, y (the way it runs, a
             unit long), chance (that it pushes p a cell this turn)}, or null if there's
             none, or it can't push p. */
         currentOn: function(p) {
             const liquid = this.liquidOn(p.x, p.y), current = this.world.currents.get(this.key(p.x, p.y));
             if (!liquid || !current) return null;
             const [vx, vy] = current, flux = Math.hypot(vx, vy),
-                speed = flux / Math.max(1, liquid.mm),
+                speed = this.currentSpeed(flux, liquid.mm),
                 rules = this.gameMap.rules,
                 depth = liquid.mm / 1000 / this.heightOf(p);
             if (!(flux > 0) || depth <= rules.currentPushDepth || speed < rules.currentPushSpeed) return null;

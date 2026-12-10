@@ -61,17 +61,16 @@
         
         // Bubbles on running water (see drawBubbles): how big one is at its biggest, across
         // (world units: a cell is one across; none drawn where that's less than a pixel); how
-        // long one lasts (s, give or take a quarter); how fast it drifts, cells a second, for
-        // the water moving a cell a turn (as the square root of that), and at the most; how
-        // far from the middle of its cell, at the most, the middle of its drift is (none
-        // drifting slower than BUBBLE_SLOWEST: a pool's water hardly moving); how many
+        // long one lasts (s, give or take a quarter), and how far it drifts in that at the
+        // most (a share of a cell: faster, it lasts less); how far from the middle of its
+        // cell, at the most, the middle of its drift is (none drifting slower than
+        // BUBBLE_SLOWEST, cells a second: a pool's water hardly moving); how many
         // there are on a cell, and with at least BUBBLE_MORE_MM a turn running through it;
         // the least running through a cell that has them (mm a turn); how much of the
         // liquid's color they are (the rest white), and how see-through at their biggest.
         BUBBLE_SIZE = 0.06,
         BUBBLE_LIFE = 2,
-        BUBBLE_PACE = 0.5,
-        BUBBLE_FASTEST = 0.25,
+        BUBBLE_DRIFT = 0.5,
         BUBBLE_SLOWEST = 0.03,
         BUBBLE_SPREAD = 0.18,
         BUBBLE_COUNT = 2,
@@ -584,11 +583,12 @@
         
         /*  Bubbles drifting on the liquid spilled on cell key (spill: see spillOf), the way
             what runs through it goes (current: [x, y], mm a turn: see World.currents), as fast
-            as the water moves (what runs through it over how deep it is, cells a turn: as
-            BUBBLE_PACE its square root, cells a second, up to BUBBLE_FASTEST): BUBBLE_COUNT
-            of them (BUBBLE_MORE with BUBBLE_MORE_MM running through), each growing and
-            fading in, drifting, then shrinking and fading out, over BUBBLE_LIFE (give or take
-            a quarter, by the cell and the bubble), its drift somewhere about the cell's
+            as the current runs, as many cells a second as it does a turn (see
+            Liquids.currentSpeed: what a current can push at most): BUBBLE_COUNT of them
+            (BUBBLE_MORE with BUBBLE_MORE_MM running through), each growing and fading in,
+            drifting, then shrinking and fading out, over BUBBLE_LIFE (give or take a
+            quarter, by the cell and the bubble; less, so it drifts no more than
+            BUBBLE_DRIFT), its drift somewhere about the cell's
             middle (BUBBLE_SPREAD), somewhere else each time round; none slower than
             BUBBLE_SLOWEST. Where it is and how big
             is all of the time now (ms) and the cell, so nothing's kept. Pale in the
@@ -599,7 +599,8 @@
         drawBubbles = (spill, key, cx, cy, sk, current, now) => {
             const [vx, vy] = current, flux = Math.hypot(vx, vy);
             if (flux < BUBBLE_LEAST || BUBBLE_SIZE * sk < 1) return false;
-            const speed = Math.min(BUBBLE_FASTEST, BUBBLE_PACE * Math.sqrt(flux / Math.max(1, spill.depth * 1000)));
+            const game = pkg.app.game,
+                speed = game.currentSpeed(flux, spill.depth * 1000, game.mapAt(...pkg.keyCell(key)) ?? game.gameMap);
             if (speed < BUBBLE_SLOWEST) return false;
             const ux = vx / flux, uy = vy / flux,
                 [r, g, b] = rgbaOf(spill.color),
@@ -619,7 +620,7 @@
             ctx.save();
             ctx.clip('evenodd');
             for (let i = 0, n = flux >= BUBBLE_MORE_MM ? BUBBLE_MORE : BUBBLE_COUNT; i < n; i++) {
-                const life = BUBBLE_LIFE * (0.75 + 0.5 * hash(cell, i, 1)),
+                const life = Math.min(BUBBLE_LIFE, BUBBLE_DRIFT / speed) * (0.75 + 0.5 * hash(cell, i, 1)),
                     p = t / life + hash(cell, i, 2),
                     round = Math.floor(p),
                     phase = p - round,
@@ -805,12 +806,28 @@
             const box = zBox.z;
             box.fill(NaN, 0, bw * bh);
             const zAt = (x, y) => {
-                const i = x - bx0, j = y - by0;
-                if (i < 0 || i >= bw || j < 0 || j >= bh) return cellZ(x, y);
-                let v = box[j * bw + i];
-                if (v !== v) box[j * bw + i] = v = cellZ(x, y);
-                return v;
-            };
+                    const i = x - bx0, j = y - by0;
+                    if (i < 0 || i >= bw || j < 0 || j >= bh) return cellZ(x, y);
+                    let v = box[j * bw + i];
+                    if (v !== v) box[j * bw + i] = v = cellZ(x, y);
+                    return v;
+                },
+                // (How high a cell's drawn, or where a liquid covers all of it, its surface, as
+                // drawn: what a side or a ledge mark next to it goes down to, so there's none
+                // within a liquid, and a drop into one is to its surface)
+                surfaces = new Map(),
+                surfaceZ = (x, y) => {
+                    const k = pkg.cellKey(x, y);
+                    let v = surfaces.get(k);
+                    if (v === undefined) {
+                        const t = game.seenTerrainAt(x, y), z = zAt(x, y),
+                            spill = kindOf(t) === 'ground' ? spillOf(t) : null;
+                        v = spill?.cover >= 1 ? Math.max(z, Math.min(z + spill.depth, cut)) : z;
+                        surfaces.set(k, v);
+                    }
+                    return v;
+                },
+                nw = new Float64Array(6); // (each neighbor's surfaceZ, by edge)
             
             // The features that stand up, among them, to cast shadows (see below): each of
             // their footprints {x, y (its middle, world units), q, r (its cell), top (meters:
@@ -845,6 +862,7 @@
                 for (let e = 0; e < 6; e++) {
                     const [dx, dy] = pkg.hex.dirs[e];
                     low = Math.min(low, nz[e] = zAt(x + dx, y + dy));
+                    nw[e] = surfaceZ(x + dx, y + dy);
                 }
                 // (Not one off the screen, even as far in as it, or one next to it, reaches)
                 const sl = s * scaleAt(low), r = sl * HEX_RADIUS,
@@ -895,11 +913,11 @@
                     pts[2 * c + 1] = H2 + (wy + CORNERS[c][1] - camY) * sk;
                 }
                 
-                // Its sides
+                // Its sides (down to a liquid's surface: none within it)
                 if (low < z) {
                     let base = null;
                     for (let e = 0; e < 6; e++) {
-                        const zn = nz[e];
+                        const zn = nw[e];
                         if (z - zn < 0.01) continue;
                         // (Facing the camera: toward the middle of the view)
                         const [nx, ny] = NORMALS[e];
@@ -1039,13 +1057,14 @@
                         ctx.lineWidth = 1;
                         ctx.stroke();
                     }
-                    // Its ledge marks, along the edges it's a climb down from (to open ground)
+                    // Its ledge marks, along the edges it's a climb down from (to open ground),
+                    // down to a liquid's surface; none on a cell a liquid covers
                     let marked = false;
                     for (let e = 0; e < 6; e++) {
                         const [dx, dy] = pkg.hex.dirs[e], nx = x + dx, ny = y + dy;
-                        if (z - nz[e] <= stepHeight || !isKnown(nx, ny) ||
+                        if (zl > z || z - nw[e] <= stepHeight || !isKnown(nx, ny) ||
                             kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
-                            !game.isClimb(game.riseOf(x, y, nx, ny), stepper)) continue;
+                            !game.isClimb(game.riseOf(x, y, nx, ny) + nw[e] - nz[e], stepper)) continue;
                         const a = 2 * e, b = 2 * ((e + 1) % 6);
                         if (!marked) ctx.beginPath();
                         marked = true;

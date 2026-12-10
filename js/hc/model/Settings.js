@@ -25,7 +25,7 @@
             FIRST_AID_BONUS_VARS, LOCK_VARS,
             BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
             INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS,
-            WADE_VARS, SWIM_VARS, CURRENT_VARS
+            WADE_VARS, SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -212,6 +212,7 @@
             // A current: the chance a turn it pushes a piece a cell (no more than how fast it
             // runs), and the least share of its height it's in and the least speed (cells a
             // turn) it takes (see Liquids.currentStep)
+            rexpr('currentSpeed', CURRENT_SPEED_VARS),
             rexpr('currentPush', CURRENT_VARS),
             rnum('currentPushDepth', 0, 1, 0.05),
             rnum('currentPushSpeed', 0, 10, 0.01),

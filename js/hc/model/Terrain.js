@@ -28,12 +28,15 @@
     makeHole).
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
-    hp, mix, surface, still} (each only if it has one), is how it differs from its map's
+    hp, mix, surface, still, bed, stream} (each only if it has one), is how it differs from its map's
     plain ground (a top of 0, a column of its base solid with its base mix on it: see
     baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
     and a broken wall's solid still), and whether what's liquid there was laid down by its
-    map's generator (still: it never runs or dries, see Flow.js); and what a hole is (its
-    surface: a chasm, a lava pool) and what it holds (a lava pool's mix). A record is replaced, not changed, when
+    map's generator (still: it never runs or dries, see Flow.js), whether it's a stream's
+    bed (bed), and the name of the buffer of the stream it's of (stream: a bed's, or a
+    hole it sinks into: what dries there or runs in goes back to it, see Flow.js); and
+    what a hole is (its surface: a chasm, a lava pool) and what it holds (a lava pool's
+    mix). A record is replaced, not changed, when
     any of that changes, so what's worked out from one is kept for it (see surfaceOf).
     Everything asks what a cell is through the methods here (terrainAt, isWall, isHole,
     wallAt, solidOf, surfaceOf, surfaceAt, mixAt), not the records themselves; and
@@ -50,7 +53,7 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream'];
     
     // What's worked out from the records (see surfaceOf): open ground's surface, for each
     // record; plain ground's, for each map (and its tile generator); both afresh once the
@@ -468,15 +471,15 @@
             const s = t?.solid ? pkg.solids.get(t.solid) : null;
             return s?.height && this.isGroundRecord(t) ? s : null;
         },
-        makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap) {
+        makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap, stream = null) {
             const s = pkg.surfaces.get(surface), {bottom} = m.frame();
             return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :
-                this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix)});
+                this.makeTerrain(x, y, {top:bottom, surface, mix:pkg.surfaceMix(s?.mix), stream});
         },
-        makeGround: function(x, y, mix, {still = true, bed = false} = {}) {
+        makeGround: function(x, y, mix, {still = true, bed = false, stream = null} = {}) {
             const parts = pkg.isObj(mix) ? {...mix} : pkg.surfaceMix(mix),
                 liquid = Object.entries(parts ?? {}).some(([part, ml]) => ml > 0 && !pkg.items.get(part)?.loose);
-            return this.makeTerrain(x, y, {mix:parts, still:still && liquid || null, bed:bed || null});
+            return this.makeTerrain(x, y, {mix:parts, still:still && liquid || null, bed:bed || null, stream});
         },
         
         /*  The surface mix mix is put down on open ground at (x, y), on top of what's there

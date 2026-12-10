@@ -258,6 +258,8 @@
                                      "sinkRate" a drain's (by default: see layStream)
                     "width"          % of a tunnel's width its bed takes up (70)
                     "carve"          steps its bed is below the ground ([1, 2])
+                    "bankSteps"      how many cells in from its edge its bed's that deep (1:
+                                     its banks a sheer drop; more, stepping down to it)
                     "pools"          % of the caverns it runs through with a pool (40),
                                      "poolSize" % of the cavern ([15, 40]), "poolDepth" mm (400) */
             parseStreams: function(list, where) {
@@ -290,6 +292,8 @@
                             sinkRate:spec.sinkRate === undefined ? null : range(spec.sinkRate, null),
                             width:spec.width === undefined ? 70 : Number.isFinite(spec.width) && spec.width >= 10 && spec.width <= 100 ? spec.width : undefined,
                             carve:range(spec.carve, [1, 2]),
+                            bankSteps:spec.bankSteps === undefined ? 1 :
+                                Number.isInteger(spec.bankSteps) && spec.bankSteps >= 1 && spec.bankSteps <= 10 ? spec.bankSteps : undefined,
                             pools:percent(spec.pools, 40),
                             poolSize:range(spec.poolSize, [15, 40], 1),
                             poolDepth:spec.poolDepth ?? 400
@@ -1551,6 +1555,7 @@
                         e.fixture = {subtype:kinds[i], own:{buffer:name, rate:spec.sinkRate ? roll(spec.sinkRate) : shared}};
                     } else {
                         e.hole = kinds[i];
+                        e.stream = name;
                     }
                 });
                 this.steadyFill(spec, edges, ins, along, gens, rates, sinks);
@@ -1626,7 +1631,8 @@
                             const n = (qx + dx) + ',' + (qy + dy), c = this.water.get(n);
                             if (c?.pool && !flat.includes(n)) {
                                 flat.push(n);
-                                at = Math.max(at, c.top * 1000 / STEPS + depth(c));
+                                // (Not a cell of its bank's steps above it: see bedOf)
+                                if (depth(c) > full) at = Math.max(at, c.top * 1000 / STEPS + depth(c));
                             }
                         }
                     }
@@ -1646,7 +1652,9 @@
             its pools are full), still, pool (whether it's a pool's)}. Along each tunnel its line runs from the level of
             the site it leaves to that of the one it comes to (see levelOf: falling, see
             layStream); a bed cell is a carve (a step or two, the tunnel's) below the line at
-            the lowest point whose channel reaches it, and the ground round it, its banks
+            the lowest point whose channel reaches it (with bankSteps, only bankSteps cells
+            in from the bed's edge or more: nearer, so much less, at least a step, so its
+            banks step down to it), and the ground round it, its banks
             (within a world unit) and out VALLEY past them, is drawn to the line (see
             this.valley, reliefAt), so it lies in a valley, its banks a carve above it,
             wherever the ground round it would be. A pool lies a carve below the line where it
@@ -1704,24 +1712,61 @@
                 }
                 down.set(to, Math.min(down.get(to) ?? Infinity, bed));
             }
+            // (Its banks stepping down to it: how many cells in from the edge of its bed and
+            // pools each of their cells is, and how much of its carve it's cut: all of it
+            // bankSteps cells in or more, less nearer, at least a step)
+            const inFrom = new Map(), queue = [],
+                inBed = k => beds.has(k) || poolLevel.has(poolAt.get(k)),
+                cutOf = (k, c) => max(1, Math.round(c * Math.min(1, (inFrom.get(k) ?? spec.bankSteps) / spec.bankSteps)));
+            if (spec.bankSteps > 1) {
+                for (const k of new Set([...beds.keys(), ...poolAt.keys()])) {
+                    if (!inBed(k)) continue;
+                    const [x, y] = k.split(',').map(Number);
+                    if (hex.dirs.some(([dx, dy]) => !inBed((x + dx) + ',' + (y + dy)))) {
+                        inFrom.set(k, 1);
+                        queue.push(k);
+                    }
+                }
+                for (let i = 0; i < queue.length; i++) {
+                    const [x, y] = queue[i].split(',').map(Number), n = inFrom.get(queue[i]) + 1;
+                    for (const [dx, dy] of hex.dirs) {
+                        const q = (x + dx) + ',' + (y + dy);
+                        if (inBed(q) && !inFrom.has(q)) {
+                            inFrom.set(q, n);
+                            queue.push(q);
+                        }
+                    }
+                }
+                for (const [k, top] of beds) {
+                    const c = carve.get(along.get(k)?.[1]) ?? spec.carve[1];
+                    beds.set(k, top + c - cutOf(k, c));
+                }
+            }
             const steps = Math.max(1, Math.round(spec.poolDepth * STEPS / 1000)),
                 liquid = spec.liquid,
                 // (A liquid's bed wet from the start, as much as lies on level ground: see
                 // Flow.holdToward)
                 wet = liquid ? {[liquid]:(pkg.items.get(liquid).spill?.full ?? 1) * pkg.TERRAIN_CELL_AREA * 1000} : null;
             for (const [k, top] of beds) {
-                if (!poolAt.has(k)) this.water.set(k, {top, mix:liquid ? wet : spec.surface, still:!liquid});
+                if (!poolAt.has(k)) this.water.set(k, {top, mix:liquid ? wet : spec.surface, still:!liquid, stream:liquid ? spec.name : null});
             }
             for (const [k, site] of poolAt) {
                 const level = poolLevel.get(site);
                 if (level === undefined) continue;
                 // (Its ground, and round it, at its banks')
                 const [x, y] = k.split(',').map(Number),
-                    // (Shallower toward its edge: see poolDepth)
-                    depth = this.poolDepth(x, y, steps, (qx, qy) => poolAt.get(qx + ',' + qy) === site);
+                    // (Shallower toward its edge: see poolDepth; with bankSteps, its banks
+                    // stepping down to it, its carve and depth together, to all of them
+                    // bankSteps and POOL_GRADE cells in, those near its edge above its level,
+                    // dry)
+                    c = spec.carve[1],
+                    depth = spec.bankSteps > 1 ?
+                        max(1, Math.round((c + steps) * Math.min(1, (inFrom.get(k) ?? 1) / (spec.bankSteps + POOL_GRADE)))) - c :
+                        this.poolDepth(x, y, steps, (qx, qy) => poolAt.get(qx + ',' + qy) === site),
+                    full = liquid ? max(0, depth) * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000 : 0;
                 for (const q of hex.disk(x, y, 1)) this.valley.set(q.x + ',' + q.y, [level + spec.carve[1], 0]);
                 this.water.set(k, liquid ?
-                    {top:level - depth, mix:{[liquid]:depth * 1000 / STEPS * pkg.TERRAIN_CELL_AREA * 1000}, still:false, pool:true} :
+                    {top:level - depth, mix:full > 0 ? {[liquid]:full} : wet, still:false, pool:true, stream:spec.name} :
                     {top:level, mix:spec.poolSurface ?? spec.surface, still:true});
             }
             // (A pool's cells the stream doesn't run over as far down it as where it leaves
@@ -2155,7 +2200,7 @@
             if (!c.open) {
                 retval = {wall:a.rockSolid};
             } else if (c.water) {
-                retval = c.water.hole ? {hole:c.water.hole} : {water:c.water};
+                retval = c.water.hole ? {hole:c.water.hole, stream:c.water.stream ?? null} : {water:c.water};
             } else if (c.rubble) {
                 retval = {wall:a.rubbleSolid};
             } else if (!this.isBank(x, y)) {
@@ -2276,7 +2321,7 @@
                         w = this.water.get(k);
                     // (A stream's bed under a piece there already, your core at the start)
                     if (w && !w.hole && cells.pieceAt(x, y) && !cells.hasTerrain(x, y)) {
-                        cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true});
+                        cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true, stream:w.stream ?? null});
                         beds.set(k, w.top);
                     }
                     if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
@@ -2286,10 +2331,10 @@
                         if (terrain?.wall) {
                             cells.setWall(x, y, terrain.wall);
                         } else if (terrain?.hole) {
-                            cells.setHole(x, y, terrain.hole);
+                            cells.setHole(x, y, terrain.hole, terrain.stream ?? null);
                         } else if (terrain?.water) {
                             const w = terrain.water;
-                            cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true});
+                            cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true, stream:w.stream ?? null});
                             beds.set(k, w.top);
                         } else if (terrain?.surface) {
                             // (A pool's in a basin, and flows: see basinTop; as much of it on

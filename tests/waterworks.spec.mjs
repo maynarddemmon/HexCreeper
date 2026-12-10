@@ -76,6 +76,26 @@ test('a drain takes up to its rate of what lies on its cell: its buffer\'s fluid
     });
 });
 
+test('what a stream\'s hole swallows, and what dries on its bed, go back into its own buffer, not another of the fluid', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, m = g.gameMap;
+        m.buffers.set('creek', {fluid:'water', ml:0});
+        m.buffers.set('river', {fluid:'water', ml:0});
+        // (The river's chasm, and a cell of its bed next to it, wet; a creek's bed cell, wet)
+        m.terrain.set(g.key(-1, 0), g.makeHole(-1, 0, 'chasm', m, 'river'));
+        m.terrain.set(g.key(0, 0), g.makeGround(0, 0, {water:10000}, {still:false, bed:true, stream:'river'}));
+        m.terrain.set(g.key(5, 0), g.makeGround(5, 0, {water:1000}, {still:false, bed:true, stream:'river'}));
+        g.settle(0, 0);
+        g.settle(5, 0);
+        g.flowStep(g.liveMaps());
+        return {creek:m.buffers.get('creek').ml, river:Math.round(m.buffers.get('river').ml), kept:g.terrainAt(0, 0).stream};
+    });
+    // (Into the chasm, and 2 mL dried off each)
+    expect(r.creek).toBe(0);
+    expect(r.river).toBeGreaterThan(1000);
+    expect(r.kept).toBe('river');
+});
+
 test('what a hole swallows and what dries go into the fluid\'s buffer; with none, they\'re gone', async ({page}) => {
     await putTerrain(page, -1, 0, 'hole', 'chasm');
     const r = await page.evaluate(() => {

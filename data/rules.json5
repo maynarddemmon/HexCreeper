@@ -341,9 +341,13 @@
 		"swimDifficulty":"5 + 30 * load",
 		"swimCost":"2 + depth",
 		"swimExhaustion":1,
-		// Currents (see js/hc/model/Liquids.js, currentStep): at each turn's end, a piece in
-		// liquid that's running is pushed a cell the way it runs at currentPush's chance, of
-		// depth (as above), speed (how fast it runs: cells a turn), density (the liquid's:
+		// Currents (see js/hc/model/Liquids.js, currentStep): how fast a current runs, cells a
+		// turn, is currentSpeed, of rate, how fast the flow moves its liquid (what runs
+		// through a cell over how deep it is: the flow moves deep water slowly, a seventh of
+		// the difference in level a turn however deep it is, so this makes it more of it);
+		// the bubbles on it drift that many cells a second (see RenderTerrain.drawBubbles).
+		// At each turn's end, a piece in liquid that's running is pushed a cell the way it
+		// runs at currentPush's chance, of depth (as above), speed (currentSpeed), density (the liquid's:
 		// water 1, honey 1.42, lava 3.1), flow (how runny it is: water 1, oil 0.5, honey 0.1:
 		// a thick one clings) and weight (the piece's, kg, with what it carries: a human 70
 		// and its gear); never more than speed, and never in it no deeper than
@@ -351,6 +355,7 @@
 		// 10 of gear) in water up to its thighs (0.4 of its height) is pushed at about a
 		// quarter of the current's speed, up to its waist (0.55) about half, swimming at all of
 		// it. Pushed into a chasm, it falls to its death.
+		"currentSpeed":"min(1, 0.5 * sqrt(rate))",
 		"currentPush":"min(1, depth / 0.75) ^ 2 * density * (2 - flow) * 80 / weight",
 		"currentPushDepth":0.2,
 		"currentPushSpeed":0.05,

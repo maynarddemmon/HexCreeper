@@ -142,6 +142,9 @@
         // runs (cells a turn); the liquid's density (water 1) and flow (how runny: water 1);
         // and how much the piece weighs, with what it carries (kg)
         CURRENT_VARS: ['depth', 'speed', 'density', 'flow', 'weight'],
+        // the currentSpeed rule's (see Liquids.currentSpeed): how fast the flow moves the
+        // liquid, cells a turn (what runs through a cell over how deep it is)
+        CURRENT_SPEED_VARS: ['rate'],
         // the climbFallShare rule's (see SkillUses.fallHeight): how far a failed climb's
         // d100 roll was over its chance
         CLIMB_FALL_VARS: ['miss'],
