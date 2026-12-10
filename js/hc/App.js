@@ -8,8 +8,6 @@
         logTxt,
         gameView,
         
-        goldView,
-        turnView,
         endTurnBtn,
         centerBtn, // on while the camera's following the selected piece (see follow)
         logBtn, // on while the combat log shows (see toggleLog)
@@ -39,15 +37,15 @@
         
         {
             view:V,
-            Btn, IconBtn, ToggleIconBtn, WideView, Spacer, LabeledValue, maps,
+            Btn, IconBtn, ToggleIconBtn, WideView, Spacer, maps,
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
-                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderBg, colorHeaderText, colorBtn,
+                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderBg, colorHeaderText,
                 fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
             },
             cfg:{
-                DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
+                DATA_BASE_DIR, HEADER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
             formatAp, formatXp, formatWeight, formatDepth, formatRange, clamp,
@@ -918,9 +916,9 @@
             }
         }),
         
-        /*  The stats that don't fit in the header: the map and its seed, the selected
-            piece (its name and level, then bars for its AP, HP, thirst, hunger, fatigue, load
-            and XP), and the map's goals and penalties with how each stands. */
+        /*  The selected piece (its name and level, and the turn; then bars for its AP, HP,
+            thirst, hunger, fatigue, load and XP), the map and its seed, and the map's goals
+            and penalties with how each stands. */
         InfoPanel = new JSClass('InfoPanel', View, {
             initNode: function(parent, attrs) {
                 const self = this;
@@ -966,7 +964,7 @@
                     // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
                     const name = sel.id === game.playerCoreId || sel.name ? logName(game.whoOf(sel), true) :
                         i18n(sel.parentId ? 'info-linked' : 'info-detached');
-                    self.selected.update(i18n('info-selected-value', name, sel.level));
+                    self.selected.update(i18n('info-selected-value', name, sel.level, game.turn));
                     // AP, with a dash at each whole point
                     const pool = game.apMax(sel),
                         dashes = [];
@@ -1000,7 +998,7 @@
                     const toLevel = game.xpRule('xpToLevel', sel);
                     show(bars.xp, sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
                 } else {
-                    self.selected.update(i18n('info-none'));
+                    self.selected.update(i18n('info-turn-value', game.turn));
                 }
                 for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
@@ -1069,7 +1067,6 @@
                 percentOfParentWidth:100, percentOfParentHeight:100
             }, [M.SizeToParent]);
             appView.buildHdrView(new WideView(appView, {bgColor:colorHeaderBg, height:HEADER_HEIGHT, pointerEvents:'none'}));
-            appView.buildFtrView(new WideView(appView, {bgColor:colorHeaderBg, height:FOOTER_HEIGHT, pointerEvents:'none', valign:'bottom'}));
             
             const hudY = HEADER_HEIGHT + padding;
             infoPanel = new InfoPanel(appView, {x:padding, y:hudY});
@@ -1077,7 +1074,7 @@
             // The combat log: its last lines, newest at the bottom, over the board's bottom
             // left; clicks go through it. Shown unless the combatLog preference is off.
             logTxt = new PaddedPlainText(appView, {
-                x:padding, valign:'bottom', valignOffset:FOOTER_HEIGHT + padding, width:LOG_WIDTH,
+                x:padding, valign:'bottom', valignOffset:padding, width:LOG_WIDTH,
                 padding:padding/2, visible:false,
                 textColor:colorText, fontSize:fontSizeSmall, fontFamily:fontFamilyMono, whiteSpace:'pre-wrap'
             }, [{
@@ -1180,9 +1177,17 @@
             
             new Spacer(hdrView);
             
-            const statAttrs = {textColor:colorHeaderText, valueTextColor:colorBtn};
-            turnView = new LabeledValue(hdrView, {label:i18n('lbl-turn'), ...statAttrs});
-            goldView = new LabeledValue(hdrView, {label:i18n('lbl-gold'), tooltip:i18n('tip-gold'), ...statAttrs});
+            endTurnBtn = new Btn(hdrView, {buttonType:'solid', text:i18n('btn-end-turn'), fontSize:fontSizeMedium, tooltip:i18n('tip-end-turn')}, [{
+                doActivated:endTurn
+            }]);
+            // (On while the camera's following the selected piece: see update)
+            centerBtn = new ToggleIconBtn(hdrView, {
+                icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
+            }, [{doActivated:toggleFollow}]);
+            // (On while the combat log shows: see update)
+            logBtn = new ToggleIconBtn(hdrView, {
+                icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')
+            }, [{doActivated:toggleLog}]);
             
             new Spacer(hdrView);
             
@@ -1228,36 +1233,9 @@
             new ConstantLayout(hdrView, {targetAttrName:'pointerEvents', targetValue:'auto'});
         },
         
-        buildFtrView: ftrView => {
-            ftrView.setTextColor(colorHeaderText);
-            
-            new Spacer(ftrView);
-            
-            endTurnBtn = new Btn(ftrView, {buttonType:'solid', text:i18n('btn-end-turn'), fontSize:fontSizeMedium, tooltip:i18n('tip-end-turn')}, [{
-                doActivated:endTurn
-            }]);
-            
-            // (On while the camera's following the selected piece: see update)
-            centerBtn = new ToggleIconBtn(ftrView, {
-                icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
-            }, [{doActivated:toggleFollow}]);
-            // (On while the combat log shows: see update)
-            logBtn = new ToggleIconBtn(ftrView, {
-                icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')
-            }, [{doActivated:toggleLog}]);
-            
-            new Spacer(ftrView);
-            
-            new ResizeLayout(ftrView, {inset:padding, spacing:spacing, outset:padding});
-            new ConstantLayout(ftrView, {targetAttrName:'valign', targetValue:'middle'});
-            new ConstantLayout(ftrView, {targetAttrName:'pointerEvents', targetValue:'auto'});
-        },
-        
         /*  Called once per frame, as the board is drawn: updates the header and overlays,
             and offers a new game once the core is destroyed. */
         update: () => {
-            turnView.update(game.turn);
-            goldView.update(game.goldHeld());
             const gameOver = game.over;
             
             endTurnBtn.setDisabled(gameOver);

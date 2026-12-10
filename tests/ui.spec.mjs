@@ -1,15 +1,37 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE, INVENTORY_TITLE} from './helpers.mjs';
 
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
-test('the header has every button, and End Turn ends the turn', async ({page}) => {
+test('the header has every button, and End Turn ends the turn, which the info panel shows', async ({page}) => {
     await startGame(page);
-    for (const name of ['End Turn', 'Center', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
+    const headerHeight = await page.evaluate(() => hc.cfg.HEADER_HEIGHT);
+    for (const name of ['End Turn', 'Center', 'Combat log', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
         await expect(button(page, name)).toBeVisible();
+        expect((await button(page, name).boundingBox()).y).toBeLessThan(headerHeight);
     }
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 1), {exact:true})).toBeVisible();
     await button(page, T('btn-end-turn')).click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(2);
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 2), {exact:true})).toBeVisible();
+    // With nothing selected, just the turn
+    await page.evaluate(() => {
+        hc.app.game.selectedId = null;
+        hc.view.draw();
+    });
+    await expect(page.getByText(T('info-turn-value', 2), {exact:true})).toBeVisible();
+});
+
+test('the Inventory shows your gold at the top right, level with the load bar', async ({page}) => {
+    await startGame(page);
+    await page.evaluate(() => hc.app.game.setGold(37));
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    const gold = page.locator('[data-gold]'), load = page.locator('[data-load]');
+    await expect(gold).toHaveText('37');
+    const [g, l] = [await gold.boundingBox(), await load.boundingBox()];
+    expect(Math.abs(g.y - l.y)).toBeLessThan(1);
+    expect(g.x).toBeGreaterThan(l.x + l.width);
 });
 
 test('help opens on a first visit only, loaded from data/help.txt', async ({page}) => {
@@ -413,7 +435,7 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
     });
     const [map, seed, maxHp, maxThirst] = r;
     await expect(page.getByText(`${map} · seed ${seed}`, {exact:true})).toBeVisible();
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 1), {exact:true})).toBeVisible();
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     for (const label of ['AP', 'HP', 'Thirst', 'Hunger', 'Fatigue', 'XP']) await expect(bar(label)).toBeVisible();
     await expect(bar('HP')).toContainText(`1/${maxHp}`);
@@ -429,7 +451,7 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
         g.pieceAt(x, y).parentId = null;
         hc.view.draw();
     });
-    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1, 1), {exact:true})).toBeVisible();
 });
 
 test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {

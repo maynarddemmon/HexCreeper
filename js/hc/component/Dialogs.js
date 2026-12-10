@@ -20,7 +20,7 @@
             },
             cfg:{
                 DEFAULT_TALL_DIALOG_WIDTH, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT, 
-                HEADER_HEIGHT, FOOTER_HEIGHT
+                HEADER_HEIGHT
             }
         } = pkg,
         
@@ -140,7 +140,8 @@
                 
                 const panelView = this.getPanelView(),
                     fitHeight = this.getContentView().y + contentHeight + (this.getFooterView()?.height ?? 0);
-                panelView.setHeight(mathMin(fitHeight, this.height - (HEADER_HEIGHT + FOOTER_HEIGHT + 2*spacing)));
+                // (Clear of the header, and as far from the bottom, as it's centered)
+                panelView.setHeight(mathMin(fitHeight, this.height - 2*(HEADER_HEIGHT + spacing)));
             },
             
             /*  Esc is handled in the capture phase because myt buttons stop keydown from

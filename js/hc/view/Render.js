@@ -10,7 +10,7 @@
         
         {
             cfg:{
-                PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, PERSPECTIVE, HEADER_HEIGHT, FOOTER_HEIGHT,
+                PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, PERSPECTIVE, HEADER_HEIGHT,
                 MISSILE, TELEPORTER
             },
             PIECE_TYPES,
@@ -25,11 +25,11 @@
         ENEMY_ARROW_SIZE = 0.75,     // an off-board enemy squad's arrow, of your core's
         ORIGIN_ARROW_SIZE = 0.75,    // and the map's origin's
         // The board as you see it, in pixels in from each edge of the canvas: the header
-        // and footer lie over the top and bottom of it. Off-board arrows show for what's
-        // outside it, and run along its edges, ARROW_INSET further in.
+        // lies over the top of it. Off-board arrows show for what's outside it, and run
+        // along its edges, ARROW_INSET further in.
         BOARD_INSET_TOP = HEADER_HEIGHT,
         BOARD_INSET_RIGHT = 0,
-        BOARD_INSET_BOTTOM = FOOTER_HEIGHT,
+        BOARD_INSET_BOTTOM = 0,
         BOARD_INSET_LEFT = 0,
         ARROW_INSET = 22,
         ARROW_DIST_GAP = 22,         // an arrow's distance, this far back from it (times its size)
@@ -1304,8 +1304,8 @@
     /*  The off-screen indicators (see below). */
     const drawIndicators = () => {
         const {W, H} = V;
-        // Off-screen indicators: an arrow at the edge of the board (as you see it, between
-        // the header and footer: see BOARD_INSET_TOP...), pointing (from its middle) at
+        // Off-screen indicators: an arrow at the edge of the board (as you see it, below
+        // the header: see BOARD_INSET_TOP...), pointing (from its middle) at
         // what's off it, with how far it is in hexes from the board (from the nearest cell
         // you can see some of, give or take: the one at the edge nearest it, on the screen)
         // beside it, on the side towards the middle. White, and smaller, for the map's

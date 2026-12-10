@@ -103,6 +103,21 @@
             text.getIDE().dataset.load = '';
             return row;
         },
+        
+        /*  Your gold (gold, what your pieces carry: see Items.goldHeld), at the right of row
+            (the top one, the load bar's): its label, then how much. */
+        goldText = (row, gold) => {
+            const tooltip = i18n('tip-gold'),
+                value = new Text(row, {
+                    align:'right', alignOffset:padding, y:3, text:String(gold), tooltip,
+                    fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorText
+                });
+            value.getIDE().dataset.gold = '';
+            new Text(row, {
+                align:'right', alignOffset:padding + value.width + padding, y:3, text:i18n('lbl-gold'), tooltip,
+                fontSize:fontSizeMedium, textColor:colorTextMuted
+            });
+        },
 
         /*  An action's button, centered in cell (or, with layout, placed by cell's layout):
             action names it (its label is "btn-" + action), with tip as its tooltip, or
@@ -224,6 +239,9 @@
                 onEndTurn()  ends the turn (Space), the dialog staying open
                 load()      what the piece carries, for the load bar at the top (see
                     loadBar), or null for none
+                gold()      the gold your pieces carry, at the top right (see goldText),
+                    but for while choosing where (a Transfer, Fill, Soak or Wring: Cancel
+                    is there then)
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
@@ -521,10 +539,11 @@
                 };
             container.destroyAllSubviews();
             const load = self._opts.load?.();
-            // The top row: the load bar, and in a Transfer, what's moving and Cancel (beside it,
-            // so nothing below moves)
+            // The top row: the load bar and your gold, or in a Transfer, what's moving and
+            // Cancel in place of the gold (beside the load bar, so nothing below moves)
             const top = new WideView(container, {height:ROW_HEIGHT});
             if (load) loadBar(top, load);
+            if (!moving && self._opts.gold) goldText(top, self._opts.gold());
             if (moving) {
                 const mode = moving.fill ? 'fill' : moving.soak ? 'soak' : moving.wring ? 'wring' : 'transfer';
                 new Text(top, {

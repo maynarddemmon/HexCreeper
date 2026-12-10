@@ -63,16 +63,16 @@ test.describe('fog of war', () => {
     
     test('a squad you can see but that\'s off the board has a red arrow at the edge, pointing at its leader', async ({page}) => {
         // The canvas's color where the arrow for cell (x, y) goes: at the edge of the
-        // board (between the header and footer, which lie over it), 22px in, towards it
+        // board (below the header, which lies over it), 22px in, towards it
         // from the middle (see Render.js).
         // (Drawn first, and with no pan going on, so the arrow is where it's looked for.)
         const arrowColor = (x, y) => page.evaluate(([x, y]) => {
-            const V = hc.view, {HEADER_HEIGHT, FOOTER_HEIGHT} = hc.cfg;
+            const V = hc.view, {HEADER_HEIGHT} = hc.cfg;
             V.stopPan();
             V.render(performance.now());
             const [sx, sy] = V.cellCenter(x, y), pad = 22,
                 ax = Math.min(V.W - pad, Math.max(pad, sx)),
-                ay = Math.min(V.H - FOOTER_HEIGHT - pad, Math.max(HEADER_HEIGHT + pad, sy));
+                ay = Math.min(V.H - pad, Math.max(HEADER_HEIGHT + pad, sy));
             return [...V.canvas.getContext('2d').getImageData(Math.round(ax * V.dpr), Math.round(ay * V.dpr), 1, 1).data].join();
         }, [x, y]);
         const RED = '255,51,51,255';
@@ -215,12 +215,12 @@ test('a white arrow at the edge points to the map\'s origin while it\'s off the 
     await startGame(page);
     await clearBoard(page);
     const colorAt = (x, y) => page.evaluate(([x, y]) => {
-        const V = hc.view, {HEADER_HEIGHT, FOOTER_HEIGHT} = hc.cfg;
+        const V = hc.view, {HEADER_HEIGHT} = hc.cfg;
         V.stopPan();
         V.render(performance.now());
         const [sx, sy] = V.cellCenter(x, y), pad = 22,
             ax = Math.min(V.W - pad, Math.max(pad, sx)),
-            ay = Math.min(V.H - FOOTER_HEIGHT - pad, Math.max(HEADER_HEIGHT + pad, sy));
+            ay = Math.min(V.H - pad, Math.max(HEADER_HEIGHT + pad, sy));
         return [...V.canvas.getContext('2d').getImageData(Math.round(ax * V.dpr), Math.round(ay * V.dpr), 1, 1).data].join();
     }, [x, y]);
     const WHITE = '255,255,255,255';

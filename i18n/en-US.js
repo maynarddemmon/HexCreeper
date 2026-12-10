@@ -44,7 +44,6 @@ myt.I18N.setDictionary({
 "btn-new-game":"New Game",
 
 // Top Bar
-"lbl-turn":"Turn",
 "lbl-gold":"Gold",
 "tip-end-turn":"End your turn and let the enemies act. (Space)",
 "key-shift":"Shift+$0",
@@ -114,7 +113,8 @@ myt.I18N.setDictionary({
 "info-map-value":"$0 · seed $1",
 "info-goal-elsewhere":"$0: $1",
 "info-selected":"Selected",
-"info-selected-value":"$0 · level $1",
+"info-selected-value":"$0 · level $1 · turn $2",
+"info-turn-value":"turn $0",
 "info-linked":"Linked piece",
 "info-detached":"Detached piece",
 "info-bar-ap":"AP",

@@ -168,7 +168,6 @@
             
             // The height of the top "header" view in the App.
             HEADER_HEIGHT:32,
-            FOOTER_HEIGHT:32,
             
             // Dialogs
             DEFAULT_TALL_DIALOG_WIDTH:560,
