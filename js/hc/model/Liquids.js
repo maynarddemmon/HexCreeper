@@ -183,12 +183,15 @@
     pkg.Liquids = new JS.Module('Liquids', {
         // ---- In liquid (see above) ----
         /*  The fluids lying on (x, y) (not its loose materials: see Terrain.mixAt), {fluids
-            ({fluid:mL}), mm (how deep they are together)}, or null if there are none. */
+            ({fluid:mL}), mm (how deep they are together)}, or null if there are none. Over a
+            ramp's deck (see Fixtures.js, ramp), only what stands over it, so much of each
+            (none, under a bridge: a piece on it is out of it). */
         liquidOn: function(x, y) {
             const fluids = {},
                 // (Its record's mix as it is, not a copy: routes ask this of many cells)
                 t = this.terrainAt(x, y),
-                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y);
+                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y),
+                perMm = pkg.TERRAIN_CELL_AREA * 1000;
             let ml = 0;
             for (const [part, has] of Object.entries(mix ?? {})) {
                 if (has > TRACE && pkg.items.get(part)?.fluid && !pkg.items.get(part).loose) {
@@ -196,7 +199,15 @@
                     ml += has;
                 }
             }
-            return ml > 0 ? {fluids, mm:ml / (pkg.TERRAIN_CELL_AREA * 1000)} : null;
+            const ramp = ml > 0 ? this.rampAt(x, y) : null;
+            if (ramp) {
+                const stepMm = 1000 / pkg.TERRAIN_STEPS_PER_METER,
+                    over = (t?.top ?? 0) * stepMm + ml / perMm - this.rampTop(ramp) * stepMm;
+                if (!(over > 0) || this.isHoleRecord(t)) return null;
+                for (const part of Object.keys(fluids)) fluids[part] *= over * perMm / ml;
+                ml = over * perMm;
+            }
+            return ml > 0 ? {fluids, mm:ml / perMm} : null;
         },
         
         /*  How deep the liquid on (x, y) is, as a share of height (m: a piece's; a human's,
@@ -380,7 +391,7 @@
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}});
             for (const {dx, dy} of ways) {
                 const [x, y] = this.step(p.x, p.y, dx, dy), t = this.terrainAt(x, y);
-                if (this.isHoleRecord(t)) {
+                if (this.isHole(x, y)) {
                     this.logCombat({kind:'swept-in', a:this.whoOf(p), liquid:name,
                         hole:this.surfaceOf(t)?.name?.toLowerCase() ?? ''});
                     this.motionFx(p, [p.x, p.y], [x, y]);

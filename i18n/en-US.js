@@ -290,6 +290,8 @@ myt.I18N.setDictionary({
 "log-swept-down":"$0 is swept along by the $1, over a drop, for $2 HP.",
 "log-swept-in":"$0 is swept by the $1 into the $2.",
 "log-swept-apart":"$0 is swept away from $1: their link breaks.",
+"log-ramp-fell":"$0 falls $1 as the bridge gives way, for $2 HP.",
+"log-ramp-fell-in":"$0 falls into the $1 as the bridge gives way.",
 "log-fall":"$0 falls $1, taking $2 damage ($3 vs $4%).",
 "log-fall-unhurt":"$0 falls $1, unhurt ($2 vs $3%).",
 "log-jump-down":"$0 jumps down $1, taking $2 damage.",

@@ -53,15 +53,18 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
                 {state:{open:false}, actions:{x:{when:'shut'}}}, {state:{open:false}, actions:{x:{set:{open:'open +'}}}},
                 {state:{open:false}, actions:{x:{onStep:'yes'}}}, {actions:[]}, {shape:'cone'}, {size:0}, {depth:'thin'},
                 {taper:2}, {orientable:'yes'},
+                // A ramp: true or false, and orientable (see Fixtures.js, ramp).
+                {ramp:'yes'}, {ramp:true},
                 // Describe: a list of texts, each with a when that makes sense.
                 {describe:{text:'x'}}, {describe:[{when:'1'}]}, {describe:[{text:''}]}, {state:{open:false}, describe:[{when:'shut', text:'x'}]}
             ].map(ok),
             door:ok({state:{open:false}, orientable:true, shape:'door', actions:{open:{from:['back', 'side'], when:'!open', set:{open:'1'}, onStep:true, label:'Push'}}}),
+            ramp:ok({ramp:true, orientable:true}),
             // Heals and harms still need a pool.
             harm:[ok({type:'harm'}), ok({type:'harm', pool:3})]
         };
     });
-    expect(r).toEqual({feature:true, gate:true, bad:Array(26).fill(false), door:true, harm:[false, true]});
+    expect(r).toEqual({feature:true, gate:true, bad:Array(28).fill(false), door:true, ramp:true, harm:[false, true]});
 });
 
 test('a step onto a fixture costs its moveCost times the floor\'s', async ({page}) => {

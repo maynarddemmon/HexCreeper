@@ -236,6 +236,9 @@
                 case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
                 case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
                 case 'swept-apart': text = i18n('log-swept-apart', a, d); break;
+                // (A ramp or bridge gone from under it: see Fixtures.rampFell)
+                case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;
+                case 'ramp-fell-in': text = i18n('log-ramp-fell-in', a, e.hole); break;
                 case 'climb':  // (a failed one is a fall)
                     text = i18n('log-climb', a,
                         i18n(e.rise > 0 ? 'status-height-up' : 'status-height-down', formatHeight(Math.abs(e.rise))),

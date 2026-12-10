@@ -876,7 +876,7 @@
             by its name, if it has one, or its species'. Where it was is a hole (it fell
             in: see Liquids.currentStep), they're lost with it. */
         leaveRemains: function(p) {
-            if (this.isHoleRecord(this.terrainAt(p.x, p.y))) {
+            if (this.isHole(p.x, p.y)) {
                 p.inventory = {items:[]};
                 return;
             }

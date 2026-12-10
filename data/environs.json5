@@ -661,6 +661,39 @@
 			"fillColor":"#1a1a1a",
 			"borderColor":"#3a3a3a"
 		},
+		// Ramps and bridges (see js/hc/model/tile/Fixtures.js, ramp): a deck a piece stands
+		// on, over whatever's under it, from its low end (the way it faces) up to its high
+		// end, each one's own heights; a bridge is one with its ends about level. In a row,
+		// a ramp up, a bridge across and a ramp down, they span what can't be crossed. They
+		// can be broken; one left without a rest at either end of its row falls.
+		"wooden_bridge":{
+			"type":"feature",
+			"name":"Wooden bridge",
+			"description":"Planks laid across stout beams.",
+			"ramp":true, "orientable":true,
+			"height":0,
+			"shape":"rect", "size":1, "depth":0.6,
+			"composition":"oakwood",
+			"hp":30,
+			"coverage":0,
+			"moveCost":1,
+			"fillColor":"#8a6a44",
+			"borderColor":"#5a4028"
+		},
+		"stone_bridge":{
+			"type":"feature",
+			"name":"Stone bridge",
+			"description":"A span of fitted stone blocks.",
+			"ramp":true, "orientable":true,
+			"height":0,
+			"shape":"rect", "size":1, "depth":0.6,
+			"composition":"limestone",
+			"hp":80,
+			"coverage":0,
+			"moveCost":1,
+			"fillColor":"#9a948a",
+			"borderColor":"#6a655e"
+		},
 		
 		// Puffball fungi (see js/hc/model/Gases.js): in the way, easily hit; each blow
 		// that damages one releases its spores round it, the harder the more (spores), and

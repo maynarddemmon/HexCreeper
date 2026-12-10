@@ -206,6 +206,9 @@
             map's base: open ground's top; none (-Infinity) on a wall or a hole, which a line
             passes as its opacity lets it (see seeThrough). */
         sightTop: function(x, y) {
+            // (A ramp's deck: see Fixtures.js, ramp)
+            const ramp = this.rampAt(x, y);
+            if (ramp) return this.rampTop(ramp) / STEPS;
             const t = this.terrainAt(x, y);
             if (!t) return 0;
             return (this.mapAt(x, y) ?? this.gameMap).classOf(t) === 'ground' ? (t.top ?? 0) / STEPS : -Infinity;

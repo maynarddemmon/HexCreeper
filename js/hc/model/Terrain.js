@@ -161,7 +161,7 @@
         
         /*  Whether (x, y) is a wall, or a hole (see isWallRecord). */
         isWall: function(x, y) {return this.isWallRecord(this.terrainAt(x, y));},
-        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y));},
+        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y)) && !this.rampAt(x, y);},
         
         /*  The wall on (x, y): its terrain record (what an attack on it hits: see
             Attacks.thingAt), or null. */
@@ -225,9 +225,11 @@
         openTop: function(x, y) {
             const m = this.mapAt(x, y);
             if (!m) return null;
-            const t = this.terrainAt(x, y);
-            return (!t || m.classOf(t) === 'ground') && !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y) ?
-                t?.top ?? 0 : null;
+            const t = this.terrainAt(x, y),
+                // (A ramp's deck, over ground or a hole: see Fixtures.js, ramp)
+                ramp = this.rampAt(x, y);
+            return (ramp ? !this.isWallRecord(t) : !t || m.classOf(t) === 'ground') &&
+                !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y) ? ramp ? this.rampTop(ramp) : t?.top ?? 0 : null;
         },
         
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
@@ -261,19 +263,33 @@
             what its floor does once it's open), times its wading for a piece height meters tall
             (a human's, if not given: see Liquids.wadeFactor). */
         moveCostAt: function(x, y, height) {
-            return (this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) * this.wadeFactor(x, y, height);
+            // (On a ramp, its deck's, not what's under it: see Fixtures.js, ramp)
+            return (this.rampAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) *
+                this.wadeFactor(x, y, height);
         },
         
         // ---- Heights (see above) ----
         /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
-            top (plain ground's, 0); 0 on a wall or a hole, which nothing stands on. */
+            top (plain ground's, 0), or a ramp's deck there, halfway along it (see
+            Fixtures.rampTop); 0 on a wall or a hole, which nothing stands on. */
         standingTop: function(x, y) {
+            const ramp = this.rampAt(x, y);
+            if (ramp) return this.rampTop(ramp);
             const t = this.terrainAt(x, y);
             return t?.top && this.isGroundRecord(t) ? t.top : 0;
         },
         
-        /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative). */
-        riseOf: function(ax, ay, bx, by) {return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;},
+        /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative):
+            onto or off a ramp, from or to its deck's edge it's across (see
+            Fixtures.rampEdgeTop), so along a row of them it's level; from or to where a
+            piece stands on it, for one that isn't next to it. */
+        riseOf: function(ax, ay, bx, by) {
+            const ra = this.rampAt(ax, ay), rb = this.rampAt(bx, by);
+            if (!ra && !rb) return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;
+            const dir = pkg.hex.dirs.findIndex(([dx, dy]) => ax + dx === bx && ay + dy === by),
+                top = (r, x, y, d) => r ? dir < 0 ? this.rampTop(r) : this.rampEdgeTop(r, d) : this.standingTop(x, y);
+            return (top(rb, bx, by, (dir + 3) % 6) - top(ra, ax, ay, dir)) / STEPS;
+        },
         
         /*  Whether going up or down rise meters is a climb for piece p: more than its step
             height (see stepHeightOf). */

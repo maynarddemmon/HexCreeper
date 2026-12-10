@@ -117,6 +117,18 @@
       buffer being one of its map's (see Flow.js: Running water). Which buffer, and its
       rate if not its kind's, are the fixture's own (f.buffer, f.rate: what the map's file
       gives it, see parsePlacedFixtures).
+    - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
+      other; it must be orientable): a deck a piece stands on, over whatever's under it (a
+      hole, a liquid, mud: what it steps onto is the deck, see Terrain.moveCostAt, and it's
+      in a liquid only as far as that's over the deck, see Liquids.liquidOn), running from
+      its low end, the edge its facing is toward, up to its high end, the opposite edge.
+      Each has its own heights, f.low and f.high (steps from its map's base). A piece
+      steps onto it, or off it, across its low end at its low height, its high end at its
+      high, a side halfway between (see rampEdgeTop, Terrain.riseOf), and stands on it
+      halfway (see rampTop); moving along a row of them (see rampChain) is level. It needs
+      something to rest on at both ends of its row (see rampSupported): when one of a row's
+      is gone, broken or burnt, any of the rest left without is gone too, and a piece on one
+      that's gone falls to what's under it (see rampFell), into a hole to its death.
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what
     nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
@@ -134,6 +146,8 @@
         {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
+        STEPS = pkg.TERRAIN_STEPS_PER_METER,
+        RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
         // (How a feature can be drawn: see shape, above)
         FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door'],
         isNum = v => typeof v === 'number' && Number.isFinite(v),
@@ -310,6 +324,7 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
+                    ramp:e.ramp ?? false,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[pkg.DAMAGE_BLUDGEONING]:1} : null),
@@ -331,6 +346,7 @@
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
                     own.spores !== undefined && own.holds !== undefined && own.spring !== undefined && own.drain !== undefined &&
+                    typeof own.ramp === 'boolean' && (!own.ramp || own.orientable) &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;
         },
@@ -409,6 +425,8 @@
             if (kind.holds) f.liquid = {[kind.holds.fluid]:kind.holds.capacity};
             if (Object.keys(kind.state).length) f.state = {...kind.state};
             if (kind.orientable) f.facing = Math.floor(rng() * 6);
+            // (A ramp's ends: level with the ground, till it's laid: see ramp)
+            if (kind.ramp) f.low = f.high = this.terrainAt(x, y)?.top ?? 0;
             // (Locked, some: see SkillUses.js, Lockpicking)
             if (kind.lock && rng() * 100 < kind.lock.chance) {
                 f.state.locked = true;
@@ -521,6 +539,9 @@
             const kind = this.fixtureType(f),
                 k = this.key(f.x, f.y);
             this.gameMap.fixtures.delete(k);
+            // (A ramp: what's on it falls, and what's left of its row without rests falls
+            // too: see ramp)
+            if (kind.ramp) this.rampGone(f);
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
@@ -538,6 +559,98 @@
             const kind = this.fixtureType(f),
                 vars = {...kind.state, ...f.state, hp:f.hp ?? 0};
             return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text);
+        },
+        
+        // ---- Ramps and bridges (see ramp, above) ----
+        
+        /*  The ramp on (x, y) (see ramp: whether you know of it or not), or null. */
+        rampAt: function(x, y) {
+            const f = this.world.fixtures.get(this.key(x, y));
+            return f && this.fixtureType(f).ramp ? f : null;
+        },
+        
+        /*  How high ramp f's deck is at its edge toward dir (an index into hex.dirs), in
+            steps: its low end's at f.low, its high end's (the opposite) at f.high, a side's
+            halfway between. */
+        rampEdgeTop: function(f, dir) {
+            return dir === f.facing ? f.low : dir === (f.facing + 3) % 6 ? f.high : (f.low + f.high) / 2;
+        },
+        
+        /*  How high a piece stands on ramp f, in steps: halfway along it. */
+        rampTop: function(f) {return (f.low + f.high) / 2;},
+        
+        /*  Ramp f's row (see ramp): it and the ramps on from either end of it that run the
+            same way (facing it or away from it), and meet it at the same height, end to end,
+            [ramp], in order from the way f's low end is to the way its high end is. */
+        rampChain: function(f) {
+            const chain = [f],
+                along = (from, dir, add) => {
+                    let g = from;
+                    for (;;) {
+                        const [dx, dy] = pkg.hex.dirs[dir],
+                            next = this.rampAt(g.x + dx, g.y + dy);
+                        if (!next || next.facing % 3 !== f.facing % 3 || chain.includes(next) ||
+                            Math.abs(this.rampEdgeTop(next, (dir + 3) % 6) - this.rampEdgeTop(g, dir)) > 1e-9) break;
+                        add(next);
+                        g = next;
+                    }
+                };
+            along(f, f.facing, g => chain.unshift(g));
+            along(f, (f.facing + 3) % 6, g => chain.push(g));
+            return chain;
+        },
+        
+        /*  Whether a row of ramps (chain, see rampChain) has something to rest on at both
+            ends: past each end, a wall, or open ground (not a hole, nor a ramp) no more than
+            RAMP_REST steps below the deck's end there. */
+        rampSupported: function(chain) {
+            const first = chain[0], last = chain.at(-1),
+                // (The way its first one's end is: from the next one, or its own low end's)
+                way = chain.length > 1 ?
+                    pkg.hex.dirs.findIndex(([dx, dy]) => chain[1].x + dx === first.x && chain[1].y + dy === first.y) :
+                    first.facing,
+                end = (g, dir) => {
+                    const [dx, dy] = pkg.hex.dirs[dir], x = g.x + dx, y = g.y + dy, t = this.terrainAt(x, y);
+                    return !!this.mapAt(x, y) && (this.isWallRecord(t) ||
+                        !this.isHole(x, y) && !this.rampAt(x, y) && (t?.top ?? 0) >= this.rampEdgeTop(g, dir) - RAMP_REST);
+                };
+            // (Its row's ends: past its first one, and past its last one, the other way)
+            return end(first, way) && end(last, (way + 3) % 6);
+        },
+        
+        /*  Ramp f is gone (see removeFixture): a piece on it falls (see rampFell); and each
+            row of ramps that ran on from it, either end, left without rests (see
+            rampSupported), is gone too. */
+        rampGone: function(f) {
+            const p = this.pieceAt(f.x, f.y);
+            if (p) this.rampFell(p, this.rampTop(f));
+            for (const dir of [f.facing, (f.facing + 3) % 6]) {
+                const [dx, dy] = pkg.hex.dirs[dir], next = this.rampAt(f.x + dx, f.y + dy);
+                if (!next || next.facing % 3 !== f.facing % 3) continue;
+                const chain = this.rampChain(next);
+                if (!this.rampSupported(chain)) {
+                    for (const g of chain) if (this.world.fixtures.get(this.key(g.x, g.y)) === g) this.removeFixture(g, null);
+                }
+            }
+        },
+        
+        /*  Piece p was on a ramp, its deck top steps up, that's gone: into a hole, it falls to
+            its death; onto ground, it falls from the deck to it (to a liquid's surface,
+            cushioned: see Terrain.fallDamage), if that's more than a step. Logged. */
+        rampFell: function(p, top) {
+            const where = this.surfaceOf(this.terrainAt(p.x, p.y))?.name?.toLowerCase() ?? '';
+            if (this.isHole(p.x, p.y)) {
+                this.logCombat({kind:'ramp-fell-in', a:this.whoOf(p), hole:where});
+                const hp = p.vitals.hp;
+                this.damage(p, Math.ceil((hp.value - hp.min) / pkg.VITAL_UNIT) + 1, null);
+                return;
+            }
+            const drop = (top - this.standingTop(p.x, p.y)) / STEPS - (this.liquidOn(p.x, p.y)?.mm ?? 0) / 1000;
+            if (!this.isClimb(-drop, p) || drop <= 0) return;
+            const hp = this.fallDamage(drop, p.x, p.y);
+            this.logCombat({kind:'ramp-fell', a:this.whoOf(p), height:drop, hp});
+            this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
+            if (hp > 0) this.damage(p, hp, null, null, {type:pkg.DAMAGE_BLUDGEONING});
         },
         
         // ---- Facing and actions ----
