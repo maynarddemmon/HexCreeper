@@ -250,6 +250,7 @@
                     break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
+                case 'shovel': text = i18n('log-shovel', a, e.what); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
             }
@@ -458,6 +459,9 @@
             V.throwingId = null;
             V.pouringId = null;
             V.useMode = false;
+            V.digMode = false;
+            V.shovelMode = false;
+            V.shovelFrom = null;
             V.useChoice = null;
             V.throwChoice = false;
             V.gotoMode = false;
@@ -492,6 +496,9 @@
             V.throwingId = null;
             V.pouringId = null;
             V.useMode = false;
+            V.digMode = false;
+            V.shovelMode = false;
+            V.shovelFrom = null;
             V.useChoice = null;
             V.throwChoice = false;
             V.gotoMode = false;
@@ -578,6 +585,18 @@
                     tip:() => i18n('tip-use'),
                     enabled:() => game.canUse(sel()),
                     run:choose('useMode')
+                },{
+                    id:'dig',
+                    label:() => i18n('btn-dig'),
+                    tip:() => i18n('tip-dig'),
+                    enabled:() => game.canDig(sel()),
+                    run:choose('digMode')
+                },{
+                    id:'shovel',
+                    label:() => i18n('btn-shovel'),
+                    tip:() => i18n('tip-shovel', formatWeight(game.shovelOf(sel()))),
+                    enabled:() => game.canShovel(sel()),
+                    run:choose('shovelMode')
                 },{
                     id:'rally',
                     label:() => i18n('btn-rally'),
@@ -778,7 +797,8 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', r:'rally', R:'rest', S:'sleep',
+            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', D:'dig', M:'shovel', r:'rally',
+            R:'rest', S:'sleep',
             h:'sheet',
             i:'inventory', g:'goto', o:'explore', N:'snake', T:'tree', t:'throw'
         },
@@ -830,6 +850,9 @@
             V.throwingId = null;
             V.pouringId = null;
             V.useMode = false;
+            V.digMode = false;
+            V.shovelMode = false;
+            V.shovelFrom = null;
             V.useChoice = null;
             V.throwChoice = false;
             V.gotoMode = false;
@@ -1473,6 +1496,9 @@
             V.throwingId = null;
             V.pouringId = null;
             V.useMode = false;
+            V.digMode = false;
+            V.shovelMode = false;
+            V.shovelFrom = null;
             V.useChoice = null;
             V.throwChoice = false;
             V.gotoMode = false;
@@ -1713,7 +1739,7 @@
                     return;
                 }
                 if (V.placeMode || V.attachMode || V.swapMode || V.jumpMode || V.attackMode || V.useMode || V.useChoice ||
-                    V.throwChoice || V.gotoMode || V.pouringId !== null) {
+                    V.throwChoice || V.gotoMode || V.pouringId !== null || V.digMode || V.shovelMode) {
                     return;
                 }
                 if (k === 'Enter') {

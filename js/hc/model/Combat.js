@@ -854,22 +854,54 @@
             return Object.fromEntries(this.damageParts(a, attack).map(d => [d.type, this.penetrationFor(a, attack, d.type)]));
         },
         
+        /*  What attacker a's weapon, swung (no throw or shot), multiplies its penetration
+            and damage by against what against says ({solid:true, material}, a wall's or a
+            floor's, or {fixture:true}; or null: a piece), a digging tool's (see
+            Items.parseItem, tool): {penetration, damage}, each 1 if it isn't one. */
+        toolBonus: function(a, attack, against) {
+            const tool = against && a && (!attack || attack.kind === 'melee') ?
+                    this.itemKind(this.equippedIn(a, 'weapon') ?? {kind:''}).tool : null,
+                parts = !tool ? [] : against.solid ? [tool.solids, against.material?.organic ? tool.organic : null] :
+                    against.fixture ? [tool.fixtures] : [];
+            return parts.filter(Boolean).reduce((b, m) => ({penetration:b.penetration * m.penetration, damage:b.damage * m.damage}),
+                {penetration:1, damage:1});
+        },
+        
         /*  What stops attacker a's damage (with attack) on d: a piece, or a number (a wall's
             or a fixture's DR, against every type alike): type => {armor (after a's
-            penetration: not below 0, unless it was), resistance, immunity} (see above). */
-        guardOf: function(d, a = null, attack = null) {
-            const through = (armor, type) => armor > 0 && a ? Math.max(0, armor - this.penetrationFor(a, attack, type)) : armor;
-            return typeof d === 'number' ? type => ({armor:through(d, type), resistance:0, immunity:0}) :
-                type => ({
-                    armor:through(this.armorFor(d, type), type), resistance:this.resistanceFor(d, type),
-                    immunity:this.immunityFor(d, type)
-                });
+            penetration: not below 0, unless it was), resistance, immunity} (see above). With
+            against (what d is, a number: see toolBonus), a's digging tool's penetration
+            against it (rounded down), and what it multiplies its damage by (the guard's
+            scale: see rangeThrough, hitDamage). */
+        guardOf: function(d, a = null, attack = null, against = null) {
+            const bonus = this.toolBonus(a, attack, against),
+                through = (armor, type) => armor > 0 && a ?
+                    Math.max(0, armor - Math.floor(this.penetrationFor(a, attack, type) * bonus.penetration)) : armor;
+            if (typeof d === 'number') {
+                const guard = type => ({armor:through(d, type), resistance:0, immunity:0});
+                guard.scale = bonus.damage;
+                return guard;
+            }
+            return type => ({
+                armor:through(this.armorFor(d, type), type), resistance:this.resistanceFor(d, type),
+                immunity:this.immunityFor(d, type)
+            });
+        },
+        
+        /** @private Attacker a's damage parts (with attack: see damageParts), each times
+            guard's scale (a digging tool's, against what it's for: see guardOf), rounded. */
+        _scaledParts: function(a, attack, guard) {
+            const s = guard.scale ?? 1, parts = this.damageParts(a, attack);
+            return s === 1 ? parts : parts.map(d => ({
+                ...d, min:Math.round(d.min * s), max:Math.round(d.max * s),
+                raw:[Math.round(d.raw[0] * s), Math.round(d.raw[1] * s)]
+            }));
         },
         
         /*  The damage attacker a's hit (with attack) does through guard (see guardOf), all
             its types together, a type it's sure to ignore doing nothing: [min, max]. */
         rangeThrough: function(a, attack, guard) {
-            return this.damageParts(a, attack).reduce(([lo, hi], d) => {
+            return this._scaledParts(a, attack, guard).reduce(([lo, hi], d) => {
                 const g = guard(d.type), stop = g.armor + g.resistance;
                 return g.immunity >= 100 ? [lo, hi] : [lo + Math.max(0, d.min - stop), hi + Math.max(0, d.max - stop)];
             }, [0, 0]);
@@ -878,7 +910,7 @@
         /*  The damage attacker a's hits (with attack) can be expected to do through guard,
             each value of each type's damage alike. */
         meanThrough: function(a, attack, guard) {
-            return this.damageParts(a, attack).reduce((n, d) => {
+            return this._scaledParts(a, attack, guard).reduce((n, d) => {
                 const g = guard(d.type), stop = g.armor + g.resistance;
                 let sum = 0;
                 for (let v = d.min; v <= d.max; v++) sum += Math.max(0, v - stop);
@@ -908,7 +940,7 @@
             defended), stopped (what armor took of it)}. */
         hitDamage: function(a, attack, crit, guard) {
             const out = {parts:[], crit:0, dmg:0, total:0, rolled:0, stopped:0};
-            this.damageParts(a, attack).forEach((d, i) => {
+            this._scaledParts(a, attack, guard).forEach((d, i) => {
                 const g = guard(d.type),
                     immune = g.immunity > 0 && rollD100(() => this.combatRoll()) <= g.immunity;
                 let c = 0, rest = 0;

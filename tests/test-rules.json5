@@ -109,6 +109,7 @@
 	"pourCost":"0.5",
 	"soakCost":"0.5",
 	"wringCost":"0.5",
+	"shovelCost":"1",
 	"minThirst":"0",
 	"lowerThirst":"250 * (con / 10)",
 	"upperThirst":"750 * (con / 10)",

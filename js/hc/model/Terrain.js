@@ -30,7 +30,8 @@
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
     hp, mix, surface, still, bed, stream} (each only if it has one), is how it differs from its map's
     plain ground (a top of 0, a column of its base solid with its base mix on it: see
-    baseSurface): a wall's solid and the HP it has left; what lies on open ground (its mix,
+    baseSurface): a wall's solid and the HP it has left (open ground's, what's left of the
+    10 cm it's being dug down through: see Digging.js); what lies on open ground (its mix,
     and a broken wall's solid still), and whether what's liquid there was laid down by its
     map's generator (still: it never runs or dries, see Flow.js), whether it's a stream's
     bed (bed), and the name of the buffer of the stream it's of (stream: a bed's, or a
@@ -546,15 +547,18 @@
             penetration (see Combat.js). A wall of an unknown solid can't be broken. */
         canBreak: function(piece, wall) {
             // (Not with a weapon its stats are past the hard limits of: see Items.isUnusable)
+            const solid = this.solidOf(wall);
             return piece.owner === 'player' && this.isWallRecord(wall) &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) &&
-                this.rangeThrough(piece, null, this.guardOf(this.solidOf(wall)?.dr ?? Infinity, piece))[1] > 0;
+                this.rangeThrough(piece, null, this.guardOf(solid?.dr ?? Infinity, piece, null,
+                    {solid:true, material:solid?.material}))[1] > 0;
         },
         
         /*  An attack on wall (its terrain record) that hits (see Attacks.strikeThing): it
             takes the attacker's damage roll (with attack, a reach, throw or shot: see
-            Attacks.js) less its DR (after penetration; a critical hit's, crit true, its
-            critical part through it: see Combat.hitDamage), knocking off its material's debris
+            Attacks.js) less its DR (after penetration, a digging tool's against it: see
+            Combat.toolBonus; a critical hit's, crit true, its critical part through it: see
+            Combat.hitDamage), knocking off its material's debris
             (see dropDebris). Returns whether that broke it, leaving open ground of its solid
             (a new record: see Game.applyHits) as high as its map makes open ground there
             (see GameMap.reliefAt), with the surface mix its solid leaves on it
@@ -562,11 +566,12 @@
             Flow.settleAround). */
         damageWall: function(wall, attacker, attack = null, crit = false) {
             const solid = this.solidOf(wall),
-                dmg = this.hitDamage(attacker, attack, crit, this.guardOf(solid?.dr ?? Infinity, attacker, attack)).total;
+                dmg = this.hitDamage(attacker, attack, crit, this.guardOf(solid?.dr ?? Infinity, attacker, attack,
+                    {solid:true, material:solid?.material})).total;
             let broken = false;
             if (dmg > 0) {
                 wall.hp -= dmg;
-                this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0);
+                this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0, attack);
                 this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (wall.hp <= 0) {
                     const top = (this.mapAt(wall.x, wall.y) ?? this.gameMap).reliefAt(wall.x, wall.y) || null;
@@ -585,8 +590,9 @@
             (see Solids.js), perDamage of it a point of damage (what's past a whole one, the
             chance of one more), on the ground. That's its cell, or while a wall still stands
             there (standing), the cell next to it nearest the attacker that's no wall (none:
-            nothing falls). */
-        dropDebris: function(material, thing, dmg, attacker, standing) {
+            nothing falls). Swung (no attack: a throw or shot), a digging tool knocks off more
+            or less of its first (its large piece) and the rest (see Items.parseItem, tool). */
+        dropDebris: function(material, thing, dmg, attacker, standing, attack = null) {
             if (!material?.debris.length) return;
             let {x, y} = thing;
             if (standing) {
@@ -597,8 +603,10 @@
             }
             // (Its own rolls, so the fight's aren't changed: see Combat.combatRoll)
             const rng = this.rngFor('debris', this.key(thing.x, thing.y), this.turn, thing.hp),
-                list = material.debris.map(({kind, perDamage}) => {
-                    const n = dmg * perDamage,
+                tool = attacker && (!attack || attack.kind === 'melee') ?
+                    this.itemKind(this.equippedIn(attacker, 'weapon') ?? {kind:''}).tool : null,
+                list = material.debris.map(({kind, perDamage}, i) => {
+                    const n = dmg * perDamage * (tool ? tool.debris[i ? 'small' : 'large'] : 1),
                         whole = Math.floor(n) + (rng() < n - Math.floor(n) ? 1 : 0);
                     return {kind, count:[whole, whole], contents:[]};
                 });

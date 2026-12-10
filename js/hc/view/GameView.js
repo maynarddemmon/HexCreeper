@@ -118,6 +118,37 @@
                     }
                     return;
                 }
+                if (V.digMode) {
+                    // Dig: the ground there (see App: Dig)
+                    V.digMode = false;
+                    if (game.playerDig(game.getSelected(), c.x, c.y)) {
+                        this.afterTurn();
+                    } else {
+                        draw();
+                    }
+                    return;
+                }
+                if (V.shovelMode) {
+                    // Shovel: from there, then onto there (see App: Shovel)
+                    const sel = game.getSelected(), from = V.shovelFrom;
+                    if (!from) {
+                        if (game.shovelSources(sel).some(q => q.x === c.x && q.y === c.y)) {
+                            V.shovelFrom = {x:c.x, y:c.y};
+                        } else {
+                            V.shovelMode = false;
+                        }
+                        draw();
+                    } else {
+                        V.shovelMode = false;
+                        V.shovelFrom = null;
+                        if (game.playerShovel(sel, from.x, from.y, c.x, c.y)) {
+                            this.afterTurn();
+                        } else {
+                            draw();
+                        }
+                    }
+                    return;
+                }
                 if (V.useMode) {
                     // Use: the one thing the selected piece can do there (rouse the piece
                     // there, or something to the fixture), or a choice of them (see App:

@@ -499,7 +499,8 @@
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
-                this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).material?.hardness ?? 0, piece))[1] > 0;
+                this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).material?.hardness ?? 0, piece, null,
+                    {fixture:true}))[1] > 0;
         },
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
@@ -510,14 +511,14 @@
             see removeFixture, leaving what its kind breaksInto on the ground there). */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
-                this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack)).total;
+                this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
             let broken = false;
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
                 const spores = this.fixtureType(f).spores;
                 if (spores) this.releaseGas(f.x, f.y, spores.gas, spores.perDamage * Math.min(dmg, f.hp));
                 f.hp -= dmg;
-                this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false);
+                this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false, attack);
                 this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (f.hp <= 0) {
                     const kind = this.fixtureType(f);

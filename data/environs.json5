@@ -17,17 +17,19 @@
 	// a blow that damages a solid or fixture made of it knocks off: [{"kind" (an item kind),
 	// "perDamage" (how many a point of damage; past a whole one, the chance of one more)}],
 	// on the ground on its cell (a solid still standing: the open cell next to it nearest
-	// the attacker). Most have a big piece (a quarter a point) and a small one (one a point).
-	// "soaks" is the mm of liquid a floor of it soaks up, which doesn't run (0 if not given:
+	// the attacker). Most have a big piece (a quarter a point) and a small one (one a point):
+	// the first is its large piece, the rest small (a pickaxe knocks off more large pieces,
+	// a sledgehammer more small ones: see items.json5's "tool"). "organic":true: earth,
+	// dust, plants, fungus and flesh, which a shovel digs through faster. "soaks" is the mm of liquid a floor of it soaks up, which doesn't run (0 if not given:
 	// see js/hc/model/Flow.js).
 	"materials":{
 		// Organic
-		"flesh":    {"name":"flesh",     "hardness":0, "density":0.95, "description":"", "debris":[{"kind":"raw_meat", "perDamage":0.25}, {"kind":"giblets", "perDamage":1}]},
-		"fungus":   {"name":"fungus",    "hardness":0, "density":0.9,  "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
+		"flesh":    {"name":"flesh",     "hardness":0, "density":0.95, "organic":true, "description":"", "debris":[{"kind":"raw_meat", "perDamage":0.25}, {"kind":"giblets", "perDamage":1}]},
+		"fungus":   {"name":"fungus",    "hardness":0, "density":0.9,  "organic":true, "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
 		"bone":     {"name":"bone",      "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
-		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "description":""},
-		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "description":""},
-		"dirt":     {"name":"dirt",      "hardness":1, "density":1.3,  "soaks":2, "description":"Earth: soil, sand and clay"},
+		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "organic":true, "description":""},
+		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "organic":true, "description":""},
+		"dirt":     {"name":"dirt",      "hardness":1, "density":1.3,  "organic":true, "soaks":2, "description":"Earth: soil, sand and clay"},
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
 		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
@@ -108,7 +110,9 @@
 	// drawn see-through too. "leaves" is the surface it leaves when it's broken (else the
 	// map's base surface). Its shadow is as dark as its coverage. "height" (in meters) makes
 	// a column instead of a wall: open ground that high, climbed onto, never broken, drawn
-	// in the solid's colors (see js/hc/model/Terrain.js, makeWall).
+	// in the solid's colors (see js/hc/model/Terrain.js, makeWall). "digHp" is the HP of
+	// each 10 cm of a floor of it, dug down (a quarter of its "hp" if not given: a wall's
+	// HP is the whole wall's; see js/hc/model/Digging.js).
 	// Maps choose which solids walls, clumps and cave rock are made of (their tile
 	// generator's attrs; see js/hc/model/map/tile/ProximityTileGenerator.js and
 	// CavernsTileGenerator.js).
@@ -556,7 +560,10 @@
 				{"kind":"leather_gloves", "count":[0, 1]},
 				{"kind":"leather_boots", "count":[0, 1]},
 				{"kind":"chain_shirt", "count":[0, 1]},
-				{"kind":"flask", "count":[0, 1], "contents":[{"kind":"water", "count":250}]}
+				{"kind":"flask", "count":[0, 1], "contents":[{"kind":"water", "count":250}]},
+				{"kind":"pickaxe", "chance":10},
+				{"kind":"sledgehammer", "chance":10},
+				{"kind":"shovel", "chance":10}
 			],
 			"fillColor":"#6b4524",
 			"borderColor":"#b08850"
@@ -577,7 +584,10 @@
 			"contents":[
 				{"kind":"mushroom_jerky", "count":[0, 3]},
 				{"kind":"crawler_stalk", "count":[0, 1]},
-				{"kind":"gold_coin", "count":[0, 10]}
+				{"kind":"gold_coin", "count":[0, 10]},
+				{"kind":"pickaxe", "chance":5},
+				{"kind":"sledgehammer", "chance":5},
+				{"kind":"shovel", "chance":5}
 			],
 			"fillColor":"#9a7448",
 			"borderColor":"#5a4028"

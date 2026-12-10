@@ -237,6 +237,7 @@
             rexpr('pourCost', STAT_VARS),
             rexpr('soakCost', STAT_VARS),
             rexpr('wringCost', STAT_VARS),
+            rexpr('shovelCost', STAT_VARS),
             // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
             // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,

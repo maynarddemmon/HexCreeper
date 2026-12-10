@@ -44,6 +44,14 @@
                    HP a success heals a wound of it ([min, max], rolled as damage is: a
                    type it heals nothing it doesn't treat); fumble, the range a fumble adds
                    to a critical wound ([1, 6] if not given)}
+        tool       a digging tool's (a pickaxe, sledgehammer or shovel), what it does
+                   better than a weapon, swung (see Digging.js): {solids, fixtures,
+                   organic: each {penetration, damage}, what its penetration and damage are
+                   multiplied by against a wall or floor, a fixture, and a wall or floor of
+                   an organic material (see Solids.js: and solids' too); debris: {large,
+                   small}, what the debris it knocks off is multiplied by, the first of a
+                   material's (its large piece) and the rest (see Terrain.dropDebris);
+                   shovel: the most it shovels at once (grams), or 0}. Each 1 if not given.
         absorbs    a rag's or a sponge's: it soaks up liquid (see Absorbents.js), {ml, the
                    most each holds; keeps, how much wringing it out leaves in each (less
                    than ml); area, square meters each dries over, as the ground does (see
@@ -175,6 +183,7 @@
                 missile = entry.missile === undefined ? null : parseMissile(entry.missile),
                 treat = entry.treat === undefined ? null : parseTreat(entry.treat),
                 absorbs = entry.absorbs === undefined ? null : parseAbsorbs(entry.absorbs),
+                tool = entry.tool === undefined ? null : parseTool(entry.tool),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
@@ -194,7 +203,7 @@
                     (entry.weight === undefined || isNum(entry.weight)) && isNatNum(capacity) &&
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
-                    absorbs !== undefined && !(absorbs && inventory) &&
+                    absorbs !== undefined && !(absorbs && inventory) && tool !== undefined &&
                     Object.values(effects).every(Boolean) &&
                     pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
                     (hurts === null || pkg.Damage.isMap(hurts, v => isNum(v), {types:true})) &&
@@ -214,7 +223,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, ...effects, heals:structuredClone(heals),
+                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -342,6 +351,21 @@
             does), or undefined if it isn't. */
         /*  What First Aid does with an item (see treat, above), as the data has it, made
             usable, or undefined if it isn't. */
+        // A tool (see parseItem): {solids, fixtures, organic, debris, shovel}, each given,
+        // else undefined
+        parseTool = v => {
+            const mult = (o, keys) => o === undefined ? Object.fromEntries(keys.map(k => [k, 1])) :
+                    isObj(o) && Object.keys(o).every(k => keys.includes(k)) &&
+                    keys.every(k => o[k] === undefined || (isNum(o[k]) && o[k] >= 0)) ?
+                    Object.fromEntries(keys.map(k => [k, o[k] ?? 1])) : null,
+                bonus = ['penetration', 'damage'],
+                t = isObj(v) ? {
+                    solids:mult(v.solids, bonus), fixtures:mult(v.fixtures, bonus), organic:mult(v.organic, bonus),
+                    debris:mult(v.debris, ['large', 'small']), shovel:v.shovel ?? 0
+                } : null;
+            return t && t.solids && t.fixtures && t.organic && t.debris && isNum(t.shovel) && t.shovel >= 0 ? t : undefined;
+        },
+        
         // An absorbs (see parseItem): {ml, keeps, area}, else undefined
         parseAbsorbs = v => isObj(v) && isNum(v.ml) && v.ml > 0 && isNum(v.keeps) && v.keeps >= 0 &&
             v.keeps < v.ml && isNum(v.area) && v.area >= 0 ? {ml:v.ml, keeps:v.keeps, area:v.area} : undefined,
@@ -374,21 +398,25 @@
         /*  A list of items as the data has it (an enemy profile's items, a fixture's
             contents), made usable ([{kind, count:[min, max], contents}]: it may be none),
             or null if it isn't: item kind ids, or {"kind":id, "count":n or [min, max],
-            "contents":a list of what's in each}, e.g. a full canteen: {"kind":"canteen",
-            "contents":[{"kind":"water", "count":1000}]}. */
+            "contents":a list of what's in each, "chance":% (that there's any at all: 100 if
+            not given)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
+            "count":1000}]}. */
         parseItemList = v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
                 isRange = r => Array.isArray(r) && r.length === 2 && r.every(isNatNum) && r[0] <= r[1],
                 items = Array.isArray(v ?? []) ? (v ?? []).map(e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
-                    isObj(e) && typeof e.kind === 'string' ?
-                        {kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents)} : null) : [null];
-            return items.every(e => e && isRange(e.count) && e.contents) ? items : null;
+                    isObj(e) && typeof e.kind === 'string' ? {
+                        kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
+                        ...e.chance === undefined ? {} : {chance:e.chance}
+                    } : null) : [null];
+            return items.every(e => e && isRange(e.count) && e.contents &&
+                (e.chance === undefined || (isNum(e.chance) && e.chance >= 0 && e.chance <= 100))) ? items : null;
         },
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            absorbs:null,
+            absorbs:null, tool:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
@@ -852,7 +880,9 @@
         /*  Puts in holder (whatever its limits) the items a list of them (see
             parseItemList) gives, how many of each rolled by rng, with what's in them. */
         rollItems: function(holder, list, rng) {
-            for (const {kind, count:[min, max], contents} of list) {
+            for (const {kind, count:[min, max], contents, chance} of list) {
+                // (Only one with a chance rolls for it, so the rest roll as they did)
+                if (chance !== undefined && rng() * 100 >= chance) continue;
                 const n = rollBetween(min, max, rng);
                 if (contents.length) {
                     // Each its own, with what's in it

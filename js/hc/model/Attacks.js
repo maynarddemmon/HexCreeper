@@ -463,6 +463,12 @@
             return solid ? this.solidOf(t)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
         },
         
+        /*  What wall or fixture t is, for a digging tool's bonus against it (see
+            Combat.toolBonus). */
+        thingAgainst: function(t, solid) {
+            return solid ? {solid:true, material:this.solidOf(t)?.material} : {fixture:true};
+        },
+        
         /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
             (t, an attack target: see Game.attackTargets) could do it any harm. */
         couldHarm: function(p, t) {return this.damageAgainstThing(p, t)[1] > 0;},
@@ -471,7 +477,8 @@
             Game.attackTargets) would do, after its DR (against every damage type alike):
             [min, max]. */
         damageAgainstThing: function(p, t) {
-            return this.rangeThrough(p, t.attack, this.guardOf(this.thingDr(t.target, t.solid), p, t.attack));
+            return this.rangeThrough(p, t.attack, this.guardOf(this.thingDr(t.target, t.solid), p, t.attack,
+                this.thingAgainst(t.target, t.solid)));
         },
         
         /*  How likely (in %) piece a's attack on solid or fixture t is to hit. */

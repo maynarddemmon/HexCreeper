@@ -30,7 +30,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Combat, pkg.Skills,
             pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Absorbents, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Flow, pkg.Gases, pkg.Items, pkg.Absorbents, pkg.Digging, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         
@@ -665,7 +665,8 @@
             // map with a piece of yours).
             const canAct = this.liveMaps().some(m => this.withMap(m, () => this.piecesOf('player').some(p =>
                 this.legalMoves(p).length || this.canDetach(p) || this.canAttach(p) || this.canSwap(p) ||
-                this.canJump(p) || this.canRally(p) || this.canAttack(p) || this.canUse(p)) || this.canAffordPlace()));
+                this.canJump(p) || this.canRally(p) || this.canAttack(p) || this.canUse(p) || this.canDig(p) ||
+                this.canShovel(p)) || this.canAffordPlace()));
             if (!canAct) { this.endPlayerTurn(); return; }
             // The selection stays where it is, even on a piece that has acted.
         },

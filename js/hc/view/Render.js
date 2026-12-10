@@ -552,6 +552,23 @@
             for (const q of game.useTargets(sel)) {
                 fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
             }
+        } else if (V.digMode && sel) {
+            // The cells the selected piece can dig: its own, and those next to it (see
+            // App: Dig).
+            fillCell(sel.x, sel.y, '--sel-bg');
+            for (const q of game.digTargets(sel)) {
+                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
+            }
+        } else if (V.shovelMode && sel) {
+            // The cells the selected piece can shovel from, then (that one chosen) onto (see
+            // App: Shovel).
+            fillCell(sel.x, sel.y, '--sel-bg');
+            const from = V.shovelFrom,
+                targets = from ? game.shovelTargets(sel, from.x, from.y) : game.shovelSources(sel);
+            if (from) fillCell(from.x, from.y, '--place');
+            for (const q of targets) {
+                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--move-hover' : '--move');
+            }
         } else if (V.pouringId !== null && sel) {
             // The cells the selected piece can pour out what it's pouring on: its own, and
             // those next to it (see App: Pour).

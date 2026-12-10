@@ -5,7 +5,7 @@ import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from '
 // rules make it for two pieces of level 1)
 const ITEMS = [
     ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
-    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'], ['place', 'P'],
+    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['shovel', '⇧M'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'], ['place', 'P'],
     ['attach', 'L'], ['detach', 'B'], ['snake', '⇧N'], ['tree', '⇧T']
 ].map(([id, key]) => T('btn-' + id, 5) + ` (${key})`);
 
@@ -36,12 +36,14 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     const disabled = await items(page).evaluateAll(els => els.map(e => e.classList.contains('disabled')));
     // It always has a character sheet (first) and an inventory, and can always go to a cell or explore. a
     // can swap with the core and jump; there's nothing to use (Attack and Throw are there
-    // anyway: with nothing to throw, it says so); it isn't hurt, so
+    // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
+    // shovel; it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
     // upper). A piece can go next to a; it has a parent, so it can't attach, but can be
     // detached. It can always get into formation.
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, true, true, false, false, false, true, false, false, false
+        false, false, false, false, false, false, false, false, true, true, true, true, false, false, false, true, false, false,
+        false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),

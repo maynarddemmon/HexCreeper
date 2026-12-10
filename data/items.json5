@@ -1016,6 +1016,46 @@
 			"stack":5
 		},
 		
+		// Digging tools (see js/hc/model/Digging.js): weapons too, each better at something
+		// ("tool": see js/hc/model/Items.js). A pickaxe breaks walls and floors (twice its
+		// penetration against them, half as much again against fixtures), into large pieces;
+		// a sledgehammer fixtures (twice against them, half as much again against walls and
+		// floors), into small ones; a shovel digs earth (twice its damage against what's
+		// organic) and shovels what lies on one cell onto another, up to 9 kg at once.
+		"pickaxe":{
+			"category":"weapon",
+			"subcategory":"axe",
+			"name":"pickaxe",
+			"description":"An iron pick on an ash haft, for breaking rock: it digs walls and floors (Dig, D) better than any weapon, into large chunks, and does well against fixtures.",
+			"material":"iron",
+			"volume":1800,
+			"weight":2700,
+			"equip":{"slot":"weapon", "hands":2, "damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":12, "hardMin":9}}},
+			"tool":{"solids":{"penetration":2}, "fixtures":{"penetration":1.5}, "debris":{"large":2, "small":0.5}}
+		},
+		"sledgehammer":{
+			"category":"weapon",
+			"subcategory":"club",
+			"name":"sledgehammer",
+			"description":"A heavy iron head on a long haft: it smashes fixtures (doors, barricades, furniture) better than any weapon, into small pieces, and does well against walls and floors (Dig, D).",
+			"material":"iron",
+			"volume":2200,
+			"weight":4500,
+			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}}},
+			"tool":{"fixtures":{"penetration":2}, "solids":{"penetration":1.5}, "debris":{"large":0.5, "small":2}}
+		},
+		"shovel":{
+			"category":"weapon",
+			"subcategory":"staff",
+			"name":"shovel",
+			"description":"An iron spade on a wooden haft: it digs earth and the like (Dig, D) twice as fast as anything else, and Shovels (M) what lies on one cell onto another, up to 9 kg at once.",
+			"material":"iron",
+			"volume":3000,
+			"weight":2000,
+			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[1, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":10, "hardMin":8}}},
+			"tool":{"organic":{"damage":2}, "shovel":9000}
+		},
+		
 		// Tools (see js/hc/model/SkillUses.js)
 		"lock_pick":{
 			"category":"tool",

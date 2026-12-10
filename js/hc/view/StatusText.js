@@ -10,7 +10,7 @@
         V = pkg.view,
         {game} = V,
         
-        {formatDepth, formatHeight, formatVolume, formatRange, signed, TERRAIN_STEPS_PER_METER} = pkg,
+        {formatDepth, formatHeight, formatVolume, formatWeight, formatRange, signed, TERRAIN_STEPS_PER_METER} = pkg,
         
         // Between the parts of a line of the status (breaking, where ICON_SEPARATOR doesn't)
         STATUS_SEPARATOR = ' · ',
@@ -119,6 +119,21 @@
                         attack.dist);
             } else if (V.useMode) {
                 status = i18n('status-use');
+            } else if (V.digMode) {
+                // (Over a cell it can dig: how likely it is to hit, what it does, and how much
+                // is left of the 10 cm it's at)
+                const sel = game.getSelected(), h = V.hover,
+                    can = sel && h && game.digTargets(sel).some(q => q.x === h.x && q.y === h.y);
+                if (can) {
+                    const {left, block} = game.digLeft(h.x, h.y);
+                    status = i18n('status-dig-at', chanceText(sel, null, game.digHitChance(sel, h.x, h.y)),
+                        formatRange(game.digDamage(sel, h.x, h.y)), Math.round(left * 10) / 10, Math.round(block * 10) / 10);
+                } else {
+                    status = i18n('status-dig');
+                }
+            } else if (V.shovelMode) {
+                status = i18n(V.shovelFrom ? 'status-shovel-to' : 'status-shovel-from',
+                    formatWeight(game.shovelOf(game.getSelected())));
             } else if (V.pouringId !== null) {
                 // (What it's pouring out, by name: "flask")
                 const sel = game.getSelected(), it = sel ? game.reachItem(sel, V.pouringId)?.item : null;

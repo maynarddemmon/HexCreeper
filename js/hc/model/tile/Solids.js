@@ -52,28 +52,33 @@
             v.every(d => isObj(d) && isText(d.kind) && d.kind && isNum(d.perDamage) && d.perDamage > 0) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
-        // {id:{name, hardness, density, opacity, debris, soaks, description}}: soaks, the mm
-        // of liquid a floor of it soaks up (see Flow.js)
+        // {id:{name, hardness, density, opacity, debris, soaks, organic, description}}: soaks,
+        // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
+        // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool)
         materials = new Subtypes('material', m => {
             const debris = parseDebris(m.debris);
             const ok = isNum(m.hardness) && (m.density === undefined || isNum(m.density)) && isPercent(m.opacity) &&
-                debris && (m.soaks === undefined || (isNum(m.soaks) && m.soaks >= 0));
+                debris && (m.soaks === undefined || (isNum(m.soaks) && m.soaks >= 0)) &&
+                (m.organic === undefined || typeof m.organic === 'boolean');
             return ok ? {
-                hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris, soaks:m.soaks ?? 0
+                hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris, soaks:m.soaks ?? 0,
+                organic:!!m.organic
             } : null;
         }),
         
-        // {id:{name, composition, hp, coverage, defense, description, fillColor, borderColor, leaves, height}}:
-        // height a column's, in meters (above 0; else null: a wall)
+        // {id:{name, composition, hp, digHp, coverage, defense, description, fillColor, borderColor, leaves,
+        // height}}: height a column's, in meters (above 0; else null: a wall); digHp, each 10 cm
+        // of a floor of it's (dug down: see Digging.js), a quarter of hp if not given
         parseSolid = s => {
             const material = materials.get(s.composition);
             let own = null;
             if (material && isIntOfAtLeast(s.hp, 1) && isPercent(s.coverage) && (s.defense === undefined || isNum(s.defense)) &&
                 isText(s.fillColor) && isText(s.borderColor) && isText(s.leaves) &&
+                (s.digHp === undefined || (isNum(s.digHp) && s.digHp > 0)) &&
                 (s.height === undefined || (isNum(s.height) && s.height > 0))) {
                 const coverage = s.coverage ?? 100;
                 own = {
-                    composition:s.composition, hp:s.hp, coverage, defense:s.defense ?? 0,
+                    composition:s.composition, hp:s.hp, digHp:s.digHp ?? s.hp / 4, coverage, defense:s.defense ?? 0,
                     fillColor:s.fillColor || null, borderColor:s.borderColor || null, leaves:s.leaves || null,
                     material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null
                 };
