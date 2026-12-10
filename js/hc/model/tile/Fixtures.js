@@ -105,6 +105,8 @@
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
+    - workshop: [skill ids]: next to it, what those skills repair is repaired without a
+      kit, from broken and up to perfect (a forge: see Repair.js).
     - holds: {"fluid", "capacity", "refill"}: it holds a liquid (a font, a basin): made
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
@@ -327,6 +329,8 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
+                    workshop:e.workshop === undefined ? null :
+                        Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     ramp:e.ramp ?? false,
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
@@ -350,6 +354,7 @@
                     own.lock !== undefined && (!own.lock || typeof state.locked === 'boolean') &&
                     own.harvest !== undefined && (!own.harvest || typeof state.grown === 'boolean') &&
                     own.spores !== undefined && own.holds !== undefined && own.spring !== undefined && own.drain !== undefined &&
+                    own.workshop !== undefined &&
                     typeof own.ramp === 'boolean' && (!own.ramp || own.orientable) && isNatNum(own.deckLines) &&
                     typeof own.height === 'number' && own.height >= 0;
             return ok ? own : null;

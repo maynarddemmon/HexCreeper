@@ -81,6 +81,10 @@
                             actions.fill = why(game.fillProblem(p, it.id));
                             actions.pour = why(game.pourProblem(p, it.id));
                         }
+                        // What wears that it carries, worn, can be repaired (see Repair.js).
+                        if (carried && !party && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
+                            actions.repair = why(game.repairProblem(p, it.id));
+                        }
                         // A rag or sponge it carries is soaked (from where, if there's a
                         // choice), and, soaked, wrung out (where to: a flask, or the ground)
                         // or drunk from (see Absorbents.js).
@@ -263,6 +267,15 @@
                         wringInto:(what, into) => i18n('tip-wring-into', what, into, cost(game.wringCost(p))),
                         wringGround:what => i18n('tip-wring-ground', what, cost(game.wringCost(p))),
                         suck:(what, id) => consumeTip('tip-suck', what, game.suckDrink(p, id) ?? {kind:''}),
+                        // (To what, with what, how likely, and using what up: see Repair.js)
+                        repair:(what, id) => {
+                            const odds = game.repairOdds(p, id);
+                            return odds ? i18n('tip-repair', what, odds.target.name, odds.chance,
+                                pkg.skills.get(odds.skill)?.name ?? odds.skill,
+                                odds.workshop ? i18n('repair-at', game.fixtureType(odds.workshop).name) :
+                                    odds.kit ? i18n('repair-using', game.itemKind(odds.kit).name) : i18n('repair-needs'),
+                                cost(game.repairCost(p))) : '';
+                        },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
                         ))
@@ -307,6 +320,7 @@
                             action === 'soak' ? game.playerSoak(p, id, ref ?? null) :
                             action === 'wring' ? game.playerWring(p, id, 'flask:' + ref) :
                             action === 'suck' ? game.playerSuck(p, id) :
+                            action === 'repair' ? game.playerRepair(p, id) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
                             game.playerFill(p, id, ref ?? null);

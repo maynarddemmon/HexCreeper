@@ -316,7 +316,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, pour, soak, wring, suck, collect} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, pour, soak, wring, suck, repair, collect} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -388,6 +388,8 @@
                         } : act('fill', row.id)]);
                     }
                     if (pour != null) uses.push(['pour', tips.pour(row.label), pour, act('pour', row.id)]);
+                    // What's worn: Repair it (see Repair.js)
+                    if (repair != null) uses.push(['repair', tips.repair(row.label, row.id), repair, act('repair', row.id)]);
                     // A rag or sponge: Drink from it, Soak it (choosing where, if there's more
                     // than one place) and Wring it out (choosing where to)
                     if (suck != null) uses.push(['suck', tips.suck(row.label, row.id), suck, act('suck', row.id)]);

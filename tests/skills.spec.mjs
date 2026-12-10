@@ -31,7 +31,7 @@ test('the data: every skill in a group, every item that can be equipped with a s
     });
     expect(r).toEqual({groups:[], items:[], backgrounds:[], luck:true});
     expect(problems.warnings).toEqual([]);
-    expect(Object.keys(readData('skills.json5').skills)).toHaveLength(28);
+    expect(Object.keys(readData('skills.json5').skills)).toHaveLength(31);
 });
 
 // A skill's cell in column col of the character sheet's grid, and its Trained and Favored
@@ -348,7 +348,7 @@ test.describe('on a cleared board', () => {
         // Every skill but Bite and Claws (npcOnly); Fletching and Lockpicking (which can't be
         // used untrained) last, with no level, value or XP
         const ids = await page.locator('[data-skill]').evaluateAll(rows => rows.map(r => r.dataset.skill));
-        expect(ids.length).toBe(26);
+        expect(ids.length).toBe(29);
         expect(ids).not.toContain('bite');
         expect(ids.slice(-2)).toEqual(['fletching', 'lockpicking']);
         expect(await texts('lockpicking', ['level', 'value'])).toEqual(Array(2).fill(T('sheet-skill-none')));
@@ -361,7 +361,7 @@ test.describe('on a cleared board', () => {
         expect((await order())[0]).toBe('clubs');
         expect((await order()).slice(-2)).toEqual(['fletching', 'lockpicking']);
         await page.locator('[data-sort="name"]').click();
-        expect((await order()).slice(0, 3)).toEqual(['axes', 'bows', 'butchering']);
+        expect((await order()).slice(0, 3)).toEqual(['armorsmithing', 'axes', 'bows']);
     });
     
     test('creating a character: Trained on a skill to train, then Favored on one to favor, the one trained if what was can\'t be', async ({page}) => {

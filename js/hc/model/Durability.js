@@ -53,9 +53,13 @@
                     ![c.accuracy ?? 0, c.damage ?? 0].every(Number.isFinite) || !isNum(c.armor ?? 1)) {
                     problems.push(`item condition ${JSON.stringify(c)} needs a "name" and a "min" (0 to 100)`);
                 } else {
+                    const r = c.repair;
                     conditions.push({
                         name:c.name, min:c.min, accuracy:c.accuracy ?? 0, damage:c.damage ?? 0, armor:c.armor ?? 1,
-                        broken:!!c.broken
+                        broken:!!c.broken,
+                        // (How hard it is to repair something up to it: see Repair.js)
+                        repair:isObj(r) && Number.isFinite(r.difficulty) ? {difficulty:r.difficulty, workshop:!!r.workshop} :
+                            {difficulty:10, workshop:false}
                     });
                 }
             }

@@ -563,10 +563,30 @@
 				{"kind":"flask", "count":[0, 1], "contents":[{"kind":"water", "count":250}]},
 				{"kind":"pickaxe", "chance":10},
 				{"kind":"sledgehammer", "chance":10},
-				{"kind":"shovel", "chance":10}
+				{"kind":"shovel", "chance":10},
+				{"kind":"weaponsmith_kit", "count":[1, 2], "chance":15},
+				{"kind":"armorsmith_kit", "count":[1, 2], "chance":15},
+				{"kind":"tinker_kit", "count":[1, 2], "chance":15}
 			],
 			"fillColor":"#6b4524",
 			"borderColor":"#b08850"
+		},
+		// A workshop (see js/hc/model/Repair.js): next to it, what its skills repair is
+		// repaired without a kit, from broken and up to perfect.
+		"forge":{
+			"type":"feature",
+			"name":"Forge",
+			"description":"A dwarven forge, its anvil and tools still there, its coals still warm: everything to mend weapons, armor and tools, even broken ones, and to make them as good as new (Repair, in the Inventory, from next to it).",
+			"height":1.2,
+			"shape":"square", "size":0.8,
+			"composition":"granite",
+			"hp":60,
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"workshop":["weaponsmithing", "armorsmithing", "tinkering"],
+			"fillColor":"#4a3a34",
+			"borderColor":"#c86a30"
 		},
 		"table":{
 			"type":"feature",

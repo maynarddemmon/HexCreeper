@@ -436,6 +436,7 @@
 		"soakCost":"0.5",                  // soaking a rag or sponge in a liquid (see Absorbents.js)
 		"wringCost":"0.5",                 // wringing one out, into a flask or onto the ground
 		"shovelCost":"1",                  // shoveling what lies on a cell onto another (see Digging.js)
+		"repairCost":"1",                  // a try at repairing something (see Repair.js)
 		
 		
 		// Load, inventory and encumbrance /////////////////////////////////////////////////////////

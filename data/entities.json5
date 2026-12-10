@@ -388,8 +388,8 @@
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
 			"trained":["heavy_armor"],
-			"favored":["polearms", "shields"],
-			"items":["spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}]
+			"favored":["polearms", "shields", "armorsmithing"],
+			"items":["spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "armorsmith_kit"]
 		},
 		"acolyte":{
 			"name":"Acolyte",
@@ -450,9 +450,10 @@
 			"description":"Apprenticed to a craft: patient, precise and practical.",
 			"playable":true,
 			"statAdj":{"dex":1, "int":1, "agl":-1, "cha":-1},
-			"trained":["haggle"],
+			"trained":["haggle", "tinkering"],
 			"favored":["clubs", "fletching"],
-			"items":["club", "leather_gloves", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}, "sponge"]
+			"items":["club", "leather_gloves", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}, "sponge",
+				{"kind":"tinker_kit", "count":2}]
 		},
 		"hermit":{
 			"name":"Hermit",
@@ -507,9 +508,10 @@
 			"playable":true,
 			"species":["dwarf", "mountain_dwarf", "gnome"],
 			"statAdj":{"str":1, "dex":1, "agl":-1, "cha":-1},
-			"trained":["axes"],
-			"favored":["clubs", "heavy_armor"],
-			"items":["iron_helm", "club", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sledgehammer"]
+			"trained":["axes", "weaponsmithing"],
+			"favored":["clubs", "heavy_armor", "armorsmithing"],
+			"items":["iron_helm", "club", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sledgehammer",
+				{"kind":"weaponsmith_kit", "count":2}, "armorsmith_kit"]
 		},
 		"miner":{
 			"name":"Miner",
@@ -517,8 +519,8 @@
 			"playable":true,
 			"statAdj":{"str":1, "con":1, "int":-1, "cha":-1},
 			"trained":["axes"],
-			"favored":["climbing"],
-			"items":["pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}]
+			"favored":["climbing", "tinkering"],
+			"items":["pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}, "tinker_kit"]
 		},
 		"forest_warden":{
 			"name":"Forest Warden",

@@ -222,6 +222,30 @@
 			"useUntrained":true
 		},
 		
+		// Making and mending (see js/hc/model/Repair.js): weapons, armor (and shields), and
+		// tools (the digging tools)
+		"weaponsmithing":{
+			"name":"Weaponsmithing",
+			"description":"Keeping weapons sharp and sound, and mending them.",
+			"group":"survival",
+			"abilityExpr":"(str + dex) / 2",
+			"useUntrained":true
+		},
+		"armorsmithing":{
+			"name":"Armorsmithing",
+			"description":"Keeping armor and shields whole, and mending them.",
+			"group":"survival",
+			"abilityExpr":"(str + dex) / 2",
+			"useUntrained":true
+		},
+		"tinkering":{
+			"name":"Tinkering",
+			"description":"Fixing tools and gear.",
+			"group":"survival",
+			"abilityExpr":"(int + dex) / 2",
+			"useUntrained":true
+		},
+		
 		// Stealth
 		"lockpicking":{
 			"name":"Lockpicking",

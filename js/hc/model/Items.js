@@ -47,6 +47,8 @@
         durability how it wears, if it does (see Durability.js): {chance, % a use; loss,
                    [min, max]}; what can be equipped (has a slot) and doesn't stack wears
                    (3% and [1, 3]) if it doesn't say; null, it doesn't
+        repairKit  a repair kit's: the id of the skill it's for (Weaponsmithing...), a try
+                   at a repair using one up (see Repair.js)
         tool       a digging tool's (a pickaxe, sledgehammer or shovel), what it does
                    better than a weapon, swung (see Digging.js): {solids, fixtures,
                    organic: each {penetration, damage}, what its penetration and damage are
@@ -187,6 +189,7 @@
                 treat = entry.treat === undefined ? null : parseTreat(entry.treat),
                 absorbs = entry.absorbs === undefined ? null : parseAbsorbs(entry.absorbs),
                 tool = entry.tool === undefined ? null : parseTool(entry.tool),
+                repairKit = entry.repairKit ?? null,
                 durability = entry.durability === undefined ?
                     (equip?.slot && stack === 1 ? {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
                     entry.durability === null ? null : parseDurability(entry.durability),
@@ -210,6 +213,7 @@
                     isIntOfAtLeast(stack, 1) && inventory !== undefined && !(inventory && stack > 1) &&
                     equip !== undefined && ammo !== undefined && missile !== undefined && treat !== undefined &&
                     absorbs !== undefined && !(absorbs && inventory) && tool !== undefined && durability !== undefined &&
+                    (repairKit === null || (isText(repairKit) && !!repairKit)) &&
                     !(durability && stack > 1) &&
                     Object.values(effects).every(Boolean) &&
                     pkg.Damage.isMap(heals, Number.isFinite, {number:true}) &&
@@ -230,7 +234,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, ...effects, heals:structuredClone(heals),
+                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -431,7 +435,7 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            absorbs:null, tool:null, durability:null,
+            absorbs:null, tool:null, durability:null, repairKit:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,

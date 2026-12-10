@@ -110,6 +110,7 @@
 	"soakCost":"0.5",
 	"wringCost":"0.5",
 	"shovelCost":"1",
+	"repairCost":"1",
 	"wearChance":"0",
 	"wearLoss":"loss",
 	"fumbleWear":0,

@@ -12,7 +12,7 @@
 		"healFrequency":0, "harmFrequency":0,
 		"featureTable":{
 			"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1,
-			"healing_puffball":1, "choking_puffball":1
+			"healing_puffball":1, "choking_puffball":1, "forge":1
 		},
 		// Patches of harder going, now and then a pool of something other than water; and
 		// clumps of holes, now and then lava
