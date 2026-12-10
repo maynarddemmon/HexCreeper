@@ -3,6 +3,8 @@
 		"type":"caverns",
 		// A stream from a spring or two down to a drain (see
 		// js/hc/model/map/tile/CavernsTileGenerator.js: parseStreams)
+		// Bridges over its stream (see CavernsTileGenerator.js, layBridges)
+		"bridgeCount":3, "bridgeTable":{"wooden_bridge":3, "stone_bridge":1},
 		"streams":[{
 			"name":"stream", "liquid":"water", "buffer":500000, 
 			"generators":[1, 2], "generatorRate":[500, 1500], "sinks":1

@@ -226,6 +226,35 @@ test('with bankSteps, a stream\'s banks step down to its bed and pools, its full
     expect(stepped.deepest).toBeGreaterThanOrEqual(5);
 });
 
+test('bridges are laid across a stream, bank to bank, resting on both, where walking round is far; none without bridgeCount; the same seed, the same', async ({page}) => {
+    const lay = async bridgeCount => {
+        await inCaverns(page, {junctionChance:0, bridgeCount, bridgeTable:{wooden_bridge:1, stone_bridge:1}},
+            [{liquid:'water', generators:2, sinks:1, width:100}]);
+        return page.evaluate(() => {
+            const g = hc.app.game, m = g.gameMap, T = m.tileGenerator, C = T.mapCells,
+                ramps = [...m.own(m.fixtures)].filter(f => g.fixtureType(f).ramp),
+                rows = [], seen = new Set();
+            for (const f of ramps) {
+                if (seen.has(f)) continue;
+                const chain = g.rampChain(f);
+                chain.forEach(c => seen.add(c));
+                const local = chain.map(c => C.where(c)),
+                    // (Over water or a hole, each; its ends on open ground that isn't)
+                    over = local.every(({x, y}) => C.isHole(x, y) || !!T.water.get(x + ',' + y));
+                rows.push({n:chain.length, over, held:g.rampSupported(chain), kinds:[...new Set(chain.map(c => c.subtype))].length,
+                    key:local.map(({x, y}) => x + ',' + y).join('|')});
+            }
+            return rows;
+        });
+    };
+    const none = await lay(0), some = await lay(3), again = await lay(3);
+    expect(none).toEqual([]);
+    expect(some.length).toBeGreaterThan(0);
+    expect(some.length).toBeLessThanOrEqual(3);
+    for (const r of some) expect(r).toMatchObject({over:true, held:true, kinds:1});
+    expect(again.map(r => r.key)).toEqual(some.map(r => r.key));
+});
+
 test('a frozen stream is laid still, its bed and pools its surfaces, with no springs, sinks or buffer', async ({page}) => {
     await inCaverns(page, {}, [{surface:'stream_frozen', poolSurface:'ice', generators:2, sinks:2, pools:100}]);
     const r = await page.evaluate(() => {

@@ -61,7 +61,15 @@
     a cavern's floor is about its own level and a tunnel slopes from one to the next;
     with a little undulation (reliefRoughness). Around the start and the places found (a
     bridge's row: its two sides level), it's level, rising to its height a few cells off
-    (see reliefAt). */
+    (see reliefAt).
+    
+    Bridges over streams and chasms (a fixture kind that's a ramp: see Fixtures.js, ramp;
+    not the level bridges at places), with a maxSize, once the whole map's made (see
+    layBridges): bridgeCount of them, each a row of bridgeSpan cells at the most, straight
+    across a stream's water or a hole, from open ground on one side to open ground on the
+    other, of a kind from bridgeTable; where walking round on dry ground is furthest (a
+    branch the stream cuts off, the far side of a chasm), no two within BRIDGE_APART of
+    each other. */
 (pkg => {
     'use strict';
     
@@ -77,6 +85,13 @@
         TAU = 2 * PI,
         
         CELL_AREA = sqrt(3) / 2, // a cell's area in world units (1 across, flat to flat)
+        // Bridges (see layBridges): how much further than across it walking round on dry
+        // ground must be, at the least, steps; how far a walk round is looked for; how far
+        // apart two are, at the least, cells; how steep a row can be, steps a cell
+        BRIDGE_GAIN = 6,
+        BRIDGE_WALK = 60,
+        BRIDGE_APART = 6,
+        BRIDGE_STEEP = 5,
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
         BASIN_LIQUID = 50,       // the least liquid (mm) a patch of a surface has to be a pool in a basin (see basinTop)
         POOL_GRADE = 3,          // how many cells in from its edge a pool's floor comes down to its full depth (see poolDepth)
@@ -387,6 +402,12 @@
                 choice('stalagmiteFixture', 'stalagmite', fixtureOptions(FIXTURE_FEATURE)),
                 choice('rubbleSolid', 'rubble', optionsOf(pkg.solids)),
                 table('doorTable', {wooden_door:1}, fixtureOptions(FIXTURE_FEATURE)),
+                // Bridges over streams and chasms, with a maxSize (see layBridges): how many,
+                // how many cells across one can be, and which kinds, by weight (ramps: see
+                // Fixtures.js)
+                num('bridgeCount', 0, 0, 50),
+                num('bridgeSpan', 4, 1, 8),
+                table('bridgeTable', {wooden_bridge:2, stone_bridge:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
                 num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
@@ -477,6 +498,7 @@
             if (n) {
                 this.layStreams();
                 this.makeAll();
+                this.layBridges();
             }
             this.piecesMoved();
         },
@@ -502,6 +524,120 @@
                         }
                     }
                 }
+            }
+        },
+        
+        /*  With a maxSize, once the whole map's made (see makeAll, above): bridgeCount
+            bridges (rows of a bridgeTable kind, rolled from the seed), each straight across
+            1 to bridgeSpan cells of a gap (a hole, or a stream's bed or pool with liquid on
+            it, with no fixture or piece on it), across it rather than along it where it can
+            (the gap running further another way through its middle), from a bank (open ground that isn't a gap,
+            with no fixture on it) to a bank, each cell's deck from the height of the bank
+            behind it toward the one ahead (see Fixtures.js, ramp: the row's ends at its
+            banks' heights, so it rests on both, and its middle between, a ramp's facing its
+            lower end), no lower than the water under it, and no steeper than BRIDGE_STEEP
+            steps a cell; where walking round on dry ground (banks) is furthest, at least
+            BRIDGE_GAIN steps further than across (looked for BRIDGE_WALK steps out), or not
+            found at all; no two within BRIDGE_APART cells of each other. */
+        layBridges: function() {
+            const a = this.attrs;
+            if (!(a.bridgeCount > 0) || !Object.keys(a.bridgeTable ?? {}).length) return;
+            const cells = this.mapCells,
+                m = cells.map,
+                rng = this.game.rngFor('cave-bridges', 'lay'),
+                stepMm = 1000 / STEPS,
+                // (Its cells' terrain records, by their own keys)
+                records = new Map([...m.own(m.terrain)].map(t => {
+                    const {x, y} = cells.where(t);
+                    return [x + ',' + y, t];
+                })),
+                liquidMm = t => Object.entries(t?.mix ?? {})
+                    .reduce((s, [p, ml]) => s + (pkg.items.get(p)?.fluid && !pkg.items.get(p).loose ? ml : 0), 0) /
+                    (pkg.TERRAIN_CELL_AREA * 1000),
+                gap = (x, y) => {
+                    const k = x + ',' + y, w = this.water.get(k);
+                    return cells.isHole(x, y) || !!w && !w.hole && liquidMm(records.get(k)) > 0;
+                },
+                free = (x, y) => !cells.hasFixture(x, y) && !cells.pieceAt(x, y),
+                bank = (x, y) => cells.isOpen(x, y) && !gap(x, y) && free(x, y),
+                top = (x, y) => records.get(x + ',' + y)?.top ?? 0,
+                // (How many steps walking from a to b on banks takes, or Infinity past limit)
+                walk = (ax, ay, bx, by, limit) => {
+                    const seen = new Map([[ax + ',' + ay, 0]]), queue = [[ax, ay]];
+                    for (let i = 0; i < queue.length; i++) {
+                        const [x, y] = queue[i], d = seen.get(x + ',' + y);
+                        if (x === bx && y === by) return d;
+                        if (d >= limit) continue;
+                        for (const [dx, dy] of hex.dirs) {
+                            const q = (x + dx) + ',' + (y + dy);
+                            if (!seen.has(q) && cells.isOpen(x + dx, y + dy) && !gap(x + dx, y + dy)) {
+                                seen.set(q, d + 1);
+                                queue.push([x + dx, y + dy]);
+                            }
+                        }
+                    }
+                    return Infinity;
+                },
+                spans = [],
+                tried = new Set();
+            for (const k of records.keys()) {
+                const [gx, gy] = k.split(',').map(Number);
+                if (!gap(gx, gy)) continue;
+                for (let d = 0; d < 6; d++) {
+                    const [dx, dy] = hex.dirs[d], ax = gx - dx, ay = gy - dy;
+                    if (!bank(ax, ay)) continue;
+                    // (Across from a, the way d: the gap's cells, then a bank)
+                    const row = [];
+                    let x = gx, y = gy;
+                    while (row.length < a.bridgeSpan && gap(x, y) && free(x, y)) {
+                        row.push([x, y]);
+                        x += dx;
+                        y += dy;
+                    }
+                    const id = [ax, ay, x, y].join();
+                    if (!bank(x, y) || gap(x, y) || tried.has(id) || tried.has([x, y, ax, ay].join())) continue;
+                    tried.add(id);
+                    const ha = top(ax, ay), hb = top(x, y), n = row.length;
+                    if (Math.abs(hb - ha) > BRIDGE_STEEP * (n + 1)) continue;
+                    // (Its decks' edges' heights, from a's to b's, none under the water there)
+                    const edges = Array.from({length:n + 1}, (_, i) => Math.round(ha + (hb - ha) * i / n));
+                    if (row.some(([rx, ry], i) => {
+                        const t = records.get(rx + ',' + ry), water = cells.isHole(rx, ry) ? -Infinity : top(rx, ry) + liquidMm(t) / stepMm;
+                        return Math.min(edges[i], edges[i + 1]) < water;
+                    })) continue;
+                    const gain = walk(ax, ay, x, y, BRIDGE_WALK) - (n + 1);
+                    if (gain < BRIDGE_GAIN) continue;
+                    // (Whether it crosses the gap, rather than running along it: the gap runs
+                    // further another way through its middle than across it)
+                    const [mx, my] = row[n >> 1],
+                        run = e => {
+                            let len = 1;
+                            for (const s of [1, -1]) {
+                                const [ex, ey] = hex.dirs[e];
+                                for (let i = 1; i <= a.bridgeSpan && gap(mx + ex * s * i, my + ey * s * i); i++) len++;
+                            }
+                            return len;
+                        };
+                    spans.push({row, d, edges, gain, crosses:[0, 1, 2].some(e => e !== d % 3 && run(e) > n), roll:rng()});
+                }
+            }
+            // Those that cross first, then the furthest to walk round (those not found at all
+            // first of all, at random), none near one already laid
+            spans.sort((p, q) => q.crosses - p.crosses || q.gain - p.gain || p.roll - q.roll);
+            const laid = [];
+            for (const s of spans) {
+                if (laid.length >= a.bridgeCount) break;
+                if (s.row.some(([x, y]) => !free(x, y) ||
+                    laid.some(([lx, ly]) => hexDist({x, y}, {x:lx, y:ly}) < BRIDGE_APART))) continue;
+                const kind = pick(a.bridgeTable, rng);
+                if (kind === undefined) break;
+                s.row.forEach(([x, y], i) => {
+                    // (Its low end toward the bank behind it, unless the one ahead is lower)
+                    const up = s.edges[i] <= s.edges[i + 1];
+                    cells.setFixture(x, y, kind, rng, FIXTURE_FEATURE,
+                        {facing:up ? (s.d + 3) % 6 : s.d, low:Math.min(s.edges[i], s.edges[i + 1]), high:Math.max(s.edges[i], s.edges[i + 1])});
+                });
+                laid.push(...s.row);
             }
         },
         

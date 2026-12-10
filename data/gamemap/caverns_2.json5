@@ -3,6 +3,8 @@
 		"type":"caverns",
 		// A stream from up to three springs down to a drain or two, or a chasm (see
 		// js/hc/model/map/tile/CavernsTileGenerator.js: parseStreams)
+		// Bridges over its stream and chasms (see CavernsTileGenerator.js, layBridges)
+		"bridgeCount":4, "bridgeTable":{"stone_bridge":2, "wooden_bridge":1},
 		"streams":[{"liquid":"water", "buffer":500000, "generators":[1, 3], "generatorRate":[500, 1500], "sinks":[1, 2], "sinkKinds":["drain", "chasm"]}],
 		"loops":50, "tangle":60, "crowding":25,
 		"cavernSizeMin":35, "cavernSizeMax":200,
