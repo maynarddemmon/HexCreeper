@@ -26,12 +26,28 @@ test('the data: every skill in a group, every item that can be equipped with a s
             items:hc.items.list().filter(it => it.equip && !hc.subcategorySkill(it.subcategory)).map(it => it.id),
             backgrounds:hc.backgrounds.list().filter(b => b.playable).flatMap(b => [...b.trained, ...b.favored])
                 .filter(id => !hc.skills.get(id) || hc.skills.get(id).npcOnly || hc.skills.get(id).innate),
-            luck:hc.skills.get('luck')?.innate
+            luck:hc.skills.get('luck')?.innate,
+            // (The skills the code uses: see hc.js)
+            code:Object.entries(hc).filter(([name]) => name.startsWith('SKILL_')).map(([, id]) => id)
         };
     });
-    expect(r).toEqual({groups:[], items:[], backgrounds:[], luck:true});
+    expect(r).toEqual({groups:[], items:[], backgrounds:[], luck:true, code:expect.arrayContaining(['luck', 'dodge', 'tinkering'])});
+    expect(r.code.filter(id => !readData('skills.json5').skills[id])).toEqual([]);
     expect(problems.warnings).toEqual([]);
     expect(Object.keys(readData('skills.json5').skills)).toHaveLength(31);
+});
+
+test('a skill the code uses that the data hasn\'t is warned of', async ({page}) => {
+    const problems = await startGame(page);
+    await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
+        const {luck, tinkering, ...rest} = data.skills;
+        hc.defineSkills(rest, data.skillGroups);
+        hc.defineSkills(data.skills, data.skillGroups);
+        done([luck, tinkering]);
+    })));
+    expect(problems.warnings.filter(w => w.startsWith('The code uses skill'))).toEqual([
+        'The code uses skill luck which there is none of', 'The code uses skill tinkering which there is none of'
+    ]);
 });
 
 // A skill's cell in column col of the character sheet's grid, and its Trained and Favored

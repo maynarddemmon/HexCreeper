@@ -58,23 +58,17 @@
     'use strict';
     
     const {
-            attrs:{evaluate},
-            XP_UNIT, ITEM_LOCK_PICK, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS, FIRST_AID_BONUS_VARS, LOCK_VARS,
-            CLIMB_FALL_VARS, OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_FUMBLE, clamp, rollBetween, rollD100
+            XP_UNIT, ITEM_LOCK_PICK, OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_FUMBLE, clamp, rollBetween, rollD100,
+            SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING
         } = pkg,
         {I18N:{get:i18n}} = myt,
         
-        SKILL_FIRST_AID = 'first_aid',
-        SKILL_LOCKPICKING = 'lockpicking',
-        SKILL_BUTCHERING = 'butchering',
-        SKILL_HARVESTING = 'harvesting',
-        SKILL_CLIMBING = 'climbing',
         BUTCHER = 'butcher:', // a Use action's name's start: then the corpse's item id
         TREAT = 'treat:'; // a Use action's name's start: then the item's kind and the wound's id
     
     pkg.SkillUses = new JS.Module('SkillUses', {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {SKILL_FIRST_AID, SKILL_LOCKPICKING, SKILL_BUTCHERING, SKILL_HARVESTING, SKILL_CLIMBING, BUTCHER, TREAT},
+        extend: {BUTCHER, TREAT},
         
         // ---- Checks ----
         /*  How likely (in %) piece p is to succeed at a task of difficulty with the skill with
@@ -82,7 +76,7 @@
         checkChance: function(p, id, difficulty) {
             const rules = this.gameMap.rules,
                 vars = {value:this.skillValue(p, id), difficulty},
-                chance = Math.floor(evaluate(rules.skillCheck, CHECK_VARS, vars)) || 0;
+                chance = Math.floor(this.rule('skillCheck', vars)) || 0;
             return Math.min(rules.skillCheckMax, Math.max(rules.skillCheckMin, chance));
         },
         
@@ -102,7 +96,7 @@
             done or not (success). */
         earnUseXp: function(p, id, difficulty, success) {
             const vars = {difficulty, value:this.skillValue(p, id), success},
-                xp = evaluate(this.gameMap.rules.useXp, USE_XP_VARS, vars);
+                xp = this.rule('useXp', vars);
             this.earnXp(p, id, Math.max(0, Math.round(XP_UNIT * xp)) || 0);
         },
         
@@ -176,9 +170,7 @@
         /*  How hard wound w is to treat: the firstAidDifficulty rule's, of its amount and
             whether it's critical. */
         treatDifficulty: function(w) {
-            return evaluate(this.gameMap.rules.firstAidDifficulty, FIRST_AID_VARS, {
-                amount:w.amount, crit:w.isCrit ? 1 : 0
-            }) || 0;
+            return this.rule('firstAidDifficulty', {amount:w.amount, crit:w.isCrit ? 1 : 0}) || 0;
         },
         
         /*  How likely piece p is to treat wound w, as an attack is to hit (see
@@ -194,7 +186,7 @@
             const vars = {
                 ...this.statVars(p), skill:this.skillLevel(p, SKILL_FIRST_AID), value:this.skillValue(p, SKILL_FIRST_AID)
             };
-            return Math.floor(evaluate(this.gameMap.rules.firstAidBonus, FIRST_AID_BONUS_VARS, vars)) || 0;
+            return Math.floor(this.rule('firstAidBonus', vars)) || 0;
         },
         
         /*  What piece p treating a wound of damage type type with the kind of item with id
@@ -274,7 +266,7 @@
         /*  How likely (%) piece p's lock pick is to break, each try: the lockPickBreak rule's,
             of its Lockpicking's level, from 0 to 100. */
         lockPickBreak: function(p) {
-            const n = evaluate(this.gameMap.rules.lockPickBreak, LOCK_VARS, {skill:this.skillLevel(p, SKILL_LOCKPICKING)});
+            const n = this.rule('lockPickBreak', {skill:this.skillLevel(p, SKILL_LOCKPICKING)});
             return clamp(n || 0, 0, 100);
         },
         
@@ -380,7 +372,7 @@
             it's share of it above the bottom, so falls that. */
         fallHeight: function(climb, check) {
             const miss = Math.max(0, check.roll - check.chance),
-                share = clamp(evaluate(this.gameMap.rules.climbFallShare, CLIMB_FALL_VARS, {miss}) || 0, 0, 1);
+                share = clamp(this.rule('climbFallShare', {miss}) || 0, 0, 1);
             return Math.abs(climb.rise) * (climb.rise > 0 ? 1 - share : share);
         },
         

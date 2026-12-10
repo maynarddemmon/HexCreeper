@@ -135,21 +135,19 @@
     'use strict';
     
     const {
-            Subtypes, isObj, attrs:{evaluate}, Items:{parseItemList},
+            Subtypes, isObj, Items:{parseItemList},
             AP_UNIT, XP_UNIT, STATS,
-            VAR_LEVEL, STAT_VARS, DAMAGE_VARS,
+            VAR_LEVEL,
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             CHARACTER_NAME_MAX:NAME_MAX, CHARACTER_DESCRIPTION_MAX:DESCRIPTION_MAX,
             isNatNum, isIntOfAtLeast, isIntBetween, pickFits, rollD100, clamp,
-            HIGH_GROUND_VARS, TERRAIN_STEPS_PER_METER, CRIT_VARS,
-            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE,
+            TERRAIN_STEPS_PER_METER,
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE,
             check
         } = pkg,
         {says, nat, natRange, pos, optBool, optText, listOf, string, text} = check,
         
         {I18N:{get:i18n}} = myt,
-        
-        HIT_VARS = ['accuracy', 'defense'], // the hitChance rule's variables
         
         // What a fumble does (see fumble)
         FUMBLE_OFF_BALANCE = 'off_balance',
@@ -163,7 +161,8 @@
         
         /*  What the damageRoll rule (of rules) comes to for a range of min to max and the
             rolls roll and roll2: a whole number, not below 0. */
-        rolled = (rules, min, max, roll, roll2) => Math.max(0, Math.floor(evaluate(rules.damageRoll, DAMAGE_VARS, {min, max, roll, roll2})) || 0),
+        rolled = (rules, min, max, roll, roll2) =>
+            Math.max(0, Math.floor(pkg.settings.evaluateRule(rules, 'damageRoll', {min, max, roll, roll2})) || 0),
         
         // A creature's damage (dice by damage type), and armor, penetration, resistance (n:
         // less than 0, a vulnerability) and immunities (%) by damage type: see Damage.js
@@ -336,6 +335,17 @@
         ODDS_STEPS = 60,       // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
         
         MIN_COST = 10,         // the least an action can cost (so there's an end to them)
+        
+        /*  What doing these costs: each the rule of its id (of the piece's level and stats:
+            see Settings.js), and a method of the same name, its cost to piece p in action
+            points (see apRule), at least MIN_COST (see costing). An action (a step, an
+            attack, a jump: a move's cost is by it, see moveCost); a rally (see below);
+            taking an item, dropping one, transferring one, and equipping or unequipping one
+            (but for a kind with its own cost: see equipCostOf); filling a flask and pouring
+            one out (see Liquids.js); soaking something up and wringing it out (see
+            Absorbents.js); shovelling (see Digging.js); and repairing (see Repair.js). */
+        ACTION_COSTS = ['actionCost', 'rallyCost', 'takeCost', 'dropCost', 'transferCost', 'equipCost', 'fillCost',
+            'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost'],
         LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
     pkg.species = new Subtypes('species', parseSpecies);
@@ -614,7 +624,7 @@
         // A rule's formula (of a piece's level and stats) for piece p, in hundredths of a
         // point, rounded, and not below 0.
         apRule: function(rule, p) {
-            const ap = evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p));
+            const ap = this.rule(rule, this.statVars(p));
             return Math.max(0, Math.round(AP_UNIT * ap)) || 0;
         },
         
@@ -629,8 +639,8 @@
             return Math.max(0, Math.round(base * this.encumbranceAPRecoveryFactor(p)));
         },
         
-        /*  What an action costs piece p (a jump too): at least MIN_COST. */
-        actionCost: function(p) {return this.costing(this.apRule('actionCost', p));},
+        // (What each of ACTION_COSTS costs piece p: see above)
+        ...Object.fromEntries(ACTION_COSTS.map(id => [id, function(p) {return this.costing(this.apRule(id, p));}])),
         
         /*  What an action costing cost (hundredths) costs, rounded: at least MIN_COST.
             Every action point cost is (a move's, by its action's). */
@@ -688,17 +698,11 @@
         // turns (at least 1), and gets back the rallyAmount rule's HP at the end of each
         // (housekeeping, before the countdown), up to its max. It has rallied for the
         // rallyRefresh rule's turns (counting from then), and can't rally again until both
-        // are over.
-        rallyCost: function(p) {return this.costing(this.apRule('rallyCost', p));},
+        // are over. (What it costs: rallyCost, see ACTION_COSTS.)
         
         // ---- Items ----
-        // What taking an item, dropping one and transferring one cost a piece (see
-        // Items.js): the takeCost, dropCost and transferCost rules' action points (at
-        // least MIN_COST).
-        takeCost: function(p) {return this.costing(this.apRule('takeCost', p));},
-        dropCost: function(p) {return this.costing(this.apRule('dropCost', p));},
-        transferCost: function(p) {return this.costing(this.apRule('transferCost', p));},
-        equipCost: function(p) {return this.costing(this.apRule('equipCost', p));},
+        // (What taking an item, dropping one, transferring one and equipping one cost a
+        // piece: takeCost, dropCost, transferCost and equipCost, see ACTION_COSTS.)
         // What equipping (or unequipping) item it costs piece p: its kind's equip cost, if
         // it has one (at least MIN_COST), else the equipCost rule's.
         equipCostOf: function(p, it) {
@@ -706,14 +710,12 @@
             return cost == null ? this.equipCost(p) : this.costing(cost * AP_UNIT);
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
-        // one (at least MIN_COST), else the consumeCost rule's; and what filling a flask
-        // costs (the fillCost rule's), and pouring one out (pourCost's).
+        // one (at least MIN_COST), else the consumeCost rule's. (What filling a flask costs,
+        // and pouring one out: fillCost and pourCost, see ACTION_COSTS.)
         consumeCostOf: function(p, it) {
             const cost = this.itemKind(it).consumeCost;
             return this.costing(cost == null ? this.apRule('consumeCost', p) : cost * AP_UNIT);
         },
-        fillCost: function(p) {return this.costing(this.apRule('fillCost', p));},
-        pourCost: function(p) {return this.costing(this.apRule('pourCost', p));},
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
             return !this.over && p?.owner === 'player' && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
@@ -761,7 +763,7 @@
         
         // A rule's formula (of a piece's level and stats) for piece p, rounded down.
         statRule: function(rule, p) {
-            return Math.floor(evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p))) || 0;
+            return Math.floor(this.rule(rule, this.statVars(p))) || 0;
         },
         
         /*  How likely (in %) attacker a's attack on piece d is to hit. With at ({a, d: [x, y],
@@ -777,7 +779,7 @@
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 accuracy = at?.accuracy ?? this.accuracyOf(a, at?.attack),
-                chance = Math.floor(evaluate(this.gameMap.rules.hitChance, HIT_VARS, {
+                chance = Math.floor(this.rule('hitChance', {
                     accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy) +
                         this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
@@ -793,7 +795,7 @@
         highGroundAdj: function(ax, ay, dx, dy) {
             if (this.isWall(dx, dy)) return 0;
             const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER;
-            return evaluate(this.gameMap.rules.highGround, HIGH_GROUND_VARS, {height}) || 0;
+            return this.rule('highGround', {height}) || 0;
         },
         
         /*  Flanking: piece d with two or more hostile pieces next to it is flanked, and
@@ -1015,7 +1017,7 @@
         
         /*  Piece p's luck, for criticals and fumbles: its Luck's value (see Skills.js); a
             wall's or a fixture's (anything with no species), 0. */
-        luckOf: function(p) {return p?.species !== undefined ? this.skillValue(p, pkg.Skills.SKILL_LUCK) : 0;},
+        luckOf: function(p) {return p?.species !== undefined ? this.skillValue(p, SKILL_LUCK) : 0;},
         
         /*  How likely attacker a's attack on d (a piece, or null for a wall or a fixture)
             is to be a critical hit and to be a fumble, given how likely it is to hit
@@ -1023,11 +1025,10 @@
             of chance and their luck (a's less d's, from -100 to 100: see luckOf), no more
             than the hit chance and the miss chance. */
         critOdds: function(a, d, chance) {
-            const rules = this.gameMap.rules,
-                vars = {chance, luck:clamp(this.luckOf(a) - this.luckOf(d), -100, 100)};
+            const vars = {chance, luck:clamp(this.luckOf(a) - this.luckOf(d), -100, 100)};
             return {
-                crit:clamp(evaluate(rules.critChance, CRIT_VARS, vars) || 0, 0, chance),
-                fumble:clamp(evaluate(rules.fumbleChance, CRIT_VARS, vars) || 0, 0, 100 - chance)
+                crit:clamp(this.rule('critChance', vars) || 0, 0, chance),
+                fumble:clamp(this.rule('fumbleChance', vars) || 0, 0, 100 - chance)
             };
         },
         
@@ -1182,7 +1183,7 @@
                 if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
                     this.logCombat({kind:'miss', ...entry});
                     this.fx(d.x, d.y, 'miss', '--miss', {bump:{from:a}});
-                    this.defended(d, a, [[pkg.Skills.SKILL_DODGE, 1]], 1);
+                    this.defended(d, a, [[SKILL_DODGE, 1]], 1);
                     if (outcome === OUTCOME_FUMBLE) broken = this.fumble(a, attack);
                 } else {
                     if (crit) this.fx(d.x, d.y, i18n('fx-crit'), '--dmg', {});

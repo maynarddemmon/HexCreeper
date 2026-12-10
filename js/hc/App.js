@@ -50,8 +50,8 @@
                 DATA_BASE_DIR, HEADER_HEIGHT, FOOTER_HEIGHT, GITHUB_URL
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            formatAp, formatXp, formatWeight, formatHeight, formatRange, clamp,
-            VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT,
+            formatAp, formatXp, formatWeight, formatHeight, formatDepth, formatRange, clamp,
+            VAR_XP, VAR_LEVEL, NEEDS, VITAL_UNIT, AP_UNIT, SKILL_LOCKPICKING, SKILL_HARVESTING, SKILL_BUTCHERING,
             statusText:{statusText, formatEffects, encumbranceWord}
         } = pkg,
         
@@ -592,7 +592,7 @@
                 },{
                     id:'dig',
                     label:() => i18n('btn-dig'),
-                    tip:() => i18n('tip-dig'),
+                    tip:() => i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
                     enabled:() => game.canDig(sel()),
                     run:choose('digMode')
                 },{
@@ -772,10 +772,10 @@
                 switching = name => name.startsWith('teleporter-'),
                 who = () => logName(game.whoOf(game.pieceAt(x, y) ?? p), false),
                 skillTip = name => name === 'pick-lock' ?
-                    i18n('tip-pick-lock', kind.name, game.checkChance(p, SkillUses.SKILL_LOCKPICKING, f.lockDifficulty ?? 0),
+                    i18n('tip-pick-lock', kind.name, game.checkChance(p, SKILL_LOCKPICKING, f.lockDifficulty ?? 0),
                         Math.round(game.lockPickBreak(p))) :
-                    i18n('tip-harvest', kind.name, game.checkChance(p, SkillUses.SKILL_HARVESTING, kind.harvest.difficulty)),
-                butcherTip = it => i18n('tip-butcher', game.itemName(it), game.checkChance(p, SkillUses.SKILL_BUTCHERING,
+                    i18n('tip-harvest', kind.name, game.checkChance(p, SKILL_HARVESTING, kind.harvest.difficulty)),
+                butcherTip = it => i18n('tip-butcher', game.itemName(it), game.checkChance(p, SKILL_BUTCHERING,
                     pkg.species.get(it.remainsOf.species).butchered.difficulty));
             return new pkg.PieceMenu(gameView, {
                 items:game.useActions(p, x, y).map(name => ({

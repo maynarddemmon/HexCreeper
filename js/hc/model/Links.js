@@ -4,11 +4,6 @@
 (pkg => {
     'use strict';
     
-    const {
-        COST_VARS,
-        attrs:{evaluate}
-    } = pkg;
-    
     pkg.Links = new JS.Module('Links', {
         // ---- Rank ----
         // rank = max(base, 1 + min(two highest child ranks)), missing children count as 0.
@@ -47,8 +42,7 @@
         /*  A cost rule's formula (placeCost: see Settings.js), of your
             core's level, your highest and your pieces' levels together, rounded down. */
         costRule: function(rule) {
-            return Math.floor(evaluate(this.gameMap.rules[rule], COST_VARS,
-                {coreLevel:this.coreLevel(), maxLevel:this.maxLevel(), levels:this.totalLevels()})) || 0;
+            return Math.floor(this.rule(rule, {coreLevel:this.coreLevel(), maxLevel:this.maxLevel(), levels:this.totalLevels()})) || 0;
         },
         // Empty cells adjacent to at least one player piece.
         // Empty cells a piece could be placed on: next to any of your pieces, or with from

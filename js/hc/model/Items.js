@@ -133,8 +133,8 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            Subtypes, isObj, attrs:{evaluate, evaluateTable}, Decayable:{parseDecay}, approach,
-            STATS, STAT_VARS, CAPACITY_VARS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
+            Subtypes, isObj, Decayable:{parseDecay}, approach,
+            STATS, ITEM_GOLD, EQUIP_SLOTS, VITAL_UNIT, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween,
             check
@@ -617,12 +617,11 @@
                 limits = this.fixtureType(holder).inventory ?? NO_ROOM;
             } else if (holder.owner !== undefined) {
                 const vars = this.statVars(holder),
-                    rule = (id, names = STAT_VARS, v = vars) =>
-                        Math.max(0, evaluate(this.gameMap.rules[id], names, v)) || 0;
+                    limit = (id, v = vars) => Math.max(0, this.rule(id, v)) || 0;
                 limits = {
-                    capacity:Math.floor(rule('carryCapacity', CAPACITY_VARS, {...vars, slots:this.slotsOf(holder)})),
-                    weight:rule('carryWeight'),
-                    volume:rule('carryVolume')
+                    capacity:Math.floor(limit('carryCapacity', {...vars, slots:this.slotsOf(holder)})),
+                    weight:limit('carryWeight'),
+                    volume:limit('carryVolume')
                 };
             } else {
                 const rules = this.gameMap.rules;
@@ -756,7 +755,7 @@
                 rule = level === 'low' ? 'unencumberedStats' :
                     level === 'high' || level === 'over' ? 'encumberedStats' : null,
                 vars = {level:p.level, ...p.stats},
-                table = rule ? evaluateTable(this.gameMap.rules[rule], STATS, STAT_VARS, vars) : {};
+                table = rule ? this.ruleTable(rule, vars) : {};
             return Object.fromEntries(STATS.map(s => [s, table[s] || 0]));
         },
         

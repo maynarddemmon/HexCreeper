@@ -120,6 +120,15 @@
             return pkg.makeRng(pkg.hashString((this.gameMap?.seed ?? this.seed) + '|' + parts.join('|')));
         },
         
+        /*  What formula rule id (see Settings.js: RULES) comes to on map m (the current one,
+            if not given), with values for its variables, {name:n}: a number, or NaN if its
+            formula doesn't make sense. */
+        rule: function(id, values, m = this.gameMap) {return pkg.settings.evaluateRule(m.rules, id, values);},
+        
+        /*  What formulas rule id (one for each of its keys: an exprTable, see Settings.js)
+            comes to on the current map, with values for its variables: {key:n}. */
+        ruleTable: function(id, values) {return pkg.settings.evaluateRuleTable(this.gameMap.rules, id, values);},
+        
         // ---- Maps in play ----
         /*  A game has the map it started in, and every map a piece has gone to since (see
             Movement.teleportStep) or that's bridged to one (see makeBridged), each made the

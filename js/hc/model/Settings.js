@@ -9,7 +9,11 @@
     set: its file's "rules", {id:value}. A game has all of them, its map's over the
     defaults, in game.gameMap.rules. They're never shown to the player. (They're tuned in code, or by a map for
     some special effect of its own.) What a map's tiles and enemies are like is up to its
-    components' attrs instead (see MapComponent.js). */
+    components' attrs instead (see MapComponent.js).
+    
+    A formula rule's variables, the names it can use, are declared with it, and only there:
+    the code works one out by its id, giving values for them (evaluateRule, and Game.rule
+    for the current map's: game.rule('wearChance', {chance, hard, own, solid, tool})). */
 (pkg => {
     'use strict';
     
@@ -17,15 +21,9 @@
         
         {
             isObj, STORAGE_KEYS,
-            attrs:{num, bool, choice, expr, exprTable, numTable, normalize, resolve},
+            attrs:{num, bool, choice, expr, exprTable, numTable, normalize, resolve, evaluate, evaluateTable},
             cfg,
-            STATS, STAT_VARS, SLEEP_VARS, COOLDOWN_VARS, RANGE_VARS, MISFIT_VARS, CAPACITY_VARS, DAMAGE_VARS, XP_VARS,
-            MULTI_KILL_VARS, COST_VARS, NEEDS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS, ATTACK_VARS,
-            DEFENSE_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, CHECK_VARS, USE_XP_VARS, FIRST_AID_VARS,
-            FIRST_AID_BONUS_VARS, LOCK_VARS,
-            BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS, CLIMB_VARS, HIGH_GROUND_VARS, FALL_VARS, EYE_VARS,
-            INTERACT_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, CLIMB_FALL_VARS, STEP_VARS, TRACK_VARS, CRIT_VARS,
-            WADE_VARS, SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, FALL_CUSHION_VARS, WEAR_VARS, WEAR_LOSS_VARS
+            STATS, NEEDS, VAR_LEVEL, VAR_XP, STAT_VARS
         } = pkg,
         
         // A map rule (see RULES): a number (between min and max, by step), a formula of
@@ -34,6 +32,35 @@
         rnum = (id, min, max, step) => num(id, undefined, min, max, step),
         rexpr = (id, names) => expr(id, undefined, names),
         rexprTable = (id, keys, names) => exprTable(id, undefined, keys, names),
+        
+        // The variables of rules that share them (each rule's own are given with it, in
+        // RULES; most rules' are STAT_VARS, a piece's level and stats). A piece's level and
+        // stats, and a skill's level and value (skill, value): an attack's accuracy and
+        // damage bonus rules' (see Skills.attackRule), and firstAidBonus's.
+        SKILL_USE_VARS = [...STAT_VARS, 'skill', 'value'],
+        // The sleep rules' (see Needs.sleepRule): a piece's level and stats, and its
+        // fatigue, in points
+        SLEEP_VARS = [...STAT_VARS, 'fatigue', 'lowerFatigue', 'upperFatigue'],
+        // The cooldown rules' (see Needs.startCooldowns): a piece's level and stats, and the
+        // turns it rested and slept
+        COOLDOWN_VARS = [...STAT_VARS, 'restTurns', 'sleepTurns'],
+        // The climb rules' (see Terrain.js: Heights): the meters a step climbs up, or down
+        // (one of them 0)
+        CLIMB_VARS = ['up', 'down'],
+        // The critChance and fumbleChance rules' (see Combat.critOdds): the hit chance (in %),
+        // and the attacker's luck less its target's (-100 to 100)
+        CRIT_VARS = ['chance', 'luck'],
+        // The parentXPShare and childXPBonus rules': xp (in points), the piece's rank, its
+        // parent's, and its level
+        XP_VARS = [VAR_XP, 'rank', 'parentRank', VAR_LEVEL],
+        // The wornArmorBonus and wornDefenseBonus rules': a skill's level
+        WORN_VARS = ['skill'],
+        // The wadeCost and swimCost rules': how deep the liquid is, a share of the piece's
+        // height
+        WADE_VARS = ['depth'],
+        // The interactUp and interactDown rules' (see Terrain.reachOf): how tall a piece is,
+        // in meters
+        INTERACT_VARS = ['height'],
         
         /*  Each need's rules (see Needs.js): its bounds (minThirst, lowerThirst,
             upperThirst, maxThirst), its ticks (thirstTurnTick, thirstApTick), what it does
@@ -104,21 +131,30 @@
             rexpr('upperHp', STAT_VARS),
             // Accuracy and damage bonuses are of the attack's skill too (see Skills.attackRule),
             // and defense of the piece's Dodge (see Attacks.defenseOf)
-            rexpr('meleeAccuracy', ATTACK_VARS),
-            rexpr('defense', DEFENSE_VARS),
+            rexpr('meleeAccuracy', SKILL_USE_VARS),
+            rexpr('defense', [...STAT_VARS, 'dodge']), // (and its Dodge's value)
             rexpr('hitChance', ['accuracy', 'defense']),
             rnum('hitMin', 0, 100),
             rnum('hitMax', 0, 100),
-            rexpr('highGround', HIGH_GROUND_VARS), // what standing above its target adds to accuracy
-            rexpr('meleeHeightReach', MELEE_HEIGHT_VARS), // how far up or down a melee attack reaches
-            rexpr('reachCrowdingPenalty', REACH_CROWDING_VARS), // what a reach weapon loses, crowded
+            // What standing above its target adds to accuracy (see Combat.hitChance), of the
+            // meters an attacker stands above its target (below: negative)
+            rexpr('highGround', ['height']),
+            // How far up or down a melee attack reaches (see Attacks.meleeReaches), of the
+            // most hexes a piece's melee reaches (its weapon's; 1 without one), and how tall it
+            // is, in meters
+            rexpr('meleeHeightReach', ['reach', 'height']),
+            // What a reach weapon loses, crowded (see Attacks.reachCrowdingAdj), of the
+            // attacker's accuracy (skill), its skill's value with what it adds
+            rexpr('reachCrowdingPenalty', ['skill']),
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
             // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.
             rnum('flankAdjacent', 0, 100, 0.5),
             rnum('flankSplit', 0, 100, 0.5),
             rnum('flankOpposite', 0, 100, 0.5),
-            rexpr('damageRoll', DAMAGE_VARS),
+            // A roll of a damage range (see Combat.rollRange), of its min and max and two rolls
+            // (0 to 1)
+            rexpr('damageRoll', ['min', 'max', 'roll', 'roll2']),
             // Critical hits and fumbles (see Combat.critOdds, fumble): how likely each is (in
             // %, of the hit chance and luck), and how likely each thing a fumble does is
             rexpr('critChance', CRIT_VARS),
@@ -127,43 +163,52 @@
             rnum('fumbleDrop', 0, 100),
             rnum('fumbleBreak', 0, 100),
             rnum('fumbleWear', 0, 100),
-            rexpr('wearChance', WEAR_VARS),
-            rexpr('wearLoss', WEAR_LOSS_VARS),
-            rexpr('damageBonus', ATTACK_VARS),
+            // What wears an item (see Durability.js): the wearChance rule's chance (%) a blow
+            // wears it, of its kind's chance (%), the DR of what it hit (hard) and its own
+            // material's hardness (own), whether that's a wall or floor (solid), and its
+            // digging tool's work (tool: each 1 or 0); and the wearLoss rule's of a roll of its
+            // kind's loss (loss), those, and whether it's a fumble (fumble)
+            rexpr('wearChance', ['chance', 'hard', 'own', 'solid', 'tool']),
+            rexpr('wearLoss', ['loss', 'solid', 'tool', 'fumble']),
+            rexpr('damageBonus', SKILL_USE_VARS),
             rexpr('penetrationBonus', STAT_VARS),
             // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,
             // how many increments far a piece throws, what each increment past the first
             // takes from accuracy (of rangeIncrement), what each piece in the way does, and
             // how likely (%) ammo is to break
-            rexpr('thrownAccuracy', ATTACK_VARS),
-            rexpr('rangedAccuracy', ATTACK_VARS),
-            rexpr('thrownDamageBonus', ATTACK_VARS),
-            rexpr('rangedDamageBonus', ATTACK_VARS),
+            rexpr('thrownAccuracy', SKILL_USE_VARS),
+            rexpr('rangedAccuracy', SKILL_USE_VARS),
+            rexpr('thrownDamageBonus', SKILL_USE_VARS),
+            rexpr('rangedDamageBonus', SKILL_USE_VARS),
             rexpr('throwIncrements', STAT_VARS),
-            rexpr('rangePenalty', RANGE_VARS),
+            rexpr('rangePenalty', ['rangeIncrement']),
             rexpr('pieceInLine', STAT_VARS),
             rexpr('ammoBreak', STAT_VARS),
             // What's taken from accuracy (or defense) when a piece's stats are outside what
             // its equipment requires (see Items.misfitOf), of misfit, how many points
-            rexpr('misfitPenalty', MISFIT_VARS),
+            rexpr('misfitPenalty', ['misfit']),
             rexpr('xpToLevel', STAT_VARS),
             rexpr('xpValue', STAT_VARS),
             rexpr('statPointsPerLevel', STAT_VARS), // stat points to spend, at each level up (of the new level)
-            rexpr('multiKillBonusXP', MULTI_KILL_VARS), // a killer's xp from a multi-kill
+            // A killer's xp from a multi-kill (see Skills.js), of the xp the kills got it (in
+            // points), how many there were (killCount), and its level
+            rexpr('multiKillBonusXP', [VAR_XP, 'killCount', VAR_LEVEL]),
             rexpr('parentXPShare', XP_VARS),   // passed up to a piece's parent, of what it got
             rexpr('childXPBonus', XP_VARS), // more for a piece with a parent
             // Skills (see Skills.js): the XP a level takes, the level a trained skill starts
             // at, a skill's value, what untrained and favored skills get of what they earn,
             // an enemy's xp shares (damage, defend, kill), and what stopping an attack pays.
-            rexpr('skillLevelXp', SKILL_LEVEL_VARS),
+            rexpr('skillLevelXp', [VAR_LEVEL]), // (of a skill's level)
             rnum('trainedStartLevel', 0, 100),
-            rexpr('baseSkillValue', SKILL_VALUE_VARS),
+            // (Of its level, skill; what a piece's stats add, its ability; and what the
+            // situation adds, modifiers: see Skills.skillValue)
+            rexpr('baseSkillValue', ['skill', 'ability', 'modifiers']),
             rnum('xpMultiplierUntrained', 0, 10, 0.01),
             rnum('xpMultiplierFavored', 0, 10, 0.01),
             rnum('xpDamageShare', 0, 1, 0.01),
             rnum('xpDefendShare', 0, 1, 0.01),
             rnum('xpKillShare', 0, 1, 0.01),
-            rexpr('xpDefendStep', DEFEND_VARS),
+            rexpr('xpDefendStep', ['stopped']), // (of how much of an attack was stopped, 0 to 1)
             // What untrained use takes off a skill's level, {skill:n} (0 for one not given), and
             // what skill with what's worn adds to armor and defense (see Skills.wornBonus)
             numTable('untrainedPenalties', undefined, -100, 0),
@@ -174,18 +219,21 @@
             // training one costs (unless it says), and how many a piece can favor (of how many
             // it favored when made, and its level)
             rexpr('skillPointsPerLevel', STAT_VARS),
-            rexpr('skillBoughtMax', BOUGHT_VARS),
+            rexpr('skillBoughtMax', ['earned']), // (of a skill's level from its XP)
             rnum('skillTrainCost', 0, 100),
-            rexpr('favoredSkillsByLevel', FAVORED_VARS),
-            // Skill checks (see SkillUses.js): the chance (of value and difficulty), kept from
-            // min to max, and the XP a check earns; First Aid's difficulty and what it heals
-            rexpr('skillCheck', CHECK_VARS),
+            rexpr('favoredSkillsByLevel', ['base', VAR_LEVEL]), // (of how many it favored when made)
+            // Skill checks (see SkillUses.js): the chance (of the skill's value and the task's
+            // difficulty), kept from min to max, and the XP a check earns (of those, and
+            // whether it succeeded: 1 or 0); First Aid's difficulty (of the wound's amount, and
+            // whether it's critical: 1 or 0) and what it heals; how likely (%) a lock pick is
+            // to break, each try (of Lockpicking's level)
+            rexpr('skillCheck', ['value', 'difficulty']),
             rnum('skillCheckMin', 0, 100),
             rnum('skillCheckMax', 0, 100),
-            rexpr('useXp', USE_XP_VARS),
-            rexpr('firstAidDifficulty', FIRST_AID_VARS),
-            rexpr('firstAidBonus', FIRST_AID_BONUS_VARS),
-            rexpr('lockPickBreak', LOCK_VARS), // how likely (%) a lock pick is to break, each try
+            rexpr('useXp', ['difficulty', 'value', 'success']),
+            rexpr('firstAidDifficulty', ['amount', 'crit']),
+            rexpr('firstAidBonus', SKILL_USE_VARS),
+            rexpr('lockPickBreak', ['skill']),
             rexpr('apPool', STAT_VARS),
             rexpr('apRecovery', STAT_VARS),
             rexpr('apInitiative', STAT_VARS),
@@ -193,40 +241,47 @@
             // Heights (see Terrain.js): the most a step goes up or down that isn't a climb (in
             // meters, of how tall the piece is), what climbing multiplies a step's cost by,
             // how hard a climb is (a Climbing check's difficulty), how many turns it exhausts
-            // the climber for, how much of a failed climb's height it falls (of how far its
-            // roll missed), what a fall does (HP), how high a piece's eyes are (meters: see
-            // Sight.js), and how far its hands reach up and down (meters: see
-            // Terrain.reachOf)
-            rexpr('stepHeight', STEP_VARS),
+            // the climber for, how much of a failed climb's height it falls (of miss, how far
+            // its d100 roll was over its chance: see SkillUses.fallHeight), what a fall does
+            // (HP, of the meters fallen), and how much of that the liquid fallen into takes off
+            // (of how deep it is, m, and its density, water 1: see Liquids.fallCushion)
+            rexpr('stepHeight', ['height']),
             rexpr('climbCost', CLIMB_VARS),
             rexpr('climbDifficulty', CLIMB_VARS),
             rexpr('climbExhaustion', CLIMB_VARS),
-            rexpr('climbFallShare', CLIMB_FALL_VARS),
-            rexpr('fallDamage', FALL_VARS),
-            rexpr('fallCushion', FALL_CUSHION_VARS),
+            rexpr('climbFallShare', ['miss']),
+            rexpr('fallDamage', ['height']),
+            rexpr('fallCushion', ['depth', 'density']),
             // Wading: the deepest liquid (a share of a piece's height) it wades through, and
             // what a step into liquid costs, times its surface's (see Liquids.wadeFactor)
             rnum('wadeDepth', 0, 1, 0.05),
             rexpr('wadeCost', WADE_VARS),
-            // Swimming: the check's difficulty, a step's cost, and the turns' exhaustion
+            // Swimming: the check's difficulty (of the depth, as for wading, and the share of
+            // its most the piece carries, load), a step's cost, and the turns' exhaustion
             // failing it (see Liquids.swimStep)
-            rexpr('swimDifficulty', SWIM_VARS),
+            rexpr('swimDifficulty', ['depth', 'load']),
             rexpr('swimCost', WADE_VARS),
             rnum('swimExhaustion', 0, 10),
-            // A current: the chance a turn it pushes a piece a cell (no more than how fast it
-            // runs), and the least share of its height it's in and the least speed (cells a
-            // turn) it takes (see Liquids.currentStep)
-            rexpr('currentSpeed', CURRENT_SPEED_VARS),
-            rexpr('currentPush', CURRENT_VARS),
+            // A current: how fast it runs, cells a turn (of rate, how fast the flow moves the
+            // liquid: what runs through a cell over how deep it is: see Liquids.currentSpeed);
+            // the chance a turn it pushes a piece a cell (no more than how fast it runs: of the
+            // depth, as for wading, its speed, the liquid's density, water 1, and flow, how
+            // runny, water 1, and how much the piece weighs, kg, with what it carries), and
+            // the least share of its height it's in and the least speed (cells a turn) it
+            // takes (see Liquids.currentStep)
+            rexpr('currentSpeed', ['rate']),
+            rexpr('currentPush', ['depth', 'speed', 'density', 'flow', 'weight']),
             rnum('currentPushDepth', 0, 1, 0.05),
             rnum('currentPushSpeed', 0, 10, 0.01),
             // How far (meters) a cell's ground must drop below a spill's for the spill to hold
             // no more than its film toward it, not all its full (see Flow.js)
             rnum('spillHoldDrop', 0, 10, 0.05),
             // How much liquid (mL) a piece carries out of where it walks (see
-            // Movement.pickUpTrack)
-            rexpr('trackedLiquid', TRACK_VARS),
-            rexpr('eyeHeight', EYE_VARS),
+            // Movement.pickUpTrack), of the liquid lying there (mL) and how tall it is (m)
+            rexpr('trackedLiquid', ['ml', 'height']),
+            // How high a piece's eyes are (meters: see Sight.js), of how tall it is (meters),
+            // and how far its hands reach up and down (meters: see Terrain.reachOf)
+            rexpr('eyeHeight', ['height']),
             rexpr('interactUp', INTERACT_VARS),
             rexpr('interactDown', INTERACT_VARS),
             rexpr('jumpExhaustion', STAT_VARS),
@@ -264,15 +319,21 @@
             // turns it rested or slept (restTurns, sleepTurns: see Needs.startCooldowns)
             rexpr('restCooldown', COOLDOWN_VARS),
             rexpr('sleepCooldown', COOLDOWN_VARS),
-            rexpr('bloodAlcohol', BLOOD_ALCOHOL_VARS), // how drunk a piece is (see Liquids.js: Bodies)
-            rexpr('alcoholBurn', ALCOHOL_BURN_VARS),
-            rexpr('bloodLoss', BLOOD_LOSS_VARS),       // what a wound bleeds, and healing makes back
+            // Bodies (see Liquids.js): how drunk a piece is, of the alcohol and blood in it,
+            // mL; how much of its alcohol goes each turn, of its blood and its level and
+            // stats; what a wound bleeds, and healing makes back, of the HP lost (or healed),
+            // its max HP, and its whole blood, mL
+            rexpr('bloodAlcohol', ['alcohol', 'blood']),
+            rexpr('alcoholBurn', ['blood', ...STAT_VARS]),
+            rexpr('bloodLoss', ['hp', 'maxHp', 'blood']),
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),
             // What a piece can carry (see Items.js): the most stacks (each its kind's
-            // capacity), grams and cubic centimeters, of its level and stats.
-            rexpr('carryCapacity', CAPACITY_VARS),
+            // capacity), grams and cubic centimeters, of its level and stats (and the
+            // stacks of its slots too: its species', with its backgrounds' slotAdj: see
+            // Combat.slotsOf).
+            rexpr('carryCapacity', [...STAT_VARS, 'slots']),
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),
             // What's equipped counts for this much of its weight and volume (see
@@ -302,8 +363,9 @@
             // Two stacks of a kind that decays are one only if the one with longer to go has
             // no more than this times as long as the other (see Decayable.decayStacks).
             rnum('decayStackFactor', 1, 1000, 0.1),
-            // Costs (see Game.costRule): formulas of your levels (COST_VARS), rounded down.
-            rexpr('placeCost', COST_VARS),   // to place a piece
+            // Costs (see Game.costRule), rounded down: of your core's level, your highest, and
+            // your pieces' together.
+            rexpr('placeCost', ['coreLevel', 'maxLevel', 'levels']),   // to place a piece
             rnum('corePathLength', 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
             // how far apart (hexes) a level bridge and its twin on the same map must be (see Bridges.js)
             rnum('bridgeMinSeparation', 1, 1000),
@@ -314,6 +376,16 @@
         ],
         
         PREFERENCES_BY_ID = new Map(PREFERENCES.map(def => [def.id, def])),
+        RULES_BY_ID = new Map(RULES.map(def => [def.id, def])),
+        
+        /*  Rule id's definition (see RULES), a formula's (type 'expr') or formulas'
+            ('exprTable'); a rule the code names that isn't one is a mistake in the code, so
+            it throws. */
+        formulaRule = (id, type) => {
+            const def = RULES_BY_ID.get(id);
+            if (def?.type !== type) throw new Error(`No ${type === 'expr' ? 'formula' : 'formulas'} rule ${id}`);
+            return def;
+        },
         
         /*  The preferences the player has changed: {id:value}. Unknown or invalid entries
             are dropped when read. */
@@ -397,6 +469,18 @@
         
         /*  Every rule, {id:value}: those given, made usable as cleanRules does, and the
             rest at their defaults (see setDefaultRules). */
-        resolveRules: (rules, where) => ({...defaultRules, ...resolve(RULES, rules, where + ' rules', true)})
+        resolveRules: (rules, where) => ({...defaultRules, ...resolve(RULES, rules, where + ' rules', true)}),
+        
+        /*  What formula rule id comes to in rules (a map's, {id:value}: see resolveRules),
+            with values for its variables, those RULES gives it ({name:n}): a number, or NaN
+            if its formula doesn't make sense (see Attrs.evaluate). */
+        evaluateRule: (rules, id, values) => evaluate(rules[id], formulaRule(id, 'expr').names, values),
+        
+        /*  What formulas rule id (an exprTable) comes to in rules, for each of its keys,
+            with values for its variables: {key:n} (see Attrs.evaluateTable). */
+        evaluateRuleTable: (rules, id, values) => {
+            const def = formulaRule(id, 'exprTable');
+            return evaluateTable(rules[id], def.keys, def.names, values);
+        }
     };
 })(hc);

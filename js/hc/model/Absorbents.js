@@ -24,9 +24,9 @@
     doesn't evaporate (blood, salt) staying. */
 (pkg => {
     'use strict';
-
+    
     const {I18N:{get:i18n}} = myt,
-
+        
         // Less than this many milliliters in each of a stack, it isn't called soaked (see
         // soakAdjective); less than TRACE in all, it isn't soaked at all.
         DAMP_ML = 1,
@@ -35,10 +35,10 @@
         // At least this share of one fluid, it's called by that fluid's adjective, if no
         // liquid name but the catch-all ("*") fits (see soakAdjective)
         MAIN_SHARE = 0.9,
-
+        
         // A flask's soak or wring ref (see soakSources, wringProblem): 'flask:<id>'
         FLASK = 'flask:',
-
+        
         // Parts added together ({fluid:mL})
         addParts = (a, b) => {
             const out = {...a};
@@ -48,17 +48,17 @@
         // Parts, each times f
         scaleParts = (parts, f) => Object.fromEntries(Object.entries(parts ?? {}).map(([k, v]) => [k, v * f])),
         totalOf = parts => Object.values(parts ?? {}).reduce((n, v) => n + v, 0);
-
+    
     pkg.Absorbents = new JS.Module('Absorbents', {
         // ---- What it's soaked with ----
         /*  Item it's kind's absorbs (see Items.parseItem): {ml, keeps, area}, or null if it
             doesn't soak anything up. */
         absorbsOf: function(it) {return it ? this.itemKind(it).absorbs ?? null : null;},
-
+        
         /*  How many milliliters item it is soaked with: all its stack, or each of it. */
         soakedTotal: function(it) {return totalOf(it?.soaked);},
         soakedEach: function(it) {return it?.count > 0 ? this.soakedTotal(it) / it.count : 0;},
-
+        
         /*  What item it is soaked with, in a word ("wet", "oily", "bloody"): its liquid's
             name's adjective (see items.json5: liquidNames), but the catch-all's ("*":
             "stained") only if no fluid is MAIN_SHARE of it, else that fluid's (a little
@@ -74,7 +74,7 @@
                 caught = named?.when === '*' && shares[mainId] >= MAIN_SHARE;
             return (caught ? null : named?.adjective) ?? main?.adjective ?? named?.adjective ?? i18n('soaked-damp');
         },
-
+        
         /*  Moves n of item from's share (as if it were of so many) of what it's soaked with
             to item to (n of a stack going from one to the other). */
         moveSoaked: function(from, to, n, of = from.count) {
@@ -85,7 +85,7 @@
             this._tidySoaked(from);
             this._tidySoaked(to);
         },
-
+        
         /** @private Item it with nothing much in it isn't soaked (nor each fluid it has
             none of). */
         _tidySoaked: function(it) {
@@ -93,21 +93,21 @@
             for (const [f, v] of Object.entries(it.soaked)) if (!(v > TRACE)) delete it.soaked[f];
             if (!Object.keys(it.soaked).length) delete it.soaked;
         },
-
+        
         /*  Whether piece p carries anything that soaks up liquid (anywhere in what it
             carries). */
         hasAbsorbent: function(p) {
             const has = holder => (holder?.inventory?.items ?? []).some(it => !!this.absorbsOf(it) || has(it));
             return p?.owner === 'player' && has(p);
         },
-
+        
         /** @private Item id, if piece p (a player's) carries it and it soaks up liquid:
             {item, holder}, else null. */
         _absorbent: function(p, id) {
             const found = p?.owner === 'player' ? this.findItem(p, id) : null;
             return found && this.absorbsOf(found.item) ? found : null;
         },
-
+        
         /** @private The flasks (that hold fluids) piece p can get at (see
             Items.reachHolders), its own first, not what its party carries; with liquid,
             only those with a liquid in them. */
@@ -124,17 +124,17 @@
             }
             return out;
         },
-
+        
         /** @private What what it's soaked with would be as a liquid of ml milliliters (in
             its shares), or of all of it. */
         _soakedLiquid: function(it, ml = this.soakedTotal(it)) {
             return this.liquidOfShares(this.liquidShares({parts:it.soaked ?? {}}), ml);
         },
-
+        
         // ---- Soaking ----
-        soakCost: function(p) {return this.costing(this.apRule('soakCost', p));},
-        wringCost: function(p) {return this.costing(this.apRule('wringCost', p));},
-
+        // (What soaking something up costs, and wringing it out: soakCost and wringCost,
+        // see Combat.js, ACTION_COSTS.)
+        
         /*  The liquids piece p could soak something in: those lying on its cell and next to
             it, however thin, and fonts' (see Items.fluidSources: shallow), then the flasks
             it can get at with a liquid in them, each {ref ('source:x,y', 'flask:<id>'),
@@ -152,7 +152,7 @@
                 })
             ] : [];
         },
-
+        
         /** @private The liquid item it would soak in (see soakSources): the one ref names,
             or without one the first it would mix with (see _soakWhy), else the first; or
             null if there's none. */
@@ -161,14 +161,14 @@
             return ref ? sources.find(s => s.ref === ref) ?? null :
                 sources.find(s => !this._soakWhy(it, s)) ?? sources[0] ?? null;
         },
-
+        
         /** @private Why item it can't soak up the liquid of source: what it's soaked with
             doesn't mix with it ('unmixable'), or it's something it can't withstand ('hot':
             see Liquids.mixProblem); else ''. */
         _soakWhy: function(it, source) {
             return this.mixProblem(it.soaked ? {parts:it.soaked} : null, this.liquidOfShares(source.shares, 1), []);
         },
-
+        
         /*  Why piece p can't soak item id (one of its stack: a rag or sponge it carries)
             in the liquid ref names (see soakSources), or the first it can: '' if it can,
             else 'over', 'player', 'missing', 'unabsorbent' (it doesn't soak anything up),
@@ -206,7 +206,7 @@
             }
             return retval;
         },
-
+        
         /** @private Item it (one) soaks up as much of source's liquid as it has room for
             (see soakSources): taken from there (unless only trying). */
         _soakInto: function(it, source, trying = false) {
@@ -224,7 +224,7 @@
             this._tidySoaked(it);
             return taken;
         },
-
+        
         /*  Piece p soaks one of item id (a rag or sponge it carries) in the liquid ref
             names, or the first it can (see soakProblem), for the soakCost rule's action
             points, if it can: as much as it has room for, taken from there (see
@@ -249,14 +249,14 @@
             }
             return done;
         },
-
+        
         // ---- Wringing out ----
         /** @private How many milliliters wringing out item it would wring out of it (all
             its stack): all but what its kind keeps of each. */
         _wringable: function(it) {
             return Math.max(0, this.soakedTotal(it) - (this.absorbsOf(it)?.keeps ?? 0) * it.count);
         },
-
+        
         /*  Why piece p can't wring out item id (a rag or sponge it carries: all its
             stack) into what to names ('flask:<id>', a flask it can get at; or {x, y}, its
             own cell or one next to it, as Pour pours: see Items.pourProblem), or anywhere,
@@ -288,7 +288,7 @@
             }
             return retval;
         },
-
+        
         /** @private Why what's in item it can't be wrung out into to (see wringProblem),
             or ''. */
         _wringWhy: function(p, it, to) {
@@ -301,7 +301,7 @@
                 this._pourCells(p).some(c => c.x === to.x && c.y === to.y);
             return near ? this._pourWhy(to.x, to.y, sample) : 'nowhere';
         },
-
+        
         /*  Where piece p could wring out item id (see wringProblem): {flasks (their refs,
             'flask:<id>'), cells ([{x, y}], its own first)}; with any, whatever its points
             and what's in it. */
@@ -313,7 +313,7 @@
                 cells:this._pourCells(p).filter(c => !this._wringWhy(p, it, c))
             } : {flasks:[], cells:[]};
         },
-
+        
         /*  Piece p wrings out item id (a rag or sponge it carries: all its stack) into
             what to names (see wringProblem), for the wringCost rule's action points, if it
             can: all but what it keeps of each (see absorbs.keeps), or as much as a flask
@@ -340,7 +340,7 @@
             }
             return done;
         },
-
+        
         // ---- Drinking from it ----
         /*  What piece p would drink sucking item id dry (a rag or sponge it carries: its
             stack's): a dose of what it's soaked with, no more than it has past what it
@@ -349,7 +349,7 @@
             const it = this._absorbent(p, id)?.item, ml = it ? this._wringable(it) : 0;
             return ml >= 1 ? this._soakedLiquid(it, Math.min(ml, this.liquidDose(this._soakedLiquid(it, 1)))) : null;
         },
-
+        
         /*  Why piece p can't drink from item id (see suckDrink): '' if it can, else 'over',
             'player', 'missing', 'unabsorbent', 'wrung' (nothing to get out of it),
             'inedible', 'needless' or 'ap' (the consumeCost rule's). */
@@ -378,7 +378,7 @@
             }
             return retval;
         },
-
+        
         /*  Piece p drinks from item id (see suckDrink), if it can (see suckProblem): it
             sucks a dose out of it. Returns whether it did. */
         playerSuck: function(p, id) {
@@ -394,7 +394,7 @@
             }
             return done;
         },
-
+        
         // ---- Drying ----
         /*  What every rag and sponge (in every map, wherever it is) is soaked with dries a
             turn's worth: each fluid its evaporates (mm a hundred turns) over its kind's

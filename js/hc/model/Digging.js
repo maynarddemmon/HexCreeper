@@ -27,12 +27,17 @@
     'use strict';
 
     const {I18N:{get:i18n}} = myt,
-        {OUTCOME_CRIT, OUTCOME_MISS, OUTCOME_FUMBLE, rollD100} = pkg,
+        {OUTCOME_CRIT, OUTCOME_MISS, OUTCOME_FUMBLE, TERRAIN_STEPS_PER_METER, rollD100} = pkg,
 
+        // How deep a block is, mm: a step of the ground's (see Terrain.js)
+        BLOCK_MM = 1000 / TERRAIN_STEPS_PER_METER,
         // More than this many mm of liquid standing on a cell, it can't be dug.
         DEEP_MM = 200;
 
     pkg.Digging = new JS.Module('Digging', {
+        // Class Methods and Attributes ////////////////////////////////////////
+        extend: {BLOCK_MM, DEEP_MM},
+        
         // ---- Digging ----
         /*  The solid (see Solids.js) of the ground at (x, y): its record's column's, or its
             map's plain ground's; null if it isn't open ground. */
@@ -228,7 +233,7 @@
                 this.shovelSources(p).length > 0 && this._shovelCells(p).length > 1;
         },
 
-        shovelCost: function(p) {return this.costing(this.apRule('shovelCost', p));},
+        // (What shovelling costs: shovelCost, see Combat.js, ACTION_COSTS.)
 
         /*  Why piece p can't shovel from (x, y) onto (tx, ty) (see above): '' if it can,
             else 'over', 'player', 'noshovel' (it has none equipped), 'empty' (nothing there

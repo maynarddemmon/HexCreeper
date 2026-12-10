@@ -112,6 +112,21 @@
         MODIFIER_CRITICAL:'critical', // what critical wounds take off HP's max (see Vitals.js: Wounds)
         DAMAGE_BLUDGEONING:'bludgeoning', // the damage type of a fall, and of HP lost to no other (see Damage.js)
         
+        // Skills (the ones the code uses: see Skills.js, which warns of any the data hasn't)
+        SKILL_LUCK:'luck',                      // where XP for no skill goes, without a favored one
+        SKILL_DODGE:'dodge',                    // what a miss by an enemy is
+        SKILL_THROWING:'throwing',              // what throwing anything is
+        SKILL_UNARMED:'unarmed',                // what attacking with no weapon is
+        SKILL_FIRST_AID:'first_aid',            // what treating wounds is (see SkillUses.js)
+        SKILL_LOCKPICKING:'lockpicking',
+        SKILL_BUTCHERING:'butchering',
+        SKILL_HARVESTING:'harvesting',
+        SKILL_CLIMBING:'climbing',              // what a climb is a check of (see SkillUses.climbCheck)
+        SKILL_SWIMMING:'swimming',              // what a swim is a check of (see Liquids.swimStep)
+        SKILL_WEAPONSMITHING:'weaponsmithing',  // what repairing a weapon is (see Repair.js)
+        SKILL_ARMORSMITHING:'armorsmithing',    // armor or a shield
+        SKILL_TINKERING:'tinkering',            // a digging tool
+        
         // Move Modes (see Movement.js)
         MOVE_MODES:['fixed', 'free', 'follow'],
         
@@ -119,102 +134,16 @@
         VAR_XP,
         VAR_LEVEL,
         
+        // A piece's level and stats: what most rules' formulas (see Settings.js: RULES) are
+        // of, and a skill's abilityExpr (see Skills.js). (Each rule's variables are
+        // declared with it, in Settings.js.)
         STAT_VARS: [VAR_LEVEL, ...STATS],
-        // the sleep rules' (see Needs.sleepRule)
-        SLEEP_VARS: [VAR_LEVEL, ...STATS, 'fatigue', 'lowerFatigue', 'upperFatigue'],
-        // the cooldown rules' (see Needs.startCooldowns): turns rested and slept
-        COOLDOWN_VARS: [VAR_LEVEL, ...STATS, 'restTurns', 'sleepTurns'],
-        // the bloodAlcohol rule's (see Liquids.js: Bodies): alcohol and blood, in milliliters
-        BLOOD_ALCOHOL_VARS: ['alcohol', 'blood'],
-        // the alcoholBurn rule's: blood, and the piece's level and stats
-        ALCOHOL_BURN_VARS: ['blood', VAR_LEVEL, ...STATS],
-        // the bloodLoss rule's (see Liquids.js: Bodies): HP lost (or healed), the piece's max
-        // HP, and its whole blood, in milliliters
-        BLOOD_LOSS_VARS: ['hp', 'maxHp', 'blood'],
-        // the climbCost, climbDifficulty and climbExhaustion rules' (see Terrain.js:
-        // Heights): the meters a step climbs up, or down (one of them 0)
-        CLIMB_VARS: ['up', 'down'],
-        // the fallDamage rule's (see SkillUses.js: Climbing): the meters a piece falls
-        FALL_VARS: ['height'],
-        // the fallCushion rule's (see Liquids.fallCushion): how deep the liquid fallen into is
-        // (m), and its density (water 1)
-        FALL_CUSHION_VARS: ['depth', 'density'],
-        // What wears an item (see model/Durability.js): the wearChance rule's (its kind's
-        // chance, %; the DR of what it hit, and its own material's hardness; whether that's
-        // a wall or floor, and its digging tool's work: 1 or 0), and the wearLoss rule's (a
-        // roll of its kind's loss; and whether it's a fumble)
-        WEAR_VARS: ['chance', 'hard', 'own', 'solid', 'tool'],
-        WEAR_LOSS_VARS: ['loss', 'solid', 'tool', 'fumble'],
-        WADE_VARS: ['depth'], // the wadeCost and swimCost rules': how deep the liquid is, a share of the piece's height
-        SWIM_VARS: ['depth', 'load'], // the swimDifficulty rule's: as WADE_VARS, and the share of its most it carries
-        // the currentPush rule's (see Liquids.currentStep): as WADE_VARS; how fast the current
-        // runs (cells a turn); the liquid's density (water 1) and flow (how runny: water 1);
-        // and how much the piece weighs, with what it carries (kg)
-        CURRENT_VARS: ['depth', 'speed', 'density', 'flow', 'weight'],
-        // the currentSpeed rule's (see Liquids.currentSpeed): how fast the flow moves the
-        // liquid, cells a turn (what runs through a cell over how deep it is)
-        CURRENT_SPEED_VARS: ['rate'],
-        // the climbFallShare rule's (see SkillUses.fallHeight): how far a failed climb's
-        // d100 roll was over its chance
-        CLIMB_FALL_VARS: ['miss'],
-        // the stepHeight rule's (see Terrain.stepHeightOf): how tall a piece is, in meters
-        STEP_VARS: ['height'],
-        // the trackedLiquid rule's (see Movement.pickUpTrack): the liquid lying where a
-        // piece walks out of (mL), and how tall it is (meters)
-        TRACK_VARS: ['ml', 'height'],
-        // the eyeHeight rule's (see Sight.js): how tall a piece is, in meters
-        EYE_VARS: ['height'],
-        // the interactUp and interactDown rules' (see Terrain.reachOf): how tall a piece is,
-        // in meters
-        INTERACT_VARS: ['height'],
-        // the highGround rule's (see Combat.hitChance): the meters an attacker stands above
-        // its target (below: negative)
-        HIGH_GROUND_VARS: ['height'],
-        // the meleeHeightReach rule's (see Attacks.meleeReaches): the most hexes a piece's
-        // melee reaches (its weapon's; 1 without one), and how tall it is, in meters
-        MELEE_HEIGHT_VARS: ['reach', 'height'],
-        // the reachCrowdingPenalty rule's (see Attacks.reachCrowdingAdj): the attacker's
-        // accuracy, its skill's value with what it adds
-        REACH_CROWDING_VARS: ['skill'],
-        // the rangePenalty rule's (see Attacks.js): which range increment a target is in
-        RANGE_VARS: ['rangeIncrement'],
-        // the carryCapacity rule's (see Items.inventoryLimits): a piece's stats, and its
-        // slots (its species', with its backgrounds' slotAdj: see Combat.slotsOf)
-        CAPACITY_VARS: [VAR_LEVEL, ...STATS, 'slots'],
-        // the misfitPenalty rule's (see Attacks.accuracyOf): how many points a piece's
-        // stats are outside what its weapon requires
-        MISFIT_VARS: ['misfit'],
-        XP_VARS: [VAR_XP, 'rank', 'parentRank', VAR_LEVEL], // the parentXPShare and childXPBonus rules'
-        MULTI_KILL_VARS: [VAR_XP, 'killCount', VAR_LEVEL], // the multiKillBonusXP rule's
-        SKILL_LEVEL_VARS: [VAR_LEVEL], // the skillLevelXp rule's: a skill's level from its XP
-        SKILL_VALUE_VARS: ['skill', 'ability', 'modifiers'], // the baseSkillValue rule's (see Skills.skillValue)
-        DEFEND_VARS: ['stopped'], // the xpDefendStep rule's: how much of an attack was stopped
-        // the accuracy and damage bonus rules' (see Skills.attackRule): a piece's level and
-        // stats, and its attack's skill's level and value
-        ATTACK_VARS: [VAR_LEVEL, ...STATS, 'skill', 'value'],
-        DEFENSE_VARS: [VAR_LEVEL, ...STATS, 'dodge'], // the defense rule's: with its Dodge's value
-        WORN_VARS: ['skill'], // the wornArmorBonus and wornDefenseBonus rules': a skill's level
-        BOUGHT_VARS: ['earned'], // the skillBoughtMax rule's: a skill's level from its XP
-        FAVORED_VARS: ['base', VAR_LEVEL], // the favoredSkillsByLevel rule's: how many a piece favored when made
-        // the skillCheck rule's (see SkillUses.js): the skill's value, and the task's difficulty
-        CHECK_VARS: ['value', 'difficulty'],
-        USE_XP_VARS: ['difficulty', 'value', 'success'], // the useXp rule's: with the skill's value
-        // the firstAidDifficulty rule's (see SkillUses.js): the wound's amount, and 1 if it's
-        // critical (else 0)
-        FIRST_AID_VARS: ['amount', 'crit'],
-        // the firstAidBonus rule's: the healer's level and stats, and First Aid's level and value
-        FIRST_AID_BONUS_VARS: [VAR_LEVEL, ...STATS, 'skill', 'value'],
-        LOCK_VARS: ['skill'], // the lockPickBreak rule's: Lockpicking's level
-        DAMAGE_VARS: ['min', 'max', 'roll', 'roll2'], // the damageRoll rule's
-        // the critChance and fumbleChance rules' (see Combat.critOdds): the hit chance (in
-        // %), and the attacker's luck less its target's (-100 to 100)
-        CRIT_VARS: ['chance', 'luck'],
+        
         // What an attack's roll comes to (see Combat.outcomeOf)
         OUTCOME_CRIT: 'crit',
         OUTCOME_HIT: 'hit',
         OUTCOME_MISS: 'miss',
         OUTCOME_FUMBLE: 'fumble',
-        COST_VARS: ['coreLevel', 'maxLevel', 'levels'], // the cost rules': your core's level, your highest, and your pieces' together (see Game.costRule)
         
         // Terrain heights (see Terrain.js): a cell's top is in steps of a tenth of a meter
         // from its map's base (0). A map's frame is its bottom and its ceiling (its tile

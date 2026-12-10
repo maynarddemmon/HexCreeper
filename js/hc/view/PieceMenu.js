@@ -2,19 +2,25 @@
     'use strict';
     
     const M = myt,
+        {I18N:{get:i18n}} = M,
         
         {spacing, fontSizeMedium} = pkg.theme,
         
         MENU_WIDTH = 130,
         
-        // An item's label, with its key, if it has one: "Jump (J)", or with Shift, "Rest (⇧R)"
-        labelOf = item => item.label() + (item.key ?
-            ' (' + (item.key === item.key.toLowerCase() ? item.key.toUpperCase() : '⇧' + item.key) + ')' : '');
+        // A key as it's shown: "J", or with Shift, "⇧R" (long: "Shift+R")
+        keyText = (key, long = false) => key === key.toLowerCase() ? key.toUpperCase() :
+            long ? i18n('key-shift', key) : '⇧' + key,
+        
+        // An item's label, with its key, if it has one: "Jump (J)", or with Shift, "Rest (⇧R)";
+        // and its tooltip, likewise: "... (J)", "... (Shift+R)"
+        labelOf = item => item.label() + (item.key ? ` (${keyText(item.key)})` : ''),
+        tipOf = item => item.tip() + (item.key ? ` (${keyText(item.key, true)})` : '');
     
     /*  A small menu that floats beside the selected piece, listing what can be done on or by
         it (opened by clicking the piece again, or with Enter: see App). items: [{label(), tip(), enabled(), run()}],
-        and optionally key (its key, shown after its label) and attention() (whether it
-        has something waiting, so it pulses);
+        and optionally key (its key, shown after its label and its tooltip: so a tip never
+        names it) and attention() (whether it has something waiting, so it pulses);
         labels, tooltips, whether each is enabled and wants attention are refreshed every
         frame, so an item that can't be used shows, disabled. Picking an item calls
         onPick, then the item's run. */
@@ -55,7 +61,7 @@
             for (const btn of this._buttons) {
                 const {item} = btn;
                 btn.setText(labelOf(item));
-                btn.setTooltip(item.tip());
+                btn.setTooltip(tipOf(item));
                 btn.setDisabled(!item.enabled());
                 btn[item.attention?.() ? 'addDomClass' : 'removeDomClass']('attention');
             }

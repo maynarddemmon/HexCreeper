@@ -48,8 +48,6 @@
     const {
         hex:{keysNear, dirs:DIRS},
         hexDist,
-        attrs:{evaluate},
-        CLIMB_VARS, FALL_VARS, EYE_VARS, INTERACT_VARS, STEP_VARS,
         TERRAIN_STEPS_PER_METER:STEPS
     } = pkg,
         
@@ -308,7 +306,7 @@
             }
             let v = c.by.get(species);
             if (v === undefined) {
-                const h = evaluate(rules.stepHeight, STEP_VARS, {height:this.heightOf({species})});
+                const h = this.rule('stepHeight', {height:this.heightOf({species})});
                 c.by.set(species, v = Number.isFinite(h) ? Math.max(0, h) : 0);
             }
             return v;
@@ -332,9 +330,9 @@
             on: {up, down}, the interactUp and interactDown rules', of how tall it is (see
             Combat.heightOf). */
         interactOf: function(p) {
-            const rules = this.gameMap.rules, height = this.heightOf(p),
-                of = rule => Math.max(0, evaluate(rule, INTERACT_VARS, {height}) || 0);
-            return {up:of(rules.interactUp), down:of(rules.interactDown)};
+            const height = this.heightOf(p),
+                of = rule => Math.max(0, this.rule(rule, {height}) || 0);
+            return {up:of('interactUp'), down:of('interactDown')};
         },
         
         /*  Whether piece p can do things by hand on cell (x, y), to what stands tall meters
@@ -364,7 +362,7 @@
         },
         
         /** @private What fn makes of the value of the rule named rule (a formula of up and
-            down, the meters climbed: CLIMB_VARS) for going up or down rise meters,
+            down, the meters climbed: see Settings.js) for going up or down rise meters,
             remembered for each rise (whole steps) as long as the rule's the same. */
         perRise: function(rule, rise, fn) {
             const rules = this.gameMap.rules,
@@ -377,7 +375,7 @@
             let v = c.by.get(steps);
             if (v === undefined) {
                 const m = steps / STEPS;
-                c.by.set(steps, v = fn(evaluate(rules[rule], CLIMB_VARS, {up:Math.max(0, m), down:Math.max(0, -m)})));
+                c.by.set(steps, v = fn(this.rule(rule, {up:Math.max(0, m), down:Math.max(0, -m)})));
             }
             return v;
         },
@@ -419,7 +417,7 @@
             least 0; onto cell (x, y), if given, less a liquid's cushion there (see
             Liquids.fallCushion), rounded. */
         fallDamage: function(height, x, y) {
-            const v = evaluate(this.gameMap.rules.fallDamage, FALL_VARS, {height}),
+            const v = this.rule('fallDamage', {height}),
                 hp = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
             return hp && x !== undefined ? Math.round(hp * (1 - this.fallCushion(x, y))) : hp;
         },
@@ -437,7 +435,7 @@
             let v = c.by.get(p.species);
             if (v === undefined) {
                 const height = this.heightOf(p),
-                    e = evaluate(rules.eyeHeight, EYE_VARS, {height});
+                    e = this.rule('eyeHeight', {height});
                 c.by.set(p.species, v = Number.isFinite(e) ? Math.max(0, e) : height);
             }
             return v;

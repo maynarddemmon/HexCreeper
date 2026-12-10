@@ -43,8 +43,7 @@
     'use strict';
     
     const {
-            attrs:{evaluate},
-            STAT_VARS, RANGE_VARS, MISFIT_VARS, DEFENSE_VARS, MELEE_HEIGHT_VARS, REACH_CROWDING_VARS, rollD100,
+            rollD100, SKILL_DODGE,
             OUTCOME_CRIT, OUTCOME_MISS, OUTCOME_FUMBLE
         } = pkg,
         {I18N:{get:i18n}} = myt,
@@ -160,12 +159,9 @@
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
                 throwIncrements:item ? this.throwIncrements(p) : 0,
-                pieceInLine:evaluate(this.gameMap.rules.pieceInLine, STAT_VARS, this.statVars(p)) || 0,
+                pieceInLine:this.rule('pieceInLine', this.statVars(p)) || 0,
                 rangePenalty:n => {
-                    if (!penalties.has(n)) {
-                        const rule = this.gameMap.rules.rangePenalty;
-                        penalties.set(n, evaluate(rule, RANGE_VARS, {rangeIncrement:n}) || 0);
-                    }
+                    if (!penalties.has(n)) penalties.set(n, this.rule('rangePenalty', {rangeIncrement:n}) || 0);
                     return penalties.get(n);
                 }
             };
@@ -177,7 +173,7 @@
             Combat.heightOf). */
         meleeHeightReachOf: function(p, reach = this.weaponAttacks(p).melee?.range[1] ?? 1) {
             const height = this.heightOf(p),
-                v = evaluate(this.gameMap.rules.meleeHeightReach, MELEE_HEIGHT_VARS, {reach, height});
+                v = this.rule('meleeHeightReach', {reach, height});
             return Number.isFinite(v) ? Math.max(0, v) : 0;
         },
         
@@ -202,7 +198,7 @@
         reachCrowdingAdj: function(p, x, y, attack, skill) {
             if ((attack?.kind ?? 'melee') !== 'melee' || !((this.weaponAttacks(p).melee?.range[1] ?? 1) > 1) ||
                 !this.crowdedAt(p, x, y)) return 0;
-            return evaluate(this.gameMap.rules.reachCrowdingPenalty, REACH_CROWDING_VARS, {skill}) || 0;
+            return this.rule('reachCrowdingPenalty', {skill}) || 0;
         },
         
         /*  Whether piece p, at (x, y), has something next to it at least half as tall as it
@@ -240,14 +236,14 @@
         defenseOf: function(p) {
             const misfit = this.equipment(p).filter(it => this.slotOf(it) !== 'weapon')
                     .reduce((n, it) => n + this.misfitOf(p, it), 0),
-                vars = {...this.statVars(p), dodge:this.skillValue(p, pkg.Skills.SKILL_DODGE)},
-                defense = Math.floor(evaluate(this.gameMap.rules.defense, DEFENSE_VARS, vars)) || 0;
+                vars = {...this.statVars(p), dodge:this.skillValue(p, SKILL_DODGE)},
+                defense = Math.floor(this.rule('defense', vars)) || 0;
             return defense + this.wornBonus(p, 'defense') + this.misfitAdj(misfit) + this.effectDefense(p);
         },
         
         /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
         misfitAdj: function(misfit) {
-            return misfit ? evaluate(this.gameMap.rules.misfitPenalty, MISFIT_VARS, {misfit}) || 0 : 0;
+            return misfit ? this.rule('misfitPenalty', {misfit}) || 0 : 0;
         },
         
         /*  The item piece p attacks with in attack (see attackOption; melee if none): what's
@@ -538,7 +534,7 @@
                 this._unequip(one);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
-                    odds = evaluate(this.gameMap.rules.ammoBreak, STAT_VARS, this.statVars(p)) || 0;
+                    odds = this.rule('ammoBreak', this.statVars(p)) || 0;
                 one = this.takeOut(holder, item, 1);
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
             }

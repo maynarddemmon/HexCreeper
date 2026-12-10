@@ -327,7 +327,7 @@
                     ).getIDE();
                     label.dataset.label = '';
                     label.title = row.misfit ?? (row.durability != null ?
-                        i18n('tip-durability', row.label, row.durability) : row.label);
+                        i18n('tip-durability', row.label, row.durability, pkg.durability.WHOLE) : row.label);
                     // (What's equipped, what it counts for, in green)
                     for (const id of NUMERIC) {
                         const text = cell(id).addText(

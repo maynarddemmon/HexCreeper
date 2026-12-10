@@ -72,9 +72,9 @@
 (pkg => {
     'use strict';
     
-    const {isObj, attrs:{evaluate, formulaProblem}, BLOOD_ALCOHOL_VARS, ALCOHOL_BURN_VARS, BLOOD_LOSS_VARS,
-            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED, WADE_VARS,
-            SWIM_VARS, CURRENT_VARS, CURRENT_SPEED_VARS, FALL_CUSHION_VARS, VITAL_UNIT, DAMAGE_BLUDGEONING, clamp} = pkg,
+    const {isObj, attrs:{evaluate, formulaProblem},
+            EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_EXHAUSTED,
+            VITAL_UNIT, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp} = pkg,
         {I18N:{get:i18n}} = myt,
         
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
@@ -85,8 +85,6 @@
             const [ux, uy] = pkg.hex.center(dx, dy);
             return {dx, dy, angle:Math.atan2(uy, ux)};
         }),
-        SKILL_SWIMMING = 'swimming', // the skill a swim is a check of (see swimStep)
-        
         LIQUID = 'liquid',     // the item kind a liquid is
         ALCOHOL = 'alcohol',   // the fluid that makes a piece drunk
         BLOOD = 'blood',       // what blood alcohol is of
@@ -229,8 +227,7 @@
         wadeFactor: function(x, y, height = WADE_HEIGHT) {
             const depth = this.liquidShare(x, y, height);
             if (!(depth > 0)) return 1;
-            const rules = this.gameMap.rules,
-                v = evaluate(depth > rules.wadeDepth ? rules.swimCost : rules.wadeCost, WADE_VARS, {depth});
+            const v = this.rule(depth > this.gameMap.rules.wadeDepth ? 'swimCost' : 'wadeCost', {depth});
             return Number.isFinite(v) && v > 0 ? v : 1;
         },
         
@@ -255,7 +252,7 @@
         swimDifficulty: function(p) {
             const depth = this.liquidShare(p.x, p.y, this.heightOf(p)),
                 load = Math.min(2, this.encumbrance(p) ?? 0);
-            return evaluate(this.gameMap.rules.swimDifficulty, SWIM_VARS, {depth, load}) || 0;
+            return this.rule('swimDifficulty', {depth, load}) || 0;
         },
         
         /*  Piece p is in over its wading depth (see mustSwim), after a step (or at a turn's
@@ -328,8 +325,7 @@
         fallCushion: function(x, y) {
             const liquid = this.liquidOn(x, y);
             if (!(liquid?.mm > 0)) return 0;
-            const v = evaluate(this.gameMap.rules.fallCushion, FALL_CUSHION_VARS,
-                {depth:liquid.mm / 1000, density:this.liquidDensity(liquid)});
+            const v = this.rule('fallCushion', {depth:liquid.mm / 1000, density:this.liquidDensity(liquid)});
             return Number.isFinite(v) ? clamp(v, 0, 1) : 0;
         },
         
@@ -346,7 +342,7 @@
             cells a second (see RenderTerrain.drawBubbles). */
         currentSpeed: function(flux, mm, m = this.gameMap) {
             if (!(flux > 0)) return 0;
-            const v = evaluate(m.rules.currentSpeed, CURRENT_SPEED_VARS, {rate:flux / Math.max(1, mm)});
+            const v = this.rule('currentSpeed', {rate:flux / Math.max(1, mm)}, m);
             return Number.isFinite(v) && v > 0 ? v : 0;
         },
         
@@ -368,7 +364,7 @@
                 all += ml;
                 flow += ml * (pkg.items.get(f)?.flow ?? 1);
             }
-            const v = evaluate(rules.currentPush, CURRENT_VARS,
+            const v = this.rule('currentPush',
                     {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)}),
                 chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);
             return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance} : null;
@@ -589,8 +585,7 @@
             healed. */
         bloodLoss: function(p, hp) {
             const whole = Object.values(p.body?.full ?? {}).reduce((n, v) => n + v, 0);
-            return whole > 0 && hp > 0 ? Math.max(0, evaluate(this.gameMap.rules.bloodLoss, BLOOD_LOSS_VARS,
-                {hp, maxHp:this.maxHpOf(p), blood:whole}) || 0) : 0;
+            return whole > 0 && hp > 0 ? Math.max(0, this.rule('bloodLoss', {hp, maxHp:this.maxHpOf(p), blood:whole}) || 0) : 0;
         },
         
         /*  Piece p, wounded for hp HP (see Game.damage), bleeds onto its cell (see
@@ -649,14 +644,12 @@
             if it has no blood. */
         bloodAlcohol: function(p) {
             const blood = this.bloodOf(p), b = blood?.parts[BLOOD] ?? 0;
-            return b > 0 ? Math.max(0, evaluate(this.gameMap.rules.bloodAlcohol, BLOOD_ALCOHOL_VARS,
-                {alcohol:blood.parts[ALCOHOL] ?? 0, blood:b}) || 0) : 0;
+            return b > 0 ? Math.max(0, this.rule('bloodAlcohol', {alcohol:blood.parts[ALCOHOL] ?? 0, blood:b}) || 0) : 0;
         },
         
         /*  How many milliliters of piece p's alcohol go each turn (the alcoholBurn rule's). */
         alcoholBurn: function(p) {
-            return Math.max(0, evaluate(this.gameMap.rules.alcoholBurn, ALCOHOL_BURN_VARS,
-                {...this.statVars(p), blood:this.bloodOf(p)?.parts[BLOOD] ?? 0}) || 0);
+            return Math.max(0, this.rule('alcoholBurn', {...this.statVars(p), blood:this.bloodOf(p)?.parts[BLOOD] ?? 0}) || 0);
         },
         
         /** @private The drink effects, by the blood alcohol each starts at. */

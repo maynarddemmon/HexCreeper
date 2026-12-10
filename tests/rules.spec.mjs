@@ -69,3 +69,40 @@ test('the place cost is a formula of your levels', async ({page}) => {
         return out;
     })).toEqual([5, 30]);
 });
+
+test('a formula rule is worked out by its id, with the variables declared with it; an id that isn\'t one is a mistake', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, rules = g.gameMap.rules,
+            thrown = f => {
+                try {
+                    f();
+                    return 'nothing';
+                } catch (err) {
+                    return err.message;
+                }
+            };
+        rules.wearChance = 'chance + hard - own + 10 * solid + tool';
+        rules.unencumberedStats = {str:'level', dex:'2'};
+        const out = {
+            rule:g.rule('wearChance', {chance:3, hard:4, own:1, solid:1, tool:0}),
+            // (Another map's rules, or any rules)
+            map:g.rule('wearChance', {chance:3}, {rules:{wearChance:'chance * 2'}}),
+            rules:hc.settings.evaluateRule({wearChance:'chance * 3'}, 'wearChance', {chance:2}),
+            table:Object.entries(g.ruleTable('unencumberedStats', {...g.statVars(g.getPlayerCore()), level:4})).filter(([, n]) => n),
+            mistakes:[
+                thrown(() => g.rule('nonsense', {})), thrown(() => g.rule('hitMin', {})),
+                thrown(() => g.rule('unencumberedStats', {})), thrown(() => g.ruleTable('wearChance', {}))
+            ]
+        };
+        // (A variable it doesn't declare: the formula doesn't make sense)
+        rules.wearChance = 'chance + luck';
+        out.undeclared = Number.isNaN(g.rule('wearChance', {chance:3, luck:1}));
+        return out;
+    });
+    expect(r).toEqual({
+        rule:16, map:6, rules:6, table:[['str', 4], ['dex', 2]],
+        mistakes:['No formula rule nonsense', 'No formula rule hitMin', 'No formula rule unencumberedStats',
+            'No formulas rule wearChance'],
+        undeclared:true
+    });
+});

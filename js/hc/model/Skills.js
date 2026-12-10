@@ -77,15 +77,11 @@
     
     const {
             Subtypes, isObj, attrs:{evaluate, formulaProblem},
-            XP_UNIT, STAT_VARS, VAR_XP, XP_VARS, MULTI_KILL_VARS, SKILL_LEVEL_VARS, SKILL_VALUE_VARS, DEFEND_VARS,
-            ATTACK_VARS, WORN_VARS, BOUGHT_VARS, FAVORED_VARS, isNatNum, formatXp, clamp
+            XP_UNIT, STAT_VARS, VAR_XP, isNatNum, formatXp, clamp,
+            SKILL_LUCK, SKILL_THROWING, SKILL_UNARMED
         } = pkg,
         
         SKILL_MAX = 100,           // the highest a skill's level goes
-        SKILL_LUCK = 'luck',       // where XP for no skill goes, without a favored one
-        SKILL_THROWING = 'throwing', // what throwing anything is
-        SKILL_UNARMED = 'unarmed', // what attacking with no weapon is
-        SKILL_DODGE = 'dodge',     // what a miss by an enemy is
         
         // (What each of these checks: see Check.js)
         {optBool, text, listOf} = pkg.check,
@@ -119,17 +115,17 @@
         LEVEL_XP = new Map(),      // skillLevelXp rule -> the XP (hundredths) to be at each level, 0 to SKILL_MAX
         
         /*  The XP (hundredths) a skill must have earned to be at each level from XP, 0 to
-            SKILL_MAX, by the skillLevelXp rule: [0, ...], going up by at least a hundredth
-            a level. */
-        levelXp = rule => {
-            let table = LEVEL_XP.get(rule);
+            SKILL_MAX, by rules' skillLevelXp rule (a map's rules): [0, ...], going up by at
+            least a hundredth a level. */
+        levelXp = rules => {
+            let table = LEVEL_XP.get(rules.skillLevelXp);
             if (!table) {
                 table = [0];
                 for (let level = 0; level < SKILL_MAX; level++) {
-                    const step = Math.round(XP_UNIT * evaluate(rule, SKILL_LEVEL_VARS, {level}));
+                    const step = Math.round(XP_UNIT * pkg.settings.evaluateRule(rules, 'skillLevelXp', {level}));
                     table.push(table[level] + (step > 0 ? step : 1));
                 }
-                LEVEL_XP.set(rule, table);
+                LEVEL_XP.set(rules.skillLevelXp, table);
             }
             return table;
         },
@@ -173,7 +169,10 @@
                 }
             }
         }
-        if (!pkg.skills.get(SKILL_LUCK)) console.warn('There is no luck: no skill', SKILL_LUCK);
+        // (The skills the code uses: see hc.js)
+        for (const [name, id] of Object.entries(pkg)) {
+            if (name.startsWith('SKILL_') && !pkg.skills.get(id)) console.warn('The code uses skill', id, 'which there is none of');
+        }
     };
     
     /*  The skill groups, [{id, name}], in order. */
@@ -198,7 +197,7 @@
     
     pkg.Skills = new JS.Module('Skills', {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {SKILL_MAX, SKILL_LUCK, SKILL_THROWING, SKILL_UNARMED, SKILL_DODGE, levelXp},
+        extend: {SKILL_MAX, levelXp},
         
         // ---- A piece's skills ----
         /*  Piece p's own state for the skill with this id ({xp, trained, favored, bought}),
@@ -284,12 +283,11 @@
             skillPointsPerLevel rule's for each level up to it), spent (see
             autoSpendSkillPoints). */
         levelSkills: function(p) {
-            const rules = this.gameMap.rules,
-                vars = this.statVars(p);
+            const vars = this.statVars(p);
             let xp = 0, points = 0;
             for (let level = 1; level < p.level; level++) {
-                xp += Math.max(0, Math.round(XP_UNIT * evaluate(rules.xpToLevel, STAT_VARS, {...vars, level}))) || 0;
-                const n = evaluate(rules.skillPointsPerLevel, STAT_VARS, {...vars, level:level + 1});
+                xp += Math.max(0, Math.round(XP_UNIT * this.rule('xpToLevel', {...vars, level}))) || 0;
+                const n = this.rule('skillPointsPerLevel', {...vars, level:level + 1});
                 points += Math.max(0, Math.floor(n) || 0);
             }
             if (xp > 0) {
@@ -311,7 +309,7 @@
         /*  The most levels piece p can have bought in the skill with this id: the
             skillBoughtMax rule's, of earned (its level from XP), not below 0. */
         boughtMax: function(p, id) {
-            const n = evaluate(this.gameMap.rules.skillBoughtMax, BOUGHT_VARS, {earned:this.earnedLevel(p, id)});
+            const n = this.rule('skillBoughtMax', {earned:this.earnedLevel(p, id)});
             return Math.max(0, Math.floor(n) || 0);
         },
         
@@ -321,7 +319,7 @@
         favorSlots: function(p) {
             const favored = this.favoredSkills(p).length,
                 vars = {base:p.favorBase ?? favored, level:p.level},
-                n = Math.floor(evaluate(this.gameMap.rules.favoredSkillsByLevel, FAVORED_VARS, vars)) || 0;
+                n = Math.floor(this.rule('favoredSkillsByLevel', vars)) || 0;
             return Math.max(0, n - favored);
         },
         
@@ -429,7 +427,7 @@
             to SKILL_MAX. */
         earnedLevel: function(p, id) {
             const xp = p.skills?.[id]?.xp ?? 0,
-                table = levelXp(this.gameMap.rules.skillLevelXp);
+                table = levelXp(this.gameMap.rules);
             let lo = 0, hi = SKILL_MAX;
             while (lo < hi) {
                 const mid = (lo + hi + 1) >> 1;
@@ -465,7 +463,7 @@
             (hundredths: what it has of what that level takes), or null at its last. */
         skillProgress: function(p, id) {
             const earned = this.earnedLevel(p, id),
-                table = levelXp(this.gameMap.rules.skillLevelXp);
+                table = levelXp(this.gameMap.rules);
             return earned >= SKILL_MAX ? null :
                 {xp:(p.skills?.[id]?.xp ?? 0) - table[earned], need:table[earned + 1] - table[earned]};
         },
@@ -479,7 +477,7 @@
         /*  The value of piece p's skill with this id, with modifiers (what the situation
             adds): the baseSkillValue rule's. */
         skillValue: function(p, id, modifiers = 0) {
-            return evaluate(this.gameMap.rules.baseSkillValue, SKILL_VALUE_VARS, {
+            return this.rule('baseSkillValue', {
                 skill:this.skillLevel(p, id), ability:this.skillAbility(p, id), modifiers
             }) || 0;
         },
@@ -508,13 +506,13 @@
             return skill ?? pkg.species.get(p.species)?.attackSkill ?? SKILL_UNARMED;
         },
         
-        /*  What a rule of an attack's (the accuracy and damage bonus rules: ATTACK_VARS)
+        /*  What a rule of an attack's (the accuracy and damage bonus rules: see Settings.js)
             comes to for piece p's attack (see attackSkill), rounded down: of its level and
             stats, and skill and value, its skill's level and value. */
         attackRule: function(rule, p, attack) {
             const id = this.attackSkill(p, attack),
                 vars = {...this.statVars(p), skill:this.skillLevel(p, id), value:this.skillValue(p, id)};
-            return Math.floor(evaluate(this.gameMap.rules[rule], ATTACK_VARS, vars)) || 0;
+            return Math.floor(this.rule(rule, vars)) || 0;
         },
         
         /*  What piece p's skills add to kind ('armor' or 'defense') for what it wears: [[skill
@@ -522,12 +520,11 @@
             its rule's (wornArmorBonus or wornDefenseBonus, of its level), rounded down, if
             more than 0. */
         wornBonuses: function(p, kind) {
-            const out = [],
-                rule = this.gameMap.rules[WORN_RULES[kind]];
+            const out = [];
             for (const it of this.equipment(p)) {
                 const id = this.itemSkill(it);
                 if (pkg.skills.get(id)?.worn === kind && !out.some(([s]) => s === id)) {
-                    const n = Math.floor(evaluate(rule, WORN_VARS, {skill:this.skillLevel(p, id)}));
+                    const n = Math.floor(this.rule(WORN_RULES[kind], {skill:this.skillLevel(p, id)}));
                     if (n > 0) out.push([id, n]);
                 }
             }
@@ -592,7 +589,7 @@
             share, split among them by weight (a null skill's part is lost). */
         defended: function(d, a, skills, stopped) {
             if (d.owner !== 'player' || a.owner === 'player' || !(stopped > 0) || !skills.length) return;
-            const step = evaluate(this.gameMap.rules.xpDefendStep, DEFEND_VARS, {stopped}) || 0,
+            const step = this.rule('xpDefendStep', {stopped}) || 0,
                 pay = this.payXp(a, 'defend', clamp(step, 0, 1)),
                 total = skills.reduce((n, [, w]) => n + w, 0);
             let left = pay;
@@ -610,7 +607,7 @@
         // A rule's formula (of a piece's level and stats) for piece p, in hundredths of an
         // xp point, rounded, and not below 0.
         xpRule: function(rule, p) {
-            const xp = evaluate(this.gameMap.rules[rule], STAT_VARS, this.statVars(p));
+            const xp = this.rule(rule, this.statVars(p));
             return Math.max(0, Math.round(XP_UNIT * xp)) || 0;
         },
         
@@ -618,7 +615,7 @@
             gets, whose parent is parent: in hundredths, rounded, not below 0. Its
             variables: xp (in points), rank (p's), parentRank and level (p's). */
         xpShareRule: function(rule, xp, p, parent) {
-            return Math.max(0, Math.round(XP_UNIT * evaluate(this.gameMap.rules[rule], XP_VARS,
+            return Math.max(0, Math.round(XP_UNIT * this.rule(rule,
                 {xp:xp / XP_UNIT, rank:p.rank, parentRank:parent.rank, level:p.level}))) || 0;
         },
         
@@ -651,8 +648,7 @@
                 const gains = byKiller.get(p.id),
                     xp = [...gains.values()].reduce((n, v) => n + v, 0),
                     vars = {xp:xp / XP_UNIT, killCount, level:p.level},
-                    rule = this.gameMap.rules.multiKillBonusXP,
-                    bonus = Math.max(0, Math.round(XP_UNIT * evaluate(rule, MULTI_KILL_VARS, vars))) || 0;
+                    bonus = Math.max(0, Math.round(XP_UNIT * this.rule('multiKillBonusXP', vars))) || 0;
                 if (!pending.has(p.id)) pending.set(p.id, new Map());
                 // (Each skill its part of it)
                 let left = bonus;

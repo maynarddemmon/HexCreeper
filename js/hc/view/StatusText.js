@@ -121,13 +121,14 @@
                 status = i18n('status-use');
             } else if (V.digMode) {
                 // (Over a cell it can dig: how likely it is to hit, what it does, and how much
-                // is left of the 10 cm it's at)
+                // is left of the block it's at: see Digging.js)
                 const sel = game.getSelected(), h = V.hover,
                     can = sel && h && game.digTargets(sel).some(q => q.x === h.x && q.y === h.y);
                 if (can) {
                     const {left, block} = game.digLeft(h.x, h.y);
                     status = i18n('status-dig-at', chanceText(sel, null, game.digHitChance(sel, h.x, h.y)),
-                        formatRange(game.digDamage(sel, h.x, h.y)), Math.round(left * 10) / 10, Math.round(block * 10) / 10);
+                        formatRange(game.digDamage(sel, h.x, h.y)), Math.round(left * 10) / 10, Math.round(block * 10) / 10,
+                        formatDepth(pkg.Digging.BLOCK_MM));
                 } else {
                     status = i18n('status-dig');
                 }

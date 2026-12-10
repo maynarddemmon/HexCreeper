@@ -44,7 +44,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {EFFECT_EXHAUSTED, TRACK_VARS, DAMAGE_BLUDGEONING, attrs:{evaluate}} = pkg,
+        {EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING} = pkg,
         
         // Whether key a comes before key b, comparing their entries in turn.
         before = (a, b) => {
@@ -387,7 +387,7 @@
                 mix = this.mixAt(x, y),
                 ml = Object.entries(mix ?? {}).reduce((n, [part, has]) => n + (carries(part) ? has : 0), 0);
             if (!(ml > 0)) return null;
-            const take = evaluate(this.gameMap.rules.trackedLiquid, TRACK_VARS, {ml, height:this.heightOf(p)});
+            const take = this.rule('trackedLiquid', {ml, height:this.heightOf(p)});
             if (!(take > 0)) return null;
             const loose = this.surfaceAt(x, y)?.tracks,
                 carried = this.takeFluids(x, y, Math.min(take, ml), carries);

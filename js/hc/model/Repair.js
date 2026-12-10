@@ -13,20 +13,17 @@
     conditions whose repair says workshop). Only a success earns XP. Logged, and shown. */
 (pkg => {
     'use strict';
-
+    
     const {I18N:{get:i18n}} = myt,
-        
-        // The skill each sort of thing is repaired with
-        SKILL_WEAPONS = 'weaponsmithing',
-        SKILL_ARMOR = 'armorsmithing',
-        SKILL_TOOLS = 'tinkering';
-
+        {SKILL_WEAPONSMITHING, SKILL_ARMORSMITHING, SKILL_TINKERING} = pkg;
+    
     pkg.Repair = new JS.Module('Repair', {
         /*  The id of the skill item it is repaired with (see above), or null if it doesn't
             wear. */
         repairSkillOf: function(it) {
             const kind = this.isDurable(it) ? this.itemKind(it) : null;
-            return !kind ? null : kind.tool ? SKILL_TOOLS : kind.equip?.slot === 'weapon' ? SKILL_WEAPONS : SKILL_ARMOR;
+            return !kind ? null : kind.tool ? SKILL_TINKERING : kind.equip?.slot === 'weapon' ? SKILL_WEAPONSMITHING :
+                SKILL_ARMORSMITHING;
         },
         
         /*  The condition repairing item it would bring it up to (the next up: see
@@ -63,7 +60,7 @@
             return find(p);
         },
         
-        repairCost: function(p) {return this.costing(this.apRule('repairCost', p));},
+        // (What a try costs: repairCost, see Combat.js, ACTION_COSTS.)
         
         /*  What piece p repairing item id would be (see above): {skill, target (the
             condition), difficulty, chance (%), workshop (the fixture, or null), kit (the

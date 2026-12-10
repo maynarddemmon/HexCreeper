@@ -137,3 +137,15 @@ test('each menu item with a key shows it after its label', async ({page}) => {
     expect(labels).toContain(T('btn-rest') + ' (⇧R)');     // (Shift+R)
     expect(labels.every(l => /\(⇧?[A-Z]\)$/.test(l))).toBe(true);
 });
+
+test('each menu item\'s tooltip ends with its key, from the same table as the key itself (Shift spelled out)', async ({page}) => {
+    await startGame(page);
+    await page.keyboard.press('Enter');
+    const tips = Object.fromEntries(await page.locator('[role=menuitem]').evaluateAll(els => els.map(e => [e.textContent, e.title])));
+    expect(tips['Jump (J)']).toBe(T('tip-jump') + ' (J)');
+    expect(tips[T('btn-rest') + ' (⇧R)']).toMatch(/ \(Shift\+R\)$/);
+    expect(tips[T('btn-snake') + ' (⇧N)']).toBe(T('tip-snake') + ' (Shift+N)');
+    expect(tips[T('btn-tree') + ' (⇧T)']).toBe(T('tip-tree') + ' (Shift+T)');
+    // (Each has its key once: a tooltip's text names none of its own)
+    expect(Object.values(tips).every(t => / \((Shift\+)?[A-Z]\)$/.test(t) && !/\((Shift\+)?[A-Z]\) \(\S+\)$/.test(t))).toBe(true);
+});

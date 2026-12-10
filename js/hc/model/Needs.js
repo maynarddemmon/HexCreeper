@@ -77,10 +77,10 @@
     
     const {I18N:{get:i18n}} = myt,
         {
-            NumericStat, AbsoluteMaxModifier, attrs:{evaluate, evaluateTable},
-            STATS, STAT_VARS, SLEEP_VARS, NEEDS, VITAL_UNIT, AP_UNIT,
+            NumericStat, AbsoluteMaxModifier,
+            STATS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, COOLDOWN_VARS, approach, DAMAGE_BLUDGEONING
+            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, approach, DAMAGE_BLUDGEONING
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -103,7 +103,7 @@
         /*  What a need rule's formula (or a vital's: see Vitals.js) comes to for piece p, in
             points: of its level and its own stats. */
         needRule: function(rule, p) {
-            return evaluate(this.gameMap.rules[rule], STAT_VARS, {level:p.level, ...p.stats}) || 0;
+            return this.rule(rule, {level:p.level, ...p.stats}) || 0;
         },
         
         /*  Need's bounds for piece p by its rules, in hundredths: {min, lower, upper, max},
@@ -196,7 +196,7 @@
                 rule = level === 'high' ? 'HighStats' : level === 'low' || level === 'min' ? 'LowStats' : null,
                 times = level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1,
                 vars = {level:p.level, ...p.stats},
-                table = rule ? evaluateTable(this.gameMap.rules[need + rule], STATS, STAT_VARS, vars) : {};
+                table = rule ? this.ruleTable(need + rule, vars) : {};
             return Object.fromEntries(STATS.map(s => [s, (table[s] || 0) * times]));
         },
         
@@ -375,7 +375,7 @@
             or nodding off called off counts for nothing. Its rally ended (piece.rallied:
             see Combat.playerRally), it's rallied for the rallyRefresh rule's turns. */
         startCooldowns: function(p) {
-            const turns = rule => Math.max(0, Math.round(evaluate(this.gameMap.rules[rule], COOLDOWN_VARS, {
+            const turns = rule => Math.max(0, Math.round(this.rule(rule, {
                 level:p.level, ...p.stats, restTurns:p.restedTurns ?? 0, sleepTurns:p.sleptTurns ?? 0
             }) || 0));
             if (p.restedTurns && !this.effectOn(p, EFFECT_RESTING)) {
@@ -431,7 +431,7 @@
             stats, and its fatigue (fatigue, lowerFatigue and upperFatigue, in points). */
         sleepRule: function(rule, p) {
             const b = this.needBounds(p, 'fatigue');
-            return evaluate(this.gameMap.rules[rule], SLEEP_VARS, {
+            return this.rule(rule, {
                 level:p.level, ...p.stats, fatigue:this.needValue(p, 'fatigue') / VITAL_UNIT,
                 lowerFatigue:b.lower / VITAL_UNIT, upperFatigue:b.upper / VITAL_UNIT
             }) || 0;

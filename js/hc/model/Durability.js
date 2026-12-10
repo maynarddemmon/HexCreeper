@@ -28,7 +28,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {check, isObj, attrs:{evaluate}, WEAR_VARS, WEAR_LOSS_VARS, rollBetween} = pkg,
+        {check, isObj, rollBetween} = pkg,
         // (What each of these checks: see Check.js)
         {text, num, nonNeg, intBetween, range} = check,
         
@@ -139,16 +139,15 @@
         wear: function(p, it, {hard = 0, solid = false, tool = false, fumble = false} = {}) {
             const kind = it ? this.itemKind(it) : null, d = this.durabilityOf(it);
             if (!kind?.durability || !(d > 0)) return 0;
-            const rules = this.gameMap.rules,
-                // (Its own rolls, so the fight's aren't changed: each roll this turn its own)
-                n = this._wearRolls(it),
+            // (Its own rolls, so the fight's aren't changed: each roll this turn its own)
+            const n = this._wearRolls(it),
                 rng = this.rngFor('wear', it.id, this.turn, d, n),
                 own = pkg.solids.getMaterial(kind.material)?.hardness ?? 0,
                 chance = fumble ? 100 :
-                    evaluate(rules.wearChance, WEAR_VARS, {chance:kind.durability.chance, hard, own, solid:+solid, tool:+tool}) || 0;
+                    this.rule('wearChance', {chance:kind.durability.chance, hard, own, solid:+solid, tool:+tool}) || 0;
             if (!(rng() * 100 < chance)) return 0;
             const rolled = rollBetween(...kind.durability.loss, rng),
-                loss = Math.max(0, Math.round(evaluate(rules.wearLoss, WEAR_LOSS_VARS, {loss:rolled, solid:+solid, tool:+tool, fumble:+fumble}) || 0));
+                loss = Math.max(0, Math.round(this.rule('wearLoss', {loss:rolled, solid:+solid, tool:+tool, fumble:+fumble}) || 0));
             if (!loss) return 0;
             const was = this.conditionOf(it);
             this.setDurability(it, d - loss);
