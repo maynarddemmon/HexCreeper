@@ -304,3 +304,40 @@ test('the step height is the stepHeight rule\'s, of how tall the piece is: what\
     });
     expect(r).toEqual([0.425, 0.275, 0.425, false, true, 1]);
 });
+
+test('ground of a solid that can\'t be climbed (a building\'s walls): no climbing onto it, nor a route or an enemy\'s way over it; down off it, yes', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            put = (dx, solid) => {
+                const [x, y] = [c.x + dx, c.y];
+                g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:25, solid}));
+                return [x, y];
+            },
+            wall = put(1, 'town_wall'), stone = put(-1, 'stone_wall'),
+            onto = ([x, y]) => g.legalMoves(c).some(m => m.x === x && m.y === y),
+            route = ([x, y]) => !!g.routeTo(c, x, y),
+            // (Walled round, of each: whether the enemies' way from beyond comes over it)
+            over = solid => {
+                for (const [dx, dy] of hc.hex.dirs) {
+                    const [x, y] = [c.x + dx, c.y + dy];
+                    g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:25, solid}));
+                }
+                return g.distanceField([c], 10).has(g.key(c.x + 2, c.y));
+            },
+            out = {
+                kinds:[hc.solids.get('town_wall').climbable, hc.solids.get('stone_wall').climbable],
+                onto:[onto(wall), onto(stone)], route:[route(wall), route(stone)]
+            };
+        out.field = [over('town_wall'), over('stone_wall')];
+        put(1, 'town_wall');
+        // (Put on the wall: down off it, it can)
+        const [x0, y0] = [c.x, c.y];
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = wall;
+        g.gameMap.board.set(g.key(c.x, c.y), c.id);
+        g.placed(c);
+        out.down = g.legalMoves(c).some(m => m.x === x0 && m.y === y0);
+        return out;
+    });
+    expect(r).toEqual({kinds:[false, true], onto:[false, true], route:[false, true], field:[false, true], down:true});
+});

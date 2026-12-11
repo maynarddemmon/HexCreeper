@@ -17,7 +17,8 @@
     surface mix it leaves when it's broken (none if not given, or one that isn't known).
     One with a height (in meters: a boulder, rubble) makes a column instead of a wall:
     open ground that high, climbed onto, never broken, drawn in its colors (see
-    Terrain.makeWall).
+    Terrain.makeWall). climbable (default true): false, and open ground of it can't be
+    climbed onto, only stepped onto (a building's walls: see Terrain.climbBarred).
     
     What lies on a cell is a mix: so much of each part, {part:mL}, its parts being the
     fluids and loose materials (the item kinds with "fluid", some "loose": gravel, dirt,
@@ -76,7 +77,7 @@
         }),
         
         // {id:{name, composition, hp, digHp, coverage, defense, description, fillColor, borderColor, leaves,
-        // height}}: height a column's, in meters (above 0; else null: a wall); digHp, each 10 cm
+        // height, climbable}}: height a column's, in meters (above 0; else null: a wall); digHp, each 10 cm
         // of a floor of it's (dug down: see Digging.js), a quarter of hp if not given
         parseSolid = (s, id, at=pkg.check.problems()) => {
             const material = materials.get(s.composition);
@@ -88,13 +89,15 @@
                 ['defense', s.defense === undefined || nonNeg(s.defense), 'should be ' + nonNeg.says],
                 ['fillColor', optString], ['borderColor', optString], ['leaves', optString],
                 ['digHp', s.digHp === undefined || pos(s.digHp), 'should be ' + pos.says],
-                ['height', s.height === undefined || pos(s.height), 'should be ' + pos.says]
+                ['height', s.height === undefined || pos(s.height), 'should be ' + pos.says],
+                ['climbable', s.climbable === undefined || typeof s.climbable === 'boolean', 'should be true or false']
             ])) {
                 const coverage = s.coverage ?? 100;
                 own = {
                     composition:s.composition, hp:s.hp, digHp:s.digHp ?? s.hp / 4, coverage, defense:s.defense ?? 0,
                     fillColor:s.fillColor || null, borderColor:s.borderColor || null, leaves:s.leaves || null,
-                    material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null
+                    material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null,
+                    climbable:s.climbable ?? true
                 };
             }
             return own;

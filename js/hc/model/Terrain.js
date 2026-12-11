@@ -295,6 +295,23 @@
             height (see stepHeightOf). */
         isClimb: function(rise, p) {return Math.abs(rise) > this.stepHeightOf(p) + 1e-9;},
         
+        /*  Whether open ground on (x, y) can be climbed onto: its solid's climbable (see
+            Solids.js), yes for plain ground, a ramp's deck, or a wall or hole. */
+        climbableAt: function(x, y) {
+            const t = this.terrainAt(x, y);
+            return !t?.solid || !this.isGroundRecord(t) || !!this.rampAt(x, y) || pkg.solids.get(t.solid)?.climbable !== false;
+        },
+        
+        /*  Whether piece p can't step from (ax, ay) to (bx, by): it'd be a climb up onto
+            ground that can't be climbed (see climbableAt: a building's walls). Steps
+            (Movement._resolveStep), routes (Navigation.js) and the enemies' (distanceField)
+            don't go there; down off it, they may. */
+        climbBarred: function(p, ax, ay, bx, by) {
+            if (this.climbableAt(bx, by)) return false;
+            const rise = this.climbRiseOf(ax, ay, bx, by, this.heightOf(p));
+            return rise > 0 && this.isClimb(rise, p);
+        },
+        
         /*  The most piece p steps up or down without climbing, in meters: the stepHeight
             rule's, of how tall it is (see Characters.heightOf; null: the fallback species'), at
             least 0. Remembered for each species while the rule's the same: every step asks. */
@@ -679,7 +696,9 @@
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
-        // best of them would take to break it (see meanDamageThrough). A safe map's cells
+        // best of them would take to break it (see meanDamageThrough). Not a climb up onto
+        // ground that can't be climbed (see climbableAt), as much as a step up as any of
+        // breakers takes without climbing (or the fallback species'). A safe map's cells
         // (see GameMap: safe) are kept out of it, a source there and all: enemies don't go
         // in, or after what's there. Worked out in tenths, so it can go by whole numbers,
         // and given in actions.
@@ -739,11 +758,12 @@
                 // added (see below; flat, all of it, with no climb), if that's nearer than it's
                 // been reached yet (no step costs less than a tenth, so what was reached no
                 // further than that isn't looked at again) and a step can go from it
-                stepFrom = (nx, ny, d, top, onto, added, flat, surface) => {
+                stepFrom = (nx, ny, d, top, onto, added, flat, surface, noClimb) => {
                     const nk = numKey(nx, ny), was = dist.get(nk);
                     if (was <= d + 1) return;
                     const n = infoAt(nx, ny), k = n & 3;
                     if (k !== OPEN && k !== BARRIER) return;
+                    if (noClimb && top - (n >> 2) > jumpRise) return;
                     const rise = top < (n >> 2) ? Math.min(0, surface - (n >> 2)) : top - (n >> 2),
                         step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
                         next = d + step;
@@ -794,11 +814,12 @@
                             barrier = (info & 3) === BARRIER ? this.barrierAt(x, y) : null,
                             onto = TENTHS * this.moveCostAt(x, y),
                             added = barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0,
-                            flat = Math.max(1, Math.round(onto)) + added;
+                            flat = Math.max(1, Math.round(onto)) + added,
+                            noClimb = !this.climbableAt(x, y);
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. A jump can't pass over solids only (see canJumpOver).
                         if (bridged) {
-                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface);
+                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface, noClimb);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const ka = kindAt(...over[0]),
                                     kb = kindAt(...(over[1] ?? over[0]));
@@ -806,7 +827,7 @@
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface);
+                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface, noClimb);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),

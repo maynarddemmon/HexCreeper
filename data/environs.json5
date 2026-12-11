@@ -140,6 +140,8 @@
 		"crystal_wall":    {"name":"Crystal wall",       "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
 		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
 		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
+		// A building's walls (the town's): stone that can't be climbed
+		"town_wall":       {"extends":"stone_wall", "name":"Building wall", "climbable":false},
 		// A path's column (the town's): its floor's a dirt path
 		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "fillColor":"#6a5c4a", "borderColor":"#7e6e5a"},
 		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},

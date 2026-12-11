@@ -190,7 +190,11 @@
                 const [x, y] = after.get(gid), [ox, oy] = posOf(gid);
                 if (x !== ox || y !== oy) moves.push([gid, x, y]);
             }
-            if (moves.some(([gid, x, y]) => this.keptOut(this.pieces.get(gid), x, y))) return null;
+            // (Not where a piece of them is kept out, nor a climb onto what can't be climbed)
+            if (moves.some(([gid, x, y]) => {
+                const q = this.pieces.get(gid);
+                return this.keptOut(q, x, y) || this.climbBarred(q, ...posOf(gid), x, y);
+            })) return null;
             return {attack:false, moves, breaks};
         },
         

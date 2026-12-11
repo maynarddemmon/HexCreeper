@@ -495,7 +495,7 @@ def main(out):
         'g': ({'solid': 'stone_wall'}, 'rock, the mountains\' feet and the ridges'),
         'G': ({'solid': 'stone_wall', 'fixture': 'tree', 'chance': 30}, 'rock with trees, part way up'),
         ',': ({'solid': 'path'}, 'a dirt path'),
-        '#': ({'solid': 'stone_wall', 'height': 2.5}, 'a building\'s walls, 2.5 m high'),
+        '#': ({'solid': 'town_wall', 'height': 2.5}, 'a building\'s walls, 2.5 m high: they can\'t be climbed'),
         '_': ({'solid': 'stone_wall'}, 'a building\'s floor'),
         'D': ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': 2}, 'a building\'s door, in its south wall'),
         '@': ({'start': True, 'solid': 'stone_wall'}, 'where you start, at the store\'s counter'),

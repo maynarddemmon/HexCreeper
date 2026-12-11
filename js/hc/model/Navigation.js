@@ -111,6 +111,8 @@
                     costs.set(nk, v);
                 }
                 if (v && fk !== undefined && known.has(nk) && known.has(fk)) {
+                    // (Not a climb onto what can't be climbed: see Terrain.climbBarred)
+                    if (this.climbBarred(p, fx, fy, x, y)) return 0;
                     const rise = this.climbRiseOf(fx, fy, x, y, height);
                     if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
                 }
