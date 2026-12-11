@@ -117,7 +117,10 @@
 	// a column instead of a wall: open ground that high, climbed onto, never broken, drawn
 	// in the solid's colors (see js/hc/model/Terrain.js, makeWall). "digHp" is the HP of
 	// each 10 cm of a floor of it, dug down (a quarter of its "hp" if not given: a wall's
-	// HP is the whole wall's; see js/hc/model/Digging.js).
+	// HP is the whole wall's; see js/hc/model/Digging.js). "climbable":false: open ground of
+	// it can't be climbed onto. "named":true: open ground of it is called by its name and
+	// "description" (else its material's) when hovered, not its surface's ("Stone floor"),
+	// as a column is (see js/hc/model/tile/Solids.js).
 	// Maps choose which solids walls, clumps and cave rock are made of (their tile
 	// generator's attrs; see js/hc/model/map/tile/ProximityTileGenerator.js and
 	// CavernsTileGenerator.js).
@@ -127,7 +130,7 @@
 		// for its portal face, which opens onto another place.
 		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
 		// The mountains round the town: it can't be broken, or climbed (its ground as high as it likes).
-		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "fillColor":"#5d5852", "borderColor":"#6f6a63", "climbable":false},
+		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "fillColor":"#5d5852", "borderColor":"#6f6a63", "climbable":false, "named":true},
 		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
 		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
 		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
@@ -142,9 +145,9 @@
 		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
 		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
 		// A building's walls (the town's): stone that can't be climbed
-		"town_wall":       {"extends":"stone_wall", "name":"Building wall", "climbable":false},
+		"town_wall":       {"extends":"stone_wall", "name":"Building wall", "description":"A building's stone wall, too sheer to climb.", "climbable":false, "named":true},
 		// The rocky ground at the foot of the town's mountains
-		"granite_boulder": {"extends":"stone_wall", "name":"Granite Boulder"},
+		"granite_boulder": {"extends":"stone_wall", "name":"Granite Boulder", "description":"Rough granite, tumbled from the mountains.", "named":true},
 		// A path's column (the town's): its floor's a dirt path
 		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "fillColor":"#6a5c4a", "borderColor":"#7e6e5a"},
 		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},

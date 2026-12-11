@@ -521,6 +521,13 @@
             const s = t?.solid ? pkg.solids.get(t.solid) : null;
             return s?.height && this.isGroundRecord(t) ? s : null;
         },
+        
+        /*  The solid open ground t is called by, if not its surface (see Solids.js: named):
+            its column's (see columnOf), or a named solid's; else null. */
+        namedOf: function(t) {
+            const s = t?.solid ? pkg.solids.get(t.solid) : null;
+            return this.columnOf(t) ?? (s?.named && this.isGroundRecord(t) ? s : null);
+        },
         makeHole: function(x, y, surface, m = this.mapAt(x, y) ?? this.gameMap, stream = null) {
             const s = pkg.surfaces.get(surface), {bottom} = m.frame();
             return s?.depth ? this.makeTerrain(x, y, {top:Math.max(bottom + 1, -Math.round(s.depth * STEPS))}) :

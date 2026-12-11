@@ -295,17 +295,25 @@ PATH_WANDER = 6.0     # how much dearer a path's step out of the town can be, by
 BROOK_T = 5.5         # how far down the river the brook forks off it
 BROOK_FALL = 0.7      # how much its bed falls to its drain (meters)
 BROOK_WIND, BROOK_BENDS = 1.8, 3   # how far it winds from a straight line, and how many times
+BROOK_BED = 0.9      # how far its bed's below the river's banks where it forks, at its head
+BROOK_HEAD = 5        # its head: cut from so far along it (hexes) up to the river (see main)
+BROOK_UNDER = 0.6     # how far under its banks its water stands at most (where its head meets the river)
+EDGE_CUT, MIDDLE_CUT, BROOK_CUT = 0.8, 2.3, 0.4   # how deep the river's edges and middle are cut, and the brook (see the legend)
 
 # The canyon the river comes down (Maynard, 12-11): a stone bridge across it, 5 long, along
 # row 8, high over where the river starts, its landings on either side as high as the rock
 # rim; and a trail up to each landing, by (row, column), switchbacks from its foot (in the
-# cove in front of the cave mouth, and in the forest west of the canyon)
+# cove in front of the cave mouth, and in the forest west of the canyon), each long leg
+# bending a row or a column aside and back (Maynard, 12-11: they ran straight for 7 to 11
+# hexes), away from the legs beside it
 CANYON_BRIDGE = [(8, c) for c in range(30, 35)]
 CANYON_LANDINGS = [(8, 29), (8, 35)]
 CANYON_HIGH = 9.0                     # the landings' height (meters, the cave mouth's floor at 0)
 TRAILS = [
-    ('east, from the cove', [(8, 53), (8, 46), (6, 46), (6, 51), (4, 51), (4, 41), (6, 40), (8, 38), (8, 35)]),
-    ('west, from the forest', [(29, 22), (23, 21), (23, 29), (19, 29), (19, 22), (15, 22), (15, 26), (12, 28), (8, 29)])
+    ('east, from the cove', [(8, 53), (8, 51), (9, 49), (9, 48), (8, 46), (6, 46), (6, 51), (4, 51), (3, 49), (3, 46),
+                             (4, 44), (5, 42), (6, 40), (8, 38), (8, 35)]),
+    ('west, from the forest', [(29, 22), (27, 23), (25, 22), (23, 21), (23, 23), (22, 25), (23, 27), (23, 29), (19, 29),
+                               (19, 27), (20, 25), (19, 23), (19, 22), (15, 22), (15, 26), (12, 28), (8, 29)])
 ]
 
 
@@ -601,11 +609,35 @@ def main(out):
         if best[0] < 0.6:
             brook.append(((r, c), best[1] + brook_line_index(v['x'], v['y'], brook_line)))
     brook.sort(key=lambda b: b[1])
+    # (Its head (Maynard, 12-11): where it forked, the rapids ran lower than the brook
+    # stood, so its first cells were a dry sill. It's cut from a little way along it, up to
+    # the river higher up: where the river's middle is as high as the brook's water can
+    # stand, under its banks; the river's edges by its head are cut as low, so the river
+    # runs into it there and it stands as high as the river's water, and nowhere lower)
     level = bank(BROOK_T)
     assert level - 0.2 < cove_h, 'the brook would flood the cove: fork it further down'
+    def hexes(a, b):
+        (q0, r0), (q1, r1) = to_axial(*a), to_axial(*b)
+        return max(abs(q0 - q1), abs(r0 - r1), abs(q0 + r0 - q1 - r1))
+    brook = brook[next(i for i, b in enumerate(brook) if hexes(b[0], brook[0][0]) >= BROOK_HEAD):]
+    join = max((k for k, v in cells.items() if v['river'] and v['middle'] and not v['lake'] and not v.get('bridge') and
+                1.2 <= v['t'] < BROOK_T and v['h'] - MIDDLE_CUT <= level - 0.2 - BROOK_UNDER),
+               key=lambda k: cells[k]['h'])
+    hx_, hy_ = cells[brook[0][0]]['x'], cells[brook[0][0]]['y']
+    jx_, jy_ = cells[join]['x'], cells[join]['y']
+    head = sorted(((r, c) for (r, c), v in cells.items() if not (v['river'] or v.get('chasm')) and
+                   (r, c) not in front and seg(v['x'], v['y'], (jx_, jy_), (hx_, hy_))[0] < 0.6 and
+                   (r, c) not in {b[0] for b in brook}),
+                  key=lambda k: seg(cells[k]['x'], cells[k]['y'], (jx_, jy_), (hx_, hy_))[1])
+    brook = [(k, -1) for k in head] + brook
+    for k in {n for h in head for n in neighbors(*h)}:
+        if cells[k]['river'] and not cells[k]['middle']:
+            cells[k]['h'] = cells[join]['h'] - MIDDLE_CUT + EDGE_CUT
+    assert cells[join]['h'] - MIDDLE_CUT > level - BROOK_BED - BROOK_CUT + 0.15, 'the brook\'s head would be dry'
     for i, ((r, c), _) in enumerate(brook):
         v = cells[(r, c)]
-        v.update(brook=True, wall=False, h=level - 0.6 - BROOK_FALL * i / max(1, len(brook) - 1))
+        i = max(0, i - len(head))   # (its head as low as where it joins)
+        v.update(brook=True, wall=False, h=level - BROOK_BED - BROOK_FALL * i / max(1, len(brook) - len(head) - 1))
     for (r, c), _ in brook:
         # (Its banks above the river's water where it leaves it)
         for n in neighbors(r, c):
@@ -944,8 +976,8 @@ def main(out):
         'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
         'O': ({'solid': 'stone_wall', 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
         'X': ({'hole': 'chasm', 'stream': 'river'}, 'the chasm: where the river runs out'),
-        'r': ({'stream': 'river', 'depth': 0.8}, 'the river\'s edges'),
-        'q': ({'stream': 'river', 'depth': 2.3}, 'the river\'s deep middle'),
+        'r': ({'stream': 'river', 'depth': EDGE_CUT}, 'the river\'s edges'),
+        'q': ({'stream': 'river', 'depth': MIDDLE_CUT}, 'the river\'s deep middle'),
         'S': ({'stream': 'river', 'depth': 0.8, 'spring': True}, 'the river\'s springs, in the notch'),
         '^': ({'stream': 'river', 'depth': 0.8, 'bridge': 'wooden_bridge'}, 'the bridge, over the river\'s edges'),
         '~': ({'stream': 'river', 'depth': 2.3, 'bridge': 'wooden_bridge'}, 'the bridge, over its middle'),
@@ -954,8 +986,8 @@ def main(out):
         'Q': ({'solid': 'granite_boulder', 'bridge': 'stone_bridge'}, 'the stone bridge across the canyon, over its rocks'),
         'R': ({'stream': 'river', 'depth': 0.8, 'bridge': 'stone_bridge'}, 'the stone bridge, over the river'),
         'P': ({'stream': 'river', 'depth': 2.3, 'bridge': 'stone_bridge'}, 'the stone bridge, over the river\'s middle'),
-        'w': ({'stream': 'river', 'depth': 0.4}, 'the brook, a fork of the river'),
-        '%': ({'stream': 'river', 'depth': 0.4, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
+        'w': ({'stream': 'river', 'depth': BROOK_CUT}, 'the brook, a fork of the river'),
+        '%': ({'stream': 'river', 'depth': BROOK_CUT, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
     }
 
     # The chasm, as high as the lowest ground on its rim: it's drawn a few meters below
@@ -1206,9 +1238,11 @@ def main(out):
     w('\t\t// lake, over the edge of the chasm. Its middle is a deep channel (its edges\' depth,')
     w('\t\t// less what it\'s cut below them, stands in it), and so is the lake. The brook\'s a fork')
     w('\t\t// of it, from the rapids into the cave mouth\'s drain (its spring\'s rate and its buffer')
-    w('\t\t// what the river\'s and the brook\'s were, 4,000 and 800, 5,000 L and 1,000 L)')
+    w('\t\t// what the river\'s and the brook\'s were, 4,000 and 800, 5,000 L and 1,000 L; its drain')
+    w('\t\t// takes less than the river spills into the brook, so the brook stays full, as high as')
+    w('\t\t// the lowest of the river\'s side by its head)')
     w('\t\t"streams":[')
-    w('\t\t\t{"name":"river", "liquid":"water", "buffer":6000000, "rate":4800, "drainRate":2000, "depth":0.8, "slope":1.5}')
+    w('\t\t\t{"name":"river", "liquid":"water", "buffer":6000000, "rate":4800, "drainRate":300, "depth":0.8, "slope":1.5}')
     w('\t\t],')
     w('\t\t"layout":{')
     w('\t\t\t"outside":{"wall":"mountain"},')

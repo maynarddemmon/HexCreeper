@@ -447,9 +447,12 @@
                     below.length ? (7 * give + below.reduce((sum, v) => sum + v, 0)) / below.length : -Infinity)));
             }
             // A branch of it that ends at a drain (where it runs into a hole too: see outs),
-            // the cells that lead only to the drain, further up it: laid as high as where
-            // it leaves the rest, less a millimeter a cell toward the drain, so it runs that
-            // way (Maynard, 12-11: the town's brook)
+            // the cells that lead only to the drain, further up it: laid as high as it can
+            // stand without running out to a hole (the lowest, of the ways out of it, of the
+            // highest bed on the way: where it leaves the rest, it runs out over the lowest
+            // bed there), less a millimeter a cell toward the drain, so it runs that way
+            // (Maynard, 12-11: the town's brook; laid as high as the rest of it there, it
+            // ran back out while the river by it fell to running steadily)
             if (holes.length) {
                 // (From its drains, and the cells by them nothing's further up from: where
                 // it's two across, one beside a drain can be as far up)
@@ -477,13 +480,38 @@
                         }
                     }
                 }
-                const keys = [...branch], least = Math.min(...keys.map(k => up.get(k))),
-                    from = Math.max(-Infinity, ...keys.flatMap(k => round(...k.split(',').map(Number))
-                        .map(([nx, ny]) => nx + ',' + ny).filter(nk => at.has(nk) && !branch.has(nk)).map(nk => level.get(nk))));
-                if (from > -Infinity) {
+                // (How high it can stand at each cell before it runs out at a hole: from the
+                // cells by one, out)
+                const spill = new Map(holes.map(([x, y]) => [x + ',' + y, bed.get(x + ',' + y)]));
+                for (let i = 0, queue = holes.map(([x, y]) => [x, y]); i < queue.length; i++) {
+                    const [x, y] = queue[i], s = spill.get(x + ',' + y);
+                    for (const [nx, ny] of round(x, y)) {
+                        const nk = nx + ',' + ny, v = Math.max(s, bed.get(nk));
+                        if (at.has(nk) && !(spill.get(nk) <= v)) {
+                            spill.set(nk, v);
+                            queue.push([nx, ny]);
+                        }
+                    }
+                }
+                const least = Math.min(...[...branch].map(k => up.get(k))),
+                    lip = Math.min(...[...branch].map(k => spill.get(k) ?? Infinity));
+                if (lip < Infinity) {
+                    // (With the cells by it that stand as high, cut below that: the rest of
+                    // the pool it's in, up to where it runs out)
+                    const keys = [...branch];
+                    for (let i = 0; i < keys.length; i++) {
+                        for (const [nx, ny] of round(...keys[i].split(',').map(Number))) {
+                            const nk = nx + ',' + ny;
+                            if (at.has(nk) && !branch.has(nk) && spill.get(nk) === lip && bed.get(nk) < lip) {
+                                branch.add(nk);
+                                keys.push(nk);
+                            }
+                        }
+                    }
                     for (const k of keys) {
                         const [x, y] = k.split(',').map(Number);
-                        level.set(k, Math.max(bed.get(k) + full, Math.min(bankOf(x, y), from - (up.get(k) - least))));
+                        level.set(k, Math.max(bed.get(k) + full,
+                            Math.min(bankOf(x, y), lip + full - Math.max(0, up.get(k) - least))));
                     }
                 }
             }

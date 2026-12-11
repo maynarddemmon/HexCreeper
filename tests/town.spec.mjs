@@ -416,7 +416,7 @@ test('the canyon: a stone bridge 5 long high over where the river starts, and tr
     expect(r.over).toBeGreaterThan(6);
 });
 
-test('the brook runs from the river to its drain: its current that way, none back', async ({page}) => {
+test('the brook runs from the river to its drain: its current that way, none back, and full all the way', async ({page}) => {
     const r = await inTown(page, g => {
         const map = g.gameMap, S = hc.TERRAIN_STEPS_PER_METER,
             at = (x, y) => map.has(x, y) ? map.terrain.get(g.key(x, y)) : null,
@@ -433,7 +433,10 @@ test('the brook runs from the river to its drain: its current that way, none bac
                 }
             }
         }
-        for (let i = 0; i < 50; i++) {
+        // (Once the river by its head has fallen to running steadily: it's laid higher in
+        // its rapids than it runs, and while it falls, some of what ran into the brook's
+        // head runs back out)
+        for (let i = 0; i < 300; i++) {
             g.waterworksStep(g.liveMaps());
             g.flowStep(g.liveMaps());
         }
@@ -447,14 +450,32 @@ test('the brook runs from the river to its drain: its current that way, none bac
             if (along > 0) toward++;
             if (along < 0) back++;
         }
-        return {cells:queue.length, toward, back, river:hc.hex.dirs.some(([dx, dy]) => queue.some(t => {
+        // (Its head too: Maynard, 12-11, where it left the river was a dry sill)
+        const PER_MM = hc.TERRAIN_CELL_AREA * 1000,
+            shallow = queue.filter(t => (g.mixAt(t.x, t.y)?.water ?? 0) / PER_MM < 300).length;
+        return {cells:queue.length, toward, back, shallow, river:hc.hex.dirs.some(([dx, dy]) => queue.some(t => {
             const n = at(t.x + dx, t.y + dy);
             return n?.stream === 'river' && !brook(n);
         }))};
     });
     expect(r.cells).toBeGreaterThan(20);
-    expect(r).toMatchObject({back:0, river:true});
+    expect(r).toMatchObject({back:0, river:true, shallow:0});
     expect(r.toward).toBeGreaterThan(r.cells / 2);
+});
+
+test('the town\'s buildings\' walls, its rocks and its mountains are called what they are, not by the floor they\'re of', async ({page}) => {
+    const r = await inTown(page, g => {
+        const map = g.gameMap, names = {};
+        for (const t of map.terrain.values()) {
+            if (!map.has(t.x, t.y) || !g.isGroundRecord(t)) continue;
+            const name = g.namedOf(t)?.name ?? g.surfaceOf(t)?.name;
+            (names[t.solid ?? ''] ??= new Set()).add(name);
+        }
+        return Object.fromEntries(Object.entries(names).map(([s, n]) => [s, [...n]]));
+    });
+    expect(r).toMatchObject({town_wall:['Building wall'], granite_boulder:['Granite Boulder'], mountain:['Mountain']});
+    expect(r['']).toContain('Dirt floor');
+    expect(r.path).toContain('Dirt path');
 });
 
 test('cliffs: one round the town\'s south edge, the forest rising behind it, and a few in the forest', async ({page}) => {

@@ -18,7 +18,10 @@
     One with a height (in meters: a boulder, rubble) makes a column instead of a wall:
     open ground that high, climbed onto, never broken, drawn in its colors (see
     Terrain.makeWall). climbable (default true): false, and open ground of it can't be
-    climbed onto, only stepped onto (a building's walls: see Terrain.climbBarred).
+    climbed onto, only stepped onto (a building's walls: see Terrain.climbBarred). named
+    (default false): true, and open ground of it is called by its name and description,
+    not its surface's, as a column is (the town's buildings' walls, its rocks and its
+    mountains: Maynard, 12-11, they were each "Stone floor"; see Terrain.namedOf).
     
     What lies on a cell is a mix: so much of each part, {part:mL}, its parts being the
     fluids and loose materials (the item kinds with "fluid", some "loose": gravel, dirt,
@@ -90,14 +93,15 @@
                 ['fillColor', optString], ['borderColor', optString], ['leaves', optString],
                 ['digHp', s.digHp === undefined || pos(s.digHp), 'should be ' + pos.says],
                 ['height', s.height === undefined || pos(s.height), 'should be ' + pos.says],
-                ['climbable', s.climbable === undefined || typeof s.climbable === 'boolean', 'should be true or false']
+                ['climbable', s.climbable === undefined || typeof s.climbable === 'boolean', 'should be true or false'],
+                ['named', optBool]
             ])) {
                 const coverage = s.coverage ?? 100;
                 own = {
                     composition:s.composition, hp:s.hp, digHp:s.digHp ?? s.hp / 4, coverage, defense:s.defense ?? 0,
                     fillColor:s.fillColor || null, borderColor:s.borderColor || null, leaves:s.leaves || null,
                     material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null,
-                    climbable:s.climbable ?? true
+                    climbable:s.climbable ?? true, named:s.named ?? false
                 };
             }
             return own;

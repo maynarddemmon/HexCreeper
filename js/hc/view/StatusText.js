@@ -177,7 +177,7 @@
                     // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
                     if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
                     // Open ground's surface (its own, or its map's base surface; a
-                    // column's solid, by name: see Terrain.columnOf): what
+                    // column's solid, or a named one's, by name: see Terrain.namedOf): what
                     // it is and, if it isn't 1, what a step onto it costs (after any
                     // fixture on it; from the selected piece, next to it, with the
                     // climb: see Terrain.stepCost, and for a climb, the chance of
@@ -206,7 +206,7 @@
                                 floor.noJump ? i18n('status-floor-no-jump') : ''
                             ].filter(Boolean).join(', '),
                             rounded = Math.round(cost * 100) / 100,
-                            column = game.columnOf(tile),
+                            column = game.namedOf(tile),
                             name = column?.name ?? floor.name,
                             about = column ? column.description || column.material.description :
                                 floor.description,
