@@ -513,6 +513,14 @@ def main(out):
         '%': ({'stream': 'brook', 'depth': 0.4, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
     }
 
+    # The chasm, as high as the lowest ground on its rim: it's drawn a few meters below
+    # that (see View.heightOf: a hole's relief, less HOLE_DEPTH), below all round it
+    brink = [w['h'] for k, v in cells.items() if v.get('chasm') for n in neighbors(*k)
+             for w in [cells[n]] if not (w.get('chasm') or w['wall'])]
+    for v in cells.values():
+        if v.get('chasm'):
+            v['h'] = min(brink)
+
     # The heights: shifted so the cave mouth's floor is at 0, as the Caverns' start is
     shift = -cove_h
     print('cove', round(cove_h, 2), 'bank', round(bank(0), 2), round(bank(MOUNTAIN_RUN), 2), round(bank(RIVER_LEN), 2),
@@ -529,7 +537,7 @@ def main(out):
             ch = char(v, (r, c))
             used.add(ch)
             cs.append(ch)
-            if ch in 'MX':
+            if ch == 'M':
                 hs.append(' ')
             else:
                 digit = round((v['h'] - base) / STEP)

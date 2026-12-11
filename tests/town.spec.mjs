@@ -181,3 +181,21 @@ test('dirt paths join every building\'s door, the bridges and the cave mouth; tr
     expect(r).toMatchObject({reached:r.doors, locked:0, facing:[2]});
     expect(r.rockTrees).toBeGreaterThan(20);
 });
+
+test('the chasm is drawn below the ground round it: as high as the lowest of its rim, less a hole\'s depth', async ({page}) => {
+    const r = await inTown(page, g => {
+        const map = g.gameMap, holes = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && t.surface === 'chasm');
+        hc.cfg.VISION.fog = false;
+        let above = 0;
+        for (const t of holes) {
+            const drawn = hc.view.cellZ(t.x, t.y);
+            for (const [dx, dy] of hc.hex.dirs) {
+                const n = map.terrain.get(g.key(t.x + dx, t.y + dy));
+                if (n && !g.isWall(n.x, n.y) && !g.isHole(n.x, n.y) && drawn >= hc.view.cellZ(n.x, n.y)) above++;
+            }
+        }
+        return {holes:holes.length, above};
+    });
+    expect(r.holes).toBeGreaterThan(50);
+    expect(r.above).toBe(0);
+});

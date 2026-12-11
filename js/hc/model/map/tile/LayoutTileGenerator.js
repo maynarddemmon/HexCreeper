@@ -502,10 +502,11 @@
         },
         
         /*  How high open ground is on its cell (x, y), in steps: its entry's height (what's
-            left where a wall's broken), or 0 past its layout. */
+            left where a wall's broken; a hole's, the ground it's drawn below: see
+            View.heightOf), or 0 past its layout. */
         reliefAt: function(x, y) {
             const e = this.laidOut().cells.get(x + ',' + y);
-            return e && !e.hole ? Math.round((e.height ?? 0) * STEPS) : 0;
+            return e ? Math.round((e.height ?? 0) * STEPS) : 0;
         }
     });
     

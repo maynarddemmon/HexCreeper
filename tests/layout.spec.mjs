@@ -376,3 +376,12 @@ test('a save leaves out the fixtures a layout laid while they\'re as made; loadi
     // (Those in sight at the start revealed then, and the one seen later)
     expect(r.seen['3']).toHaveLength(1);
 });
+
+test('a hole\'s relief (what it\'s drawn below) is its entry\'s height, its heights row\'s too: 0 without', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:['X Y @'],
+        legend:{X:{hole:'chasm', height:-2}, Y:{hole:'chasm'}, '@':{start:true}},
+        heights:{rows:['5 0'], step:0.2}
+    }), g => [g.gameMap.reliefAt(-2, 0), g.gameMap.reliefAt(-1, 0), g.isHole(-2, 0), g.isHole(-1, 0)]);
+    expect(r).toEqual([-10, 0, true, true]);
+});
