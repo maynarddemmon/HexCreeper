@@ -1,6 +1,6 @@
 /* global put, NW */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, steepPerspective} from './helpers.mjs';
 
 /*  Level bridges (see Bridges.js): a map file's bridges, how they pair, and where a step
     through a face comes out. Pairs here are on the same map, 60 hexes apart. */
@@ -342,6 +342,7 @@ test('drawn through a bridge: what\'s seen through it shows behind its face, and
 
 test('in perspective, a bridge\'s row is at the ground, and what\'s over there shows whole through it, where the pointer means it', async ({page}) => {
     await bridged(page);
+    await steepPerspective(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), V = hc.view;
         put(c, 1, -2);

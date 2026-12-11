@@ -131,14 +131,15 @@
         
         /*  The focus: how high the ground you're looking at is, in meters, which the camera
             is over (so the zoom holds there: see scaleAt), and the cut with it (see cutZ):
-            the mean of the tops of the open ground you know of among the 19 cells nearest the
-            middle of the view (FOCUS_REACH round it: not walls, holes or cells never seen),
+            the mean of the tops of the open ground you know of among the 7 cells nearest the
+            middle of the view (FOCUS_REACH round it: not walls, holes or cells never seen;
+            Maynard, 12-11: was 19, two round it),
             or as it was, with none. It eases to a new one over PAN_MS (see stepFocus), but
             goes straight there when the camera's put somewhere (panTo, not animated) or
             stopped (stopPan). {z (now), from, to, t0 (when it set out), snap (to go straight
             there next step)}. */
         focus = {z:0, from:0, to:0, t0:0, snap:true},
-        FOCUS_REACH = 2,
+        FOCUS_REACH = 1,
         focusTarget = () => {
             const game = V.game,
                 seen = game.gameMap?.seenCells,
@@ -168,12 +169,14 @@
             return t < 1 && f.from !== f.to;
         },
         
-        /*  How high the board is cut off, in meters: CUT (a fifth) of the camera's height
-            above the focus, so nothing nearer the camera than four fifths of that height is
-            drawn (see cellZ). Walls go up to their map's ceiling (6.3 m by default: see
-            GameMap.frame), so on a 1280 by 800 view they're cut about 2 m up zoomed all the
-            way in, 5.4 m at the default zoom, and whole once zoomed out past about 48 px a
-            hex. Flat too, for the shadows (see RenderTerrain.drawTerrain). */
+        /*  How high the board is cut off, in meters: CUT (0.85) of the camera's height
+            above the focus, so nothing nearer the camera than 15% of that height is drawn (see
+            cellZ): what would be at it or over it can't be, and what's near it would be drawn
+            many times bigger. On a 1280 by 800 view the camera's about 22 m up zoomed all the
+            way in, 54 m at the default zoom, so the cut's about 18 m and 46 m up, over walls
+            (up to their map's ceiling, 6.3 m by default: see GameMap.frame); the town's
+            mountains are cut zoomed in. Flat too, for the shadows (see
+            RenderTerrain.drawTerrain). */
         cutZ = () => focus.z + cfg.PERSPECTIVE.CUT * cameraHeight(),
         
         /*  The ground its map makes under wall or hole t, in meters (see GameMap.reliefAt),

@@ -2,10 +2,11 @@
 	// The light shadows fall from (see js/hc/model/tile/Solids.js): "angle" (degrees
 	// clockwise from pointing right: 90 is straight down), "color" and "length" (how far a
 	// shadow reaches, in hexes for each meter what casts it stands above where it falls, as
-	// they're drawn: a wall up to where the board's cut off, about 5 m at the default zoom, a
-	// hole 3 m below the ground; see js/hc/view/View.js, cutZ); "minSize": zoomed out past
-	// this (a hex this many px across), none are drawn.
-	"shadow":{"angle":120, "color":"#0000004d", "length":0.2, "minSize":12},
+	// they're drawn: a wall up to its map's ceiling, or where the board's cut off, near the
+	// camera, if that's lower; a hole 3 m below the ground; see js/hc/view/View.js, cutZ);
+	// "minSize": zoomed out past this (a hex this many px across), none are drawn (half
+	// again the most zoomed out: see hc.cfg.ZOOM_MIN).
+	"shadow":{"angle":120, "color":"#0000004d", "length":0.2, "minSize":24},
 	
 	// What the maps are made of: materials, solids, the light, surfaces, fixtures, and
 	// status effects. Included by init.json5.

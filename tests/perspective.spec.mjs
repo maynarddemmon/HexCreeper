@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture, steepPerspective, readData} from './helpers.mjs';
 
 /*  The board in perspective (a preference): drawn as a camera over the middle of the view
     sees it, what's higher bigger and out from the middle, what's lower smaller and in
@@ -9,10 +9,13 @@ import {startGame, clearBoard, putTerrain, putFixture} from './helpers.mjs';
     camera over the ground you're looking at, and what's too near it cut off. See
     js/hc/view/View.js (scaleAt, focus, cutZ, cellZ) and RenderTerrain.js (drawTerrain).
     
-    On a cleared board (see clearBoard), without fog of war, the camera on cell (0, 0). */
+    On a cleared board (see clearBoard), without fog of war, the camera on cell (0, 0), the
+    camera as it was (see steepPerspective: so what's tested shows at small heights), but
+    for the test of how it is. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
+    await steepPerspective(page);
     await page.evaluate(() => {
         hc.cfg.VISION.fog = false;
         hc.view.panTo(0, 0, false);
@@ -117,8 +120,8 @@ test('in perspective, a cell you\'ve never seen is drawn flat, so the fog gives 
         hc.cfg.VISION.fog = true;
         const unseen = V.cellZ(15, 0);
         g.gameMap.seenCells.add(g.key(15, 0));
-        // (Seen, as high as a wall's drawn: up to where it's cut off)
-        return [unseen, V.cellZ(15, 0) === V.cutZ()];
+        // (Seen, as high as a wall's drawn: up to its map's ceiling, or where it's cut off)
+        return [unseen, V.cellZ(15, 0) === Math.min(V.heightOf(15, 0), V.cutZ()) && V.cellZ(15, 0) > 0];
     })).toEqual([0, true]);
 });
 
@@ -296,39 +299,60 @@ test('in perspective, a wall\'s top is a cut face, darker than its solid\'s colo
     expect(darker(await color(140, 0, 2), await color(56, 0, 2))).toBe(true);
 });
 
-test('in perspective, the camera\'s over the open ground you know of round the middle of the view, easing there', async ({page}) => {
+test('in perspective, the camera\'s over the open ground you know of in the 7 cells in the middle of the view, easing there', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, out = [],
             put = (x, y, top) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top}));
-        // Round (30, 0), far from your pieces, with fog of war: the 7 nearest cells 1 m up,
-        // a wall and a hole, and two cells 9 m up never seen; the other 8 known, at 0
+        // Round (30, 0), far from your pieces, with fog of war: it and a cell next to it
+        // 1 m up, a wall and a hole, a cell 9 m up never seen, and two known, at 0; and one
+        // 9 m up two cells out, seen
         hc.cfg.VISION.fog = true;
-        for (const {x, y} of hc.hex.disk(30, 0, 2)) {
-            if (x !== 30 || Math.abs(y) !== 2) g.gameMap.seenCells.add(g.key(x, y));
-        }
-        for (const {x, y} of hc.hex.disk(30, 0, 1)) put(x, y, 10);
-        for (const y of [2, -2]) put(30, y, 90);
-        g.gameMap.terrain.set(g.key(32, 0), g.makeWall(32, 0, 'stone_wall'));
-        g.gameMap.terrain.set(g.key(28, 0), g.makeHole(28, 0, 'pit'));
+        const round = hc.hex.dirs.map(([dx, dy]) => [30 + dx, dy]),
+            [up, wall, hole, unseen, ...plain] = round;
+        for (const [x, y] of [[30, 0], up, wall, hole, ...plain, [30, 2]]) g.gameMap.seenCells.add(g.key(x, y));
+        for (const [x, y] of [[30, 0], up]) put(x, y, 10);
+        put(...unseen, 90);
+        put(30, 2, 90);
+        g.gameMap.terrain.set(g.key(...wall), g.makeWall(...wall, 'stone_wall'));
+        g.gameMap.terrain.set(g.key(...hole), g.makeHole(...hole, 'pit'));
         V.panTo(...hc.hex.center(30, 0), false);
         V.render(performance.now());
-        // The mean of the 15 counted: 7 m over 15
+        // The mean of the 4 counted: 2 m over 4
         out.push(V.focusZ());
-        // The other 8 raised to 1 m: eased there over PAN_MS
-        for (const {x, y} of hc.hex.disk(30, 0, 2)) {
-            const plain = !g.terrainAt(x, y) && !(x === 30 && Math.abs(y) === 2);
-            if (plain) put(x, y, 10);
-        }
+        // The two at 0 raised to 1 m: eased there over PAN_MS
+        for (const [x, y] of plain) put(x, y, 10);
         const t0 = performance.now();
         for (const t of [0, hc.cfg.PAN_MS / 2, hc.cfg.PAN_MS]) {
             V.render(t0 + t);
             out.push(V.focusZ());
         }
         // (The cut over the focus)
-        out.push(Math.abs(V.cutZ() - 1 - 0.2 * V.cameraHeight()) < 1e-9);
+        out.push(Math.abs(V.cutZ() - 1 - hc.cfg.PERSPECTIVE.CUT * V.cameraHeight()) < 1e-9);
         return out;
     });
     // (Then, half a pan's time on, 87.5% of the way: see View.stepFocus)
-    [7 / 15, 7 / 15, 7 / 15 + 8 / 15 * 0.875, 1].forEach((z, i) => expect(r[i]).toBeCloseTo(z, 9));
+    [0.5, 0.5, 0.5 + 0.5 * 0.875, 1].forEach((z, i) => expect(r[i]).toBeCloseTo(z, 9));
     expect(r[4]).toBe(true);
+});
+
+test('the camera as it is: twice the view\'s diagonal over the focus, the board cut off just under it (walls whole, the town\'s mountains cut zoomed in); zoomed out to 16 px a hex at most, shadows gone past 24', async ({page}) => {
+    await page.evaluate(() => Object.assign(hc.cfg.PERSPECTIVE, {CAMERA:2, CUT:0.85}));
+    await putTerrain(page, 4, 0, 'wall', 'stone_wall');
+    // A column 20 m up, out of the 7 cells round the middle (so the focus stays at 0)
+    await putTop(page, -4, 0, 200);
+    const r = await page.evaluate(() => {
+        const V = hc.view, ceiling = hc.app.game.gameMap.frame().ceiling / hc.TERRAIN_STEPS_PER_METER, out = [];
+        for (const size of [hc.cfg.ZOOM_MAX, 56]) {
+            V.panTo(0, 0, false, size);
+            V.render(performance.now());
+            const h = 2 * Math.hypot(V.W, V.H) / size;
+            out.push([Math.abs(V.cameraHeight() - h) < 1e-9, Math.abs(V.cutZ() - 0.85 * h) < 1e-9, V.cellZ(4, 0) === ceiling,
+                V.cellZ(-4, 0) === Math.min(20, 0.85 * h)]);
+        }
+        return {out, cutIn:V.cutZ() > 20, zoom:[hc.cfg.ZOOM_MIN, hc.cfg.ZOOM_MAX], minSize:hc.cfg.SHADOW.minSize,
+            whole:20 > 0.85 * 2 * Math.hypot(V.W, V.H) / hc.cfg.ZOOM_MAX};
+    });
+    expect(r).toEqual({out:[[true, true, true, true], [true, true, true, true]], cutIn:true, zoom:[16, 140], minSize:24, whole:true});
+    expect(readData('environs.json5', {real:true}).shadow.minSize).toBe(24);
+    expect(readData('environs.json5', {real:true}).shadow.minSize).toBeGreaterThan(16);
 });

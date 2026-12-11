@@ -275,6 +275,13 @@ export const framing = async (page, cells) => {
     piece acts once a turn: a pool of 1 action point, all of it back each turn, and no
     initiative. Your pieces start with theirs, and so does every enemy added, so it acts
     in the enemies' next turn; a new piece of yours still starts with none. */
+/*  The board drawn as it was before 12-11 (Maynard made the camera twice as high and cut
+    off just under it, CAMERA 2 and CUT 0.85: see hc.cfg.PERSPECTIVE): the camera a view's
+    diagonal over the focus, the board cut off a fifth of the way up to it. For the tests of
+    how perspective draws (what's high leaning out, cut faces, shadows as long as what's
+    drawn), so what they test shows at the heights they put things. */
+export const steepPerspective = page => page.evaluate(() => Object.assign(hc.cfg.PERSPECTIVE, {CAMERA:1, CUT:0.2}));
+
 export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
         sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:{bludgeoning:[1, 1]}, penetration:0, armor:0, hp});

@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, putFixture, cellOnPage, menuItem, T} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture, cellOnPage, menuItem, T, steepPerspective} from './helpers.mjs';
 
 // Fixture kinds for these tests, made as init.json5's are (Subtypes.define's parse), so
 // they don't depend on its data. Each a feature unless it says.
@@ -601,6 +601,7 @@ const redAt = (page, cx, cy, points) => page.evaluate(([cx, cy, points]) => {
 test('a feature is drawn standing as high as its height, its top where it\'s as high', async ({page}) => {
     // A red post 4 m high, three cells out from the middle of the view (leaning out, as
     // the board's drawn in perspective: its top over the cell beyond)
+    await steepPerspective(page);
     await putFixture(page, 4, 0, 'wall');
     await page.evaluate(() => Object.assign(hc.fixtures.get('wall'),
         {shape:'square', size:0.5, height:4, fillColor:'#ff0000'}));

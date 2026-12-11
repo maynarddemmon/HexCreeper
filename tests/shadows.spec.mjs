@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, steepPerspective} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -105,6 +105,7 @@ test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer 
 });
 
 test('a wall\'s shadow is as long as it\'s drawn: shorter zoomed in, where the board\'s cut off lower', async ({page}) => {
+    await steepPerspective(page);
     await page.evaluate(() => {
         const g = hc.app.game;
         // A light straight above, a shadow a fifth of a hex a meter: at the default zoom the

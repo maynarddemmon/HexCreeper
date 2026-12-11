@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, steepPerspective} from './helpers.mjs';
 
 test.describe('fog of war', () => {
     test.beforeEach(async ({page}) => {
@@ -214,6 +214,7 @@ test('grid lines round open ground show only in sight, and none zoomed out past 
 test('out of sight, a feature is dimmed all over, its outline too, where it leans past its cell in perspective', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
+    await steepPerspective(page);
     await putFixture(page, 14, 0, 'stalagmite');
     // (A point on its middle, most of the way up, off to the side of the view: past its
     // cell. How light it is there, and the lightest round its top (its edge, a light

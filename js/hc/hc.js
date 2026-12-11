@@ -190,7 +190,7 @@
             FOLLOW_MARGIN:30,
             PAN_MS:250,
             FRAME_MS:500,
-            ZOOM_MIN:8,
+            ZOOM_MIN:16,    // (Maynard, 12-11: 8 before; no further out, where drawing gets slow)
             ZOOM_MAX:140,
             
             // What's spilled (see RenderTerrain.drawSpill, pieceOf): cells next to each other
@@ -231,24 +231,27 @@
             // wall or a hole as high or as deep as it's drawn: see PERSPECTIVE).
             // data/environs.json5's "shadow" goes over these. on: whether they're drawn (a
             // preference); minSize: zoomed out past this (a hex this many px across), they
-            // aren't (they'd hardly show).
+            // aren't (they'd hardly show; and it saves drawing them, zoomed out, where the most
+            // is drawn: past ZOOM_MIN by half again).
             SHADOW:{
                 on:true,
-                minSize:12,
+                minSize:24,
                 angle:90,
                 color:'#0003',
                 length:0.35
             },
             
             // The board, drawn in perspective (see View.scaleAt): CAMERA, how high the camera
-            // is over the ground you're looking at, in the view's diagonals (1: as high as the
-            // view is across, corner to corner); CUT, what share of that height up the board is
-            // cut off (a fifth: see View.cutZ), so walls, which go up to their map's ceiling,
-            // show cut faces; and HOLE_DEPTH, how far below the ground a hole is drawn, in
-            // meters (in the model it goes down to its map's bottom: see Terrain.js).
+            // is over the ground you're looking at, in the view's diagonals (2: twice as high as
+            // the view is across, corner to corner, so what's high leans out and grows less);
+            // CUT, what share of that height up the board is cut off (see View.cutZ: just under
+            // the camera, so all but what would come too near it is drawn as high as it is;
+            // Maynard, 12-11, was a fifth, with the camera half as high); and HOLE_DEPTH, how
+            // far below the ground a hole is drawn, in meters (in the model it goes down to its
+            // map's bottom: see Terrain.js).
             PERSPECTIVE:{
-                CAMERA:1,
-                CUT:0.2,
+                CAMERA:2,
+                CUT:0.85,
                 HOLE_DEPTH:3
             },
             
