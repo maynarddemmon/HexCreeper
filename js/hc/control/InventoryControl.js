@@ -246,7 +246,7 @@
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
-                    gold:() => game.goldHeld(),
+                    gold:() => ({held:game.countOf(p, ITEM_GOLD), total:game.goldHeld()}),
                     describe:() => {
                         const tops = game.reachHolders(p),
                             party = tops.filter(top => top.ref.startsWith('party:'));

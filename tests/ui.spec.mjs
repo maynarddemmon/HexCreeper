@@ -22,13 +22,18 @@ test('the header has every button, and End Turn ends the turn, which the info pa
     await expect(page.getByText(T('info-turn-value', 2), {exact:true})).toBeVisible();
 });
 
-test('the Inventory shows your gold at the top right, level with the load bar', async ({page}) => {
+test('the Inventory shows the piece\'s gold and all your pieces\', "held / total", at the top right, level with the load bar', async ({page}) => {
     await startGame(page);
-    await page.evaluate(() => hc.app.game.setGold(37));
+    // (37 on your core, 5 on another piece of yours)
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), q = g.addPiece('core', 'player', 1, 0, c.id);
+        g.setGold(37);
+        g.addItem(q, g.makeItem(hc.ITEM_GOLD, 5), true);
+    });
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
     const gold = page.locator('[data-gold]'), load = page.locator('[data-load]');
-    await expect(gold).toHaveText('37');
+    await expect(gold).toHaveText('37 / 42');
     const [g, l] = [await gold.boundingBox(), await load.boundingBox()];
     expect(Math.abs(g.y - l.y)).toBeLessThan(1);
     expect(g.x).toBeGreaterThan(l.x + l.width);

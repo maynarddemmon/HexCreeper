@@ -1,10 +1,10 @@
 (pkg => {
     'use strict';
-
+    
     const JSClass = JS.Class,
         M = myt,
-        {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
-
+        {I18N:{get:i18n}, View, Text, PlainText, SpacedLayout} = M,
+        
         {
             WideView, UnderlineBtn, IconBtn, GridCell, GridHeading, ICON_CANCEL, ICON_SEPARATOR, wrapInStyledSpan, Bar,
             theme:{
@@ -13,7 +13,7 @@
                 fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
             }
         } = pkg,
-
+        
         PANEL_WIDTH = 760,
         GRID_WIDTH = PANEL_WIDTH - 2 * padding,
         ROW_HEIGHT = GridCell.ROW_HEIGHT,
@@ -26,12 +26,12 @@
         ICON_SIZE = GridCell.ICON_SIZE, // the action buttons' icons, as big as a sorted column's chevron
         ICON_BTN_WIDTH = 22,
         LOAD_BAR_WIDTH = 240,
-        LOAD_BAR_HEIGHT = 8,
+        LOAD_BAR_HEIGHT = 11,
         MOVING_X = 420,        // a Transfer's words, right of the load bar's
         // What the top row says, by what's being chosen: where to transfer, fill from, soak
         // in or wring out into
         MOVING_TEXT = {transfer:'inv-moving', fill:'inv-filling', soak:'inv-soaking', wring:'inv-wringing'},
-
+        
         /*  Each section's columns, left to right: id, width (the least, for name, which
             takes what's left), and whether it sorts (sort). The rest hold buttons, with no
             heading but the section's own actions:
@@ -60,7 +60,7 @@
         },
         NUMERIC = new Set(['weight', 'volume']),
         NUMBER = {textAlign:'right', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono},
-
+        
         /*  How two rows (siblings: in the same holder) sort by column id, ascending (see
             describe's rows). */
         BY = {
@@ -69,7 +69,7 @@
             weight:(a, b) => a.weight - b.weight,
             volume:(a, b) => a.volume - b.volume
         },
-
+        
         /*  rows sorted by sort ({id, ascending}: a column's) or, if it's null, as they are
             (see Items.inventoryOrder), what's equipped first either way, then as they
             were. */
@@ -80,7 +80,7 @@
                 .sort((a, b) => (b.row.equipped - a.row.equipped) || dir * by(a.row, b.row) || a.index - b.index)
                 .map(({row}) => row);
         },
-
+        
         /*  The load bar, in row (the top one): what the piece carries, of the most it can
             (load: {value, max, text, marks, textColor}: see App.encumbranceShown), in the
             info panel's load color, with marks at marks (fractions of it). */
@@ -91,34 +91,35 @@
                 }),
                 barX = label.x + label.width + padding,
                 bar = new Bar(row, {
-                    x:barX, y:(ROW_HEIGHT - LOAD_BAR_HEIGHT) / 2, width:LOAD_BAR_WIDTH, height:LOAD_BAR_HEIGHT,
+                    x:barX, y:1 + (ROW_HEIGHT - LOAD_BAR_HEIGHT) / 2, width:LOAD_BAR_WIDTH, height:LOAD_BAR_HEIGHT,
                     color:'var(--encumbrance-bar)'
                 });
             bar.setShare(load.max > 0 ? load.value / load.max : 1);
             bar.setMarks(load.marks);
-            const text = new Text(row, {
-                x:barX + LOAD_BAR_WIDTH + padding, y:3, text:load.text,
+            const text = new PlainText(row, {
+                x:barX + LOAD_BAR_WIDTH + padding, y:1, text:load.text,
                 fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:load.textColor ?? colorText
             });
             text.getIDE().dataset.load = '';
             return row;
         },
         
-        /*  Your gold (gold, what your pieces carry: see Items.goldHeld), at the right of row
-            (the top one, the load bar's): its label, then how much. */
+        /*  The gold (gold, {held, what the piece carries, which is what it can spend in a
+            store (see Trade.js); total, what all your pieces carry: see Items.goldHeld}), at
+            the right of row (the top one, the load bar's): its label, then "held / total". */
         goldText = (row, gold) => {
             const tooltip = i18n('tip-gold'),
-                value = new Text(row, {
-                    align:'right', alignOffset:padding, y:3, text:String(gold), tooltip,
-                    fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorText
+                value = new PlainText(row, {
+                    align:'right', alignOffset:padding, y:1, text:i18n('inv-gold-value', gold.held, gold.total), tooltip,
+                    fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorAccent
                 });
             value.getIDE().dataset.gold = '';
-            new Text(row, {
+            new PlainText(row, {
                 align:'right', alignOffset:padding + value.width + padding, y:3, text:i18n('lbl-gold'), tooltip,
                 fontSize:fontSizeMedium, textColor:colorTextMuted
             });
         },
-
+        
         /*  An action's button, centered in cell (or, with layout, placed by cell's layout):
             action names it (its label is "btn-" + action), with tip as its tooltip, or
             problem if it can't be done (then it's disabled); with an icon in ICONS, that in
@@ -140,7 +141,7 @@
             Object.assign(btn.getIDE().dataset, {action, ...data});
             return btn;
         },
-
+        
         /*  The ▸ / ▾ at x in view that shows or hides what's in a container (what, in
             words), as it's expanded or not; onToggle on a click. data as actionBtn's. */
         toggleBtn = (view, x, what, expanded, onToggle, data) => {
@@ -153,11 +154,11 @@
             btn.getIDE().setAttribute('aria-expanded', String(expanded));
             return btn;
         },
-
+        
         /*  A row of a section's grid: a cell for each column (see COLUMNS), by its id. */
         ItemRow = new JSClass('ItemRow', View, {
             include: [M.GridRow],
-
+            
             initNode: function(parent, attrs) {
                 attrs.height = ROW_HEIGHT;
                 this.callSuper(parent, attrs);
@@ -168,7 +169,7 @@
                 for (const {id} of COLUMNS) this.addRef(id, new GridCell(this, {height:ROW_HEIGHT}));
             }
         });
-
+    
     /*  What one of your pieces carries, what's on the ground under it, and what's in the
         containers (fixtures: chests, tables) on its cell or next to it, a grid for each
         (a section), with what it holds against what it can in its headings. What's in each
@@ -189,22 +190,22 @@
                 name:'sheetBtn', text:i18n('btn-sheet'), tooltip:i18n('tip-to-sheet'), fontSize:fontSizeLarge,
                 valign:'middle'
             }, mixins:[{doActivated:() => self._opts?.onSheet?.()}]}];
-
+            
             self.callSuper(parent, attrs);
-
+            
             self.getFooterView().ackBtn.setText(ICON_CANCEL + ' ' + i18n('btn-close'));
-
+            
             const container = self._container = new WideView(self.getContentView());
             new SpacedLayout(container, {
                 axis:'y', inset:padding, spacing:padding, outset:padding, collapseParent:true
             });
-
+            
             // How the rows are sorted: {id, ascending}, a column's, or null, as they come (it
             // stays so till the page is reloaded).
             self._sort = null;
         },
-
-
+        
+        
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows it. opts:
                 title
@@ -243,7 +244,8 @@
                 onEndTurn()  ends the turn (Space), the dialog staying open
                 load()      what the piece carries, for the load bar at the top (see
                     loadBar), or null for none
-                gold()      the gold your pieces carry, at the top right (see goldText),
+                gold()      the gold the piece carries and all your pieces do, {held,
+                    total}, at the top right (see goldText),
                     but for while choosing where (a Transfer, Fill, Soak or Wring: Cancel
                     is there then)
                 onToggle(ref)  shows or hides what's in the holder ref names (see
@@ -271,14 +273,14 @@
             this.getContentView().getIDE().scrollTop = 0;
             this.refresh();
         },
-
+        
         /*  Sorts by column id: ascending, or the other way if it's sorted that way already. */
         sortBy: function(id) {
             const sort = this._sort;
             this._sort = {id, ascending:sort?.id === id ? !sort.ascending : true};
             this.refresh();
         },
-
+        
         /*  Brings it up to date, scrolled where it was (after an action, say). */
         refresh: function() {
             const self = this,
@@ -488,7 +490,7 @@
                     if (hasToggle) {
                         toggleBtn(titleRow, padding, section.title, section.expanded, () => toggle(section.ref), data);
                     }
-                    new M.PlainText(titleRow, {
+                    new PlainText(titleRow, {
                         x:padding + (hasToggle ? TOGGLE_WIDTH + 2 : 0), valign:'middle', text:section.title,
                         fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'
                     });
@@ -590,7 +592,7 @@
             self.setContentHeightToFit(container.height);
             scroller.scrollTop = scrollTop;
         },
-
+        
         /*  Esc (or ×) in a Transfer, or choosing where to fill from, leaves it (then
             closes). */
         doClose: function() {
@@ -601,7 +603,7 @@
                 this.callSuper();
             }
         },
-
+        
         /*  I, which opens it, closes it too (a Transfer and all); H switches to the
             character sheet (as Character does); Space ends the turn (no button takes it: see
             Btn). */

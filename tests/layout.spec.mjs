@@ -139,3 +139,135 @@ test('the mountains can\'t be broken; no enemies come to a map with the "none" s
     }
     expect(await page.evaluate(() => [hc.app.game.turn > 3, hc.app.game.piecesOf('enemy').length])).toEqual([true, 0]);
 });
+
+/*  A river (see LayoutTileGenerator.js: Streams): three cells wide, from a spring at its head
+    over a lip to a chasm, with a bridge across it; its banks 2 m high. */
+const RIVER = layoutMap({
+    rows:[
+        '. . . . . . . . . . .',
+        ' . . . . . . . . . . .',
+        's r r r b r r r l h .',
+        ' s r r r b r r r l h .',
+        's r r r r b r r l h .',
+        ' . . . . . @ . . . . .',
+        '. . . . . . . . . . .'
+    ],
+    legend:{
+        '.':{height:2},
+        '@':{start:true, height:2},
+        r:{stream:'river', height:2},
+        s:{stream:'river', spring:true, height:2},
+        l:{stream:'river', depth:0.3, height:2},
+        b:{stream:'river', bridge:'wooden_bridge', height:2},
+        h:{hole:'chasm', stream:'river'}
+    }
+}, {streams:[{name:'river', liquid:'water', buffer:50000, rate:1500, depth:1.2}]});
+
+// (Plays the river: fn as play's, given too river(), each of its rows' cells' {bed, level},
+// in mm, from its head down, and turns(n), runs n turns of its water)
+const playRiver = (page, fn) => play(page, RIVER, new Function('return (g, cells) => {' +
+    'const PER_MM = hc.TERRAIN_CELL_AREA * 1000,' +
+    '    river = () => [2, 3, 4].map(row => Array.from({length:9}, (_, c) => {' +
+    '        const x = c - (row >> 1) - 3, y = row - 5, t = cells.terrain(x, y);' +
+    '        return {bed:t.top * 100, level:Math.round(t.top * 100 + (t.mix?.water ?? 0) / PER_MM)};' +
+    '    })),' +
+    '    turns = n => {for (let i = 0; i < n; i++) {g.waterworksStep(g.liveMaps()); g.flowStep(g.liveMaps());}};' +
+    'return (' + fn.toString() + ')(g, cells, river, turns);}')());
+
+test('a river: its bed cut below its banks, deeper in from them, to its lip; laid full, below its banks, higher further up; its own buffer, springs at its head, the chasm its sink', async ({page}) => {
+    const r = await playRiver(page, (g, cells, river) => ({
+        river:river(),
+        buffer:g.gameMap.buffers.get('river'),
+        springs:[-3, -2, -1].map(y => {
+            const f = cells.fixture(-((y + 5) >> 1) - 3, y);
+            return f && [f.subtype, f.buffer, f.rate];
+        }),
+        chasm:[-3, -2, -1].map(y => {
+            const x = 9 - ((y + 5) >> 1) - 3, t = cells.terrain(x, y);
+            return [cells.isHole(x, y), t.stream];
+        })
+    }));
+    // (Its banks 2 m up; its edges a cell in, 0.5 m down; its middle 1 m, to its depth of
+    // 1.2; its lip 0.3)
+    expect(r.river.map(row => row.map(c => c.bed))).toEqual([
+        [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1700],
+        [1500, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1700],
+        [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1700]
+    ]);
+    for (const row of r.river) {
+        for (const [i, c] of row.entries()) {
+            expect(c.level).toBeGreaterThanOrEqual(c.bed + 1);
+            expect(c.level).toBeLessThan(2000);
+            if (i) expect(c.level).toBeLessThanOrEqual(row[i - 1].level);
+        }
+        // (Held back by its lip: above it all the way up)
+        expect(row[7].level).toBeGreaterThan(1700);
+    }
+    // (Its middle, more than 0.7 m deep)
+    expect(r.river[1][1].level - r.river[1][1].bed).toBeGreaterThan(700);
+    // (Its 50 L, give or take what the turns a new map settles for ran through it)
+    expect(r.buffer.fluid).toBe('water');
+    expect(Math.abs(r.buffer.ml - 50000)).toBeLessThan(5000);
+    expect(r.springs).toEqual([['spring', 'river', 1500], ['spring', 'river', 1500], ['spring', 'river', 1500]]);
+    expect(r.chasm).toEqual([[true, 'river'], [true, 'river'], [true, 'river']]);
+});
+
+test('a river runs steadily as it was laid: its springs\' water down it into the chasm, back into its buffer', async ({page}) => {
+    const r = await playRiver(page, (g, cells, river, turns) => {
+        const laid = river();
+        turns(60);
+        return {laid, after:river(), buffer:g.gameMap.buffers.get('river').ml};
+    });
+    r.after.forEach((row, j) => row.forEach((c, i) => expect(Math.abs(c.level - r.laid[j][i].level)).toBeLessThan(15)));
+    // (3 springs at 1500 mL a turn for 60 turns would take 270 L: it came back)
+    expect(r.buffer).toBeGreaterThan(25000);
+});
+
+test('a bridge across a river: its decks from bank to bank, at their height, along its row; your core walks over it', async ({page}) => {
+    const r = await playRiver(page, g => {
+        const c = g.getPlayerCore(), along = hc.hex.dirs.findIndex(([dx, dy]) => dx === 0 && dy === 1);
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        const decks = [-1, -2, -3].map(y => {
+            const f = g.rampAt(0, y);
+            return f && [f.subtype, f.low, f.high, f.facing % 3 === along % 3];
+        });
+        for (const y of [-1, -2, -3, -4]) g.playerAct(c, 0, y);
+        return {decks, at:[c.x, c.y], z:c.z ?? null};
+    });
+    expect(r.decks).toEqual([['wooden_bridge', 20, 20, true], ['wooden_bridge', 20, 20, true], ['wooden_bridge', 20, 20, true]]);
+    expect(r.at).toEqual([0, -4]);
+});
+
+test('streams and their legend entries that don\'t make sense are warned of and left out', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const warned = [], warn = console.warn, LTG = hc.LayoutTileGenerator;
+        console.warn = (...args) => warned.push(args.join(' '));
+        const streams = LTG.parseStreams([
+            {name:'river', liquid:'water', buffer:1000, rate:500},
+            {name:'river', liquid:'water', buffer:0, rate:0}, {name:'mud', liquid:'gravel', buffer:0, rate:0},
+            {name:'dry', liquid:'water', rate:0}, {name:'flat', liquid:'water', buffer:0, rate:0, slope:0}, 'brook'
+        ], 'T'),
+            out = LTG.parseLayout({rows:['a'], legend:{
+                a:{stream:'river', depth:0.5, spring:true},
+                b:{depth:1}, c:{stream:'river', wall:'stone_wall'}, d:{hole:'chasm', stream:'river', spring:true},
+                e:{bridge:'tree'}, f:{bridge:'wooden_bridge', fixture:'tree'}
+            }}, 'T');
+        console.warn = warn;
+        return {streams, legend:Object.keys(out.legend), warned};
+    });
+    expect(r.streams).toEqual([{name:'river', liquid:'water', buffer:1000, rate:500, depth:1, slope:0.5}]);
+    expect(r.legend).toEqual(['a']);
+    expect(r.warned).toEqual([
+        'T streams[1]: name should be a name of its own: left out',
+        'T streams[2]: liquid should be a liquid\'s id: left out',
+        'T streams[3]: buffer should be mL, at least 0: left out',
+        'T streams[4]: slope should be meters, above 0: left out',
+        'T streams[5]: should be {name, liquid, buffer, rate, depth, slope}: left out',
+        'T layout: legend "b": depth: should be a number above 0 (meters), with a stream (not a hole)',
+        'T layout: legend "c": stream: can\'t be with a wall',
+        'T layout: legend "d": spring: should be true or false, with a stream (not a hole)',
+        'T layout: legend "e": bridge: should be a kind of fixture that\'s a ramp (a bridge\'s deck)',
+        'T layout: legend "f": bridge: can\'t be with a wall or another fixture'
+    ]);
+});
