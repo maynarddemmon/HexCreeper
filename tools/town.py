@@ -1,18 +1,22 @@
 """Makes data/gamemap/town.json5: the town, laid out by hand (the "layout" tile generator),
 from shapes worked out here.
 
-    The map is round, the mountains all round its edge, going in and out (ground nothing breaks or climbs,
-    at least 3 m above what's next to them, rising into the range and rolling up and down
-    along it), with ridges jutting in, and the ground rising gently from the river to
-    them, rolling a little, steepening into granite boulders at their feet. The river
-    comes down from a notch in the mountains in the north, winds through the middle of
-    the map, deep in its channel, into a lake in the east (irregular, about 350 cells,
-    deep but by its shores, an island in it, 11 cells, 4 or 5 out, a wooden bridge to it),
-    over a weir out of it, and pours into a chasm against the mountains in the south-east.
-    The town is beside it, with a bridge across: its buildings (the store, where you
-    start, a smithy, a shrine and houses) have doors, and dirt paths join them, the
-    bridges, the island and the cave mouth in the mountains near where the river comes
-    down. A brook forks off the river and runs into the cave mouth. Forest covers the
+    The map is round, the mountains all round its edge, going in and out (ground nothing
+    breaks or climbs, at least 3 m above what's next to them, rising into the range and
+    rolling up and down along it), with ridges jutting in, and the ground rising gently
+    from the river to them (stepping down to its water at its banks), rolling a little,
+    steepening into granite boulders at their feet. The river comes down a canyon in the
+    mountains in the north, winds through the middle of the map, deep in its channel,
+    into a lake in the east (irregular, about 350 cells, deep but by its shores, an
+    island in it, 11 cells, 4 or 5 out, a wooden bridge to it), and out of it, winding,
+    as deep, to pour into a chasm against the mountains in the south-east. The town is
+    beside it, with a bridge across, two more in the forest in the north and one in the
+    south: its buildings (the store, where you start, a smithy, a shrine and houses) have
+    doors, and dirt paths join them, the bridges, the island and the cave mouth in the
+    mountains near where the river comes down. A brook forks off the river in its
+    canyon and runs into the cave mouth. A stone bridge crosses the canyon, high over
+    where the river starts, and a trail winds up to it on either side, from the cave
+    mouth's cove and from the forest, rising evenly (no climbing). Forest covers the
     ground away from the town, part way up the mountains: thinner, with dense clumps and
     a few small clearings.
 
@@ -93,6 +97,25 @@ def to_axial(r, c):
 
 def from_axial(q, r):
     return r, q + (r - (r & 1)) // 2
+
+
+def hex_line(a, b):
+    """The cells from (row, column) a to b, in a line, each next to the one before."""
+    (q0, r0), (q1, r1) = to_axial(*a), to_axial(*b)
+    n = max(abs(q1 - q0), abs(r1 - r0), abs((q1 + r1) - (q0 + r0)))
+    out = []
+    for i in range(n + 1):
+        t = i / n if n else 0
+        q, r = q0 + (q1 - q0) * t + 1e-6, r0 + (r1 - r0) * t + 2e-6
+        s = -q - r
+        rq, rr, rs = round(q), round(r), round(s)
+        dq, dr, ds = abs(rq - q), abs(rr - r), abs(rs - s)
+        if dq > dr and dq > ds:
+            rq = -rr - rs
+        elif dr > ds:
+            rr = -rq - rs
+        out.append(from_axial(rq, rr))
+    return out
 
 
 AXES = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]  # (axial q, r): e, se, sw, w, nw, ne
@@ -212,7 +235,8 @@ def river_line():
     e = at_angle(CHASM_ANGLE, rim(CHASM_ANGLE) - 3)
     keys = [s, at_angle(SOURCE_ANGLE, rim(SOURCE_ANGLE) - 9)] + \
         [(CENTER[0] + dx, CENTER[1] + dy) for dx, dy in [(-13, -21), (-3, -17), (4, -11), (-8, -5), (-3, 4), (8, 0), (15, -2)]] + \
-        [LAKE_CENTER, (LAKE_CENTER[0] + 3, LAKE_CENTER[1] + 10), (CENTER[0] + 30, CENTER[1] + 15)] + [e]
+        [LAKE_CENTER, (LAKE_CENTER[0] + 3, LAKE_CENTER[1] + 10)] + \
+        [(CENTER[0] + dx, CENTER[1] + dy) for dx, dy in [(24.5, 9.5), (29.5, 13), (26.5, 17.5), (30.5, 20.5)]] + [e]
     # (A smooth curve through them, a little wavier between)
     pts = []
     for i in range(len(keys) - 1):
@@ -252,6 +276,20 @@ def river_near(x, y):
 
 
 MOUNTAIN_RUN = 15.0   # how far along it the river comes down the mountains
+BANK_OVER = 0.1       # how much higher than the river a cell beside it is, at least (its water stands lower)
+BROOK_T = 5.5         # how far down the river the brook forks off it
+
+# The canyon the river comes down (Maynard, 12-11): a stone bridge across it, 5 long, along
+# row 8, high over where the river starts, its landings on either side as high as the rock
+# rim; and a trail up to each landing, by (row, column), switchbacks from its foot (in the
+# cove in front of the cave mouth, and in the forest west of the canyon)
+CANYON_BRIDGE = [(8, c) for c in range(30, 35)]
+CANYON_LANDINGS = [(8, 29), (8, 35)]
+CANYON_HIGH = 9.0                     # the landings' height (meters, the cave mouth's floor at 0)
+TRAILS = [
+    ('east, from the cove', [(8, 53), (8, 46), (6, 46), (6, 51), (4, 51), (4, 41), (6, 40), (8, 38), (8, 35)]),
+    ('west, from the forest', [(29, 22), (23, 21), (23, 29), (19, 29), (19, 22), (15, 22), (15, 26), (12, 28), (8, 29)])
+]
 
 
 LAKE_IN, LAKE_OUT = None, None   # how far along the river it goes into the lake, and out (see main)
@@ -275,7 +313,9 @@ def bank(t):
     if t <= LAKE_OUT:
         return H_LAKE                                    # the lake
     u = (t - LAKE_OUT) / (RIVER_LEN - LAKE_OUT)
-    return H_LAKE - 0.2 - (H_LAKE + 3.6 - 0.2) * u ** 1.4   # out of it, faster to the chasm
+    if u < 0.7:
+        return H_LAKE - 1.0 * u / 0.7                    # out of it, gently at first, winding
+    return H_LAKE - 1.0 - 1.7 * (u - 0.7) / 0.3          # then faster, to the chasm
 
 
 def ridge_at(x, y):
@@ -342,7 +382,7 @@ def main(out):
             open_ = smooth((dr - 2.5) / 6) * smooth((cave - 3) / 7)
             bk = bank_near(x, y)
             cell['bk'] = bk
-            h = (bk + 0.4 + max(0, 0.06 * max(0, dr - 1.5) + 0.9 * noise(x, y, 9, 3) * min(1, dr / 6))
+            h = (bk + 0.1 + 0.3 * smooth((dr - 1.45) / 4) + max(0, 0.06 * max(0, dr - 1.5) + 0.9 * noise(x, y, 9, 3) * min(1, dr / 6))
                  + 7.0 * foot ** 1.6 * open_
                  + ridge * open_)
             cell.update(h=h, wall=wall or (spine and open_ > 0.5),
@@ -387,19 +427,12 @@ def main(out):
             v['h'] = H_LAKE if v['lake'] else bank(v['t'])
         if v.get('cove'):
             v['h'] = cove_h
-    # (Where it runs out of the lake, a weir: shallow, so the lake stands full behind it)
-    for k, v in cells.items():
-        if v['river'] and not v['lake'] and v['t'] > (LAKE_IN + LAKE_OUT) / 2 and \
-                any(cells[n]['lake'] for n in neighbors(*k)):
-            v['sill'] = True
-            v['middle'] = False
-            v['h'] = H_LAKE - 0.1
     for k, v in cells.items():
         if v['river']:
             for n in neighbors(*k):
                 w = cells[n]
                 if not (w['river'] or w['wall'] or w.get('chasm')):
-                    w['h'] = max(w['h'], v['h'] + 0.6)
+                    w['h'] = max(w['h'], v['h'] + BANK_OVER)
 
     # The lake's shores rising from it, so it's in a hollow
     near = {k: 0 for k, v in cells.items() if v['lake']}
@@ -413,7 +446,7 @@ def main(out):
     for k, d in near.items():
         v = cells[k]
         if d and not (v['river'] or v['wall'] or v.get('chasm')):
-            v['h'] = max(v['h'], H_LAKE + 0.6 + 0.15 * (d - 1))
+            v['h'] = max(v['h'], H_LAKE + BANK_OVER + 0.15 * (d - 1))
 
     # The island: 11 cells, 4 or 5 out from the shore, a wooden bridge to it from the side
     # nearest the town
@@ -477,36 +510,35 @@ def main(out):
         cells[k]['bridge'] = True
     cells[isle_shore]['clear'] = True
 
-    # The brook: off the river where it's come down, to the cave mouth's drain
-    start_t = 3.5
-    bi = min(range(len(RIVER)), key=lambda i: abs(LENGTHS[i] - start_t))
+    # The brook: a fork of the river where it's come down (Maynard, 12-11: its own stream,
+    # with a spring, before), to the cave mouth's drain, through a gully in the rock. Its
+    # water stands as high as the river's where it leaves it (the drain takes only a little
+    # of it), so its bed's level, below that, and its banks above it all the way, so it
+    # leaves the river where that's low enough for the cove in front of the cave mouth
+    bi = min(range(len(RIVER)), key=lambda i: abs(LENGTHS[i] - BROOK_T))
     bx, by = RIVER[bi]
     brook_line = [(bx, by), ((bx + fx) / 2 + 1.5, (by + fy) / 2 + 1.5), (fx, fy + 0.9)]
     brook = []
     for (r, c), v in cells.items():
-        if v['river'] or v['wall'] or v.get('chasm') or (r, c) in front:
+        if v['river'] or v.get('chasm') or (r, c) in front:
             continue
         best = min(seg(v['x'], v['y'], brook_line[i], brook_line[i + 1]) for i in range(len(brook_line) - 1))
         if best[0] < 0.6:
             brook.append(((r, c), best[1] + brook_line_index(v['x'], v['y'], brook_line)))
     brook.sort(key=lambda b: b[1])
-    # (Its head a cell back from the river, so it doesn't pour into it)
-    while brook and any(cells[n]['river'] for n in neighbors(*brook[0][0])):
-        brook.pop(0)
-    head_h = bank(start_t) + 0.45
-    for i, ((r, c), _) in enumerate(brook):
+    level = bank(BROOK_T)
+    assert level - 0.2 < cove_h, 'the brook would flood the cove: fork it further down'
+    for (r, c), _ in brook:
         v = cells[(r, c)]
-        f = i / max(1, len(brook) - 1)
-        v['brook'] = True
-        v['h'] = head_h + (cove_h + 0.3 - head_h) * f
-        # (Its banks no lower than it)
+        v.update(brook=True, wall=False, h=level - 0.6)
+    for (r, c), _ in brook:
+        # (Its banks above the river's water where it leaves it)
         for n in neighbors(r, c):
             w = cells[n]
             if not (w['river'] or w['wall'] or w.get('chasm') or w.get('brook')):
-                w['h'] = max(w['h'], v['h'] + 0.1)
-    if brook:
-        cells[brook[0][0]]['brook_head'] = True
-        cells[brook[-1][0]]['drain'] = True
+                w['h'] = max(w['h'], level - 0.2)
+    assert brook and any(cells[n]['river'] for n in neighbors(*brook[0][0])), 'the brook doesn\'t leave the river'
+    cells[brook[-1][0]]['drain'] = True
 
     # The town: its buildings, each level, a door in its south wall
     buildings = []
@@ -600,6 +632,13 @@ def main(out):
         return None
 
     make_bridge(TOWN)
+    # (And more, Maynard, 12-11: two on the river through the forest in the north, and one
+    # on its way from the lake to the chasm in the south)
+    for t in [MOUNTAIN_RUN + 8, MOUNTAIN_RUN + 20,
+              LAKE_OUT + 0.45 * (RIVER_LEN - LAKE_OUT)]:
+        at = RIVER[min(range(len(RIVER)), key=lambda i: abs(LENGTHS[i] - t))]
+        if not make_bridge(at):
+            print('no bridge near', at, file=sys.stderr)
 
     # Paths: the cheapest ways over level ground (none over the river but by a bridge)
     def cost(k, n):
@@ -674,8 +713,6 @@ def main(out):
             return 'X'
         if v.get('lake'):
             return 'b' if v.get('bridge') else 'L'
-        if v.get('sill'):
-            return 'k'
         if v['river']:
             if v.get('bridge'):
                 return '~' if v['middle'] else '^'
@@ -683,7 +720,7 @@ def main(out):
                 return 'S'
             return 'q' if v['middle'] else 'r'
         if v.get('brook'):
-            return '!' if v.get('brook_head') else '%' if v.get('drain') else 'w'
+            return '%' if v.get('drain') else 'w'
         if v.get('path'):
             return ','
         if v.get('island'):
@@ -726,10 +763,11 @@ def main(out):
         '~': ({'stream': 'river', 'depth': 2.3, 'bridge': 'wooden_bridge'}, 'the bridge, over its middle'),
         'L': ({'stream': 'river', 'depth': 4.0}, 'the lake the river runs through: deep, but by its shores'),
         'b': ({'stream': 'river', 'depth': 4.0, 'bridge': 'wooden_bridge'}, 'the bridge to the lake\'s island'),
-        'k': ({'stream': 'river', 'depth': 0.25}, 'where the river runs out of the lake: a shallow weir, so the lake stands full behind it'),
-        'w': ({'stream': 'brook', 'depth': 0.4}, 'the brook'),
-        '!': ({'stream': 'brook', 'depth': 0.4, 'spring': True}, 'the brook\'s head, a spring, by the river'),
-        '%': ({'stream': 'brook', 'depth': 0.4, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
+        'Q': ({'solid': 'granite_boulder', 'bridge': 'stone_bridge'}, 'the stone bridge across the canyon, over its rocks'),
+        'R': ({'stream': 'river', 'depth': 0.8, 'bridge': 'stone_bridge'}, 'the stone bridge, over the river'),
+        'P': ({'stream': 'river', 'depth': 2.3, 'bridge': 'stone_bridge'}, 'the stone bridge, over the river\'s middle'),
+        'w': ({'stream': 'river', 'depth': 0.4}, 'the brook, a fork of the river'),
+        '%': ({'stream': 'river', 'depth': 0.4, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
     }
 
     # The chasm, as high as the lowest ground on its rim: it's drawn a few meters below
@@ -810,7 +848,7 @@ def main(out):
         queue = list(start)
         for k in queue:
             for n in neighbors(*k):
-                if n in g and n not in seen and g[n] in ',^~bD':
+                if n in g and n not in seen and g[n] in ',^~bDQRP':
                     seen.add(n)
                     if g[n] != 'D':
                         queue.append(n)
@@ -826,8 +864,50 @@ def main(out):
             grid.update(fit)
         else:
             print('edits left out (the paths have moved):', name, file=sys.stderr)
+    # The canyon (Maynard, 12-11): a stone bridge across it, high over where the river
+    # starts, from a landing cut in the rock on either side; and a trail up to each, from
+    # the cove in front of the cave mouth and from the forest, rising evenly, no more than a
+    # height step a cell (less than a step up: no climbing), so a piece can wind its way up.
+    # The mountains by them are raised over them as ever (see below).
+    for k in CANYON_BRIDGE:
+        assert grid[k] in 'grq', ('the canyon bridge isn\'t over the canyon', k, grid[k])
+        grid[k] = {'r': 'R', 'q': 'P'}.get(grid[k], 'Q')
+        cells[k]['bridge'] = True
+    feet = []
+    for name, points in TRAILS:
+        path = [points[0]]
+        for a, b in zip(points, points[1:]):
+            path += hex_line(a, b)[1:]
+        assert len(set(path)) == len(path), ('the trail crosses itself', name)
+        start = cells[path[0]]['h']
+        assert (CANYON_HIGH - start) / (len(path) - 1) <= STEP + 1e-9, ('the trail\'s too short to rise evenly', name, len(path), 'needs', math.ceil((CANYON_HIGH - start) / STEP) + 1)
+        for i, k in enumerate(path):
+            v = cells[k]
+            assert not (v['river'] or v.get('brook') or v.get('used') or v.get('bridge')), ('the trail\'s in the way', name, k)
+            grid[k] = ','
+            v['h'] = start + (CANYON_HIGH - start) * i / (len(path) - 1)
+        assert path[-1] in CANYON_LANDINGS, ('the trail doesn\'t reach a landing', name)
+        feet.append(path[0])
     if not paths_join(grid):
         print('a path or door isn\'t joined to the rest', file=sys.stderr)
+    # (Each trail's foot walked to from the start, a step at a time, as its height's
+    # written, no more than a human's step up or down (0.43 m), over the wooden bridges but
+    # not the stone one, nor through water)
+    def written_h(k):
+        return base + STEP * round((cells[k]['h'] - base) / STEP)
+    start = next(k for k, ch in grid.items() if ch == '@')
+    walked, queue = {start}, [start]
+    for k in queue:
+        for n in neighbors(*k):
+            ch = grid.get(n)
+            if n in walked or ch is None or ch in 'MN#XrqLwS%=CFOQRP':
+                continue
+            if ch not in '^~b' and grid[k] not in '^~b' and abs(written_h(n) - written_h(k)) > 0.43:
+                continue
+            walked.add(n)
+            queue.append(n)
+    for k in feet:
+        assert k in walked, ('a trail\'s foot can\'t be walked to from the town', k)
 
     # The mountains: as high as they like (they can't be climbed), but at least 3 m above
     # what's next to them (as its height's written: see digit), rising into the range,
@@ -924,21 +1004,22 @@ def main(out):
     w('\t// the shapes of its parts (see claude/town-design.md in the project): a round valley')
     w('\t// in the mountains (that can\'t be climbed), ridges jutting in, the ground rising from')
     w('\t// the river to them; the river down from a notch in them, winding through it, deep in')
-    w('\t// its channel, into a lake with an island, and out over a weir to the edge of a chasm;')
-    w('\t// the town beside it, its buildings joined by paths; and the cave mouth in the')
-    w('\t// mountains, with a brook running into it. How high each cell is, is in the layout\'s')
-    w('\t// heights: its floor at 0, as the Caverns\' start is.')
+    w('\t// its channel, into a lake with an island, and out of it, winding, to the edge of a chasm;')
+    w('\t// the town beside it, its buildings joined by paths; the cave mouth in the mountains,')
+    w('\t// with a brook, a fork of the river, running into it; and a stone bridge high across')
+    w('\t// the river\'s canyon, trails winding up to it. How high each cell is, is in the')
+    w('\t// layout\'s heights: its floor at 0, as the Caverns\' start is.')
     w('\t// No enemy comes into it (see js/hc/model/GameMap.js: safe).')
     w('\t"safe":true,')
     w('\t"tileGenerator":{')
     w('\t\t"type":"layout", "baseSolid":"earth", "bottom":%g, "ceiling":%g,' % (math.floor(base - 4), math.ceil(top + 1)))
-    w('\t\t// The river: from its spring in the notch, winding through the valley, through the')
+    w('\t\t// The river: from its spring in the canyon, winding through the valley, through the')
     w('\t\t// lake, over the edge of the chasm. Its middle is a deep channel (its edges\' depth,')
-    w('\t\t// less what it\'s cut below them, stands in it), the lake deep behind its weir. And')
-    w('\t\t// the brook, beside it at its head, into the cave mouth\'s drain')
+    w('\t\t// less what it\'s cut below them, stands in it), and so is the lake. The brook\'s a fork')
+    w('\t\t// of it, from the rapids into the cave mouth\'s drain (its spring\'s rate and its buffer')
+    w('\t\t// what the river\'s and the brook\'s were, 4,000 and 800, 5,000 L and 1,000 L)')
     w('\t\t"streams":[')
-    w('\t\t\t{"name":"river", "liquid":"water", "buffer":5000000, "rate":4000, "depth":0.8, "slope":1.5},')
-    w('\t\t\t{"name":"brook", "liquid":"water", "buffer":1000000, "rate":800, "drainRate":2000, "depth":0.4}')
+    w('\t\t\t{"name":"river", "liquid":"water", "buffer":6000000, "rate":4800, "drainRate":2000, "depth":0.8, "slope":1.5}')
     w('\t\t],')
     w('\t\t"layout":{')
     w('\t\t\t"outside":{"wall":"mountain"},')

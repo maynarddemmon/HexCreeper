@@ -379,7 +379,8 @@
         /*  Lays stream s (see Streams, above) on its bed's cells, list ([[x, y, entry]]): each
             cut below its height, deeper the further in from its bank it is, a spring where
             its entry says (a drain too), and laid full of its liquid (none of it from its buffer) as it
-            would stand running steadily, so it starts out as it goes on, rather than its bed
+            would stand running steadily (where it runs out: next to a hole, or at its drains if
+            there's none: a drain takes only so much), so it starts out as it goes on, rather than its bed
             all but dry and its springs' water on its way down it for hundreds of turns. Flow
             (see Flow.js) gives a seventh of each difference in level a turn, and only what's
             over its hold (its liquid's full), so a stream carrying its springs' water stands
@@ -417,7 +418,11 @@
                 },
                 banks = list.filter(([x, y]) => round(x, y).some(([nx, ny]) => !at.has(nx + ',' + ny))),
                 inFrom = spread(banks),
-                outs = list.filter(([x, y, e]) => e.drain || round(x, y).some(([nx, ny]) => cells.isHole(nx, ny))),
+                // (Where it runs out: next to a hole; at a drain only if it runs out nowhere
+                // else, as a drain takes only so much: a fork of it to a drain stands as high
+                // as where it leaves it)
+                holes = list.filter(([x, y]) => round(x, y).some(([nx, ny]) => cells.isHole(nx, ny))),
+                outs = holes.length ? holes : list.filter(([, , e]) => e.drain),
                 up = spread(outs),
                 // (Each cell's bed and lowest bank, mm)
                 bed = new Map(list.map(([x, y, e]) => [x + ',' + y,

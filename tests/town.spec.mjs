@@ -87,7 +87,7 @@ test('a safe map: no enemy steps or jumps into it, or goes after what\'s there; 
     expect(r.unsafeSteps).toBeGreaterThan(0);
 });
 
-test('the river runs steadily in its banks, its middle too deep to wade; the brook into the cave mouth too', async ({page}) => {
+test('the river runs steadily in its banks, its middle too deep to wade; the brook, a fork of it, into the cave mouth\'s drain', async ({page}) => {
     const r = await inTown(page, g => {
         const map = g.gameMap,
             spilt = () => [...map.terrain.values()].filter(t => map.has(t.x, t.y) && (t.mix?.water ?? 0) > 0 && !t.stream).length,
@@ -100,11 +100,13 @@ test('the river runs steadily in its banks, its middle too deep to wade; the bro
         const PER_MM = hc.TERRAIN_CELL_AREA * 1000, c = g.getPlayerCore(),
             deep = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && t.stream === 'river' &&
                 (t.mix?.water ?? 0) / PER_MM / 1000 > g.gameMap.rules.wadeDepth * g.heightOf(c)).length;
-        return {spilt:spilt(), drain:drain?.buffer, springs, deep, buffers:['river', 'brook'].map(b => map.buffers.get(b).ml > 0)};
+        return {spilt:spilt(), drain:drain?.buffer, springs, deep, buffers:[...map.buffers.keys()].filter(b => map.buffers.get(b).ml > 0),
+            drained:(map.terrain.get(g.key(drain.x, drain.y)).mix?.water ?? 0) / PER_MM / 1000};
     });
     expect(r.spilt).toBe(0);
-    expect(r).toMatchObject({drain:'brook', buffers:[true, true]});
-    expect(new Set(r.springs)).toEqual(new Set(['river', 'brook']));
+    // (One stream, one spring: the brook's water is the river's)
+    expect(r).toMatchObject({drain:'river', springs:['river'], buffers:['river']});
+    expect(r.drained).toBeGreaterThan(0.1);
     // (Its deep middle, a swim, a good part of the way)
     expect(r.deep).toBeGreaterThan(40);
 });
@@ -174,11 +176,31 @@ test('dirt paths join every building\'s door, the bridges and the cave mouth; tr
         }
         const rockTrees = [...map.fixtures.values()].filter(f => f.subtype === 'tree' && map.has(f.x, f.y) &&
             map.terrain.get(g.key(f.x, f.y))?.solid === 'granite_boulder').length;
-        return {doors:doors.length, reached:doors.filter(d => seen.has(g.key(d.x, d.y))).length,
+        const planks = [...map.fixtures.values()].filter(f => f.subtype === 'wooden_bridge' && map.has(f.x, f.y)),
+            plankKeys = new Set(planks.map(f => g.key(f.x, f.y))), rows = new Set(), bridges = [];
+        for (const f of planks) {
+            if (rows.has(g.key(f.x, f.y))) continue;
+            const queue = [f];
+            rows.add(g.key(f.x, f.y));
+            for (let i = 0; i < queue.length; i++) {
+                for (const [dx, dy] of hc.hex.dirs) {
+                    const k = g.key(queue[i].x + dx, queue[i].y + dy);
+                    if (plankKeys.has(k) && !rows.has(k)) {
+                        rows.add(k);
+                        queue.push(map.fixtures.get(k));
+                    }
+                }
+            }
+            bridges.push(queue.length);
+        }
+        return {bridges:bridges.length, doors:doors.length, reached:doors.filter(d => seen.has(g.key(d.x, d.y))).length,
             locked:doors.filter(d => d.state.locked).length, rockTrees, facing:[...new Set(doors.map(d => d.facing))]};
     });
     expect(r.doors).toBeGreaterThan(8);
     expect(r).toMatchObject({reached:r.doors, locked:0, facing:[2]});
+    // (Wooden bridges: across the river by the town, two more in the north, one in the
+    // south, and the island's)
+    expect(r.bridges).toBeGreaterThan(4);
     expect(r.rockTrees).toBeGreaterThan(20);
 });
 
@@ -208,7 +230,7 @@ test('the mountains: ground nothing climbs, rising and falling, at least 3 m abo
     expect(r.span).toBeGreaterThan(12);
 });
 
-test('the lake: the river runs through it, its surface level and most of it deep; an island of 11 cells, 4 or 5 out, a wooden bridge to it', async ({page}) => {
+test('the lake: the river runs through it, its surface level once it\'s settled and most of it deep; an island of 11 cells, 4 or 5 out, a wooden bridge to it', async ({page}) => {
     const r = await inTown(page, g => {
         const map = g.gameMap, PER_MM = hc.TERRAIN_CELL_AREA * 1000,
             at = (x, y) => map.has(x, y) ? map.terrain.get(g.key(x, y)) : null,
@@ -220,7 +242,7 @@ test('the lake: the river runs through it, its surface level and most of it deep
                 return out;
             },
             bridgeAt = (x, y) => map.fixtures.get(g.key(x, y))?.subtype === 'wooden_bridge';
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < 300; i++) {
             g.waterworksStep(g.liveMaps());
             g.flowStep(g.liveMaps());
         }
@@ -230,7 +252,9 @@ test('the lake: the river runs through it, its surface level and most of it deep
             core = all.filter(t => within(t.x, t.y, 2).every(([x, y]) => water(at(x, y)))),
             coreKeys = new Set(core.map(t => g.key(t.x, t.y))),
             lake = all.filter(t => within(t.x, t.y, 2).some(([x, y]) => coreKeys.has(g.key(x, y)))),
-            surface = lake.map(t => t.top / hc.TERRAIN_STEPS_PER_METER + depth(t));
+            // (Its surface where it's two cells in from its shore all round: the river's
+            // mouth by it stands higher)
+            surface = core.map(t => t.top / hc.TERRAIN_STEPS_PER_METER + depth(t));
         // (The island: open ground with only water round it)
         const open = t => !!t && !water(t) && !g.isWall(t.x, t.y) && !g.isHole(t.x, t.y),
             seen = new Set(), islands = [];
@@ -286,6 +310,85 @@ test('the lake: the river runs through it, its surface level and most of it deep
     expect(r).toMatchObject({islands:1, island:11, joined:true});
     expect([4, 5]).toContain(r.out);
     expect([4, 5]).toContain(r.bridge);
+});
+
+test('the river\'s banks step down to its water: hardly any higher than all the ground further out, and the outlet from the lake as deep as the rest', async ({page}) => {
+    const r = await inTown(page, g => {
+        const map = g.gameMap, PER_MM = hc.TERRAIN_CELL_AREA * 1000, c = g.getPlayerCore(),
+            at = (x, y) => map.has(x, y) ? map.terrain.get(g.key(x, y)) : null,
+            ground = t => !!t && !t.stream && !g.isWall(t.x, t.y) && !g.isHole(t.x, t.y),
+            water = t => !!t && t.stream === 'river' && !g.isHole(t.x, t.y),
+            round = t => hc.hex.dirs.map(([dx, dy]) => at(t.x + dx, t.y + dy));
+        for (let i = 0; i < 100; i++) {
+            g.waterworksStep(g.liveMaps());
+            g.flowStep(g.liveMaps());
+        }
+        let banks = 0, walls = 0;
+        for (const t of map.terrain.values()) {
+            if (!map.has(t.x, t.y) || !ground(t) || !round(t).some(water)) continue;
+            const out = round(t).filter(n => ground(n) && !round(n).some(water));
+            if (!out.length) continue;
+            banks++;
+            if (t.top > Math.max(...out.map(n => n.top))) walls++;
+        }
+        // (The river's last 20 cells up from the chasm, and how deep the deepest at each)
+        const holes = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && t.stream === 'river' && g.isHole(t.x, t.y)),
+            dist = new Map(holes.map(t => [g.key(t.x, t.y), 0])), queue = [...holes], deepest = [];
+        for (let i = 0; i < queue.length; i++) {
+            const t = queue[i], d = dist.get(g.key(t.x, t.y));
+            if (d) deepest[d] = Math.max(deepest[d] ?? 0, (t.mix?.water ?? 0) / PER_MM / 1000);
+            if (d >= 20) continue;
+            for (const n of round(t)) {
+                if (water(n) && !dist.has(g.key(n.x, n.y))) {
+                    dist.set(g.key(n.x, n.y), d + 1);
+                    queue.push(n);
+                }
+            }
+        }
+        const wade = map.rules.wadeDepth * g.heightOf(c);
+        return {banks, walls, swim:deepest.slice(6, 21).filter(d => d > wade).length};
+    });
+    expect(r.banks).toBeGreaterThan(300);
+    expect(r.walls / r.banks).toBeLessThan(0.1);
+    expect(r.swim).toBeGreaterThan(9);
+});
+
+test('the canyon: a stone bridge 5 long high over where the river starts, and trails up to it from the cave mouth and from the forest, walked without climbing', async ({page}) => {
+    const r = await inTown(page, (g, town) => {
+        const map = g.gameMap, c = g.getPlayerCore(), S = hc.TERRAIN_STEPS_PER_METER, step = g.stepHeightOf(c),
+            at = (x, y) => map.has(x, y) ? map.terrain.get(g.key(x, y)) : null,
+            stone = [...map.fixtures.values()].filter(f => f.subtype === 'stone_bridge' && map.has(f.x, f.y)),
+            isStone = new Set(stone.map(f => g.key(f.x, f.y))),
+            // (Where a piece can walk from cells, step by step, neither climbing nor wading;
+            // over the stone bridge, or not)
+            walk = (from, over) => {
+                const seen = new Set(from.map(([x, y]) => g.key(x, y))), queue = [...from];
+                for (let i = 0; i < queue.length; i++) {
+                    const [x, y] = queue[i], h = g.standingTop(x, y) / S;
+                    for (const [dx, dy] of hc.hex.dirs) {
+                        const nx = x + dx, ny = y + dy, k = g.key(nx, ny), t = at(nx, ny);
+                        if (seen.has(k) || !t || g.isWall(nx, ny) || g.isHole(nx, ny) || (t.stream && !g.rampAt(nx, ny)) ||
+                                (!over && isStone.has(k)) || Math.abs(g.standingTop(nx, ny) / S - h) > step + 1e-9) continue;
+                        seen.add(k);
+                        queue.push([nx, ny]);
+                    }
+                }
+                return seen;
+            },
+            fromCave = walk([town.front[0]], true),
+            // (Its landings: the ends of its row, past it)
+            row = stone.map(f => [f.x, f.y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+            [dx, dy] = [row[1][0] - row[0][0], row[1][1] - row[0][1]],
+            landings = [[row[0][0] - dx, row[0][1] - dy], [row.at(-1)[0] + dx, row.at(-1)[1] + dy]],
+            // (From each landing, not over the bridge: down its trail, to the store)
+            down = landings.map(l => walk([l], false).has(g.key(c.x, c.y)));
+        return {length:stone.length, over:Math.min(...stone.map(f => (g.standingTop(f.x, f.y) - at(f.x, f.y).top) / S)),
+            water:stone.filter(f => at(f.x, f.y).stream === 'river').length, reached:stone.every(f => fromCave.has(g.key(f.x, f.y))),
+            down, climbable:hc.solids.get('mountain').climbable};
+    });
+    expect(r).toMatchObject({length:5, reached:true, down:[true, true], climbable:false});
+    expect(r.water).toBeGreaterThan(1);
+    expect(r.over).toBeGreaterThan(6);
 });
 
 test('the chasm is drawn below the ground round it: as high as the lowest of its rim, less a hole\'s depth', async ({page}) => {
