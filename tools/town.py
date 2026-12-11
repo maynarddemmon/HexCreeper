@@ -12,6 +12,10 @@ from shapes worked out here.
     forks off the river and runs into the cave mouth. Trees cover the ground away from
     the town, part way up the mountains.
 
+Maynard's edits to the file it made (EDITS: the cave mouth higher up, with a path to it,
+paths straightened and one added, trees thinned) are laid over its rows, so it makes the
+file as he left it.
+
 Rows are offset rows of pointy-top hexes, odd rows indented (see
 js/hc/model/map/tile/LayoutTileGenerator.js); how high each cell is goes in the layout's
 heights (a digit a cell). It comes out the same each time (its noise is seeded), so a
@@ -32,6 +36,34 @@ RADIUS = 44.0                   # to the mountains' foot, about (world units: a 
 STEP = 0.3                      # a heights digit (meters)
 HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 rng = random.Random(20261210)
+
+
+# Maynard's edits to the file it made (12-11), laid over its rows: (row, column, character)
+# for each cell, in groups. Keep them when the shapes change; drop one that no longer fits.
+EDITS = [
+    ('The cave mouth, moved up into the mountains, and a path winding up to it through the rock', [
+        (3, 55, '='), (4, 55, ','), (4, 56, ','), (5, 53, ','), (5, 54, ','), (5, 56, ','), (5, 57, ','), (5, 58, ','),
+        (6, 53, ','), (6, 59, ','), (7, 53, ','), (7, 55, 'g'), (7, 59, ','), (8, 54, ','), (8, 60, ','), (9, 58, ','),
+        (9, 59, ','), (12, 53, 'G')
+    ]),
+    ('The paths through the forest, straightened here and there', [
+        (23, 45, 'T'), (24, 46, ','), (29, 42, 'T'), (34, 46, ','), (34, 47, 'T'), (35, 46, ','), (37, 52, 'T'), (38, 52, ','),
+        (41, 55, ','), (42, 55, 't'), (42, 56, ',')
+    ]),
+    ('A path south-east from the town, the trees beside it thinned', [
+        (71, 58, ','), (71, 59, ','), (72, 60, ','), (72, 61, ','), (73, 60, 't'), (73, 61, ','), (74, 61, 't'), (74, 62, ','),
+        (74, 63, ','), (74, 64, ','), (75, 61, 't'), (75, 62, 't'), (75, 64, ','), (75, 65, 't'), (76, 65, ','), (76, 66, 't'),
+        (76, 67, 't'), (77, 64, 't'), (77, 65, ','), (77, 66, ','), (77, 67, ','), (78, 67, 't'),
+        (78, 68, ','), (79, 67, 't'), (79, 68, ','), (79, 69, ','), (80, 67, 't'), (80, 68, 't'), (80, 70, ','), (81, 67, 't'),
+        (81, 70, ','), (81, 71, ','), (81, 72, ','), (82, 71, 't'), (82, 72, 't'), (82, 73, ','), (83, 73, ','), (83, 74, ','),
+        (83, 75, ','), (84, 75, 't'), (84, 76, 't'), (85, 76, 't')
+    ]),
+    ('Trees thinned to meadow', [
+        (42, 58, 't'), (43, 57, 't'), (43, 58, 't'), (49, 29, 't'), (49, 63, 't'), (50, 30, 't'), (50, 64, 't'), (50, 65, 't'),
+        (51, 64, 't'), (51, 65, 't'), (52, 64, 't'), (52, 65, 't'), (56, 28, 't'), (57, 28, 't'), (58, 64, 't'), (59, 63, 't'),
+        (69, 30, 't'), (71, 31, 't'), (77, 55, 't'), (77, 56, 't')
+    ])
+]
 
 
 def world(r, c):
@@ -529,12 +561,13 @@ def main(out):
         v['h'] += shift
     lows = [v['h'] for v in cells.values() if not v['wall']]
     base = math.floor(min(lows) / STEP) * STEP
+    edits = {(r, c): ch for _, group in EDITS for r, c, ch in group}
     rows, hrows, used = [], [], set()
     for r in range(H):
         cs, hs = [], []
         for c in range(W):
             v = cells[(r, c)]
-            ch = char(v, (r, c))
+            ch = edits.get((r, c)) or char(v, (r, c))
             used.add(ch)
             cs.append(ch)
             if ch == 'M':
