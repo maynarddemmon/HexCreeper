@@ -1,6 +1,6 @@
 /* global put */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, button, T, CLOSE} from './helpers.mjs';
 
 /*  Teleporters (see Teleporters.js): a map file's teleporters, where a step into one lands,
     and what it does to a piece of yours that goes through. */
@@ -335,7 +335,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
     expect(r.back).toEqual(['caverns_2', 'caverns_2', true, ['caverns_2', 'ice_caverns']]);
 });
 
-test('in the ice caverns, the info panel shows their seed; the lower caverns\' goal only with the preference', async ({page}) => {
+test('in the ice caverns, the info panel shows their name, and Settings the game\'s seed; the lower caverns\' goal only with the preference', async ({page}) => {
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
@@ -352,11 +352,14 @@ test('in the ice caverns, the info panel shows their seed; the lower caverns\' g
         hc.view.draw();
         done();
     })));
-    const r = await page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.gameMap.seed,
+    const r = await page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.seed,
         hc.app.game.combatLog.map(e => e.kind).includes('enter-map')]);
     expect(r[0]).toBe('ice_caverns');
     expect(r[2]).toBe(true);
-    await expect(page.getByText(`Ice Caverns · seed ${r[1]}`, {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText('Ice Caverns', {exact:true}).filter({visible:true})).toBeVisible();
+    await button(page, T('tip-settings')).click();
+    await expect(page.locator('[data-seed]').filter({visible:true})).toHaveText(String(r[1])); // (the game's, 5)
+    await button(page, CLOSE).click();
     const elsewhere = page.getByText(/^Lower Caverns: .*The Way Down/).filter({visible:true});
     await expect(elsewhere).toHaveCount(0);
     await page.evaluate(() => hc.settings.set('otherMapsGoals', true));

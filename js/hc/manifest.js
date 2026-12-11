@@ -173,7 +173,7 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'BoardModes.js').provides('hc.boardModes').requires('hc.view');
     file(VIEW_ROOT + 'LogText.js').provides('hc.logText').requires('hc.VAR_XP','hc.VAR_LEVEL');
     file(VIEW_ROOT + 'SettingsDialog.js').provides('hc.SettingsDialog','hc.SettingsList').requires(
-        'hc.AckDialog','hc.settings','hc.ToggleBtn','hc.WideView'
+        'hc.AckDialog','hc.settings','hc.ToggleBtn','hc.IconBtn','hc.WideView'
     );
     file(VIEW_ROOT + 'MapsDialog.js').provides('hc.MapsDialog').requires(
         'hc.AckDialog','hc.maps','hc.UnderlineBtn','hc.WideView'

@@ -918,7 +918,7 @@
         }),
         
         /*  The selected piece (its name and level, and the turn; then bars for its AP, HP,
-            thirst, hunger, fatigue, load and XP), the map and its seed, and the map's goals
+            thirst, hunger, fatigue, load and XP), the map (its seed is in Settings), and the map's goals
             and penalties with how each stands. */
         InfoPanel = new JSClass('InfoPanel', View, {
             initNode: function(parent, attrs) {
@@ -950,11 +950,7 @@
                 const self = this,
                     sel = game.getSelected(),
                     bars = self.bars;
-                // (The current map's name, and its seed: its own, or the game's, see Game.Maps in
-                // play)
-                const shownSeed = game.gameMap.seed ?? game.seed ?? i18n('info-none');
-                self.mapInfo.update(game.gameMap.def ? i18n('info-map-value', game.gameMap.name, shownSeed) :
-                    i18n('info-none'));
+                self.mapInfo.update(game.gameMap.def ? game.gameMap.name : i18n('info-none'));
                 // (Each bar not shown now hidden: see HudBar.show)
                 const showing = new Set(),
                     show = (bar, ...args) => {
@@ -1478,7 +1474,7 @@
         
         openSettings: () => {
             settingsDialog ??= new pkg.SettingsDialog(appView);
-            settingsDialog.show();
+            settingsDialog.show(game.seed);
             return settingsDialog;
         },
         

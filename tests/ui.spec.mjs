@@ -65,6 +65,32 @@ test('keys are ignored while a dialog is open', async ({page}) => {
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
 });
 
+test('Settings shows the game\'s seed, and its button copies it (or says it couldn\'t)', async ({page}) => {
+    await startGame(page);
+    // (A clipboard that keeps what it's given, or refuses)
+    await page.evaluate(() => {
+        window.copied = [];
+        window.refuse = false;
+        Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+            writeText: text => window.refuse ? Promise.reject(new Error('no')) : Promise.resolve(window.copied.push(text))
+        }});
+    });
+    const seed = String(await page.evaluate(() => hc.app.game.seed));
+    await button(page, T('tip-settings')).click();
+    await expect(page.getByText(T('settings-game'), {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.locator('[data-seed]').filter({visible:true})).toHaveText(seed);
+    
+    await button(page, T('lbl-copy-seed')).click();
+    await expect(page.getByText(T('settings-seed-copied'), {exact:true}).filter({visible:true})).toBeVisible();
+    expect(await page.evaluate(() => window.copied)).toEqual([seed]);
+    await expect(page.getByText(T('settings-seed-copied'), {exact:true}).filter({visible:true})).toHaveCount(0); // (after a while)
+    
+    await page.evaluate(() => {window.refuse = true;});
+    await button(page, T('lbl-copy-seed')).click();
+    await expect(page.getByText(T('settings-seed-not-copied'), {exact:true}).filter({visible:true})).toBeVisible();
+    expect(await page.evaluate(() => window.copied)).toEqual([seed]);
+});
+
 test('New Game shows the map\'s brief, which warns once the game has started', async ({page}) => {
     await startGame(page);
     const warning = page.getByText(T('brief-abandons')).filter({visible:true});
@@ -428,7 +454,7 @@ test('the selection stays on a piece after it moves', async ({page}) => {
     expect(r).toEqual([true, false, 2]); // a can't move again, but stays selected
 });
 
-test('the info panel: the map and seed on a line, then the selected piece\'s name, level and bars', async ({page}) => {
+test('the info panel: the map on a line (its seed is in Settings), then the selected piece\'s name, level and bars', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
@@ -436,10 +462,11 @@ test('the info panel: the map and seed on a line, then the selected piece\'s nam
         g.setNeed(c, 'thirst', 0);
         g.setHp(c, 1);
         hc.view.draw();
-        return [g.gameMap.name, g.seed, g.maxHpOf(c), g.needBounds(c, 'thirst').max / 100];
+        return [g.gameMap.name, g.maxHpOf(c), g.needBounds(c, 'thirst').max / 100];
     });
-    const [map, seed, maxHp, maxThirst] = r;
-    await expect(page.getByText(`${map} · seed ${seed}`, {exact:true})).toBeVisible();
+    const [map, maxHp, maxThirst] = r;
+    await expect(page.getByText(map, {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/seed/i).filter({visible:true})).toHaveCount(0);
     await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 1), {exact:true})).toBeVisible();
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     for (const label of ['AP', 'HP', 'Thirst', 'Hunger', 'Fatigue', 'XP']) await expect(bar(label)).toBeVisible();

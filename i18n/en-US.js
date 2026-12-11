@@ -111,7 +111,6 @@ myt.I18N.setDictionary({
 
 // Info Panel
 "info-map":"Map",
-"info-map-value":"$0 · seed $1",
 "info-goal-elsewhere":"$0: $1",
 "info-selected":"Selected",
 "info-selected-value":"$0 · level $1 · turn $2",
@@ -256,6 +255,12 @@ myt.I18N.setDictionary({
 "btn-maps":"Maps",
 
 // Settings
+"settings-game":"This Game",
+"settings-seed":"Seed",
+"settings-seed-note":"The same seed makes the same maps: copy it to share it.",
+"settings-seed-copied":"Copied",
+"settings-seed-not-copied":"Couldn't copy it",
+"lbl-copy-seed":"Copy the seed",
 "settings-note":"Changes apply at once, and are kept for every map.",
 "settings-group-display":"Display",
 "setting-combatLog":"Show the combat log",

@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-11
+- **The seed moved to Settings** (Maynard): the info panel's map line has only the map's name now; the Settings dialog shows the game's seed (the one a new game is given, not the current map's own, as the info panel showed), with a copy button (Lucide's `copy` icon) that says "Copied", or that it couldn't.
 - **One set of rules for a game** (Maynard): every map in a game has the game's rules, the first map's (its file's over the defaults), the same object (`Game.rules`); a map reached from it that gives its own has them left out, with a warning. A save keeps them once (one from before loads with its first map's). Seeds are as they were: each map's from the game's and its id, so one seed lays every map out the same, and maps made by the same generator aren't alike.
 
 ## 2026-12-10
