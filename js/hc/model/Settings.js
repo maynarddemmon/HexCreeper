@@ -234,6 +234,11 @@
             rexpr('firstAidDifficulty', ['amount', 'crit']),
             rexpr('firstAidBonus', SKILL_USE_VARS),
             rexpr('lockPickBreak', ['skill']),
+            // Trade (see Trade.js): what buying costs and selling fetches (of what it's worth,
+            // and Haggle's value), and the XP a trade earns (of its price)
+            rexpr('buyPrice', ['value', 'haggle']),
+            rexpr('sellPrice', ['value', 'haggle']),
+            rexpr('haggleXp', ['price']),
             rexpr('apPool', STAT_VARS),
             rexpr('apRecovery', STAT_VARS),
             rexpr('apInitiative', STAT_VARS),

@@ -6,8 +6,8 @@
     to 0, and is in a condition (items.json5's itemConditions: the first whose min it's
     at least): perfect, good, fair, poor, battered, broken. A condition adds its accuracy
     to the attacks it's used in (see Attacks.accuracyOf) and its damage to their damage
-    (see Combat.damageParts), and multiplies its armor by its armor (see
-    Combat.armorFor). It's in the item's name but for the first ("long sword (fair)": see
+    (see Combat.damageParts), multiplies its armor by its armor (see Combat.armorFor),
+    and its kind's value by its value (see Trade.itemValue). It's in the item's name but for the first ("long sword (fair)": see
     Items.itemName). A broken weapon is an improvised one (items.json5's brokenWeapon:
     its damage, no penetration, reach or shots, the skill of its subcategory: see
     weaponOf, Attacks.attackingWith, Skills.attackSkill); a broken digging tool is no
@@ -38,7 +38,7 @@
         // [min, max] of durabilities (0 to WHOLE)
         isRange = range(intBetween(0, WHOLE));
     
-    let conditions = [],        // [{name, min, accuracy, damage, armor, broken}], from the best
+    let conditions = [],        // [{name, min, accuracy, damage, armor, value, broken}], from the best
         brokenWeapon = null;    // {damage, subcategory}
     
     pkg.durability = {
@@ -57,15 +57,16 @@
                         ['min', intBetween(0, WHOLE)],
                         ['accuracy', num(c.accuracy ?? 0), 'should be ' + num.says],
                         ['damage', num(c.damage ?? 0), 'should be ' + num.says],
-                        ['armor', nonNeg(c.armor ?? 1), 'should be ' + nonNeg.says]
-                    ]) : at.bad('should be {name, min, accuracy, damage, armor, broken, repair}', c);
+                        ['armor', nonNeg(c.armor ?? 1), 'should be ' + nonNeg.says],
+                        ['value', nonNeg(c.value ?? 1), 'should be ' + nonNeg.says]
+                    ]) : at.bad('should be {name, min, accuracy, damage, armor, value, broken, repair}', c);
                 if (!ok) {
                     problems.push(...at.list);
                 } else {
                     const r = c.repair;
                     conditions.push({
                         name:c.name, min:c.min, accuracy:c.accuracy ?? 0, damage:c.damage ?? 0, armor:c.armor ?? 1,
-                        broken:!!c.broken,
+                        value:c.value ?? 1, broken:!!c.broken,
                         // (How hard it is to repair something up to it: see Repair.js)
                         repair:isObj(r) && Number.isFinite(r.difficulty) ? {difficulty:r.difficulty, workshop:!!r.workshop} :
                             {difficulty:10, workshop:false}

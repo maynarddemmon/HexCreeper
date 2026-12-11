@@ -126,6 +126,7 @@
         SKILL_WEAPONSMITHING:'weaponsmithing',  // what repairing a weapon is (see Repair.js)
         SKILL_ARMORSMITHING:'armorsmithing',    // armor or a shield
         SKILL_TINKERING:'tinkering',            // a digging tool
+        SKILL_HAGGLE:'haggle',                  // what buying and selling earn XP for (see Trade.js)
         
         // Move Modes (see Movement.js)
         MOVE_MODES:['fixed', 'free', 'follow'],

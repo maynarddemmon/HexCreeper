@@ -17,6 +17,7 @@
         Needs.js      thirst, hunger, fatigue and rest
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
+        Trade.js      buying and selling at a shop
         Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
@@ -61,7 +62,7 @@
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
-            pkg.Repair, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
         ],
         

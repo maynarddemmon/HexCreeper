@@ -329,6 +329,11 @@
 	//     (capacity mL of the fluid, an item that's a fluid), filling back up refill mL a
 	//     turn (0 if not given): your pieces next to it can drink from it and fill flasks
 	//     from it, and it's drawn as a pool on its top: a font.
+	//   shop: {"restock":n, "buys":[categories]}: it's a shop (a store's counter: see
+	//     js/hc/model/Trade.js), with an inventory: its contents are its stock, new, rolled
+	//     again every n turns. A piece of yours next to it buys what's in it, and sells it
+	//     what it carries of the item categories it buys (see items.json5: value), in the
+	//     Inventory. Nothing in it can be got at any other way.
 	// Maps choose which kinds of each type they place (their tile generator's attrs; see
 	// js/hc/model/map/tile/ProximityTileGenerator.js and CavernsTileGenerator.js).
 	"fixtures":{
@@ -611,6 +616,54 @@
 			],
 			"fillColor":"#9a7448",
 			"borderColor":"#5a4028"
+		},
+		// A shop (see "shop" above): its contents are its stock. It can't be broken (no hp).
+		"store_counter":{
+			"type":"feature",
+			"name":"General store",
+			"description":"A shopkeeper's counter, stocked with supplies for the caves: buy and sell here (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"mushroom_jerky", "count":[4, 8]},
+				{"kind":"centipede_jerky", "count":[3, 6]},
+				{"kind":"flask", "count":[1, 2], "contents":[{"kind":"ale", "count":250}]},
+				{"kind":"vial", "count":[1, 3], "contents":[{"kind":"holy_water", "count":50}]},
+				{"kind":"canteen", "count":[1, 2], "contents":[{"kind":"water", "count":1000}]},
+				{"kind":"water_skin", "chance":50},
+				{"kind":"bandage", "count":[3, 6]},
+				{"kind":"lock_pick", "count":[2, 4]},
+				{"kind":"rag", "count":[3, 6]},
+				{"kind":"belt_pouch", "count":[1, 2]},
+				{"kind":"quiver"},
+				{"kind":"sling_stone", "count":[10, 20]},
+				{"kind":"arrow", "count":[10, 20]},
+				{"kind":"dart", "count":[5, 10]},
+				{"kind":"dagger", "count":[1, 2]},
+				{"kind":"short_sword"},
+				{"kind":"club"},
+				{"kind":"spear"},
+				{"kind":"sling"},
+				{"kind":"short_bow", "chance":50},
+				{"kind":"wooden_shield"},
+				{"kind":"leather_armor"},
+				{"kind":"leather_gloves"},
+				{"kind":"leather_boots"},
+				{"kind":"weaponsmith_kit"},
+				{"kind":"armorsmith_kit"},
+				{"kind":"tinker_kit"}
+			],
+			"shop":{
+				"restock":500,
+				"buys":["food", "drink", "weapon", "armor", "ammo", "tool", "medical", "material", "container"]
+			},
+			"fillColor":"#8a6a44",
+			"borderColor":"#4a3420"
 		},
 		
 		// What grows (to harvest: see "harvest" above)

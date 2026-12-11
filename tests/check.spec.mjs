@@ -108,7 +108,7 @@ test('a bad item, fixture or condition is refused with what\'s wrong with it: ea
     expect(r.durability).toEqual([
         'itemConditions[1].name: should be text (it\'s missing)',
         'itemConditions[1].min: should be a whole number from 0 to 100 (it\'s 150)',
-        'itemConditions[2]: should be {name, min, accuracy, damage, armor, broken, repair} (it\'s 5)',
+        'itemConditions[2]: should be {name, min, accuracy, damage, armor, value, broken, repair} (it\'s 5)',
         'brokenWeapon.damage: should be dice by damage type ({"bludgeoning":[1, 2]}) (it\'s {"bludgeoning":[1,200]})',
         'brokenWeapon.subcategory: should be text (it\'s missing)'
     ]);

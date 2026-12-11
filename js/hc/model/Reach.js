@@ -4,7 +4,8 @@
     A fixture can be a holder too: a container (a chest, a table: see Fixtures.js). What a
     piece of yours can get at (its reach: see reachHolders) is what it carries, the ground
     under it, and the containers you know of on its cell or next to it (what's in one only
-    while its access allows: an open chest), and what's in all those, all the way down;
+    while its access allows: an open chest; never what's in a shop, which is only bought:
+    see Trade.js), and what's in all those, all the way down;
     only so far up and down (see Terrain.reachOf), but further down, it can put things
     there.
     Whatever it can get at it can take (into what it carries), drop (onto the ground under
@@ -26,7 +27,8 @@
         /*  The holders piece p can get at, each {ref, holder, open, dir, down}: itself (ref
             'piece'), the ground under it ('ground': with nothing on it, one that isn't
             kept), and the fixtures you know of with an inventory on its cell or next to it
-            ('fixture:x,y'), open if they can be got at now (see fixtureOpen), the ground
+            ('fixture:x,y'), open if they can be got at now (see fixtureOpen; a shop, with
+            shop, never: what's in it is bought, see Trade.js), the ground
             next to it where there's something ('near:x,y': all of it), and your other pieces
             next to it ('party:id': what they carry; what they have equipped stays theirs,
             as what's worn on a corpse: see moveProblem). dir: where it is, an index into
@@ -48,7 +50,11 @@
             for (const {x, y, at} of [{x:p.x, y:p.y, at:{dir:-1}}, ...around]) {
                 const f = at ? this.fixtureAt(x, y) : null;
                 if (f?.inventory) {
-                    out.push({ref:'fixture:' + f.x + ',' + f.y, holder:f, open:this.fixtureOpen(f), ...at});
+                    const shop = !!this.fixtureType(f).shop;
+                    out.push({
+                        ref:'fixture:' + f.x + ',' + f.y, holder:f, open:!shop && this.fixtureOpen(f),
+                        ...shop ? {shop} : {}, ...at
+                    });
                 }
             }
             // What's on the ground next to it

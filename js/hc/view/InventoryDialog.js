@@ -123,8 +123,9 @@
             action names it (its label is "btn-" + action), with tip as its tooltip, or
             problem if it can't be done (then it's disabled); with an icon in ICONS, that in
             place of its label (which names it for screen readers). Its element has
-            data-action, and data-item or data-holder (what it's for). */
-        actionBtn = (cell, action, tip, problem, onClick, data, layout = false) => {
+            data-action, and data-item or data-holder (what it's for). With text, a text
+            button says that in place of its label. */
+        actionBtn = (cell, action, tip, problem, onClick, data, layout = false, text = i18n('btn-' + action)) => {
             const iconName = ICONS[action],
                 attrs = {
                     ...layout ? {} : {align:'center'}, valign:'middle', disabled:!!problem, tooltip:problem || tip
@@ -135,7 +136,7 @@
                         ...attrs, icon:iconName, iconSize:ICON_SIZE, label:i18n('btn-' + action),
                         width:ICON_BTN_WIDTH, height:ROW_HEIGHT - 2
                     }, mixins) :
-                    new UnderlineBtn(cell, {...attrs, fontSize:fontSizeMedium, text:i18n('btn-' + action)}, mixins);
+                    new UnderlineBtn(cell, {...attrs, fontSize:fontSizeMedium, text}, mixins);
             Object.assign(btn.getIDE().dataset, {action, ...data});
             return btn;
         },
@@ -224,9 +225,10 @@
                     ''); eased: whether it's equipped, counting for less (shown green);
                     count: a container's count against its limit, in words, or null; rows:
                     what's in it, likewise; actions: {take,
-                    drop, transfer, equip, consume, fill, pour, collect}, each why it can't
-                    be done, '' if it can, if it's offered: equip is Equip, or Unequip for
-                    what's equipped; consume Eat, or Drink for a fluid); fillFrom: the refs of
+                    drop, transfer, equip, consume, fill, pour, collect, buy, sell}, each why
+                    it can't be done, '' if it can, if it's offered: equip is Equip, or
+                    Unequip for what's equipped; consume Eat, or Drink for a fluid; buy and
+                    sell, at a shop, say price, what all of it costs or fetches); fillFrom: the refs of
                     the sources it could be filled from (Fill asks which, if there's more
                     than one), in the order to
                     show them unsorted (see Items.inventoryOrder). A section for a stream
@@ -234,6 +236,8 @@
                     it can't be drunk from, or '') and note (what to say in place of its
                     rows: an I18N key, or [key, ...its values]); so does one below the
                     piece (somewhere to put things, what's in it out of reach), shut or not.
+                    A shop's section has shop (true): its rows are its stock, each only to
+                    buy, and nothing goes in it with a Transfer (see Trade.js).
                 onSheet()   switches to the piece's character sheet (Character, on the
                     left of the footer)
                 onEndTurn()  ends the turn (Space), the dialog staying open
@@ -245,16 +249,18 @@
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
-                    drinkFrom, fill, fillFrom, pour}: each action's tooltip, of what it's for
-                    in words (and its id, or for drinkFrom the source's ref; for fillFrom,
-                    the source's title)
+                    drinkFrom, fill, fillFrom, pour, buy, sell}: each action's tooltip, of
+                    what it's for in words (and its id, or for drinkFrom the source's ref;
+                    for fillFrom, the source's title; for buy and sell, its price, and
+                    whether it's a stack)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
                 fillProblem(id, ref)  why item id can't be filled from the source ref names
-                quantity(action, id, ref)  for take, drop or transfer (to holder ref):
-                    {count, fits, label}, how many of item id there are, how many of them
-                    can go, and what it is in words; or null (see move)
+                quantity(action, id, ref)  for take, drop, transfer (to holder ref), buy or
+                    sell: {count, fits, label, text}, how many of item id there are, how
+                    many of them can go (or be bought: there's room and gold for), what it is
+                    in words, and what to say (if not "There are..."); or null (see move)
                 onAction(action, id, ref, count)  does an action (take, drop, transfer,
-                    equip, unequip, eat, drink, fill, pour or drinkFrom): to item id (to
+                    equip, unequip, eat, drink, fill, pour, drinkFrom, buy or sell): to item id (to
                     holder ref, for transfer; from source ref, for fill, if given; no more
                     than count of it, if given), or for drinkFrom, to ref */
         show: function(opts) {
@@ -303,7 +309,7 @@
                         self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
                         self._quantityDialog.show({
                             title:i18n('dlg-qty-' + action),
-                            text:i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
+                            text:q.text ?? i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
                             max:q.fits,
                             onConfirm:count => onAction(action, id, ref, count),
                             returnFocus:self
@@ -334,7 +340,7 @@
                         cell = id => view.getRef(id),
                         item = {item:row.id},
                         x = CELL_PAD + depth * INDENT,
-                        {take, drop, transfer, equip, consume, fill, pour, soak, wring, suck, repair, collect} = row.actions;
+                        {take, drop, transfer, equip, consume, fill, pour, soak, wring, suck, repair, collect, buy, sell} = row.actions;
                     cell('type').addText(CELL_PAD, row.type, {textColor:colorTextMuted});
                     if (row.container) toggleBtn(cell('name'), x, row.label, row.expanded, () => toggle(row.id), item);
                     // (A container's count, of the most it holds, after it)
@@ -392,9 +398,18 @@
                             cell('take'), 'take', tips.take(row.label, row.stack), take, move('take', row.id), item
                         );
                     }
-                    // Eat or Drink, and Fill (choosing from where, if there's more than one) and
-                    // Pour
+                    // Buy (what's in a shop) or Sell (to a shop: see Trade.js), each saying what
+                    // all of it costs or fetches; of a stack, as many as you choose. Eat or
+                    // Drink, and Fill (choosing from where, if there's more than one) and Pour
                     const uses = [];
+                    for (const [action, problem] of [['buy', buy], ['sell', sell]]) {
+                        if (problem != null) {
+                            uses.push([
+                                action, tips[action](row.label, row.price, row.stack), problem, move(action, row.id),
+                                i18n('btn-' + action + '-price', row.price)
+                            ]);
+                        }
+                    }
                     if (consume != null) {
                         const action = row.fluid ? 'drink' : 'eat';
                         uses.push([action, tips[action](row.label, row.id), consume, act(action, row.id)]);
@@ -425,14 +440,14 @@
                     }
                     if (uses.length) {
                         const group = useGroup(cell('use'));
-                        uses.forEach(([action, tip, problem, onClick], i) => {
+                        uses.forEach(([action, tip, problem, onClick, text], i) => {
                             if (i) {
                                 new Text(group, {
                                     valign:'middle', text:ICON_SEPARATOR, fontSize:fontSizeMedium,
                                     textColor:colorTextMuted
                                 });
                             }
-                            actionBtn(group, action, tip, problem, onClick, item, true);
+                            actionBtn(group, action, tip, problem, onClick, item, true, text);
                         });
                     }
                     if (drop != null) {
@@ -519,8 +534,9 @@
                             );
                         }
                     } else if (moving) {
-                        // (A stream isn't somewhere to put anything.)
-                        if (section.drink == null && !section.group) here(useGroup(hdrs.use), section.ref, data);
+                        // (A stream isn't somewhere to put anything, nor a shop: what's sold to it is
+                        // sold, see Trade.js)
+                        if (section.drink == null && !section.group && !section.shop) here(useGroup(hdrs.use), section.ref, data);
                     } else if (section.drink != null) {
                         actionBtn(
                             useGroup(hdrs.use), 'drink', tips.drinkFrom(section.title, section.ref), section.drink,

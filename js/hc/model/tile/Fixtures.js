@@ -107,6 +107,12 @@
       left), round its cell (a puffball fungus).
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
+    - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
+      an inventory. What's in it is its stock, its contents, new (not worn), rolled when
+      it's made and again every restock turns (restockAt, saved: see tickFixtures),
+      dropping what was there. It can't be got at but by buying (nothing in it taken,
+      eaten, drunk or filled from, nothing put in it but by selling). buys: the item
+      categories it buys (see items.json5: itemCategories).
     - holds: {"fluid", "capacity", "refill"}: it holds a liquid (a font, a basin): made
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
@@ -276,6 +282,11 @@
             (v.refill === undefined || (Number.isFinite(v.refill) && v.refill >= 0)) ?
                 {fluid:v.fluid, capacity:v.capacity, refill:v.refill ?? 0} : undefined,
         
+        // (A shop's: see above)
+        parseShop = v => v === undefined ? null :
+            isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) ?
+                {restock:v.restock, buys:[...v.buys]} : undefined,
+        
         // (A spring's or a drain's: see above)
         parseFlow = v => v === undefined ? null : pkg.isObj(v) && nonNeg(v.rate ?? 0) ?
             {rate:v.rate ?? 0} : undefined,
@@ -332,6 +343,7 @@
                     holds:parseHolds(e.holds),
                     workshop:e.workshop === undefined ? null :
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
+                    shop:parseShop(e.shop),
                     ramp:e.ramp ?? false,
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
@@ -390,6 +402,8 @@
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
+                    ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories)}'],
+                    ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
                     ['deckLines', isNatNum(own.deckLines), 'should be ' + check.nat.says],
@@ -459,7 +473,8 @@
             known), with its pool and magnitude rolled (by rng), not yet revealed: {x, y,
             type, subtype, pool, magnitude, uses, revealedAt, shown}, and hp and state (a
             copy of its kind's) if its kind has them, a facing (by rng) if it's orientable,
-            and an inventory, holding its contents (by rng), if it's a container; locked,
+            and an inventory, holding its contents (by rng; worn, but a shop's stock), if
+            it's a container, and a shop's restockAt; locked,
             with a lockDifficulty (by rng), as often as its lock says, if it has one. pool:
             what's left, or null if infinite; magnitude: what it gives, or null for all
             that's left; revealedAt: the turn it was revealed, or null; shown: whether its
@@ -481,8 +496,9 @@
             }
             if (kind.inventory) {
                 f.inventory = {items:[]};
-                this.rollItems(f, kind.contents, rng, CONTENTS_WORN); // (see Durability.js)
+                this.rollItems(f, kind.contents, rng, kind.shop ? null : CONTENTS_WORN); // (see Durability.js)
             }
+            if (kind.shop) f.restockAt = this.turn + kind.shop.restock;
             this.startDecay(f, {x, y}); // (in its hex)
             return f;
         },
@@ -972,8 +988,9 @@
         },
         
         /*  At the end of a turn: the current map's fixtures whose countdown (from when they
-            were revealed) has run out are gone, and what was harvested that's due to grow
-            back has (see SkillUses.js). */
+            were revealed) has run out are gone, what was harvested that's due to grow back
+            has (see SkillUses.js), what holds a liquid fills back up, and a shop that's due
+            to restocks (see restock). */
         tickFixtures: function() {
             for (const t of [...this.gameMap.own(this.gameMap.fixtures)]) {
                 // (What's been harvested grows back: see SkillUses.js)
@@ -982,6 +999,8 @@
                     delete t.regrowAt;
                 }
                 // (What holds a liquid fills back up: see holds)
+                // (A shop restocks: see shop)
+                if (t.restockAt != null && this.turn >= t.restockAt) this.restock(t);
                 const holds = this.fixtureType(t).holds;
                 if (holds?.refill > 0) {
                     const room = holds.capacity - this.heldMl(t);
@@ -998,6 +1017,15 @@
                     }
                 }
             }
+        },
+        
+        /*  Shop f's stock is rolled again (see shop), what was there gone, and it's next
+            rolled restock turns from now. */
+        restock: function(f) {
+            const kind = this.fixtureType(f);
+            f.inventory = {items:[]};
+            this.rollItems(f, kind.contents, Math.random);
+            f.restockAt = this.turn + (kind.shop?.restock ?? Infinity);
         },
         
         /*  How much liquid fixture f holds (see holds), in mL (0 for one that holds none). */

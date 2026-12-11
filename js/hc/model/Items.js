@@ -83,6 +83,9 @@
                    into a kind that stacks is as many of it, else one; what was in it goes
                    into what held it (a piece's, or the ground under it, if it can't
                    carry it)
+        value      what one is worth, in coins (a gold coin's is 1), or for a fluid, a
+                   liter of it: what a shop buys and sells it by (see Trade.js). Without
+                   one, it can't be bought or sold (a fluid's is 0)
     Entries can extend others (see Subtypes.js).
     
     An item is plain data, saved with the game: {id, kind, count}, count being how many
@@ -191,7 +194,7 @@
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
                     adjective = null,
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
-                    soaks = FLUID_FLOW.soaks
+                    soaks = FLUID_FLOW.soaks, value = null
                 } = entry,
                 decay = parseDecay(entry.decay),
                 spill = parseSpill(entry.spill, entry.fluid === true),
@@ -250,7 +253,8 @@
                     ['film', nonNeg(film), 'should be ' + nonNeg.says],
                     ['evaporates', nonNeg(evaporates), 'should be ' + nonNeg.says],
                     ['soaks', nonNeg(soaks) && soaks >= 0 && soaks <= 1, 'should be a number from 0 to 1'],
-                    ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid']
+                    ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid'],
+                    ['value', value === null || nonNeg(value), 'should be ' + nonNeg.says]
                 ]) && equip !== undefined; // (parseEquip says why it isn't)
             return ok ? {
                 plural:entry.plural || entry.name + 's',
@@ -261,7 +265,7 @@
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                healsCrit, flow, film, evaporates, soaks, spill
+                healsCrit, flow, film, evaporates, soaks, spill, value
             } : null;
         },
         

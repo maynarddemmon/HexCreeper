@@ -8,7 +8,7 @@
 	// condition: a test of durability gives them.)
 	"itemConditions":[
 		{"name":"perfect","min":100},{"name":"good","min":75},{"name":"fair","min":50},{"name":"poor","min":25},
-		{"name":"battered","min":1},{"name":"broken","min":0,"armor":0,"broken":true}
+		{"name":"battered","min":1},{"name":"broken","min":0,"armor":0,"value":0,"broken":true}
 	],
 	"character":{
 		"backgrounds":[[1,"*"]]

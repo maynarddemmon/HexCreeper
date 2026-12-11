@@ -9,6 +9,9 @@
 	//   weight:    in grams; if not given, its volume times its material's density
 	//              (grams a cubic centimeter)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
+	//   value:     what one is worth, in coins (a gold coin's is 1), or for a fluid, a
+	//              liter of it: what a shop buys and sells it by (see js/hc/model/Trade.js).
+	//              Without one, it can't be bought or sold.
 	//   stack:     the most that make one stack (1 if not given: it doesn't stack)
 	//   autocollect: true if a new stack of it starts flagged to auto-collect (false if
 	//              not given; see js/hc/model/Collect.js): one of your pieces carrying one
@@ -140,7 +143,8 @@
 	// (weapons, armor, shields, tools) has a durability, 100 down to 0, and is in the first
 	// of these conditions whose "min" it's at least: "accuracy", what it adds to its
 	// attacks' accuracy (a weapon); "damage", to their damage (its first type's, as the
-	// damage bonus is); "armor", what its armor is multiplied by. Shown in its name ("long
+	// damage bonus is); "armor", what its armor is multiplied by; "value", what its value
+	// is (1 if not given). Shown in its name ("long
 	// sword (fair)"), but for the first. One at "broken" is an improvised weapon
 	// ("brokenWeapon": its damage and the subcategory, so the skill, it's used with), its
 	// armor gone, a digging tool no longer one. How a kind wears is its "durability"
@@ -150,12 +154,12 @@
 	// (a skill check's), and "workshop":true if that takes a workshop (a forge), not a kit:
 	// from broken, and to perfect.
 	"itemConditions":[
-		{"name":"perfect",  "min":100, "accuracy":1,  "damage":0,  "armor":1.1,  "repair":{"difficulty":22, "workshop":true}},
-		{"name":"good",     "min":75,  "accuracy":-1, "damage":0,  "armor":1,    "repair":{"difficulty":14}},
-		{"name":"fair",     "min":50,  "accuracy":-2, "damage":-1, "armor":0.75, "repair":{"difficulty":10}},
-		{"name":"poor",     "min":25,  "accuracy":-4, "damage":-2, "armor":0.5,  "repair":{"difficulty":8}},
-		{"name":"battered", "min":1,   "accuracy":-6, "damage":-3, "armor":0.25, "repair":{"difficulty":18, "workshop":true}},
-		{"name":"broken",   "min":0,   "accuracy":0,  "damage":0,  "armor":0, "broken":true}
+		{"name":"perfect",  "min":100, "accuracy":1,  "damage":0,  "armor":1.1,  "value":1,    "repair":{"difficulty":22, "workshop":true}},
+		{"name":"good",     "min":75,  "accuracy":-1, "damage":0,  "armor":1,    "value":0.85, "repair":{"difficulty":14}},
+		{"name":"fair",     "min":50,  "accuracy":-2, "damage":-1, "armor":0.75, "value":0.6,  "repair":{"difficulty":10}},
+		{"name":"poor",     "min":25,  "accuracy":-4, "damage":-2, "armor":0.5,  "value":0.4,  "repair":{"difficulty":8}},
+		{"name":"battered", "min":1,   "accuracy":-6, "damage":-3, "armor":0.25, "value":0.25, "repair":{"difficulty":18, "workshop":true}},
+		{"name":"broken",   "min":0,   "accuracy":0,  "damage":0,  "armor":0,    "value":0,    "broken":true}
 	],
 	"brokenWeapon":{"damage":{"bludgeoning":[1, 3]}, "subcategory":"club"},
 	
@@ -201,6 +205,7 @@
 			"category":"money",
 			"name":"gold coin",
 			"description":"Gold: found lying about and on the fallen, and what placing a piece costs.",
+			"value":1,
 			"material":"gold",
 			"volume":0.25,
 			"stack":100000,
@@ -260,6 +265,7 @@
 			"subcategory":"short_blade",
 			"name":"dagger",
 			"description":"A short blade for close work.",
+			"value":4,
 			"material":"steel",
 			"volume":65,
 			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
@@ -275,6 +281,7 @@
 			"subcategory":"short_blade",
 			"name":"short sword",
 			"description":"A bronze blade, handy in a tight spot.",
+			"value":12,
 			"material":"bronze",
 			"volume":150,
 			"equip":{"slot":"weapon", "damage":{"piercing":[2, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.25}
@@ -284,6 +291,7 @@
 			"subcategory":"long_blade",
 			"name":"long sword",
 			"description":"A long steel blade.",
+			"value":25,
 			"material":"steel",
 			"volume":300,
 			"equip":{"slot":"weapon", "damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
@@ -293,6 +301,7 @@
 			"subcategory":"club",
 			"name":"club",
 			"description":"A heavy length of ironwood.",
+			"value":2,
 			"material":"ironwood",
 			"volume":500,
 			"equip":{"slot":"weapon", "damage":{"bludgeoning":[1, 6]}, "cost":0.25}
@@ -302,6 +311,7 @@
 			"subcategory":"staff",
 			"name":"quarterstaff",
 			"description":"A stout oak staff, shod with iron: a walking stick that hits back.",
+			"value":3,
 			"material":"oakwood",
 			"volume":1800,
 			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 6]}, "cost":0.25}
@@ -311,6 +321,7 @@
 			"subcategory":"club",
 			"name":"great club",
 			"description":"A knotted tree trunk, as long as a man is tall.",
+			"value":6,
 			"material":"ironwood",
 			"volume":2000,
 			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 10]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
@@ -322,6 +333,7 @@
 			"subcategory":"polearm",
 			"name":"spear",
 			"description":"An ash shaft with a steel head: it keeps foes at bay, and it can be thrown.",
+			"value":6,
 			"material":"oakwood",
 			"volume":1500,
 			"weight":1600,
@@ -339,6 +351,7 @@
 			"subcategory":"polearm",
 			"name":"pike",
 			"description":"A long spear: deadly two or three hexes off, clumsy up close.",
+			"value":10,
 			"material":"oakwood",
 			"volume":3500,
 			"weight":3000,
@@ -353,6 +366,7 @@
 			"name":"greatsword",
 			"plural":"greatswords",
 			"description":"A two-handed blade, long enough to reach past the foe next to you.",
+			"value":40,
 			"material":"steel",
 			"volume":400,
 			"equip":{
@@ -367,6 +381,7 @@
 			"subcategory":"dart",
 			"name":"dart",
 			"description":"A weighted throwing dart.",
+			"value":0.5,
 			"material":"steel",
 			"volume":8,
 			"stack":20,
@@ -381,6 +396,7 @@
 			"subcategory":"sling",
 			"name":"sling",
 			"description":"A leather cradle on two cords, for hurling stones.",
+			"value":2,
 			"material":"leather",
 			"volume":60,
 			"equip":{
@@ -393,6 +409,7 @@
 			"subcategory":"bow",
 			"name":"short bow",
 			"description":"A bow of horn and wood, short enough to draw in a tunnel.",
+			"value":15,
 			"material":"oakwood",
 			"volume":700,
 			"weight":500,
@@ -405,6 +422,7 @@
 			"category":"ammo",
 			"name":"sling stone",
 			"description":"A smooth, round stone, just right for a sling.",
+			"value":0.1,
 			"material":"granite",
 			"volume":25,
 			"stack":20,
@@ -416,6 +434,7 @@
 			"category":"ammo",
 			"name":"arrow",
 			"description":"A fletched arrow with an iron head.",
+			"value":0.5,
 			"material":"pinewood",
 			"volume":20,
 			"weight":25,
@@ -431,6 +450,7 @@
 			"subcategory":"shield",
 			"name":"wooden shield",
 			"description":"A round oak shield.",
+			"value":6,
 			"material":"oakwood",
 			"volume":4000,
 			"equip":{"slot":"offhand", "armor":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
@@ -441,6 +461,7 @@
 			"name":"leather armor",
 			"plural":"leather armor",
 			"description":"A jerkin of boiled leather.",
+			"value":15,
 			"material":"leather",
 			"volume":3000,
 			"equip":{"slot":"body", "armor":{"PHYSICAL":2}, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
@@ -450,6 +471,7 @@
 			"subcategory":"heavy_armor",
 			"name":"chain shirt",
 			"description":"Steel rings, heavy but sure.",
+			"value":60,
 			"material":"steel",
 			"volume":1200,
 			"equip":{"slot":"body", "armor":{"PHYSICAL":4}, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
@@ -459,6 +481,7 @@
 			"subcategory":"heavy_armor",
 			"name":"iron helm",
 			"description":"A plain iron cap.",
+			"value":15,
 			"material":"iron",
 			"volume":250,
 			"equip":{"slot":"head", "armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
@@ -469,6 +492,7 @@
 			"name":"leather gloves",
 			"plural":"pairs of leather gloves",
 			"description":"Worn but supple. No protection to speak of, yet.",
+			"value":4,
 			"material":"leather",
 			"volume":300,
 			"equip":{"slot":"hands", "armor":{"PHYSICAL":1}, "cost":0.25}
@@ -479,6 +503,7 @@
 			"name":"leather boots",
 			"plural":"pairs of leather boots",
 			"description":"Sturdy boots. No protection to speak of, yet.",
+			"value":6,
 			"material":"leather",
 			"volume":1200,
 			"equip":{"slot":"feet", "armor":{"PHYSICAL":1}, "cost":0.5}
@@ -490,6 +515,7 @@
 			"name":"raw meat",
 			"plural":"raw meat",
 			"description":"A cut of raw meat from a carcass (Butchering): tough and gamey, and it won't keep.",
+			"value":0.5,
 			"material":"flesh",
 			"volume":300,
 			"stack":10,
@@ -500,6 +526,7 @@
 			"category":"food",
 			"name":"cave mushroom",
 			"description":"A pale mushroom, fresh-picked (Harvesting): filling enough, and it won't keep.",
+			"value":0.25,
 			"material":"fungus",
 			"volume":40,
 			"stack":20,
@@ -511,6 +538,7 @@
 			"name":"mushroom jerky",
 			"plural":"mushroom jerky",
 			"description":"Dried strips of cave mushroom. Salty.",
+			"value":1,
 			"material":"fungus",
 			"volume":25,
 			"stack":20,
@@ -522,6 +550,7 @@
 			"name":"centipede jerky",
 			"plural":"centipede jerky",
 			"description":"Dried giant centipede. Chewy, and saltier still.",
+			"value":1,
 			"material":"flesh",
 			"volume":25,
 			"stack":20,
@@ -533,6 +562,7 @@
 			"category":"food",
 			"name":"mold cake",
 			"description":"A dense cake of cave mold pressed with grease. Goblins love it; anyone else can barely keep it down.",
+			"value":0.5,
 			"material":"fungus",
 			"volume":100,
 			"stack":10,
@@ -544,6 +574,7 @@
 			"category":"food",
 			"name":"crawler stalk",
 			"description":"A pale, fleshy stalk that grows where crawlers nest. Filling, and it knits wounds.",
+			"value":0.25,
 			"material":"vegetable",
 			"volume":60,
 			"stack":10,
@@ -556,6 +587,7 @@
 			"adjective":"wet",
 			"plural":"water",
 			"description":"Water: a drink is a quarter of a liter.",
+			"value":0,
 			"material":"water",
 			"volume":1,
 			"stack":1000000,
@@ -574,6 +606,7 @@
 			"adjective":"blessed",
 			"plural":"holy water",
 			"description":"Water from a font, that heals, critical wounds too: a sip (50 ml) heals 5 HP, a vial too.",
+			"value":60,
 			"material":"water",
 			"volume":1,
 			"stack":1000000,
@@ -594,6 +627,7 @@
 			"adjective":"boozy",
 			"plural":"alcohol",
 			"description":"Pure spirit: it goes to your head, and leaves you thirstier.",
+			"value":10,
 			"spill":{"color":"#d8dccf", "opacity":0.25},
 			"material":"alcohol",
 			"volume":1,
@@ -610,6 +644,7 @@
 			"adjective":"sticky",
 			"plural":"malt",
 			"description":"Malted grain, steeped: what ale is brewed from.",
+			"value":2,
 			"spill":{"color":"#8a5a1e", "opacity":0.8},
 			"material":"malt",
 			"volume":1,
@@ -625,6 +660,7 @@
 			"adjective":"stained",
 			"plural":"grape juice",
 			"description":"Pressed grapes: what wine is made from.",
+			"value":2,
 			"spill":{"color":"#5a1846", "opacity":0.9},
 			"material":"grape",
 			"volume":1,
@@ -641,6 +677,7 @@
 			"adjective":"milky",
 			"plural":"milk",
 			"description":"Milk: a drink and a little food.",
+			"value":1,
 			"spill":{"color":"#ece6d6"},
 			"material":"milk",
 			"volume":1,
@@ -656,6 +693,7 @@
 			"adjective":"sappy",
 			"plural":"sap",
 			"description":"Thin, sweet sap from cave growths.",
+			"value":1,
 			"spill":{"color":"#b9b46a", "opacity":0.7},
 			"material":"sap",
 			"volume":1,
@@ -671,6 +709,7 @@
 			"adjective":"bloody",
 			"plural":"blood",
 			"description":"Blood: you could drink it, if you had to.",
+			"value":0,
 			"material":"blood",
 			"volume":1,
 			"stack":1000000,
@@ -688,6 +727,7 @@
 			"adjective":"sticky",
 			"plural":"honey",
 			"description":"Thick honey: a spoonful or two is filling, and it never spoils.",
+			"value":8,
 			"spill":{"color":"#c88a18", "opacity":0.95, "full":3},
 			"material":"honey",
 			"volume":1,
@@ -704,6 +744,7 @@
 			"adjective":"greasy",
 			"plural":"fat",
 			"description":"Rendered animal fat: greasy, but it fills you.",
+			"value":2,
 			"spill":{"color":"#e6d9a8", "opacity":0.95, "full":2},
 			"material":"fat",
 			"volume":1,
@@ -720,6 +761,7 @@
 			"adjective":"sour",
 			"plural":"vinegar",
 			"description":"Sour vinegar, for preserving and cooking (later).",
+			"value":1,
 			"spill":{"color":"#b39a5e", "opacity":0.4},
 			"material":"vinegar",
 			"volume":1,
@@ -734,6 +776,7 @@
 			"adjective":"oily",
 			"plural":"oil",
 			"description":"Lamp oil: it burns (later).",
+			"value":4,
 			"material":"oil",
 			"volume":1,
 			"stack":1000000,
@@ -748,6 +791,7 @@
 			"adjective":"tarry",
 			"plural":"tar",
 			"description":"Thick, sticky tar: it burns slowly (later).",
+			"value":1,
 			"material":"tar",
 			"volume":1,
 			"stack":1000000,
@@ -762,6 +806,7 @@
 			"adjective":"slimy",
 			"plural":"slime",
 			"description":"Green slime from an ooze.",
+			"value":0,
 			"material":"slime",
 			"volume":1,
 			"stack":1000000,
@@ -776,6 +821,7 @@
 			"adjective":"ichor-stained",
 			"plural":"ichor",
 			"description":"A monster's thin, foul blood.",
+			"value":0,
 			"material":"ichor",
 			"volume":1,
 			"stack":1000000,
@@ -790,6 +836,7 @@
 			"adjective":"silvered",
 			"plural":"quicksilver",
 			"description":"Liquid metal: heavy, poisonous, and worth something.",
+			"value":30,
 			"spill":{"color":"#b8bcc4"},
 			"material":"quicksilver",
 			"volume":1,
@@ -818,6 +865,7 @@
 			"adjective":"acid-burnt",
 			"plural":"acid",
 			"description":"A caustic liquid that eats at what it touches.",
+			"value":10,
 			"spill":{"color":"#9ac22a", "opacity":0.7},
 			"material":"acid",
 			"volume":1,
@@ -884,6 +932,7 @@
 			"category":"medical",
 			"name":"bandage",
 			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats cuts, punctures, crushes, burns and frostbite, once each.",
+			"value":1,
 			"material":"cloth",
 			"volume":40,
 			"stack":20,
@@ -897,6 +946,7 @@
 			"name":"rock",
 			"plural":"rocks",
 			"description":"A fist-sized chunk of stone.",
+			"value":0.1,
 			"material":"rubble",
 			"volume":300,
 			"stack":10
@@ -906,6 +956,7 @@
 			"name":"pebble",
 			"plural":"pebbles",
 			"description":"A chip of stone.",
+			"value":0.02,
 			"material":"rubble",
 			"volume":5,
 			"stack":100
@@ -915,6 +966,7 @@
 			"name":"wood scrap",
 			"plural":"wood scraps",
 			"description":"A broken length of wood.",
+			"value":0.2,
 			"material":"pinewood",
 			"volume":200,
 			"stack":20
@@ -924,6 +976,7 @@
 			"name":"wood splinter",
 			"plural":"wood splinters",
 			"description":"A sliver of wood.",
+			"value":0.05,
 			"material":"pinewood",
 			"volume":10,
 			"stack":50
@@ -933,6 +986,7 @@
 			"name":"metal scrap",
 			"plural":"metal scraps",
 			"description":"A twisted bit of metal.",
+			"value":1,
 			"material":"iron",
 			"volume":30,
 			"stack":20
@@ -942,6 +996,7 @@
 			"name":"metal splinter",
 			"plural":"metal splinters",
 			"description":"A sliver of metal.",
+			"value":0.2,
 			"material":"iron",
 			"volume":2,
 			"stack":50
@@ -951,6 +1006,7 @@
 			"name":"glass shard",
 			"plural":"glass shards",
 			"description":"A sharp piece of glass.",
+			"value":0.2,
 			"material":"glass",
 			"volume":20,
 			"stack":20
@@ -960,6 +1016,7 @@
 			"name":"glass splinter",
 			"plural":"glass splinters",
 			"description":"A fine sliver of glass.",
+			"value":0.05,
 			"material":"glass",
 			"volume":2,
 			"stack":50
@@ -987,6 +1044,7 @@
 			"name":"giblet",
 			"plural":"giblets",
 			"description":"A scrap of raw flesh: it won't keep.",
+			"value":0.1,
 			"material":"flesh",
 			"volume":50,
 			"stack":20,
@@ -997,6 +1055,7 @@
 			"name":"bone shard",
 			"plural":"bone shards",
 			"description":"A broken piece of bone.",
+			"value":0.1,
 			"material":"bone",
 			"volume":30,
 			"stack":20
@@ -1006,6 +1065,7 @@
 			"name":"bone splinter",
 			"plural":"bone splinters",
 			"description":"A sliver of bone.",
+			"value":0.02,
 			"material":"bone",
 			"volume":3,
 			"stack":50
@@ -1015,6 +1075,7 @@
 			"name":"fungus shard",
 			"plural":"fungus shards",
 			"description":"A chunk of tough fungus.",
+			"value":0.05,
 			"material":"fungus",
 			"volume":50,
 			"stack":20
@@ -1025,6 +1086,7 @@
 			"name":"stalagmite",
 			"plural":"stalagmites",
 			"description":"A broken-off spire of calcite.",
+			"value":1,
 			"material":"calcite",
 			"volume":3000,
 			"stack":5
@@ -1050,6 +1112,7 @@
 			"subcategory":"axe",
 			"name":"pickaxe",
 			"description":"An iron pick on an ash haft, for breaking rock: it digs walls and floors (Dig, D) better than any weapon, into large chunks, and does well against fixtures.",
+			"value":10,
 			"material":"iron",
 			"volume":1800,
 			"weight":2700,
@@ -1062,6 +1125,7 @@
 			"subcategory":"club",
 			"name":"sledgehammer",
 			"description":"A heavy iron head on a long haft: it smashes fixtures (doors, barricades, furniture) better than any weapon, into small pieces, and does well against walls and floors (Dig, D).",
+			"value":12,
 			"material":"iron",
 			"volume":2200,
 			"weight":4500,
@@ -1074,6 +1138,7 @@
 			"subcategory":"staff",
 			"name":"shovel",
 			"description":"An iron spade on a wooden haft: it digs earth and the like (Dig, D) twice as fast as anything else, and Shovels (M) what lies on one cell onto another, up to 9 kg at once.",
+			"value":6,
 			"material":"iron",
 			"volume":3000,
 			"weight":2000,
@@ -1088,6 +1153,7 @@
 			"category":"tool",
 			"name":"weaponsmith's kit",
 			"description":"Whetstone, oil, rivets and wire: enough to put one weapon to rights (Repair, Weaponsmithing, in the Inventory), as far as good.",
+			"value":8,
 			"material":"steel",
 			"volume":150,
 			"weight":300,
@@ -1098,6 +1164,7 @@
 			"category":"tool",
 			"name":"armorsmith's kit",
 			"description":"Awl, thread, leather and rings: enough to mend one piece of armor or a shield (Repair, Armorsmithing, in the Inventory), as far as good.",
+			"value":8,
 			"material":"leather",
 			"volume":200,
 			"weight":300,
@@ -1108,6 +1175,7 @@
 			"category":"tool",
 			"name":"tinker's kit",
 			"description":"Pins, wedges, glue and odd bits: enough to fix one tool (Repair, Tinkering, in the Inventory), as far as good.",
+			"value":6,
 			"material":"iron",
 			"volume":150,
 			"weight":300,
@@ -1120,6 +1188,7 @@
 			"category":"tool",
 			"name":"lock pick",
 			"description":"A thin steel pick for working a lock: Use it on a locked door or chest (Lockpicking). They snap.",
+			"value":2,
 			"material":"steel",
 			"volume":3,
 			"stack":10
@@ -1134,6 +1203,7 @@
 			"category":"tool",
 			"name":"rag",
 			"description":"A scrap of cloth: Soak it in a liquid, even a puddle too thin to drink from, then wring it out into a flask, or drink from it. Wrung out, it stays a little wet with what it held.",
+			"value":0.2,
 			"material":"cloth",
 			"volume":100,
 			"stack":20,
@@ -1143,6 +1213,7 @@
 			"category":"tool",
 			"name":"sponge",
 			"description":"A dried sea sponge: Soak it in a liquid, even a puddle too thin to drink from, then wring it out into a flask, or drink from it. It holds more than a rag, and wrings out cleaner.",
+			"value":1,
 			"material":"sponge",
 			"volume":400,
 			"stack":10,
@@ -1154,6 +1225,7 @@
 			"category":"material",
 			"name":"salt crystal",
 			"description":"A chunk of rock salt: it dissolves in water.",
+			"value":0.5,
 			"material":"halite",
 			"volume":20,
 			"stack":20,
@@ -1165,6 +1237,7 @@
 			"adjective":"salty",
 			"plural":"salt",
 			"description":"A pinch of salt granules: they dissolve in water, and make you thirsty.",
+			"value":0.05,
 			"material":"halite",
 			"volume":2,
 			"stack":100,
@@ -1178,6 +1251,7 @@
 			"category":"drink",
 			"name":"vial",
 			"description":"A small glass vial: 50 ml of anything but what's hot.",
+			"value":0.5,
 			"material":"glass",
 			"volume":60,
 			"weight":40,
@@ -1187,6 +1261,7 @@
 			"category":"drink",
 			"name":"ceramic vessel",
 			"description":"A stout fired-clay jar: a liter of anything, even lava.",
+			"value":2,
 			"material":"ceramic",
 			"volume":1300,
 			"weight":900,
@@ -1196,6 +1271,7 @@
 			"category":"drink",
 			"name":"flask",
 			"description":"A small tin flask: a quarter of a liter.",
+			"value":1,
 			"material":"tin",
 			"volume":300,
 			"weight":150,
@@ -1205,6 +1281,7 @@
 			"category":"drink",
 			"name":"canteen",
 			"description":"A tin canteen: a liter.",
+			"value":3,
 			"material":"tin",
 			"volume":1100,
 			"weight":300,
@@ -1214,6 +1291,7 @@
 			"category":"drink",
 			"name":"water skin",
 			"description":"A leather skin: two liters.",
+			"value":2,
 			"material":"leather",
 			"volume":2100,
 			"weight":250,
@@ -1223,6 +1301,7 @@
 			"category":"container",
 			"name":"quiver",
 			"description":"A leather case for arrows: what it holds can be shot from it.",
+			"value":3,
 			"material":"leather",
 			"volume":1500,
 			"weight":300,
@@ -1232,6 +1311,7 @@
 			"category":"container",
 			"name":"belt pouch",
 			"description":"A small leather pouch.",
+			"value":2,
 			"material":"leather",
 			"volume":600,
 			"weight":150,

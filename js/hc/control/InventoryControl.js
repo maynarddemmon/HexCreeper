@@ -1,8 +1,9 @@
 /*  The Inventory dialog's workings, for your piece p:
     what it shows (what p carries, what's on the ground under it and next to it, what's
-    in the containers it can get at, and the streams and pools it can drink from: see
-    Items.js), each thing's actions and why it can't do one, their tooltips, and doing
-    them (see InventoryDialog for how it's shown).
+    in the containers it can get at, the shops it can trade with, and the streams and
+    pools it can drink from: see Items.js, Trade.js), each thing's actions and why it
+    can't do one, their tooltips, and doing them (see InventoryDialog for how it's
+    shown).
 
     pkg.InventoryControl(deps) makes one, for the App: deps are appView (what the dialog
     goes in), logName(who, first) (a piece's name, as the log says it), openSheet(p) (its
@@ -13,7 +14,7 @@
     'use strict';
 
     const {I18N:{get:i18n}} = myt,
-        {view:V, formatAp, formatWeight, formatVolume} = pkg,
+        {view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD} = pkg,
         {game, draw} = V;
     
     pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn}) => {
@@ -112,6 +113,10 @@
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
                             );
                         }
+                        // What it carries that a shop it can trade with buys can be sold (see
+                        // Trade.js), for what all of it fetches.
+                        const sells = carried && !party && !it.equipped && !kind.fluid && !!game.shopFor(p, it);
+                        if (sells) actions.sell = why(game.sellProblem(p, it.id));
                         return {
                             id:it.id, name, type:typeName(category), stack:it.count > 1,
                             rank:(i => i < 0 ? categories.length : i)(categories.indexOf(category)),
@@ -140,7 +145,20 @@
                             // (A flask, to wring a rag out into; one with a liquid in it, to soak
                             // one in)
                             flask:!!kind.inventory?.fluids, liquid:!!game.liquidIn(it),
+                            price:sells ? game.tradePrice(p, it, it.count, 'sell') : null,
                             rows:rows(it, carried, party)
+                        };
+                    }),
+                    // The rows for what shop holds, its stock (see Trade.js): each can only be
+                    // bought (Buy), for what all of it costs; what's in it is in its label
+                    // ("flask (250 mL of ale)"), not rows of its own.
+                    stockRows = shop => rows(shop, false).map(row => {
+                        const it = shop.inventory.items.find(i => i.id === row.id),
+                            inside = it.inventory?.items.map(i => game.itemLabel(i)).join(', ');
+                        return {
+                            ...row, actions:{buy:why(game.buyProblem(p, it.id))}, container:false, rows:[],
+                            label:inside ? i18n('inv-stock-holding', row.label, inside) : row.label,
+                            price:game.tradePrice(p, it, it.count, 'buy')
                         };
                     }),
                     // A row for another piece of yours next to p (top: see Reach.reachHolders),
@@ -211,7 +229,20 @@
                         return consumeTip('tip-drink-from', what, game.sourceDrink(p, ref) ?? {kind:''});
                     },
                     cost = n => formatAp(n),
-                    qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '';
+                    qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '',
+                    // How many of item id p could buy (in a shop's stock) or sell (what it
+                    // carries), for the dialog that asks: {count, fits, label, text: what it
+                    // says, with what each costs or fetches, about}; or null.
+                    tradeCount = (action, id) => {
+                        const buying = action === 'buy',
+                            it = buying ? game.shopsInReach(p).map(top => top.holder.inventory.items.find(i => i.id === id))
+                                .find(i => i) : game.findItem(p, id)?.item,
+                            q = !it ? null : buying ? game.buyCount(p, id) : {count:it.count, fits:it.count};
+                        if (!q) return null;
+                        const label = game.itemName(it),
+                            each = Number((game.tradePrice(p, it, it.count, action) / it.count).toFixed(1));
+                        return {...q, label, text:i18n('qty-text-' + action, label, q.count, each, q.fits)};
+                    };
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
@@ -222,7 +253,13 @@
                         // (Below p, down a climb, somewhere to put things, what's there out of
                         // reach: see Reach.reachHolders)
                         return [
-                            ...tops.filter(top => !party.includes(top)).map(top => ({
+                            ...tops.filter(top => !party.includes(top)).map(top => top.shop ? {
+                                // (A shop: its stock, to buy; see Trade.js)
+                                ref:top.ref, title:title(top), totals:null, open:true, shop:true,
+                                expanded:top.down ? null : top.holder.expanded !== false,
+                                rows:top.down ? [] : stockRows(top.holder),
+                                ...top.down ? {note:'inv-below-shop'} : {}
+                            } : {
                                 ref:top.ref,
                                 title:title(top),
                                 totals:top.open && !top.down ?
@@ -233,7 +270,7 @@
                                 gold:top.ref === 'piece',
                                 rows:top.open && !top.down ? rows(top.holder, top.ref === 'piece') : [],
                                 ...top.down ? {note:top.open ? 'inv-below' : 'inv-below-shut'} : {}
-                            })),
+                            }),
                             // Your pieces next to it, together (each with what it carries)
                             ...party.length ? [{
                                 ref:'party', title:i18n('inv-party'), totals:null, open:true, expanded:null,
@@ -257,6 +294,12 @@
                         ),
                         eat:(what, id) => consumeTip('tip-eat', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
                         drink:(what, id) => consumeTip('tip-drink', what, game.consumeTarget(p, id)?.item ?? {kind:''}),
+                        // (For what all of it costs or fetches, price; and the coins p has to
+                        // pay with: see Trade.js)
+                        buy:(what, price, stack) => i18n(
+                            'tip-buy', what, price, game.countOf(p, ITEM_GOLD), cost(game.takeCost(p))
+                        ) + qtyHint(stack),
+                        sell:(what, price, stack) => i18n('tip-sell', what, price, cost(game.transferCost(p))) + qtyHint(stack),
                         drinkFrom:sourceTip,
                         fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
                         fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
@@ -290,6 +333,7 @@
                         game.wringProblem(p, id, 'flask:' + ref)),
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
+                        if (action === 'buy' || action === 'sell') return tradeCount(action, id);
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
                             q = game.moveCount(p, id, to);
                         return q ? {...q, label:game.itemName(game.reachItem(p, id).item)} : null;
@@ -322,6 +366,8 @@
                             action === 'wring' ? game.playerWring(p, id, 'flask:' + ref) :
                             action === 'suck' ? game.playerSuck(p, id) :
                             action === 'repair' ? game.playerRepair(p, id) :
+                            action === 'buy' ? game.playerBuy(p, id, count) :
+                            action === 'sell' ? game.playerSell(p, id, count) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
                             game.playerFill(p, id, ref ?? null);
