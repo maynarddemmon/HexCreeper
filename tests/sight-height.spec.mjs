@@ -61,6 +61,29 @@ test('a rise hides what\'s behind it, and what stands there; the rise itself is 
     })).toEqual([false, false]);
 });
 
+test('along an edge, a cell too high on one side and an opaque one on the other block the line between them (a building\'s wall and its shut door)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), map = g.gameMap, L = [0, 0], R = [0, 0];
+        // (A cell 2 off whose line passes along the edge between two cells)
+        const b = [[1, 1], [2, -1], [1, -2], [-1, -1], [-2, 1], [-1, 2]].map(([x, y]) => ({x, y})).find(b => {
+            hc.hex.lineCellInto(c, b, 2, 1, 1, L);
+            hc.hex.lineCellInto(c, b, 2, 1, -1, R);
+            return L[0] !== R[0] || L[1] !== R[1];
+        });
+        const [lx, ly] = L, [rx, ry] = R,
+            put = (wall, door) => {
+                map.terrain.set(g.key(lx, ly), g.makeTerrain(lx, ly, {top:wall ? 25 : 0, solid:'town_wall'}));
+                map.fixtures.delete(g.key(rx, ry));
+                if (door) map.fixtures.set(g.key(rx, ry), {...g.makeFixture(rx, ry, 'town_door', () => 0.5, 'feature'), revealedAt:g.turn});
+                g.world.changed();
+                return g.canSee(c, b);
+            };
+        return {found:!!b, open:put(false, false), wall:put(true, false), door:put(false, true), both:put(true, true),
+            shut:g.seeThrough(rx, ry)};
+    });
+    expect(r).toEqual({found:true, open:true, wall:true, door:true, both:false, shut:0});
+});
+
 test('high ground sees over a lower rise, and a taller piece over a rise a shorter one can\'t', async ({page}) => {
     // (Each a line over the 1.5 m ridge a third of the way or so, but (4, 1), three fifths)
     const cells = [[5, 0], [6, -1], [4, 1]];

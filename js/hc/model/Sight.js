@@ -171,7 +171,9 @@
         // So an opaque wall blocks it; one 50% opaque halves what's left. And the line
         // from a's eyes to b's ground (see lineEnd) must pass above the ground of each
         // cell between (sightTop). Along an edge the clearer of the cells on either side
-        // counts. The end cells don't count, so walls themselves can be seen. way: the way
+        // counts, each taken as a whole: one whose ground is above the line lets nothing
+        // through, so a line can't slip between a high cell and an opaque one (a building's
+        // wall and its shut door). The end cells don't count, so walls themselves can be seen. way: the way
         // from a to b (see Terrain.wayTo: through a bridge, the cells past its face are on
         // its twin's side). look: how a sees (see lookOf), given by those that ask cell
         // after cell, with what's worked out for each cell remembered (see
@@ -185,9 +187,11 @@
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);
                 const l = cell(LEFT[0], LEFT[1]),
-                    r = LEFT[0] === RIGHT[0] && LEFT[1] === RIGHT[1] ? l : cell(RIGHT[0], RIGHT[1]);
-                if (Math.min(l.ground, r.ground) > eye + (end - eye) * i / dist) return false;
-                range = i + (range - i) * Math.max(l.through, r.through);
+                    r = LEFT[0] === RIGHT[0] && LEFT[1] === RIGHT[1] ? l : cell(RIGHT[0], RIGHT[1]),
+                    line = eye + (end - eye) * i / dist,
+                    through = Math.max(l.ground > line ? 0 : l.through, r.ground > line ? 0 : r.through);
+                if (through <= 0) return false;
+                range = i + (range - i) * through;
             }
             return range >= dist;
         },
