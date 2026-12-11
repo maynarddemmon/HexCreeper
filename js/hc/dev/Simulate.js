@@ -82,7 +82,7 @@
             game.mapDef = gameMap;
             game.seed = seed;
             game.reset();
-            game.gameMap.rules = {...game.gameMap.rules, ...pkg.settings.cleanRules(opts.rules, 'Simulation')};
+            game.rules = game.gameMap.rules = {...game.rules, ...pkg.settings.cleanRules(opts.rules, 'Simulation')};
             // An empty arena: no terrain, nothing spawning, nothing new revealed.
             game.gameMap.terrain.clear();
             game.gameMap.fixtures.clear();

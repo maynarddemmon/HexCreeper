@@ -8,7 +8,8 @@
                         there each way along each axis. Every cell the game has is in the
                         world, by where it is there; what a map's file and its generators
                         say is from its own cell (0, 0) (see MapCells.js).
-        rules           its rules: its file's over their defaults (see Settings.js)
+        rules           its rules: the game's, which every map in it shares (the first's,
+                        its file's over their defaults: see Settings.js, Game.rules)
         safe            its file's "safe": true, and no enemy steps or jumps into it, or
                         goes after what's there (see Movement.keptOut): the town
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
@@ -189,8 +190,10 @@
     pkg.GameMap = new JS.Class('GameMap', {
         // Life Cycle //////////////////////////////////////////////////////////
         /*  incoming: the bridges other maps link to on it (see Bridges.incoming); world, the
-            world it's in (see World), in slot (the next free one, if not given). */
-        initialize: function(def, incoming = [], world = new pkg.World(), slot = world.maps.length) {
+            world it's in (see World), in slot (the next free one, if not given); rules, the
+            game's (see Game.rules), or its own (its file's over their defaults) for the
+            first. */
+        initialize: function(def, incoming = [], world = new pkg.World(), slot = world.maps.length, rules = null) {
             this.def = def ?? null;
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
@@ -200,7 +203,7 @@
             this.slot = slot;
             this.origin = [slot * pkg.cfg.MAP_SPACING, 0];
             world.maps[slot] = this;
-            this.rules = pkg.settings.resolveRules(def?.rules, 'Game');
+            this.rules = rules ?? pkg.settings.resolveRules(def?.rules, 'Game');
             this.bridges = pkg.bridges.index([...def?.bridges ?? [], ...incoming], this.id, this.rules, this.origin);
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at, this.origin);
             this.placedFixtures = def?.fixtures ?? [];

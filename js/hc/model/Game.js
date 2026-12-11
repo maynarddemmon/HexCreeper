@@ -88,6 +88,7 @@
             this.mapDefs = {};
             this.gameMap = null; // the current map in play (see GameMap.js, and Maps in play, below), made by reset
             this.seed = null;  // the seed the map is made from, set before reset (or random)
+            this.rules = null; // the game's rules, its first map's, which every map shares (see Maps in play)
             this.character = null; // your core as created, set before reset (see Characters.characterProblem), or null for the default
             this.reset();
         },
@@ -122,6 +123,7 @@
             this.gameMap = new pkg.GameMap(pkg.bridges.resolve(this.mapDef, this.seed),
                 pkg.bridges.incoming(this.allMapDefs(), this.mapDef?.id ?? null), this.world);
             this.maps.set(this.gameMap.id, this.gameMap);
+            this.rules = this.gameMap.rules;
             this.gameMap.stampFixed(this);
             this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
@@ -145,10 +147,12 @@
             this.evaluateObjectives();
         },
         
-        /*  A generator for one part of the map, seeded from the game's seed and that part's
-            name, so each part comes out the same for a seed whatever order the parts are
-            made in (e.g. which way the player explores). Only the map is made this way:
-            enemy waves, the AI and everything else during play use Math.random. */
+        /*  A generator for one part of the map, or one roll in play, seeded from the current
+            map's seed (see Maps in play) and that part's name, so each comes out the same
+            for a seed whatever order they're made in (e.g. which way the player explores):
+            the maps, and pieces' bodies, backgrounds and starting items, items' wear and
+            durability, combat's rolls, what butchering and harvesting give. Enemy waves,
+            the AI and what's meant to vary from game to game use Math.random. */
         rngFor: function(...parts) {
             return pkg.makeRng(pkg.hashString((this.gameMap?.seed ?? this.seed) + '|' + parts.join('|')));
         },
@@ -173,13 +177,15 @@
             (piece.mapId: see placed). The current map (gameMap) is the selected piece's (the
             one shown: see viewMap, and getSelected); while the game does something in
             another (each live one's turn: see endPlayerTurn), that's the current one
-            (withMap): its rules and its components, its pieces' turn. Nothing's animated in
+            (withMap): its components, its pieces' turn. Nothing's animated in
             a map that isn't shown (offView: see shows). A map with a piece of yours in it,
             and those bridged to it, are live (liveMaps); the rest stand still. Each map has
             its own seed (GameMap.seed: null for the first, which has the game's; else from
-            the game's and its id), and is made from its own cell (0, 0) (see
-            MapComponent.js), so it's laid out the same for the game's seed whatever order
-            the maps are made in and wherever it is in the world. */
+            the game's and its id, so maps made by the same generator aren't alike), and is
+            made from its own cell (0, 0) (see MapComponent.js), so it's laid out the same
+            for the game's seed whatever order the maps are made in and wherever it is in
+            the world. Every map has the game's rules (rules: the first map's, its file's
+            over their defaults); another's file's own are left out, with a warning. */
         
         /*  The map cell (x, y) is in (see World.mapAt), or null. */
         mapAt: function(x, y) {return this.world.mapAt(x, y);},
@@ -301,8 +307,11 @@
             const def = pkg.bridges.resolve(this.mapDefs?.[id] ?? (this.mapDef?.id === id ? this.mapDef : null),
                 this.seed);
             if (!def) return null;
-            // (In the next slot in the world: see GameMap.js, World)
-            const m = new pkg.GameMap(def, pkg.bridges.incoming(this.allMapDefs(), id), this.world);
+            if (Object.keys(def.rules ?? {}).length) {
+                console.warn('Map', id + ': its own rules are left out: every map has the game\'s (its first map\'s)');
+            }
+            // (In the next slot in the world, with the game's rules: see GameMap.js, World)
+            const m = new pkg.GameMap(def, pkg.bridges.incoming(this.allMapDefs(), id), this.world, undefined, this.rules);
             m.seed = pkg.hashString(this.seed + '|map|' + id);
             m.corePath = []; // (your core hasn't been in it)
             this.maps.set(m.id, m);

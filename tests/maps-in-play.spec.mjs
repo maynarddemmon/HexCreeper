@@ -202,3 +202,39 @@ test('Tab goes through your pieces in every map, showing each one\'s', async ({p
     expect(seen.map(s => s[0]).sort()).toEqual(['a', 'b']);
     expect(seen.every(([a, b]) => a === b)).toBe(true);
 });
+
+test('every map has the game\'s rules (its first map\'s): another\'s file\'s own are left out, with a warning; a save keeps them once', async ({page}) => {
+    await page.evaluate(() => {
+        window.warned = [];
+        const warn = console.warn;
+        console.warn = (...args) => {window.warned.push(args.join(' ')); warn(...args);};
+    });
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), a = g.maps.get('a');
+        // (B's file would have its own; the game's, changed in play, are every map's)
+        g.mapDefs.b = {...g.mapDefs.b, rules:{restTurns:3}};
+        a.rules.restTurns = 77;
+        g.playerAct(c, 2, 0);
+        const b = g.maps.get('b'),
+            data = JSON.parse(JSON.stringify(g.exportToObj())),
+            out = {
+                shared:b.rules === a.rules && g.rules === a.rules, rest:b.rules.restTurns,
+                warned:window.warned.filter(w => w.includes('rules')),
+                saved:[data.rules?.restTurns, data.maps.map(m => m.rules === undefined)]
+            };
+        g.importFromObj(data);
+        out.loaded = [...g.maps.values()].map(m => m.rules === g.rules && m.rules.restTurns);
+        // (A save from before the game's rules were saved once: each map's its own)
+        const old = JSON.parse(JSON.stringify(data));
+        delete old.rules;
+        for (const m of old.maps) m.rules = {...data.rules, restTurns:55};
+        g.importFromObj(old);
+        out.old = [...g.maps.values()].map(m => m.rules === g.rules && m.rules.restTurns);
+        return out;
+    });
+    expect(r).toEqual({
+        shared:true, rest:77, warned:['Map b: its own rules are left out: every map has the game\'s (its first map\'s)'],
+        saved:[77, [true, true]], loaded:[77, 77], old:[55, 55]
+    });
+});

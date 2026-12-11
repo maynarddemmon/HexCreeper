@@ -81,6 +81,7 @@
                 nextId:this.nextId,
                 nextItemId:this.nextItemId,
                 seed:this.seed,
+                rules:{...this.rules}, // (the game's, every map's: see Game.rules)
                 over:this.over,
                 outcome:this.outcome,
                 lostBy:this.lostBy,
@@ -161,7 +162,6 @@
                 def:m.def,
                 slot:m.slot,
                 seed:m.seed,
-                rules:{...m.rules},
                 ...m.exportComponents(),
                 // (Kept small: they're most of what's saved)
                 terrain:packTerrain(m.own(m.terrain)),
@@ -244,13 +244,15 @@
         },
         
         /*  A map in play (see GameMap.js) from mapToObj's data o, in world (see World),
-            with what's on its cells; throws if it's malformed. The board is the game's to
-            fill in. */
-        mapFromObj: function(o, allDefs = {}, world = new pkg.World()) {
+            with the game's rules (its own, in a save from before the game's were saved
+            once); with what's on its cells; throws if it's malformed. The board is the
+            game's to fill in. */
+        mapFromObj: function(o, allDefs = {}, world = new pkg.World(),
+            rules = pkg.settings.resolveRules(o?.rules ?? o?.def?.rules, 'Saved game')) {
             const {num:isNum} = pkg.check, // (any number: see Check.js)
                 {isInventory} = pkg.Items,
                 terrain = unpackTerrain(o?.terrain, this);
-            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !pkg.isObj(o.rules) || !terrain ||
+            if (!pkg.isObj(o) || !(o.def === null || pkg.isObj(o.def)) || !terrain ||
                 ![o.seenCells, o.settling, o.corePath].every(isArr) ||
                 ![o.seenCells, o.settling].every(ks => ks.every(Number.isInteger)) || !this.isGasList(o.gases) ||
                 !Number.isInteger(o.slot) || o.slot < 0 || world.maps[o.slot] ||
@@ -269,7 +271,7 @@
             } catch (err) {
                 throw new Error('Malformed goal: ' + err.message, {cause:err});
             }
-            const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null), world, o.slot);
+            const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null), world, o.slot, rules);
             m.seed = Number.isInteger(o.seed) ? o.seed : null;
             // (Its components, with what they keep)
             try {
@@ -277,7 +279,6 @@
             } catch (err) {
                 throw new Error('Malformed game data: ' + err.message, {cause:err});
             }
-            m.rules = pkg.settings.resolveRules(o.rules, 'Saved game');
             // (Each on a cell of its own: see World)
             const mine = list => list.filter(v => m.has(v.x, v.y));
             world.terrain.load(mine(terrain).map(t => [this.key(t.x, t.y), t]));
@@ -324,6 +325,10 @@
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
                 !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.goldFound) ||
                 !isArr(o.maps) || !o.maps.length || !isArr(o.pieces) ||
+                // (The game's rules; in a save from before they were saved once, the first map
+                // listed's, the current one's: the same as the rest's, unless a map's file had
+                // its own)
+                !(pkg.isObj(o.rules) || pkg.isObj(o.maps[0]?.rules)) ||
                 !(o.mapDefs === undefined || pkg.isObj(o.mapDefs)) ||
                 !o.pieces.every(p => isNum(p?.id) && isNum(p.x) && isNum(p.y) && PIECE_TYPES[p.type] && isNum(p.ap) && isArr(p.effects) && isNum(p.statPoints?.available) && isNum(p.statPoints.spent) && isNum(p.skillPoints?.available) && isNum(p.skillPoints.spent) && typeof p.species === 'string' &&
                     isArr(p.backgrounds) &&
@@ -343,7 +348,8 @@
                     ...Object.fromEntries(o.maps.filter(m => m?.def?.id).map(m => [m.def.id, m.def]))
                 }).map(([id, def]) => [id, pkg.bridges.resolve(def, Number.isInteger(o.seed) ? o.seed : null)])),
                 world = new pkg.World(),
-                maps = o.maps.map(m => this.mapFromObj(m, allDefs, world)),
+                rules = pkg.settings.resolveRules(pkg.isObj(o.rules) ? o.rules : o.maps[0].rules, 'Saved game'),
+                maps = o.maps.map(m => this.mapFromObj(m, allDefs, world, rules)),
                 byId = new Map(maps.map(m => [m.id, m]));
             if (byId.size !== maps.length || !o.pieces.every(p => world.mapAt(p.x, p.y))) {
                 throw new Error('Malformed game data');
@@ -395,6 +401,7 @@
             this.nextBand = 1 + Math.max(0, ...[...this.pieces.values()].map(p => p.band ?? 0));
             this.world = world;
             this.gameMap = maps[0];
+            this.rules = maps[0].rules;
             this.maps = byId;
             this.mapDepth = 0;
             this.offView = false;

@@ -19,6 +19,7 @@
 	// reached from others (by teleporters and level bridges). A map's file names its
 	// "tileGenerator", "spawnGenerator" and "enemyAI", {"type":..., ...attrs}, and may give
 	// "rules", {id:value}: gameplay values in place of hc.cfg's (see js/hc/model/map/Maps.js),
+	// for a game that starts in it (every map in a game has its first map's rules),
 	// a "seed", so it's always laid out the same (otherwise the brief offers a random one),
 	// and "goals" and "penalties" (see docs/design/maps.md).
 	"maps":[

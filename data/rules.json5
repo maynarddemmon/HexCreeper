@@ -3,9 +3,10 @@
 	
 	// The rules of combat and action points (see js/hc/model/Combat.js), as formulas: numbers,
 	// + - * / % ^, parentheses, Math functions (max(a, b) or Math.max(a, b)), comparisons
-	// (< <= > >= == !=), && || !, and c ? a : b. They're the
-	// defaults for every map (a map's own "rules" can change them, for it). Most are of a
-	// piece's "level" and stats (str agl con dex int wis wil cha), and are rounded down.
+	// (< <= > >= == !=), && || !, and c ? a : b. They're the defaults for every game (the
+	// rules of the map a game starts in can change them, for every map in it: see init.json5).
+	// Most are of a piece's "level" and stats (str agl con dex int wis wil cha), and are
+	// rounded down.
 	"rules":{
 		// After saving the UI locks out save and export for a number of turns as a simple measure
 		// to discourage save-scumming. Setting this to 0 removes the restriction. A save

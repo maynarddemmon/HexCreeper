@@ -303,15 +303,16 @@
         createCharacter = (gameMap, onConfirm, onCancel) => {
             characterSheet ??= new pkg.CharacterSheet(appView);
             // What fn gives in the rules the new game will have (creation's points and
-            // limits, HP and the rest), rather than the game being played's.
+            // limits, HP and the rest), rather than the game being played's (the game's,
+            // and its map's, the same: see Game, Maps in play).
             const rules = pkg.settings.resolveRules(gameMap?.rules ?? {}, 'Creation'),
                 inRules = fn => {
-                    const saved = game.gameMap.rules;
-                    game.gameMap.rules = rules;
+                    const saved = [game.rules, game.gameMap.rules];
+                    game.rules = game.gameMap.rules = rules;
                     try {
                         return fn();
                     } finally {
-                        game.gameMap.rules = saved;
+                        [game.rules, game.gameMap.rules] = saved;
                     }
                 },
                 playable = table => table.list().filter(e => e.playable).map(({id, name}) => ({id, name})),
