@@ -158,7 +158,7 @@ test('the river pours into the chasm: at the brink, the current sweeps a swimmer
     expect(r.log).toEqual(['swept-in', 'destroyed']);
 });
 
-test('dirt paths join every building\'s door, the bridges and the cave mouth; trees part way up the rocky slopes', async ({page}) => {
+test('dirt paths join every building\'s door, the bridges and the cave mouth; the doors open onto the town\'s square, by the store, wall either side of each; trees part way up the rocky slopes', async ({page}) => {
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap,
             open = (x, y) => {
@@ -193,11 +193,36 @@ test('dirt paths join every building\'s door, the bridges and the cave mouth; tr
             }
             bridges.push(queue.length);
         }
-        return {bridges:bridges.length, doors:doors.length, reached:doors.filter(d => seen.has(g.key(d.x, d.y))).length,
+        // (Each door's front, the cell it faces; the square: the dirt path with dirt path all
+        // round it but a cell, and where the store's door opens onto it)
+        const front = d => [d.x + hc.hex.dirs[d.facing][0], d.y + hc.hex.dirs[d.facing][1]],
+            dirt = (x, y) => g.surfaceAt(x, y)?.id === 'dirt_path',
+            square = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && dirt(t.x, t.y) &&
+                hc.hex.dirs.filter(([dx, dy]) => dirt(t.x + dx, t.y + dy)).length >= 5),
+            [mx, my] = [0, 1].map(i => square.reduce((s, t) => s + hc.hex.center(t.x, t.y)[i], 0) / square.length),
+            far = ([x, y]) => Math.hypot(hc.hex.center(x, y)[0] - mx, hc.hex.center(x, y)[1] - my),
+            // (Where you start, just inside the store's door)
+            start = g.getPlayerCore(),
+            storeDoor = doors.reduce((a, b) => hc.hex.dist(a, start) <= hc.hex.dist(b, start) ? a : b),
+            ontoSquare = square.some(t => hc.hex.dist(t, {x:front(storeDoor)[0], y:front(storeDoor)[1]}) <= 2);
+        // (Wall straight through a door's cell, as the door's drawn: either side of it, the
+        // ways next but one back from its facing and next but one on (see
+        // RenderCells.axisOf); the building's floor behind it)
+        const next = (d, i) => map.terrain.get(g.key(d.x + hc.hex.dirs[(d.facing + i + 6) % 6][0], d.y + hc.hex.dirs[(d.facing + i + 6) % 6][1])),
+            framed = doors.filter(d => next(d, -1)?.solid === 'town_wall' && next(d, 2)?.solid === 'town_wall' &&
+                next(d, 3)?.solid !== 'town_wall').length;
+        return {framed, square:square.length, ontoSquare, toward:doors.filter(d => far(front(d)) < far([d.x, d.y])).length,
+            fronts:doors.filter(d => g.openTop(...front(d)) !== null && !g.isWall(...front(d))).length,
+            bridges:bridges.length, doors:doors.length, reached:doors.filter(d => seen.has(g.key(d.x, d.y))).length,
             locked:doors.filter(d => d.state.locked).length, rockTrees, facing:[...new Set(doors.map(d => d.facing))]};
     });
     expect(r.doors).toBeGreaterThan(8);
-    expect(r).toMatchObject({reached:r.doors, locked:0, facing:[2]});
+    expect(r).toMatchObject({reached:r.doors, locked:0, fronts:r.doors, framed:r.doors});
+    // (Facing several ways, most toward the square)
+    expect(r.facing.length).toBeGreaterThan(2);
+    expect(r.toward / r.doors).toBeGreaterThan(0.75);
+    expect(r.square).toBeGreaterThan(19);
+    expect(r.ontoSquare).toBe(true);
     // (Wooden bridges: across the river by the town, two more in the north, one in the
     // south, and the island's)
     expect(r.bridges).toBeGreaterThan(4);
@@ -389,6 +414,67 @@ test('the canyon: a stone bridge 5 long high over where the river starts, and tr
     expect(r).toMatchObject({length:5, reached:true, down:[true, true], climbable:false});
     expect(r.water).toBeGreaterThan(1);
     expect(r.over).toBeGreaterThan(6);
+});
+
+test('the brook runs from the river to its drain: its current that way, none back', async ({page}) => {
+    const r = await inTown(page, g => {
+        const map = g.gameMap, S = hc.TERRAIN_STEPS_PER_METER,
+            at = (x, y) => map.has(x, y) ? map.terrain.get(g.key(x, y)) : null,
+            drain = [...map.fixtures.values()].find(f => f.subtype === 'drain' && map.has(f.x, f.y)),
+            // (Its cells, cut less deep than the river's, by how far each is from the drain)
+            brook = t => !!t && t.stream === 'river' && map.reliefAt(t.x, t.y) / S - t.top / S < 0.5,
+            dist = new Map([[g.key(drain.x, drain.y), 0]]), queue = [at(drain.x, drain.y)];
+        for (let i = 0; i < queue.length; i++) {
+            for (const [dx, dy] of hc.hex.dirs) {
+                const t = queue[i], n = at(t.x + dx, t.y + dy);
+                if (brook(n) && !dist.has(g.key(n.x, n.y))) {
+                    dist.set(g.key(n.x, n.y), dist.get(g.key(t.x, t.y)) + 1);
+                    queue.push(n);
+                }
+            }
+        }
+        for (let i = 0; i < 50; i++) {
+            g.waterworksStep(g.liveMaps());
+            g.flowStep(g.liveMaps());
+        }
+        let toward = 0, back = 0;
+        for (const t of queue) {
+            const v = g.world.currents.get(g.key(t.x, t.y)), d = dist.get(g.key(t.x, t.y)),
+                next = hc.hex.dirs.find(([dx, dy]) => dist.get(g.key(t.x + dx, t.y + dy)) === d - 1);
+            if (!v || !next) continue;
+            const [ax, ay] = hc.hex.center(t.x, t.y), [bx, by] = hc.hex.center(t.x + next[0], t.y + next[1]),
+                along = v[0] * (bx - ax) + v[1] * (by - ay);
+            if (along > 0) toward++;
+            if (along < 0) back++;
+        }
+        return {cells:queue.length, toward, back, river:hc.hex.dirs.some(([dx, dy]) => queue.some(t => {
+            const n = at(t.x + dx, t.y + dy);
+            return n?.stream === 'river' && !brook(n);
+        }))};
+    });
+    expect(r.cells).toBeGreaterThan(20);
+    expect(r).toMatchObject({back:0, river:true});
+    expect(r.toward).toBeGreaterThan(r.cells / 2);
+});
+
+test('cliffs: one round the town\'s south edge, the forest rising behind it, and a few in the forest', async ({page}) => {
+    const r = await inTown(page, g => {
+        const map = g.gameMap, S = hc.TERRAIN_STEPS_PER_METER, c = g.getPlayerCore(),
+            earth = t => !!t && !t.stream && !t.solid && !g.isWall(t.x, t.y) && !g.isHole(t.x, t.y),
+            faces = [];
+        for (const t of map.terrain.values()) {
+            if (!map.has(t.x, t.y) || !earth(t)) continue;
+            for (const [dx, dy] of hc.hex.dirs.slice(0, 3)) {
+                const n = map.terrain.get(g.key(t.x + dx, t.y + dy));
+                if (earth(n) && map.has(n.x, n.y) && Math.abs(n.top - t.top) >= 2.4 * S) faces.push(t);
+            }
+        }
+        // (South of the store's counter, below it on the screen, from 8 to 30 cells off)
+        const south = faces.filter(t => t.y > c.y && hc.hex.dist(t, c) >= 8 && hc.hex.dist(t, c) <= 30);
+        return {faces:faces.length, south:south.length};
+    });
+    expect(r.faces).toBeGreaterThan(60);
+    expect(r.south).toBeGreaterThan(20);
 });
 
 test('the chasm is drawn below the ground round it: as high as the lowest of its rim, less a hole\'s depth', async ({page}) => {

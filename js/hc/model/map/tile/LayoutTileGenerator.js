@@ -380,7 +380,8 @@
             cut below its height, deeper the further in from its bank it is, a spring where
             its entry says (a drain too), and laid full of its liquid (none of it from its buffer) as it
             would stand running steadily (where it runs out: next to a hole, or at its drains if
-            there's none: a drain takes only so much), so it starts out as it goes on, rather than its bed
+            there's none: a drain takes only so much; a branch of it to a drain, as high as
+            where it leaves the rest, a little lower each cell toward the drain), so it starts out as it goes on, rather than its bed
             all but dry and its springs' water on its way down it for hundreds of turns. Flow
             (see Flow.js) gives a seventh of each difference in level a turn, and only what's
             over its hold (its liquid's full), so a stream carrying its springs' water stands
@@ -444,6 +445,47 @@
                     give = total / PER_MM / width(d) / flow;
                 level.set(k, Math.max(ground + full, Math.min(bankOf(x, y),
                     below.length ? (7 * give + below.reduce((sum, v) => sum + v, 0)) / below.length : -Infinity)));
+            }
+            // A branch of it that ends at a drain (where it runs into a hole too: see outs),
+            // the cells that lead only to the drain, further up it: laid as high as where
+            // it leaves the rest, less a millimeter a cell toward the drain, so it runs that
+            // way (Maynard, 12-11: the town's brook)
+            if (holes.length) {
+                // (From its drains, and the cells by them nothing's further up from: where
+                // it's two across, one beside a drain can be as far up)
+                const drains = list.filter(([, , e]) => e.drain),
+                    branch = new Set(drains.map(([x, y]) => x + ',' + y)),
+                    near = (x, y) => drains.some(([dx, dy]) => hex.dist({x, y}, {x:dx, y:dy}) <= 2);
+                for (const [x, y] of list) {
+                    const k = x + ',' + y;
+                    if (near(x, y) && up.has(k) && !round(x, y).some(([nx, ny]) => up.get(nx + ',' + ny) > up.get(k))) {
+                        branch.add(k);
+                    }
+                }
+                for (let grew = true; grew;) {
+                    grew = false;
+                    for (const [x, y] of list) {
+                        const k = x + ',' + y, d = up.get(k);
+                        if (branch.has(k) || d === undefined) continue;
+                        const next = round(x, y).map(([nx, ny]) => nx + ',' + ny),
+                            higher = next.filter(nk => up.get(nk) > d);
+                        // (Next to it, and all that's further up from it in it: a cell by it
+                        // nothing's further up from, too)
+                        if (next.some(nk => branch.has(nk)) && higher.every(nk => branch.has(nk))) {
+                            branch.add(k);
+                            grew = true;
+                        }
+                    }
+                }
+                const keys = [...branch], least = Math.min(...keys.map(k => up.get(k))),
+                    from = Math.max(-Infinity, ...keys.flatMap(k => round(...k.split(',').map(Number))
+                        .map(([nx, ny]) => nx + ',' + ny).filter(nk => at.has(nk) && !branch.has(nk)).map(nk => level.get(nk))));
+                if (from > -Infinity) {
+                    for (const k of keys) {
+                        const [x, y] = k.split(',').map(Number);
+                        level.set(k, Math.max(bed.get(k) + full, Math.min(bankOf(x, y), from - (up.get(k) - least))));
+                    }
+                }
             }
             for (const [x, y, e] of list) {
                 const k = x + ',' + y, mm = level.get(k) - bed.get(k);

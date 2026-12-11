@@ -5,16 +5,19 @@ from shapes worked out here.
     breaks or climbs, at least 3 m above what's next to them, rising into the range and
     rolling up and down along it), with ridges jutting in, and the ground rising gently
     from the river to them (stepping down to its water at its banks), rolling a little,
-    steepening into granite boulders at their feet. The river comes down a canyon in the
+    steepening into granite boulders at their feet, with cliffs (a curve of them round
+    the town's south edge, the forest rising behind it, and a few in the forest, some
+    running up to the rock) making tiers of it. The river comes down a canyon in the
     mountains in the north, winds through the middle of the map, deep in its channel,
     into a lake in the east (irregular, about 350 cells, deep but by its shores, an
     island in it, 11 cells, 4 or 5 out, a wooden bridge to it), and out of it, winding,
     as deep, to pour into a chasm against the mountains in the south-east. The town is
     beside it, with a bridge across, two more in the forest in the north and one in the
-    south: its buildings (the store, where you start, a smithy, a shrine and houses) have
-    doors, and dirt paths join them, the bridges, the island and the cave mouth in the
-    mountains near where the river comes down. A brook forks off the river in its
-    canyon and runs into the cave mouth. A stone bridge crosses the canyon, high over
+    south: its square, with the general store beside it (where you start), and its
+    buildings (a smithy, a shrine and houses), their doors toward the square; dirt paths
+    join them, the bridges, the island and the cave mouth in the mountains near where the
+    river comes down (winding to it through the forest). A brook forks off the river in
+    its canyon and winds down to the cave mouth. A stone bridge crosses the canyon, high over
     where the river starts, and a trail winds up to it on either side, from the cave
     mouth's cove and from the forest, rising evenly (no climbing). Forest covers the
     ground away from the town, part way up the mountains: thinner, with dense clumps and
@@ -97,6 +100,13 @@ def to_axial(r, c):
 
 def from_axial(q, r):
     return r, q + (r - (r & 1)) // 2
+
+
+def gstep(k, d):
+    """The cell next to (row, column) k the game's way d (see GDIRS)."""
+    q, r = to_axial(*k)
+    dq, dr = GDIRS[d % 6]
+    return from_axial(q + dq, r + dr)
 
 
 def hex_line(a, b):
@@ -277,7 +287,14 @@ def river_near(x, y):
 
 MOUNTAIN_RUN = 15.0   # how far along it the river comes down the mountains
 BANK_OVER = 0.1       # how much higher than the river a cell beside it is, at least (its water stands lower)
+DOORS = 'AEDYWV'      # a door's character, by which way it faces (the game's order, GDIRS: ne, e, se, sw, w, nw)
+GDIRS = [(1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1)]   # the game's ways, hc.hex.dirs (axial q, r)
+SQUARE_RADIUS = 3.2   # the town square's size (world units, about)
+CAVE_PATH_BENDS = [(0.3, 3.5), (0.62, -3.5)]   # the points the path to the cave mouth goes by: how far along, how far to one side
+PATH_WANDER = 6.0     # how much dearer a path's step out of the town can be, by where it is (so paths wind)
 BROOK_T = 5.5         # how far down the river the brook forks off it
+BROOK_FALL = 0.7      # how much its bed falls to its drain (meters)
+BROOK_WIND, BROOK_BENDS = 1.8, 3   # how far it winds from a straight line, and how many times
 
 # The canyon the river comes down (Maynard, 12-11): a stone bridge across it, 5 long, along
 # row 8, high over where the river starts, its landings on either side as high as the rock
@@ -302,6 +319,55 @@ def bank_near(x, y):
     least = min(d for d, _ in ds)
     ws = [(math.exp(-(d - least) / 0.8), t) for d, t in ds if d - least < 8]
     return sum(w * bank(t) for w, t in ws) / sum(w for w, _ in ws)
+
+
+# Cliffs (Maynard, 12-11): (the cliff's line, [(x, y)...], how high, a point on the side
+# it's raised): the ground past the line raised that much, a sharp step at it, fading over
+# CLIFF_FADE past its ends (where a piece walks round it), by water, and up into the rock
+# at the mountains' feet. The town's, curving round its south edge, the forest rising
+# behind it; and smaller ones in the forest, some running up to the rock.
+def arc(cx, cy, radius, a0, a1, n=12):
+    return [(cx + radius * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy + radius * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+CLIFF_FADE = 8.0
+CLIFF_REACH = (10.0, 20.0)   # how far behind a cliff the ground's raised, then less till none
+CLIFFS = [
+    (arc(46.0, 51.0, 16.5, 62, 152), 3.0, (46.0, 80.0)),        # the town's, round its south edge
+    ([(13, 34), (19, 42), (19, 50), (14, 59)], 2.0, (5.0, 47.0)),   # in the west
+    ([(63, 25), (69, 21), (76, 22)], 2.0, (70.0, 10.0)),          # in the north-east
+    ([(24, 70), (30, 77), (39, 81)], 2.5, (22.0, 85.0))            # in the south-west
+]
+
+
+def cliff_rise(x, y):
+    """How much higher the cliffs make the ground at (x, y) (see CLIFFS)."""
+    out = 0.0
+    for line, height, toward in CLIFFS:
+        best = None
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            d, t = seg(x, y, (ax, ay), (bx, by))
+            if best is None or d < best[0]:
+                best = (d, t, (ax, ay), (bx, by))
+        _, t, (ax, ay), (bx, by) = best
+        sx, sy = bx - ax, by - ay
+        px, py = ax + sx * t, ay + sy * t
+        side = sx * (y - py) - sy * (x - px)
+        want = sx * (toward[1] - py) - sy * (toward[0] - px)
+        # (Past an end: how far past)
+        past = 0.0
+        if (ax, ay) == line[0] and t == 0:
+            past = math.dist((x, y), line[0])
+        elif (bx, by) == line[-1] and t == 1:
+            past = math.dist((x, y), line[-1])
+        across = math.copysign(math.hypot(x - px, y - py), side * want) + 0.7 * hnoise(x, y, 2.5, 131)
+        # (A sharp step along it; past its ends, a slope across, gentler the further past)
+        # (and so far behind it, where the ground's rising to the mountains anyway)
+        width = 0.2 + 1.5 * past
+        out += height * (1 - smooth(past / CLIFF_FADE)) * smooth(across / width + 0.5) * \
+            (1 - smooth((across - CLIFF_REACH[0]) / (CLIFF_REACH[1] - CLIFF_REACH[0])))
+    return out
 
 
 def bank(t):
@@ -382,9 +448,11 @@ def main(out):
             open_ = smooth((dr - 2.5) / 6) * smooth((cave - 3) / 7)
             bk = bank_near(x, y)
             cell['bk'] = bk
+            # (The cliffs: not by the water, nor up into the rock)
+            lift = cliff_rise(x, y) * smooth((dr - 3) / 3) * smooth((shore - 3) / 3) * (1 - smooth((foot - 0.3) / 0.4))
             h = (bk + 0.1 + 0.3 * smooth((dr - 1.45) / 4) + max(0, 0.06 * max(0, dr - 1.5) + 0.9 * noise(x, y, 9, 3) * min(1, dr / 6))
                  + 7.0 * foot ** 1.6 * open_
-                 + ridge * open_)
+                 + ridge * open_ + lift)
             cell.update(h=h, wall=wall or (spine and open_ > 0.5),
                         rock=foot > 0.45 or ridge > 0.9, slope_trees=foot < 0.8 and ridge < 2.0)
             # The river: three across, its middle deep; and the lake it runs through
@@ -513,11 +581,18 @@ def main(out):
     # The brook: a fork of the river where it's come down (Maynard, 12-11: its own stream,
     # with a spring, before), to the cave mouth's drain, through a gully in the rock. Its
     # water stands as high as the river's where it leaves it (the drain takes only a little
-    # of it), so its bed's level, below that, and its banks above it all the way, so it
-    # leaves the river where that's low enough for the cove in front of the cave mouth
+    # of it), its banks above that all the way, so it leaves the river where that's low
+    # enough for the cove in front of the cave mouth; its bed falling toward the drain, so
+    # it runs that way (Maynard, 12-11), winding as it goes
     bi = min(range(len(RIVER)), key=lambda i: abs(LENGTHS[i] - BROOK_T))
     bx, by = RIVER[bi]
-    brook_line = [(bx, by), ((bx + fx) / 2 + 1.5, (by + fy) / 2 + 1.5), (fx, fy + 0.9)]
+    ex_, ey_ = fx, fy + 0.9
+    dx_, dy_ = ex_ - bx, ey_ - by
+    span = math.hypot(dx_, dy_)
+    nx_, ny_ = -dy_ / span, dx_ / span
+    brook_line = [(bx + dx_ * u + nx_ * off, by + dy_ * u + ny_ * off)
+                  for i in range(41) for u in [i / 40]
+                  for off in [BROOK_WIND * math.sin(u * math.pi * BROOK_BENDS) * math.sin(u * math.pi) ** 0.5]]
     brook = []
     for (r, c), v in cells.items():
         if v['river'] or v.get('chasm') or (r, c) in front:
@@ -528,9 +603,9 @@ def main(out):
     brook.sort(key=lambda b: b[1])
     level = bank(BROOK_T)
     assert level - 0.2 < cove_h, 'the brook would flood the cove: fork it further down'
-    for (r, c), _ in brook:
+    for i, ((r, c), _) in enumerate(brook):
         v = cells[(r, c)]
-        v.update(brook=True, wall=False, h=level - 0.6)
+        v.update(brook=True, wall=False, h=level - 0.6 - BROOK_FALL * i / max(1, len(brook) - 1))
     for (r, c), _ in brook:
         # (Its banks above the river's water where it leaves it)
         for n in neighbors(r, c):
@@ -540,56 +615,149 @@ def main(out):
     assert brook and any(cells[n]['river'] for n in neighbors(*brook[0][0])), 'the brook doesn\'t leave the river'
     cells[brook[-1][0]]['drain'] = True
 
-    # The town: its buildings, each level, a door in its south wall
+    # The town: its buildings, each level, a door in the wall toward the town's square
+    # (Maynard, 12-11: toward the middle of the map; they were all in the south wall), the
+    # square just outside the general store's
     buildings = []
 
-    def place(cx, cy, h, w, inside, name):
+    def doors_of(r0, c0, h, w, side):
+        """The ways a building's door can be on side ('n', 's', 'e' or 'w'): [(door, facing,
+        front)], facing in the game's order (hc.hex.dirs: ne, e, se, sw, w, nw; see GDIRS).
+        The game draws a door across its cell between its facing's next but one way back
+        and the next but one on (f - 1 and f + 2), the two cells its facing's on, and the
+        one past it, out (see RenderCells.axisOf): so a north or south door's in the row,
+        facing straight out of it; an east or west one, where the wall zigzags, in a row
+        where one of those two is the wall above or below it, the other a jamb outside
+        (the east wall's odd rows, the west's even: odd rows are indented), nearest the
+        middle."""
+        if side in 'ew':
+            rows = sorted((r for r in range(r0 + 1, r0 + h - 1) if (r & 1) == (side == 'e')),
+                          key=lambda r: abs(r - (r0 + (h - 1) / 2)))
+            c, out = (c0 + w - 1, 1) if side == 'e' else (c0, 4)
+            return [((r, c), f, gstep((r, c), out)) for r in rows for f in ((0, 1) if side == 'e' else (3, 4))]
+        r, f = (r0 + h - 1, 2) if side == 's' else (r0, 5)
+        door = (r, c0 + w // 2)
+        return [(door, f, gstep(door, f)), (door, f, gstep(door, f + 1))]
+
+    def place(cx, cy, h, w, inside, name, toward, near=None, front_in=None):
         spots = sorted(((r, c) for r in range(H) for c in range(W)),
                        key=lambda k: math.dist(world(*k), (cx, cy)))
         for r0, c0 in spots[:400]:
+            if near is not None and math.dist(world(r0, c0), (cx, cy)) > near:
+                break
             keys = [(r, c) for r in range(r0, r0 + h) for c in range(c0, c0 + w)]
             if any(k not in cells for k in keys):
                 continue
             bad = any(cells[k]['river'] or cells[k]['wall'] or cells[k].get('used') or cells[k].get('brook') or
-                      cells[k].get('chasm') for k in keys)
+                      cells[k].get('chasm') or cells[k].get('square') or k in EDIT_CELLS for k in keys)
             bad = bad or any(cells[n]['river'] or cells[n].get('used') for k in keys for n in neighbors(*k))
             hs = [cells[k]['h'] for k in keys]
             if bad or max(hs) - min(hs) > 1.0:
                 continue
             level = sum(hs) / len(hs)
-            door = (r0 + h - 1, c0 + w // 2)
-            # (Its door onto ground a step from its floor at most, away from the river)
-            fr = (door[0] + 1, door[1])
-            if fr not in cells or cells[fr]['river'] or any(cells[n]['river'] or cells[n].get('bridge') for n in neighbors(*fr)) or \
-                    sum(1 for n in neighbors(*fr) if n not in keys and abs(cells[n]['h'] - level) <= 0.4) < 2:
+            # (Its door in the wall nearest facing what it's toward; onto ground a step from
+            # its floor at most, away from the river)
+            mx, my = c0 + (w - 1) / 2 + 0.25, (r0 + (h - 1) / 2) * SQ
+            ux, uy = toward[0] - mx, toward[1] - my
+            facing = {'n': -uy, 's': uy, 'e': ux, 'w': -ux}
+            sides = sorted((s for s in 'nsew' if facing[s] > 0),
+                           key=lambda s: -facing[s] / ({'n': h, 's': h, 'e': w, 'w': w}[s] ** 0.5))
+            edges = {k for k in keys if k[0] in (r0, r0 + h - 1) or k[1] in (c0, c0 + w - 1)}
+            found = None
+            for side in sides:
+                for door, f, fr in doors_of(r0, c0, h, w, side):
+                    # (Its wall straight through it (Maynard, 12-11): the building's, or a jamb
+                    # outside it; its floor behind it)
+                    if gstep(door, f + 3) in edges or gstep(door, f + 3) not in keys:
+                        continue
+                    ends = [gstep(door, f - 1), gstep(door, f + 2)]
+                    if any(n in keys and n not in edges for n in ends):
+                        continue
+                    jambs = [n for n in ends if n not in keys]
+                    if any(n not in cells or n == fr or cells[n]['river'] or cells[n]['wall'] or cells[n].get('used') or
+                           cells[n].get('brook') or cells[n].get('chasm') or cells[n].get('square') or cells[n].get('bridge') or
+                           n in EDIT_CELLS for n in jambs):
+                        continue
+                    if not (fr not in cells or fr in keys or cells[fr]['river'] or cells[fr].get('used') or
+                            (front_in and fr not in front_in) or
+                            any(cells[n]['river'] or cells[n].get('bridge') for n in neighbors(*fr)) or
+                            sum(1 for n in neighbors(*fr) if n not in keys and n not in jambs and
+                                abs(cells[n]['h'] - level) <= 0.4) < 2):
+                        found = (side, door, f, fr, jambs)
+                        break
+                if found:
+                    break
+            if not found:
                 continue
+            side, door, f, fr, jambs = found
             for k in keys:
                 v = cells[k]
                 v['used'] = True
                 v['h'] = level
                 edge = k[0] in (r0, r0 + h - 1) or k[1] in (c0, c0 + w - 1)
                 v['char'] = '#' if edge else '_'
-            cells[door]['char'] = 'D'
-            for (r, c, ch) in inside(r0, c0):
+            for k in jambs:
+                cells[k].update(used=True, h=level, char='#')
+            cells[door]['char'] = DOORS[f]
+            for (r, c, ch) in inside(r0, c0, h, w, door, f):
                 cells[(r, c)]['char'] = ch
-            for k in keys:
+            for k in keys + jambs:
                 for n in neighbors(*k):
                     cells[n]['clear'] = True
             # (In front of the door, level with it)
-            fr = (door[0] + 1, door[1])
             cells[fr]['h'] = level
-            buildings.append({'name': name, 'door': door, 'front': fr})
+            buildings.append({'name': name, 'door': door, 'front': fr, 'level': level})
             return True
-        print('no room for', name, 'near', cx, cy, file=sys.stderr)
+        if near is None:
+            print('no room for', name, 'near', cx, cy, file=sys.stderr)
         return False
 
+    def inside_store(r0, c0, h, w, door, f):
+        # (Where you start two in from the door, the counter next in, or beside you, on the
+        # floor, not by the door)
+        def floor(k):
+            return r0 < k[0] < r0 + h - 1 and c0 < k[1] < c0 + w - 1
+        start = gstep(gstep(door, f + 3), f + 3)
+        counter = next(k for k in [gstep(start, f + 3)] + [gstep(start, d) for d in range(6)]
+                       if floor(k) and k not in neighbors(*door) and k != door)
+        return [(*counter, 'C'), (*start, '@')]
+
+    def middle(ch):
+        return lambda r0, c0, h, w, door, f: [(r0 + h // 2, c0 + w // 2, ch)]
+
     tx, ty = TOWN
-    place(tx - 6, ty - 3, 5, 7, lambda r0, c0: [(r0 + 1, c0 + 3, 'C'), (r0 + 2, c0 + 3, '@')], 'store')
-    place(tx + 8, ty - 4, 5, 6, lambda r0, c0: [(r0 + 1, c0 + 2, 'F')], 'smithy')
-    place(tx - 2, ty + 6, 4, 5, lambda r0, c0: [(r0 + 1, c0 + 2, 'O')], 'shrine')
+    # The square: the open ground nearest the town's middle with room round it, away from
+    # the river, about level; the store north of it, its door onto it; level with its floor
+    def roomy(k):
+        x0, y0 = world(*k)
+        near = [v for v in cells.values() if math.dist((v['x'], v['y']), (x0, y0)) <= SQUARE_RADIUS + 1.2]
+        hs = [v['h'] for v in near]
+        return not any(v['river'] or v['wall'] or v.get('brook') or v.get('chasm') for v in near) and max(hs) - min(hs) < 1.2
+    for sqk in sorted((k for k in cells if math.dist(world(*k), TOWN) < 14), key=lambda k: math.dist(world(*k), TOWN)):
+        if not roomy(sqk):
+            continue
+        sq = world(*sqk)
+        square = [k for k, v in cells.items() if math.dist((v['x'], v['y']), sq) <= SQUARE_RADIUS]
+        for k in square:
+            cells[k]['square'] = True
+        onto = set(square) | {n for k in square for n in neighbors(*k)}
+        if any(place(sq[0] + ox, sq[1] + oy, 5, 7, inside_store, 'store', sq, near=4, front_in=onto)
+               for ox, oy in [(0, -5.5), (-6.5, 0), (6.5, 0), (0, 5.5)]):
+            break
+        for k in square:
+            cells[k].pop('square')
+    else:
+        raise AssertionError('no room for the square and the store by it')
+    for k in square:
+        cells[k].update(path=True, clear=True)
+    store = buildings[0]
+    for k in square:
+        cells[k]['h'] = store['level']
+    place(tx + 8, ty - 4, 5, 6, middle('F'), 'smithy', sq)
+    place(tx - 2, ty + 6, 4, 5, middle('O'), 'shrine', sq)
     for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
                                   (tx + 6, ty + 11), (tx - 8, ty + 10), (tx + 13, ty - 9), (tx - 14, ty - 5)]):
-        place(hx, hy, 4, 5, lambda r0, c0: [], 'house %d' % (i + 1))
+        place(hx, hy, 4, 5, lambda *a: [], 'house %d' % (i + 1), sq)
 
     # Bridges: across the river where it's narrowest along a hex axis, from ground to
     # ground; the first nearest the town's middle, more where a building can't reach one
@@ -651,7 +819,11 @@ def main(out):
         rise = 0 if v.get('bridge') or w.get('bridge') else abs(w['h'] - v['h'])
         if rise > 0.45:
             return None
-        return 1 + 6 * rise
+        # (Out of the town, dearer here and cheaper there, so the paths through the forest
+        # wind: Maynard, 12-11, the path to the cave mouth)
+        x, y = w['x'], w['y']
+        wander = 1 + PATH_WANDER * ((1 + hnoise(x, y, 5, 121)) / 2) ** 2 * smooth((math.dist((x, y), TOWN) - TOWN_RADIUS) / 4)
+        return (1 + 6 * rise) * wander
 
     def reach(a):
         dist = {a: 0}
@@ -678,7 +850,21 @@ def main(out):
             if not make_bridge(world(*f)):
                 print('no bridge for', f, file=sys.stderr)
     # (Joined: the cheapest routes between them, as a tree spanning them all)
-    nodes = fronts + [e for b in bridges for e in b] + [isle_end]
+    # (And where each of Maynard's paths (see EDITS) begins, so they're joined to the rest
+    # wherever the buildings are)
+    starts = [next((r, c) for r, c, ch in group if ch == ',') for _, group in EDITS if any(ch == ',' for _, _, ch in group)]
+    # (And, so the path to the cave mouth winds, points it goes by, off to one side of the
+    # way there then the other)
+    mx0, my0 = world(*mouth_front)
+    ux0, uy0 = sq[0] - mx0, sq[1] - my0
+    ul = math.hypot(ux0, uy0)
+    via = []
+    for f, off in CAVE_PATH_BENDS:
+        px, py = mx0 + ux0 * f - uy0 / ul * off, my0 + uy0 * f + ux0 / ul * off
+        k = min((k for k, v in cells.items() if cost(k, k) is not None and not v.get('clear')),
+                key=lambda k: math.dist(world(*k), (px, py)))
+        via.append(k)
+    nodes = fronts + [e for b in bridges for e in b] + [isle_end] + [k for k in starts if not cells[k]['wall']] + via
     found = [reach(n) for n in nodes]
     pairs = sorted((found[i][0][nodes[j]], i, j) for i in range(len(nodes)) for j in range(i + 1, len(nodes))
                    if nodes[j] in found[i][0])
@@ -750,7 +936,9 @@ def main(out):
         ',': ({'solid': 'path'}, 'a dirt path'),
         '#': ({'solid': 'town_wall', 'height': 2.5}, 'a building\'s walls, 2.5 m high: they can\'t be climbed'),
         '_': ({'solid': 'stone_wall'}, 'a building\'s floor'),
-        'D': ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': 2}, 'a building\'s door, in its south wall'),
+        **{ch: ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': f},
+                'a building\'s door, facing %s, toward the square' % ['north-east', 'east', 'south-east', 'south-west', 'west', 'north-west'][f])
+           for f, ch in enumerate(DOORS)},
         '@': ({'start': True, 'solid': 'stone_wall'}, 'where you start, at the store\'s counter'),
         'C': ({'solid': 'stone_wall', 'fixture': 'store_counter', 'chance': 100}, 'the general store\'s counter'),
         'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
@@ -848,11 +1036,11 @@ def main(out):
         queue = list(start)
         for k in queue:
             for n in neighbors(*k):
-                if n in g and n not in seen and g[n] in ',^~bDQRP':
+                if n in g and n not in seen and g[n] in ',^~bQRP' + DOORS:
                     seen.add(n)
-                    if g[n] != 'D':
+                    if g[n] not in DOORS:
                         queue.append(n)
-        return all(k in seen for k, ch in g.items() if ch in ',D')
+        return all(k in seen for k, ch in g.items() if ch == ',' or ch in DOORS)
     for name, group in EDITS:
         fit = {(r, c): ch for r, c, ch in group
                if not (cells[(r, c)]['river'] or cells[(r, c)].get('island') or cells[(r, c)].get('bridge') or
@@ -1005,7 +1193,8 @@ def main(out):
     w('\t// in the mountains (that can\'t be climbed), ridges jutting in, the ground rising from')
     w('\t// the river to them; the river down from a notch in them, winding through it, deep in')
     w('\t// its channel, into a lake with an island, and out of it, winding, to the edge of a chasm;')
-    w('\t// the town beside it, its buildings joined by paths; the cave mouth in the mountains,')
+    w('\t// the town beside it, round its square, its buildings joined by paths, a cliff along')
+    w('\t// its south edge (and a few in the forest); the cave mouth in the mountains,')
     w('\t// with a brook, a fork of the river, running into it; and a stone bridge high across')
     w('\t// the river\'s canyon, trails winding up to it. How high each cell is, is in the')
     w('\t// layout\'s heights: its floor at 0, as the Caverns\' start is.')
