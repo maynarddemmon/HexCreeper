@@ -92,6 +92,8 @@
 		
 		// What a level bridge is made of (see js/hc/model/Bridges.js): nothing breaks it.
 		"vithrael":{"name":"vithrael", "hardness":1000000, "density":20, "description":""},
+		// The mountains round the town: granite nothing breaks.
+		"mountain_granite":{"name":"granite", "hardness":1000000, "density":2.7, "description":"The mountains' bones: nothing breaks it."},
 		
 		// Fired clay
 		"ceramic":{"name":"ceramic", "hardness":4, "density":2.3, "description":"Fired clay"},
@@ -121,6 +123,8 @@
 		// A level bridge's row (see js/hc/model/Bridges.js): it can't be broken, and is opaque but
 		// for its portal face, which opens onto another place.
 		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
+		// The mountains round the town: it can't be broken.
+		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "fillColor":"#5d5852", "borderColor":"#6f6a63"},
 		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
 		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
 		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
@@ -282,7 +286,8 @@
 	//   composition, hp, coverage, leaves: as for solids (DR and opacity from the material;
 	//     with hp it can be broken, when it's in the way; leaves is the surface left under
 	//     it when it's gone); coverage may be a formula.
-	//   height: how tall it stands, in meters (0 if not given): one next to a piece at least
+	//   height: how tall it stands, in meters (0 if not given), or [min, max]: each its own,
+	//     rolled when it's made (to the nearest 10 cm): one next to a piece at least
 	//     half as tall as it, with the ground it's on, crowds a weapon that reaches past the
 	//     cells next to it (see the reachCrowdingPenalty rule). It's drawn standing that tall
 	//     (see shape).
@@ -692,6 +697,37 @@
 			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 3]}], "regrow":[300, 500]},
 			"fillColor":"#9a7a7a",
 			"borderColor":"#d0b0b0"
+		},
+		
+		// Trees (the forest round the town): in the way, half see-through each, each its own
+		// height (see "height"); chopped down (broken), each leaves a stump, and wood.
+		"tree":{
+			"type":"feature",
+			"name":"Tree",
+			"description":"A tall pine, its needles dark green.",
+			"height":[4.5, 7.5],
+			"shape":"circle", "size":0.7, "taper":0.9,
+			"composition":"pinewood",
+			"hp":40,
+			"coverage":45,
+			"moveCost":0,
+			"destroyInto":"stump",
+			"breaksInto":[{"kind":"wood_scraps", "count":[3, 6]}, {"kind":"wood_splinters", "count":[5, 10]}],
+			"fillColor":"#2f5e36",
+			"borderColor":"#244a2a"
+		},
+		"stump":{
+			"type":"feature",
+			"name":"Stump",
+			"description":"What's left of a tree that was cut down: slow to clamber over.",
+			"height":0.4,
+			"shape":"circle", "size":0.5,
+			"composition":"pinewood",
+			"hp":15,
+			"coverage":20,
+			"moveCost":2,
+			"fillColor":"#6b4a2e",
+			"borderColor":"#4a3220"
 		},
 		
 		// Fonts of holy water (see holds), in the way, that can't be broken; the maps put

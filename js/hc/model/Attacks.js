@@ -204,14 +204,14 @@
         /*  Whether piece p, at (x, y), has something next to it at least half as tall as it
             (see Characters.heightOf), from the ground it stands on: a wall; a cell whose ground
             is that much higher (a column, a ledge: see Terrain.riseOf); or a fixture that
-            tall (its kind's height: see Fixtures.js), with the ground it's on. Next to it
+            tall (see Fixtures.fixtureHeight), with the ground it's on. Next to it
             through a bridge too (see Terrain.neighbors). */
         crowdedAt: function(p, x, y) {
             const half = this.heightOf(p) / 2 - 1e-9;
             return this.neighbors(x, y).some(([nx, ny]) => {
                 if (this.isWall(nx, ny)) return true;
                 const f = this.gameMap.fixtures.get(this.key(nx, ny));
-                return this.riseOf(x, y, nx, ny) + (f ? this.fixtureType(f).height : 0) >= half;
+                return this.riseOf(x, y, nx, ny) + (f ? this.fixtureHeight(f) : 0) >= half;
             });
         },
         

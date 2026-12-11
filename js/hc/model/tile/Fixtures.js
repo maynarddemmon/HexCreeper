@@ -59,6 +59,9 @@
     - breaksInto: what it leaves on the ground when it's broken (not when it's used up or
       decays), as contents (below): a stalagmite broken off, say. Rolled then.
     - fillColor, borderColor: a feature's colors (any CSS color, or a --variable).
+    - height: how tall it stands, meters (0 if not given), or [min, max]: each its own
+      (f.height, saved), rolled when it's made, to the nearest 10 cm (a tree; see
+      fixtureHeight). The kind's height is then its max.
     - shape: how a feature is drawn (see RenderCells.drawFeature), standing on its cell's top as
       high as its height, its sides lit and shaded as a wall's: its footprint "hex" (the
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
@@ -349,7 +352,8 @@
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[DAMAGE_BLUDGEONING]:1} : null),
-                    height:e.height ?? 0
+                    height:Array.isArray(e.height) ? e.height[1] : e.height ?? 0,
+                    heights:Array.isArray(e.height) ? [...e.height] : null
                 },
                 // (Formulas' why: what they can use)
                 formula = what => `should be ${what}, or a formula of ${names.join(', ')}`,
@@ -407,7 +411,9 @@
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
                     ['deckLines', isNatNum(own.deckLines), 'should be ' + check.nat.says],
-                    ['height', typeof own.height === 'number' && own.height >= 0, 'should be a number, at least 0']
+                    ['height', typeof own.height === 'number' && own.height >= 0 &&
+                        (!own.heights || (own.heights.length === 2 && num(own.heights[0]) && own.heights[0] >= 0 &&
+                            own.heights[0] <= own.heights[1])), 'should be a number, at least 0, or [min, max]']
                 ]);
             return ok ? own : null;
         },
@@ -487,6 +493,11 @@
             if (kind.holds) f.liquid = {[kind.holds.fluid]:kind.holds.capacity};
             if (Object.keys(kind.state).length) f.state = {...kind.state};
             if (kind.orientable) f.facing = Math.floor(rng() * 6);
+            // (Each its own height, with heights: see height)
+            if (kind.heights) {
+                const [min, max] = kind.heights;
+                f.height = Math.round((min + rng() * (max - min)) * 10) / 10;
+            }
             // (A ramp's ends: level with the ground, till it's laid: see ramp)
             if (kind.ramp) f.low = f.high = this.terrainAt(x, y)?.top ?? 0;
             // (Locked, some: see SkillUses.js, Lockpicking)
@@ -502,6 +513,9 @@
             this.startDecay(f, {x, y}); // (in its hex)
             return f;
         },
+        
+        /*  How tall fixture f stands, meters: its own height, or its kind's (see height). */
+        fixtureHeight: function(f) {return f.height ?? this.fixtureType(f).height;},
         
         // ---- Features: in the way, seen through, broken ----
         

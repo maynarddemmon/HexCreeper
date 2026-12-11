@@ -62,6 +62,10 @@ Rules and attrs are never shown to the player: they're tuned in `data/rules.json
 | `bottom` / `ceiling` (the map's frame, in meters: see [Terrain](tiles.md)) | −6.3 / 6.3 |
 | `reliefHeight` / `reliefRoughness` (relief: the most a site's level is above or below 0, and how much open ground undulates on it, in meters: see [Heights](tiles.md)) | 0 / 0 (the Caverns and Ice Caverns: 2 / 0.3) |
 
+**Tile generator "layout"** (`LayoutTileGenerator.ATTRS`; see [Map components](map-components.md)): `baseSolid` (earth), `baseMix` (none), `bottom` / `ceiling` (−6.3 / 6.3), as the others'. What it lays is its file's `layout`.
+
+**Spawn generator "none"**: no attrs, no enemies.
+
 **Spawn generator "proximity"** (`ProximitySpawnGenerator.ATTRS`):
 
 | Attr | Default |

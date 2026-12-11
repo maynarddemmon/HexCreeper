@@ -78,6 +78,14 @@
         }
         raise(x, y, steps) {this.setTop(x, y, (this.terrain(x, y)?.top ?? 0) + steps);}
         
+        /*  Open ground on its cell (x, y) is of solid (its floor and its sides that show: see
+            Terrain.surfaceFrom; null, its map's base solid), top steps high, what's on it
+            kept. */
+        setGround(x, y, solid, top) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), solid, top}));
+        }
+        
         // ---- Buffers (see Flow.js: Running water) ----
         /*  Its map has a buffer named name of fluid, holding ml mL, unless it has one so
             named already. */

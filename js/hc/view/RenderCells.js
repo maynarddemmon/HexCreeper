@@ -62,7 +62,7 @@
         
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
-            kind's height): [[points, height]]. One but for a door (see Fixtures.js, shape):
+            height: see Fixtures.fixtureHeight): [[points, height]]. One but for a door (see Fixtures.js, shape):
             shut, a thin box across its cell along the wall it's in, edge to edge; open, swung
             from that line's first end round into the cell's back half; barred, a shorter bar
             behind it, half as high. */
@@ -70,7 +70,7 @@
             const size = kind.size, a = axisOf(t, kind), cos = Math.cos(a), sin = Math.sin(a),
                 turn = pts => pts.map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]),
                 box = (half, deep) => turn([[-half, -deep], [half, -deep], [half, deep], [-half, deep]]),
-                h = kind.height;
+                h = game.fixtureHeight(t);
             switch (kind.shape) {
                 case 'circle':
                     return [[Array.from({length:16}, (_, i) => {

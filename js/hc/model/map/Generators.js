@@ -1,7 +1,8 @@
 /*  A map's generators (map components: see MapComponent.js): its tile generator, which
     chooses and places its tiles, and its spawn generator, which chooses and places its
-    enemies (so far there's one of each, "proximity": see ProximityTileGenerator.js and
-    ProximitySpawnGenerator.js). The game calls them at the points below. */
+    enemies (see ProximityTileGenerator.js, CavernsTileGenerator.js and
+    LayoutTileGenerator.js; ProximitySpawnGenerator.js and CavernsSpawnGenerator.js; and
+    "none", below, which places none). The game calls them at the points below. */
 (pkg => {
     'use strict';
     
@@ -36,6 +37,13 @@
             parseStreams: function(streams, where) {
                 if (streams !== undefined) console.warn(where, 'left out its streams: this generator lays none');
                 return [];
+            },
+            
+            /*  A map's layout, from its tile generator's "layout", made usable for this type
+                (see LayoutTileGenerator.parseLayout), or null. This type has none. */
+            parseLayout: function(layout, where) {
+                if (layout !== undefined) console.warn(where, 'left out its layout: this generator has none');
+                return null;
             }
         },
         
@@ -165,4 +173,7 @@
             return null;
         }
     });
+    
+    /*  The "none" spawn generator: no enemies come (the town). */
+    pkg.SpawnGenerator.register('none', new JSClass('NoSpawnGenerator', pkg.SpawnGenerator, {}));
 })(hc);

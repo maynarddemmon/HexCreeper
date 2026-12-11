@@ -14,12 +14,14 @@
             if (!Base.has(config.type)) {
                 throw new Error(where + ' has an unknown type: ' + config.type);
             }
-            const {type, places, streams, ...attrs} = config,
+            const {type, places, streams, layout, ...attrs} = config,
                 out = {type, attrs:Base.cleanAttrs(type, attrs, where)};
-            // (A tile generator's places and streams: see TileGenerator.parsePlaces, parseStreams)
+            // (A tile generator's places, streams and layout: see TileGenerator.parsePlaces,
+            // parseStreams, parseLayout)
             if (Base === pkg.TileGenerator) {
                 out.places = Base.types[type].parsePlaces(places, where);
                 out.streams = Base.types[type].parseStreams(streams, where);
+                out.layout = Base.types[type].parseLayout(layout, where);
             }
             return out;
         },

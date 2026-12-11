@@ -853,7 +853,7 @@
                         decks.push({x:wx, y:wy, corners:deckCorners(f)});
                         continue;
                     }
-                    if (!kind || f.type !== FIXTURE_FEATURE || f.revealedAt == null || !(kind.height > 0)) continue;
+                    if (!kind || f.type !== FIXTURE_FEATURE || f.revealedAt == null || !(game.fixtureHeight(f) > 0)) continue;
                     const [wx, wy] = pkg.hex.center(x, y),
                         a = Math.min(1, Math.max(0, (game.fixtureValue(f, 'coverage') ?? 100) / 100));
                     if (a <= 0) continue;
