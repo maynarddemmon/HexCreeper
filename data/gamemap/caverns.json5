@@ -17,6 +17,8 @@
 		"reliefHeight":2, "reliefRoughness":0.3,
 		"maxSize":2000,
 		"places":{
+			// (Where the town's cave mouth comes in: off the start cavern)
+			"entrance":{"cavern":"start"},
 			"c2_bridge_a":{"cavern":"next", "when":"size >= 500"},
 			"c2_bridge_b":{"cavern":"next", "when":"size >= 1000"},
 			// (A font of holy water, in the first cavern past 1400 cells: see fixtures)

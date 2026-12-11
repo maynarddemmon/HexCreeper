@@ -717,3 +717,22 @@ test('what happens across the face is animated: the other map\'s turn, and a ste
     expect(r.enemy).toEqual([true, true, 'a']);
     expect(r.core).toEqual(['b', 'b', 1, true]);
 });
+
+test('a bridge at a place may say which way its row runs, with its face: its twin runs the same way, facing the other', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const B = hc.bridges, warnings = [], warn = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        const ok = {id:'a', at:{place:'p'}, length:8, face:'se', to:{map:'q', place:'p'}},
+            parsed = B.parse([
+                {...ok, dir:'e'}, {...ok, id:'b'},
+                {...ok, id:'c', dir:'up'}, {...ok, id:'d', dir:'e', face:undefined}, {...ok, id:'e', dir:'se'}
+            ], 'Map test'),
+            way = b => B.shape({...b, from:[0, 0], dir:b.dir ?? B.dirFor(b.face), to:{}}).d,
+            twin = B.incoming({m:{id:'m', bridges:[parsed[0]]}, q:{id:'q'}}, 'q')[0];
+        console.warn = warn;
+        return {ids:parsed.map(b => b.id), dir:parsed[0].dir, ways:[way(parsed[0]), way(parsed[1]), way(twin)],
+            twin:[twin.dir, twin.face], warnings:warnings.length};
+    });
+    // (An "e" row, its axis 1; with no dir, "se" is out of an "ne" row first, axis 0)
+    expect(r).toEqual({ids:['a', 'b'], dir:'e', ways:[1, 0, 1], twin:['e', 'nw'], warnings:3});
+});

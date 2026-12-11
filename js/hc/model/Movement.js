@@ -66,6 +66,11 @@
             return this.cellDist({x:ax, y:ay}, {x:bx, y:by});
         },
         
+        /*  Whether piece p is kept out of (x, y): an enemy, out of a safe map (see GameMap:
+            safe), stepping or jumping (see _resolveStep, jumpCells), and its routes keep out
+            too (see Terrain.distanceField). */
+        keptOut: function(p, x, y) {return !!p && p.owner !== 'player' && !!this.mapAt(x, y)?.safe;},
+        
         /*  Where a step from (x, y) by (dx, dy) lands on view (its step, if it has one: see
             Terrain.step). @private */
         _stepOn: function(view, x, y, dx, dy) {return view.step ? view.step(x, y, dx, dy) : this.step(x, y, dx, dy);},
@@ -185,6 +190,7 @@
                 const [x, y] = after.get(gid), [ox, oy] = posOf(gid);
                 if (x !== ox || y !== oy) moves.push([gid, x, y]);
             }
+            if (moves.some(([gid, x, y]) => this.keptOut(this.pieces.get(gid), x, y))) return null;
             return {attack:false, moves, breaks};
         },
         
@@ -477,7 +483,7 @@
                 if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
                     (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.climbRiseOf(px, py, x, y, this.heightOf(piece))) &&
-                    this.roomFor(piece, x, y) && linked.every(q => dist([x, y], q) <= range)) {
+                    this.roomFor(piece, x, y) && !this.keptOut(piece, x, y) && linked.every(q => dist([x, y], q) <= range)) {
                     out.push({x, y});
                 }
             }

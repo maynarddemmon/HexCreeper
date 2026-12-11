@@ -1,0 +1,200 @@
+{
+	// The town: where a game starts, beside the mountains where the caves begin. Laid out
+	// by hand (see js/hc/model/map/tile/LayoutTileGenerator.js), made by tools/town.py from
+	// the shapes of its parts (see claude/town-design.md in the project): the town on level
+	// ground, the river through it, a forest round it, granite cliffs up to the mountains,
+	// the river down from a notch in them and out at the chasm, and the cave mouth, with
+	// a brook running into it.
+	// No enemy comes into it (see js/hc/model/GameMap.js: safe).
+	"safe":true,
+	"tileGenerator":{
+		"type":"layout", "baseSolid":"earth", "ceiling":10,
+		// The river: from its springs in the notch, through the town, over its lip into the
+		// chasm; and the brook, off it at its head, into the cave mouth's drain
+		"streams":[{"name":"river", "liquid":"water", "buffer":2000000, "rate":600, "depth":1.5, "slope":0.6}],
+		"layout":{
+			"outside":{"wall":"mountain"},
+			"legend":{
+				// the mountains: nothing breaks them
+				"M":{"wall":"mountain"},
+				// the cave mouth: a level bridge to the Caverns, 8 long, along its row
+				"=":{"place":"cave_mouth", "height":0},
+				// open ground
+				".":{"height":1},
+				// a path, of stone
+				",":{"solid":"stone_wall", "height":1},
+				// meadow, a tree here and there
+				"t":{"height":1, "fixture":"tree", "chance":8},
+				// the forest
+				"T":{"height":1, "fixture":"tree", "chance":45},
+				// a building's walls, 2.5 m high
+				"#":{"solid":"stone_wall", "height":3.5},
+				// a building's floor
+				"_":{"solid":"stone_wall", "height":1},
+				// where you start, at the store's counter
+				"@":{"start":true, "solid":"stone_wall", "height":1},
+				// the general store's counter
+				"C":{"solid":"stone_wall", "height":1, "fixture":"store_counter", "chance":100},
+				// the smithy's forge
+				"F":{"solid":"stone_wall", "height":1, "fixture":"forge", "chance":100},
+				// the shrine's font
+				"O":{"solid":"stone_wall", "height":1, "fixture":"font", "chance":100},
+				// the chasm: where the river runs out
+				"X":{"hole":"chasm", "stream":"river"},
+				// the river
+				"r":{"stream":"river", "height":1},
+				// the river's lip, by the chasm: shallow, it holds the river deep
+				"L":{"stream":"river", "height":1, "depth":0.3},
+				// the bridge
+				"^":{"stream":"river", "height":1, "bridge":"wooden_bridge"},
+				// the river's springs, in the notch
+				"S":{"stream":"river", "height":7.4, "spring":true},
+				// the river in the notch
+				"N":{"stream":"river", "height":7.4},
+				// the brook's head, a spring, by the river
+				"!":{"stream":"river", "height":1, "depth":0.15, "spring":true},
+				// the brook's foot, by the cave mouth: a drain
+				"%":{"stream":"river", "height":0, "depth":0.3, "drain":true},
+				// the cliffs, A tier 1
+				"a":{"solid":"stone_wall", "height":1.7, "jitter":0.1},
+				// the cliffs, A tier 2
+				"b":{"solid":"stone_wall", "height":2.4, "jitter":0.1},
+				// the cliffs, A tier 3
+				"c":{"solid":"stone_wall", "height":3.1, "jitter":0.1},
+				// the cliffs, A tier 4
+				"d":{"solid":"stone_wall", "height":3.8, "jitter":0.1},
+				// the cliffs, A tier 5
+				"e":{"solid":"stone_wall", "height":4.5, "jitter":0.1},
+				// the cliffs, A tier 6
+				"f":{"solid":"stone_wall", "height":5.2, "jitter":0.1},
+				// the cliffs, A tier 7
+				"g":{"solid":"stone_wall", "height":6.0, "jitter":0.1},
+				// the cliffs, A tier 8
+				"h":{"solid":"stone_wall", "height":6.8, "jitter":0.1},
+				// the cliffs, B tier 1
+				"i":{"solid":"stone_wall", "height":1.7, "jitter":0.1},
+				// the cliffs, B tier 2
+				"j":{"solid":"stone_wall", "height":2.4, "jitter":0.1},
+				// the cliffs, B tier 3
+				"k":{"solid":"stone_wall", "height":3.0, "jitter":0.1},
+				// the cliffs, B tier 4
+				"m":{"solid":"stone_wall", "height":3.0, "jitter":0.1},
+				// the cliffs, B tier 5
+				"o":{"solid":"stone_wall", "height":7.4, "jitter":0.1},
+				// the cliffs, B tier 6
+				"p":{"solid":"stone_wall", "height":7.9, "jitter":0.1},
+				// the cliffs, B tier 7
+				"q":{"solid":"stone_wall", "height":8.3, "jitter":0.1},
+				// the cliffs, B tier 8
+				"s":{"solid":"stone_wall", "height":8.6, "jitter":0.1},
+				// the river down the cliffs, tier 1
+				"A":{"stream":"river", "height":1.7},
+				// the river down the cliffs, tier 2
+				"B":{"stream":"river", "height":2.4},
+				// the river down the cliffs, tier 3
+				"D":{"stream":"river", "height":3.1},
+				// the river down the cliffs, tier 4
+				"E":{"stream":"river", "height":3.8},
+				// the river down the cliffs, tier 5
+				"G":{"stream":"river", "height":4.5},
+				// the river down the cliffs, tier 6
+				"H":{"stream":"river", "height":5.2},
+				// the river down the cliffs, tier 7
+				"I":{"stream":"river", "height":6.0},
+				// the river down the cliffs, tier 8
+				"J":{"stream":"river", "height":6.8},
+				// the ravine's floor, 0 m
+				"u":{"height":0.0},
+				// the ravine's floor, 0.2 m
+				"v":{"height":0.2},
+				// the ravine's floor, 0.4 m
+				"x":{"height":0.4},
+				// the ravine's floor, 0.6 m
+				"y":{"height":0.6},
+				// the ravine's floor, 0.8 m
+				"z":{"height":0.8},
+				// the ravine's floor, 1 m
+				"V":{"height":1.0},
+				// the brook down the ravine, 0.2 m
+				"1":{"stream":"river", "height":0.2, "depth":0.4},
+				// the brook down the ravine, 0.4 m
+				"2":{"stream":"river", "height":0.4, "depth":0.4},
+				// the brook down the ravine, 0.6 m
+				"3":{"stream":"river", "height":0.6, "depth":0.4},
+				// the brook down the ravine, 0.8 m
+				"4":{"stream":"river", "height":0.8, "depth":0.4},
+				// the brook down the ravine, 1 m
+				"5":{"stream":"river", "height":1.0, "depth":0.4}
+			},
+			"rows":[
+				"M M M M M M M M M M M M M M M M M S S M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M h M M M M M M M M M M M M M M N N N M M M M M M M M M M M M M M M M M M M M M h h h h M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M h h h M M M M M M M M M M M M N J J h h h h h h h h h h M M M M M M M M M h h g g g h h h M M M M M M M M M M M M M M M M M h h h h M M",
+				" M h h g h s s s s s s h M M M h J J I g g g g g g g g g g g h h h = M M M M M M M f f g g g h s s h h h h h h h h h h h h g g g g g h h M M",
+				"M M h g f q q q q q q g h h h h g I I H f f f f f f f f f f f g u u u u u u u u u u e e f f g q q h h g g g g g g g g g g f f f f f g h M M",
+				" M M h g f p p p p p p g g g g g f H G G e e e e e e o o e e e f u u u u u u % u u u d e e f f p g g g g f f f f f f f f e e e e e f g h M M",
+				"M M h g f o o o o o o p f f f f f e G E E d d d d d d m m d d d v v v v v v 1 v v v c d d d e e f f f f f e e e e e e e d d d d e f f g h M",
+				" M M h g p o m m m m o o e f f e e d E D D c c c c c c k c c c c v v v v v v 1 v v v c c c d d e e e e e e m d d d d d d c c c d e f g h M M",
+				"M M h g f o m k k k k m m e e e d d c B B B b b b b b b j b b b v v v v v v 1 1 v v b b b c c d d d d m m m k k c c c c b b b c d e f g h M",
+				" M M h g p o k j j j k k d d d c c b b A A A a a a a a a a a b b x x x x x x 2 x x x a a b b c c c c k k k k k j b b b b a b c d e f g h M M",
+				"M M M g f o m k j i j j j c c b b b a A r r r r T T T T a a a a x x x x x x 2 x x x x T T a a b b b b j j j j j j a a a a b b c d e f g h M",
+				" M M h g p o m k j i i i i a a a a T r r r r r r T T T T T T T T x x x x x x 2 x x x x T T T a a a a i i i i i i a T T T a b c d e f g h M M",
+				"M M M h g p m k j i T T T T T T T T T r r r r r r T T T T T T T y y y y y y 3 y y y y y T T T T T T T T T T T T T T T T a b b c d f g h M M",
+				" M M M g f o m k j i T T T T T T T T T r r r r r r T T T T T T T y y y y y 3 3 y y y y y T T T T T T T T T T T T T T T T a b c d e f g M M M",
+				"M M M h g p o m k i T T T T T T T T T T r r r r r r T T T T T T y y y y y y 3 y y y y y T T T T T T T T T T T T T T T T a b b c d f g h M M",
+				" M M M h g o m k j i T T T T T T T T T T r r r r r r T T T T T T z z z z z 4 z z z z z z T T T T T T T T T T T T T T T T a b c d e f h M M M",
+				"M M M h g f o m k j T T T T T T T T T T T r r r r r r r T T T T z z z z z 4 z z z z z z z T T T T T T T T T T T T T T T a b b c e f g M M M",
+				" M M M h g o m k j i T T T T T T T T T T T r r r r r r r T T T T z z z z 4 4 z z z z z z T T T T T T T T T T T T T T T T a b c d e f h M M M",
+				"M M M h g f o m k j T T T T T T T T T T T T r r r r r r r T T T z z z z 4 4 z z z z z z z T T T T T T T T T T T T T T T a b b c d f g h M M",
+				" M M M h g f o m j i T T T T T T T T T T T T r r r r r r r T t V V V 5 5 V V V V V V V V V T T T T T T T T T T T T T T T a b c d e f h M M M",
+				"M M M h g f o m k j i T T T T T T T T T T T t r r r r r r r t t 5 5 5 5 V V V V V V V V V V T T T T T T T T T T T T T T T a b c d f g h M M",
+				" M M h h g f o m k j T T T T T T T T t t t t t t r r r r r r r ! 5 5 V V V V V V V V V V V V t T T T T T T T T T T T T T a b c d e f g M M M",
+				"M M M h g f o m k j i T T T T T T T t t t t t t t r r r r r r r t t t . # # # # # . t t t t t t t t t T T T T T T T T T T a b c d e g h M M",
+				" M M h g g f o m k j i T T T T T T T t t t t t t t r r r r r r r r t t . # _ _ _ # . . . . . . t t t T T T T T T T T T T a b c d e f g M M M",
+				"M M M h g f o m k j i T T T T T T T t t t t t t t t t r r r r r r r t . # _ _ _ # . # # # # # . t t T T T T T T T T T T T a b c d e g h M M",
+				" M M h g g f o m k j i T T T T T T T t t t t t t t t t r r r r r r r t . # # _ # # . # _ _ _ # . t t T T T T T T T T T T a b c d e f g M M M",
+				"M M M h g f o m k j i T T T T T T T t t t t t t t t t t r r r r r r r r . , , , . . # _ _ _ # . t t t T T T T T T T T T T a b c d e g h M M",
+				" M M h g g f o m k j i T T T T T T t t t t t t t t t t t t r r r r r r r , , , , , , # # _ # # . t t t T T T T T T T T T a b c d e f h M M M",
+				"M M M s q p o m k j i T T T T T T T t t t t t t t t t t t t r r r r r r ^ , , , , , , , , , . . t t t T T T T T T T T T T a b c e f g h M M",
+				" M M s q q p e d c b a T T T T T T t t t t t t t t t t t t t t r r r r ^ r t , , t t t . . . . . . . t T T T T T T T T T a b c d e g h M M M",
+				"M M M s q p o d c b a T T T T T T T t . . . . . . t t t t t t t r r r ^ r r r t , , t . # # # # # # . T T T T T T T T T a b c d e f g M M M",
+				" M M s q p p e d c b a T T T T T T T . # # # # # . . . . . . . . r r ^ r r r r t , , , . # _ F _ _ # . T T T T T T T T T a b c d e g h M M M",
+				"M M M s q p o d c b a T T T T T T T . # _ _ _ # . # # # # # # # . r ^ r r r r r t t , , # _ _ _ _ # . T T T T T T T T T a b c d e f h M M M",
+				" M M s q p p o d c b a T T T T T T T . # _ _ _ # . # _ _ C _ _ # . ^ r r r r r r r t t , # _ _ _ _ # . T T T T T T T T T a b c d f g h M M M",
+				"M M s s q p o m k j i T T T T T T T . # # _ # # , # _ _ @ _ _ # , , r r r r r r r r r . # # # _ # # . . . . . . T T T T a b c d e f h M M M",
+				" M M s q p o o m k i T T T T T T T T . . , , , , , # _ _ _ _ _ # , , t r r r r r r r r . . , , , . . # # # # # . T T T a b c d e f g h M M M",
+				"M M h h q p o m k j i T T T T T T T T t t t t t . # # # _ # # # , , , t r r r r r r r r r t t , , , # _ _ _ # . T T T T a c d e f g h M M M",
+				" M M h g p o m k j i T T T T T T T T T t t t t t . . . , , , , , t , , t r r r r r r r r r r t t , , # _ _ _ # . T T T a b c d e f g h M M M",
+				"M M h g g p o m k j T T T T T T T T T T T T T T . # # # # # , , . , , , , . r r r r r r r r r r t . # # _ # # . T T T i j k m o p g h M M M",
+				" M M h g f o m k j i T T T T T T T T T T T T T T . # _ _ _ # , . # # # # # . T r r r r r r r r r r . . , , . . T T T i j k m o p q s M M M M",
+				"M M h g g p o m k j T T T T T T T T T T T T T T . # _ _ _ # . . # _ O _ # , T T T r r r r r r r r r r T T T T T T T T a k m o p q q s M M M",
+				" M M h g f o m k j i T T T T T T T T T T T T T T . # # _ # # . . # _ _ _ # , T T T T r r r r r r r r r r r T T T T T a b k m o p q s M M M M",
+				"M M h g g p o m k j T T T T T T T T T T T T T T T . . , , . . . # # _ # # , , T T T T T r r r r r r r r r r r T T T T a b c m o p q s M M M",
+				" M M h g f o m k j i T T T T T T T T T T T T T T T T T T T T T . . , , . . , , . . . . T T r r r r r r r r r r r T T T b c d o p q s M M M M",
+				"M M M h g p o m k j i T T T T T T T T T T T T T T T T T T T T T T T T T T . # # # # # . T T T r r r r r r r r r r T T T b c d e p q s M M M",
+				" M M M h g p o m k i T T T T T T T T T T T T T T T T T T T T T T T T T T T . # _ _ _ # . T T T r r r r r r r r r r L T X T c d e p q M M M M",
+				"M M M h g p o m k j i T T T T T T T T T T T T T T T T T T T T T T T T T T . # _ _ _ # . T T T T T T r r r r r r L L L X T T T T f q s M M M",
+				" M M M h q p o m k j i i a a a a T T T T T T T T T a a a a a a a a a a a T . # # _ # # . T T T T T T T r r r r L L L X X X T T T f q s M M M",
+				"M M M M q p o m k j i j j b b b a a a T T T T T a a b b b b b b b b b a a a a a , , . . T T a a a T T T T r r L L X X X X T T X X X s M M M",
+				" M M M s q p o m k j j k c c c b b b a a a a a a b b c c c c c c c b b b b b b a a a a a a a b b b T T T T r r L L X X X X X X X X X X M M M",
+				"M M M M q p o m k k k k c c c c c c b b b b b b b c c d d d d c c c c c c c c b b b b b b b b b c c c T T T T L L L X X X X X X X X X X M M",
+				" M M M s q p o m m m m m d d d d d c c c c c c c c d d d d d d d d d d d d d c c c c c c c c c k k c c d T T T T L L X X X X X X X X X M M M",
+				"M M M s q p o o o o o o e e e e d d d d d d d d d d e e e e e e e e e e e e d d d d d d d d d m m m d d d T T T X X X X X X X X X X X X M M",
+				" M M M s q p p p o o o e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e o o e e e e e T T X X X X X X X X X X s M M M",
+				"M M M s q p p p p p p p f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f p p f f f f f f T X X X X X X X X X X q s M M",
+				" M M s q q q q q q q g g f f f f f f f f f f f f f f f f f f f g g g g g g g g g g g g g g g g q f f g g g g g T T X X X X X X X X X s M M M",
+				"M M M s s s s h h h h g g g g g g g g g g g g g g g g g g g g g g h h h h h h h h h h h h h h g g g g g h h h h T T X X X X X X X g g h M M",
+				" M M s M M M M M M M h h h h h h h h h h h h h h h h h h h h h h h h h M M M M M M M M M M M h h h h h h M M M M M M X X X X X h h h h M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M X X X X X M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M"
+			]
+		}
+	},
+	"spawnGenerator":{"type":"none"},
+	"enemyAI":{"type":"squad"},
+	// The cave mouth: a level bridge, 8 long, its face south onto the ravine, to the
+	// Caverns' entrance, off their start cavern
+	"bridges":[
+		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":8, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}
+	]
+}

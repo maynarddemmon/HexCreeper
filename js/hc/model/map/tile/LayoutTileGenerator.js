@@ -28,7 +28,8 @@
                          height (with a hole: the stream runs out into it, what it
                          swallows going into the stream's buffer); depth, this cell's deepest, in place of the stream's (a
                          lip where it spills out, a ford); spring, true: a spring of it is
-                         here
+                         here; drain, true: a drain of it (where it runs out, into its
+                         buffer)
                 bridge   a deck of this kind (a ramp: see Fixtures.js) is over it, one of
                          a straight row of them from open ground to open ground (see
                          layBridges)
@@ -38,14 +39,15 @@
     a character in the legend (it's outside).
     
     Streams: its file's tileGenerator "streams", [{"name", "liquid", "buffer", "rate",
-    "depth", "slope"}] (see parseStreams), each a stream of a liquid (a fluid's id) with a
-    buffer of its own (named for it, buffer mL in it at the start: see Flow.js, Running
-    water), a spring on each cell of it whose entry has spring putting up to rate mL a
-    turn. Its bed, the cells whose entries have its stream, is cut below their heights, a
+    "drainRate", "depth", "slope"}] (see parseStreams), each a stream of a liquid (a
+    fluid's id) with a buffer of its own (named for it, buffer mL in it at the start: see
+    Flow.js, Running water), a spring on each cell of it whose entry has spring putting up
+    to rate mL a turn, and a drain on each whose entry has drain taking up to drainRate. Its bed, the cells whose entries have its stream, is cut below their heights, a
     cell slope meters deeper for each cell it's further in from its bank (a cell that
     isn't its: a bank cell's slope deep), to depth at the deepest (a cell's own, if its
     entry has one). A hole next to it (the chasm) is where it runs out (see Flow.js: what a
-    hole swallows); it's laid full, as it would stand running steadily (see layStream).
+    hole swallows), as is a drain; it's laid full, as it would stand running steadily (see
+    layStream).
     The ground round it should stand above the water, so it doesn't spill out: what's
     laid in it is no higher than its lowest bank. Every cell is made at the start, its random
     parts (jitter, chance, a fixture's own rolls) from the seed (Game.rngFor), and nothing
@@ -65,7 +67,7 @@
         MM_PER_STEP = 1000 / STEPS,
         ENTRY_KEYS = [
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'start',
-            'stream', 'depth', 'spring', 'bridge'
+            'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
         
         /*  Legend entry e (character ch's) as a map's file has it, made usable: what's wrong
@@ -105,9 +107,12 @@
             if (e.depth !== undefined && !(Number.isFinite(e.depth) && e.depth > 0 && e.stream && !e.hole)) {
                 bad('depth', 'should be a number above 0 (meters), with a stream (not a hole)');
             }
-            if (e.spring !== undefined && !(typeof e.spring === 'boolean' && e.stream && !e.hole)) {
-                bad('spring', 'should be true or false, with a stream (not a hole)');
+            for (const k of ['spring', 'drain']) {
+                if (e[k] !== undefined && !(typeof e[k] === 'boolean' && e.stream && !e.hole)) {
+                    bad(k, 'should be true or false, with a stream (not a hole)');
+                }
             }
+            if (e.spring && e.drain) bad('drain', 'can\'t be with a spring');
             if (e.bridge !== undefined && !(typeof e.bridge === 'string' && pkg.fixtures.get(e.bridge)?.ramp)) {
                 bad('bridge', 'should be a kind of fixture that\'s a ramp (a bridge\'s deck)');
             }
@@ -166,7 +171,8 @@
             },
             
             /*  A map's streams, from its tile generator's "streams" (see above), made usable:
-                [{name, liquid, buffer, rate, depth (1 if not given), slope (0.5)}], one that
+                [{name, liquid, buffer, rate, drainRate (10000 if not given), depth (1), slope
+                (0.5)}], one that
                 doesn't make sense (or has another's name) left out, with a warning. */
             parseStreams: function(streams, where) {
                 if (streams === undefined) return [];
@@ -178,20 +184,21 @@
                     pos = v => Number.isFinite(v) && v > 0,
                     nonNeg = v => Number.isFinite(v) && v >= 0;
                 for (const [i, s] of streams.entries()) {
-                    const spec = isObj(s) ? {depth:1, slope:0.5, ...s} : null,
-                        why = !spec ? 'should be {name, liquid, buffer, rate, depth, slope}' :
+                    const spec = isObj(s) ? {drainRate:10000, depth:1, slope:0.5, ...s} : null,
+                        why = !spec ? 'should be {name, liquid, buffer, rate, drainRate, depth, slope}' :
                             !(typeof spec.name === 'string' && !!spec.name) || out.some(o => o.name === spec.name) ?
                                 'name should be a name of its own' :
                             !(pkg.items.get(spec.liquid)?.fluid && !pkg.items.get(spec.liquid).loose) ? 'liquid should be a liquid\'s id' :
                             !nonNeg(spec.buffer) ? 'buffer should be mL, at least 0' :
                             !nonNeg(spec.rate) ? 'rate should be mL a turn, at least 0' :
+                            !nonNeg(spec.drainRate) ? 'drainRate should be mL a turn, at least 0' :
                             !pos(spec.depth) ? 'depth should be meters, above 0' :
                             !pos(spec.slope) ? 'slope should be meters, above 0' : '';
                     if (why) {
                         console.warn(where, `streams[${i}]: ${why}: left out`);
                     } else {
                         out.push({name:spec.name, liquid:spec.liquid, buffer:spec.buffer, rate:spec.rate,
-                            depth:spec.depth, slope:spec.slope});
+                            drainRate:spec.drainRate, depth:spec.depth, slope:spec.slope});
                     }
                 }
                 return out;
@@ -304,13 +311,13 @@
         
         /*  Lays stream s (see Streams, above) on its bed's cells, list ([[x, y, entry]]): each
             cut below its height, deeper the further in from its bank it is, a spring where
-            its entry says, and laid full of its liquid (none of it from its buffer) as it
+            its entry says (a drain too), and laid full of its liquid (none of it from its buffer) as it
             would stand running steadily, so it starts out as it goes on, rather than its bed
             all but dry and its springs' water on its way down it for hundreds of turns. Flow
             (see Flow.js) gives a seventh of each difference in level a turn, and only what's
             over its hold (its liquid's full), so a stream carrying its springs' water stands
             higher a cell further up it. Each cell, from where it runs out (those next to a
-            hole) up, stands its hold over its bed at the least, and high enough over the cells
+            hole, and its drains) up, stands its hold over its bed at the least, and high enough over the cells
             next to it further down (by how many cells up it is) to give them, a seventh of
             the difference to each, its share of all its springs' water (shared among the
             cells as far up it: across it); no higher than its lowest bank (open ground next
@@ -343,7 +350,7 @@
                 },
                 banks = list.filter(([x, y]) => round(x, y).some(([nx, ny]) => !at.has(nx + ',' + ny))),
                 inFrom = spread(banks),
-                outs = list.filter(([x, y]) => round(x, y).some(([nx, ny]) => cells.isHole(nx, ny))),
+                outs = list.filter(([x, y, e]) => e.drain || round(x, y).some(([nx, ny]) => cells.isHole(nx, ny))),
                 up = spread(outs),
                 // (Each cell's bed and lowest bank, mm)
                 bed = new Map(list.map(([x, y, e]) => [x + ',' + y,
@@ -370,8 +377,9 @@
                 const k = x + ',' + y, mm = level.get(k) - bed.get(k);
                 cells.setSurface(x, y, {[s.liquid]:mm * PER_MM}, {bed:true, stream:s.name});
                 cells.setGround(x, y, e.solid ?? null, bed.get(k) / MM_PER_STEP);
-                if (e.spring && !cells.pieceAt(x, y)) {
-                    cells.setFixture(x, y, 'spring', this.game.rngFor('layout', k), FIXTURE_FEATURE, {buffer:s.name, rate:s.rate});
+                if ((e.spring || e.drain) && !cells.pieceAt(x, y)) {
+                    cells.setFixture(x, y, e.spring ? 'spring' : 'drain', this.game.rngFor('layout', k), FIXTURE_FEATURE,
+                        {buffer:s.name, rate:e.spring ? s.rate : s.drainRate});
                 }
             }
         },

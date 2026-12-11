@@ -251,23 +251,54 @@ test('streams and their legend entries that don\'t make sense are warned of and 
             out = LTG.parseLayout({rows:['a'], legend:{
                 a:{stream:'river', depth:0.5, spring:true},
                 b:{depth:1}, c:{stream:'river', wall:'stone_wall'}, d:{hole:'chasm', stream:'river', spring:true},
-                e:{bridge:'tree'}, f:{bridge:'wooden_bridge', fixture:'tree'}
+                e:{bridge:'tree'}, f:{bridge:'wooden_bridge', fixture:'tree'}, g:{drain:true}, h:{stream:'river', spring:true, drain:true}
             }}, 'T');
         console.warn = warn;
         return {streams, legend:Object.keys(out.legend), warned};
     });
-    expect(r.streams).toEqual([{name:'river', liquid:'water', buffer:1000, rate:500, depth:1, slope:0.5}]);
+    expect(r.streams).toEqual([{name:'river', liquid:'water', buffer:1000, rate:500, drainRate:10000, depth:1, slope:0.5}]);
     expect(r.legend).toEqual(['a']);
     expect(r.warned).toEqual([
         'T streams[1]: name should be a name of its own: left out',
         'T streams[2]: liquid should be a liquid\'s id: left out',
         'T streams[3]: buffer should be mL, at least 0: left out',
         'T streams[4]: slope should be meters, above 0: left out',
-        'T streams[5]: should be {name, liquid, buffer, rate, depth, slope}: left out',
+        'T streams[5]: should be {name, liquid, buffer, rate, drainRate, depth, slope}: left out',
         'T layout: legend "b": depth: should be a number above 0 (meters), with a stream (not a hole)',
         'T layout: legend "c": stream: can\'t be with a wall',
         'T layout: legend "d": spring: should be true or false, with a stream (not a hole)',
         'T layout: legend "e": bridge: should be a kind of fixture that\'s a ramp (a bridge\'s deck)',
-        'T layout: legend "f": bridge: can\'t be with a wall or another fixture'
+        'T layout: legend "f": bridge: can\'t be with a wall or another fixture',
+        'T layout: legend "g": drain: should be true or false, with a stream (not a hole)',
+        'T layout: legend "h": drain: can\'t be with a spring'
     ]);
+});
+
+test('a stream that runs out at a drain: laid full from the drain up, the drain taking up to its drainRate into its buffer', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:[
+            '. . . . . . . .',
+            ' . s r r r d . .',
+            '. . . . @ . . .'
+        ],
+        legend:{
+            '.':{height:1}, '@':{start:true, height:1},
+            s:{stream:'brook', spring:true, height:1}, r:{stream:'brook', height:1}, d:{stream:'brook', drain:true, height:1}
+        }
+    }, {streams:[{name:'brook', liquid:'water', buffer:10000, rate:300, drainRate:2000, depth:0.4}]}), (g, cells) => {
+        const PER_MM = hc.TERRAIN_CELL_AREA * 1000,
+            level = (x, y) => Math.round(cells.terrain(x, y).top * 100 + (cells.terrain(x, y).mix?.water ?? 0) / PER_MM),
+            row = [-2, -1, 0, 1, 2].map(x => level(x, -1)),
+            d = cells.fixture(2, -1);
+        return {row, drain:[d?.subtype, d?.buffer, d?.rate], bed:cells.terrain(2, -1).top};
+    });
+    // (Its bed 0.4 m down, its water standing higher further from the drain, all of it under
+    // its banks)
+    expect(r.drain).toEqual(['drain', 'brook', 2000]);
+    expect(r.bed).toBe(6);
+    for (const [i, v] of r.row.entries()) {
+        expect(v).toBeLessThan(1000);
+        if (i) expect(v).toBeLessThanOrEqual(r.row[i - 1]);
+    }
+    expect(r.row[0]).toBeGreaterThan(r.row[4]);
 });

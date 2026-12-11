@@ -19,11 +19,13 @@ test('the Maps dialog lists the maps a game starts in (origin) and marks the one
     await startGame(page);
     await button(page, T('btn-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
-    for (const name of ['Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze', 'Caverns']) {
+    for (const name of ['The Town', 'Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
     }
-    // Not one reached from another
-    await expect(page.getByText('Ice Caverns', {exact:true}).filter({visible:true})).toHaveCount(0);
+    // Not those reached from another
+    for (const name of ['Caverns', 'Ice Caverns']) {
+        await expect(page.getByText(name, {exact:true}).filter({visible:true})).toHaveCount(0);
+    }
     // Each map's name is the button that plays it; there's no separate Play button.
     await expect(button(page, 'Play The Warrens')).toHaveText('The Warrens');
     await expect(page.getByRole('button', {name:T('btn-play'), exact:true}).filter({visible:true})).toHaveCount(0);

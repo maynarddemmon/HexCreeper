@@ -104,6 +104,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | `docs/PLAYTESTS.md` | The playtest log |
 | `tests/` | Playwright tests (`npm test`) and their static server |
 | `tools/sim.mjs`, `js/hc/dev/` | The combat simulator (`npm run sim`) and god mode (`gm`), loaded in the game only with `?dev` |
+| `tools/town.py` | Makes the town's map file, `data/gamemap/town.json5`, from the shapes of its parts (`python3 tools/town.py data/gamemap/town.json5`) |
 
 ### Code conventions
 

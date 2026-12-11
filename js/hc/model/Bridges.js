@@ -16,14 +16,16 @@
     its twin, the bridge of that id on the map of that id (this one, if not given). A twin
     on the same map is at least the bridgeMinSeparation rule's hexes from it (more than
     anyone can see, so nobody sees or reaches themselves through it). Or
-        {"id", "at":{"place"}, "length", "face", "to":{"map", "place"}}
+        {"id", "at":{"place"}, "length", "face", "dir", "to":{"map", "place"}}
     at a place its map's tile generator picks and makes room for (see
     TileGenerator.parsePlaces: a row as long, its face that way, with a way in to it; until
     then it isn't there), joined to a twin on another map, which that map's generator puts
     at its place, its face the other way (so it's declared once, on one side: see
     incoming). Its length may be a range, [least, most], and its face left out: each game
     rolls them, the same for both sides (see resolve), the face one of the six a row can
-    have. A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
+    have. Its dir, which may be given with a face, is the way its row runs from its place
+    (a face fits two: "se" is out of the south side of an "e" row and the east side of an
+    "ne" row); if not given, it's the first of "ne", "e", "se" its face fits. A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
     where they are in the world (see GameMap.js, World), every map's side by side, so one
     to another map is joined to its twin there (see join) and works as one on the same map
     does: the functions below take the world's bridges (see World.bridges).
@@ -66,10 +68,14 @@
                         'if any, one of ' + DIR_NAMES.join(', ');
                 } else if (!isObj(b.to) || !isText(b.to.map) || !isText(b.to.place)) {
                     why = 'at a place, to must be {"map", "place"}, on another map';
+                } else if (b.dir !== undefined && (!DIR_NAMES.includes(b.dir) || b.face === undefined ||
+                    shape({id:'', from:[0, 0], dir:b.dir, length:1, face:b.face, to:{}}) === null)) {
+                    why = 'at a place, its dir, if any, must be one of ' + DIR_NAMES.join(', ') +
+                        ', with a face out of one of its long sides';
                 }
                 return why || {
                     id:b.id, place:b.at.place, length:Array.isArray(b.length) ? [...b.length] : b.length,
-                    face:b.face ?? null, to:{map:b.to.map, place:b.to.place}
+                    face:b.face ?? null, ...b.dir ? {dir:b.dir} : {}, to:{map:b.to.map, place:b.to.place}
                 };
             }
             if (!isObj(b) || !isText(b.id)) {

@@ -679,9 +679,14 @@
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
-        // best of them would take to break it (see meanDamageThrough). Worked out in tenths,
-        // so it can go by whole numbers, and given in actions.
+        // best of them would take to break it (see meanDamageThrough). A safe map's cells
+        // (see GameMap: safe) are kept out of it, a source there and all: enemies don't go
+        // in, or after what's there. Worked out in tenths, so it can go by whole numbers,
+        // and given in actions.
         distanceField: function(sources, radius = 30, openDoors = false, breakers = []) {
+            const anySafe = this.world.maps.some(m => m?.safe),
+                kept = (x, y) => anySafe && !!this.world.mapAt(x, y)?.safe;
+            if (anySafe) sources = sources.filter(p => !kept(p.x, p.y));
             // Each cell's numeric key (see keysNear) is used while searching, and what's on
             // it looked up only once, so the search makes as little as it can.
             const {key:numKey} = keysNear(sources[0]?.x ?? 0, sources[0]?.y ?? 0),
@@ -712,9 +717,11 @@
                     const nk = numKey(x, y);
                     let v = infos.get(nk);
                     if (v === undefined) {
-                        const top = this.openTop(x, y),
-                            barrier = breakers.length && top === null ? this.barrierAt(x, y) : null,
-                            kind = top !== null ? (this.isHarm(x, y) ? 0 : OPEN) :
+                        const out = kept(x, y),
+                            top = out ? null : this.openTop(x, y),
+                            barrier = breakers.length && top === null && !out ? this.barrierAt(x, y) : null,
+                            kind = out ? SOLID :
+                                top !== null ? (this.isHarm(x, y) ? 0 : OPEN) :
                                 openDoors && this.stepOpens(x, y) ? OPEN :
                                 barrier && hitsTo(barrier) < Infinity ? BARRIER :
                                 this.blocksJumps(x, y) ? SOLID : 0;

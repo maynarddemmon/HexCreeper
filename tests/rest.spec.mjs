@@ -121,7 +121,13 @@ test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R
     expect(await state(page)).toEqual({settling:0, resting:0, fatigue:before + 10});
 });
 
+// (A rest that lasts, so it isn't over before an enemy comes, however many turns go by
+// before it's put there: with no animation, a turn takes a few ms, and a poll waits up to a
+// second)
+const longRest = page => page.evaluate(() => {hc.app.game.gameMap.rules.restTurns = 1000;});
+
 test('an enemy coming into view leaves you to end the turns, still resting', async ({page}) => {
+    await longRest(page);
     await page.keyboard.press('Shift+R');
     await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBeGreaterThan(2);
     await page.evaluate(() => hc.app.game.addPiece('core', 'enemy', 3, 0));
@@ -133,6 +139,7 @@ test('an enemy coming into view leaves you to end the turns, still resting', asy
 });
 
 test('enemies coming into view frame the view on the piece and them, zooming in or out to fit', async ({page}) => {
+    await longRest(page);
     await page.keyboard.press('Shift+R');
     await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBeGreaterThan(2);
     // Two at once, in sight but not too near (so the zoom can fit them, this side of its most)

@@ -442,6 +442,9 @@
                             teleporters:pkg.teleporters.parse(data.teleporters, where),
                             fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
                             buffers:pkg.parseBuffers(data.buffers, where),
+                            // (Whether enemies are kept out: see GameMap.safe)
+                            safe:data.safe === undefined ? false :
+                                typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
                             // (Its own background block for characters, if it has one: else the data's)
                             character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                         };

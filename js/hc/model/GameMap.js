@@ -1,6 +1,6 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
     tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-    fixtures}: a
+    fixtures, safe}: a
     map as Maps.js loads it, the parts a game keeps; or null, for a game not in one: see
     Game.NO_MAP), and what's in it now, kept with it:
         slot, origin    where it is in the world (see World, below): its cell (0, 0) is at
@@ -9,6 +9,8 @@
                         world, by where it is there; what a map's file and its generators
                         say is from its own cell (0, 0) (see MapCells.js).
         rules           its rules: its file's over their defaults (see Settings.js)
+        safe            its file's "safe": true, and no enemy steps or jumps into it, or
+                        goes after what's there (see Movement.keptOut): the town
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
         terrain, fixtures, ground, board, seenCells   the world's (see World): every map's
@@ -192,6 +194,7 @@
             this.def = def ?? null;
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
+            this.safe = def?.safe === true; // (enemies kept out: see Movement.keptOut)
             this.seed = null; // its own seed, or null for the game's (see Game.Maps in play)
             this.world = world;
             this.slot = slot;

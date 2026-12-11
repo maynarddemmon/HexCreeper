@@ -80,7 +80,7 @@
         
         initialize: function() {
             // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character,
-            // bridges, teleporters}: the map to play, set by the App (see GameMap.js)
+            // bridges, teleporters, fixtures, safe}: the map to play, set by the App (see GameMap.js)
             this.mapDef = null;
             // id -> def: the maps the game may go to (through teleporters to other maps), as
             // Maps.js loads them, set by the App (see Maps.loadMap: linked); mapDef's own

@@ -23,6 +23,11 @@
 	// and "goals" and "penalties" (see docs/design/maps.md).
 	"maps":[
 		{
+			"id":"town",
+			"origin":true,
+			"name":"The Town",
+			"description":"A town beside the mountains, where the caves begin. Buy what you need at the general store, then head for the cave mouth."
+		},{
 			"id":"endless",
 			"origin":true,
 			"name":"Endless Play",
@@ -44,7 +49,6 @@
 			"description":"A maze of hedges."
 		},{
 			"id":"caverns",
-			"origin":true,
 			"name":"Caverns",
 			"description":"Caverns deep in the rock, joined by winding tunnels."
 		},{
@@ -59,5 +63,5 @@
 	],
 	
 	// The map played when there's no saved game.
-	"defaultMap":"caverns"
+	"defaultMap":"town"
 }
