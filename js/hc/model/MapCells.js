@@ -101,10 +101,15 @@
         /*  Puts a fixture of subtype on its cell (x, y), rolled with rng, of type (see
             Fixtures.makeFixture), with extra's values too (a door's facing). Returns it. */
         setFixture(x, y, subtype, rng, type, extra = null) {
-            const [wx, wy] = this.at(x, y),
-                f = this.game.makeFixture(wx, wy, subtype, rng, type);
+            const f = this.newFixture(x, y, subtype, rng, type, extra);
+            this.map.fixtures.set(pkg.cellKey(f.x, f.y), f);
+            return f;
+        }
+        
+        /*  A fixture as setFixture would put on its cell (x, y), not put there. */
+        newFixture(x, y, subtype, rng, type, extra = null) {
+            const f = this.game.makeFixture(...this.at(x, y), subtype, rng, type);
             if (extra) Object.assign(f, extra);
-            this.map.fixtures.set(pkg.cellKey(wx, wy), f);
             return f;
         }
         

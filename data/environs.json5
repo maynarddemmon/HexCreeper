@@ -30,6 +30,8 @@
 		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "organic":true, "description":""},
 		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "organic":true, "description":""},
 		"dirt":     {"name":"dirt",      "hardness":1, "density":1.3,  "organic":true, "soaks":2, "description":"Earth: soil, sand and clay"},
+		// (A path's: its floor's a dirt path, lighter, so you can see where it goes)
+		"trodden_dirt":{"extends":"dirt", "name":"trodden earth", "description":"Earth packed hard by feet"},
 		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
 		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
@@ -138,6 +140,8 @@
 		"crystal_wall":    {"name":"Crystal wall",       "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
 		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
 		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
+		// A path's column (the town's): its floor's a dirt path
+		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "fillColor":"#6a5c4a", "borderColor":"#7e6e5a"},
 		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
 		// column you climb over. (Stalagmites and ice spikes are fixtures: see below.)
@@ -205,6 +209,7 @@
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
+		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "fillColor":"#75674f"},
 		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)
@@ -489,6 +494,13 @@
 			],
 			"fillColor":"#753",
 			"borderColor":"#532"
+		},
+		// A door in the town: never locked
+		"town_door":{
+			"extends":"wooden_door",
+			"name":"Door",
+			"description":"A plain wooden door. It can be barred from behind.",
+			"lock":{"chance":0}
 		},
 		"broken_door":{
 			"type":"feature",

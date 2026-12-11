@@ -16,7 +16,7 @@ test.beforeEach(async ({page}) => {
 
 // Sets up: water `depth` (a share of the creeper's height) on the row from 2 to 9 east of
 // your core, the current at each [x, y] mm a turn (world units), the creeper at 4 east, and
-// the currentPush rule, and the currentSpeed rule ("rate": as fast as the flow moves the
+// the currentPush rule (and currentBrinkPush), and the currentSpeed rule ("rate": as fast as the flow moves the
 // water); then runs fn(g, e, at) in the page (at(dx, dy): the cell dx, dy from your core),
 // returning what it does.
 const inWater = (page, {depth = 0.6, current = [2000, 0], rule = '1', speed = 'rate'}, fn) => page.evaluate(([depth, current, rule, speed, fn]) => {
@@ -32,6 +32,7 @@ const inWater = (page, {depth = 0.6, current = [2000, 0], rule = '1', speed = 'r
         }
     }
     g.gameMap.rules.currentPush = rule;
+    g.gameMap.rules.currentBrinkPush = rule;
     g.gameMap.rules.currentSpeed = speed;
     return new Function('g', 'e', 'at', `return (${fn})(g, e, at);`)(g, e, at);
 }, [depth, current, rule, speed, fn.toString()]);
@@ -181,4 +182,20 @@ test('the combat log says a piece was swept along, and into a hole', async ({pag
     });
     await expect(page.getByText(T('log-swept', 'Creeper', 'water'))).toBeVisible();
     await expect(page.getByText(new RegExp(T('log-swept-in', 'Creeper', 'water', '\\w+')))).toBeVisible();
+});
+
+test('at the brink (running into a hole), the current pushes at any depth, at the currentBrinkPush rule\'s chance, into the hole', async ({page}) => {
+    const r = await inWater(page, {depth:0.05, rule:'0'}, (g, e, at) => {
+        // (Too shallow to push, a cell from the brink; then at it, a hole ahead)
+        const before = g.currentOn(e);
+        const [x, y] = at(5);
+        g.gameMap.terrain.set(g.key(x, y), g.makeHole(x, y, 'chasm', g.gameMap));
+        const none = g.currentOn(e);
+        g.gameMap.rules.currentBrinkPush = '1';
+        const brink = g.currentOn(e), log = g.combatLog.length;
+        g.currentStep(e);
+        return {before, none, brink:brink && [brink.brink, brink.chance], gone:!g.pieces.has(e.id),
+            log:g.combatLog.slice(log).map(l => l.kind)};
+    });
+    expect(r).toEqual({before:null, none:null, brink:[true, 1], gone:true, log:['swept-in', 'destroyed']});
 });

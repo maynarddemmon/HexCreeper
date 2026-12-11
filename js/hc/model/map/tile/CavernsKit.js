@@ -72,6 +72,26 @@
             return points;
         },
         
+        // The points of a meander from (x, y) to (tx, ty): always heading for it, but
+        // swinging either side of that way, up to amp (radians), in long waves (14 to 22
+        // units), so it winds from side to side as it goes (a bridge's long tunnel: see
+        // CavernsTileGenerator.placeBridge); straight for it once it's nearly there. [[x, y]].
+        meander = (rng, x, y, tx, ty, amp) => {
+            const wave = 14 + rng() * 8,
+                phase = rng() * TAU,
+                points = [[x, y]];
+            for (let s = 0; hypot(tx - x, ty - y) > MAX_STEP && s < 1000; s += MAX_STEP) {
+                const toward = atan2(ty - y, tx - x),
+                    left = hypot(tx - x, ty - y),
+                    heading = toward + (left < 3 ? 0 : amp * Math.min(1, left / 6) * sin(TAU * s / wave + phase));
+                x += cos(heading) * MAX_STEP;
+                y += sin(heading) * MAX_STEP;
+                points.push([x, y]);
+            }
+            points.push([tx, ty]);
+            return points;
+        },
+        
         // The points of a loop through (x, y), going out the way heading points and coming
         // back: about radius across, its radius wobbling with the angle, more with tangle
         // (0 to 1). [[x, y]].
@@ -102,6 +122,6 @@
     
     pkg.cavernsKit = {
         TAU, CELL_AREA, isLiquid, POOL_GRADE, VALLEY, JITTER, JUNCTION_JITTER, WOBBLE, WOBBLE_MAX, MIN_REACH, MAX_STEP,
-        wander, approach, loop, sweep
+        wander, approach, meander, loop, sweep
     };
 })(hc);

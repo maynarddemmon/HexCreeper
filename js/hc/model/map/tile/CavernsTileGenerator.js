@@ -79,7 +79,7 @@
             hex, hexDist,
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions,
             TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, Parts,
-            cavernsKit:{CELL_AREA, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, approach, sweep}
+            cavernsKit:{CELL_AREA, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, approach, meander, sweep}
         } = pkg,
         
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
@@ -142,6 +142,11 @@
                         why = 'surfaces must be a list of surfaces';
                     } else if (spec.near !== undefined && spec.near !== 'center') {
                         why = 'near must be "center"';
+                    } else if (spec.depth !== undefined && !(Array.isArray(spec.depth) && spec.depth.length === 2 &&
+                        spec.depth.every(n => Number.isInteger(n) && n >= 1) && spec.depth[0] <= spec.depth[1])) {
+                        why = 'depth must be [least, most], whole numbers of rows, 1 or more';
+                    } else if (spec.tangle !== undefined && !(Number.isFinite(spec.tangle) && spec.tangle >= 0 && spec.tangle <= 4)) {
+                        why = 'tangle must be a number from 0 to 4';
                     } else if (spec.cavern === 'next') {
                         try {
                             pkg.expr.compile(spec.when, this.PLACE_VALUES, []);
@@ -153,7 +158,10 @@
                         console.warn(where, 'place', name, 'left out:', why);
                     } else {
                         out[name] = {cavern:spec.cavern, when:spec.cavern === 'next' ? spec.when : null,
-                            surfaces:spec.surfaces ? [...spec.surfaces] : null};
+                            surfaces:spec.surfaces ? [...spec.surfaces] : null,
+                            // (A level bridge's: how far out it is, and how much its tunnel
+                            // winds; see placeBridge)
+                            ...spec.depth ? {depth:[...spec.depth]} : {}, ...spec.tangle !== undefined ? {tangle:spec.tangle} : {}};
                     }
                 }
                 return out;
@@ -603,8 +611,13 @@
         // (BRIDGE_TURNS); failing that, where it takes in least, and never (if it can help it)
         // a tunnel's path (the row would block it, and the rock's left open there), another
         // bridge's way in, or the start. (With a network, what may reach any of those is
-        // settled first: see settleNear.) {x, y, from ([x, y], its first cell), dir (the way
-        // the row runs)}, or null for a junction.
+        // settled first: see settleNear.) Its place may say how far out it is, depth
+        // ([least, most] rows, in place of BRIDGE_DEPTH_MIN and BRIDGE_DEPTH_MAX: the
+        // town's cave mouth, deep in the mountains), and how much its tunnel winds, tangle
+        // (0 to 4, in place of the map's tangle's, 0 to 1; over 1, it meanders, swinging
+        // up to 0.55 radians a unit of it either side of the way to the cavern, in long
+        // waves: see CavernsKit.meander). {x, y, from ([x, y], its first cell),
+        // dir (the way the row runs)}, or null for a junction.
         placeBridge: function(i, j, name, {length, face, dir}) {
             const cavern = this.cavern(i, j);
             if (!cavern.size) return null;
@@ -664,9 +677,10 @@
                     return {out, row, tunnel, rock, mouth:[wx + ex * mid + nx * ahead, wy + ey * mid + ny * ahead]};
                 },
                 rng = this.game.rngFor('cave-bridge', name),
-                depth0 = BRIDGE_DEPTH_MIN + floor(rng() * (BRIDGE_DEPTH_MAX - BRIDGE_DEPTH_MIN + 1)),
+                [least, most] = this.places?.[name]?.depth ?? [BRIDGE_DEPTH_MIN, BRIDGE_DEPTH_MAX],
+                depth0 = least + floor(rng() * (most - least + 1)),
                 tries = [];
-            for (let depth = depth0; depth <= BRIDGE_DEPTH_MAX + BRIDGE_DEPTH_MORE; depth++) {
+            for (let depth = depth0; depth <= most + BRIDGE_DEPTH_MORE; depth++) {
                 for (const turn of BRIDGE_TURNS) tries.push(at(depth, turn));
             }
             // (What may reach them settled first, so what's open round each is as it'll be)
@@ -703,8 +717,10 @@
             const {out, row, rock} = best,
                 way = new Set(best.tunnel),
                 reach = max(MIN_REACH, length / 2);
-            for (const [x, y] of approach(this.game.rngFor('cave-bridge-tunnel', name), ...best.mouth, atan2(ny, nx),
-                s.wx, s.wy, this.attrs.tangle / 200)) {
+            const tangle = this.places?.[name]?.tangle ?? this.attrs.tangle / 200,
+                tunnelRng = this.game.rngFor('cave-bridge-tunnel', name);
+            for (const [x, y] of tangle > 1 ? meander(tunnelRng, ...best.mouth, s.wx, s.wy, Math.min(1.3, 0.55 * tangle)) :
+                approach(tunnelRng, ...best.mouth, atan2(ny, nx), s.wx, s.wy, tangle)) {
                 sweep(x, y, reach, way);
             }
             for (const k of rock) {

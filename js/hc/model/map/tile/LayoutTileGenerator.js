@@ -35,6 +35,12 @@
                          layBridges)
     outside   what's past the rows, OUTSIDE_RING cells round them, and where a row has a
               space (a wall of the base solid, if not given).
+    heights   optional, {"rows":[...], "step", "base"}: how much higher each cell is than
+              its entry says (so ground can rise and roll without an entry for each
+              height): rows as the layout's, a character a cell where its cell's is, a
+              digit of base 62 (0-9, a-z for 10-35, A-Z for 36-61), that many steps (meters,
+              0.1 if not given) over base (meters, 0 if not given); a space, or a cell past
+              its rows, none.
     An entry that doesn't make sense is left out, with a warning; so is a cell that isn't
     a character in the legend (it's outside).
     
@@ -50,8 +56,9 @@
     layStream).
     The ground round it should stand above the water, so it doesn't spill out: what's
     laid in it is no higher than its lowest bank. Every cell is made at the start, its random
-    parts (jitter, chance, a fixture's own rolls) from the seed (Game.rngFor), and nothing
-    after. Its relief (see reliefAt) is each cell's height, what's left where a wall's
+    parts (jitter, chance, a fixture's own rolls) from the seed (its map's: see rngAt), and
+    nothing after. So the fixtures its legend lays can be made again from the seed (see
+    laidFixtures), and a save leaves out those that haven't changed (see Saving.js). Its relief (see reliefAt) is each cell's height, what's left where a wall's
     broken. A place for a level bridge (see Bridges.js) is the first cell of its row. */
 (pkg => {
     'use strict';
@@ -63,6 +70,7 @@
         } = pkg,
         
         OUTSIDE_RING = 2,   // how many cells round its rows are outside (see above)
+        HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
         MM_PER_STEP = 1000 / STEPS,
         ENTRY_KEYS = [
@@ -166,8 +174,30 @@
                         }
                     }
                 });
+                let heights = null;
+                if (layout.heights !== undefined) {
+                    const h = layout.heights,
+                        step = h?.step ?? 0.1, base = h?.base ?? 0;
+                    if (!isObj(h) || !Array.isArray(h.rows) || !h.rows.every(row => typeof row === 'string') ||
+                        !(Number.isFinite(step) && step > 0) || !Number.isFinite(base)) {
+                        problems.push('heights: should be {rows (text), step (meters, above 0), base (meters)}: left out');
+                    } else {
+                        heights = {rows:[...h.rows], step, base};
+                        h.rows.forEach((row, r) => {
+                            for (let i = 0; i < row.length; i++) {
+                                const ch = row[i];
+                                if (ch === ' ') continue;
+                                if ((i - r) % 2) {
+                                    problems.push(`heights.rows[${r}][${i}]: "${ch}" is between two cells`);
+                                } else if (!HEIGHT_DIGITS.includes(ch)) {
+                                    problems.push(`heights.rows[${r}][${i}]: "${ch}" isn't a digit (0-9, a-z, A-Z): none`);
+                                }
+                            }
+                        });
+                    }
+                }
                 for (const p of problems) console.warn(where, 'layout:', p);
-                return {rows, legend, outside};
+                return {rows, legend, outside, heights};
             },
             
             /*  A map's streams, from its tile generator's "streams" (see above), made usable:
@@ -217,7 +247,7 @@
             out, the outside entry}. Worked out once. */
         laidOut: function() {
             if (!this._laid) {
-                const {rows = [], legend = {}, outside = null} = this.layout ?? {},
+                const {rows = [], legend = {}, outside = null, heights = null} = this.layout ?? {},
                     out = outside ?? {wall:this.attrs.baseSolid, chance:100},
                     found = [], // [col, row, entry or null]
                     starts = [],
@@ -225,7 +255,12 @@
                 let cols = 0;
                 rows.forEach((row, r) => {
                     for (let i = r % 2; i < row.length; i += 2) {
-                        const e = legend[row[i]] ?? null, col = (i - r % 2) / 2;
+                        const col = (i - r % 2) / 2,
+                            // (Higher by its heights, if it has any: see above)
+                            digit = HEIGHT_DIGITS.indexOf(heights?.rows[r]?.[i] ?? ' '),
+                            rise = digit < 0 ? 0 : heights.base + heights.step * digit,
+                            le = legend[row[i]] ?? null,
+                            e = le && rise ? {...le, height:(le.height ?? 0) + rise} : le;
                         found.push([col, r, e]);
                         cols = Math.max(cols, col + 1);
                         if (e?.start) starts.push([col, r]);
@@ -288,10 +323,42 @@
             for (const name of Object.keys(places)) this.mapCells.placeFound(name);
         },
         
-        /** @private Makes its cell (x, y), as entry e says (see above). */
+        /*  The random numbers for its cell key k (its own: "x,y"), from its map's seed (the
+            game's, for the first: see Game.rngFor), so they come out the same whichever map
+            is the game's current one when they're rolled. */
+        rngAt: function(k, seed = this.mapCells.map.seed ?? this.game.seed) {
+            return pkg.makeRng(pkg.hashString(seed + '|layout|' + k));
+        },
+        
+        /*  The fixtures its legend lays (see makeCell), each as it's made at the start, in a
+            game whose map's seed is seed: world cell key -> {f, json (its JSON, to compare)}.
+            Not those it may not have made (a piece was there; a bridge's or teleporter's
+            cell), which a save says are gone (see Saving.js); nor streams' springs and drains,
+            or bridges' decks. Worked out once for each seed. */
+        laidFixtures: function(seed) {
+            if (this._laidFixtures?.seed !== seed) {
+                const out = new Map();
+                for (const [k, e] of this.laidOut().cells) {
+                    const [x, y] = k.split(',').map(Number),
+                        stream = e.stream && !e.hole && this.streams.some(s => s.name === e.stream);
+                    if (stream || !e.fixture || e.wall || e.hole) continue;
+                    const rng = this.rngAt(k, seed);
+                    if (e.jitter) rng();
+                    if (!(rng() * 100 < e.chance)) continue;
+                    const f = this.mapCells.newFixture(x, y, e.fixture, rng, FIXTURE_FEATURE,
+                        e.facing === undefined ? null : {facing:e.facing});
+                    out.set(pkg.cellKey(f.x, f.y), {f, json:JSON.stringify(f)});
+                }
+                this._laidFixtures = {seed, out};
+            }
+            return this._laidFixtures.out;
+        },
+        
+        /** @private Makes its cell (x, y), as entry e says (see above): its random parts as
+            laidFixtures rolls them. */
         makeCell: function(x, y, e) {
             const cells = this.mapCells,
-                rng = this.game.rngFor('layout', x + ',' + y);
+                rng = this.rngAt(x + ',' + y);
             if (cells.hasTerrain(x, y) || cells.hasFixture(x, y)) return;
             if (e.wall) {
                 cells.setWall(x, y, e.wall);
@@ -378,7 +445,7 @@
                 cells.setSurface(x, y, {[s.liquid]:mm * PER_MM}, {bed:true, stream:s.name});
                 cells.setGround(x, y, e.solid ?? null, bed.get(k) / MM_PER_STEP);
                 if ((e.spring || e.drain) && !cells.pieceAt(x, y)) {
-                    cells.setFixture(x, y, e.spring ? 'spring' : 'drain', this.game.rngFor('layout', k), FIXTURE_FEATURE,
+                    cells.setFixture(x, y, e.spring ? 'spring' : 'drain', this.rngAt(k), FIXTURE_FEATURE,
                         {buffer:s.name, rate:e.spring ? s.rate : s.drainRate});
                 }
             }
@@ -417,7 +484,7 @@
                     edges = Array.from({length:n + 1}, (_, i) => Math.round(ha + (hb - ha) * i / n));
                 row.forEach(([cx, cy], i) => {
                     const rising = edges[i] <= edges[i + 1];
-                    cells.setFixture(cx, cy, kind, this.game.rngFor('layout', cx + ',' + cy), FIXTURE_FEATURE, {
+                    cells.setFixture(cx, cy, kind, this.rngAt(cx + ',' + cy), FIXTURE_FEATURE, {
                         facing:rising ? (axis + 3) % 6 : axis, low:Math.min(edges[i], edges[i + 1]), high:Math.max(edges[i], edges[i + 1])
                     });
                 });

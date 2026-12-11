@@ -67,6 +67,12 @@
             (see GameMap.reliefAt). Flat (0), unless the type has relief. */
         reliefAt: () => 0, // function(_x, _y) {}
         
+        /*  The fixtures it lays at the start that it can make again from the seed (its
+            map's, or the game's: seed), world cell key -> {f (as made), json (its JSON)}: a
+            save leaves out those still as they were made (see Saving.fixturesToObj). None,
+            unless the type says (see LayoutTileGenerator.laidFixtures). */
+        laidFixtures: () => null, // function(_seed) {}
+        
         /*  A smooth field over its map's cells from the seed, named name (its own: see
             Game.rngFor): about -1 to 1 at cell (x, y), changing over about scale cells.
             (Value noise: a value at each corner of a square lattice scale apart, eased

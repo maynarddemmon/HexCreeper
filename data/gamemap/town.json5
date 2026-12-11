@@ -1,200 +1,320 @@
 {
 	// The town: where a game starts, beside the mountains where the caves begin. Laid out
 	// by hand (see js/hc/model/map/tile/LayoutTileGenerator.js), made by tools/town.py from
-	// the shapes of its parts (see claude/town-design.md in the project): the town on level
-	// ground, the river through it, a forest round it, granite cliffs up to the mountains,
-	// the river down from a notch in them and out at the chasm, and the cave mouth, with
-	// a brook running into it.
+	// the shapes of its parts (see claude/town-design.md in the project): a round valley
+	// in the mountains, ridges jutting in, the ground rising from the river to them; the
+	// river down from a notch in them, winding through it, deep in its channel, and over
+	// the edge of a chasm; the town beside it, its buildings joined by paths; and the cave
+	// mouth in the mountains, with a brook running into it. How high each cell is, is in
+	// the layout's heights: its floor at 0, as the Caverns' start is.
 	// No enemy comes into it (see js/hc/model/GameMap.js: safe).
 	"safe":true,
 	"tileGenerator":{
-		"type":"layout", "baseSolid":"earth", "ceiling":10,
-		// The river: from its springs in the notch, through the town, over its lip into the
-		// chasm; and the brook, off it at its head, into the cave mouth's drain
-		"streams":[{"name":"river", "liquid":"water", "buffer":2000000, "rate":600, "depth":1.5, "slope":0.6}],
+		"type":"layout", "baseSolid":"earth", "bottom":-13, "ceiling":14,
+		// The river: from its spring in the notch, winding through the valley, over the
+		// edge of the chasm. Its middle is a deep channel (its edges' depth, less what it's
+		// cut below them, stands in it). And the brook, beside it at its head, into the cave
+		// mouth's drain
+		"streams":[
+			{"name":"river", "liquid":"water", "buffer":5000000, "rate":4000, "depth":0.8, "slope":1.5},
+			{"name":"brook", "liquid":"water", "buffer":1000000, "rate":800, "drainRate":2000, "depth":0.4}
+		],
 		"layout":{
 			"outside":{"wall":"mountain"},
 			"legend":{
 				// the mountains: nothing breaks them
 				"M":{"wall":"mountain"},
-				// the cave mouth: a level bridge to the Caverns, 8 long, along its row
-				"=":{"place":"cave_mouth", "height":0},
+				// the cave mouth: a level bridge to the Caverns, 2 long, along its row
+				"=":{"place":"cave_mouth"},
 				// open ground
-				".":{"height":1},
-				// a path, of stone
-				",":{"solid":"stone_wall", "height":1},
+				".":{},
 				// meadow, a tree here and there
-				"t":{"height":1, "fixture":"tree", "chance":8},
+				"t":{"fixture":"tree", "chance":10},
 				// the forest
-				"T":{"height":1, "fixture":"tree", "chance":45},
+				"T":{"fixture":"tree", "chance":50},
+				// rock, the mountains' feet and the ridges
+				"g":{"solid":"stone_wall"},
+				// rock with trees, part way up
+				"G":{"solid":"stone_wall", "fixture":"tree", "chance":30},
+				// a dirt path
+				",":{"solid":"path"},
 				// a building's walls, 2.5 m high
-				"#":{"solid":"stone_wall", "height":3.5},
+				"#":{"solid":"stone_wall", "height":2.5},
 				// a building's floor
-				"_":{"solid":"stone_wall", "height":1},
+				"_":{"solid":"stone_wall"},
+				// a building's door, in its south wall
+				"D":{"solid":"stone_wall", "fixture":"town_door", "chance":100, "facing":2},
 				// where you start, at the store's counter
-				"@":{"start":true, "solid":"stone_wall", "height":1},
+				"@":{"start":true, "solid":"stone_wall"},
 				// the general store's counter
-				"C":{"solid":"stone_wall", "height":1, "fixture":"store_counter", "chance":100},
+				"C":{"solid":"stone_wall", "fixture":"store_counter", "chance":100},
 				// the smithy's forge
-				"F":{"solid":"stone_wall", "height":1, "fixture":"forge", "chance":100},
+				"F":{"solid":"stone_wall", "fixture":"forge", "chance":100},
 				// the shrine's font
-				"O":{"solid":"stone_wall", "height":1, "fixture":"font", "chance":100},
+				"O":{"solid":"stone_wall", "fixture":"font", "chance":100},
 				// the chasm: where the river runs out
 				"X":{"hole":"chasm", "stream":"river"},
-				// the river
-				"r":{"stream":"river", "height":1},
-				// the river's lip, by the chasm: shallow, it holds the river deep
-				"L":{"stream":"river", "height":1, "depth":0.3},
-				// the bridge
-				"^":{"stream":"river", "height":1, "bridge":"wooden_bridge"},
+				// the river's edges
+				"r":{"stream":"river", "depth":0.8},
+				// the river's deep middle
+				"q":{"stream":"river", "depth":2.3},
 				// the river's springs, in the notch
-				"S":{"stream":"river", "height":7.4, "spring":true},
-				// the river in the notch
-				"N":{"stream":"river", "height":7.4},
+				"S":{"stream":"river", "depth":0.8, "spring":true},
+				// the bridge, over the river's edges
+				"^":{"stream":"river", "depth":0.8, "bridge":"wooden_bridge"},
+				// the bridge, over its middle
+				"~":{"stream":"river", "depth":2.3, "bridge":"wooden_bridge"},
+				// the brook
+				"w":{"stream":"brook", "depth":0.4},
 				// the brook's head, a spring, by the river
-				"!":{"stream":"river", "height":1, "depth":0.15, "spring":true},
+				"!":{"stream":"brook", "depth":0.4, "spring":true},
 				// the brook's foot, by the cave mouth: a drain
-				"%":{"stream":"river", "height":0, "depth":0.3, "drain":true},
-				// the cliffs, A tier 1
-				"a":{"solid":"stone_wall", "height":1.7, "jitter":0.1},
-				// the cliffs, A tier 2
-				"b":{"solid":"stone_wall", "height":2.4, "jitter":0.1},
-				// the cliffs, A tier 3
-				"c":{"solid":"stone_wall", "height":3.1, "jitter":0.1},
-				// the cliffs, A tier 4
-				"d":{"solid":"stone_wall", "height":3.8, "jitter":0.1},
-				// the cliffs, A tier 5
-				"e":{"solid":"stone_wall", "height":4.5, "jitter":0.1},
-				// the cliffs, A tier 6
-				"f":{"solid":"stone_wall", "height":5.2, "jitter":0.1},
-				// the cliffs, A tier 7
-				"g":{"solid":"stone_wall", "height":6.0, "jitter":0.1},
-				// the cliffs, A tier 8
-				"h":{"solid":"stone_wall", "height":6.8, "jitter":0.1},
-				// the cliffs, B tier 1
-				"i":{"solid":"stone_wall", "height":1.7, "jitter":0.1},
-				// the cliffs, B tier 2
-				"j":{"solid":"stone_wall", "height":2.4, "jitter":0.1},
-				// the cliffs, B tier 3
-				"k":{"solid":"stone_wall", "height":3.0, "jitter":0.1},
-				// the cliffs, B tier 4
-				"m":{"solid":"stone_wall", "height":3.0, "jitter":0.1},
-				// the cliffs, B tier 5
-				"o":{"solid":"stone_wall", "height":7.4, "jitter":0.1},
-				// the cliffs, B tier 6
-				"p":{"solid":"stone_wall", "height":7.9, "jitter":0.1},
-				// the cliffs, B tier 7
-				"q":{"solid":"stone_wall", "height":8.3, "jitter":0.1},
-				// the cliffs, B tier 8
-				"s":{"solid":"stone_wall", "height":8.6, "jitter":0.1},
-				// the river down the cliffs, tier 1
-				"A":{"stream":"river", "height":1.7},
-				// the river down the cliffs, tier 2
-				"B":{"stream":"river", "height":2.4},
-				// the river down the cliffs, tier 3
-				"D":{"stream":"river", "height":3.1},
-				// the river down the cliffs, tier 4
-				"E":{"stream":"river", "height":3.8},
-				// the river down the cliffs, tier 5
-				"G":{"stream":"river", "height":4.5},
-				// the river down the cliffs, tier 6
-				"H":{"stream":"river", "height":5.2},
-				// the river down the cliffs, tier 7
-				"I":{"stream":"river", "height":6.0},
-				// the river down the cliffs, tier 8
-				"J":{"stream":"river", "height":6.8},
-				// the ravine's floor, 0 m
-				"u":{"height":0.0},
-				// the ravine's floor, 0.2 m
-				"v":{"height":0.2},
-				// the ravine's floor, 0.4 m
-				"x":{"height":0.4},
-				// the ravine's floor, 0.6 m
-				"y":{"height":0.6},
-				// the ravine's floor, 0.8 m
-				"z":{"height":0.8},
-				// the ravine's floor, 1 m
-				"V":{"height":1.0},
-				// the brook down the ravine, 0.2 m
-				"1":{"stream":"river", "height":0.2, "depth":0.4},
-				// the brook down the ravine, 0.4 m
-				"2":{"stream":"river", "height":0.4, "depth":0.4},
-				// the brook down the ravine, 0.6 m
-				"3":{"stream":"river", "height":0.6, "depth":0.4},
-				// the brook down the ravine, 0.8 m
-				"4":{"stream":"river", "height":0.8, "depth":0.4},
-				// the brook down the ravine, 1 m
-				"5":{"stream":"river", "height":1.0, "depth":0.4}
+				"%":{"stream":"brook", "depth":0.4, "drain":true}
 			},
 			"rows":[
-				"M M M M M M M M M M M M M M M M M S S M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
-				" M h M M M M M M M M M M M M M M N N N M M M M M M M M M M M M M M M M M M M M M h h h h M M M M M M M M M M M M M M M M M M M M M M M M M M",
-				"M M h h h M M M M M M M M M M M M N J J h h h h h h h h h h M M M M M M M M M h h g g g h h h M M M M M M M M M M M M M M M M M h h h h M M",
-				" M h h g h s s s s s s h M M M h J J I g g g g g g g g g g g h h h = M M M M M M M f f g g g h s s h h h h h h h h h h h h g g g g g h h M M",
-				"M M h g f q q q q q q g h h h h g I I H f f f f f f f f f f f g u u u u u u u u u u e e f f g q q h h g g g g g g g g g g f f f f f g h M M",
-				" M M h g f p p p p p p g g g g g f H G G e e e e e e o o e e e f u u u u u u % u u u d e e f f p g g g g f f f f f f f f e e e e e f g h M M",
-				"M M h g f o o o o o o p f f f f f e G E E d d d d d d m m d d d v v v v v v 1 v v v c d d d e e f f f f f e e e e e e e d d d d e f f g h M",
-				" M M h g p o m m m m o o e f f e e d E D D c c c c c c k c c c c v v v v v v 1 v v v c c c d d e e e e e e m d d d d d d c c c d e f g h M M",
-				"M M h g f o m k k k k m m e e e d d c B B B b b b b b b j b b b v v v v v v 1 1 v v b b b c c d d d d m m m k k c c c c b b b c d e f g h M",
-				" M M h g p o k j j j k k d d d c c b b A A A a a a a a a a a b b x x x x x x 2 x x x a a b b c c c c k k k k k j b b b b a b c d e f g h M M",
-				"M M M g f o m k j i j j j c c b b b a A r r r r T T T T a a a a x x x x x x 2 x x x x T T a a b b b b j j j j j j a a a a b b c d e f g h M",
-				" M M h g p o m k j i i i i a a a a T r r r r r r T T T T T T T T x x x x x x 2 x x x x T T T a a a a i i i i i i a T T T a b c d e f g h M M",
-				"M M M h g p m k j i T T T T T T T T T r r r r r r T T T T T T T y y y y y y 3 y y y y y T T T T T T T T T T T T T T T T a b b c d f g h M M",
-				" M M M g f o m k j i T T T T T T T T T r r r r r r T T T T T T T y y y y y 3 3 y y y y y T T T T T T T T T T T T T T T T a b c d e f g M M M",
-				"M M M h g p o m k i T T T T T T T T T T r r r r r r T T T T T T y y y y y y 3 y y y y y T T T T T T T T T T T T T T T T a b b c d f g h M M",
-				" M M M h g o m k j i T T T T T T T T T T r r r r r r T T T T T T z z z z z 4 z z z z z z T T T T T T T T T T T T T T T T a b c d e f h M M M",
-				"M M M h g f o m k j T T T T T T T T T T T r r r r r r r T T T T z z z z z 4 z z z z z z z T T T T T T T T T T T T T T T a b b c e f g M M M",
-				" M M M h g o m k j i T T T T T T T T T T T r r r r r r r T T T T z z z z 4 4 z z z z z z T T T T T T T T T T T T T T T T a b c d e f h M M M",
-				"M M M h g f o m k j T T T T T T T T T T T T r r r r r r r T T T z z z z 4 4 z z z z z z z T T T T T T T T T T T T T T T a b b c d f g h M M",
-				" M M M h g f o m j i T T T T T T T T T T T T r r r r r r r T t V V V 5 5 V V V V V V V V V T T T T T T T T T T T T T T T a b c d e f h M M M",
-				"M M M h g f o m k j i T T T T T T T T T T T t r r r r r r r t t 5 5 5 5 V V V V V V V V V V T T T T T T T T T T T T T T T a b c d f g h M M",
-				" M M h h g f o m k j T T T T T T T T t t t t t t r r r r r r r ! 5 5 V V V V V V V V V V V V t T T T T T T T T T T T T T a b c d e f g M M M",
-				"M M M h g f o m k j i T T T T T T T t t t t t t t r r r r r r r t t t . # # # # # . t t t t t t t t t T T T T T T T T T T a b c d e g h M M",
-				" M M h g g f o m k j i T T T T T T T t t t t t t t r r r r r r r r t t . # _ _ _ # . . . . . . t t t T T T T T T T T T T a b c d e f g M M M",
-				"M M M h g f o m k j i T T T T T T T t t t t t t t t t r r r r r r r t . # _ _ _ # . # # # # # . t t T T T T T T T T T T T a b c d e g h M M",
-				" M M h g g f o m k j i T T T T T T T t t t t t t t t t r r r r r r r t . # # _ # # . # _ _ _ # . t t T T T T T T T T T T a b c d e f g M M M",
-				"M M M h g f o m k j i T T T T T T T t t t t t t t t t t r r r r r r r r . , , , . . # _ _ _ # . t t t T T T T T T T T T T a b c d e g h M M",
-				" M M h g g f o m k j i T T T T T T t t t t t t t t t t t t r r r r r r r , , , , , , # # _ # # . t t t T T T T T T T T T a b c d e f h M M M",
-				"M M M s q p o m k j i T T T T T T T t t t t t t t t t t t t r r r r r r ^ , , , , , , , , , . . t t t T T T T T T T T T T a b c e f g h M M",
-				" M M s q q p e d c b a T T T T T T t t t t t t t t t t t t t t r r r r ^ r t , , t t t . . . . . . . t T T T T T T T T T a b c d e g h M M M",
-				"M M M s q p o d c b a T T T T T T T t . . . . . . t t t t t t t r r r ^ r r r t , , t . # # # # # # . T T T T T T T T T a b c d e f g M M M",
-				" M M s q p p e d c b a T T T T T T T . # # # # # . . . . . . . . r r ^ r r r r t , , , . # _ F _ _ # . T T T T T T T T T a b c d e g h M M M",
-				"M M M s q p o d c b a T T T T T T T . # _ _ _ # . # # # # # # # . r ^ r r r r r t t , , # _ _ _ _ # . T T T T T T T T T a b c d e f h M M M",
-				" M M s q p p o d c b a T T T T T T T . # _ _ _ # . # _ _ C _ _ # . ^ r r r r r r r t t , # _ _ _ _ # . T T T T T T T T T a b c d f g h M M M",
-				"M M s s q p o m k j i T T T T T T T . # # _ # # , # _ _ @ _ _ # , , r r r r r r r r r . # # # _ # # . . . . . . T T T T a b c d e f h M M M",
-				" M M s q p o o m k i T T T T T T T T . . , , , , , # _ _ _ _ _ # , , t r r r r r r r r . . , , , . . # # # # # . T T T a b c d e f g h M M M",
-				"M M h h q p o m k j i T T T T T T T T t t t t t . # # # _ # # # , , , t r r r r r r r r r t t , , , # _ _ _ # . T T T T a c d e f g h M M M",
-				" M M h g p o m k j i T T T T T T T T T t t t t t . . . , , , , , t , , t r r r r r r r r r r t t , , # _ _ _ # . T T T a b c d e f g h M M M",
-				"M M h g g p o m k j T T T T T T T T T T T T T T . # # # # # , , . , , , , . r r r r r r r r r r t . # # _ # # . T T T i j k m o p g h M M M",
-				" M M h g f o m k j i T T T T T T T T T T T T T T . # _ _ _ # , . # # # # # . T r r r r r r r r r r . . , , . . T T T i j k m o p q s M M M M",
-				"M M h g g p o m k j T T T T T T T T T T T T T T . # _ _ _ # . . # _ O _ # , T T T r r r r r r r r r r T T T T T T T T a k m o p q q s M M M",
-				" M M h g f o m k j i T T T T T T T T T T T T T T . # # _ # # . . # _ _ _ # , T T T T r r r r r r r r r r r T T T T T a b k m o p q s M M M M",
-				"M M h g g p o m k j T T T T T T T T T T T T T T T . . , , . . . # # _ # # , , T T T T T r r r r r r r r r r r T T T T a b c m o p q s M M M",
-				" M M h g f o m k j i T T T T T T T T T T T T T T T T T T T T T . . , , . . , , . . . . T T r r r r r r r r r r r T T T b c d o p q s M M M M",
-				"M M M h g p o m k j i T T T T T T T T T T T T T T T T T T T T T T T T T T . # # # # # . T T T r r r r r r r r r r T T T b c d e p q s M M M",
-				" M M M h g p o m k i T T T T T T T T T T T T T T T T T T T T T T T T T T T . # _ _ _ # . T T T r r r r r r r r r r L T X T c d e p q M M M M",
-				"M M M h g p o m k j i T T T T T T T T T T T T T T T T T T T T T T T T T T . # _ _ _ # . T T T T T T r r r r r r L L L X T T T T f q s M M M",
-				" M M M h q p o m k j i i a a a a T T T T T T T T T a a a a a a a a a a a T . # # _ # # . T T T T T T T r r r r L L L X X X T T T f q s M M M",
-				"M M M M q p o m k j i j j b b b a a a T T T T T a a b b b b b b b b b a a a a a , , . . T T a a a T T T T r r L L X X X X T T X X X s M M M",
-				" M M M s q p o m k j j k c c c b b b a a a a a a b b c c c c c c c b b b b b b a a a a a a a b b b T T T T r r L L X X X X X X X X X X M M M",
-				"M M M M q p o m k k k k c c c c c c b b b b b b b c c d d d d c c c c c c c c b b b b b b b b b c c c T T T T L L L X X X X X X X X X X M M",
-				" M M M s q p o m m m m m d d d d d c c c c c c c c d d d d d d d d d d d d d c c c c c c c c c k k c c d T T T T L L X X X X X X X X X M M M",
-				"M M M s q p o o o o o o e e e e d d d d d d d d d d e e e e e e e e e e e e d d d d d d d d d m m m d d d T T T X X X X X X X X X X X X M M",
-				" M M M s q p p p o o o e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e o o e e e e e T T X X X X X X X X X X s M M M",
-				"M M M s q p p p p p p p f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f f p p f f f f f f T X X X X X X X X X X q s M M",
-				" M M s q q q q q q q g g f f f f f f f f f f f f f f f f f f f g g g g g g g g g g g g g g g g q f f g g g g g T T X X X X X X X X X s M M M",
-				"M M M s s s s h h h h g g g g g g g g g g g g g g g g g g g g g g h h h h h h h h h h h h h h g g g g g h h h h T T X X X X X X X g g h M M",
-				" M M s M M M M M M M h h h h h h h h h h h h h h h h h h h h h h h h h M M M M M M M M M M M h h h h h h M M M M M M X X X X X h h h h M M M",
-				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M X X X X X M M M M M M M",
-				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M"
-			]
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g M M M M M M M M M M M M M M M M M M M g g M M M M g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g r g g M M M M g g g g g g g M M M M M M M g g M = M M g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r r g g M M g g g g g g g g g g M M M M M g g g , , , g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r S r g M g g g g g g g g g g g g g M M M g g g w w % , g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r q r g g g g g g g g g g g g g g g g g w w w w w g , g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r q r g g g g G G G G G G G G g w w w w w g g g g , g g g G g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r q r g ! w w w w w w w w w w w w g g g G , , , , g g G G G G g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g r q r g G G G G G G G G G G G G g g G G G , G g . T T G G G G G g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g r q r G G G T T T T T T T G G G G G G G G , T T T T T T G G G G G g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g r q r G T T T T T T T T T T G G G G G T T , T T T T T T T G G G G G g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g r q q r T T T T T T T T T T T T G G T T T , T T T T T T T T T G G G G G G g g g g g M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g G r q r T T T T T T T T T T T T T T T T T , T T T T T T T T T T T G G G G G G g g g g g g M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g G G G r q r T T T T T T T T T T T T T T T T , T T T T T T T T T T T T T G G G G G G g g g g g g g M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M g g g g g g g G G G G G G r q r T T T T T T T T T T T T T T T , T T T T T T T T T T T T T T T T G G G G g g g g g g g M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M g g g g g G G G G G G G G G T r q r T T T T T T T T T T T T T , , T T T T T T T T T T T T T T T T T T G G G G G G g g g g M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M g g g g g g g G G G G G G G G T T T r q T T T T T T T T T T T T T , T T T T T T T T T T T T T T T T T T T T G G G G G G G g g g M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M g g g g g g G G G G G T T T T T T T r q r T T T T T T T T T T T , , T T T T T T T T T T T T T T T T T T T T T T G G G G G G g g g M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M g g g g g G G G G G T T T T T T T T T r q r T T T T T T T , , , , T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M g g g g G G G G G T T T T T T T T T T r q r T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M g g g G G G G G G T T T T T T T T T T T r q r T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M g g g G G G G T T T T T T T T T T T T T r q r T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G g M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M g g g G G G T T T T T T T T T T T T T T r q r T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G g M M M M g M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M g g g G G G T T T T T T T T T T T T T T T r q r T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G M M M M g g g g M M M M M M M M M M M",
+				" M M M M M M M M M M M M M g g g g G G T T T T T T T T T T T T T T T r q r T T T T T , , , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G M M M g g g g g g M M M M M M M M M M M",
+				"M M M M M M M M M M M M g g g g g G G G T T T T T T T T T T T T T T T r r T T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G M M M g G G G g g g g M M M M M M M M M M",
+				" M M M M M M M M M M M g g g g G G G G T T T T T T T T T T T T T T T r q r T T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T G M M M M G G G G G g g g g M M M M M M M M M M",
+				"M M M M M M M M M M M g g g g G G G G T T T T T T T T T T T T T T T T q r T T T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T G M M M M G T T G G G g g g g M M M M M M M M M",
+				" M M M M M M M M M M M M g g G G G T T T T T T T T T T T T T T T T T r q r T T T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T M M M M G G T T T G G G g g g M M M M M M M M M M",
+				"M M M M M M M M M M M g M M G G G T T T T T T T T T T T T T T T T T T r q r r T T T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T M M M M G T T T T T G G G g g g M M M M M M M M M",
+				" M M M M M M M M M M M g g G G G T T T T T T T T T T T T T T T T T T T r q q r r r T T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T M M T T T T T T T T G G g g g M M M M M M M M M M",
+				"M M M M M M M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T r r q q q r r r T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G g g g M M M M M M M M M",
+				" M M M M M M M M M M g g g G G G M M T T T T T T T T T T T T T T T T T T T r r r q q q q r r T T , , , , , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M M M M M",
+				"M M M M M M M M M g g g g G G G T T M M M T T T T T T T T T T T T T T T T T T T r r r q q q r r T T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g g M M M M M M M",
+				" M M M M M M M M g g g g G G G G T T M M T T T T T T T T T T T T T T T T T T T T T T T r r q q r r T T T T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g g M M M M M M M",
+				"M M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T T t t t t t t r r q r r t t T , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g g M M M M M M",
+				" M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t r r q q r t t , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G G g g g M M M M M M",
+				"M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t t t t r q q r r t , T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M",
+				" M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t t t t t t t r q q r t , t T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M",
+				"M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t . . . . . . . t r r q r t , t . . . . . . T T T T T T T T T T T T T T T T T T T T T T T G G G G g g g M M M M",
+				" M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T t t t t t t t . . . . . . . . . . . . r q r t , . # # # # # . T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M",
+				"M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T t t . . . . . . . . . . . . . . . r r q q r t , . # _ _ _ # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				" M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T t t . # # # # # . . . . . . . r r r q q r r . t , . # _ _ _ # . T T T T T T T T T T T T T T T T T T T T T T T T T G G g g g g M M M",
+				"M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T T T t t . # _ _ _ # . . . . . r r r q q q r r . . . t , # # D # # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				" M M M M g g g G G G T T T T T T T T T T T T T T T T T T T T T t t t . # _ _ _ # . . . r r q q q r r r . . , , , , , , , , . . T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				"M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T T t t t . # # D # # . . r r q q r r r . . . , , . . . . . . . . . . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				" M M M M g g g g G G T T T T T T T T T T T T T T T T T T T T t t t t . . . , . . r r q q r r . . . , , , . . . . . # # # # # # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				"M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t . . . . . . , . . r q q r r , , , , , . . . . . . . # _ F _ _ # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				" M M M M g g g g G G T T T T T T T T T T T T T T T T T T T t . # # # # # , . . r q r r . , # # # # # . . . . . . . # _ _ _ _ # . T T T T T T T T T T T T T T T T T T T T T T T T T G G g g g g M M M",
+				"M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T . # _ _ _ # , . . . r q r . , # _ _ _ # . . . . . . . # _ _ _ _ # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				" M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t . # _ _ _ # , . . r q r . , . # _ _ _ # . . . . . . . # # # D # # . T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				"M M M M g g g g G G T T T T T T T T T T T T T T T T T T T t . # # D # # , . . . r q r . , # # D # # . . . . . , , , , , , . . . T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M",
+				" M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t . . . , , , . . . . r q r . , . , , . . . . , , , r r r . t t t t T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M",
+				"M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t t t t , . . . . . . . r q r . , , . . . . , , r r q q q r r t t t t T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M",
+				" M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t t t , . . . . . . . . r q r . , , . . , , r r q q q r q q r t t t T T T T T T T T T T T T T T T T T T T T T T T T T T T G G g g g M M M",
+				"M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t t t , . # # # # # # # . r q r . , , , , r r q q r r r r q q r t t t T T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M",
+				" M M M M g g g G G G T T T T T T T T T T T T T T T T T T T t t t , . # _ _ C _ _ # . r q r ^ . . r r q q r r . . . r q r t t t T T T T T T T T T T T T T T T T T T T T T T M T T T G G G g M M M M M",
+				"M M M M M g g g G G G T T T T T T T T T T T T T T T T T T t t t , . # _ _ @ _ _ # . . r q ~ r r r q q r r . . . . . r q r t t t T T T T T T T T T T T T T T T T T T T T T M M M T G G G M M M M M M",
+				" M M M M M g g g G G G T T T T T T T T T T T T T T T T T T t t t , . # _ _ _ _ _ # . . r ^ q q q r r r . . . . . . . r q r t t T T T T T T T T T T T T T T T T T T T T T M M M T G G G M M M M M M M",
+				"M M M M M M g g g G G G T T T T T T T T T T T T T T T T T T t t t , # # # D # # # . , , , r r r r r . . . . . . . . . r q r t T T T T T T T T T T T T T T T T T T T T T T T T T G G G g g M M M M M",
+				" M M M M M M g g g G G G T T T T T T T T T T T T T T T T T t t t t , , , , , , , , , . , , , , , , , , , , , , , , , r q r t t T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M",
+				"M M M M M M M g g g G G G T T T T T T T T T T T T T T T T T t t t . # # # # # , . . . , # # # # # . . . . # # # # # , r q r t T T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M",
+				" M M M M M M M g g g G G G G G G G M M M M M T T T T T T T T t t t . # _ _ _ # , . . . , # _ O _ # . . . . # _ _ _ # , r q r r T T T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M M",
+				"M M M M M M M M g g g G G G G M M M M M M T T T T T T T T T T t t . # _ _ _ # , . . . , # _ _ _ # . . . . # _ _ _ # , t r q q r r T T T T T T T T T T T T T T T T T T T T T G G G g g g M M M M M M",
+				" M M M M M M M M g g g M M M M M M M G T T T T T T T T T T T T t t . # # D # # , . . . , # # D # # . . . . # # D # # , t r r q q r r r T T T T T T T T T T T T T T T T T T G G G g g g g M M M M M M",
+				"M M M M M M M M g M M M M M M G G G T T T T T T T T T T T T T T t t . . , , , , . . . . , , , . . . . . . . . , , , , t t T r r q q q r T T T T T T T T T T T T T T T T T G G G g g g g M M M M M M",
+				" M M M M M M M M M M M g g G G G T T T T T T T T T T T T T T T T t t t t . # # # # # . . , . . . . . . . . . . . , t t t T T T r r r q q r T T T T T T T T T T T T T T T G G G g g g g M M M M M M M",
+				"M M M M M M M M g g g g G G T T T T T T T T T T T T T T T T T T T t t t . # _ _ _ # . . , . . . . . . . # # # # # , t t T T T T T T r q q r T T T T T T T T T T T T T T T G G g g g g M M M M M M M",
+				" M M M M M M M M g g G G G T T T T T T T T T T T T T T T T T T T T t t t . # _ _ _ # , , . . . . . . . . # _ _ _ # , t T T T T T T T T r q q r T T T T T T T T T T T T T G G G g g g M M M M M M M M",
+				"M M M M M M M M g g g G G G T T T T T T T T T T T T T T T T T T T T T t . # # D # # , . . . . . . . t . # _ _ _ # . , T T T T T T T T T r r q r T T T T T T T T T T T T G G G g g g M M M M M M M M",
+				" M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T t . . . , , , t t t t t t t t t . # # D # # , T T T T T T T T T T T r q r r T T T T T T T T T T G G G g g g M M M M M M M M M",
+				"M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t t t t t t t . . , , , , T T T T T T T T T T T T r q q r T T T T T T T T T G G G g g g g M M M M M M M M",
+				" M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t t t t t t t t T T T T T T T T T T T T T T T T r r q r T T T T T T T T G G G g g g g M M M M M M M M M",
+				"M M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T t t t t t t t t t t t T T T T T T T T T T T T T T T T T T T T r q q r T T T T T T G G G g g g g M M M M M M M M M",
+				" M M M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T t t t t T T T T T T T T T T T T T T T T T T T T T T T T r q q r T T T T T T G G g g g g M M M M M M M M M M",
+				"M M M M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r q r r T T T T G G G g g g M M M M M M M M M M",
+				" M M M M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r q q r T T T T G G g X g M M M M M M M M M M M",
+				"M M M M M M M M M M M g g g g G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r r q r T T T G G g g g M M M M M M M M M M M",
+				" M M M M M M M M M M M g g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r q r r T G X X g g g M M M M M M M M M M M",
+				"M M M M M M M M M M M M g g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r q q X X G X X g g M M M M M M M M M M M",
+				" M M M M M M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r r q r G X X X X g M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T r q r X X X X X X X M M M M M M M M M",
+				" M M M M M M M M M M M M M M g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T X X r q X X X X X X X X M M M M M M M M M",
+				"M M M M M M M M M M M M M M M g g g g G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G X X r X X X X X X X X M M M M M M M M M",
+				" M M M M M M M M M M M M M M M g g g g G G G G G T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T T G G G G X X X X X X X X X X M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M g g g g g G G G G T T T M M T T T T T T T T T T T T T T T T T T T T T T T T T M T T T T T T T T T T T T T T T T T G G G G G X X X X X X X X X X M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M g g g g g g G G G T T M M M T T T T T T T T T T T T T T T T T T T T T T T T T G T T T T T T T T T T T T T T T T G G G G g X X X X X X X X X X M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M g g g g g G G T T M M M M T T T T T T T T T T T T T T T T T T T T T T T T M G T T T T T T T T T T T T T T T G G G g g g g g g X X X X X M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M g g g g G G T G M M M T T T T T T T T T T T T T T T T T T T T T T T T G M T T T T T T T T T T T T T T T G G G g g g g g M X X X X M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M g g g G G G G M M M T T T T T T T T T T T T T T T T T T T T T T T T T G G T T T T T T T T T T T T T G G G G g g g g M M X X X M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M g g g G G G M M G T T T T T T T T T T T T T T T T T T T T T T T T T G M G T T T T T T T T T T T G G G G G g g g g M M X X M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M g g g G G M M G T T T T T T T T T T T T T T T T T T T T T T T T T T G M G T T T T T T T T T T G G G G G g g g M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M g g g M M G G G G G G G T T T T T T T T T T T T T T T T T T T T T G G M G T T T T T T T T G G G G G g g g g M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M g M M M M G G G G G G G G G T T T T T T T T T T T T T T T T T T T G M g G T T T T T T G G G G G g g g g g M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M g G G G G G G G G G G G G G G T T T T T T T T T T T T T G g M g G T T T G G G G G G g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g G G G G G G G G G G G G G G G G G G G G G G G M M g G T G G G G G G G g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g G G G G G G G G G G G G G G G G G G g M M g G G G G G G G g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g g g g G G G G G G G G G G G G G G G g M g g G G G G g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g g g g g g g g g g g g g g M M g g G G g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g g g g g g g g g g g g g M M g g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g g g g g g g g M g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g g g g g g g g g g g M g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				"M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M",
+				" M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M"
+			],
+			// How high each cell is: a digit (0-9, a-z, A-Z), 0.3 m a step, over -8.1 m
+			"heights":{"step":0.3, "base":-8.1, "rows":[
+				"",
+				"",
+				"",
+				"                                                                                                               r r",
+				"                                                                                                            r r r r r",
+				"                                                                                                         r r r r r r r r",
+				"                                                              A A                                       r r         r r r",
+				"                                                           A A y A A         S V W V W V V               r r   r     r r y",
+				"                                                            A y y A z     I M Q T T T T T U T           r r t t s s r r r z E",
+				"                                                           B y y x z   z C G L O Q Q Q Q Q R S Q       u t t s s s s r r w B G L",
+				"                                                            A x w w y x y B E I K N M M M N O P N H C t t t t s t s r r r y D I N R",
+				"                                                             z w v u w w x z C E H H I I I K L u t t t t t t t t r r r r w A E J N I J",
+				"                                                              y u u t w v v v v v v v u u u u u u G C w t q r r r r r s u x B G C F H I I",
+				"                                                               w t t s w w w v x y z z z A A D G F C y v r p p r r p r t v z C y C E F G H H H I",
+				"                                                              w v s r r t s s u u v v v v w x z C B y v s q p o o p q r u v s u x A B D E F G G H H",
+				"                                                           C w u u r q q s r r s r s s r s s t w y x u s q p o o o o p r m o r t v x z A C C D E G H",
+				"                                                      R L F z v s q p p o q p q q p p p o p q s t u t r p p n n n n o p k m n p r t v w y y z A C F G",
+				"                                               W V V T P J D x t s p o o q p o o o n n n n m n p r r p o n n m m n n h i j k m n p q s t u v w y B E G H I",
+				"                                            W V U T R P K F z u r r n n m o o n n n m m m m m l n o n n m m m m m g h h i i j k l n o p q r s u x A D E G H I J",
+				"                                           U T S Q P N K G B w r p p m m l n n m l l l k k k l l m m m m m m l g g g g h h h i j k l m m n o q t w z B C E F H J",
+				"                                        U T S Q N L J I F B x s q o o l k k m m k k k k k k k k k k k k k l l g g g g g g h h h i j j j k l m p s u w y z B E H J",
+				"                                   U T T R Q O L I G E C z w s q o m n j j m l l k j j j j j j j j k k k k g g g g g g g g g h h h h i i i k m o q s t v x A D H L",
+				"                                  T S Q O N L I G D A y w v s p n l l i i i k k j j j j j j j j j i j j f f f f f g g g g g g g h h h h h i j l n o p q s w z D K P",
+				"                                 T R O L K I G D A x v t q p m l k j k h h h j j i i i i i i i i i j f f f f f f f f g g g g g g g g g g h i j k l m n p r v z G N S",
+				"                                S Q N J y w v u s q o m l k k k j i i g g g j i h h h h h h i i i j f f f f f f f f f f f g g g g g g g g h i i j j k m o r v D K Q",
+				"                               H F C z w u s r p o m l k j j i i h h i f f f h h h h h h h h h h e f f f f f f f f f f f f f f f g g g g h h i i i j k l o s z G M",
+				"                              H F D z w t q o n m l k j i i h h h h h f f f h h h h h h h h h f e e f f f f f f f f f f f f f f f f g g h h h i i i j k m p v C I",
+				"                             H G D A w t p n l k j i i h h h h h h h f f f h h h h h h h h f f f e e f f f f f f f f f f f e f f f f g g h h i i i j j k n s y E         S",
+				"                            I G E A w t p n k j i h h g g g g g g g h f f f h h h g g g f f f f e e e f f f f f f f e e e e e e e f f g h h i i j j j j m q v         M O P O",
+				"                           I G E B x t q n k j h h g g g g g g g g h f f f h g g g g g f f f f e e e e e e f f e e e e e e e e e e f g g h i j j j j k m p t       E H I K K K",
+				"                        I H G E B x u q n l j h h g g g g g g g g g h f f h g g g g f f f f f e e e e e e e e e e e e e e e e e e e f g h i i j j j k m o       x y A C D F G J",
+				"                       M I F D A x u r o l j i h g g g g g g g g g h f f f h g g f f f f f f e e e e e e e e e e e e e e e d d e e f f g h i j j j l n         s t t u w A E H J",
+				"                      P L H C z w u r o m k i h g g g g g g g g g g h f f h g g f f f f f f f e e e e e e e e e e e e e e d d d e e f g h i i j j l n         o o o p s w A E H J",
+				"                         K F z v t q o m k j i h g g g g g g g g g h f e e g g f f f f f f f e e e e e e e e e e e e e e d d e e e f g g h i j j k         n m l k m p t x B F I",
+				"                      O     C x s p n m k j i h h g g g g g g g g g h e e e e g g g f f f f e e e e e e e e e e e e e e e e e e e f f g h i i j k         m k i j k m q u y D H J",
+				"                       L J F A v q n l k j j i h h g g g g g g g g g g e e e e e e g g f f e e e e e e e e e e e e e e e e e f f f g g h i i j j l     l l j i i j l o r w A E H",
+				"                      I H F C y t p m k k j i i h h g g g g g g g g g g e e e e e e e d f f f e e e e e e e e e e e e e e f f f g g g h i i j j l l k k j j j j j k m p t y C F H",
+				"                     I H E B x u     n l k j i i h h h g g g g g g g g g g e e e e e d d d d f f e e e e e e e e e d e f f g g g g h h i i j j k k k j j j j j j k l o r v z D F C",
+				"                  J I G E B y u r p       k j i i h h h h h g g g g g g g g g g e e d d d d d d f f e e e e e e d d e e f g g h h h h i i j j j j k k k k k j j k l n q t w v x z B C",
+				"                 J I G D A x u s p n     l k j i i i h h h h h h h h g g g g g g g g f d d d d d d f e e e e e d d d e f g h h h h i i i j j j j k k k k k k k k l m o q o r t w y y z",
+				"                J I F D z w u r p n m l l k j j i i i h h h h h h h h h g g g g g g g f f f d d d d c e e e e d d d e f g h h i i i i i j j j j k k k k k k k k k l i j l n p s u v x z",
+				"               J I F C z w t q o n m l k k k j j i i i i h h h h h h h h g g g g g g g g f f f d d c c c e e d d d d e f g h i i i i j j j j j k k k k k k k k g g h h i k m o p r u x y",
+				"              K I G C z w s q o n m l l k k j j j i i i i h h h h h h h h h h h g g g g g g f f f c c c c c e d d d e f g h h i i i i j j j j j k k k k k k f f g g g h h j l l o r u x y",
+				"             K I G C z w s q o m l l l k k k j j j i i i i i h h h h h h h h h h h h h g g g f f e e c c c c e d d d e f g h h i i i i j j j j j k k k f f f f f f g g g h g i l o r u x y",
+				"            K I G C z v s q o m l l l k k k k j j j i i i i i i h h h h h h h h h h e e g g f f e e e c c c c e d d d e f g h h h i i i i j j j j f f f f f f f f f f f g f g i l o r u x y",
+				"           K I G C z v s p n m l l k k k k k j j j j j j i i i i h h h h d d d d d d d d d d d d d d e e c c c e d d e e e e e h h h h i i i i e e e e f f f f f f f f d e e g i l o r u x y",
+				"          K J G C z v s p n m l k k k k k k k k j j j j j j i i i d d d d c c c d d d d d d d d d d b c c c c e d d e e e e e g g g h h h d d d e e e e e e e f f f f d d d e f i k o r u x y",
+				"         L J G D z v s p n l l k k k k k k k k k k k j j j f e e d d c c c c c c c c c c d d d b b b b c c c e d d d e e e e e f g g c c c c d d d d d e e e e e f d d d d d e f h k o s v x y",
+				"          K H E A w s p n l k k k k k k k k k k k k g g f f e e d d c c c c c c c c c d d b b b b b b b c e e d d d e e e e e f f a b b b c c c c d d d d e e e e d d d c c d d f i l p t w x",
+				"         L J F B x t q n l k k k k k j j k k k g g g g g f f e e d c c c c c c c c c d b b b b b b b b e e d d d d d d d e e 9 9 a a a b b b c c c c c d d d e c c c c c c c c e g j n r u x y",
+				"          K H D z v r o m l k k k k j j f f f g g g g g g f f e d c c c c c c c c c a b b b b b b d d d d d d d d d d d 9 9 9 9 9 9 9 a a b b b b c c c d d d c c c c c c c c d f h l p t v x",
+				"         L J G C x t q n l k k k k f f f f f g g g g g g g f e d d c b b b c b c a a a b b b d d d d d d d d d d d 9 9 9 9 9 9 9 9 9 9 a a a b b b c c c d b c c c c c c c c c e g j n r u x x",
+				"          K H E A w s p m l g f f f f f f f f g g g g g g f f e d c b b b b b c a a a a b d d c c c d d d d d d 9 9 9 9 9 9 9 9 9 9 9 9 a a a b b b c c c b b b c c c c c b c d f i l p t w x",
+				"         L J G C y u m j h g g f f f f f f f g g g g g g f f e c c c c c b b c a a a a d d c c c c c d d d 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 a a b b b b c a b b b b c c c b b b c e g j n r u w x",
+				"          K H D v r n k i h g g f f f f f f f g g g g g g f e c c c c c b b b c a a a c c c c c c c d 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 a a a b b b b a a b b b b b b b b b b c e h l o s v x",
+				"         G E A w s o l j h g g g f f f f f f f g g g g g f e e c c c c c b b c a a a c b b c c c c c 9 9 9 9 9 9 9 9 9 9 9 9 9 9 8 9 9 a a a b b b a a a a a b b b b b b b b b d f i l p t v x",
+				"        G E C y u q m k i h g g g g f f f f f f g g g f f f e c c c c c b b b c a a a c b c c c c c 9 9 9 9 9 9 9 9 9 9 9 9 9 8 9 9 9 a a a b b b a a a a a a a a a b a a a a b d f i m q t w x",
+				"         F D z v r o l i h g g g g g g f f f f f f f f f f e d d c c b b b b b c a a a c b b b c a a 9 9 a a a 7 7 7 9 9 9 9 9 9 9 9 a a a a b a a a a a a a a a a a a a a a a b d g j n r u x",
+				"        F E B x t p m j i h g g g g g g g f f f f f f f f e e d c c b b b b b b c a a 9 b b b a a a 9 a a 8 8 8 7 7 7 7 9 9 9 9 9 9 a a a a b a a a a a a a a a a a a a 9 9 9 a b e h k p s w x",
+				"         E C z v s o l j h h h g g g g g g g f f f f f e e e d d c b b b b b b b c 9 9 9 b b b a a a a 8 8 8 8 8 7 7 7 7 9 9 9 9 9 a a a b 9 a a a a a a 9 9 9 9 9 9 9 9 9 9 9 a c f i m r x A",
+				"        F E B y u q n k i h h h h g g g g g f f f f f e e e d d c c b b b b b b b b 9 9 9 b b a a a 8 8 8 8 8 8 7 7 7 7 7 9 9 9 a a a a a 9 a a a a a 9 9 9 9 9 9 9 9 9 a a a a b e h l s x C D",
+				"         E D A x t p m k i h h h h g g g g g f f f f e e e d d c c b b b b b b b b b 9 9 9 9 b b 8 8 8 8 8 8 a a 9 7 7 7 9 9 9 9 a a a 9 9 a a a a a 9 9 9 9 8 8 8 8 9 9 a   c d e i n s y",
+				"          E D A w t p m k i h h h h h g g g g f f f e e e e d d c c b b b b b b b b b 9 9 9 9 9 9 8 8 8 8 a a 9 8 9 7 7 7 9 9 9 a a a 9 9 9 9 9 9 9 9 9 9 9 8 8 8 8 8 9 9       g j o t",
+				"           E C z w s p m k i h h h h g g g g f f f f e e e d d c c b b b b b b b b b b 9 9 9 9 9 8 8 8 a a 9 9 9 8 9 7 7 7 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 8 8 8 8 8 8 9       f i n s",
+				"            E C A w s p m k i h h h g g g g f f f f e e e e d d c c b b b b b b b b b b b 9 9 9 9 8 a a a 9 9 9 8 8 9 7 7 7 9 9 9 9 9 9 9 9 9 9 9 9 9 9 8 8 8 8 8 8 8 8 9 a c e g k p u z",
+				"             E D A x t p m k i h g g g g g f f f f e e e e d d c c b b b b b b b b b b b b b b b b a a a a a a 8 8 9 7 7 7 9 8 8 8 8 8 8 8 9 9 9 9 9 9 8 8 8 7 7 7 7 7 8 9 a d g j n r w A",
+				"              F D A x t q n l k j j i i h h g g f e e e e d d d c c b b b b b a b b b b a a a a a a a a a 9 9 9 9 9 9 7 6 6 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 7 7 7 7 7 7 7 8 a d g j n q t w",
+				"               G F D A x t q o m l           g f e e e e d d d c c c b b b b b a a a b a a a a a a a b b b 9 9 9 9 9 9 6 6 6 6 8 8 7 7 7 7 8 8 8 8 8 8 8 7 7 7 6 6 6 7 8 a c g j n q t u",
+				"                K J G D z v s             g f e e e e e d d d c c c b b b b b b a a a a a a a a a a b b b 9 9 9 9 9 8 8 6 6 6 6 6 8 8 8 7 7 7 8 8 8 8 7 7 7 6 6 6 6 6 7 9 c f i m q t u",
+				"                 N L I               i h f e e e e e e d d d d c c c b b b b b b a a a a a a a a a b b c c 9 9 9 9 9 8 8 6 6 6 6 6 6 6 8 7 7 7 7 7 7 7 7 6 6 6 6 6 6 7 8 b e i l p t u v",
+				"                P             n k i h f e e e e e e e d d d d d c c c b b b b b a a a a a a a a a b b c c d b 9 a 9 8 8 8 8 6 6 6 6 6 5 7 7 7 7 7 7 7 7 6 6 6 6 6 6 6 8 a e h l p s u v",
+				"                       C w r n j h f e e e e e e e e d d d d d c c c c c b b b b b b a a a a a a b b c c d b b a a 9 8 8 7 8 8 6 6 6 5 5 5 7 7 7 7 7 6 6 6 6 6 6 6 6 7 a d h l o s u v",
+				"                Q N I D x r m i f e e e e e e e e e d d d d d d c c c c c b b b b b a a a a a a a b c c b b b b b 9 9 8 7 7 7 8 8 8 5 5 5 5 7 7 6 7 6 6 6 6 6 6 6 6 7 9 c f j n r u v",
+				"                 N I D x r l i g f e e e e e e e e e d d d d d c c c c c c b b b b b a a a a a a b c c d b b b b b 9 8 8 7 7 7 7 7 7 7 5 5 5 5 7 6 6 6 6 6 6 6 6 6 7 8 a e i m q t v",
+				"                L I D x s n k h g f e e e e e e e e e e d d d d d c c c c b b b b b a a a a a a b b c d b b b b b a 9 8 7 7 7 7 7 7 7 7 5 5 5 5 7 7 6 6 6 6 6 6 6 7 8 a d g l p s u",
+				"               J H C z v r n k h g f e e e e e e e e e d d d d d d d c c c c c b b b a a a a a b b c c d b b b b b 9 8 8 7 7 7 7 7 7 6 7 7 5 5 5 5 7 6 6 6 5 6 6 7 8 a c f j n q t",
+				"                G E C y u q n k i g f e e e e e e e e e e d d d d d d d d c c c c b b b a a a b b c c d b b b a a 9 9 8 7 7 7 7 7 7 6 6 6 7 5 5 5 5 7 6 6 5 5 5 6 7 9 c f j m p s t",
+				"                 G E B y u r n k i g f f f f e e e e e e e e e d d d d d d d c c c b b b b b b b b c c a a a a a 9 9 8 8 7 7 7 7 7 6 6 6 6 7 5 5 4 4 6 6 6 5 5 5 6 8 b f i m o r r",
+				"                  G E C y v r n l i h g f f f f e e e e e e e e e e e e e e d d c c c b b b b b b c c a a a a a 9 9 8 8 7 7 7 7 7 6 6 7 7 7 7 7 4 4 4 4 6 6 5 5 5 6 9 c h l o q r",
+				"                   G F C y v r o l j h g g f f f f e e e e e e e e e e e e e d d d c c b b b b b c c c a a a a 9 9 9 8 8 7 7 7 6 6 6 6 7 7 7 7 6 4 4 4 4 6 6 5 5 5 6 9 d i n p q",
+				"                    G F C z v s p m k i h g f f f f f e e e e e f f f f f e e e d d c c c b b c c c c a 9 9 9 9 9 9 8 8 8 7 7 6 6 6 6 7 7 7 7 7 7 6 4 4 4 4 6 4 4 5 7 a e j n p",
+				"                     H F C z w t p n k i h g g f f f f e e e f f f f f f f f e e d d c c c c c c c c 9 9 9 9 9 9 9 8 8 8 7 7 6 6 6 6 7 7 8 8 8 7 7 6 4 4 4 3 5 4 4 4 6 a e   n",
+				"                      H F D A x t q n l j h g g f f f f f f f f f f g g g f f e e d d c c c c c c c a 9 9 9 9 9 9 8 8 8 8 7 6 6 6 6 7 7 8 8 8 8 7 7 6 4 3 3 3 5 4 3 4 6 9 e j",
+				"                       H F D A x u q n l j h g g f f f f f f f f f g g g g f f e e d d c c c c c c c 9 9 9 9 9 9 9 8 8 8 7 7 6 6 6 7 7 7 8 8 8 8 8 7 6 6 3 2 2 2 4 3     8 d i",
+				"                        H F D B y u r n l j h g g f f f f f f f f g g g g g f f e e d d c c c c c c a a 9 9 9 9 9 9 8 8 7 7 7 6 6 6 7 7 8 8 9 8 8 7 6 6 5 2 2 2     2     7 c",
+				"                           G E B y u r o l j i h g g f f f f f g g g g g g g f f e e d d d d d d d a a a a 9 9 9 9 9 8 8 7 7 7 6 6 7 7 8 8 8 8 8 8 7 6 5 4 2 2 1 1 3         c",
+				"                            G E B y u r o m k j i h g f f f g g g g g g g g g g f f e e d d d d d a a a a 9 a 9 9 9 9 8 8 7 7 7 7 7 7 7 7 8 8 8 8 7 6 5 4 4 4 1 1 1",
+				"                             G E B y v s p n m k j h g g g g g g g h h h h g g g f f f e e e e e e b a a a a b a 9 9 8 8 8 7 7 7 7 7 7 7 7 7 7 7 8 7 6 5 4     1 1",
+				"                              G E C z w u s q n l j h g g h h h h h h h h h h g g g f f f f f f e b b a a a b b 9 9 8 8 8 8 7 7 7 7 7 7 7 7 7 7 8 8 7 6 5 4     0",
+				"                               G F D A y w u r o l j h h i i h h h h h h h h h h g g g g g g f f c c b a a b c b a 9 8 8 8 8 8 7 7 7 7 7 7 7 7 8 9 9 8 7 5 4",
+				"                                G F E C A y v s o l j i     i i i h i i i i h h h h h g g g g g d c c b a a c   b 9 9 8 8 8 8 8 8 7 7 7 6 6 6 8 9 a b a 9 6",
+				"                                 H G F E C z w s o l k       j i i i i i i i i h h h h h h h h g d c c b a b d d a 9 9 8 8 8 8 8 8 7 7 6 6 6 7 9 b d e d b",
+				"                                    H G F D A w s o n         j i i i i i i i i i i i i i i h h e d c b b a c   c a 9 9 9 8 8 8 8 7 7 7 7 7 7 9 b e g h g e a 7 5",
+				"                                       H G D A v r p o       k i i j j i i i i i i i i i i i i e e d c b b b d   c 9 9 9 9 9 8 8 8 7 7 7 7 8 9 b e h j k j g d",
+				"                                        H F D z v s r       l j j k j j j j i i i i i i i i i f e d d c b b c e e c 9 9 9 9 9 8 8 8 8 8 9 9 a c e h k m n l",
+				"                                         H F C y x v     o m l l l l k k j j j j j j i i i i f f e d d c b b d   e c 9 9 9 9 9 9 8 8 a a b c d f h k m o o",
+				"                                          H F E C z     r o n n n n m l l k k k k k j j j j j f f e e d c b c f   f c 9 9 9 a a 9 a a c d f g h j l n o",
+				"                                           J J H     y u q q q q q p n n m m m m l l k k k k h g g f f e c c f h   g c a a b b b b c d f g i j l m o p",
+				"                                            N         y t t t u t s q p p p p o o n m m m l i i i h h g e e f j   k h e b b c d d e f g i k m n o p q",
+				"                                                     D y w x x x v u t s s s s r q p o o o k k k k j j h h g k m   n j f d e f g g h i k m o p q q r",
+				"                                                    H D A A A A z x w v v v v u t s r r q q n n n m m l k j l p     p l h g h i j k k m n q r r s",
+				"                                                   L H C C C C C B A z z z z y x w v u u t q q q q q o o n n r u     s o j i k l m n o p r s s",
+				"                                                    K F D D D D D C C C C C B A z y y x x u t t t t s r r q t w y   y v q l m n p p q r s t t",
+				"                                                               E E E E E E E D C C B B A x x x x x v v v u u y B     B x t p p r s s s t t",
+				"                                                                  F F G G G F F E E E D D A A A A y y y x x z C F     D z u s s t t t t",
+				"                                                                             G G G G F F C C C C A A A z z z D G I   I F A w t u u",
+				"                                                                                      G E D D D B B B B A A C F I J   I F B w u",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				""
+			]}
 		}
 	},
 	"spawnGenerator":{"type":"none"},
 	"enemyAI":{"type":"squad"},
-	// The cave mouth: a level bridge, 8 long, its face south onto the ravine, to the
-	// Caverns' entrance, off their start cavern
+	// The cave mouth: a level bridge, 2 long, its face south, to the Caverns' entrance, at
+	// the end of a long winding tunnel from their start cavern
 	"bridges":[
-		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":8, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}
+		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}
 	]
 }

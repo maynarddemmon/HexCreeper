@@ -302,3 +302,77 @@ test('a stream that runs out at a drain: laid full from the drain up, the drain 
     }
     expect(r.row[0]).toBeGreaterThan(r.row[4]);
 });
+
+test('heights: a cell rises by its heights row\'s digit, steps over a base, on top of its entry\'s height', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:[
+            '. . . .',
+            ' . @ . T'
+        ],
+        legend:{'.':{height:1}, '@':{start:true}, T:{solid:'stone_wall', height:2}},
+        heights:{rows:['0 5 a  ', ' 1 0 Z'], step:0.1, base:0.5}
+    }), (g, cells) => [[-1, -1], [0, -1], [1, -1], [2, -1], [-1, 0], [0, 0], [1, 0], [2, 0]]
+        .map(([x, y]) => cells.terrain(x, y)?.top ?? 0));
+    // (Row 0, over 1 m: 0.5 + 0, 0.5 + 5 steps of 0.1, 0.5 + 10, and none (a space); row 1:
+    // 0.5 + 1 over 1 m, 0.5 at the start, 0.5 + 61 (Z) over 1 m, and none past the heights'
+    // row, the tree's 2 m)
+    expect(r).toEqual([15, 20, 25, 10, 16, 5, 76, 20]);
+    const warned = await page.evaluate(() => {
+        const out = [], warn = console.warn;
+        console.warn = (...args) => out.push(args.join(' '));
+        hc.LayoutTileGenerator.parseLayout({rows:['. .'], legend:{'.':{}}, heights:{rows:['0 ?', '1']}}, 'T');
+        hc.LayoutTileGenerator.parseLayout({rows:['. .'], legend:{'.':{}}, heights:{rows:['0'], step:0}}, 'T');
+        console.warn = warn;
+        return out;
+    });
+    expect(warned).toEqual([
+        'T layout: heights.rows[0][2]: "?" isn\'t a digit (0-9, a-z, A-Z): none',
+        'T layout: heights.rows[1][0]: "1" is between two cells',
+        'T layout: heights: should be {rows (text), step (meters, above 0), base (meters)}: left out'
+    ]);
+});
+
+test('a path: open ground of the path solid, its floor a dirt path, lighter than dirt', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:['. , @'],
+        legend:{'.':{}, ',':{solid:'path'}, '@':{start:true}}
+    }), g => [g.surfaceAt(-2, 0)?.id ?? null, g.surfaceAt(-1, 0)?.id, hc.surfaces.get('dirt_path').fillColor]);
+    expect(r[1]).toBe('dirt_path');
+    expect(r[0]).not.toBe('dirt_path');
+    expect(r[2]).toBe('#75674f');
+});
+
+test('a save leaves out the fixtures a layout laid while they\'re as made; loading makes them again, with those changed or gone as they were', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:[
+            'T T T T T T',
+            ' T T @ T T T',
+            'T T T T T T'
+        ],
+        legend:{T:{fixture:'tree'}, '@':{start:true}}
+    }), g => {
+        const map = g.gameMap,
+            trees = () => [...map.fixtures.values()].filter(f => map.has(f.x, f.y))
+                .map(f => [f.x, f.y, f.subtype, f.hp, f.height, f.revealedAt, f.shown]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+            at = (x, y) => map.fixtures.get(g.key(x, y));
+        // (One hurt, one chopped down (a stump), one gone, one seen)
+        at(1, 0).hp -= 5;
+        g.removeFixture(at(-1, 0));
+        map.fixtures.delete(g.key(2, 0));
+        at(0, 1).revealedAt = 3;
+        at(0, 1).shown = true;
+        const before = trees(),
+            data = JSON.parse(JSON.stringify(g.exportToObj())),
+            saved = data.maps[0];
+        g.importFromObj(data);
+        return {before:before.length, same:JSON.stringify(trees()) === JSON.stringify(before),
+            saved:saved.fixtures.map(f => f.subtype).sort(), laid:Object.keys(saved.laid).sort(), seen:saved.laid.revealed};
+    });
+    // (16 trees laid but the start's cell; those still as made aren't saved)
+    expect(r.before).toBe(16);
+    expect(r.same).toBe(true);
+    expect(r.saved).toEqual(['stump', 'tree']);
+    expect(r.laid).toEqual(['gone', 'revealed', 'seed', 'shown']);
+    // (Those in sight at the start revealed then, and the one seen later)
+    expect(r.seen['3']).toHaveLength(1);
+});

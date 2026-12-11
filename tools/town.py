@@ -1,17 +1,36 @@
 """Makes data/gamemap/town.json5: the town, laid out by hand (the "layout" tile generator),
-from shapes worked out here: the mountains round its edge, the cliffs up to them, the forest,
-the town's buildings and paths, the river (from a notch in the mountains, through the town,
-to the chasm), its bridge, the ravine up to the cave mouth and the brook down it. Rows are
-offset rows of pointy-top hexes, odd rows indented (see
-js/hc/model/map/tile/LayoutTileGenerator.js). It comes out the same each time (its noise
-is seeded), so a change to a shape here changes only what it touches; or the file can be
-edited by hand. Prints the rows, to look at.
+from shapes worked out here.
+
+    The map is round, the mountains (walls nothing breaks) all round its edge, with ridges
+    jutting in, and the ground rising gently from the river to them, rolling a little,
+    steepening into rock at their feet. The river comes down from a notch in the mountains
+    in the north, winds through the middle of the map, deep in its channel, and pours
+    into a chasm against the mountains in the south-east, faster and steeper at the end.
+    The town is beside it, with a bridge across: its buildings (the store, where you
+    start, a smithy, a shrine and houses) have doors, and dirt paths join them, the
+    bridge, and the cave mouth in the mountains near where the river comes down. A brook
+    forks off the river and runs into the cave mouth. Trees cover the ground away from
+    the town, part way up the mountains.
+
+Rows are offset rows of pointy-top hexes, odd rows indented (see
+js/hc/model/map/tile/LayoutTileGenerator.js); how high each cell is goes in the layout's
+heights (a digit a cell). It comes out the same each time (its noise is seeded), so a
+change to a shape here changes only what it touches; or the file can be edited by hand.
+Prints the rows, to look at.
 
 Run: python3 tools/town.py data/gamemap/town.json5"""
-import math, random, sys, json
+import heapq
+import json
+import math
+import random
+import sys
 
-W, H = 70, 60
+W, H = 98, 116                  # columns, rows
 SQ = math.sqrt(3) / 2
+CENTER = (49.0, 50.5)
+RADIUS = 44.0                   # to the mountains' foot, about (world units: a cell is 1 across)
+STEP = 0.3                      # a heights digit (meters)
+HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 rng = random.Random(20261210)
 
 
@@ -19,376 +38,512 @@ def world(r, c):
     return c + 0.5 * (r & 1), r * SQ
 
 
-HY = (H - 1) * SQ
-CENTER = (35.0, 26.0)
+def neighbors(r, c):
+    odd = r & 1
+    for dr, dc in [(0, -1), (0, 1), (-1, -1 + odd), (-1, odd), (1, -1 + odd), (1, odd)]:
+        if 0 <= r + dr < H and 0 <= c + dc < W:
+            yield r + dr, c + dc
+
+
+def to_axial(r, c):
+    return c - (r - (r & 1)) // 2, r
+
+
+def from_axial(q, r):
+    return r, q + (r - (r & 1)) // 2
+
+
+AXES = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]  # (axial q, r): e, se, sw, w, nw, ne
+
 
 # ---- Smooth value noise ----
-GRID = {}
-
-
-def lattice(i, j, salt):
-    k = (i, j, salt)
-    if k not in GRID:
-        GRID[k] = rng.uniform(-1, 1)
-    return GRID[k]
+LATTICE = {}
 
 
 def noise(x, y, scale, salt=0):
+    def at(i, j):
+        k = (i, j, salt)
+        if k not in LATTICE:
+            LATTICE[k] = rng.uniform(-1, 1)
+        return LATTICE[k]
     x, y = x / scale, y / scale
     i, j = math.floor(x), math.floor(y)
     fx, fy = x - i, y - j
     sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    a = lattice(i, j, salt) + (lattice(i + 1, j, salt) - lattice(i, j, salt)) * sx
-    b = lattice(i, j + 1, salt) + (lattice(i + 1, j + 1, salt) - lattice(i, j + 1, salt)) * sx
+    a = at(i, j) + (at(i + 1, j) - at(i, j)) * sx
+    b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx
     return a + (b - a) * sy
 
 
-def seg_dist(p, a, b):
-    (px, py), (ax, ay), (bx, by) = p, a, b
-    dx, dy = bx - ax, by - ay
-    t = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    return math.hypot(px - ax - t * dx, py - ay - t * dy), t
+def ring_noise(angle, salt, waves=5):
+    """Noise round a circle: about -1 to 1, the same at angle and angle + 2 pi."""
+    return noise(math.cos(angle) * waves + 50, math.sin(angle) * waves + 50, 1.0, salt)
 
 
-def poly_dist(p, pts):
-    """(distance, index along: segment + t) to polyline pts."""
-    best = (1e9, 0)
-    for i in range(len(pts) - 1):
-        d, t = seg_dist(p, pts[i], pts[i + 1])
-        if d < best[0]:
-            best = (d, i + t)
-    return best
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def polar(x, y):
+    dx, dy = x - CENTER[0], y - CENTER[1]
+    return math.hypot(dx, dy), math.atan2(dy, dx)
+
+
+def at_angle(angle, d):
+    return CENTER[0] + math.cos(angle) * d, CENTER[1] + math.sin(angle) * d
+
+
+def rim(angle):
+    """How far the mountains' walls are from the middle, that way."""
+    return RADIUS - 2.5 * ring_noise(angle, 1, 4) - 1.2 * ring_noise(angle, 2, 9)
 
 
 # ---- The shapes ----
-# The river: from a notch in the mountains (north) down the cliffs, through the town, out
-# through a valley in the cliffs to the chasm (south-east, against the mountains)
-RIVER = [(17, -2), (18, 3), (20, 8), (23, 13), (26, 17), (29, 20), (32, 23), (35, 26.5),
-         (38, 30), (42, 33), (47, 35.5), (52, 38), (56, 41), (59, 43.5)]
-TOWN_AT = 7  # (its point in the town)
-CHASM = (61.5, 45.5)
-# The ravine up to the cave: its floor falls from the forest to the cave mouth
-RAVINE_X = 37.5
-RAVINE_TOP, RAVINE_FOOT = 3.4, 17.0
-# The cave mouth: a level bridge, 8 long, along row MOUTH_ROW, its south face onto the ravine
-MOUTH_ROW, MOUTH_COL = 3, 33
-MOUTH_LEN = 8
-# The brook: off the river at the foot of the cliffs, east to the ravine, up it (down, as the
-# water goes) to the cave mouth
-BROOK = [(26.6, 18.2), (30, 18.2), (34, 17.5), (37, 15), (38.2, 11), (38.4, 7), (38.2, 4.3)]
+SOURCE_ANGLE = math.radians(-112)   # where the river comes down (north, a little west)
+CHASM_ANGLE = math.radians(38)      # where it pours into the chasm (south-east)
+CAVE_ANGLE = math.radians(-82)      # the cave mouth (north, east of the river)
+TOWN = (CENTER[0] - 3, CENTER[1] + 0.5)   # the town's middle
+TOWN_RADIUS = 13.5
+RIDGES = [  # (angle, how far in, how wide at its foot, how high)
+    (math.radians(-40), 17, 4.0, 3.5), (math.radians(5), 12, 3.5, 2.5), (math.radians(78), 19, 4.5, 4.0),
+    (math.radians(125), 14, 3.5, 3.0), (math.radians(165), 18, 4.0, 3.5), (math.radians(-150), 13, 3.0, 2.5)
+]
 
 
-def edge_dist(x, y):
-    return min(x + 0.5, W - 0.5 - x, y + SQ, HY + SQ - y)
+def river_line():
+    """The river's line, [(x, y)], from the notch to the chasm: winding, through the town."""
+    s = at_angle(SOURCE_ANGLE, rim(SOURCE_ANGLE) + 3)
+    e = at_angle(CHASM_ANGLE, rim(CHASM_ANGLE) - 3)
+    keys = [s, at_angle(SOURCE_ANGLE, rim(SOURCE_ANGLE) - 9)] + \
+        [(CENTER[0] + dx, CENTER[1] + dy) for dx, dy in [(-13, -21), (-3, -17), (4, -11), (-8, -5), (-3, 4), (8, 0), (12, 8), (19, 12)]] + [e]
+    # (A smooth curve through them, a little wavier between)
+    pts = []
+    for i in range(len(keys) - 1):
+        p0, p1 = keys[max(0, i - 1)], keys[i]
+        p2, p3 = keys[i + 1], keys[min(len(keys) - 1, i + 2)]
+        for k in range(20):
+            t = k / 20
+            t2, t3 = t * t, t * t * t
+            pts.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 +
+                                    (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in range(2)))
+    pts.append(e)
+    out = [pts[0]]
+    for p in pts[1:]:
+        while math.dist(out[-1], p) > 0.4:
+            q = out[-1]
+            d = math.dist(q, p)
+            out.append((q[0] + (p[0] - q[0]) * 0.4 / d, q[1] + (p[1] - q[1]) * 0.4 / d))
+    return out
 
 
-# Cliff tiers (meters), from the forest up to the mountains: profile A, steady; B, a flat spot
-# and then a climb of 4 or 5 m
-PROFILE_A = [1.7, 2.4, 3.1, 3.8, 4.5, 5.2, 6.0, 6.8]
-PROFILE_B = [1.7, 2.4, 3.0, 3.0, 7.4, 7.9, 8.3, 8.6]
-CEILING = 10
-
-cells = {}  # (r, c) -> dict
+RIVER = river_line()
+LENGTHS = [0.0]
+for i in range(1, len(RIVER)):
+    LENGTHS.append(LENGTHS[-1] + math.dist(RIVER[i - 1], RIVER[i]))
+RIVER_LEN = LENGTHS[-1]
 
 
-def classify():
-    for r in range(H):
-        for c in range(W):
-            x, y = world(r, c)
-            de = edge_dist(x, y) + 1.6 * noise(x, y, 7)
-            dr, along = poly_dist((x, y), RIVER)
-            dch = math.hypot(x - CHASM[0], y - CHASM[1])
-            cell = {'x': x, 'y': y}
-            # (The valley the river leaves the town by, through the cliffs)
-            valley = along >= TOWN_AT and dr < 5.5 + 1.2 * noise(x, y, 4, 3)
-            ravine = abs(x - RAVINE_X - 1.5 * noise(x, y, 6, 5)) < 5 + 2.5 * (y - RAVINE_TOP) / (RAVINE_FOOT - RAVINE_TOP) \
-                and RAVINE_TOP <= y < RAVINE_FOOT + 2
-            chasm = dch < 5.2 + 2.2 * noise(x, y, 2.2, 7) + 0.8 * noise(x, y, 1.1, 8)
-            if de < 2.5 and not (chasm and de > 1.2):
-                cell['kind'] = 'mountain'
-            elif chasm:
-                cell['kind'] = 'chasm'
-            elif ravine and r > MOUTH_ROW:
-                cell['kind'] = 'ravine'
-                t = max(0.0, min(1.0, (y - RAVINE_TOP) / (RAVINE_FOOT - RAVINE_TOP)))
-                cell['height'] = round(t * 5) / 5  # (0 at the mouth, 1 at its foot)
-            elif de < 10.5 and not valley:
-                k = min(7, max(0, int(10.5 - de)))
-                prof = PROFILE_B if noise(x, y, 9, 11) > 0.3 and abs(x - RAVINE_X) > 9 and dr > 7 else PROFILE_A
-                cell['kind'] = 'cliff'
-                cell['tier'] = (prof is PROFILE_B, k)
-                cell['height'] = prof[k]
-            elif de < 18.5 + 1.5 * noise(x, y, 5, 13):
-                cell['kind'] = 'forest'
-                cell['height'] = 1.0
-            else:
-                cell['kind'] = 'meadow'
-                cell['height'] = 1.0
-            # The river: wider in the lowlands, narrow down the cliffs and in the notch
-            if cell['kind'] != 'chasm':
-                low = cell['kind'] in ('forest', 'meadow', 'ravine') or along >= TOWN_AT
-                half = 2.6 if low else 1.5 if cell['kind'] == 'cliff' else 1.1
-                if dr < half + 0.3 * noise(x, y, 3, 17) and (cell['kind'] != 'mountain' or along < 1.2):
-                    if cell['kind'] == 'mountain':
-                        cell['height'] = 7.4
-                    cell['river'] = True
-            cells[(r, c)] = cell
+def river_near(x, y):
+    """(distance to the river's line, how far along it the nearest point is)."""
+    best = (1e9, 0.0)
+    for i in range(0, len(RIVER), 2):
+        d = math.dist((x, y), RIVER[i])
+        if d < best[0]:
+            best = (d, LENGTHS[i])
+    return best
 
 
-def neighbors(r, c):
-    odd = r & 1
-    for dr, dc in ([(0, -1), (0, 1), (-1, -1 + odd), (-1, odd), (1, -1 + odd), (1, odd)]):
-        if (r + dr, c + dc) in cells:
-            yield (r + dr, c + dc)
+MOUNTAIN_RUN = 15.0   # how far along it the river comes down the mountains
+FALL_RUN = 9.0        # how far before the chasm it steepens
 
 
-def lay_river():
-    river = [k for k, v in cells.items() if v.get('river')]
-    for k in river:
-        v = cells[k]
-        if v['kind'] == 'mountain':
-            v['kind'] = 'notch'
-        # (Springs: in the notch, at its top)
-        if v['kind'] == 'notch' and v['y'] < 0.5:
-            v['spring'] = True
-    chasm = {k for k, v in cells.items() if v['kind'] == 'chasm'}
-    # (Its lip: within two cells of the chasm, shallow)
-    for k in river:
-        x, y = cells[k]['x'], cells[k]['y']
-        if any(math.hypot(x - cells[q]['x'], y - cells[q]['y']) < 2.2 for q in chasm):
-            cells[k]['lip'] = True
+def bank(t):
+    """How high the river's banks are, t along it (meters, before the shift: see main)."""
+    if t < MOUNTAIN_RUN:
+        return 1.2 + (MOUNTAIN_RUN - t) * 0.38          # rapids, down from the notch
+    end = RIVER_LEN - FALL_RUN
+    if t < end:
+        return 1.2 - 3.4 * (t - MOUNTAIN_RUN) / (end - MOUNTAIN_RUN)   # gently, through the middle
+    return -2.2 - (t - end) * 0.14                       # faster, to the chasm
 
 
-def axis_cells(r, c, d):
-    """The cells from (r, c) along axial direction d, one way."""
-    # (offset -> axial)
-    q, s = c - (r - (r & 1)) // 2, r
-    dq, ds = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)][d]
-    while True:
-        q, s = q + dq, s + ds
-        rr, cc = s, q + (s - (s & 1)) // 2
-        if (rr, cc) not in cells:
-            return
-        yield (rr, cc)
-
-
-def lay_bridge():
-    # Across the river in the town: from the cell of its line nearest its town point, the
-    # way across it that's shortest
-    px, py = RIVER[TOWN_AT]
-    start = min((k for k, v in cells.items() if v.get('river')), key=lambda k: math.hypot(cells[k]['x'] - px, cells[k]['y'] - py))
-    best = None
-    for d in range(3):
-        row = [start]
-        ends = []
-        for dd in (d, d + 3):
-            for k in axis_cells(*start, dd):
-                if not cells[k].get('river'):
-                    ends.append(k)
-                    break
-                row.append(k)
-        if len(ends) == 2 and (best is None or len(row) < len(best[0])):
-            best = (row, ends)
-    row, ends = best
-    for k in row:
-        cells[k]['bridge'] = True
-    return ends
-
-
-def building(r0, c0, h, w, door, inside=()):
-    """A building: a ring of raised stone, its floor inside, a doorway at door (an offset
-    cell of its ring), and what's inside ((r, c, legend char))."""
-    keys = [(r, c) for r in range(r0, r0 + h) for c in range(c0, c0 + w)]
-    for k in keys:
-        if k not in cells:
-            return False
-        v = cells[k]
-        if v.get('river') or v['kind'] not in ('meadow', 'forest') or v.get('used'):
-            return False
-        # (A cell clear of the river, round it)
-        if any(cells[n].get('river') or cells[n].get('used') for n in neighbors(*k)):
-            return False
-    for r, c in keys:
-        v = cells[(r, c)]
-        v['used'] = True
-        edge = r in (r0, r0 + h - 1) or c in (c0, c0 + w - 1)
-        v['char'] = '#' if edge else '_'
-    cells[door]['char'] = '_'
-    for r, c, ch in inside:
-        cells[(r, c)]['char'] = ch
-    # (Clear round it, for a path)
-    for k in keys:
-        for n in neighbors(*k):
-            cells[n]['clear'] = True
-    return door
-
-
-def lay_town(bridge_ends):
-    doors = []
-    # The general store, where you start: west of the river, near the bridge
-    def place(cx, cy, h, w, inside_fn, door_side='s'):
-        # (Tries spots near (cx, cy), nearest first)
-        spots = sorted(((r, c) for r in range(H) for c in range(W)),
-                       key=lambda k: math.hypot(world(*k)[0] - cx, world(*k)[1] - cy))
-        for r0, c0 in spots[:300]:
-            door = (r0 + h - 1, c0 + w // 2) if door_side == 's' else (r0, c0 + w // 2)
-            got = building(r0, c0, h, w, door, inside_fn(r0, c0))
-            if got:
-                doors.append(got)
-                return (r0, c0)
-        print('no room for a building near', cx, cy, file=sys.stderr)
-        return None
-
-    store = place(27, 27, 5, 7, lambda r0, c0: [(r0 + 1, c0 + 3, 'C'), (r0 + 2, c0 + 3, '@')])
-    place(44, 27, 5, 6, lambda r0, c0: [(r0 + 1, c0 + 2, 'F')])             # the smithy
-    place(33, 34, 4, 5, lambda r0, c0: [(r0 + 1, c0 + 2, 'O')])             # the shrine
-    for cx, cy in [(25, 33), (30, 21), (41, 21), (46, 33), (38, 38), (22, 26)]:  # houses
-        place(cx, cy, 4, 5, lambda r0, c0: [])
-    # Paths: from each doorway to the nearer end of the bridge
-    for door in doors:
-        dx, dy = world(*door)
-        dy += SQ  # (from in front of it)
-        end = min(bridge_ends, key=lambda k: math.hypot(world(*k)[0] - dx, world(*k)[1] - dy))
-        ex, ey = world(*end)
-        for k, v in cells.items():
-            if v.get('used') or v.get('river') or v['kind'] not in ('meadow', 'forest'):
-                continue
-            d, _ = seg_dist((v['x'], v['y']), (dx, dy), (ex, ey))
-            if d < 0.75:
-                v['path'] = True
-    for k in bridge_ends:
-        cells[k]['path'] = True
-    return store
-
-
-def lay_brook():
-    for k, v in cells.items():
-        if v.get('river') or v['kind'] not in ('forest', 'meadow', 'ravine'):
+def ridge_at(x, y):
+    """(how much higher a ridge makes the ground, whether it's a ridge's rocky spine)."""
+    rise, spine = 0.0, False
+    d, a = polar(x, y)
+    for angle, length, width, height in RIDGES:
+        foot = rim(angle)
+        bx, by = at_angle(angle, foot)
+        ux, uy = -math.cos(angle), -math.sin(angle)          # inward
+        along = (x - bx) * ux + (y - by) * uy
+        across = abs(-(x - bx) * uy + (y - by) * ux)
+        if along < -2 or along > length:
             continue
-        d, along = poly_dist((v['x'], v['y']), BROOK)
-        if d < 0.62:
-            v['brook'] = along
-    brook = sorted((k for k, v in cells.items() if 'brook' in v), key=lambda k: cells[k]['brook'])
-    # (Its head, by the river, a spring; its foot, by the cave mouth, a drain)
-    head = next(k for k in brook if any(cells[n].get('river') for n in neighbors(*k)))
-    cells[head]['brook_spring'] = True
-    cells[brook[-1]]['drain'] = True
-
-
-def lay_mouth():
-    for c in range(MOUTH_COL, MOUTH_COL + MOUTH_LEN):
-        v = cells[(MOUTH_ROW, c)]
-        v['kind'] = 'mouth'
-        v['char'] = '=' if c == MOUTH_COL else 'M'
-    # (In front of it, the ravine's floor, at 0: no trees)
-    for c in range(MOUTH_COL - 1, MOUTH_COL + MOUTH_LEN + 1):
-        for r in (MOUTH_ROW + 1, MOUTH_ROW + 2):
-            v = cells[(r, c)]
-            if v['kind'] in ('mountain', 'cliff'):
-                v['kind'] = 'ravine'
-                v['height'] = 0
-            v['clear'] = True
-
-
-# ---- The legend ----
-LEGEND = {
-    'M': ({'wall': 'mountain'}, 'the mountains: nothing breaks them'),
-    '=': ({'place': 'cave_mouth', 'height': 0}, 'the cave mouth: a level bridge to the Caverns, 8 long, along its row'),
-    '.': ({'height': 1}, 'open ground'),
-    ',': ({'solid': 'stone_wall', 'height': 1}, 'a path, of stone'),
-    't': ({'height': 1, 'fixture': 'tree', 'chance': 8}, 'meadow, a tree here and there'),
-    'T': ({'height': 1, 'fixture': 'tree', 'chance': 45}, 'the forest'),
-    '#': ({'solid': 'stone_wall', 'height': 3.5}, 'a building\'s walls, 2.5 m high'),
-    '_': ({'solid': 'stone_wall', 'height': 1}, 'a building\'s floor'),
-    '@': ({'start': True, 'solid': 'stone_wall', 'height': 1}, 'where you start, at the store\'s counter'),
-    'C': ({'solid': 'stone_wall', 'height': 1, 'fixture': 'store_counter', 'chance': 100}, 'the general store\'s counter'),
-    'F': ({'solid': 'stone_wall', 'height': 1, 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
-    'O': ({'solid': 'stone_wall', 'height': 1, 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
-    'X': ({'hole': 'chasm', 'stream': 'river'}, 'the chasm: where the river runs out'),
-    'r': ({'stream': 'river', 'height': 1}, 'the river'),
-    'L': ({'stream': 'river', 'height': 1, 'depth': 0.3}, 'the river\'s lip, by the chasm: shallow, it holds the river deep'),
-    '^': ({'stream': 'river', 'height': 1, 'bridge': 'wooden_bridge'}, 'the bridge'),
-    'S': ({'stream': 'river', 'height': 7.4, 'spring': True}, 'the river\'s springs, in the notch'),
-    'N': ({'stream': 'river', 'height': 7.4}, 'the river in the notch'),
-    '!': ({'stream': 'river', 'height': 1, 'depth': 0.15, 'spring': True}, 'the brook\'s head, a spring, by the river'),
-    '%': ({'stream': 'river', 'height': 0, 'depth': 0.3, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
-}
-TIER_CHARS = {(False, k): 'abcdefgh'[k] for k in range(8)}
-TIER_CHARS.update({(True, k): 'ijkmopqs'[k] for k in range(8)})
-RIVER_TIER = 'ABDEGHIJ'  # (the river down the cliff tiers, profile A)
-RAVINE = 'uvxyzV'        # (the ravine's floor, 0 to 1 m)
-BROOK_RAVINE = '012345'  # (the brook down the ravine, 0 to 1 m)
-
-
-def cell_char(v):
-    if 'char' in v and v['char'] not in ('#', '_') or v.get('char') in ('#', '_'):
-        return v['char']
-    k = v['kind']
-    if k == 'mountain':
-        return 'M'
-    if k == 'chasm':
-        return 'X'
-    if 'brook' in v:
-        if v.get('brook_spring'):
-            return '!'
-        if v.get('drain'):
-            return '%'
-        if k == 'ravine':
-            return BROOK_RAVINE[round(v['height'] * 5)]
-        return 'w'
-    if v.get('river'):
-        if v.get('bridge'):
-            return '^'
-        if k == 'notch':
-            return 'S' if v.get('spring') else 'N'
-        if k == 'cliff' and not v['tier'][0]:
-            return RIVER_TIER[v['tier'][1]]
-        return 'L' if v.get('lip') else 'r'
-    if v.get('path'):
-        return ','
-    if k == 'ravine':
-        return RAVINE[round(v['height'] * 5)]
-    if k == 'cliff':
-        return TIER_CHARS[v['tier']]
-    if k == 'forest':
-        return '.' if v.get('clear') else 'T'
-    return '.' if v.get('clear') or v.get('used') else 't'
+        bend = 1.5 * noise(along, angle * 10, 5, 31)
+        across = abs(across - bend)
+        w = width * (1 - 0.8 * max(0, along) / length) + 0.6
+        if across < w:
+            f = 1 - max(0, along) / length
+            rise = max(rise, height * f * (1 - (across / w) ** 2))
+            if across < 0.9 + 0.6 * (1 - max(0, along) / length) and along < 0.8 * length:
+                spine = True
+    return rise, spine
 
 
 def main(out):
-    classify()
-    lay_river()
-    ends = lay_bridge()
-    lay_mouth()
-    lay_brook()
-    lay_town(ends)
-    legend = dict(LEGEND)
+    cells = {}
+    mouth_q, mouth_r = None, None
+    # The cave mouth: two cells along a row, at the mountains' foot, its face south
+    cx, cy = at_angle(CAVE_ANGLE, rim(CAVE_ANGLE) + 0.2)
+    mr = round(cy / SQ)
+    mc = round(cx - 0.5 * (mr & 1))
+    mouth = [(mr, mc), (mr, mc + 1)]
+    front = [(mr + 1, c) for c in range(mc - 1, mc + 3)]
+    fx, fy = world(mr + 1, mc + 1)
 
-    def add(ch, v):
-        assert ch not in legend, 'two entries for ' + ch
-        legend[ch] = v
-    for (b, k), ch in TIER_CHARS.items():
-        add(ch, ({'solid': 'stone_wall', 'height': (PROFILE_B if b else PROFILE_A)[k], 'jitter': 0.1},
-                      'the cliffs, %s tier %d' % ('B' if b else 'A', k + 1)))
-    for k, ch in enumerate(RIVER_TIER):
-        add(ch, ({'stream': 'river', 'height': PROFILE_A[k]}, 'the river down the cliffs, tier %d' % (k + 1)))
-    for i, ch in enumerate(RAVINE):
-        add(ch, ({'height': i / 5}, 'the ravine\'s floor, %g m' % (i / 5)))
-    for i, ch in enumerate(BROOK_RAVINE):
-        add(ch, ({'stream': 'river', 'height': i / 5, 'depth': 0.4}, 'the brook down the ravine, %g m' % (i / 5)))
-    add('w', ({'stream': 'river', 'height': 1, 'depth': 0.4}, 'the brook'))
-    rows = []
-    used = set()
     for r in range(H):
-        chars = [cell_char(cells[(r, c)]) for c in range(W)]
-        used.update(chars)
-        rows.append((' ' if r & 1 else '') + ' '.join(chars))
+        for c in range(W):
+            x, y = world(r, c)
+            d, a = polar(x, y)
+            dr, t = river_near(x, y)
+            rd = rim(a)
+            cell = {'x': x, 'y': y, 'd': d, 'dr': dr, 't': t}
+            ridge, spine = ridge_at(x, y)
+            # (Near the river where it comes down, and the cave, the mountains open)
+            notch = t < MOUNTAIN_RUN + 2 and dr < 2.0 + 0.5 * (MOUNTAIN_RUN - t) / MOUNTAIN_RUN
+            cave = math.dist((x, y), (fx, fy))
+            wall = d > rd and not notch
+            # The ground: the river's bank, rising away from it and rolling, steepening at
+            # the mountains' foot, the ridges higher
+            foot = smooth((d - (rd - 11)) / 11)
+            open_ = smooth((dr - 2.5) / 6) * smooth((cave - 3) / 7)
+            h = (bank(t) + 0.4 + max(0, 0.06 * max(0, dr - 1.5) + 0.9 * noise(x, y, 9, 3) * min(1, dr / 6))
+                 + 7.0 * foot ** 1.6 * open_
+                 + ridge * open_)
+            cell.update(h=h, wall=wall or (spine and open_ > 0.5),
+                        rock=foot > 0.45 or ridge > 0.9, slope_trees=foot < 0.8 and ridge < 2.0)
+            # The river: three across, its middle deep
+            cell['river'] = dr < 1.45 and not (wall and not notch)
+            cell['middle'] = dr < 0.55
+            cells[(r, c)] = cell
+
+    # The cove in front of the cave mouth: level with its floor, a few cells round
+    mouth_h = None
+    for (r, c), v in cells.items():
+        k = math.dist((v['x'], v['y']), (fx, fy))
+        if k < 4.5 and not v['river']:
+            v['wall'] = False
+            v['cove'] = True
+    for k in mouth:
+        cells[k]['wall'] = True
+        cells[k]['mouth'] = True
+    for r, c in [(mr, mc - 1), (mr, mc + 2), (mr - 1, mc - 1), (mr - 1, mc), (mr - 1, mc + 1), (mr - 1, mc + 2)]:
+        cells[(r, c)]['wall'] = True
+        cells[(r, c)].pop('cove', None)
+    # (How high the cove is: as high as the ground in front of the mouth would be, from
+    # the river's bank where the brook leaves it, a little lower)
+    cove_h = min(cells[k]['h'] for k in front)
+
+    # The chasm: large and jagged, against the mountains where the river ends
+    ex, ey = at_angle(CHASM_ANGLE, rim(CHASM_ANGLE) + 1)
+    for v in cells.values():
+        k = math.dist((v['x'], v['y']), (ex, ey))
+        jag = 6.0 + 2.5 * noise(v['x'], v['y'], 2.0, 41) + 1.0 * noise(v['x'], v['y'], 0.9, 42)
+        if k < jag and (v['d'] < rim(math.atan2(v['y'] - CENTER[1], v['x'] - CENTER[0])) + 2.5):
+            v['chasm'] = True
+            v['river'] = False
+            v['wall'] = False
+
+    # The river's own heights: its bank as it falls, the same across it; the ground by it
+    # higher than every river cell it's next to, so what comes down the rapids stays in
+    for v in cells.values():
+        if v['river']:
+            v['h'] = bank(v['t'])
+        if v.get('cove'):
+            v['h'] = cove_h
+    for k, v in cells.items():
+        if v['river']:
+            for n in neighbors(*k):
+                w = cells[n]
+                if not (w['river'] or w['wall'] or w.get('chasm')):
+                    w['h'] = max(w['h'], v['h'] + 0.6)
+
+    # The brook: off the river where it's come down, to the cave mouth's drain
+    start_t = 3.5
+    bi = min(range(len(RIVER)), key=lambda i: abs(LENGTHS[i] - start_t))
+    bx, by = RIVER[bi]
+    brook_line = [(bx, by), ((bx + fx) / 2 + 1.5, (by + fy) / 2 + 1.5), (fx, fy + 0.9)]
+    brook = []
+    for (r, c), v in cells.items():
+        if v['river'] or v['wall'] or v.get('chasm') or (r, c) in front:
+            continue
+        best = min(seg(v['x'], v['y'], brook_line[i], brook_line[i + 1]) for i in range(len(brook_line) - 1))
+        if best[0] < 0.6:
+            brook.append(((r, c), best[1] + brook_line_index(v['x'], v['y'], brook_line)))
+    brook.sort(key=lambda b: b[1])
+    # (Its head a cell back from the river, so it doesn't pour into it)
+    while brook and any(cells[n]['river'] for n in neighbors(*brook[0][0])):
+        brook.pop(0)
+    head_h = bank(start_t) + 0.45
+    for i, ((r, c), _) in enumerate(brook):
+        v = cells[(r, c)]
+        f = i / max(1, len(brook) - 1)
+        v['brook'] = True
+        v['h'] = head_h + (cove_h + 0.3 - head_h) * f
+        # (Its banks no lower than it)
+        for n in neighbors(r, c):
+            w = cells[n]
+            if not (w['river'] or w['wall'] or w.get('chasm') or w.get('brook')):
+                w['h'] = max(w['h'], v['h'] + 0.1)
+    if brook:
+        cells[brook[0][0]]['brook_head'] = True
+        cells[brook[-1][0]]['drain'] = True
+
+    # The town: its buildings, each level, a door in its south wall
+    buildings = []
+
+    def place(cx, cy, h, w, inside, name):
+        spots = sorted(((r, c) for r in range(H) for c in range(W)),
+                       key=lambda k: math.dist(world(*k), (cx, cy)))
+        for r0, c0 in spots[:400]:
+            keys = [(r, c) for r in range(r0, r0 + h) for c in range(c0, c0 + w)]
+            if any(k not in cells for k in keys):
+                continue
+            bad = any(cells[k]['river'] or cells[k]['wall'] or cells[k].get('used') or cells[k].get('brook') or
+                      cells[k].get('chasm') for k in keys)
+            bad = bad or any(cells[n]['river'] or cells[n].get('used') for k in keys for n in neighbors(*k))
+            hs = [cells[k]['h'] for k in keys]
+            if bad or max(hs) - min(hs) > 1.0:
+                continue
+            level = sum(hs) / len(hs)
+            door = (r0 + h - 1, c0 + w // 2)
+            # (Its door onto ground a step from its floor at most, away from the river)
+            fr = (door[0] + 1, door[1])
+            if fr not in cells or cells[fr]['river'] or any(cells[n]['river'] or cells[n].get('bridge') for n in neighbors(*fr)) or \
+                    sum(1 for n in neighbors(*fr) if n not in keys and abs(cells[n]['h'] - level) <= 0.4) < 2:
+                continue
+            for k in keys:
+                v = cells[k]
+                v['used'] = True
+                v['h'] = level
+                edge = k[0] in (r0, r0 + h - 1) or k[1] in (c0, c0 + w - 1)
+                v['char'] = '#' if edge else '_'
+            cells[door]['char'] = 'D'
+            for (r, c, ch) in inside(r0, c0):
+                cells[(r, c)]['char'] = ch
+            for k in keys:
+                for n in neighbors(*k):
+                    cells[n]['clear'] = True
+            # (In front of the door, level with it)
+            fr = (door[0] + 1, door[1])
+            cells[fr]['h'] = level
+            buildings.append({'name': name, 'door': door, 'front': fr})
+            return True
+        print('no room for', name, 'near', cx, cy, file=sys.stderr)
+        return False
+
+    tx, ty = TOWN
+    place(tx - 6, ty - 3, 5, 7, lambda r0, c0: [(r0 + 1, c0 + 3, 'C'), (r0 + 2, c0 + 3, '@')], 'store')
+    place(tx + 8, ty - 4, 5, 6, lambda r0, c0: [(r0 + 1, c0 + 2, 'F')], 'smithy')
+    place(tx - 2, ty + 6, 4, 5, lambda r0, c0: [(r0 + 1, c0 + 2, 'O')], 'shrine')
+    for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
+                                  (tx + 6, ty + 11), (tx - 8, ty + 10), (tx + 13, ty - 9), (tx - 14, ty - 5)]):
+        place(hx, hy, 4, 5, lambda r0, c0: [], 'house %d' % (i + 1))
+
+    # Bridges: across the river where it's narrowest along a hex axis, from ground to
+    # ground; the first nearest the town's middle, more where a building can't reach one
+    def axis_run(k, d):
+        q, rr = to_axial(*k)
+        dq, dr_ = AXES[d]
+        while True:
+            q, rr = q + dq, rr + dr_
+            k2 = from_axial(q, rr)
+            if k2 not in cells:
+                return
+            yield k2
+
+    bridges = []
+
+    def make_bridge(near):
+        mids = sorted((k for k, v in cells.items() if v['middle'] and v['river'] and not v.get('bridge')),
+                      key=lambda k: math.dist(world(*k), near))
+        for mid in mids[:12]:
+            best = None
+            for d in range(3):
+                row, ends = [mid], []
+                for dd in (d, d + 3):
+                    for k in axis_run(mid, dd):
+                        if not cells[k]['river']:
+                            ends.append(k)
+                            break
+                        row.append(k)
+                if len(ends) == 2 and all(not cells[e]['wall'] and not cells[e].get('used') and not cells[e].get('brook')
+                                          for e in ends) and \
+                        abs(cells[ends[0]]['h'] - cells[ends[1]]['h']) < 0.7 and (best is None or len(row) < len(best[0])):
+                    best = (row, ends)
+            if best and not any(math.dist(world(*best[1][0]), world(*e)) < 6 for b in bridges for e in b):
+                for k in best[0]:
+                    cells[k]['bridge'] = True
+                for e in best[1]:
+                    cells[e]['clear'] = True
+                bridges.append(best[1])
+                return best[1]
+        return None
+
+    make_bridge(TOWN)
+
+    # Paths: the cheapest ways over level ground (none over the river but by a bridge)
+    def cost(k, n):
+        v, w = cells[k], cells[n]
+        if w['wall'] or w.get('chasm') or (w['river'] and not w.get('bridge')) or w.get('brook'):
+            return None
+        if w.get('used'):
+            return None
+        # (A bridge's deck runs from bank to bank: no climb onto it or along it)
+        rise = 0 if v.get('bridge') or w.get('bridge') else abs(w['h'] - v['h'])
+        if rise > 0.45:
+            return None
+        return 1 + 6 * rise
+
+    def reach(a):
+        dist = {a: 0}
+        prev = {}
+        heap = [(0, a)]
+        while heap:
+            g, k = heapq.heappop(heap)
+            if g > dist[k]:
+                continue
+            for n in neighbors(*k):
+                cc = cost(k, n)
+                if cc is not None and g + cc < dist.get(n, 1e18):
+                    dist[n] = g + cc
+                    prev[n] = k
+                    heapq.heappush(heap, (g + cc, n))
+        return dist, prev
+
+    mouth_front = (mr + 1, mc)
+    fronts = [bld['front'] for bld in buildings] + [mouth_front]
+    # (A bridge more for each that can't reach one)
+    for f in fronts:
+        dist, _ = reach(f)
+        if not any(e in dist for b in bridges for e in b):
+            if not make_bridge(world(*f)):
+                print('no bridge for', f, file=sys.stderr)
+    # (Joined: the cheapest routes between them, as a tree spanning them all)
+    nodes = fronts + [e for b in bridges for e in b]
+    found = [reach(n) for n in nodes]
+    pairs = sorted((found[i][0][nodes[j]], i, j) for i in range(len(nodes)) for j in range(i + 1, len(nodes))
+                   if nodes[j] in found[i][0])
+    group = list(range(len(nodes)))
+
+    def root(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+    for _, i, j in pairs:
+        if root(i) != root(j):
+            group[root(i)] = root(j)
+            k = nodes[j]
+            while k != nodes[i]:
+                v = cells[k]
+                if not v.get('bridge'):
+                    v['path'] = True
+                k = found[i][1][k]
+            cells[nodes[i]]['path'] = True
+    if len({root(i) for i in range(len(nodes))}) > 1:
+        print('the paths aren\'t all joined:', [(nodes[i], root(i)) for i in range(len(nodes))], file=sys.stderr)
+
+    # The legend's characters
+    def char(v, k):
+        if v.get('char'):
+            return v['char']
+        if v.get('mouth'):
+            return '=' if k == mouth[0] else 'M'
+        if v['wall']:
+            return 'M'
+        if v.get('chasm'):
+            return 'X'
+        if v['river']:
+            if v.get('bridge'):
+                return '~' if v['middle'] else '^'
+            if v['t'] < 1.2 and v['middle']:
+                return 'S'
+            return 'q' if v['middle'] else 'r'
+        if v.get('brook'):
+            return '!' if v.get('brook_head') else '%' if v.get('drain') else 'w'
+        if v.get('path'):
+            return ','
+        town = math.dist((v['x'], v['y']), TOWN)
+        rel = v['h'] - bank(v['t'])
+        if v.get('cove') or v.get('clear'):
+            return 'g' if v['rock'] else '.'
+        if v['rock']:
+            return 'G' if v['slope_trees'] and rel < 7 else 'g'
+        if town < TOWN_RADIUS:
+            return '.'
+        if town < TOWN_RADIUS + 4:
+            return 't'
+        return 'T'
+
+    legend = {
+        'M': ({'wall': 'mountain'}, 'the mountains: nothing breaks them'),
+        '=': ({'place': 'cave_mouth'}, 'the cave mouth: a level bridge to the Caverns, 2 long, along its row'),
+        '.': ({}, 'open ground'),
+        't': ({'fixture': 'tree', 'chance': 10}, 'meadow, a tree here and there'),
+        'T': ({'fixture': 'tree', 'chance': 50}, 'the forest'),
+        'g': ({'solid': 'stone_wall'}, 'rock, the mountains\' feet and the ridges'),
+        'G': ({'solid': 'stone_wall', 'fixture': 'tree', 'chance': 30}, 'rock with trees, part way up'),
+        ',': ({'solid': 'path'}, 'a dirt path'),
+        '#': ({'solid': 'stone_wall', 'height': 2.5}, 'a building\'s walls, 2.5 m high'),
+        '_': ({'solid': 'stone_wall'}, 'a building\'s floor'),
+        'D': ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': 2}, 'a building\'s door, in its south wall'),
+        '@': ({'start': True, 'solid': 'stone_wall'}, 'where you start, at the store\'s counter'),
+        'C': ({'solid': 'stone_wall', 'fixture': 'store_counter', 'chance': 100}, 'the general store\'s counter'),
+        'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
+        'O': ({'solid': 'stone_wall', 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
+        'X': ({'hole': 'chasm', 'stream': 'river'}, 'the chasm: where the river runs out'),
+        'r': ({'stream': 'river', 'depth': 0.8}, 'the river\'s edges'),
+        'q': ({'stream': 'river', 'depth': 2.3}, 'the river\'s deep middle'),
+        'S': ({'stream': 'river', 'depth': 0.8, 'spring': True}, 'the river\'s springs, in the notch'),
+        '^': ({'stream': 'river', 'depth': 0.8, 'bridge': 'wooden_bridge'}, 'the bridge, over the river\'s edges'),
+        '~': ({'stream': 'river', 'depth': 2.3, 'bridge': 'wooden_bridge'}, 'the bridge, over its middle'),
+        'w': ({'stream': 'brook', 'depth': 0.4}, 'the brook'),
+        '!': ({'stream': 'brook', 'depth': 0.4, 'spring': True}, 'the brook\'s head, a spring, by the river'),
+        '%': ({'stream': 'brook', 'depth': 0.4, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
+    }
+
+    # The heights: shifted so the cave mouth's floor is at 0, as the Caverns' start is
+    shift = -cove_h
+    print('cove', round(cove_h, 2), 'bank', round(bank(0), 2), round(bank(MOUNTAIN_RUN), 2), round(bank(RIVER_LEN), 2),
+          'max', round(max(v['h'] for v in cells.values() if not v['wall']), 2), 'river len', round(RIVER_LEN), file=sys.stderr)
+    for v in cells.values():
+        v['h'] += shift
+    lows = [v['h'] for v in cells.values() if not v['wall']]
+    base = math.floor(min(lows) / STEP) * STEP
+    rows, hrows, used = [], [], set()
+    for r in range(H):
+        cs, hs = [], []
+        for c in range(W):
+            v = cells[(r, c)]
+            ch = char(v, (r, c))
+            used.add(ch)
+            cs.append(ch)
+            if ch in 'MX':
+                hs.append(' ')
+            else:
+                digit = round((v['h'] - base) / STEP)
+                assert 0 <= digit < 62, (r, c, v['h'], base)
+                hs.append(HEIGHT_DIGITS[digit])
+        rows.append((' ' if r & 1 else '') + ' '.join(cs))
+        hrows.append((' ' if r & 1 else '') + ' '.join(hs))
     missing = used - set(legend)
     assert not missing, missing
-    assert sum(ch == '@' for row in rows for ch in row) == 1
+    assert sum(row.count('@') for row in rows) == 1
+    top = max(v['h'] for v in cells.values() if not v['wall'])
 
     def js(v):
-        return json.dumps(v, separators=(', ', ':')).replace('{"', '{"').replace(', "', ', "')
+        return json.dumps(v, separators=(', ', ':'))
 
     order = [ch for ch in legend if ch in used]
     lines = []
@@ -396,17 +551,24 @@ def main(out):
     w('{')
     w('\t// The town: where a game starts, beside the mountains where the caves begin. Laid out')
     w('\t// by hand (see js/hc/model/map/tile/LayoutTileGenerator.js), made by tools/town.py from')
-    w('\t// the shapes of its parts (see claude/town-design.md in the project): the town on level')
-    w('\t// ground, the river through it, a forest round it, granite cliffs up to the mountains,')
-    w('\t// the river down from a notch in them and out at the chasm, and the cave mouth, with')
-    w('\t// a brook running into it.')
+    w('\t// the shapes of its parts (see claude/town-design.md in the project): a round valley')
+    w('\t// in the mountains, ridges jutting in, the ground rising from the river to them; the')
+    w('\t// river down from a notch in them, winding through it, deep in its channel, and over')
+    w('\t// the edge of a chasm; the town beside it, its buildings joined by paths; and the cave')
+    w('\t// mouth in the mountains, with a brook running into it. How high each cell is, is in')
+    w('\t// the layout\'s heights: its floor at 0, as the Caverns\' start is.')
     w('\t// No enemy comes into it (see js/hc/model/GameMap.js: safe).')
     w('\t"safe":true,')
     w('\t"tileGenerator":{')
-    w('\t\t"type":"layout", "baseSolid":"earth", "ceiling":%d,' % CEILING)
-    w('\t\t// The river: from its springs in the notch, through the town, over its lip into the')
-    w('\t\t// chasm; and the brook, off it at its head, into the cave mouth\'s drain')
-    w('\t\t"streams":[{"name":"river", "liquid":"water", "buffer":2000000, "rate":600, "depth":1.5, "slope":0.6}],')
+    w('\t\t"type":"layout", "baseSolid":"earth", "bottom":%g, "ceiling":%g,' % (math.floor(base - 4), math.ceil(top + 4)))
+    w('\t\t// The river: from its spring in the notch, winding through the valley, over the')
+    w('\t\t// edge of the chasm. Its middle is a deep channel (its edges\' depth, less what it\'s')
+    w('\t\t// cut below them, stands in it). And the brook, beside it at its head, into the cave')
+    w('\t\t// mouth\'s drain')
+    w('\t\t"streams":[')
+    w('\t\t\t{"name":"river", "liquid":"water", "buffer":5000000, "rate":4000, "depth":0.8, "slope":1.5},')
+    w('\t\t\t{"name":"brook", "liquid":"water", "buffer":1000000, "rate":800, "drainRate":2000, "depth":0.4}')
+    w('\t\t],')
     w('\t\t"layout":{')
     w('\t\t\t"outside":{"wall":"mountain"},')
     w('\t\t\t"legend":{')
@@ -418,21 +580,37 @@ def main(out):
     w('\t\t\t"rows":[')
     for i, row in enumerate(rows):
         w('\t\t\t\t%s%s' % (json.dumps(row.rstrip()), ',' if i < len(rows) - 1 else ''))
-    w('\t\t\t]')
+    w('\t\t\t],')
+    w('\t\t\t// How high each cell is: a digit (0-9, a-z, A-Z), %g m a step, over %g m' % (STEP, base))
+    w('\t\t\t"heights":{"step":%g, "base":%g, "rows":[' % (STEP, base))
+    for i, row in enumerate(hrows):
+        w('\t\t\t\t%s%s' % (json.dumps(row.rstrip()), ',' if i < len(hrows) - 1 else ''))
+    w('\t\t\t]}')
     w('\t\t}')
     w('\t},')
     w('\t"spawnGenerator":{"type":"none"},')
     w('\t"enemyAI":{"type":"squad"},')
-    w('\t// The cave mouth: a level bridge, 8 long, its face south onto the ravine, to the')
-    w('\t// Caverns\' entrance, off their start cavern')
+    w('\t// The cave mouth: a level bridge, 2 long, its face south, to the Caverns\' entrance, at')
+    w('\t// the end of a long winding tunnel from their start cavern')
     w('\t"bridges":[')
-    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":%d, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}' % MOUTH_LEN)
+    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}')
     w('\t]')
     w('}')
     open(out, 'w').write('\n'.join(lines) + '\n')
-    # (A picture, to look at)
     for row in rows:
         print(row)
+
+
+def seg(px, py, a, b):
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy), t
+
+
+def brook_line_index(x, y, line):
+    best = min(range(len(line) - 1), key=lambda i: seg(x, y, line[i], line[i + 1])[0])
+    return best
 
 
 if __name__ == '__main__':

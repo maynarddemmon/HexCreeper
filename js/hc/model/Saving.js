@@ -106,6 +106,55 @@
             };
         },
         
+        /*  Map in play m's fixtures as plain data (see mapToObj): {fixtures, laid}. Those its
+            tile generator lays at the start and can make again from the seed (see
+            TileGenerator.laidFixtures: the town's trees, hundreds of them) are left out while
+            they're as they were made, but for whether they're revealed and shown, and laid
+            says how to make them again: {seed, gone (packed keys of those that aren't
+            there), revealed ({turn: packed keys}, those revealed that turn), shown (packed
+            keys)}. With none, every fixture's in fixtures, and laid is null. */
+        fixturesToObj: function(m) {
+            const seed = m.seed ?? this.seed,
+                laid = m.tileGenerator?.laidFixtures(seed) ?? null,
+                fixtures = [],
+                revealed = {},
+                shown = [];
+            for (const f of m.own(m.fixtures)) {
+                const k = this.key(f.x, f.y), made = laid?.get(k);
+                if (made && made.json === JSON.stringify({...f, revealedAt:null, shown:false})) {
+                    if (f.revealedAt != null) (revealed[f.revealedAt] ??= []).push(k);
+                    if (f.shown) shown.push(k);
+                } else {
+                    fixtures.push(structuredClone(f));
+                }
+            }
+            return {
+                fixtures,
+                laid:laid && {
+                    seed, gone:packKeys([...laid.keys()].filter(k => !m.fixtures.has(k))),
+                    revealed:Object.fromEntries(Object.entries(revealed).map(([turn, ks]) => [turn, packKeys(ks)])),
+                    shown:packKeys(shown)
+                }
+            };
+        },
+        
+        /*  Puts back map m's fixtures its tile generator laid that a save left out, as they
+            were made, from laid (see fixturesToObj), into world. */
+        laidFromObj: function(laid, m, world) {
+            if (!pkg.isObj(laid)) return;
+            const keysOf = v => isArr(v) && v.every(Number.isInteger) ? unpackKeys(v) : [],
+                made = m.tileGenerator?.laidFixtures(Number.isInteger(laid.seed) ? laid.seed : null);
+            if (!made) return;
+            const gone = new Set(keysOf(laid.gone)),
+                shown = new Set(keysOf(laid.shown)),
+                revealedAt = new Map();
+            for (const [turn, ks] of Object.entries(pkg.isObj(laid.revealed) ? laid.revealed : {})) {
+                if (Number.isInteger(Number(turn))) for (const k of keysOf(ks)) revealedAt.set(k, Number(turn));
+            }
+            world.fixtures.load([...made].filter(([k, {f}]) => !gone.has(k) && !world.fixtures.has(k) && m.has(f.x, f.y))
+                .map(([k, {f}]) => [k, {...structuredClone(f), revealedAt:revealedAt.get(k) ?? null, shown:shown.has(k)}]));
+        },
+        
         /*  Map in play m (see GameMap.js) as plain data, for exportToObj. */
         mapToObj: function(m) {
             return {
@@ -116,7 +165,7 @@
                 ...m.exportComponents(),
                 // (Kept small: they're most of what's saved)
                 terrain:packTerrain(m.own(m.terrain)),
-                fixtures:[...m.own(m.fixtures)].map(f => structuredClone(f)),
+                ...this.fixturesToObj(m),
                 ground:[...m.own(m.ground)].map(g => structuredClone(g)),
                 seenCells:packKeys([...m.seenCells].filter(k => m.has(...keyCell(k)))),
                 // (What's spilled there still running or drying: see Flow.js)
@@ -233,6 +282,7 @@
             const mine = list => list.filter(v => m.has(v.x, v.y));
             world.terrain.load(mine(terrain).map(t => [this.key(t.x, t.y), t]));
             world.fixtures.load(mine(o.fixtures).map(f => [this.key(f.x, f.y), structuredClone(f)]));
+            this.laidFromObj(o.laid, m, world);
             world.ground.load(mine(o.ground).filter(g => g.inventory.items.length)
                 .map(g => [this.key(g.x, g.y), structuredClone(g)]));
             for (const k of unpackKeys(o.seenCells)) world.seenCells.add(k);

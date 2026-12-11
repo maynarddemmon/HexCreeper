@@ -278,6 +278,9 @@
             rexpr('currentPush', ['depth', 'speed', 'density', 'flow', 'weight']),
             rnum('currentPushDepth', 0, 1, 0.05),
             rnum('currentPushSpeed', 0, 10, 0.01),
+            // At the brink (a current running into a hole: see Swimming.currentOn), the push,
+            // of speed, density, flow and weight, at any depth
+            rexpr('currentBrinkPush', ['speed', 'density', 'flow', 'weight']),
             // How far (meters) a cell's ground must drop below a spill's for the spill to hold
             // no more than its film toward it, not all its full (see Flow.js)
             rnum('spillHoldDrop', 0, 10, 0.05),

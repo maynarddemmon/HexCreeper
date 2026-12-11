@@ -356,7 +356,9 @@
 				{"kind":"mushroom_jerky", "count":3},
 				"belt_pouch",
 				{"kind":"bandage", "count":3},
-				{"kind":"rag", "count":[1, 3]}
+				{"kind":"rag", "count":[1, 3]},
+				// (Something to spend at the store, in the town where you start)
+				{"kind":"gold_coin", "count":[30, 50]}
 			]
 		},
 		"denizen":{

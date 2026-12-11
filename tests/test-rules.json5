@@ -96,6 +96,7 @@
 	"currentPush":"0",
 	"currentPushDepth":0.2,
 	"currentPushSpeed":0.05,
+	"currentBrinkPush":"0",
 	"spillHoldDrop":0.5,
 	"trackedLiquid":"0",
 	"eyeHeight":"height * 0.9",

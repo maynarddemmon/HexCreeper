@@ -214,26 +214,33 @@
         
         /*  The current where piece p is (see above): {speed (cells a turn: see
             currentSpeed), x, y (the way it runs, a
-            unit long), chance (that it pushes p a cell this turn)}, or null if there's
-            none, or it can't push p. */
+            unit long), chance (that it pushes p a cell this turn), brink (whether it runs
+            into a hole)}, or null if there's none, or it can't push p. At the brink (the
+            way nearest the way it runs from p's cell is a hole: a river pouring into a
+            chasm), the water's shallow, running off as fast as it comes, so the
+            currentBrinkPush rule's chance is its own, at any depth. */
         currentOn: function(p) {
             const liquid = this.liquidOn(p.x, p.y), current = this.world.currents.get(this.key(p.x, p.y));
             if (!liquid || !current) return null;
             const [vx, vy] = current, flux = Math.hypot(vx, vy),
                 speed = this.currentSpeed(flux, liquid.mm),
                 rules = this.gameMap.rules,
-                depth = liquid.mm / 1000 / this.heightOf(p);
-            if (!(flux > 0) || depth <= rules.currentPushDepth || speed < rules.currentPushSpeed) return null;
+                depth = liquid.mm / 1000 / this.heightOf(p),
+                angle = Math.atan2(vy, vx),
+                way = WAYS.reduce((a, b) => Math.abs(Math.atan2(Math.sin(b.angle - angle), Math.cos(b.angle - angle))) <
+                    Math.abs(Math.atan2(Math.sin(a.angle - angle), Math.cos(a.angle - angle))) ? b : a),
+                brink = flux > 0 && this.isHole(...this.step(p.x, p.y, way.dx, way.dy));
+            if (!(flux > 0) || (!brink && depth <= rules.currentPushDepth) || speed < rules.currentPushSpeed) return null;
             // (The liquid's flow, by its fluids' shares)
             let all = 0, flow = 0;
             for (const [f, ml] of Object.entries(liquid.fluids)) {
                 all += ml;
                 flow += ml * (pkg.items.get(f)?.flow ?? 1);
             }
-            const v = this.rule('currentPush',
-                    {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)}),
+            const values = {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)},
+                v = brink ? this.rule('currentBrinkPush', values) : this.rule('currentPush', values),
                 chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);
-            return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance} : null;
+            return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance, brink} : null;
         },
         
         /*  At a turn's end, the current where piece p is may push it a cell (see above, and
@@ -252,7 +259,8 @@
             const angle = Math.atan2(current.y, current.x),
                 off = w => Math.abs(Math.atan2(Math.sin(w.angle - angle), Math.cos(w.angle - angle))),
                 [a, b] = [...WAYS].sort((u, v) => off(u) - off(v)),
-                ways = this.combatRoll() < 1 - off(a) / (Math.PI / 3) ? [a, b] : [b, a],
+                // (At the brink, over it: the nearest way's the hole, see currentOn)
+                ways = current.brink ? [a] : this.combatRoll() < 1 - off(a) / (Math.PI / 3) ? [a, b] : [b, a],
                 liquid = this.liquidOn(p.x, p.y),
                 all = Parts.total(liquid.fluids),
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}});

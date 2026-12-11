@@ -390,6 +390,12 @@
 		"currentPush":"min(1, depth / 0.75) ^ 2 * density * (2 - flow) * 80 / weight",
 		"currentPushDepth":0.2,
 		"currentPushSpeed":0.05,
+		// At the brink, where a current runs into a hole (a river over the edge of a chasm),
+		// the water's too shallow to push a piece, running off as fast as it comes; but it
+		// sweeps what's in it over, at any depth: at currentBrinkPush's chance (of speed,
+		// density, flow and weight, as above), never more than speed. So a human there, in
+		// a current at 0.4 cells a turn, goes over 4 turns in 10.
+		"currentBrinkPush":"density * (2 - flow) * 80 / weight",
 		
 		// Spills (see js/hc/model/Flow.js): liquid on a cell holds, toward each cell round it,
 		// as much as covers it all as it's drawn (its spill's full: items.json5) when that
