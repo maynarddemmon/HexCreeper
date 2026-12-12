@@ -106,6 +106,7 @@
         EFFECT_RESTING:'resting',
         EFFECT_NODDING_OFF:'nodding_off',
         EFFECT_SLEEPING:'sleeping',
+        EFFECT_PRONE:'prone',                   // lying on the ground (see Prone.js)
         EFFECT_RESTLESS:'restless',
         EFFECT_WAKEFUL:'wakeful',
         MODIFIER_WEARINESS:'weariness',

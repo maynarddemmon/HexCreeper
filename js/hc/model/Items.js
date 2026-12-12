@@ -71,6 +71,11 @@
         loose      (with fluid) whether it's a loose material (gravel, dirt, ice): it lies
                    on the ground in what's on a cell, as a fluid does (see Solids.js:
                    surfaceMixes), but isn't drunk or filled from it
+        slip, wetSlip, slipDepth
+                   (with fluid) the chance (%, 0 to 100) a step onto a thin film of it
+                   slips (0 if not given: see Prone.js); a loose material's (ice), where it
+                   lies at least slipDepth mm deep (0 if not given), and wetSlip with a film
+                   of liquid on it (its slip if not given)
         adjective  what something soaked with it (most of it, or all) is ("wet" for water,
                    "bloody", "oily": see Absorbents.soakAdjective), if anything
         category   what sort of thing it is (weapon, food...): one of the data's
@@ -194,8 +199,11 @@
                     autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
                     adjective = null,
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
-                    soaks = FLUID_FLOW.soaks, value = null
+                    soaks = FLUID_FLOW.soaks, value = null, slip = 0
                 } = entry,
+                wetSlip = entry.wetSlip ?? slip,
+                slipDepth = entry.slipDepth ?? 0,
+                percent = n => Number.isFinite(n) && n >= 0 && n <= 100,
                 decay = parseDecay(entry.decay),
                 spill = parseSpill(entry.spill, entry.fluid === true),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
@@ -254,7 +262,11 @@
                     ['evaporates', nonNeg(evaporates), 'should be ' + nonNeg.says],
                     ['soaks', nonNeg(soaks) && soaks >= 0 && soaks <= 1, 'should be a number from 0 to 1'],
                     ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid'],
-                    ['value', value === null || nonNeg(value), 'should be ' + nonNeg.says]
+                    ['value', value === null || nonNeg(value), 'should be ' + nonNeg.says],
+                    ['slip', percent(slip) && (!slip || fluid === true), 'should be a chance (0 to 100), on a fluid'],
+                    ...[['wetSlip', wetSlip, percent], ['slipDepth', slipDepth, nonNeg]].map(([k, v, ok]) =>
+                        [k, entry[k] === undefined || (ok(v) && loose === true), 'should be ' +
+                            (k === 'wetSlip' ? 'a chance (0 to 100)' : nonNeg.says) + ', on a loose material'])
                 ]) && equip !== undefined; // (parseEquip says why it isn't)
             return ok ? {
                 plural:entry.plural || entry.name + 's',
@@ -265,7 +277,7 @@
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                healsCrit, flow, film, evaporates, soaks, spill, value
+                healsCrit, flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
             } : null;
         },
         
@@ -286,25 +298,31 @@
             isObj(v) && Object.values(v).every(Number.isFinite) ? {...v} : null,
         
         /*  A weapon's attacks as the data has them, made usable (see Attacks.js), or
-            undefined if they aren't: {melee:{range:[min, max], close}, thrown:{increment,
-            minRange, close}, ranged:{increment, maxIncrements, minRange, close, ammo}},
-            each if given (none: melee, at range [1, 1]). close: the accuracy it has
+            undefined if they aren't: {melee:{range:[min, max], close, prone}, thrown:{increment,
+            minRange, close, prone}, ranged:{increment, maxIncrements, minRange, close, ammo,
+            prone}}, each if given (none: melee, at range [1, 1]). close: the accuracy it has
             inside its least range (null: it can't attack that close); increment from 1 to
-            MAX_INCREMENT hexes; ammo, the ammo types it shoots. */
+            MAX_INCREMENT hexes; ammo, the ammo types it shoots; prone, whether it's made
+            from prone without the proneAttackPenalty rule's (a crossbow's: see Prone.js;
+            false if not given). */
         parseAttacks = v => {
             if (v === undefined) return {melee:{range:[1, 1], close:null}};
             const close = c => c === undefined || c === null ? null : nonNeg(Math.abs(c)) ? c : undefined,
                 inc = n => Number.isInteger(n) && n >= 1 && n <= MAX_INCREMENT,
                 out = {};
             if (!isObj(v)) return undefined;
+            // (From prone, without its penalty: see Prone.js)
+            if (['melee', 'thrown', 'ranged'].some(k => v[k] && v[k].prone !== undefined && typeof v[k].prone !== 'boolean')) {
+                return undefined;
+            }
             if (v.melee) {
                 const range = v.melee.range ?? [1, 1];
-                out.melee = {range:[...range], close:close(v.melee.close)};
+                out.melee = {range:[...range], close:close(v.melee.close), prone:v.melee.prone === true};
                 if (!natRange(range) || range[0] < 1 || out.melee.close === undefined) return undefined;
             }
             if (v.thrown) {
                 const t = v.thrown;
-                out.thrown = {increment:t.increment, minRange:t.minRange ?? 2, close:close(t.close)};
+                out.thrown = {increment:t.increment, minRange:t.minRange ?? 2, close:close(t.close), prone:t.prone === true};
                 if (!inc(out.thrown.increment) || !isIntOfAtLeast(out.thrown.minRange, 1) ||
                     out.thrown.close === undefined) return undefined;
             }
@@ -312,7 +330,7 @@
                 const r = v.ranged;
                 out.ranged = {
                     increment:r.increment, maxIncrements:r.maxIncrements ?? 5, minRange:r.minRange ?? 2,
-                    close:close(r.close), ammo:r.ammo
+                    close:close(r.close), ammo:r.ammo, prone:r.prone === true
                 };
                 if (!inc(r.increment) || !isIntOfAtLeast(out.ranged.maxIncrements, 1) ||
                     !isIntOfAtLeast(out.ranged.minRange, 1) || out.ranged.close === undefined ||
@@ -453,7 +471,7 @@
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
-            healsCrit:false, ...FLUID_FLOW
+            healsCrit:false, ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.

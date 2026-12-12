@@ -14,7 +14,7 @@ JS.Packages(file => {
         'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.EQUIP_SLOTS','hc.MAX_INCREMENT',
         'hc.NEEDS','hc.VITAL_UNIT',
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
-        'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.MODIFIER_WEARINESS',
+        'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.MODIFIER_WEARINESS',
         'hc.SKILL_LUCK','hc.SKILL_DODGE','hc.SKILL_THROWING','hc.SKILL_UNARMED','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING',
         'hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING','hc.SKILL_CLIMBING','hc.SKILL_SWIMMING','hc.SKILL_WEAPONSMITHING',
         'hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING','hc.SKILL_HAGGLE',
@@ -148,6 +148,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Absorbents.js').provides('hc.Absorbents').requires('hc.items','hc.liquids','hc.Parts');
     file(MODEL_ROOT + 'Digging.js').provides('hc.Digging').requires('hc.solids','hc.TERRAIN_STEPS_PER_METER');
+    file(MODEL_ROOT + 'Prone.js').provides('hc.Prone').requires('hc.EFFECT_PRONE','hc.Parts','hc.items');
     file(MODEL_ROOT + 'Durability.js').provides('hc.Durability','hc.durability').requires('hc.check');
     file(MODEL_ROOT + 'Repair.js').provides('hc.Repair').requires(
         'hc.durability','hc.SKILL_WEAPONSMITHING','hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING'
@@ -158,7 +159,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
     file(MODEL_ROOT + 'Spawners.js').provides('hc.Spawners').requires('hc.LocalizedSpawnGenerator');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Digging','hc.Durability','hc.Repair','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Digging','hc.Prone','hc.Durability','hc.Repair','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Decayable','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.NEEDS','hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS'
     );

@@ -323,8 +323,9 @@
             for (const e of p.effects ?? []) {
                 const kind = pkg.effects.get(e.id);
                 if (!kind || kind.muted || kind.hidden || !kind.icon) continue;
-                const text = i18n(e.countdown === 1 ? 'effect-tip-turn' : 'effect-tip-turns',
-                    kind.name, kind.description ?? '', e.countdown);
+                // (One that lasts, without its turns: see Effects.js)
+                const text = kind.lasts ? i18n('effect-tip-lasting', kind.name, kind.description ?? '') :
+                    i18n(e.countdown === 1 ? 'effect-tip-turn' : 'effect-tip-turns', kind.name, kind.description ?? '', e.countdown);
                 if (byIcon.has(kind.icon)) {
                     byIcon.get(kind.icon)[2].push(text);
                 } else {

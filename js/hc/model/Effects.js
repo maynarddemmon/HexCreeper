@@ -17,6 +17,8 @@
         settling    the first part of resting (see Needs.js: Rest): its fatigue doesn't
                     go down each turn; when it runs out, the piece is resting.
         resting     its fatigue doesn't go down each turn, and comes up (see Needs.js).
+        prone       lying on the ground, slipped or lain down (see Prone.js), till it
+                    stands up.
     And by its data:
         statAdj     {stat:n}: added to the piece's stats while it lasts (see
                     Needs.statVars).
@@ -30,6 +32,8 @@
                     alcohol it starts at. A piece has one at most, by its blood alcohol (see
                     Bodies.js). One that sleeps puts it to sleep, and nothing wakes
                     it till it's down to wakesAt's (or rousableAt's, roused).
+        lasts       it doesn't count down: it lasts till the game ends it (prone).
+                    Its countdown is 1, and stays so.
     
     A piece's effects are plain data, saved with it: piece.effects, [{id, countdown}].
     countdown is how many more turns it lasts: at the end of each turn (housekeeping, after
@@ -48,7 +52,7 @@
         return at.all(e, [
             ['statAdj', typeof statAdj === 'object' && !Array.isArray(statAdj) &&
                 Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)), 'should be {stat:number}'],
-            ['muted', optBool], ['hidden', optBool], ['sleeps', optBool],
+            ['muted', optBool], ['hidden', optBool], ['sleeps', optBool], ['lasts', optBool],
             ['wakesAt', optString], ['rousableAt', optString],
             ['bloodAlcohol', e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0),
                 'should be a number, at least 0'],
@@ -57,6 +61,7 @@
             ['defenseAdj', e.defenseAdj === undefined || Number.isFinite(e.defenseAdj), 'should be a number']
         ]) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
+                lasts:e.lasts === true,
                 statAdj:{...statAdj}, defenseAdj:e.defenseAdj ?? 0,
                 hurts:e.hurts ?? null, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
                 wakesAt:e.wakesAt || null, rousableAt:e.rousableAt || null
@@ -67,9 +72,12 @@
         /*  Piece p's effect id ({id, countdown}), or undefined if it hasn't it. */
         effectOn: function(p, id) {return p.effects?.find(e => e.id === id);},
         
-        /*  Piece p gets effect id for turns more turns (none if turns is under 1). */
+        /*  Piece p gets effect id for turns more turns (none if turns is under 1; one that
+            lasts, till it's ended, whatever turns is: see lasts, above). */
         addEffect: function(p, id, turns) {
-            if (turns >= 1) {
+            if (pkg.effects.get(id)?.lasts) {
+                if (!this.effectOn(p, id)) (p.effects ??= []).push({id, countdown:1});
+            } else if (turns >= 1) {
                 const e = this.effectOn(p, id);
                 if (e) {
                     e.countdown += turns;
@@ -106,7 +114,8 @@
             wakes it (but its blood alcohol going down: see Bodies.updateDrink). */
         isPassedOut: function(p) {return !!p.effects?.some(e => pkg.effects.get(e.id)?.sleeps);},
         
-        /*  Housekeeping: every piece's effects count down a turn, and end at 0. Settling
+        /*  Housekeeping: every piece's effects count down a turn (but those that last), and
+            end at 0. Settling
             that ends so becomes resting (see Needs.startResting), and nodding off sleeping
             (Needs.startSleeping). (Drink goes by blood alcohol: see Bodies.tickBodies,
             just before.) */
@@ -115,7 +124,7 @@
                 if (p.effects?.length) {
                     const settled = this.effectOn(p, EFFECT_SETTLING)?.countdown === 1,
                         noddedOff = this.effectOn(p, EFFECT_NODDING_OFF)?.countdown === 1;
-                    p.effects = p.effects.filter(e => --e.countdown > 0);
+                    p.effects = p.effects.filter(e => pkg.effects.get(e.id)?.lasts || --e.countdown > 0);
                     if (settled) this.startResting(p);
                     if (noddedOff) this.startSleeping(p);
                 }

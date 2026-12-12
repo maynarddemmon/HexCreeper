@@ -107,11 +107,11 @@
 		},
 		"bows":{
 			"name":"Bows",
-			"description":"Shooting arrows.",
+			"description":"Shooting arrows, and bolts from a crossbow.",
 			"group":"weapons",
 			"abilityExpr":"dex",
 			"useUntrained":true,
-			"subcategories":["bow"]
+			"subcategories":["bow", "crossbow"]
 		},
 		"slings":{
 			"name":"Slings",

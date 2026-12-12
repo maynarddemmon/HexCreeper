@@ -478,8 +478,8 @@
                 [px, py] = posOf(id),
                 piece = this.pieces.get(id),
                 // (Not from a surface that says so: mud, water. See Terrain.surfaceAt. Nor an
-                // overloaded piece.)
-                stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id),
+                // overloaded piece, or one lying prone: see Prone.js.)
+                stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id) || this.isProne(piece),
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
@@ -546,6 +546,8 @@
                 this.applyMoves(p, [[p.id, x, y]], true);
                 this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
                 this.fx(x, y, 'jump', '--place-ink', {});
+                // (Landing, it may slip: see Prone.js)
+                this.slipStep(p);
                 if (hp > 0) {
                     this.logCombat({kind:'jump-down', a:this.whoOf(p), height, hp});
                     this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});

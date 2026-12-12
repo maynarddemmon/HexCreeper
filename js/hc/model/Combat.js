@@ -100,7 +100,7 @@
             one out (see Liquids.js); soaking something up and wringing it out (see
             Absorbents.js); shovelling (see Digging.js); and repairing (see Repair.js). */
         ACTION_COSTS = ['actionCost', 'rallyCost', 'takeCost', 'dropCost', 'transferCost', 'equipCost', 'fillCost',
-            'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost'],
+            'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost', 'standUpCost', 'layDownCost'],
         LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
     pkg.Combat = new JS.Module('Combat', {
@@ -178,10 +178,13 @@
         giveAp: function(p, ap) {p.ap = Math.max(p.ap, Math.min(this.apMax(p), p.ap + ap));},
         
         /*  The end of a turn: every piece but an exhausted one gets back its recovery, up
-            to its pool. */
+            to its pool; one that crawled this turn (stepped while prone: see Prone.js), the
+            crawlAPRecovery rule's share of it. */
         recoverAp: function() {
+            const crawl = Math.max(0, this.gameMap.rules.crawlAPRecovery ?? 1);
             for (const p of this.mapPieces()) {
-                if (!this.effectOn(p, EFFECT_EXHAUSTED)) this.giveAp(p, this.apRecovery(p));
+                if (!this.effectOn(p, EFFECT_EXHAUSTED)) this.giveAp(p, Math.round(this.apRecovery(p) * (p.crawled ? crawl : 1)));
+                delete p.crawled;
             }
         },
         
@@ -265,16 +268,17 @@
         hitChance: function(a, d, at = null) {
             // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
             // with what standing higher adds, see highGroundAdj, and what being crowded with
-            // a reach weapon takes, see Attacks.reachCrowdingAdj; and d's defense with what
-            // being flanked takes: see flanking.)
+            // a reach weapon takes, see Attacks.reachCrowdingAdj, and attacking from prone,
+            // see Prone.proneAttackAdj; and d's defense with what being flanked takes, see
+            // flanking, and lying prone adds, see Prone.proneDefenseAdj.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 accuracy = at?.accuracy ?? this.accuracyOf(a, at?.attack),
                 chance = Math.floor(this.rule('hitChance', {
                     accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy) +
-                        this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy),
+                        this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy) + this.proneAttackAdj(a, at?.attack, accuracy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
-                        (at?.flank ?? this.flanking(d).adj)
+                        (at?.flank ?? this.flanking(d).adj) + this.proneDefenseAdj(d, at?.attack)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
         },

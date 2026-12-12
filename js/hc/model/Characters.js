@@ -533,11 +533,16 @@
             return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).ranges[stat];
         },
         
-        /*  How tall piece p stands (anything with a species: an id), in meters: its
-            species' height (see Terrain.js, Heights). And an enemy of profile id's (the
-            default's, without one), as it would be made: its first species' (see
+        /*  How tall piece p is (anything with a species: an id), in meters: its species'
+            height (see Terrain.js, Heights), standing (standingHeightOf); lying prone, the
+            proneHeight rule's share of that (see Prone.js). And an enemy of profile id's
+            (the default's, without one), as it would be made: its first species' (see
             giveProfile). */
-        heightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
+        heightOf: function(p) {
+            const height = this.standingHeightOf(p);
+            return this.isProne(p) ? height * this.proneShare() : height;
+        },
+        standingHeightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
         enemyHeight: function(id) {
             const profile = pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK;
             return (pkg.species.get(profile.species[0]) ?? FALLBACK_SPECIES).height;

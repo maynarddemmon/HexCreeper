@@ -50,7 +50,9 @@
             dig:{can:'canDig', keepsTurn:true},
             shovel:{can:'canShovel', keepsTurn:true},
             rest:{can:'canRest', keepsTurn:false},
-            sleep:{can:'canSleep', keepsTurn:false}
+            sleep:{can:'canSleep', keepsTurn:false},
+            // (Lying down or standing up doesn't keep the turn from ending by itself)
+            prone:{can:'canToggleProne', keepsTurn:false}
         },
         KEEPS_TURN = Object.keys(PIECE_ACTIONS).filter(id => PIECE_ACTIONS[id].keepsTurn);
     
@@ -64,7 +66,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
+            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -452,6 +454,8 @@
                     this.moveGroup(piece, m.dx, m.dy, mode);
                 }
             } else {
+                // (Who was prone, who crawls and who may slip: see Prone.stepped)
+                const prone = this.proneOf(m.moves);
                 // A climb is a Climbing check (the step's hardest, if more than one of its
                 // pieces climbs: see SkillUses.climbCheck): failing it up, nothing moves (the
                 // step's points are spent all the same); failing it either way, the piece
@@ -463,6 +467,7 @@
                 if (!check || check.success || climb.rise < 0) {
                     this.applyMoves(piece, m.moves);
                     this.breakLinks(m.breaks);
+                    this.stepped(m.moves, prone);
                 }
                 for (const c of climbs) {
                     const q = this.pieces.get(c.id);
@@ -505,8 +510,10 @@
         moveGroup: function(piece, dx, dy, mode = 'fixed') {
             const r = this.resolveStep(this.boardView(), piece.id, dx, dy, mode);
             if (r && !r.attack) {
+                const prone = this.proneOf(r.moves);
                 this.applyMoves(piece, r.moves);
                 this.breakLinks(r.breaks);
+                this.stepped(r.moves, prone);
             }
             return !!r && !r.attack;
         },
@@ -805,6 +812,8 @@
                 if (end < now) this.trackEnds.delete(track);
             }
             try {
+                // (Those prone stand up first, if they can: see Prone.js)
+                this.standEnemiesUp();
                 this.gameMap.enemyAI.takeTurn();
             } finally {
                 this.endAction();

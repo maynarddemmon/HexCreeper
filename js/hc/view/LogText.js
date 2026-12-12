@@ -92,6 +92,8 @@
                         i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
                     break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
+                // (A slip, falling prone: see Prone.slipStep)
+                case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 // (A creature generator: see Spawners.js)
                 case 'generator-seen': text = i18n('log-generator-seen', lowerFirst(e.what)); break;

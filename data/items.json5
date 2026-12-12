@@ -36,6 +36,8 @@
 	//                  of it), as far as increment times the throwIncrements rule's;
 	//                "ranged":{"increment":n, "maxIncrements":5, "minRange":2,
 	//                  "close":null, "ammo":["<type>"]}: shot, with ammo of those types.
+	//              Each may say "prone":true: it's made lying prone without the
+	//              proneAttackPenalty rule's (a crossbow: see js/hc/model/Prone.js).
 	//              Increments are 1 to 6. A weapon without attacks is melee at range 1;
 	//              one with attacks but no melee attacks next to it with the piece's own
 	//              damage. requires: the stats it takes, any of the eight, each
@@ -92,6 +94,13 @@
 	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
 	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
 	//              it stays)
+	//   slip:      the chance (%) a step onto a thin film of it slips (0 if not given; see
+	//              js/hc/model/Prone.js and rules.json5's slipChance: agility helps): on a
+	//              film of several, by their shares. A loose material's (ice) is where it
+	//              lies at least slipDepth mm deep (0 if not given), wetSlip with a film of
+	//              liquid on it (its slip if not given). Maynard, 12-12: oil, fat and slime
+	//              30, blood, ichor and quicksilver 15, water and the like 6, honey 3; lava,
+	//              sap and tar none; ice 30, wet 45.
 	//   swimmable, drowning: for a fluid, whether a piece can swim in it (true if not given:
 	//              false for the thick ones, tar, honey, quicksilver, lava; a mix can be if
 	//              most of it can), and what it does to a piece that fails to stay afloat in
@@ -418,6 +427,22 @@
 				"attacks":{"ranged":{"increment":6, "ammo":["arrow"]}}
 			}
 		},
+		// (Maynard, 12-12: one that can be shot lying prone, without the proneAttackPenalty
+		// rule's: its attack's "prone", see js/hc/model/Prone.js)
+		"crossbow":{
+			"category":"weapon",
+			"subcategory":"crossbow",
+			"name":"crossbow",
+			"description":"A short, heavy bow on a wooden stock, drawn with a lever. Easy to aim, and as easy to shoot lying down as standing.",
+			"value":30,
+			"material":"oakwood",
+			"volume":2500,
+			"weight":3000,
+			"equip":{
+				"slot":"weapon", "hands":2, "cost":0.5, "requires":{"dex":{"min":9}, "str":{"min":10}},
+				"attacks":{"ranged":{"increment":5, "ammo":["bolt"], "prone":true}}
+			}
+		},
 		"sling_stone":{
 			"category":"ammo",
 			"name":"sling stone",
@@ -429,6 +454,19 @@
 			"autocollect":true,
 			"ammo":{"type":"stone", "damage":{"bludgeoning":[1, 5]}},
 			"missile":{"shape":"dot", "size":0.08}
+		},
+		"bolt":{
+			"category":"ammo",
+			"name":"bolt",
+			"description":"A short, thick crossbow bolt with an iron head.",
+			"value":0.5,
+			"material":"oakwood",
+			"volume":15,
+			"weight":30,
+			"stack":20,
+			"autocollect":true,
+			"ammo":{"type":"bolt", "damage":{"piercing":[2, 7]}, "penetration":{"PHYSICAL":2}},
+			"missile":{"shape":"line", "length":0.35, "width":0.03}
 		},
 		"arrow":{
 			"category":"ammo",
@@ -593,6 +631,7 @@
 			"stack":1000000,
 			"autocollect":true,
 			"fluid":true,
+			"slip":6,
 			"evaporates":0.2,
 			"spill":{"color":"#4a78b0", "opacity":0.45, "full":1, "deep":300},
 			"dose":250,
@@ -611,6 +650,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"evaporates":0.2,
 			"spill":{"color":"#bcdcf4", "opacity":0.5, "full":1, "deep":300},
 			"dose":50,
@@ -633,6 +673,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"evaporates":0.4,
 			"absorbed":true,
 			"dose":50,
@@ -650,6 +691,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"flow":0.5, "film":0.5,
 			"dose":5,
 			"satiates":10
@@ -666,6 +708,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"flow":0.5, "film":0.5,
 			"dose":10,
 			"satiates":5,
@@ -683,6 +726,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"dose":250,
 			"quench":180,
 			"satiates":40
@@ -699,6 +743,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":0,
 			"dose":250,
 			"quench":120,
 			"satiates":20
@@ -714,6 +759,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":15,
 			"flow":0.5, "film":0.5,
 			// (Drawn as a puddle, but in a pool of it: see the blood_pool surface)
 			"spill":{"color":"#7a1010", "full":1},
@@ -733,6 +779,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
+			"slip":3,
 			"flow":0.1, "film":2,
 			"dose":50,
 			"satiates":80,
@@ -750,6 +797,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":30,
 			"flow":0.25, "film":1,
 			"dose":50,
 			"satiates":60,
@@ -767,6 +815,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"evaporates":0.2,
 			"dose":250
 		},
@@ -781,6 +830,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":30,
 			"flow":0.5, "film":0.3,
 			"spill":{"color":"#2a2419", "full":2},
 			"dose":250
@@ -796,6 +846,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
+			"slip":0,
 			"flow":0.1, "film":2,
 			"spill":{"color":"#181410", "full":5},
 			"dose":250
@@ -811,6 +862,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":30,
 			"flow":0.25, "film":1,
 			"spill":{"color":"#5a8a22", "full":1},
 			"dose":250
@@ -826,6 +878,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":15,
 			"flow":0.5, "film":0.5,
 			"spill":{"color":"#4b3f8a", "full":1},
 			"dose":250
@@ -842,6 +895,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
+			"slip":15,
 			"dose":250
 		},
 		"lava":{
@@ -854,6 +908,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
+			"slip":0,
 			"flow":0.1, "film":5,
 			"immersion":{"fire":[1, 10]},
 			"mixes":false,
@@ -871,6 +926,7 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
+			"slip":6,
 			"immersion":{"acid":[1, 4]},
 			"dose":250
 		},
@@ -924,7 +980,10 @@
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
-			"loose":true
+			"loose":true,
+			// (Slick: on a step onto it, at least 20 mm of it, the ice surface; wet, more so:
+			// see "slip" above)
+			"slip":30, "wetSlip":45, "slipDepth":20
 		},
 		
 		// Medical (see js/hc/model/SkillUses.js)

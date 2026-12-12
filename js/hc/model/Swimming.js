@@ -198,7 +198,8 @@
         /*  How much piece p weighs, kg: itself (BODY_WEIGHT for a human's height, as the
             cube of its height) and what it carries (see Items.inventoryTotals). */
         weightOf: function(p) {
-            return BODY_WEIGHT * (this.heightOf(p) / WADE_HEIGHT) ** 3 + (this.inventoryTotals(p)?.weight ?? 0) / 1000;
+            // (By its height standing: lying prone, it weighs as much: see Prone.js)
+            return BODY_WEIGHT * (this.standingHeightOf(p) / WADE_HEIGHT) ** 3 + (this.inventoryTotals(p)?.weight ?? 0) / 1000;
         },
         
         /*  How fast a current runs, cells a turn (see above): the currentSpeed rule's, of

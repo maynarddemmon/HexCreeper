@@ -22,6 +22,9 @@
 	"hitMax":95,
 	"highGround":"min(5, max(0, floor(height / 0.25)))",
 	"reachCrowdingPenalty":"0",
+	// (Maynard, 12-12: slipping came after the tests that walk through liquids; a test of it
+	// gives its own chance: see prone.spec.mjs)
+	"slipChance":"0",
 	"meleeHeightReach":"reach",
 	"flankAdjacent":3,
 	"flankSplit":4,

@@ -146,6 +146,12 @@
             // What a reach weapon loses, crowded (see Attacks.reachCrowdingAdj), of the
             // attacker's accuracy (skill), its skill's value with what it adds
             rexpr('reachCrowdingPenalty', ['skill']),
+            // Prone (see Prone.js): what an attack from prone loses (of the attacker's
+            // accuracy, skill), and what lying prone adds to defense against melee, and
+            // against throws and shots
+            rexpr('proneAttackPenalty', ['skill']),
+            rnum('proneMeleeDefense', -100, 100),
+            rnum('proneRangedDefense', -100, 100),
             // Flanking (see Combat.flanking): what each hostile piece next to a piece takes
             // from its defense, when there are two or more: all side by side, two with a
             // cell between them, or two on opposite sides.
@@ -292,6 +298,17 @@
             rexpr('eyeHeight', ['height']),
             rexpr('interactUp', INTERACT_VARS),
             rexpr('interactDown', INTERACT_VARS),
+            // Slipping and prone (see Prone.js): the thinnest and the deepest film of liquid
+            // (mm) a step slips on, the chance (%) it does (of the cell's slip, and the piece's stats), how tall
+            // a piece is prone (a share of its height), what it gets back of its recovery
+            // having crawled, and what standing up and lying down cost (action points)
+            rnum('slipMinDepth', 0, 1000, 0.01),
+            rnum('slipMaxDepth', 0, 1000, 0.1),
+            rexpr('slipChance', [...STAT_VARS, 'slip']),
+            rnum('proneHeight', 0.05, 1, 0.01),
+            rnum('crawlAPRecovery', 0, 1, 0.01),
+            rexpr('standUpCost', STAT_VARS),
+            rexpr('layDownCost', STAT_VARS),
             rexpr('jumpExhaustion', STAT_VARS),
             rexpr('rallyCost', STAT_VARS),
             rexpr('takeCost', STAT_VARS),

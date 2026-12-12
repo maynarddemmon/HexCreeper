@@ -2,12 +2,12 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
 // The items' ids, each with its key; and their labels, as the game words them (Place's cost as
-// the test rules make it for two pieces of level 1)
+// the test rules make it for two pieces of level 1; Lay down, as a piece standing has it)
 const IDS = [
     ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
-    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['shovel', '⇧M'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'], ['place', 'P'],
-    ['attach', 'L'], ['detach', 'B'], ['snake', '⇧N'], ['tree', '⇧T']
-], ITEMS = IDS.map(([id, key]) => T('btn-' + id, 5) + ` (${key})`);
+    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['shovel', '⇧M'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'],
+    ['prone', 'Z'], ['place', 'P'], ['attach', 'L'], ['detach', 'B'], ['snake', '⇧N'], ['tree', '⇧T']
+], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id, 5) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -39,11 +39,11 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
     // shovel; it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
-    // upper). A piece can go next to a; it has a parent, so it can't attach, but can be
-    // detached. It can always get into formation.
+    // upper), and lie down. A piece can go next to a; it has a parent, so it can't attach,
+    // but can be detached. It can always get into formation.
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, true, true, true, true, false, false, false, true, false, false,
-        false
+        false, false, false, false, false, false, false, false, true, true, true, true, false, false, false, false, true, false,
+        false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),

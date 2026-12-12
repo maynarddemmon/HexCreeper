@@ -226,6 +226,14 @@
 		// least 1 (so a negative skill drops too). See js/hc/model/Attacks.js:
 		// reachCrowdingAdj.
 		"reachCrowdingPenalty":"Math.min(-1, -Math.ceil(Math.abs(skill * 0.25)))",
+		// Prone (see js/hc/model/Prone.js; Maynard, 12-12): what an attack from prone loses
+		// in accuracy, of skill, its accuracy (as reachCrowdingPenalty, which it adds to): a
+		// third of it, at least 1; none with an attack that can be made from prone (a
+		// crossbow's: its "prone"). And what lying prone adds to a piece's defense against
+		// a melee attack (easier to hit), and against a throw or a shot (harder).
+		"proneAttackPenalty":"Math.min(-1, -Math.ceil(Math.abs(skill * 0.35)))",
+		"proneMeleeDefense":-10,
+		"proneRangedDefense":10,
 		// Melee by height (see js/hc/model/Attacks.js: meleeReaches): the most a melee attack
 		// bridges, in meters, between the attacker's body and its target's (each from the
 		// ground it stands on up as tall as it is; a wall's the whole way up), of reach, the
@@ -429,6 +437,24 @@
 		// only within interactUp (any way down).
 		"interactUp":"height",
 		"interactDown":"height * 0.5",
+		
+		// Slipping and lying prone (see js/hc/model/Prone.js; Maynard, 12-12). A step onto a
+		// slick cell (a thin film of liquid, at least slipMinDepth mm deep and no more than
+		// slipMaxDepth: deeper, it wades; or ice) slips at slipChance's chance (%), of slip,
+		// the cell's (its fluids'
+		// "slip" by their shares, or the ice's: see items.json5), and the piece's stats:
+		// agility helps (a quarter less at 10, half at 20). Slipping, it falls prone. Prone,
+		// it's proneHeight as tall (so it sees and reaches less, fits under lower ceilings,
+		// and is deeper in any liquid), and crawls: a turn it steps while prone, it gets back
+		// crawlAPRecovery of its apRecovery. Standing up costs standUpCost action points (with
+		// the room to stand), lying down layDownCost.
+		"slipMinDepth":0.5,
+		"slipMaxDepth":20,
+		"slipChance":"slip * Math.max(0, 1 - agl / 40)",
+		"proneHeight":0.33,
+		"crawlAPRecovery":0.5,
+		"standUpCost":"1",
+		"layDownCost":"0.5",
 		
 		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
 		// so multiple jumps can exhaust for a while.
@@ -685,7 +711,8 @@
 	
 	// Status effects a piece can have for a while ("name" and "description", to show, and
 	// "icon", drawn above a piece that has it: one of img/icons', by name). "muted":true:
-	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere. What
+	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere;
+	// "lasts":true: it doesn't count down, but lasts till the game ends it (prone). What
 	// each does is the game's, by its id (see js/hc/model/Effects.js), and its data's:
 	// "statAdj" ({stat:n}: added to its stats while it lasts) and "hurts" (HP it loses each
 	// turn, by damage type: {"poison":1}, less its resistance). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
@@ -779,6 +806,14 @@
 			"name":"Sleeping",
 			"description":"Asleep: sees nothing, can't act or be moved; fatigue eases and weariness lifts each turn. Being hurt or being roused wakes it.",
 			"icon":"zzz"
+		},
+		// Lying on the ground, slipped or lain down (see js/hc/model/Prone.js): it lasts
+		// ("lasts":true: no countdown) till the piece stands up
+		"prone":{
+			"name":"Prone",
+			"description":"Lying on the ground: a third as tall; attacks at a penalty (but with a crossbow); easier to hit in melee, harder with a throw or a shot; can't jump. Crawling, it gets back half its action points. Standing up takes an action.",
+			"icon":"chevrons-down",
+			"lasts":true
 		}
 	}
 }

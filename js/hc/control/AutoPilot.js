@@ -63,6 +63,9 @@
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
             
+            // The ids of your pieces lying prone (see Prone.js).
+            proneIds = () => new Set(game.piecesOf('player').filter(p => game.isProne(p)).map(p => p.id)),
+            
             /*  Whether piece q has the points for a move costing cost (an action, if not
                 given) now: and for an action too, as a piece of yours needs those to move at
                 all, even onto going that costs less, a dirt path say (see Game.legalMoves). */
@@ -78,20 +81,25 @@
             },
             
             /*  Why going on would stop, after a step or a turn (an i18n key, or '' if it goes
-                on): the game's over, one of your pieces was hurt, or an enemy came into view.
-                Remembers what's in sight and the HP for next time, and the enemies that came
-                into view (nav.seen, their ids). */
+                on): the game's over, one of your pieces was hurt, or slipped and fell prone
+                (see Prone.js), or an enemy came into view. Remembers what's in sight, the HP
+                and who's prone for next time, and the enemies that came into view (nav.seen,
+                their ids). */
             navStopReason = () => {
                 const enemies = enemiesInSight(),
                     hp = playerHp(),
+                    prone = proneIds(),
+                    fell = [...prone].some(id => !nav.prone.has(id)),
                     hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
                     seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
                     // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
                     left = (game.leftBehind ?? 0) !== nav.leftBehind;
                 nav.enemies = enemies;
                 nav.hp = hp;
+                nav.prone = prone;
                 nav.leftBehind = game.leftBehind ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : left ? 'nav-left-behind' : seen ? 'nav-enemy' : '';
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : fell ? 'nav-slipped' : left ? 'nav-left-behind' :
+                    seen ? 'nav-enemy' : '';
             },
             
             // The way on for piece p, going where nav says; and how far it is from each cell.
@@ -158,6 +166,9 @@
                     } else {
                         stop = 'nav-blocked';
                     }
+                } else if (game.isProne(p)) {
+                    // (Lying prone, it doesn't crawl there by itself: see Prone.js)
+                    stop = 'nav-prone';
                 } else {
                     const route = navRoute(p);
                     if (!route) {
@@ -249,7 +260,8 @@
                         loose = lastForm?.root === root.id ? lastForm.ids : [],
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
                     nav = {
-                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), leftBehind:game.leftBehind ?? 0,
+                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), prone:proneIds(),
+                        leftBehind:game.leftBehind ?? 0,
                         timer:null, visited:new Set(), root:root.id, ids
                     };
                     if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};

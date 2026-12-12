@@ -531,6 +531,21 @@
                         if (game.playerSleep(sel()) && game.allDown()) startNav('down');
                         draw();
                     }
+                },{
+                    // Lay down, or Stand up if it's prone (Maynard, 12-12: see Prone.js)
+                    id:'prone',
+                    label:() => i18n(game.isProne(sel()) ? 'btn-stand-up' : 'btn-lay-down'),
+                    tip:() => {
+                        const p = sel(), prone = game.isProne(p), problem = p ? game.proneProblem(p) : '',
+                            why = ['room', 'deep'].includes(problem) ? i18n('prone-why-' + problem) + ' ' : '';
+                        return why + (prone ? i18n('tip-stand-up', formatAp(game.standUpCost(p))) :
+                            i18n('tip-lay-down', p ? formatAp(game.layDownCost(p)) : ''));
+                    },
+                    enabled:can('prone'),
+                    run:() => {
+                        if (game.playerToggleProne(sel())) gameView.afterTurn();
+                        draw();
+                    }
                 },
                 
                 // Squad Organization
@@ -682,7 +697,7 @@
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
             p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', D:'dig', M:'shovel', r:'rally',
-            R:'rest', S:'sleep',
+            R:'rest', S:'sleep', z:'prone',
             h:'sheet',
             i:'inventory', g:'goto', o:'explore', N:'snake', T:'tree', t:'throw'
         },

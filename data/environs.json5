@@ -693,6 +693,8 @@
 				{"kind":"quiver"},
 				{"kind":"sling_stone", "count":[10, 20]},
 				{"kind":"arrow", "count":[10, 20]},
+				{"kind":"crossbow", "chance":50},
+				{"kind":"bolt", "count":[10, 20]},
 				{"kind":"dart", "count":[5, 10]},
 				{"kind":"dagger", "count":[1, 2]},
 				{"kind":"short_sword"},

@@ -32,10 +32,11 @@
         encumbranceWord = p => game.encumbranceDoes(p) ? i18n('encumbrance-' + game.encumbranceLevel(p)) : '',
         
         // Piece p's status effects (see Effects.js), but hidden ones, as "Exhausted (2 more
-        // turns)", or ''
+        // turns)" (one that lasts, just its name: "Prone"), or ''
         formatEffects = p => [
-            ...(p.effects ?? []).filter(e => !pkg.effects.get(e.id)?.hidden).map(e => i18n(e.countdown === 1 ? 'effect-turn' : 'effect-turns',
-                pkg.effects.get(e.id)?.name ?? e.id, e.countdown)),
+            ...(p.effects ?? []).filter(e => !pkg.effects.get(e.id)?.hidden).map(e => pkg.effects.get(e.id)?.lasts ?
+                pkg.effects.get(e.id).name : i18n(e.countdown === 1 ? 'effect-turn' : 'effect-turns',
+                    pkg.effects.get(e.id)?.name ?? e.id, e.countdown)),
             game.needWords(p),  // (thirst, hunger and fatigue, when they aren't in the middle: see Needs.js)
             encumbranceWord(p)
         ].filter(Boolean).join(', '),
