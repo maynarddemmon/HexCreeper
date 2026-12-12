@@ -352,6 +352,18 @@
 	//     again every n turns. A piece of yours next to it buys what's in it, and sells it
 	//     what it carries of the item categories it buys (see items.json5: value), in the
 	//     Inventory. Nothing in it can be got at any other way.
+	//   spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
+	//     "wanderRange", "aggroRange", "protectGenerator", "activeRange"}: it's a creature
+	//     generator (as in Gauntlet: see js/hc/model/map/spawn/LocalizedSpawnGenerator.js),
+	//     making enemies near it while one of your pieces is within activeRange (15), till
+	//     it's broken: spawns, an enemy or group id, or {"id":weight}; spawnRate, the turns
+	//     between them (4), or a formula of spawnCount, activeCount and level; maxSpawned,
+	//     the most it makes (0: no limit), maxActive, the most of them alive at once (3; 0,
+	//     no limit); spawnDistance ([0, 1]), how far from it they come up; wanderRange
+	//     ([3, 6]) and aggroRange ([8, 12]), how far from it each wanders, and how far from
+	//     it one of your pieces can be for it to go after it (each its own, from the range);
+	//     protectGenerator (0 to 100: 50), how many in a hundred of them guard it, going
+	//     after whatever threatens it however far (see js/hc/model/Spawners.js).
 	// Maps choose which kinds of each type they place (their tile generator's attrs; see
 	// js/hc/model/map/tile/ProximityTileGenerator.js and CavernsTileGenerator.js).
 	"fixtures":{
@@ -800,6 +812,33 @@
 			"drain":{"rate":1000},
 			"fillColor":"#1a1a1a",
 			"borderColor":"#3a3a3a"
+		},
+		// Creature generators (see spawner, above): broken, they make no more
+		"creeper_fissure":{
+			"type":"feature",
+			"name":"Creeper fissure",
+			"description":"A crack in the ground, rimmed with loose rock. Creepers crawl up out of it.",
+			"height":0,
+			"shape":"rect", "size":1, "depth":0.3,
+			"orientable":true,
+			"composition":"rubble",
+			"hp":15,
+			"coverage":0,
+			"moveCost":1,
+			"leaves":"loose_stone",
+			"spawner":{
+				"spawns":"creeper",
+				"spawnRate":8,
+				"maxSpawned":0,
+				"maxActive":3,
+				"spawnDistance":[0, 1],
+				"wanderRange":[3, 12],
+				"aggroRange":[14, 18],
+				"protectGenerator":50,
+				"activeRange":20
+			},
+			"fillColor":"#120f0c",
+			"borderColor":"#5d6b3b"
 		},
 		// Ramps and bridges (see js/hc/model/tile/Fixtures.js, ramp): a deck a piece stands
 		// on, over whatever's under it, from its low end (the way it faces) up to its high

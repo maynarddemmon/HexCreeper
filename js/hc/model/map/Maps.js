@@ -307,6 +307,12 @@
                             pkg.parseCharacter({}, '');
                         pkg.warnBackgrounds(pkg.character.backgrounds, 'The character block');
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
+                        // (What creature generators spawn: see Fixtures.js, spawner)
+                        for (const f of pkg.fixtures.list()) {
+                            for (const id of Object.keys(f.spawner?.spawns ?? {})) {
+                                if (!pkg.enemyTrees(id)) console.warn('Fixture', f.id, 'spawns', id, 'which is no enemy or group');
+                            }
+                        }
                         // (What's by damage type, keyed by what there is: see Damage.js)
                         const damageKeys = (what, id, maps, types = []) => {
                             for (const [name, map] of Object.entries(maps)) {

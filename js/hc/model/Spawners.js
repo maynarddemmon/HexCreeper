@@ -1,0 +1,63 @@
+/*  Creature generators and what they spawn (Maynard, 12-11, after Gauntlet's generators),
+    a module included in Game: each turn, each creature generator in the current map has
+    its turn (tickSpawners: see LocalizedSpawnGenerator.js); and what one spawns stays near
+    it, going after only those of your pieces near it (leashTargets: see SquadAI.js, which
+    has a squad with nobody to go after wander near it).
+    
+    An enemy's leash (piece.leash, saved with it: see LocalizedSpawnGenerator.tick), {x, y,
+    wander, aggro, guard}: the cell of the generator that spawned it (where it is in the
+    world); how far from there it wanders while it has nobody to go after; how far from
+    there one of your pieces can be for it to go after it; and whether it guards the
+    generator. While the generator's threatened (one of your pieces is within GUARD_REACH
+    of it, or struck it last turn or this), a guard goes after what's threatening it,
+    however far from it that is, and nothing else. A generator that's gone threatens
+    nothing, and what it spawned keeps to where it was. A squad goes by its top piece's
+    leash. */
+(pkg => {
+    'use strict';
+    
+    const GUARD_REACH = 2,  // how near a generator one of your pieces threatens it (steps)
+        GUARD_MEMORY = 1;   // for how many turns one of your pieces that struck it threatens it
+    
+    pkg.Spawners = new JS.Module('Spawners', {
+        /*  Each creature generator in the current map has its turn (see
+            LocalizedSpawnGenerator.tick), at the end of the turn. */
+        tickSpawners: function() {
+            const m = this.gameMap;
+            for (const f of [...m.own(m.fixtures)]) {
+                if (this.fixtureType(f).spawner && m.fixtures.get(this.key(f.x, f.y)) === f) {
+                    new pkg.LocalizedSpawnGenerator(this, m, f).tick();
+                }
+            }
+        },
+        
+        /*  Piece p's leash (see above), or null if it has none (or it doesn't make sense). */
+        leashOf: function(p) {
+            const l = p?.leash;
+            return pkg.isObj(l) && [l.x, l.y, l.wander, l.aggro].every(Number.isFinite) ? l : null;
+        },
+        
+        /*  Those of your pieces (in the current map and those bridged to it) that enemy e
+            goes after: with a leash, those within its aggro of its generator's cell, or
+            those threatening the generator, for a guard while there are any (see above);
+            without, all of them. */
+        leashTargets: function(e) {
+            const leash = this.leashOf(e),
+                players = this.piecesOf('player');
+            if (!leash) return players;
+            const home = {x:leash.x, y:leash.y},
+                threats = leash.guard ? this.threatsTo(home) : [];
+            return threats.length ? threats : players.filter(p => this.cellDist(p, home) <= leash.aggro);
+        },
+        
+        /*  Those of your pieces threatening the creature generator on cell home ({x, y}): within
+            GUARD_REACH of it, or one that struck it within GUARD_MEMORY turns (see
+            Fixtures.damageFixture); none if there's no generator there. */
+        threatsTo: function(home) {
+            const f = this.gameMap.fixtures.get(this.key(home.x, home.y));
+            if (!f || !this.fixtureType(f).spawner) return [];
+            return this.piecesOf('player').filter(p => this.cellDist(p, home) <= GUARD_REACH ||
+                (p.id === f.hitBy && this.turn - f.hitAt <= GUARD_MEMORY));
+        }
+    });
+})(hc);

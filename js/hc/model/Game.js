@@ -17,6 +17,7 @@
         Needs.js      thirst, hunger, fatigue and rest
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
+        Spawners.js   creature generators, and what they spawn staying near them
         Trade.js      buying and selling at a shop
         Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
@@ -60,7 +61,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
+            pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation
@@ -780,6 +781,7 @@
             this.drySoaked(live); // (see Absorbents.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();
+                this.tickSpawners(); // (its creature generators: see Spawners.js)
                 this.tickVitals();
                 this.tickNeeds();
                 this.tickBodies();

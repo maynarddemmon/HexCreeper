@@ -7,11 +7,11 @@
 	// its channel, into a lake with an island, and out of it, winding, to the edge of a chasm;
 	// the town beside it, round its square, its buildings joined by paths, a cliff along
 	// its south edge (and a few in the forest); the cave mouth in the mountains,
-	// with a brook, a fork of the river, running into it; and a stone bridge high across
-	// the river's canyon, trails winding up to it. How high each cell is, is in the
-	// layout's heights: its floor at 0, as the Caverns' start is.
-	// No enemy comes into it (see js/hc/model/GameMap.js: safe).
-	"safe":true,
+	// with a brook, a fork of the river, running into it, and a creeper fissure in the cove
+	// in front of it, spawning creepers (see js/hc/model/map/spawn/LocalizedSpawnGenerator.js);
+	// and a stone bridge high across the river's canyon, trails winding up to it. How high
+	// each cell is, is in the layout's heights: its floor at 0, as the Caverns' start is.
+	// It isn't safe (Maynard, 12-11): the creepers come out, and the Caverns' enemies can.
 	"tileGenerator":{
 		"type":"layout", "baseSolid":"earth", "bottom":-13, "ceiling":25,
 		// The river: from its spring in the canyon, winding through the valley, through the
@@ -90,7 +90,9 @@
 				// the brook, a fork of the river
 				"w":{"stream":"river", "depth":0.4},
 				// the brook's foot, by the cave mouth: a drain
-				"%":{"stream":"river", "depth":0.4, "drain":true}
+				"%":{"stream":"river", "depth":0.4, "drain":true},
+				// a creeper fissure in the cove, by the cave mouth: creepers crawl out of it
+				"K":{"solid":"granite_boulder", "fixture":"creeper_fissure", "chance":100}
 			},
 			"rows":[
 				"N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N",
@@ -101,7 +103,7 @@
 				" N N N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M , , , M M M M M M M , g , , g , , , g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				"N N N N M M M M M M M M M M M M M M M M M M M M M M M M M M M g g M M M M M M M , , M g g g , , , , , , g , M M M M g , g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				" N N N M M M M M M M M M M M M M M M M M M M M M M M M M M g g r g g M M M M , , M g g g g g , g g g g g g , M g M M g , g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
-				"N N N N M M M M M M M M M M M M M M M M M M M M M M M M M , Q R R Q Q , , , , M M g g g g g , , g g g , , , , , , , g g , g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
+				"N N N N M M M M M M M M M M M M M M M M M M M M M M M M M , Q R R Q Q , , , , M M g g g g g , , g g g , , , , , , , g K , g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				" N N N M M M M M M M M M M M M M M M M M M M M M M M M M , g r S r g M M M M M M g g g g w w g , , , , G g g g w % , , , g g g g g g g g g g g M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				"N N N M M M M M M M M M M M M M M M M M M M M M M M M M M , g r q r w M M M M g g g g w w w w w w g G G g g w w g , g g g G g g g g G g g g g g M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				" N N N M M M M M M M M M M M M M M M M M M M M M M M M M , M g r q r w w w g g g g g w w G G G g w w w w w w . g , g g g G G g g G G G G G g g g M M M M M M M M M M M M M M M M M M M M M M M M N N",

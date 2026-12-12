@@ -17,7 +17,9 @@ from shapes worked out here.
     buildings (a smithy, a shrine and houses), their doors toward the square; dirt paths
     join them, the bridges, the island and the cave mouth in the mountains near where the
     river comes down (winding to it through the forest). A brook forks off the river in
-    its canyon and winds down to the cave mouth. A stone bridge crosses the canyon, high over
+    its canyon and winds down to the cave mouth. A creeper fissure in the cove in front of
+    the cave mouth spawns creepers, which keep near it (it isn't safe from enemies any
+    more). A stone bridge crosses the canyon, high over
     where the river starts, and a trail winds up to it on either side, from the cave
     mouth's cove and from the forest, rising evenly (no climbing). Forest covers the
     ground away from the town, part way up the mountains: thinner, with dense clumps and
@@ -296,6 +298,7 @@ BROOK_T = 5.5         # how far down the river the brook forks off it
 BROOK_FALL = 0.7      # how much its bed falls to its drain (meters)
 BROOK_WIND, BROOK_BENDS = 1.8, 3   # how far it winds from a straight line, and how many times
 BROOK_BED = 0.9      # how far its bed's below the river's banks where it forks, at its head
+FISSURE_AT = (5, 3)   # about where the creeper fissure is, from the cave mouth (rows down, columns east)
 BROOK_HEAD = 5        # its head: cut from so far along it (hexes) up to the river (see main)
 BROOK_UNDER = 0.6     # how far under its banks its water stands at most (where its head meets the river)
 EDGE_CUT, MIDDLE_CUT, BROOK_CUT = 0.8, 2.3, 0.4   # how deep the river's edges and middle are cut, and the brook (see the legend)
@@ -988,6 +991,8 @@ def main(out):
         'P': ({'stream': 'river', 'depth': 2.3, 'bridge': 'stone_bridge'}, 'the stone bridge, over the river\'s middle'),
         'w': ({'stream': 'river', 'depth': BROOK_CUT}, 'the brook, a fork of the river'),
         '%': ({'stream': 'river', 'depth': BROOK_CUT, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
+        'K': ({'solid': 'granite_boulder', 'fixture': 'creeper_fissure', 'chance': 100},
+              'a creeper fissure in the cove, by the cave mouth: creepers crawl out of it'),
     }
 
     # The chasm, as high as the lowest ground on its rim: it's drawn a few meters below
@@ -1129,6 +1134,19 @@ def main(out):
     for k in feet:
         assert k in walked, ('a trail\'s foot can\'t be walked to from the town', k)
 
+    # A creeper fissure below the cave mouth (Maynard, 12-11: the first of the creature
+    # generators): the rock nearest FISSURE_AT from the mouth (where Maynard put it: its
+    # first cell), off the paths and the brook, with open ground all round it (where its
+    # creepers come up), and not by the mouth's face (the cells you step into it from)
+    mouth_at = next(k for k, ch in grid.items() if ch == '=')
+    target = world(mouth_at[0] + FISSURE_AT[0], mouth_at[1] + FISSURE_AT[1])
+    face = {gstep(k, 2) for k in (mouth_at, gstep(mouth_at, 1))}
+    by_face = face | {n for k in face for n in neighbors(*k)}
+    fissure = min((k for k in grid if grid[k] == 'g' and k not in by_face and
+                   all(grid.get(n, ' ') in 'g.,tTfG' for n in neighbors(*k))),
+                  key=lambda k: math.dist(world(*k), target))
+    grid[fissure] = 'K'
+
     # The mountains: as high as they like (they can't be climbed), but at least 3 m above
     # what's next to them (as its height's written: see digit), rising into the range,
     # rolling up and down along it; the cave mouth in high rock, and the edge of the
@@ -1227,11 +1245,11 @@ def main(out):
     w('\t// its channel, into a lake with an island, and out of it, winding, to the edge of a chasm;')
     w('\t// the town beside it, round its square, its buildings joined by paths, a cliff along')
     w('\t// its south edge (and a few in the forest); the cave mouth in the mountains,')
-    w('\t// with a brook, a fork of the river, running into it; and a stone bridge high across')
-    w('\t// the river\'s canyon, trails winding up to it. How high each cell is, is in the')
-    w('\t// layout\'s heights: its floor at 0, as the Caverns\' start is.')
-    w('\t// No enemy comes into it (see js/hc/model/GameMap.js: safe).')
-    w('\t"safe":true,')
+    w('\t// with a brook, a fork of the river, running into it, and a creeper fissure in the cove')
+    w('\t// in front of it, spawning creepers (see js/hc/model/map/spawn/LocalizedSpawnGenerator.js);')
+    w('\t// and a stone bridge high across the river\'s canyon, trails winding up to it. How high')
+    w('\t// each cell is, is in the layout\'s heights: its floor at 0, as the Caverns\' start is.')
+    w('\t// It isn\'t safe (Maynard, 12-11): the creepers come out, and the Caverns\' enemies can.')
     w('\t"tileGenerator":{')
     w('\t\t"type":"layout", "baseSolid":"earth", "bottom":%g, "ceiling":%g,' % (math.floor(base - 4), math.ceil(top + 1)))
     w('\t\t// The river: from its spring in the canyon, winding through the valley, through the')
@@ -1274,7 +1292,7 @@ def main(out):
     w('\t"goals":[')
     w('\t\t{')
     w('\t\t\t"name":"Find the cave entrance",')
-    w('\t\t\t"description":"Far north of town, a cave leads down into the dark from the mountains at the valley\'s end, east of where the river comes down out of them. A path winds north to the little cove in front of it, where a brook from the river runs into the ground.",')
+    w('\t\t\t"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",')
     w('\t\t\t"expression":"bridgesFound >= 1",')
     w('\t\t\t"lockOnSuccess":true,')
     w('\t\t\t"xp":25')

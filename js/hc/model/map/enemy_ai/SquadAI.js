@@ -38,17 +38,26 @@
     attack there would be a step; a climb fails, so the piece isn't where the plan has it)
     is made again from there. Far-away squads just march as a block, unless one of their
     pieces could shoot (or throw at) one of your pieces, or one that has run out has
-    missiles to go after. */
+    missiles to go after.
+    
+    A squad leashed to a creature generator (Maynard, 12-11: what one spawned; see
+    Spawners.js) goes after only those of your pieces its leash lets it (near the
+    generator, or threatening it: Spawners.leashTargets), planning and marching by its
+    own distances to them; with none, it wanders near the generator (see wander). */
 (pkg => {
     'use strict';
     
     const {
         attrs:{num},
-        euclid2, PIECE_TYPES
+        euclid2, hex, PIECE_TYPES
     } = pkg,
         
         // The movement modes squads plan with near the player (see expand, in planSquad).
-        PLAN_MODES = ['fixed', 'free'];
+        PLAN_MODES = ['fixed', 'free'],
+        
+        // How many of its turns a squad wandering near its creature generator rests (see
+        // wander).
+        WANDER_REST = 0.5;
     
     pkg.SquadAI = new JS.Class('SquadAI', pkg.EnemyAI, {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -113,8 +122,18 @@
                         const squad = this.game.group(root),
                             budget = budgetOf(squad);
                         if (!budget) continue;
-                        const near = front(squad) <= this.attrs.planRange || this.canShoot(squad, players) ||
-                            this.scavenging(squad);
+                        // A squad leashed to a creature generator (see Spawners.js) goes after
+                        // only those of your pieces its leash lets it, by its own distances to
+                        // them; with none, it wanders near the generator (see wander).
+                        const leash = this.game.leashOf(root),
+                            targets = leash ? this.game.leashTargets(root) : players;
+                        if (!targets.length) {
+                            this.wander(root);
+                            continue;
+                        }
+                        const sf = leash ? this.game.distanceField(targets, 30, true, squad) : field,
+                            near = Math.min(...squad.map(p => sf.get(this.game.key(p.x, p.y)) ?? Infinity)) <=
+                                this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
                         if (near) {
                             // Patience: the longer a nearby squad goes without landing a hit, the
                             // less it cares about exposure, so it can't hang back forever.
@@ -122,7 +141,7 @@
                                 caution = Math.max(0, 1 - idle / Math.max(1, this.attrs.patience)),
                                 hpBefore = this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0),
                                 nBefore = this.game.piecesOf('player').length;
-                            let plan = this.planSquad(squad, budget, field, caution),
+                            let plan = this.planSquad(squad, budget, sf, caution),
                                 next = 0,
                                 fresh = true,
                                 ok = true;
@@ -140,7 +159,7 @@
                                     ok = !fresh && this.game.pieces.has(root.id);
                                     if (ok) {
                                         const rest = this.game.group(root);
-                                        plan = this.planSquad(rest, budgetOf(rest), field, caution);
+                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution);
                                         next = 0;
                                         fresh = true;
                                     }
@@ -153,7 +172,7 @@
                                     if (ok && m && !m.attack && this.game.pieces.has(pc.id) &&
                                         this.game.pieces.has(root.id) && (pc.x !== m.x || pc.y !== m.y)) {
                                         const rest = this.game.group(root);
-                                        plan = this.planSquad(rest, budgetOf(rest), field, caution);
+                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution);
                                         next = 0;
                                         fresh = true;
                                     }
@@ -164,7 +183,7 @@
                                 this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0) < hpBefore;
                             if (this.game.pieces.has(root.id)) root.idle = hit ? 0 : idle + 1;
                         } else {
-                            this.marchSquad(root, field);
+                            this.marchSquad(root, sf, targets);
                         }
                     }
                 }
@@ -242,20 +261,20 @@
         },
         
         // Far from the player: step the squad one cell along the shortest path (see
-        // distanceField), keeping its shape (fixed) if that gets it closer, or else letting
+        // distanceField) to targets (your pieces, if not given: what it's going to), keeping
+        // its shape (fixed) if that gets it closer, or else letting
         // it give (follow, then free) to get through tight places. If no step gets it closer
         // (a line of holes in the way, say), a piece next to a shut door on the way opens
         // it, or else one of its pieces jumps, if that gets
         // the squad's nearest piece closer, or else its pieces closer in all: so the rest
         // can follow the first over. Only with the action points for it: a leader without
         // them doesn't step, but the others may jump.
-        marchSquad: function(root, field) {
+        marchSquad: function(root, field, targets = this.game.piecesOf('player')) {
             const game = this.game,
-                players = game.piecesOf('player'),
                 fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
                 members = this.game.group(root),
                 cur = Math.min(...members.map(fd)),
-                t = players.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b);
+                t = targets.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b);
             let best = null,
                 bestKey = [cur, game.cellDist(root, t) * 1000 + euclid2(root, t)];
             for (const mode of this.game.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
@@ -338,6 +357,41 @@
             if (best) {
                 const cost = this.game.moveCost(root, best);
                 if (this.game.act(root, best.x, best.y, best.mode)) this.game.spend(root, cost);
+            }
+        },
+        
+        /*  A squad leashed to a creature generator with none of your pieces to go after
+            (see Spawners.js) wanders near it: back toward it while it's further from it than
+            its top piece's wander, a step a turn; else ambling, resting WANDER_REST of its
+            turns, and the rest stepping toward a cell within its wander of the generator,
+            picked at random (root.roam, saved with it), a step a turn, till it gets there (or
+            can't get there: then another, another turn). It doesn't open doors or break
+            anything on the way. */
+        wander: function(root) {
+            const g = this.game,
+                leash = g.leashOf(root),
+                home = {x:leash.x, y:leash.y},
+                rng = g.rngFor('wander', root.id, g.turn);
+            let goal = home;
+            if (g.cellDist(root, home) <= leash.wander) {
+                if (root.roam && root.x === root.roam.x && root.y === root.roam.y) delete root.roam;
+                if (rng() < WANDER_REST) return;
+                if (!root.roam) {
+                    const cells = hex.disk(home.x, home.y, leash.wander)
+                        .filter(c => g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y) && !g.isHarm(c.x, c.y));
+                    if (!cells.length) return;
+                    const c = cells[Math.floor(rng() * cells.length)];
+                    root.roam = {x:c.x, y:c.y};
+                }
+                goal = root.roam;
+            } else {
+                delete root.roam;
+            }
+            const field = g.distanceField([goal], leash.wander + leash.aggro, false, []);
+            if (field.get(g.key(root.x, root.y)) === undefined) {
+                delete root.roam;
+            } else {
+                this.marchSquad(root, field, [goal]);
             }
         },
         

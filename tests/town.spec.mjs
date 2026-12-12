@@ -2,8 +2,9 @@ import {test, expect} from '@playwright/test';
 import {startGame, readData} from './helpers.mjs';
 
 /*  The town (data/gamemap/town.json5): where a new game starts, laid out by hand (see
-    js/hc/model/map/tile/LayoutTileGenerator.js), safe from enemies (see GameMap.js: safe),
-    its cave mouth a level bridge to the Caverns. */
+    js/hc/model/map/tile/LayoutTileGenerator.js), its cave mouth a level bridge to the
+    Caverns, a creeper fissure below it (see Spawners.js). It isn't safe from enemies any
+    more (Maynard, 12-11; see GameMap.js: safe). */
 test.beforeEach(async ({page}) => {
     await startGame(page);
 });
@@ -39,6 +40,30 @@ test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mou
     expect(r.description).toMatch(/north/);
 });
 
+test('a creeper fissure below the cave mouth: creepers crawl out of it once you\'re near, and keep near it', async ({page}) => {
+    const r = await inTown(page, (g, town) => {
+        const map = g.gameMap, core = g.getPlayerCore(),
+            fissures = [...map.fixtures.values()].filter(f => f.subtype === 'creeper_fissure' && map.has(f.x, f.y)),
+            f = fissures[0],
+            turns = n => {
+                for (let i = 0; i < n; i++) g.endPlayerTurn();
+            },
+            out = {fissures:fissures.length, fromMouth:g.cellDist(f, town.bridge.cells[0]),
+                onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path'};
+        turns(6);
+        out.far = g.piecesOf('enemy').length;
+        // (Your core 13 from it: near enough to stir it, out of their reach)
+        const spot = hc.hex.disk(f.x, f.y, 13).find(c => g.cellDist(c, f) === 13 && g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y));
+        [core.x, core.y] = [spot.x, spot.y];
+        g.placed(core);
+        turns(16);
+        const creepers = g.piecesOf('enemy').filter(e => e.enemyId === 'creeper' && e.leash);
+        return {...out, creepers:creepers.length, strayed:creepers.filter(e => g.cellDist(e, f) > e.leash.wander).length};
+    });
+    expect(r).toEqual({fissures:1, fromMouth:expect.any(Number), onPath:false, far:0, creepers:2, strayed:0});
+    expect(r.fromMouth).toBeLessThan(8);
+});
+
 test('the town is where a game starts: the default map, and the first a game can start in; the Caverns are reached from it', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(idx => done({
         first:idx.maps.find(m => m.origin)?.id, caverns:idx.maps.find(m => m.id === 'caverns').origin ?? false
@@ -48,7 +73,7 @@ test('the town is where a game starts: the default map, and the first a game can
     expect(text).toMatch(/"defaultMap":"town"/);
 });
 
-test('a new game in the town: your core at the general store\'s counter; no enemies, a safe map, its forge and font', async ({page}) => {
+test('a new game in the town: your core at the general store\'s counter; no enemies, not a safe map, its forge and font', async ({page}) => {
     const r = await inTown(page, g => {
         const c = g.getPlayerCore(), map = g.gameMap,
             near = hc.hex.dirs.map(([dx, dy]) => map.mapCells.fixture(c.x + dx, c.y + dy)?.subtype).filter(Boolean),
@@ -56,7 +81,7 @@ test('a new game in the town: your core at the general store\'s counter; no enem
         return {map:map.id, safe:map.safe, near, enemies:g.piecesOf('enemy').filter(e => e.mapId === 'town').length,
             forge:kinds.has('forge'), font:kinds.has('font'), trees:kinds.has('tree'), bridge:kinds.has('wooden_bridge')};
     });
-    expect(r).toEqual({map:'town', safe:true, near:['store_counter'], enemies:0, forge:true, font:true, trees:true, bridge:true});
+    expect(r).toEqual({map:'town', safe:false, near:['store_counter'], enemies:0, forge:true, font:true, trees:true, bridge:true});
 });
 
 test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out from their start down a winding tunnel; your core walks through it', async ({page}) => {
@@ -83,6 +108,8 @@ test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out
 
 test('a safe map: no enemy steps or jumps into it, or goes after what\'s there; your pieces can, and a map that isn\'t, they can', async ({page}) => {
     const r = await inTown(page, (g, town, caverns) => {
+        // (The town, made safe: it isn't any more, Maynard, 12-11)
+        g.gameMap.safe = true;
         const core = g.getPlayerCore(), [ex, ey] = caverns.front[0],
             e = g.addPiece('core', 'enemy', ex, ey),
             into = p => g.legalMoves(p, 'fixed', false).filter(m => g.mapAt(m.x, m.y)?.id === 'town').length,

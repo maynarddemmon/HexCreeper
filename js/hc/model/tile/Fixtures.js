@@ -128,6 +128,22 @@
       buffer being one of its map's (see Flow.js: Running water). Which buffer, and its
       rate if not its kind's, are the fixture's own (f.buffer, f.rate: what the map's file
       gives it, see parsePlacedFixtures).
+    - spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
+      "wanderRange", "aggroRange", "protectGenerator", "activeRange"}: it's a creature
+      generator (Maynard, 12-11, after Gauntlet's: see LocalizedSpawnGenerator.js), making
+      enemies near it while one of your pieces is near, till it's broken. spawns: an enemy
+      or group id (see Enemies.js), or {id:weight} to pick one from each time; spawnRate:
+      the turns between them (default 4), or a formula of spawnCount (how many it's made),
+      activeCount (how many of them are alive) and level (your highest piece's level);
+      maxSpawned, the most it makes (default 0: no limit); maxActive, the most of them
+      alive at once (default 3; 0, no limit: it waits till one's dead); spawnDistance
+      ([min, max], default [0, 1]): how far from it they come up; wanderRange ([3, 6])
+      and aggroRange ([8, 12]): how far from it each wanders, with none of your pieces to
+      go after, and how far from it one of yours can be for it to go after it (each rolled
+      from the range for each, see Spawners.js); protectGenerator (0 to 100, default 50):
+      how many in a hundred of them guard it (go after what threatens it, however far);
+      activeRange (default 15): how near it one of your pieces has to be for it to make
+      any.
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
       other; it must be orientable): a deck a piece stands on, over whatever's under it (a
       hole, a liquid, mud: what it steps onto is the deck, see Terrain.moveCostAt, and it's
@@ -161,6 +177,8 @@
         {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
+        // (What a spawner's spawnRate can be a formula of: see spawner)
+        SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
         CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
@@ -294,6 +312,34 @@
         parseFlow = v => v === undefined ? null : pkg.isObj(v) && nonNeg(v.rate ?? 0) ?
             {rate:v.rate ?? 0} : undefined,
         
+        /*  A kind's spawner (see spawner), {spawns:{id:weight}, spawnRate (a number or a
+            formula of SPAWNER_VARS), maxSpawned, maxActive, spawnDistance, wanderRange,
+            aggroRange ({min, max} each), protectGenerator, activeRange}, with the defaults:
+            null without one, undefined if it doesn't make sense (an enemy or group that
+            isn't known is warned of once the data's in: see Maps.js). */
+        parseSpawner = v => {
+            if (v === undefined) return null;
+            if (!pkg.isObj(v)) return undefined;
+            const spawns = typeof v.spawns === 'string' && !!v.spawns ? {[v.spawns]:1} :
+                    pkg.isObj(v.spawns) && Object.values(v.spawns).some(w => w > 0) &&
+                    Object.values(v.spawns).every(w => Number.isFinite(w) && w >= 0) ? {...v.spawns} : null,
+                span = (s, min, max) => s === undefined ? {min, max} : parseSpan(s),
+                out = {
+                    spawns,
+                    spawnRate:parseFormula(v.spawnRate, 4, SPAWNER_VARS),
+                    maxSpawned:v.maxSpawned ?? 0,
+                    maxActive:v.maxActive ?? 3,
+                    spawnDistance:span(v.spawnDistance, 0, 1),
+                    wanderRange:span(v.wanderRange, 3, 6),
+                    aggroRange:span(v.aggroRange, 8, 12),
+                    protectGenerator:v.protectGenerator ?? 50,
+                    activeRange:v.activeRange ?? 15
+                };
+            return spawns && out.spawnRate !== undefined && isNatNum(out.maxSpawned) && isNatNum(out.maxActive) &&
+                out.spawnDistance && out.wanderRange && out.aggroRange && isNatNum(out.protectGenerator) &&
+                out.protectGenerator <= 100 && isIntOfAtLeast(out.activeRange, 1) ? out : undefined;
+        },
+        
         // [min, max] as {min, max}, or null.
         parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
             {min:v[0], max:v[1]} : null,
@@ -351,6 +397,7 @@
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
+                    spawner:parseSpawner(e.spawner),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[DAMAGE_BLUDGEONING]:1} : null),
                     height:Array.isArray(e.height) ? e.height[1] : e.height ?? 0,
                     heights:Array.isArray(e.height) ? [...e.height] : null
@@ -405,6 +452,10 @@
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
+                    ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
+                        'spawnRate (turns, or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
+                        '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
+                        'numbers), protectGenerator (0 to 100), activeRange (at least 1)}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
                     ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories)}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
@@ -422,6 +473,7 @@
         FALLBACK = parseFixture({type:FIXTURE_FEATURE});
     
     pkg.fixtures = new Subtypes('fixture', parseFixture);
+    pkg.SPAWNER_VARS = SPAWNER_VARS;
     
     /*  The kinds of fixture of a type, as {value, label} options (for a map component's
         attrs: see ProximityTileGenerator.js and CavernsTileGenerator.js), with none ('')
@@ -582,11 +634,17 @@
             it: see Combat.hitDamage),
             knocking off its material's debris (see
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
-            see removeFixture, leaving what its kind breaksInto on the ground there). */
+            see removeFixture, leaving what its kind breaksInto on the ground there). A
+            creature generator struck by a piece of yours keeps which, and when (f.hitBy,
+            f.hitAt: what it spawns guards it, see Spawners.js). */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
                 this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
             let broken = false;
+            if (this.fixtureType(f).spawner && attacker?.owner === 'player') {
+                f.hitBy = attacker.id;
+                f.hitAt = this.turn;
+            }
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
                 const spores = this.fixtureType(f).spores;

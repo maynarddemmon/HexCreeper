@@ -1,0 +1,100 @@
+/*  A creature generator's spawning (Maynard, 12-11, after Gauntlet's generators): a
+    fixture whose kind has a spawner (see Fixtures.js: spawner) makes enemies near it while
+    one of your pieces is near, till it's broken. Each turn of its map (see
+    Spawners.tickSpawners) it's one of these, made for the fixture, working in its map's own
+    cells as the map's spawn generators do (see MapComponent.js); what it keeps is on the
+    fixture, saved with it: spawned, how many it's made, and spawnIn, the turns till the
+    next.
+    
+    While one of your pieces is within its activeRange (on its map, or through a level
+    bridge), its countdown goes down a turn, unless as many of what it's made are alive as
+    its maxActive (on any map; 0, no limit): then it waits till one's dead. At 0 it spawns
+    what its spawns picks (by weight) on the first free cell (see SpawnGenerator.spawnGroup:
+    clear of your pieces) of those within its spawnDistance of it, in a random order, so you
+    can see it come up; and its countdown is its spawnRate again (turns, or a formula of
+    spawnCount, how many it's made, activeCount, how many of them are alive, and level, your
+    highest piece's level; at least 1). With nowhere to put it (your pieces too near, say),
+    it tries again next turn. The first time it's active its countdown starts at its
+    spawnRate. Once it's made its maxSpawned (0, no limit) it makes no more.
+    
+    What it spawns is leashed to it (piece.leash, saved with the piece: see Spawners.js):
+    {x, y}, its cell, where it is in the world; and each piece's own wander and aggro,
+    rolled from its wanderRange and aggroRange, and guard, whether it guards it (its
+    protectGenerator in a hundred of them). */
+(pkg => {
+    'use strict';
+    
+    const {hexDist, rollBetween, SPAWNER_VARS} = pkg,
+        RATE_MAX = 1000000; // (A spawnRate that comes to more, or to nothing: this many turns)
+    
+    pkg.LocalizedSpawnGenerator = new JS.Class('LocalizedSpawnGenerator', pkg.SpawnGenerator, {
+        // Life Cycle //////////////////////////////////////////////////////////
+        /*  For fixture f, in map in play m, in game. */
+        initialize: function(game, m, f) {
+            this.callSuper(game, {});
+            this.mapCells = m.mapCells;
+            this.fixture = f;
+            this.spawner = game.fixtureType(f).spawner;
+        },
+        
+        // Methods /////////////////////////////////////////////////////////////
+        /*  Its turn (see above): the pieces it spawned, or null. */
+        tick: function() {
+            const f = this.fixture,
+                s = this.spawner,
+                mc = this.mapCells,
+                home = mc.where(f);
+            if (!s || (s.maxSpawned && (f.spawned ?? 0) >= s.maxSpawned) ||
+                !mc.nearPlayers().some(p => mc.cellDist(p, home) <= s.activeRange)) return null;
+            f.spawned ??= 0;
+            f.spawnIn ??= this.rate();
+            if (s.maxActive && this.activeCount() >= s.maxActive) return null;
+            f.spawnIn = Math.max(0, f.spawnIn - 1);
+            if (f.spawnIn > 0) return null;
+            const rng = this.game.rngFor('spawner', f.x, f.y, f.spawned),
+                id = pkg.attrs.pick(s.spawns, rng),
+                pieces = id ? this.spawnGroup(id, this.spots(rng)) : null;
+            if (pieces) {
+                f.spawned++;
+                for (const p of pieces) {
+                    p.leash = {
+                        x:f.x, y:f.y,
+                        wander:rollBetween(s.wanderRange.min, s.wanderRange.max, rng),
+                        aggro:rollBetween(s.aggroRange.min, s.aggroRange.max, rng),
+                        guard:rng() * 100 < s.protectGenerator
+                    };
+                }
+                f.spawnIn = this.rate();
+            }
+            return pieces;
+        },
+        
+        /*  How many of what it's made are alive, on any map. */
+        activeCount: function() {
+            const f = this.fixture;
+            return [...this.game.pieces.values()].filter(p => p.leash?.x === f.x && p.leash.y === f.y).length;
+        },
+        
+        /*  The turns till it spawns again, by its spawnRate, from now: at least 1. */
+        rate: function() {
+            const s = this.spawner,
+                v = typeof s.spawnRate === 'number' ? s.spawnRate : pkg.attrs.evaluate(s.spawnRate, SPAWNER_VARS, {
+                    spawnCount:this.fixture.spawned ?? 0, activeCount:this.activeCount(), level:Math.max(1, this.game.maxLevel())
+                });
+            return Number.isFinite(v) ? Math.min(RATE_MAX, Math.max(1, Math.round(v))) : RATE_MAX;
+        },
+        
+        /*  Where what it spawns may come up (its map's cells): those within its
+            spawnDistance of it, in a random order (by rng). */
+        spots: function(rng) {
+            const {min, max} = this.spawner.spawnDistance,
+                home = this.mapCells.where(this.fixture),
+                cells = pkg.hex.disk(home.x, home.y, max).filter(c => hexDist(c, home) >= min).map(c => [c.x, c.y]);
+            for (let i = cells.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [cells[i], cells[j]] = [cells[j], cells[i]];
+            }
+            return cells;
+        }
+    });
+})(hc);

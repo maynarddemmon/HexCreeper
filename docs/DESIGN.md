@@ -25,6 +25,7 @@ Each topic is a file in `design/`:
 - [Quadrants and tiles](design/tiles.md)
 - [Caverns](design/caverns.md)
 - [Caverns spawning](design/caverns-spawning.md)
+- [Creature generators](design/creature-generators.md)
 - [Fog of war](design/fog-of-war.md)
 - [Enemy pathing and spawning](design/enemy-pathing.md)
 - [Maps](design/maps.md)
