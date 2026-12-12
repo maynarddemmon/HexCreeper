@@ -321,6 +321,10 @@ test('hovering a status effect\'s icon says what it is, and for how many more tu
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.addEffect(c, 'exhausted', 3);
+        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        const dagger = g.makeItem('dagger');
+        g.addItem(c, dagger);
+        dagger.equipped = true;
         hc.view.draw();
     });
     // (Its icon is drawn once it's loaded: then it's in effectHits.)
@@ -372,6 +376,10 @@ test('effects with the same icon (the cooldowns\' hourglass) share one, its tool
         const g = hc.app.game, c = g.getPlayerCore();
         g.addEffect(c, 'restless', 3);
         g.addEffect(c, 'wakeful', 1);
+        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        const dagger = g.makeItem('dagger');
+        g.addItem(c, dagger);
+        dagger.equipped = true;
         hc.view.draw();
     });
     await expect.poll(() => page.evaluate(() => {

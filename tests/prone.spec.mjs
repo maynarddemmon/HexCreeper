@@ -94,7 +94,7 @@ test('a step onto a slick cell may slip: prone, said and logged; prone, it crawl
     });
 });
 
-test('lay down and stand up (z): for half an action, and an action; prone, a third as tall; not standing under a low ceiling, nor lying where it would swim', async ({page}) => {
+test('lay down and stand up (Shift+L): for half an action, and an action; prone, a third as tall; not standing under a low ceiling, nor lying where it would swim', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {};
         g.gameMap.rules.apPool = '10';
@@ -126,12 +126,18 @@ test('lay down and stand up (z): for half an action, and an action; prone, a thi
     await openMenu(page);
     await expect(menuItem(page, T('btn-lay-down'))).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.keyboard.press('z');
+    await page.keyboard.press('Shift+L');
     expect(await page.evaluate(() => hc.app.game.isProne(hc.app.game.getPlayerCore()))).toBe(true);
     await openMenu(page);
     await expect(menuItem(page, T('btn-stand-up'))).toBeVisible();
     await page.keyboard.press('Escape');
+    await page.keyboard.press('Shift+L');
+    expect(await page.evaluate(() => hc.app.game.isProne(hc.app.game.getPlayerCore()))).toBe(false);
+    // (z is still a step, down and to the left)
+    const at = () => page.evaluate(() => [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]);
+    const before = await at();
     await page.keyboard.press('z');
+    await expect.poll(at).not.toEqual(before);
     expect(await page.evaluate(() => hc.app.game.isProne(hc.app.game.getPlayerCore()))).toBe(false);
 });
 

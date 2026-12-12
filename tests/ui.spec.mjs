@@ -200,7 +200,8 @@ test('the Center button turns following on and off, and shows which; S turns it 
     }
 });
 
-test('Esc cancels choosing where to place', async ({page}) => {
+// (Maynard, 12-12: Place is out of the menu for now, its key too: re-enable this with it)
+test.skip('Esc cancels choosing where to place', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await page.evaluate(() => {hc.app.game.setGold(100); hc.view.draw();});
@@ -357,13 +358,13 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
     expect(await page.evaluate(() => hc.view.menuOpen)).toBe(true);
     expect(await focused()).toMatch(/^Character/);
     await page.keyboard.press('ArrowUp');     // wraps round to the last item that can be used
-    expect(await focused()).toMatch(/^Tree/);
+    expect(await focused()).toMatch(/^Lay down/);
     await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Character/);
     await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Inventory/);
-    for (let i = 0; i < 12 && !/^Place/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
-    expect(await focused()).toMatch(/^Place/);
+    for (let i = 0; i < 12 && !/^Go to/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
+    expect(await focused()).toMatch(/^Go to/);
     // Its focus looks as hovering does (see .hc-Btn:focus-visible).
     const [focusedBg, blurredBg] = await page.evaluate(() => {
         const btn = document.activeElement, focused = getComputedStyle(btn).backgroundColor;
@@ -377,9 +378,9 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
         hc.view.draw();
     });
     await page.keyboard.press('Enter');
-    for (let i = 0; i < 12 && !/^Place/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 12 && !/^Go to/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');       // the focused item's
-    await expect(page.getByText(/Place piece: choose an empty cell/)).toBeVisible();
+    await expect(page.getByText(T('status-goto'))).toBeVisible();
     expect(await page.evaluate(() => [hc.view.menuOpen, hc.app.game.turn])).toEqual([false, 1]);
     // Space, with the menu open, ends the turn (no button takes it), and the menu stays open.
     await page.keyboard.press('Escape');

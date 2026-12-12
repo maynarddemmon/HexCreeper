@@ -106,21 +106,40 @@
         
         // Dig: the ground on the selected piece's cell or next to it (see Digging.js). Over
         // a cell it can dig, how likely it is to hit, what it does, and how much is left of
-        // the block it's at.
+        // the block it's at. With a shovel equipped, Shovel too (Maynard, 12-12: one action):
+        // a cell with something lying on it that it can shovel, that (see shovel, below);
+        // bare ground, it digs.
         dig:{
             status:sel => {
-                const h = V.hover;
-                if (!(sel && h && game.digTargets(sel).some(q => sameCell(q, h)))) return i18n('status-dig');
+                const h = V.hover,
+                    shovel = game.shovelOf(sel);
+                if (shovel > 0 && h && game.shovelSources(sel).some(q => sameCell(q, h))) {
+                    return i18n('status-shovel-from', formatWeight(shovel));
+                }
+                if (!(sel && h && game.digTargets(sel).some(q => sameCell(q, h)))) {
+                    return shovel > 0 ? i18n('status-dig-shovel', formatWeight(shovel)) : i18n('status-dig');
+                }
                 const {left, block} = game.digLeft(h.x, h.y);
                 return i18n('status-dig-at', chanceText(sel, null, game.digHitChance(sel, h.x, h.y)),
                     formatRange(game.digDamage(sel, h.x, h.y)), Math.round(left * 10) / 10, Math.round(block * 10) / 10,
                     formatDepth(pkg.Digging.BLOCK_MM));
             },
-            cells:sel => game.digTargets(sel),
-            click:(sel, c) => game.playerDig(sel, c.x, c.y)
+            cells:sel => {
+                const out = game.digTargets(sel);
+                for (const c of game.shovelSources(sel)) if (!out.some(q => sameCell(q, c))) out.push(c);
+                return out;
+            },
+            click:(sel, c) => {
+                if (game.shovelSources(sel).some(q => sameCell(q, c))) {
+                    V.mode = {id:'shovel', from:{x:c.x, y:c.y}};
+                    return false;
+                }
+                return game.playerDig(sel, c.x, c.y);
+            }
         },
         
-        // Shovel: from a cell (from, once it's chosen), then onto another (see Digging.js)
+        // Shovel: from a cell (from, once it's chosen: see dig, above), then onto another (see
+        // Digging.js)
         shovel:{
             status:(sel, mode) => i18n(mode.from ? 'status-shovel-to' : 'status-shovel-from', formatWeight(game.shovelOf(sel))),
             cells:(sel, mode) => mode.from ? game.shovelTargets(sel, mode.from.x, mode.from.y) : game.shovelSources(sel),

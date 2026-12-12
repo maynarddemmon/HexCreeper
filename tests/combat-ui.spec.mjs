@@ -92,6 +92,10 @@ test('a piece\'s status effects show as icons above it, where its bars are below
         hc.view.cam.size = 80;
         hc.app.centerOn(false);
         g.addEffect(g.getPlayerCore(), 'exhausted', 1);
+        // (A weapon in hand, so the icon there is the effect's, not the fist: see below)
+        const dagger = g.makeItem('dagger');
+        g.addItem(g.getPlayerCore(), dagger);
+        dagger.equipped = true;
         g.addPiece('core', 'enemy', 2, 0);
         g.addEffect(g.addPiece('core', 'enemy', -2, 0), 'exhausted', 1);
     });
@@ -99,6 +103,40 @@ test('a piece\'s status effects show as icons above it, where its bars are below
     await expect.poll(() => whiteAbove(0, 0)).toBeGreaterThan(5);
     expect(await whiteAbove(-2, 0)).toBeGreaterThan(5);
     expect(await whiteAbove(2, 0)).toBe(0);
+});
+
+test('a piece of yours with no weapon in hand has a fist over it', async ({page}) => {
+    // (Maynard, 12-12: so a weapon dropped doesn't go unnoticed. White pixels where the first
+    // icon goes above the core: see the test before.)
+    const white = () => page.evaluate(() => {
+        const V = hc.view, s = V.cam.size, [sx, sy] = V.cellCenter(0, 0),
+            size = Math.max(8, s * 0.2),
+            top = sy - s * (0.37 + hc.cfg.CORE_BORDER) - size;
+        V.stopPan();
+        V.render(performance.now());
+        const d = V.canvas.getContext('2d').getImageData(Math.round((sx - s / 2) * V.dpr), Math.round(top * V.dpr),
+            Math.round(size * V.dpr), Math.round(size * V.dpr)).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) n++;
+        return n;
+    });
+    await page.evaluate(() => {
+        hc.view.cam.size = 80;
+        hc.app.centerOn(false);
+        hc.app.game.selectedId = hc.app.game.playerCoreId;
+    });
+    // A dagger in hand: nothing; put away: the fist
+    await page.evaluate(() => {
+        const g = hc.app.game, dagger = g.makeItem('dagger');
+        g.addItem(g.getPlayerCore(), dagger);
+        dagger.equipped = true;
+    });
+    expect(await white()).toBe(0);
+    await page.evaluate(() => {
+        const c = hc.app.game.getPlayerCore();
+        hc.app.game.equippedIn(c, 'weapon').equipped = false;
+    });
+    await expect.poll(white).toBeGreaterThan(5);
 });
 
 test('a muted status effect shows in the character sheet, but has no icon; a hidden one shows in neither', async ({page}) => {
@@ -112,6 +150,10 @@ test('a muted status effect shows in the character sheet, but has no icon; a hid
         g.addEffect(c, 'cursed', 5);
         g.addEffect(c, 'marked', 5);
         g.selectedId = c.id;
+        // (A weapon in hand: no fist over it, see the test before)
+        const dagger = g.makeItem('dagger');
+        g.addItem(c, dagger);
+        dagger.equipped = true;
     });
     // Drawn once, and time for an icon drawn there to load, then look where they would go.
     await page.evaluate(() => hc.view.render(performance.now()));

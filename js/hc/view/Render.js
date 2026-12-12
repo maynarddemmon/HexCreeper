@@ -21,6 +21,7 @@
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
+        UNARMED_ICON = 'hand-fist',           // and with no weapon in hand (see drawEffects)
         LEVEL_UP_RINGS = 3,
         ENEMY_ARROW_SIZE = 0.75,     // an off-board enemy squad's arrow, of your core's
         ORIGIN_ARROW_SIZE = 0.75,    // and the map's origin's
@@ -311,7 +312,9 @@
         // (in the level up color), then an icon for
         // its status effects but muted and hidden ones (see Effects.js; one whose icon
         // hasn't loaded yet is skipped): one for those with the same icon (the cooldowns'
-        // hourglass, say), in the order the first of them comes,
+        // hourglass, say), in the order the first of them comes, then, if it's yours and
+        // has no weapon in hand, a fist (UNARMED_ICON: Maynard, 12-12, so a weapon dropped
+        // doesn't go unnoticed),
         // left to right from the left side of its hex (half a cell from its middle). Where
         // each icon is goes in V.effectHits, with what to say of it (of each effect it
         // stands for, a line: see GameView's tooltip).
@@ -333,6 +336,9 @@
                     byIcon.set(kind.icon, icon);
                     icons.push(icon);
                 }
+            }
+            if (p.owner === 'player' && !game.equippedIn(p, 'weapon')) {
+                icons.push([UNARMED_ICON, '--effect-icon', [i18n('effect-tip-unarmed')]]);
             }
             if (game.hasChoices(p)) {
                 icons.unshift([STAT_POINTS_ICON, '--level-up']);

@@ -4,6 +4,9 @@ import {startGame, clearBoard} from './helpers.mjs';
 // The status line, saying this.
 const status = (page, text) => page.getByText(text, {exact:true}).filter({visible:true});
 
+// (Maynard, 12-12: Snake and Tree are out of the menu for now, their keys too: the tests
+// start them through the app: see App.formation)
+
 // An empty board that stays empty, the core at (0, 0) with seven pieces linked to it as a
 // complete binary tree (the core, two below it, four below those), plenty of gold and
 // moves, and animation off.
@@ -39,11 +42,11 @@ const shape = page => page.evaluate(() => {
     };
 });
 
-test('Snake (Shift+N) gets the swarm into a single chain, the selected piece at its end', async ({page}) => {
+test('Snake gets the swarm into a single chain, the selected piece at its end', async ({page}) => {
     expect(await shape(page)).toEqual({pieces:7, mostKids:2, rank:3, head:true});
     // Lead from a piece in the middle: a, below the core.
     await page.evaluate(() => {hc.app.game.selectedId = hc.app.game.pieceAt(1, 0).id;});
-    await page.keyboard.press('Shift+N');
+    await page.evaluate(() => hc.app.formation('snake'));
     await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
     expect(await shape(page)).toEqual({pieces:7, mostKids:1, rank:1, head:true});
     expect(await page.evaluate(() => {
@@ -54,18 +57,18 @@ test('Snake (Shift+N) gets the swarm into a single chain, the selected piece at 
     })).toBe(7);
 });
 
-test('Tree (Shift+T) gets a snake back into a tree, with the highest rank for its size', async ({page}) => {
-    await page.keyboard.press('Shift+N');
+test('Tree gets a snake back into a tree, with the highest rank for its size', async ({page}) => {
+    await page.evaluate(() => hc.app.formation('snake'));
     await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
     expect((await shape(page)).rank).toBe(1);
-    await page.keyboard.press('Shift+T');
+    await page.evaluate(() => hc.app.formation('tree'));
     await expect(page.getByText(/^Getting into formation/).filter({visible:true})).toBeVisible();
     await expect(status(page, 'In formation.')).toBeVisible({timeout:30000});
     expect(await shape(page)).toEqual({pieces:7, mostKids:2, rank:3, head:true});
 });
 
 test("getting into formation stops at a key, and says so when it can't", async ({page}) => {
-    await page.keyboard.press('Shift+N');
+    await page.evaluate(() => hc.app.formation('snake'));
     await page.keyboard.press('Escape');
     await expect(status(page, 'In formation.')).toHaveCount(0);
     // Just the core and a piece either side of it, walled in, the one at (-1, 0) cut loose
@@ -84,7 +87,7 @@ test("getting into formation stops at a key, and says so when it can't", async (
         g.recomputeRanks();
         g.selectedId = g.playerCoreId;
     });
-    await page.keyboard.press('Shift+N');
+    await page.evaluate(() => hc.app.formation('snake'));
     await expect(status(page, "Can't get into formation from here.")).toBeVisible({timeout:20000});
 });
 
@@ -106,7 +109,7 @@ test('getting into formation waits for the points for a step onto dear going, mo
             p.ap = 120;
         }
     });
-    await page.keyboard.press('Shift+N');
+    await page.evaluate(() => hc.app.formation('snake'));
     await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
     expect(await shape(page)).toEqual({pieces:3, mostKids:1, rank:1, head:true});
 });

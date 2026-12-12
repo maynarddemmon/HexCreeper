@@ -18,7 +18,7 @@
         - it stands up (playerStandUp) for the standUpCost rule's action points, if
           there's room for it at its full height (see Terrain.roomFor); one of yours
           lies down (playerLayDown) for the layDownCost rule's, unless it would have to
-          swim. The menu's Lay down and Stand up (z) toggle it.
+          swim. The menu's Lay down and Stand up (Shift+L) toggle it.
         - it's the proneHeight rule's share as tall (see Characters.heightOf): it sees
           and reaches less, fits under lower ceilings, and is deeper in any liquid (it
           wades and swims sooner).

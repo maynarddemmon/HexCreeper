@@ -473,17 +473,17 @@
                     enabled:can('use'),
                     run:choose('use')
                 },{
+                    // Dig, or with a shovel equipped, Shovel: one action (Maynard, 12-12), its
+                    // mode both, a click on what lies loose shovelling it, on bare ground
+                    // digging it (see BoardModes.js, dig)
                     id:'dig',
-                    label:() => i18n('btn-dig'),
-                    tip:() => i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
-                    enabled:can('dig'),
+                    label:() => i18n(game.shovelOf(sel()) > 0 ? 'btn-shovel' : 'btn-dig'),
+                    tip:() => game.shovelOf(sel()) > 0 ?
+                        i18n('tip-dig-shovel', formatWeight(game.shovelOf(sel())), formatDepth(pkg.Digging.BLOCK_MM),
+                            formatDepth(pkg.Digging.DEEP_MM)) :
+                        i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
+                    enabled:() => can('dig')() || can('shovel')(),
                     run:choose('dig')
-                },{
-                    id:'shovel',
-                    label:() => i18n('btn-shovel'),
-                    tip:() => i18n('tip-shovel', formatWeight(game.shovelOf(sel()))),
-                    enabled:can('shovel'),
-                    run:choose('shovel')
                 },{
                     id:'rally',
                     label:() => i18n('btn-rally'),
@@ -546,46 +546,49 @@
                         if (game.playerToggleProne(sel())) gameView.afterTurn();
                         draw();
                     }
-                },
-                
-                // Squad Organization
-                {
-                    id:'place',
-                    label:() => i18n('btn-place', game.placeCost()),
-                    tip:() => i18n('tip-place', game.placeCost()),
-                    enabled:() => !game.over && game.canAffordPlace() && !!sel() && game.placeCells(sel()).length > 0,
-                    run:choose('place')
-                },{
-                    id:'attach',
-                    label:() => i18n('btn-attach'),
-                    tip:() => i18n('tip-attach'),
-                    enabled:can('attach'),
-                    run:choose('attach')
-                },{
-                    id:'detach',
-                    label:() => i18n('btn-detach'),
-                    tip:() => i18n('tip-detach'),
-                    enabled:can('detach'),
-                    run:() => {
-                        if (game.playerDetach(sel())) gameView.afterTurn();
-                        draw();
-                    }
-                },
-                
-                // Squad Formations
-                {
-                    id:'snake',
-                    label:() => i18n('btn-snake'),
-                    tip:() => i18n('tip-snake'),
-                    enabled:() => !game.over && !!sel(),
-                    run:() => startNav('snake')
-                },{
-                    id:'tree',
-                    label:() => i18n('btn-tree'),
-                    tip:() => i18n('tip-tree'),
-                    enabled:() => !game.over && !!sel(),
-                    run:() => startNav('tree')
                 }
+                
+                // (Maynard, 12-12: Place, Attach, Detach, Snake and Tree are out of the menu for now,
+                // their keys too (see MENU_KEYS), all the code behind them kept: to re-enable them,
+                // uncomment these, after a comma)
+                // // Squad Organization
+                // {
+                //     id:'place',
+                //     label:() => i18n('btn-place', game.placeCost()),
+                //     tip:() => i18n('tip-place', game.placeCost()),
+                //     enabled:() => !game.over && game.canAffordPlace() && !!sel() && game.placeCells(sel()).length > 0,
+                //     run:choose('place')
+                // },{
+                //     id:'attach',
+                //     label:() => i18n('btn-attach'),
+                //     tip:() => i18n('tip-attach'),
+                //     enabled:can('attach'),
+                //     run:choose('attach')
+                // },{
+                //     id:'detach',
+                //     label:() => i18n('btn-detach'),
+                //     tip:() => i18n('tip-detach'),
+                //     enabled:can('detach'),
+                //     run:() => {
+                //         if (game.playerDetach(sel())) gameView.afterTurn();
+                //         draw();
+                //     }
+                // },
+                //
+                // // Squad Formations
+                // {
+                //     id:'snake',
+                //     label:() => i18n('btn-snake'),
+                //     tip:() => i18n('tip-snake'),
+                //     enabled:() => !game.over && !!sel(),
+                //     run:() => startNav('snake')
+                // },{
+                //     id:'tree',
+                //     label:() => i18n('btn-tree'),
+                //     tip:() => i18n('tip-tree'),
+                //     enabled:() => !game.over && !!sel(),
+                //     run:() => startNav('tree')
+                // }
             ].map(it => ({
                 ...it,
                 key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id),
@@ -696,10 +699,14 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            p:'place', v:'swap', j:'jump', l:'attach', b:'detach', f:'attack', u:'use', D:'dig', M:'shovel', r:'rally',
-            R:'rest', S:'sleep', z:'prone',
+            // (Maynard, 12-12: Place (p), Attach (l), Detach (b), Snake (N) and Tree (T) are out
+            // of the menu for now, their keys too: re-enable them with their items, in
+            // menuItems)
+            // p:'place', l:'attach', b:'detach', N:'snake', T:'tree',
+            v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
+            R:'rest', S:'sleep', L:'prone',
             h:'sheet',
-            i:'inventory', g:'goto', o:'explore', N:'snake', T:'tree', t:'throw'
+            i:'inventory', g:'goto', o:'explore', t:'throw'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
@@ -1352,6 +1359,11 @@
         
         /*  Go to: the selected piece sets off for cell c. */
         goTo: c => {startNav('goto', [c.x, c.y]);},
+        
+        /*  Snake or Tree (kind 'snake' or 'tree'): the selected piece's swarm gets into
+            formation (see AutoPilot.js). (Maynard, 12-12: they're out of the menu for now:
+            see menuItems; the tests start them so.) */
+        formation: kind => {startNav(kind);},
         
         stepInto: (p, x, y, mode) => stepInto(p, x, y, mode),
         

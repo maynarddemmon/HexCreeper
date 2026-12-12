@@ -1,13 +1,14 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
-// The items' ids, each with its key; and their labels, as the game words them (Place's cost as
-// the test rules make it for two pieces of level 1; Lay down, as a piece standing has it)
+// The items' ids, each with its key; and their labels, as the game words them (Lay down, as a
+// piece standing has it). (Maynard, 12-12: Place, Attach, Detach, Snake and Tree are out of
+// the menu for now; Dig is Shovel too, with a shovel.)
 const IDS = [
     ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
-    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['shovel', '⇧M'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'],
-    ['prone', 'Z'], ['place', 'P'], ['attach', 'L'], ['detach', 'B'], ['snake', '⇧N'], ['tree', '⇧T']
-], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id, 5) + ` (${key})`);
+    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'],
+    ['prone', '⇧L']
+], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -39,11 +40,9 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
     // shovel; it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
-    // upper), and lie down. A piece can go next to a; it has a parent, so it can't attach,
-    // but can be detached. It can always get into formation.
+    // upper), and lie down.
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, true, true, true, true, false, false, false, false, true, false,
-        false, false
+        false, false, false, false, false, false, false, false, true, true, true, false, false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
@@ -111,7 +110,8 @@ test('Rally in the menu (or R) rallies the selected piece, if it\'s hurt', async
     expect(await rallying()).toEqual([false, true]);
 });
 
-test('Place in the menu (or P) offers only the empty cells next to the selected piece, and links the new piece to it', async ({page}) => {
+// (Maynard, 12-12: Place is out of the menu for now, its key too: re-enable this with it)
+test.skip('Place in the menu (or P) offers only the empty cells next to the selected piece, and links the new piece to it', async ({page}) => {
     await setUp(page);
     await openMenu(page);
     await menuItem(page, 'Place · 5').click();
@@ -161,9 +161,11 @@ test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or 
 test('the menu\'s items are what a piece can do on the board, as the game has it (but a move), and its own', async ({page}) => {
     await startGame(page);
     const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
-    // (The menu's own: looking at the piece, going by itself, throwing, placing a piece, formations)
-    const own = ['sheet', 'inventory', 'goto', 'explore', 'throw', 'place', 'snake', 'tree'];
-    expect([...actions.filter(id => id !== 'move'), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
+    // (The menu's own: looking at the piece, going by itself, throwing. Not Attach and
+    // Detach, out of the menu for now, as Place, Snake and Tree are: Maynard, 12-12; and
+    // Shovel's in Dig, with a shovel.)
+    const own = ['sheet', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'attach', 'detach', 'shovel'];
+    expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 
 test('each menu item with a key shows it after its label', async ({page}) => {
@@ -184,8 +186,8 @@ test('each menu item\'s tooltip ends with its key, from the same table as the ke
     const tips = Object.fromEntries(await page.locator('[role=menuitem]').evaluateAll(els => els.map(e => [e.textContent, e.title])));
     expect(tips['Jump (J)']).toBe(T('tip-jump') + ' (J)');
     expect(tips[T('btn-rest') + ' (⇧R)']).toMatch(/ \(Shift\+R\)$/);
-    expect(tips[T('btn-snake') + ' (⇧N)']).toBe(T('tip-snake') + ' (Shift+N)');
-    expect(tips[T('btn-tree') + ' (⇧T)']).toBe(T('tip-tree') + ' (Shift+T)');
+    expect(tips[T('btn-lay-down') + ' (⇧L)']).toMatch(/ \(Shift\+L\)$/);
+    expect(tips[T('btn-dig') + ' (⇧D)']).toMatch(/ \(Shift\+D\)$/);
     // (Each has its key once: a tooltip's text names none of its own)
     expect(Object.values(tips).every(t => / \((Shift\+)?[A-Z]\)$/.test(t) && !/\((Shift\+)?[A-Z]\) \(\S+\)$/.test(t))).toBe(true);
 });

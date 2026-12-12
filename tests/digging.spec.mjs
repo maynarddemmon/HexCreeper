@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, readData, cellOnPage, T} from './helpers.mjs';
+import {startGame, clearBoard, readData, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
 /*  Digging tools (a pickaxe, a sledgehammer, a shovel), digging down, and shoveling. See
     js/hc/model/Digging.js. On a cleared board (granite plain ground at 0), your core at
@@ -179,20 +179,27 @@ test('shoveling: what lies on one cell onto another, up to 9 kg, split as needed
     ]);
 });
 
-test('Dig (Shift+D) and Shovel (Shift+M): picked on the board', async ({page}) => {
+test('Dig (Shift+D), and with a shovel, Shovel too: what lies loose is shovelled, bare ground dug', async ({page}) => {
+    // (Maynard, 12-12: one action, its label by what's equipped)
     await page.evaluate(() => {
         const g = hc.app.game;
         window.floor(1, 0, 'earth');
-        window.wield('shovel');
         g.addItem(g.groundAt(0, 1, true), g.makeItem('rock', 2));
     });
     await page.evaluate(() => hc.app.centerOn(false));
+    await openMenu(page);
+    await expect(menuItem(page, T('btn-dig'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.wield('shovel'));
+    await openMenu(page);
+    await expect(menuItem(page, T('btn-shovel'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    const most = await page.evaluate(() => hc.formatWeight(9000));
     await page.keyboard.press('Shift+D');
-    await expect(page.getByText(T('status-dig'))).toBeVisible();
+    await expect(page.getByText(T('status-dig-shovel', most))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
     expect(await page.evaluate(() => hc.app.game.terrainAt(1, 0).top)).toBe(-4);
-    await page.keyboard.press('Shift+M');
-    await expect(page.getByText(T('status-shovel-from', await page.evaluate(() => hc.formatWeight(9000))))).toBeVisible();
+    await page.keyboard.press('Shift+D');
     await page.mouse.click(...await cellOnPage(page, 0, 1));
     await expect(page.getByText(T('status-shovel-to'))).toBeVisible();
     await page.mouse.click(...await cellOnPage(page, 1, 0));
