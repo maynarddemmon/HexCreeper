@@ -206,7 +206,7 @@
             // each tunnel: lowered below the level upstream, but where it goes through the
             // start's or a place's (0), raised above it upstream. So the ground falls along
             // it, and its bed's carved a step or two into it.
-            const fixed = k => k === '0,0' || [...this.placesFound.values()].some(p => p.site === k),
+            const fixed = k => this.isFixedSite(k),
                 level = k => this.levelOf(...k.split(',').map(Number)),
                 fall = tk => {
                     const path = this.tunnel(tk).path;

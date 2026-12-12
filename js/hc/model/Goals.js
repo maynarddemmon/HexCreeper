@@ -34,7 +34,10 @@
             // Level bridges (see Bridges.js): those placed on the map that you've seen a cell
             // of (or all of them, without fog: Maynard, 12-11, the town's cave mouth)
             bridgesFound:g => [...g.gameMap.bridges.byId.values()].filter(b => b.cells?.length &&
-                (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y))))).length
+                (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y))))).length,
+            // Altars (fixtures of the altar kind: the Caverns' temple's) on the map that you've
+            // found (see Fixtures.revealFixtures: all of them, without fog)
+            altarsFound:g => [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'altar' && f.revealedAt != null).length
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),

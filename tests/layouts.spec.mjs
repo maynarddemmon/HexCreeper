@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame} from './helpers.mjs';
+import {startGame, readData} from './helpers.mjs';
 
 /*  Layouts at places (Maynard, 12-12): a layout laid out by hand, as the town is (see
     js/hc/model/map/tile/LayoutKit.js), put at a place in the caverns, apart from its
@@ -484,4 +484,112 @@ test('a layout\'s enemies spawn the first time your pieces see into it, leashed 
     for (const p of r.after) expect(p.leash).toMatchObject({wander:1, aggro:5, guard:false});
     expect(r.again).toBe(2);
     expect(r.woken).toEqual(['hoard']);
+});
+
+// The Caverns' temple and treasure room (Maynard, 12-12): data/layouts.
+test('the Caverns\' temple and treasure room are layouts of their own, listed in init.json5, read without a warning', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const warnings = [], warn = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        return new Promise(done => hc.maps.loadIndex(idx => hc.maps.loadMap('caverns', m => {
+            console.warn = warn;
+            done({
+                listed:idx.layouts.map(l => l.id),
+                layouts:Object.keys(m.tileGenerator.layouts).sort(),
+                places:Object.entries(m.tileGenerator.places).filter(([, p]) => p.layout).map(([n, p]) => [n, Object.keys(p.layout), p.within]),
+                warnings
+            });
+        })));
+    });
+    expect(r).toEqual({
+        listed:['temple', 'treasure_room'], layouts:['temple', 'treasure_room'],
+        places:[['temple', ['temple'], false], ['treasure_room', ['treasure_room'], true]],
+        warnings:[]
+    });
+});
+
+test('in the Caverns: the temple out in the rock, its altar on a dais, its treasure locked; a treasure room on a cavern\'s floor; both reached', async ({page}) => {
+    const rows = [];
+    for (const seed of [1, 2, 3]) {
+        rows.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns', m => {
+            hc.app.startMap(m, seed, null);
+            const g = hc.app.game, T = g.gameMap.tileGenerator, cells = g.gameMap.mapCells,
+                temple = T.placedLayouts.get('temple'), room = T.placedLayouts.get('treasure_room'),
+                site = p => T.cavern(...p.site.split(',').map(Number)),
+                altar = T.placeOf('temple/altar'),
+                chests = name => T.layoutCells.get(name).filter(([, , e]) => e.fixture === 'chest').map(([x, y]) => cells.fixture(x, y)),
+                // (From the start, over what isn't a wall or a hole)
+                seen = new Set(['0,0']), todo = [[0, 0]];
+            for (const [x, y] of todo) {
+                for (const [dx, dy] of hc.hex.dirs) {
+                    const k = (x + dx) + ',' + (y + dy);
+                    if (!seen.has(k) && T.isMade(x + dx, y + dy) && !cells.isWall(x + dx, y + dy) && !cells.isHole(x + dx, y + dy)) {
+                        seen.add(k);
+                        todo.push([x + dx, y + dy]);
+                    }
+                }
+            }
+            const reached = ({x, y}) => hc.hex.dirs.some(([dx, dy]) => seen.has((x + dx) + ',' + (y + dy)));
+            done({
+                apart:T.layoutCells.get('temple').every(([x, y]) => !site(temple).has(x + ',' + y)),
+                altar:[cells.fixture(altar.x, altar.y)?.subtype, cells.terrain(altar.x, altar.y)?.top, reached(altar)],
+                treasure:chests('temple').map(f => [f.state.locked, f.inventory.items.some(it => it.kind === 'gold_coin')]).sort(),
+                within:!!room && T.layoutCells.get('treasure_room').some(([x, y]) => site(room).has(x + ',' + y)),
+                roomChests:chests('treasure_room').map(f => reached(f) || reached(cells.where(f))).every(Boolean)
+            });
+        })), seed));
+    }
+    expect(rows).toEqual(Array(3).fill({
+        apart:true, altar:['altar', 3, true], treasure:[[false, true], [true, true]], within:true, roomChests:true
+    }));
+});
+
+test('in the Caverns, the layouts are put once its streams are laid: the streams go as they would without them, at the same levels', async ({page}) => {
+    // (Its relief as the map has it: so the sites' levels differ. Seeds with the temple and the
+    // treasure room each in a cavern of its own, with no other place, that a stream runs
+    // through, as it does without them.)
+    const {reliefHeight, reliefRoughness} = readData('gamemap/caverns.json5', {real:true}).tileGenerator,
+        rows = await page.evaluate(([reliefHeight, reliefRoughness]) => new Promise(done => hc.maps.loadMap('caverns', m => {
+            const out = [];
+            for (const seed of [9, 18]) {
+                // (Its layouts' sites: those it puts them in, or sites)
+                const make = (layouts, sites) => {
+                    const tile = {...m.tileGenerator, reliefHeight, reliefRoughness,
+                        places:Object.fromEntries(Object.entries(m.tileGenerator.places).filter(([, p]) => layouts || !p.layout))};
+                    hc.app.startMap({...m, tileGenerator:tile}, seed, null);
+                    const T = hc.app.game.gameMap.tileGenerator,
+                        wet = new Set([...T.network.wetEdges].flatMap(tk => tk.split('|'))),
+                        at = sites ?? ['temple', 'treasure_room'].map(name => T.placedLayouts.get(name)?.site ?? null);
+                    return {sites:at, wet:at.map(site => wet.has(site)), water:JSON.stringify([...T.water].map(([k, w]) => k + ':' + w.top).sort()),
+                        levels:at.map(site => site && T.levelOf(...site.split(',').map(Number)))};
+                };
+                const laid = make(true), without = make(false, laid.sites);
+                out.push([laid.sites.every(Boolean), without.wet, laid.water === without.water && laid.water !== '[]',
+                    laid.levels.map((v, i) => v === without.levels[i] && v !== 0)]);
+            }
+            done(out);
+        })), [reliefHeight, reliefRoughness]);
+    expect(rows).toEqual(Array(2).fill([true, [true, true], true, [true, true]]));
+});
+
+test('a goal in the Caverns: find the altar in the temple (25 xp), met once you\'ve seen it', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        hc.app.startMap(m, 1, null);
+        const g = hc.app.game, map = g.gameMap, T = map.tileGenerator, cells = map.mapCells, core = g.getPlayerCore(),
+            i = map.def.objectives.findIndex(o => o.name === 'Find the altar in the temple'),
+            o = map.def.objectives[i], state = () => ({...map.objectives[i]});
+        g.evaluateObjectives();
+        const before = state(),
+            // (The core onto the dais, beside the altar: it sees it)
+            altar = T.placeOf('temple/altar'),
+            [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [altar.x + dx, altar.y + dy]).find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
+        map.board.delete(g.key(core.x, core.y));
+        [core.x, core.y] = cells.at(nx, ny);
+        g.placed(core);
+        g.piecesMoved();
+        g.evaluateObjectives();
+        done({kind:o.kind, xp:o.xp, description:o.description, before, after:state()});
+    })));
+    expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
+    expect(r.description).toMatch(/temple/);
 });

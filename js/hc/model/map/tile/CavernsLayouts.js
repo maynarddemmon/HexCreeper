@@ -26,20 +26,24 @@
     place's, [least, most], or LAYOUT_DEPTH) past the cavern's edge: straight out behind
     that entrance, or a little round (LAYOUT_TURNS), or farther out, where it and the rock
     round it take in least of what's open (none, if they can), and never a tunnel's path,
-    the start, another place's way in, rock or layout, or a cell made already. Turned at
-    random, it's tried each way, so it's any way round with an entrance looking back. The
-    rock round it is kept (sealed: see makeBlock) but in front of that entrance, where a
-    tunnel (forced open) runs to the cavern's middle, winding as a level bridge's does (its
-    place's tangle: see placeBridge), as wide as the narrowest tunnels.
+    a stream's water, the start, another place's way in, rock or layout, or a cell made
+    already. Turned at random, it's tried each way, so it's any way round with an entrance
+    looking back. The rock round it is kept (sealed: see makeBlock) but in front of that
+    entrance, where a tunnel (forced open) runs to the cavern's middle, winding as a level
+    bridge's does (its place's tangle: see placeBridge), as wide as the narrowest tunnels.
     
     Within: over the cavern's floor, as near its middle as it fits, not on the start or
-    next to it, another place, rock or layout, a stream or a pool (nor next to one: it's put
-    once the map's streams are laid, see placePending), with the cavern's ways in still
-    open and joined through it, and to the start (in its cavern), and to its entrances (or,
-    without any, one of its open cells).
+    next to it, another place, rock or layout, a stream or a pool (nor next to one), with
+    the cavern's ways in still open and joined through it, and to the start (in its
+    cavern), and to its entrances (or, without any, one of its open cells). Where it fits
+    better so, it may run into the rock round the cavern (that's no part of another cavern
+    or tunnel), carved out for it: a vault in the cavern's side.
     
-    The ground round either is level, at its map's base (see levelSpots), its cells as
-    high as the layout says. */
+    With a network, either is put once the map's streams are laid (see placePending), so
+    they go as they would without it; and its place, unlike others, doesn't set its site's
+    level (see isFixedSite), so the ground they're carved in stays as high. The ground
+    round it is level, at its map's base (see levelSpots), its cells as high as the layout
+    says. */
 (pkg => {
     'use strict';
     
@@ -181,7 +185,7 @@
                 cost = (k, inside) => {
                     const [x, y] = cellOf(k),
                         a = aroundOf(x, y);
-                    if (nearStart(x, y) || this.forced.has(k) || this.laid.has(k) || this.isMade(x, y) ||
+                    if (nearStart(x, y) || this.forced.has(k) || this.laid.has(k) || this.isMade(x, y) || this.water.has(k) ||
                         (inside && this.sealed.has(k)) || a.tunnels.some(t => t.spine.has(k))) {
                         return BAD;
                     }
@@ -356,10 +360,19 @@
                     }
                     return pools.get(k);
                 },
+                arounds = new Map(),
+                aroundOf = (x, y) => {
+                    const sk = this.siteOf(x, y).join();
+                    if (!arounds.has(sk)) arounds.set(sk, this.around(...this.siteOf(x, y)));
+                    return arounds.get(sk);
+                },
+                // (The cavern's floor, or the rock round it; but nothing else's)
                 free = k => {
                     const [x, y] = cellOf(k);
-                    return cavern.has(k) && !nearStart(x, y) && !this.forced.has(k) && !this.sealed.has(k) &&
-                        !this.laid.has(k) && !taken.has(k) && !pooled(k);
+                    if (nearStart(x, y) || this.forced.has(k) || this.sealed.has(k) || this.laid.has(k) || taken.has(k)) return false;
+                    if (cavern.has(k)) return !pooled(k);
+                    const near = aroundOf(x, y);
+                    return !near.caverns.some(c => c.has(k)) && !near.tunnels.some(t => t.cells.has(k));
                 },
                 // Its ways in: its cells next to a tunnel's that isn't its (or a dead end's,
                 // or a loop's)

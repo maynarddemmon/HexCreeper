@@ -468,19 +468,31 @@
         },
         
         // ---- Relief ----
-        /*  Site (i, j)'s level, in meters: 0, the start's or one with a place (the network
-            round a cell is settled before it's made, so whether a site has a place is too:
-            see settleNear); otherwise from the seed, up to reliefHeight above or below 0
-            (kept). */
+        /*  Site (i, j)'s level, in meters: 0, the start's or one with a place (see
+            isFixedSite); otherwise from the seed, up to reliefHeight above or below 0 (kept). */
         levelOf: function(i, j) {
             const key = i + ',' + j;
-            if (key === '0,0' || [...this.placesFound.values()].some(p => p.site === key)) return 0;
+            if (this.isFixedSite(key)) return 0;
             let retval = this.levels.get(key);
             if (retval === undefined) {
                 retval = this.attrs.reliefHeight * (2 * this.game.rngFor('cave-relief', key)() - 1);
                 this.levels.set(key, retval);
             }
             return retval;
+        },
+        
+        /*  Whether site key's level is 0 (see levelOf): the start's, or one with a place (the
+            network round a cell is settled before it's made, so whether a site has a place
+            is too: see settleNear); but not for a layout's place, or one in it (see
+            CavernsLayouts.js), which is put once the streams are laid, and may be where one
+            runs (they keep their levels: see layStream). The ground round a layout is level
+            all the same (see levelSpots). */
+        isFixedSite: function(key) {
+            if (key === '0,0') return true;
+            for (const [name, p] of this.placesFound) {
+                if (p.site === key && !this.placedLayouts.has(name.split('/')[0])) return true;
+            }
+            return false;
         },
         
         /*  Where open ground is level (see reliefAt): [x, y, r], within r of cell (x, y). The

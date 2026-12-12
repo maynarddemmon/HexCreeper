@@ -23,7 +23,12 @@
 			"c2_bridge_a":{"cavern":"next", "when":"size >= 500"},
 			"c2_bridge_b":{"cavern":"next", "when":"size >= 1000"},
 			// (A font of holy water, in the first cavern past 1400 cells: see fixtures)
-			"font":{"cavern":"next", "when":"size >= 1400"}
+			"font":{"cavern":"next", "when":"size >= 1400"},
+			// (Layouts of their own, data/layouts: the temple, out in the rock past the first
+			// cavern past 1200 cells, down a short winding tunnel, its altar a goal; and a
+			// treasure room on the floor of the first past 600 that it fits in)
+			"temple":{"cavern":"next", "when":"size >= 1200", "layout":"temple", "tangle":1.5},
+			"treasure_room":{"cavern":"next", "when":"size >= 600", "layout":"treasure_room", "within":true}
 		}
 	},
 	"spawnGenerator":{"type":"caverns"},
@@ -39,6 +44,16 @@
 		},{
 			"id":"c2_bridge_b", "at":{"place":"c2_bridge_b"}, "length":[2, 5],
 			"to":{"map":"caverns_2", "place":"bridge_up_b"}
+		}
+	],
+	// (Found once you've seen it: see the temple's place)
+	"goals":[
+		{
+			"name":"Find the altar in the temple",
+			"description":"Far from where you came in, down a short tunnel off one of the deeper caverns, stands a temple of white marble. Its keepers are still there. Find its altar.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":25
 		}
 	]
 }

@@ -465,7 +465,7 @@
             this.placePending();
             if (n) {
                 this.layStreams();
-                // (The layouts within caverns, now the streams are: see placePending)
+                // (The layouts, now the streams are laid: see placePending)
                 this.placePending(true);
                 this.makeAll();
                 this.layBridges();
@@ -651,13 +651,13 @@
         
         // Puts the bridges whose caverns have been found for their places there (see
         // findPlaces, placeBridge), then the layouts (see placeLayout: each in the first
-        // cavern found for it that it fits, with a warning if there's none), once the
-        // network's grown, as far as it does then (at the start, or before a block's made:
-        // see settleNear), so the rock round each can be where nothing's open; but with a
-        // network, those within caverns only once its streams are laid (within, true), so
-        // they keep off them. Not again while it's doing it (placing one settles the
-        // network round it).
-        placePending: function(within = !this.network) {
+        // cavern found for it that it fits, with a warning if there's none; those apart
+        // first), once the network's grown, as far as it does then (at the start, or before
+        // a block's made: see settleNear), so the rock round each can be where nothing's
+        // open; but with a network, the layouts only once its streams are laid (layouts,
+        // true), so the streams go as they would without them, and they keep off the
+        // streams. Not again while it's doing it (placing one settles the network round it).
+        placePending: function(layouts = !this.network) {
             if (this.placing) return;
             this.placing = true;
             try {
@@ -665,8 +665,10 @@
                     this.pendingBridges.delete(name);
                     this.found(name, i, j, this.placeBridge(i, j, name, this.bridgePlaces[name]));
                 }
-                for (const [name, sites] of this.pendingLayouts) {
-                    if (this.places[name].within && !within) continue;
+                // (Those apart first)
+                const pending = layouts ?
+                    [...this.pendingLayouts].sort(([a], [b]) => Number(this.places[a].within) - Number(this.places[b].within)) : [];
+                for (const [name, sites] of pending) {
                     this.pendingLayouts.delete(name);
                     const site = sites.find(([i, j]) => {
                         const cell = this.placeLayout(i, j, name);

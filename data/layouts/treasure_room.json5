@@ -1,0 +1,37 @@
+// A treasure room: a small marble vault on the floor of one of the Caverns' caverns (see
+// data/gamemap/caverns.json5), laid out as a map is (see
+// js/hc/model/map/tile/LayoutKit.js: two characters a cell, odd rows indented), turned and
+// mirrored at random. Two goblins, most of the time, keep its two chests, one locked,
+// hidden traps before them.
+{
+	"rows":[
+		"# # # # # # # #",
+		" # c . . . k #",
+		"# . ^ . . ^ . #",
+		" # . g . g . #",
+		"# # # E E # # #"
+	],
+	"legend":{
+		// Its walls and its floor, and its way in
+		"#":{"wall":"marble_wall"},
+		".":{"solid":"marble_wall"},
+		"E":{"solid":"marble_wall", "entrance":true},
+		// Hidden traps, on half of them
+		"^":{"solid":"marble_wall", "fixture":"trap", "chance":50},
+		// Its keepers
+		"g":{"solid":"marble_wall", "enemy":"goblin", "enemyChance":80},
+		// Its treasure, locked, and its stores
+		"c":{"solid":"marble_wall", "fixture":"chest", "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[30, 60]},
+			{"kind":"short_sword", "chance":60, "durability":[50, 100]},
+			{"kind":"leather_armor", "chance":40, "durability":[50, 100]},
+			{"kind":"lock_pick", "count":[0, 1]}
+		]},
+		"k":{"solid":"marble_wall", "fixture":"chest", "locked":false, "contents":[
+			{"kind":"bandage", "count":[1, 3]},
+			{"kind":"mushroom_jerky", "count":[2, 4]},
+			{"kind":"canteen", "contents":[{"kind":"water", "count":1000}]},
+			{"kind":"lock_pick", "count":[0, 1]}
+		]}
+	}
+}

@@ -69,7 +69,17 @@
 	// room with traps and treasure: see docs/design/caverns.md). Each one's own file is
 	// data/layouts/<id>.json5, loaded when a map whose places put it is; a map may have
 	// its own too, in its tile generator's "layouts".
-	"layouts":[],
+	"layouts":[
+		{
+			"id":"temple",
+			"name":"The temple",
+			"description":"A temple of white marble, out in the rock: a pillared hall, a sanctum with its altar, and a chamber either side."
+		},{
+			"id":"treasure_room",
+			"name":"A treasure room",
+			"description":"A small marble vault of two chests, on a cavern's floor."
+		}
+	],
 	
 	// The map played when there's no saved game.
 	"defaultMap":"town"

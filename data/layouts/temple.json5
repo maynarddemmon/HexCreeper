@@ -1,0 +1,52 @@
+// The temple: white marble, out in the rock past one of the Caverns' far caverns (see
+// data/gamemap/caverns.json5: its place, and the goal of finding its altar). Laid out as a
+// map is (see js/hc/model/map/tile/LayoutKit.js: two characters a cell, odd rows indented),
+// turned and mirrored at random, its gate looking back at its cavern. Through the gate, a
+// pillared hall with hidden traps, two goblins keeping it; a narrow way up into the
+// sanctum, where a hobgoblin may guard the altar on its dais; and a chamber either side of
+// the sanctum, off the hall, one with the temple's treasure, locked, the other its
+// offerings.
+{
+	"rows":[
+		"# # # # # # # # # # # # #",
+		" # c . # . _ _ . # . o #",
+		"# . . . # _ A _ # . . . #",
+		" # . . # . _ _ . # . . #",
+		"# . . . # . h . # . . . #",
+		" # # . # # . . # # . # #",
+		"# . . . . . . . . . . . #",
+		" # . . # . . . . # . . #",
+		"# . ^ . g . . . g . ^ . #",
+		" # . . # . . . . # . . #",
+		"# . . . . ^ . ^ . . . . #",
+		" # # # # # E E # # # # #"
+	],
+	"legend":{
+		// Its walls and pillars, and its floor
+		"#":{"wall":"marble_wall"},
+		".":{"solid":"marble_wall"},
+		// Its gate, where the tunnel from its cavern comes in
+		"E":{"solid":"marble_wall", "entrance":true},
+		// The dais, a step up, and the altar on it
+		"_":{"solid":"marble_wall", "height":0.3},
+		"A":{"solid":"marble_wall", "height":0.3, "fixture":"altar", "place":"altar"},
+		// Hidden traps, on half of them
+		"^":{"solid":"marble_wall", "fixture":"trap", "chance":50},
+		// Its keepers: goblins in the hall, and, more often than not, a hobgoblin before the
+		// altar, keeping close to it
+		"g":{"solid":"marble_wall", "enemy":"goblin"},
+		"h":{"solid":"marble_wall", "enemy":{"hobgoblin":2, "hobgoblin_spearman":1}, "enemyChance":70, "wander":[0, 1], "aggro":[6, 10]},
+		// Its treasure, locked, and its offerings
+		"c":{"solid":"marble_wall", "fixture":"chest", "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[40, 80]},
+			{"kind":"vial", "count":[1, 2], "contents":[{"kind":"holy_water", "count":50}]},
+			{"kind":"long_sword", "chance":50, "durability":[60, 100]},
+			{"kind":"chain_shirt", "chance":30, "durability":[50, 90]}
+		]},
+		"o":{"solid":"marble_wall", "fixture":"chest", "locked":false, "contents":[
+			{"kind":"gold_coin", "count":[5, 20]},
+			{"kind":"bandage", "count":[1, 3]},
+			{"kind":"vial", "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	}
+}

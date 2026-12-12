@@ -151,6 +151,9 @@
 		// A path's column (the town's): its floor's a dirt path
 		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "fillColor":"#6a5c4a", "borderColor":"#7e6e5a"},
 		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
+		// The Caverns' temple and treasure room (see data/layouts): white marble, its walls and
+		// its floors (open ground of it is a marble floor: see surfaces)
+		"marble_wall":     {"name":"Marble wall",        "composition":"marble",    "hp":40, "fillColor":"#cdc7ba", "borderColor":"#e2ddd2", "leaves":"loose_stone"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
 		// column you climb over. (Stalagmites and ice spikes are fixtures: see below.)
 		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
@@ -218,6 +221,7 @@
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
+		"marble_floor": {"when":"on_marble", "name":"Marble floor", "description":"Worn flagstones of white marble.", "fillColor":"#8e887d"},
 		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)
@@ -789,6 +793,21 @@
 			"description":"A shallow stone basin of holy water, welling up again as it's drawn. Drink from it, or fill a vial: holy water heals.",
 			"size":0.5,
 			"holds":{"capacity":250}
+		},
+		// The Caverns' temple's (see data/layouts/temple.json5, and their goal)
+		"altar":{
+			"type":"feature",
+			"name":"Altar",
+			"description":"A block of dark stone, carved with worn figures, stained darker still where offerings were made.",
+			"height":1,
+			"shape":"rect", "size":0.7, "depth":0.45,
+			"composition":"basalt",
+			"hp":60,
+			"coverage":40,
+			"defense":8,
+			"moveCost":0,
+			"fillColor":"#3e3a38",
+			"borderColor":"#5a5450"
 		},
 		
 		// Running water (see js/hc/model/Flow.js: Running water): flat and out of the way,
