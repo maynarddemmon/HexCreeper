@@ -21,9 +21,11 @@
             into shape ('snake' or 'tree'), that can be done now:
                 {kind:'detach', id}
                 {kind:'attach', id, target} (target: the id of the piece to attach to)
-                {kind:'step', id, x, y} (the top of a group cut loose steps, in Follow)
-            or 'wait' if there's more to do but not this turn, 'done' if it's in shape, or
-            'stuck' if it can't get on. */
+                {kind:'step', id, x, y, cost} (the top of a group cut loose steps, in
+                    Follow; cost, what the step costs it: see Combat.moveCost)
+            or 'wait' if there's more to do but not this turn (the piece hasn't the points
+            for it: an action's, and for a step its own too, onto dear going or up a climb
+            more), 'done' if it's in shape, or 'stuck' if it can't get on. */
         formationAction: function(ids, root, lead, shape) {
             const ps = ids.map(id => this.pieces.get(id)).filter(Boolean),
                 kidsOf = p => ps.filter(q => q.parentId === p.id),
@@ -47,7 +49,7 @@
                         const route = this.searchRoute(g, (x, y) => this.adjacent({x, y}, t) && !this.gameMap.board.has(this.key(x, y)), false),
                             [x, y] = route?.[0] ?? [],
                             move = route && this.resolveStep(this.boardView(), g.id, x - g.x, y - g.y, 'follow');
-                        if (move && !move.attack) action = {kind:'step', id:g.id, x, y};
+                        if (move && !move.attack) action = {kind:'step', id:g.id, x, y, cost:this.moveCost(g, move)};
                     }
                     return action;
                 },
@@ -116,7 +118,9 @@
             for (const [action, p] of todo) {
                 if (!action) {
                     if (out === 'done') out = 'stuck';
-                } else if (this.canMove(p)) {
+                } else if (this.canMove(p) && this.canAfford(p, action.cost)) {
+                    // (Not just an action's points: with those but not a dear step's, the
+                    // step would be refused, and it would stop as stuck: see Game.legalMoves)
                     return action;
                 } else {
                     out = 'wait';

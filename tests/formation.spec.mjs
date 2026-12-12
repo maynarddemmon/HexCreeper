@@ -87,3 +87,26 @@ test("getting into formation stops at a key, and says so when it can't", async (
     await page.keyboard.press('Shift+N');
     await expect(status(page, "Can't get into formation from here.")).toBeVisible({timeout:20000});
 });
+
+test('getting into formation waits for the points for a step onto dear going, more than an action', async ({page}) => {
+    // Just the core and a piece either side of it, the one cut loose walking round to the
+    // other through mud (1.75 actions a step), with an action's points but not the step's
+    // once it's loose: the turn ends till it has them, and it goes on (it stopped, stuck).
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        for (const p of g.piecesOf('player')) if (p.id !== g.playerCoreId && Math.abs(p.x) > 1) g.removePiece(p);
+        g.recomputeRanks();
+        g.gameMap.rules.apPool = '4';
+        for (const p of g.piecesOf('player')) {
+            if (p.id === g.playerCoreId) continue;
+            for (const [dx, dy] of hc.hex.dirs) {
+                const x = p.x + dx, y = p.y + dy;
+                if (!g.pieceAt(x, y)) g.gameMap.terrain.set(g.key(x, y), g.makeGround(x, y, 'mud'));
+            }
+            p.ap = 120;
+        }
+    });
+    await page.keyboard.press('Shift+N');
+    await expect(status(page, 'In formation.')).toBeVisible({timeout:20000});
+    expect(await shape(page)).toEqual({pieces:3, mostKids:1, rank:1, head:true});
+});
