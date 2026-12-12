@@ -395,6 +395,8 @@
         drawCrossings();
         drawOverlays();
         drawIndicators();
+        // (The tooltip of the icon under the pointer, as drawn now: see GameView)
+        V.effectTip?.();
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
         if (game.effects.length || game.motions.length || panning || focusing) {

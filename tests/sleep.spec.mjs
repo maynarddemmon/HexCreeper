@@ -327,10 +327,13 @@ test('hovering a status effect\'s icon says what it is, and for how many more tu
         dagger.equipped = true;
         hc.view.draw();
     });
-    // (Its icon is drawn once it's loaded: then it's in effectHits.)
+    // (Its icon is drawn once it's loaded: then it's in effectHits. A draw is put off till
+    // the next frame, so effectHits may still be the last one's, with the fist over the core
+    // before it had the dagger: the effect's, by its words.)
     const where = () => page.evaluate(() => {
         hc.view.draw();
-        const h = hc.view.effectHits?.[0], r = hc.view.canvas.getBoundingClientRect();
+        const name = hc.effects.get('exhausted').name,
+            h = hc.view.effectHits?.find(e => e.text.startsWith(name + ':')), r = hc.view.canvas.getBoundingClientRect();
         return h ? [r.left + h.x + h.size / 2, r.top + h.y + h.size / 2] : null;
     });
     await expect.poll(where).not.toBeNull();
@@ -339,6 +342,35 @@ test('hovering a status effect\'s icon says what it is, and for how many more tu
     const kind = await page.evaluate(() => hc.effects.get('exhausted'));
     await expect.poll(() => page.evaluate(() => hc.view.canvas.title))
         .toBe(T('effect-tip-turns', kind.name, kind.description, 3));
+});
+
+test('an icon\'s tooltip follows what\'s drawn under the pointer, though it hasn\'t moved: the effect gone and the weapon put away, the fist\'s', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.addEffect(c, 'exhausted', 3);
+        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        const dagger = g.makeItem('dagger');
+        g.addItem(c, dagger);
+        dagger.equipped = true;
+    });
+    const kind = await page.evaluate(() => hc.effects.get('exhausted'));
+    // (The effect's icon drawn: then where it is)
+    const where = () => page.evaluate(name => {
+        hc.view.render(performance.now());
+        const h = hc.view.effectHits?.find(e => e.text.startsWith(name + ':')), r = hc.view.canvas.getBoundingClientRect();
+        return h ? [r.left + h.x + h.size / 2, r.top + h.y + h.size / 2] : null;
+    }, kind.name);
+    await expect.poll(where).not.toBeNull();
+    await page.mouse.move(...await where());
+    await expect.poll(() => page.evaluate(() => hc.view.canvas.title)).toBe(T('effect-tip-turns', kind.name, kind.description, 3));
+    // Its effect over and its weapon put away, the pointer still: the fist's, once drawn
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.removeEffect(c, 'exhausted');
+        for (const it of c.inventory.items) it.equipped = false;
+        hc.view.draw();
+    });
+    await expect.poll(() => page.evaluate(() => hc.view.canvas.title)).toBe(T('effect-tip-unarmed'));
 });
 
 test('a bar\'s fill narrower than the bar is tall is no taller than it\'s wide', async ({page}) => {
@@ -382,9 +414,12 @@ test('effects with the same icon (the cooldowns\' hourglass) share one, its tool
         dagger.equipped = true;
         hc.view.draw();
     });
+    // (Once the hourglass is drawn, by its words: effectHits may still be the last draw's,
+    // with the fist over the core before it had the dagger)
     await expect.poll(() => page.evaluate(() => {
         hc.view.draw();
-        return hc.view.effectHits?.length ?? 0;
+        const hits = hc.view.effectHits ?? [];
+        return hits.some(h => h.text.startsWith(hc.effects.get('restless').name + ':')) ? hits.length : 0;
     })).toBe(1);
     const [restless, wakeful] = await page.evaluate(() => [hc.effects.get('restless'), hc.effects.get('wakeful')]);
     expect(await page.evaluate(() => hc.view.effectHits[0].text)).toBe(
