@@ -217,7 +217,7 @@
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
-		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "fillColor":"#75674f"},
+		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
 		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)

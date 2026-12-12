@@ -25,6 +25,20 @@ const inTown = (page, fn) => page.evaluate(fnText => new Promise(done => hc.maps
         g, side('town/cave_mouth'), side('caverns/town:cave_mouth')));
 })), fn.toString());
 
+test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mouth', async ({page}) => {
+    const r = await inTown(page, (g, town) => {
+        const map = g.gameMap, i = map.def.objectives.findIndex(o => o.name === 'Find the cave entrance'),
+            o = map.def.objectives[i], state = () => ({...map.objectives[i]});
+        g.evaluateObjectives();
+        const before = state();
+        for (const c of town.bridge.cells) map.seenCells.add(g.key(c.x, c.y));
+        g.evaluateObjectives();
+        return {kind:o.kind, xp:o.xp, description:o.description, before, after:state()};
+    });
+    expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
+    expect(r.description).toMatch(/north/);
+});
+
 test('the town is where a game starts: the default map, and the first a game can start in; the Caverns are reached from it', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(idx => done({
         first:idx.maps.find(m => m.origin)?.id, caverns:idx.maps.find(m => m.id === 'caverns').origin ?? false

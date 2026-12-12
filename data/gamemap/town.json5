@@ -337,5 +337,15 @@
 	// the end of a long winding tunnel from their start cavern
 	"bridges":[
 		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}
+	],
+	// (Maynard, 12-11: found once you've seen it)
+	"goals":[
+		{
+			"name":"Find the cave entrance",
+			"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
+			"expression":"bridgesFound >= 1",
+			"lockOnSuccess":true,
+			"xp":25
+		}
 	]
 }

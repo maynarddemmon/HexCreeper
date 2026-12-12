@@ -30,7 +30,11 @@
             // fog), and the switchable ones that are on
             teleportersFound:g => [...g.gameMap.teleporters.at.values()]
                 .filter(t => !g.cellsInSight() || g.gameMap.seenCells.has(g.key(t.x, t.y))).length,
-            teleportersOn:g => [...g.gameMap.teleporters.at.values()].filter(t => t.switchable && t.on).length
+            teleportersOn:g => [...g.gameMap.teleporters.at.values()].filter(t => t.switchable && t.on).length,
+            // Level bridges (see Bridges.js): those placed on the map that you've seen a cell
+            // of (or all of them, without fog: Maynard, 12-11, the town's cave mouth)
+            bridgesFound:g => [...g.gameMap.bridges.byId.values()].filter(b => b.cells?.length &&
+                (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y))))).length
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),
