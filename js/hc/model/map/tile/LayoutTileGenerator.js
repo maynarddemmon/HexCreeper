@@ -1,28 +1,9 @@
 /*  The "layout" tile generator: a map laid out by hand, in its file, all of it made at the
     start (the town).
     
-    Its file's tileGenerator has "layout":{"rows":[...], "legend":{...}, "outside":{...}}:
-    rows      the map's rows of cells, top to bottom, two characters a cell: a row's
-              cells at its even characters (0, 2, 4...), an odd row's at its odd ones (1, 3,
-              5...), so it's indented by one and the file looks like the board, each row's
-              cells halfway between those of the rows round it. A space where a cell would
-              be is outside (below).
-    legend    what each character means, {character:entry}: each entry any of
-                wall     a wall of this solid (its id)
-                hole     a hole of this surface (a chasm; one with a depth, a pit, is a
-                         hollow: see Terrain.makeHole)
-                surface  open ground with this surface mix on it (see Solids.js: mud, a
-                         pool, which lies level in its basin)
-                solid    open ground of this solid (its floor, and its sides where it
-                         stands higher: granite cliffs), else of the base solid
-                height   how high open ground is, in meters (0 if not given); jitter, how
-                         much higher or lower each cell of it may be, at random (meters)
-                fixture  a fixture of this kind on it, on chance % of them (100 if not
-                         given), facing this way (0 to 5, an orientable one's; at random if
-                         not given)
-                place    a place by this name is here (where its file's bridges,
-                         teleporters and fixtures may go: see TileGenerator.parsePlaces),
-                         on its one cell
+    Its file's tileGenerator has "layout":{"rows":[...], "legend":{...}, "outside":{...}}, a
+    layout (see LayoutKit.js: its rows, legend and heights), each entry of its legend also
+    any of
                 start    true: where a game on it starts, its cell (0, 0), on its one cell
                 stream   its bed is this stream's (see Streams, below), cut below its
                          height (with a hole: the stream runs out into it, what it
@@ -35,12 +16,6 @@
                          layBridges)
     outside   what's past the rows, OUTSIDE_RING cells round them, and where a row has a
               space (a wall of the base solid, if not given).
-    heights   optional, {"rows":[...], "step", "base"}: how much higher each cell is than
-              its entry says (so ground can rise and roll without an entry for each
-              height): rows as the layout's, a character a cell where its cell's is, a
-              digit of base 62 (0-9, a-z for 10-35, A-Z for 36-61), that many steps (meters,
-              0.1 if not given) over base (meters, 0 if not given); a space, or a cell past
-              its rows, none.
     An entry that doesn't make sense is left out, with a warning; so is a cell that isn't
     a character in the legend (it's outside).
     
@@ -70,63 +45,8 @@
         } = pkg,
         
         OUTSIDE_RING = 2,   // how many cells round its rows are outside (see above)
-        HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
-        MM_PER_STEP = 1000 / STEPS,
-        ENTRY_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'start',
-            'stream', 'depth', 'spring', 'drain', 'bridge'
-        ],
-        
-        /*  Legend entry e (character ch's) as a map's file has it, made usable: what's wrong
-            with it pushed onto problems (in words), and null if anything is. */
-        parseEntry = (e, ch, problems) => {
-            const bad = (what, why) => problems.push(`legend "${ch}": ${what}: ${why}`),
-                known = (what, list) => e[what] === undefined || (typeof e[what] === 'string' && !!list.get(e[what])) ||
-                    !!bad(what, 'should be a known id (it\'s ' + JSON.stringify(e[what]) + ')'),
-                count = problems.length;
-            if (!isObj(e)) {
-                bad('entry', 'should be {' + ENTRY_KEYS.join(', ') + '}');
-                return null;
-            }
-            for (const k of Object.keys(e)) {
-                if (!ENTRY_KEYS.includes(k)) bad(k, 'isn\'t something an entry has');
-            }
-            known('wall', pkg.solids);
-            known('solid', pkg.solids);
-            known('hole', pkg.surfaces);
-            known('fixture', pkg.fixtures);
-            if (e.surface !== undefined && !pkg.surfaceMix(e.surface)) bad('surface', 'should be a surface mix\'s id');
-            if (e.wall && e.hole) bad('hole', 'can\'t be with a wall');
-            for (const k of ['height', 'jitter']) {
-                if (e[k] !== undefined && !Number.isFinite(e[k])) bad(k, 'should be a number (meters)');
-            }
-            if (e.jitter < 0) bad('jitter', 'should be at least 0');
-            if (e.chance !== undefined && !(Number.isFinite(e.chance) && e.chance >= 0 && e.chance <= 100)) {
-                bad('chance', 'should be a number from 0 to 100');
-            }
-            if (e.facing !== undefined && !(Number.isInteger(e.facing) && e.facing >= 0 && e.facing <= 5)) {
-                bad('facing', 'should be a whole number from 0 to 5');
-            }
-            if (e.place !== undefined && !(typeof e.place === 'string' && !!e.place)) bad('place', 'should be a name');
-            if (e.start !== undefined && typeof e.start !== 'boolean') bad('start', 'should be true or false');
-            if (e.stream !== undefined && !(typeof e.stream === 'string' && !!e.stream)) bad('stream', 'should be a stream\'s name');
-            if (e.stream && e.wall) bad('stream', 'can\'t be with a wall');
-            if (e.depth !== undefined && !(Number.isFinite(e.depth) && e.depth > 0 && e.stream && !e.hole)) {
-                bad('depth', 'should be a number above 0 (meters), with a stream (not a hole)');
-            }
-            for (const k of ['spring', 'drain']) {
-                if (e[k] !== undefined && !(typeof e[k] === 'boolean' && e.stream && !e.hole)) {
-                    bad(k, 'should be true or false, with a stream (not a hole)');
-                }
-            }
-            if (e.spring && e.drain) bad('drain', 'can\'t be with a spring');
-            if (e.bridge !== undefined && !(typeof e.bridge === 'string' && pkg.fixtures.get(e.bridge)?.ramp)) {
-                bad('bridge', 'should be a kind of fixture that\'s a ramp (a bridge\'s deck)');
-            }
-            if (e.bridge && (e.wall || e.fixture)) bad('bridge', 'can\'t be with a wall or another fixture');
-            return problems.length > count ? null : {...e, chance:e.chance ?? 100};
-        };
+        MM_PER_STEP = 1000 / STEPS;
     
     pkg.LayoutTileGenerator = new JS.Class('LayoutTileGenerator', pkg.TileGenerator, {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -139,66 +59,9 @@
             ],
             
             /*  A map's layout, from its tile generator's "layout" (see above), made usable:
-                {rows, legend, outside}, its legend's entries that make sense (the rest left
-                out, as is a row that isn't text), each warned of saying where; or null,
-                with a warning, if there's none. */
-            parseLayout: function(layout, where) {
-                if (!isObj(layout) || !Array.isArray(layout.rows) || !isObj(layout.legend)) {
-                    console.warn(where, 'has no layout ({rows, legend, outside}): its map is all outside');
-                    return null;
-                }
-                const problems = [],
-                    legend = {};
-                for (const [ch, e] of Object.entries(layout.legend)) {
-                    const entry = ch.length === 1 && ch !== ' ' ? parseEntry(e, ch, problems) : null;
-                    if (ch.length !== 1 || ch === ' ') problems.push(`legend "${ch}": should be one character, not a space`);
-                    if (entry) legend[ch] = entry;
-                }
-                const outside = layout.outside === undefined ? null : parseEntry(layout.outside, 'outside', problems),
-                    rows = [];
-                layout.rows.forEach((row, r) => {
-                    if (typeof row === 'string') {
-                        rows.push(row);
-                    } else {
-                        problems.push(`rows[${r}]: should be text`);
-                    }
-                });
-                rows.forEach((row, r) => {
-                    for (let i = 0; i < row.length; i++) {
-                        const ch = row[i];
-                        if (ch === ' ') continue;
-                        if ((i - r) % 2) {
-                            problems.push(`rows[${r}][${i}]: "${ch}" is between two cells (row ${r}'s are at its ${r % 2 ? 'odd' : 'even'} characters)`);
-                        } else if (!legend[ch]) {
-                            problems.push(`rows[${r}][${i}]: "${ch}" isn't in the legend (it's outside)`);
-                        }
-                    }
-                });
-                let heights = null;
-                if (layout.heights !== undefined) {
-                    const h = layout.heights,
-                        step = h?.step ?? 0.1, base = h?.base ?? 0;
-                    if (!isObj(h) || !Array.isArray(h.rows) || !h.rows.every(row => typeof row === 'string') ||
-                        !(Number.isFinite(step) && step > 0) || !Number.isFinite(base)) {
-                        problems.push('heights: should be {rows (text), step (meters, above 0), base (meters)}: left out');
-                    } else {
-                        heights = {rows:[...h.rows], step, base};
-                        h.rows.forEach((row, r) => {
-                            for (let i = 0; i < row.length; i++) {
-                                const ch = row[i];
-                                if (ch === ' ') continue;
-                                if ((i - r) % 2) {
-                                    problems.push(`heights.rows[${r}][${i}]: "${ch}" is between two cells`);
-                                } else if (!HEIGHT_DIGITS.includes(ch)) {
-                                    problems.push(`heights.rows[${r}][${i}]: "${ch}" isn't a digit (0-9, a-z, A-Z): none`);
-                                }
-                            }
-                        });
-                    }
-                }
-                for (const p of problems) console.warn(where, 'layout:', p);
-                return {rows, legend, outside, heights};
-            },
+                {rows, legend, outside, heights} (see LayoutKit.parseLayout), or null, with
+                a warning, if there's none. */
+            parseLayout: function(layout, where) {return pkg.layoutKit.parseLayout(layout, where);},
             
             /*  A map's streams, from its tile generator's "streams" (see above), made usable:
                 [{name, liquid, buffer, rate, drainRate (10000 if not given), depth (1), slope
@@ -247,35 +110,27 @@
             out, the outside entry}. Worked out once. */
         laidOut: function() {
             if (!this._laid) {
-                const {rows = [], legend = {}, outside = null, heights = null} = this.layout ?? {},
+                const {rows = [], outside = null} = this.layout ?? {},
                     out = outside ?? {wall:this.attrs.baseSolid, chance:100},
-                    found = [], // [col, row, entry or null]
+                    // [col, row, entry or null], each with its heights (see LayoutKit.rowCells)
+                    found = pkg.layoutKit.rowCells(this.layout ?? {}),
                     starts = [],
                     named = new Map(); // place name -> [col, row]
                 let cols = 0;
-                rows.forEach((row, r) => {
-                    for (let i = r % 2; i < row.length; i += 2) {
-                        const col = (i - r % 2) / 2,
-                            // (Higher by its heights, if it has any: see above)
-                            digit = HEIGHT_DIGITS.indexOf(heights?.rows[r]?.[i] ?? ' '),
-                            rise = digit < 0 ? 0 : heights.base + heights.step * digit,
-                            le = legend[row[i]] ?? null,
-                            e = le && rise ? {...le, height:(le.height ?? 0) + rise} : le;
-                        found.push([col, r, e]);
-                        cols = Math.max(cols, col + 1);
-                        if (e?.start) starts.push([col, r]);
-                        if (e?.place) {
-                            if (named.has(e.place)) {
-                                console.warn('Layout: place', e.place, 'is on more than one cell: the first is kept');
-                            } else {
-                                named.set(e.place, [col, r]);
-                            }
+                for (const [col, r, e] of found) {
+                    cols = Math.max(cols, col + 1);
+                    if (e?.start) starts.push([col, r]);
+                    if (e?.place) {
+                        if (named.has(e.place)) {
+                            console.warn('Layout: place', e.place, 'is on more than one cell: the first is kept');
+                        } else {
+                            named.set(e.place, [col, r]);
                         }
                     }
-                });
+                }
                 if (starts.length !== 1) console.warn('Layout: it should have one start cell; it has', starts.length);
                 // (A row and its column, as the map's cells: the start's (0, 0))
-                const axial = (col, r) => [col - Math.floor(r / 2), r],
+                const {axial} = pkg.layoutKit,
                     [sq, sr] = axial(...starts[0] ?? [0, 0]),
                     cellOf = (col, r) => {
                         const [q, rr] = axial(col, r);
@@ -357,23 +212,9 @@
         /** @private Makes its cell (x, y), as entry e says (see above): its random parts as
             laidFixtures rolls them. */
         makeCell: function(x, y, e) {
-            const cells = this.mapCells,
-                rng = this.rngAt(x + ',' + y);
+            const cells = this.mapCells;
             if (cells.hasTerrain(x, y) || cells.hasFixture(x, y)) return;
-            if (e.wall) {
-                cells.setWall(x, y, e.wall);
-            } else if (e.hole) {
-                cells.setHole(x, y, e.hole, e.stream ?? null);
-            } else {
-                if (e.surface) cells.setSurface(x, y, e.surface);
-                const {bottom, ceiling} = this.attrs,
-                    meters = (e.height ?? 0) + (e.jitter ? (2 * rng() - 1) * e.jitter : 0),
-                    top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
-                if (top || e.solid) cells.setGround(x, y, e.solid ?? null, top);
-                if (e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
-                    cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, e.facing === undefined ? null : {facing:e.facing});
-                }
-            }
+            pkg.layoutKit.makeCell(cells, x, y, e, this.rngAt(x + ',' + y), this.attrs);
         },
         
         /*  Lays stream s (see Streams, above) on its bed's cells, list ([[x, y, entry]]): each

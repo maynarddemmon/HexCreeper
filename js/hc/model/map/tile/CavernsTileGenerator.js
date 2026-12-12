@@ -117,8 +117,8 @@
         ROW = sqrt(3) / 2;       // how far apart rows of cells are (world units)
     
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
-        // (Its layout, its streams, and its cells: see each file)
-        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsCells],
+        // (Its layout, its streams, its cells, and the layouts at its places: see each file)
+        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsCells, pkg.CavernsLayouts],
         
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
@@ -126,9 +126,12 @@
             PLACE_VALUES:['size', 'caverns'],
             
             /*  Its places (see above), made usable: {name:{cavern, when (null for the
-                start's), surfaces (null: plain ground's)}}; any that aren't are left out,
-                with a warning saying where. */
-            parsePlaces: function(places, where) {
+                start's), surfaces (null: plain ground's)}, a level bridge's or a layout's depth
+                and tangle, and a layout's layout ({id:weight}, those of layouts, {id:layout},
+                it can put: see CavernsLayouts.js), within, turn and mirror (null: as the
+                layout says, else at random)}; any that aren't are left out, with a warning
+                saying where. */
+            parsePlaces: function(places, where, layouts = {}) {
                 const out = {};
                 if (places === undefined) return out;
                 if (!pkg.isObj(places)) {
@@ -151,6 +154,16 @@
                         why = 'depth must be [least, most], whole numbers of rows, 1 or more';
                     } else if (spec.tangle !== undefined && !(Number.isFinite(spec.tangle) && spec.tangle >= 0 && spec.tangle <= 4)) {
                         why = 'tangle must be a number from 0 to 4';
+                    } else if (spec.layout !== undefined && typeof spec.layout !== 'string' && !(pkg.isObj(spec.layout) &&
+                        Object.keys(spec.layout).length && Object.values(spec.layout).every(w => Number.isFinite(w) && w > 0))) {
+                        why = 'layout must be a layout\'s id, or {id:weight} (each above 0)';
+                    } else if (spec.within !== undefined && (typeof spec.within !== 'boolean' || spec.layout === undefined)) {
+                        why = 'within must be true or false, with a layout';
+                    } else if (spec.turn !== undefined && (!(Number.isInteger(spec.turn) && spec.turn >= 0 && spec.turn <= 5) ||
+                        spec.layout === undefined)) {
+                        why = 'turn must be a whole number from 0 to 5, with a layout';
+                    } else if (spec.mirror !== undefined && (typeof spec.mirror !== 'boolean' || spec.layout === undefined)) {
+                        why = 'mirror must be true or false, with a layout';
                     } else if (spec.cavern === 'next') {
                         try {
                             pkg.expr.compile(spec.when, this.PLACE_VALUES, []);
@@ -158,15 +171,53 @@
                             why = 'when: ' + err.message;
                         }
                     }
+                    // (Its layouts: those it can have, each one there is, apart with an
+                    // entrance: see CavernsLayouts.js)
+                    let weights = null;
+                    if (!why && spec.layout !== undefined) {
+                        weights = {};
+                        for (const [id, w] of Object.entries(typeof spec.layout === 'string' ? {[spec.layout]:1} : spec.layout)) {
+                            const layout = layouts[id];
+                            if (!layout) {
+                                console.warn(where, 'place', name, 'layout', id, 'left out: there\'s no such layout');
+                            } else if (!spec.within && !pkg.layoutKit.footprint(layout).some(([, , e]) => e.entrance)) {
+                                console.warn(where, 'place', name, 'layout', id, 'left out: apart, it needs an entrance');
+                            } else {
+                                weights[id] = w;
+                            }
+                        }
+                        if (!Object.keys(weights).length) why = 'it has no layout it can put';
+                    }
                     if (why) {
                         console.warn(where, 'place', name, 'left out:', why);
                     } else {
                         out[name] = {cavern:spec.cavern, when:spec.cavern === 'next' ? spec.when : null,
                             surfaces:spec.surfaces ? [...spec.surfaces] : null,
-                            // (A level bridge's: how far out it is, and how much its tunnel
-                            // winds; see placeBridge)
-                            ...spec.depth ? {depth:[...spec.depth]} : {}, ...spec.tangle !== undefined ? {tangle:spec.tangle} : {}};
+                            // (A level bridge's, or a layout's apart: how far out it is, and how
+                            // much its tunnel winds; see placeBridge)
+                            ...spec.depth ? {depth:[...spec.depth]} : {}, ...spec.tangle !== undefined ? {tangle:spec.tangle} : {},
+                            // (A layout's: see CavernsLayouts.js)
+                            ...weights ? {layout:weights, within:!!spec.within, turn:spec.turn ?? null, mirror:spec.mirror ?? null} : {}};
                     }
+                }
+                return out;
+            },
+            
+            /*  The layouts its places may put (see CavernsLayouts.js): its file's tile
+                generator's "layouts" ({id:layout}: see LayoutKit.parseLayout, placed) made
+                usable, over files, those from their own files its places have (made usable:
+                see Maps.loadLayout), {id:layout}. One that can't be is left out, with a
+                warning saying where. */
+            parseLayouts: function(layouts, where, files = {}) {
+                const out = {...files};
+                if (layouts === undefined) return out;
+                if (!pkg.isObj(layouts)) {
+                    console.warn(where, 'layouts must be {id:layout}: left out');
+                    return out;
+                }
+                for (const [id, l] of Object.entries(layouts)) {
+                    const layout = pkg.layoutKit.parseLayout(l, where + ' layout ' + id, true);
+                    if (layout) out[id] = layout;
                 }
                 return out;
             },
@@ -369,6 +420,9 @@
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
             this.sealed = new Set();      // keys of the cells kept rock, round a bridge (see placeBridge)
             this.pendingBridges = new Map(); // place name -> [i, j], a bridge's, till it's put there (see placePending)
+            this.pendingLayouts = new Map(); // place name -> [[i, j]], a layout's, the sites it may go to, likewise
+            this.placedLayouts = new Map();  // place name -> {id, x, y, turn, mirror, site}, its layout's (see CavernsLayouts.js)
+            this.laid = new Map();           // "x,y" -> {e (its entry), name (its place)}, the cells they lay (see layLaid)
             this.placing = false;         // whether it's putting those there now (see placePending)
             
             // What's worked out from the seed, kept since it's asked for again and again.
@@ -409,6 +463,8 @@
             this.placePending();
             if (n) {
                 this.layStreams();
+                // (The layouts within caverns, now the streams are: see placePending)
+                this.placePending(true);
                 this.makeAll();
                 this.layBridges();
             }
@@ -565,7 +621,14 @@
             for (const [name, spec] of Object.entries(this.places ?? {})) {
                 if (this.placesFound.has(name) || this.pendingBridges.has(name)) continue;
                 const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec);
-                if (fits && this.bridgePlaces?.[name]) {
+                if (fits && spec.layout) {
+                    // (A layout's: in a cavern, not a junction; this one, or another that would
+                    // do after it, if it doesn't fit here: see placePending)
+                    if (this.cavern(i, j).size) {
+                        if (!this.pendingLayouts.has(name)) this.pendingLayouts.set(name, []);
+                        this.pendingLayouts.get(name).push([i, j]);
+                    }
+                } else if (fits && this.bridgePlaces?.[name]) {
                     // (Not a junction: it needs a cavern)
                     if (this.cavern(i, j).size) this.pendingBridges.set(name, [i, j]);
                 } else if (fits) {
@@ -585,17 +648,33 @@
         },
         
         // Puts the bridges whose caverns have been found for their places there (see
-        // findPlaces, placeBridge), once the network's grown, as far as it does then (at the
-        // start, or before a block's made: see settleNear), so the rock round each can be
-        // where nothing's open. Not again while it's doing it (placing one settles the
+        // findPlaces, placeBridge), then the layouts (see placeLayout: each in the first
+        // cavern found for it that it fits, with a warning if there's none), once the
+        // network's grown, as far as it does then (at the start, or before a block's made:
+        // see settleNear), so the rock round each can be where nothing's open; but with a
+        // network, those within caverns only once its streams are laid (within, true), so
+        // they keep off them. Not again while it's doing it (placing one settles the
         // network round it).
-        placePending: function() {
+        placePending: function(within = !this.network) {
             if (this.placing) return;
             this.placing = true;
             try {
                 for (const [name, [i, j]] of this.pendingBridges) {
                     this.pendingBridges.delete(name);
                     this.found(name, i, j, this.placeBridge(i, j, name, this.bridgePlaces[name]));
+                }
+                for (const [name, sites] of this.pendingLayouts) {
+                    if (this.places[name].within && !within) continue;
+                    this.pendingLayouts.delete(name);
+                    const site = sites.find(([i, j]) => {
+                        const cell = this.placeLayout(i, j, name);
+                        if (cell) this.found(name, i, j, cell);
+                        return !!cell;
+                    });
+                    if (!site) {
+                        console.warn('Map', this.mapCells.map.id, 'place', name, 'left out: there\'s no room for its layout in',
+                            sites.length > 1 ? 'any of the ' + sites.length + ' caverns it could be in' : 'its cavern');
+                    }
                 }
             } finally {
                 this.placing = false;
@@ -830,6 +909,8 @@
                 places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, c.site, ...c.from ? [c.dir] : []]),
                 forced:[...this.forced],
                 sealed:[...this.sealed],
+                // (Where each place's layout is: see CavernsLayouts.js)
+                layouts:[...this.placedLayouts].map(([name, p]) => [name, p.id, p.x, p.y, p.turn, p.mirror, p.site]),
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
@@ -856,6 +937,14 @@
             }
             this.forced = new Set(Array.isArray(state.forced) ? state.forced.filter(k => typeof k === 'string') : []);
             this.sealed = new Set(Array.isArray(state.sealed) ? state.sealed.filter(k => typeof k === 'string') : []);
+            for (const [name, id, x, y, turn, mirror, site] of Array.isArray(state.layouts) ? state.layouts : []) {
+                if (typeof name === 'string' && typeof id === 'string' && this.layouts?.[id] && Number.isInteger(x) &&
+                    Number.isInteger(y) && Number.isInteger(turn) && turn >= 0 && turn <= 5 && typeof mirror === 'boolean') {
+                    const rec = {id, x, y, turn, mirror, site:typeof site === 'string' ? site : null};
+                    this.placedLayouts.set(name, rec);
+                    this.layLaid(name, rec);
+                }
+            }
             if (n) {
                 for (const [key, parent, deadEnd] of saved.sites) {
                     n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd});

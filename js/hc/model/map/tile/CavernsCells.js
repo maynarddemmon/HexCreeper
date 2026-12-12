@@ -484,10 +484,12 @@
         },
         
         /*  Where open ground is level (see reliefAt): [x, y, r], within r of cell (x, y). The
-            start; and each place found, a bridge's from the middle of its row, out past its
-            ends. Kept till another's found. */
+            start; each place found, a bridge's from the middle of its row, out past its
+            ends; and each layout, out past it (see CavernsLayouts.js). Kept till another's
+            found. */
         levelSpots: function() {
-            if (this.spots?.n !== this.placesFound.size) {
+            const n = this.placesFound.size + ':' + this.placedLayouts.size;
+            if (this.spots?.n !== n) {
                 const spots = [[0, 0, RELIEF_FLAT]];
                 for (const [name, p] of this.placesFound) {
                     const length = p.from ? this.bridgePlaces?.[name]?.length ?? 1 : 1,
@@ -495,7 +497,14 @@
                         [dx, dy] = p.from ? hex.dirs[pkg.bridges.DIR_NAMES.indexOf(p.dir)] : [0, 0];
                     spots.push([p.x + dx * back, p.y + dy * back, RELIEF_FLAT + length - 1 - back]);
                 }
-                this.spots = {n:this.placesFound.size, spots};
+                for (const p of this.placedLayouts.values()) {
+                    const layout = this.layouts?.[p.id];
+                    if (layout) {
+                        const r = Math.max(0, ...pkg.layoutKit.footprint(layout).map(([x, y]) => hexDist({x, y}, {x:0, y:0})));
+                        spots.push([p.x, p.y, RELIEF_FLAT + r]);
+                    }
+                }
+                this.spots = {n, spots};
             }
             return this.spots.spots;
         },
@@ -509,6 +518,9 @@
             Near a stream, drawn to its line, all the way at its bed and its banks (within a
             world unit of it), less and less out to VALLEY past them (see bedOf). */
         reliefAt: function(x, y) {
+            // (A layout's cell: as high as it says; see CavernsLayouts.js)
+            const laid = this.laid.get(x + ',' + y);
+            if (laid) return pkg.layoutKit.heightOf(laid.e);
             const a = this.attrs,
                 valley = this.valley.get(x + ',' + y),
                 base = a.reliefHeight > 0 || a.reliefRoughness > 0 ? this.siteRelief(x, y) : 0;
@@ -541,12 +553,16 @@
         },
         
         // Makes block (bi, bj)'s cells, once: their terrain (tileOf; rock round a bridge,
-        // but where a tunnel's path runs, and open where its way in is: see placeBridge), and
+        // but where a tunnel's path runs, and open where its way in is, but for a stream's
+        // bed across it: see placeBridge), and
         // fixtures on the open ones (a doorway's door, a stalagmite:
-        // formationOf, or fixtureOf, or its gold, on the ground).
-        // Cells with terrain, a fixture or a piece already are left as they are. Then its
-        // open ground raised or lowered as its relief makes it (see reliefAt), a hollow too,
-        // what's on it kept.
+        // formationOf, or fixtureOf, or its gold, on the ground); a layout's cells from it,
+        // and those next to them, if they're open, plain floor with nothing on them (see
+        // CavernsLayouts.js).
+        // Cells with terrain, a fixture or a piece already are left as they are (but a
+        // layout's are made round what's there). Then its open ground raised or lowered as
+        // its relief makes it (see reliefAt; not a layout's, as high as it says), a hollow
+        // too, what's on it kept.
         makeBlock: function(bi, bj) {
             const bk = bi + ',' + bj;
             if (!this.madeBlocks.has(bk)) {
@@ -559,7 +575,12 @@
                     beds = new Map();   // "x,y" -> how high a stream's bed or pool is there (see bedOf)
                 for (const {x, y} of this.blocks.cells(bi, bj)) {
                     const k = x + ',' + y,
-                        w = this.water.get(k);
+                        w = this.water.get(k),
+                        laid = this.laid.get(k);
+                    if (laid) {
+                        this.makeLaid(x, y, laid);
+                        continue;
+                    }
                     // (A stream's bed under a piece there already, your core at the start)
                     if (w && !w.hole && cells.pieceAt(x, y) && !cells.hasTerrain(x, y)) {
                         cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true, stream:w.stream ?? null});
@@ -567,8 +588,11 @@
                     }
                     if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
                         const sealed = this.sealed.has(k) && !near.tunnels.some(t => t.spine.has(k)),
-                            terrain = sealed ? {wall:this.attrs.rockSolid} : this.forced.has(k) ? null :
-                                this.tileOf(x, y, near);
+                            // (Next to a layout: plain floor, if it's open: see above)
+                            clear = !sealed && this.nextToLaid(x, y),
+                            // (Kept open: plain floor, but a stream's bed across it, which it keeps)
+                            tile = sealed ? {wall:this.attrs.rockSolid} : this.forced.has(k) && !w ? null : this.tileOf(x, y, near),
+                            terrain = clear && (tile?.hole || tile?.surface) ? null : tile;
                         if (terrain?.wall) {
                             cells.setWall(x, y, terrain.wall);
                         } else if (terrain?.hole) {
@@ -590,7 +614,7 @@
                             if (pool) basins.set(k, [terrain.patch, full - depth]);
                         }
                         const door = sealed ? null : near.doors.get(k),
-                            formation = sealed || this.forced.has(k) ? null : this.formationOf(x, y, near),
+                            formation = sealed || clear || this.forced.has(k) ? null : this.formationOf(x, y, near),
                             // (A stream's spring or drain: see layStream)
                             works = terrain?.water?.fixture;
                         if (works && cells.isOpen(x, y)) {
@@ -601,7 +625,7 @@
                                 {facing:door.facing});
                         } else if (formation && cells.isOpen(x, y)) {
                             cells.setFixture(x, y, formation, game.rngFor('rolls', k), FIXTURE_FEATURE);
-                        } else if (cells.isOpen(x, y)) {
+                        } else if (cells.isOpen(x, y) && !clear) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [],
                                 a = this.attrs;
                             if (type === ITEM_GOLD) {
@@ -616,9 +640,10 @@
                 if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0 || basins.size || this.valley.size) {
                     for (const {x, y} of this.blocks.cells(bi, bj)) {
                         const k = x + ',' + y,
-                            basin = basins.get(k),
-                            top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 :
-                                beds.has(k) ? beds.get(k) : basin ? this.basinTop(basin[0]) + basin[1] : this.reliefAt(x, y);
+                            basin = basins.get(k);
+                        if (this.laid.has(k)) continue;
+                        const top = cells.isWall(x, y) || cells.isHole(x, y) ? 0 :
+                            beds.has(k) ? beds.get(k) : basin ? this.basinTop(basin[0]) + basin[1] : this.reliefAt(x, y);
                         if (top) cells.raise(x, y, top);
                     }
                 }

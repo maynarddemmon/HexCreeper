@@ -63,6 +63,14 @@
 		}
 	],
 	
+	// Every layout with a file of its own, with what a list of them needs. A layout is laid
+	// out by hand, as the town is (rows and a legend: see
+	// js/hc/model/map/tile/LayoutKit.js), and put at a place in a caverns map (a temple, a
+	// room with traps and treasure: see docs/design/caverns.md). Each one's own file is
+	// data/layouts/<id>.json5, loaded when a map whose places put it is; a map may have
+	// its own too, in its tile generator's "layouts".
+	"layouts":[],
+	
 	// The map played when there's no saved game.
 	"defaultMap":"town"
 }

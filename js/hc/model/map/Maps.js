@@ -4,26 +4,44 @@
     const {cfg:{DATA_BASE_DIR}, isObj, ITEM_GOLD, FIXTURE_TYPES} = pkg,
         
         MAPS_DIR = DATA_BASE_DIR + 'gamemap/',
+        LAYOUTS_DIR = DATA_BASE_DIR + 'layouts/',
         
         /*  A map file's "tileGenerator", "spawnGenerator" or "enemyAI", {type, ...attrs},
             made usable: {type, attrs}, its attrs cleaned (see MapComponent.cleanAttrs).
             Base is TileGenerator, SpawnGenerator or EnemyAI. Throws if it isn't an object
-            whose type is registered with Base. */
-        componentOf = (Base, config, where) => {
+            whose type is registered with Base. A tile generator's also has its places,
+            streams, layout and layouts (see below), with the layouts from their own files
+            its places have, layouts ({id:layout}, as parseLayout makes them). */
+        componentOf = (Base, config, where, layouts = {}) => {
             if (!isObj(config)) throw new Error(where + ' is missing');
             if (!Base.has(config.type)) {
                 throw new Error(where + ' has an unknown type: ' + config.type);
             }
-            const {type, places, streams, layout, ...attrs} = config,
+            const {type, places, streams, layout, layouts:own, ...attrs} = config,
                 out = {type, attrs:Base.cleanAttrs(type, attrs, where)};
-            // (A tile generator's places, streams and layout: see TileGenerator.parsePlaces,
-            // parseStreams, parseLayout)
+            // (A tile generator's places, streams, layout and the layouts its places put: see
+            // TileGenerator.parsePlaces, parseStreams, parseLayout, parseLayouts)
             if (Base === pkg.TileGenerator) {
-                out.places = Base.types[type].parsePlaces(places, where);
+                out.layouts = Base.types[type].parseLayouts(own, where, layouts);
+                out.places = Base.types[type].parsePlaces(places, where, out.layouts);
                 out.streams = Base.types[type].parseStreams(streams, where);
                 out.layout = Base.types[type].parseLayout(layout, where);
             }
             return out;
+        },
+        
+        /*  The ids of the layouts a map file's places put (see parsePlaces) that it doesn't
+            have of its own (its tile generator's layouts): those from their own files. */
+        layoutsWanted = data => {
+            const tg = isObj(data?.tileGenerator) ? data.tileGenerator : {},
+                own = isObj(tg.layouts) ? tg.layouts : {},
+                out = new Set();
+            for (const spec of Object.values(isObj(tg.places) ? tg.places : {})) {
+                const l = spec?.layout,
+                    ids = typeof l === 'string' ? [l] : isObj(l) ? Object.keys(l) : [];
+                for (const id of ids) if (!Object.hasOwn(own, id)) out.add(id);
+            }
+            return [...out];
         },
         
         // Loads a JSON5 file. Calls back with the parsed data, or null if it couldn't be
@@ -96,7 +114,8 @@
         };
     
     let index = null; // init.json5 and what it includes, once loaded
-    const loaded = new Map(); // map id -> map, once loaded
+    const loaded = new Map(), // map id -> map, once loaded
+        loadedLayouts = new Map(); // layout id -> layout, or null if it couldn't be (see loadLayout)
     
     /*  The game's data is data/init.json5 and the files it includes (rules.json5,
         environs.json5, items.json5 and entities.json5, which could include more in turn:
@@ -117,6 +136,12 @@
             enemyAI: {type, ...attrs}: what plays the enemies' turn, likewise (see
                 EnemyAI.js);
             goals and penalties, and optionally a seed.
+        
+        The layouts placed at places (see LayoutKit.js and CavernsLayouts.js: a temple, a
+        room with traps and treasure...). data/init.json5 lists every one that has a file
+        of its own, data/layouts/<id>.json5 ({id, name, description}), loaded when a map
+        whose places put it is (a map's tile generator may have its own, "layouts", which
+        win over a file's).
         
         A map, once loaded, is its entry in init.json5 merged with its file:
             {id, name, origin, description, seed, rules:{id:value}, tileGenerator:{type,
@@ -142,6 +167,21 @@
                 loadData('init.json5', data => {
                     if (data && Array.isArray(data.maps)) {
                         index = data;
+                        
+                        // Layouts placed at places (see loadLayout): those listed, each
+                        // {id, name, description}
+                        if (data.layouts !== undefined && !Array.isArray(data.layouts)) {
+                            console.warn('init.json5: layouts should be a list: there are none');
+                        }
+                        const listed = Array.isArray(data.layouts) ? data.layouts : [];
+                        index.layouts = listed.filter((l, i) => {
+                            const ok = isObj(l) && typeof l.id === 'string' && /^[a-z0-9_]+$/.test(l.id) &&
+                                listed.findIndex(o => o?.id === l.id) === i;
+                            if (!ok) {
+                                console.warn('init.json5: layouts[' + i + '] should be {id (its own: lower case letters, digits and _), name, description}: left out');
+                            }
+                            return ok;
+                        });
                         
                         // Rules
                         pkg.settings.setDefaultRules(data.rules);
@@ -416,7 +456,31 @@
             });
         },
         
-        /*  Calls back with the map, without the maps it's linked to (see loadMap). */
+        /*  Calls back with layout id (placed at places: see CavernsLayouts.js), from its own
+            file, data/layouts/<id>.json5 (see LayoutKit.js), made usable (see
+            LayoutKit.parseLayout); or null, with a warning, if init.json5 doesn't list it or
+            its file couldn't be loaded or used. Each is loaded once. */
+        loadLayout: (id, callback) => {
+            if (loadedLayouts.has(id)) {
+                callback(loadedLayouts.get(id));
+                return;
+            }
+            pkg.maps.loadIndex(idx => {
+                if (!idx?.layouts.some(l => l.id === id)) {
+                    console.warn('Unknown layout', id, '(it isn\'t in init.json5\'s layouts)');
+                    callback(null);
+                    return;
+                }
+                loadJSON5(LAYOUTS_DIR + id + '.json5', data => {
+                    const layout = data ? pkg.layoutKit.parseLayout(data, 'Layout ' + id, true) : null;
+                    loadedLayouts.set(id, layout);
+                    callback(layout);
+                });
+            });
+        },
+        
+        /*  Calls back with the map, without the maps it's linked to (see loadMap), and with
+            the layouts its places put from their own files (see loadLayout). */
         loadOne: (id, callback) => {
             if (loaded.has(id)) {
                 callback(loaded.get(id));
@@ -434,33 +498,49 @@
                         callback(null);
                         return;
                     }
-                    const where = 'Map ' + id;
-                    let gameMap = null;
-                    try {
-                        gameMap = {
-                            ...entry, ...data, id,
-                            rules:pkg.settings.cleanRules(data.rules, where),
-                            tileGenerator:componentOf(pkg.TileGenerator, data.tileGenerator, where + ' tile generator'),
-                            spawnGenerator:componentOf(pkg.SpawnGenerator, data.spawnGenerator, where + ' spawn generator'),
-                            enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
-                            objectives:pkg.goals.fromMap(data),
-                            bridges:pkg.bridges.parse(data.bridges, where),
-                            teleporters:pkg.teleporters.parse(data.teleporters, where),
-                            fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
-                            buffers:pkg.parseBuffers(data.buffers, where),
-                            // (Whether enemies are kept out: see GameMap.safe)
-                            safe:data.safe === undefined ? false :
-                                typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
-                            // (Its own background block for characters, if it has one: else the data's)
-                            character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
-                        };
-                        loaded.set(id, gameMap);
-                    } catch (err) {
-                        console.error('Bad map', id, err.message);
+                    const wanted = layoutsWanted(data),
+                        layouts = {}; // id -> layout, those of wanted that could be loaded
+                    let left = wanted.length;
+                    if (!left) pkg.maps.makeOne(id, entry, data, layouts, callback);
+                    for (const lid of wanted) {
+                        pkg.maps.loadLayout(lid, layout => {
+                            if (layout) layouts[lid] = layout;
+                            if (--left === 0) pkg.maps.makeOne(id, entry, data, layouts, callback);
+                        });
                     }
-                    callback(gameMap);
                 });
             });
+        },
+        
+        /*  Calls back with map id, from its entry in init.json5 and its file's data, the
+            layouts its places put from their own files (see loadOne) given: made usable, and
+            kept as loaded; or null if it can't be. */
+        makeOne: (id, entry, data, layouts, callback) => {
+            const where = 'Map ' + id;
+            let gameMap = null;
+            try {
+                gameMap = {
+                    ...entry, ...data, id,
+                    rules:pkg.settings.cleanRules(data.rules, where),
+                    tileGenerator:componentOf(pkg.TileGenerator, data.tileGenerator, where + ' tile generator', layouts),
+                    spawnGenerator:componentOf(pkg.SpawnGenerator, data.spawnGenerator, where + ' spawn generator'),
+                    enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
+                    objectives:pkg.goals.fromMap(data),
+                    bridges:pkg.bridges.parse(data.bridges, where),
+                    teleporters:pkg.teleporters.parse(data.teleporters, where),
+                    fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
+                    buffers:pkg.parseBuffers(data.buffers, where),
+                    // (Whether enemies are kept out: see GameMap.safe)
+                    safe:data.safe === undefined ? false :
+                        typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
+                    // (Its own background block for characters, if it has one: else the data's)
+                    character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
+                };
+                loaded.set(id, gameMap);
+            } catch (err) {
+                console.error('Bad map', id, err.message);
+            }
+            callback(gameMap);
         }
     };
 })(hc);

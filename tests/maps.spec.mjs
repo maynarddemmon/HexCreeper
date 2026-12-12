@@ -11,7 +11,7 @@ test('with no save, the default map from init.json5 is played', async ({page}) =
     })).toEqual(['endless', 'Endless Play', {}, {type:'proximity', attrs:{
         surfaceMax:3, surfaceType:'loose_stone', healType:'', harmPerQuad:0,
         featureTable:{barricade:3, chest:1, cabinet:1, table:1, healing_puffball:1, choking_puffball:1}
-    }, places:{}, streams:[], layout:null},
+    }, layouts:{}, places:{}, streams:[], layout:null},
         {type:'proximity', attrs:{}}, 'proximity']);
 });
 

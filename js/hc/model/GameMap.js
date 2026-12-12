@@ -383,9 +383,10 @@
         
         /*  Its components, made for game as specs says ({tileGenerator, spawnGenerator,
             enemyAI}, each {type, attrs, state}: state, what it keeps, if any, as its
-            exportState gave it; and the tile generator's places, streams and layout, see
-            TileGenerator.parsePlaces, parseStreams, parseLayout): by default, as its file says (Game.NO_MAP's,
-            without one). Throws if one can't be made. */
+            exportState gave it; and the tile generator's places, streams, layout and layouts,
+            see TileGenerator.parsePlaces, parseStreams, parseLayout, parseLayouts): by
+            default, as its file says (Game.NO_MAP's, without one). Throws if one can't be
+            made. */
         makeComponents: function(game, specs = this.def ?? pkg.Game.NO_MAP) {
             // (Its cells, in its own coordinates, for them: see MapCells.js)
             this.mapCells = new pkg.MapCells(game, this);
@@ -396,6 +397,7 @@
                     component.places = c.places ?? {};
                     component.streams = c.streams ?? [];
                     component.layout = c.layout ?? null;
+                    component.layouts = c.layouts ?? {};
                     // (Its places for bridges, as long as theirs, running and facing their way:
                     // see TileGenerator.parsePlaces)
                     component.bridgePlaces = Object.fromEntries(this.bridges.waiting
@@ -415,7 +417,8 @@
             return {
                 tileGenerator:{...spec(this.tileGenerator), places:structuredClone(this.tileGenerator.places ?? {}),
                     streams:structuredClone(this.tileGenerator.streams ?? []),
-                    layout:structuredClone(this.tileGenerator.layout ?? null)},
+                    layout:structuredClone(this.tileGenerator.layout ?? null),
+                    layouts:structuredClone(this.tileGenerator.layouts ?? {})},
                 spawnGenerator:spec(this.spawnGenerator),
                 enemyAI:spec(this.enemyAI)
             };

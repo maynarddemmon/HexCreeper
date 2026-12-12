@@ -44,6 +44,15 @@
             parseLayout: function(layout, where) {
                 if (layout !== undefined) console.warn(where, 'left out its layout: this generator has none');
                 return null;
+            },
+            
+            /*  The layouts a map's places may put (see CavernsTileGenerator.parseLayouts):
+                its tile generator's "layouts" ({id:layout}, as its file has them) made usable
+                for this type, with files, those from their own files its places have (made
+                usable: see Maps.loadLayout), {id:layout}. This type puts none. */
+            parseLayouts: function(layouts, where, _files) {
+                if (layouts !== undefined) console.warn(where, 'left out its layouts: this generator puts none');
+                return {};
             }
         },
         
