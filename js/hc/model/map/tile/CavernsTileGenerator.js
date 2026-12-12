@@ -79,7 +79,7 @@
             hex, hexDist,
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions,
             TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, Parts,
-            cavernsKit:{CELL_AREA, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, approach, meander, sweep}
+            cavernsKit:{CELL_AREA, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, MAX_STEP, approach, meander, sweep}
         } = pkg,
         
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
@@ -109,6 +109,10 @@
         // ...and how far round from straight behind the cavern it may be, to fit (radians),
         // and how much farther down its tunnel than BRIDGE_DEPTH_MAX
         BRIDGE_TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3],
+        // How far a meandering bridge tunnel runs on straight out of its first rows (world
+        // units), and how far on its swing grows to its full (see placeBridge)
+        BRIDGE_LEAD = 2 * sqrt(3) / 2,
+        BRIDGE_RAMP = 6,
         BRIDGE_DEPTH_MORE = 8,
         ROW = sqrt(3) / 2;       // how far apart rows of cells are (world units)
     
@@ -616,8 +620,13 @@
         // town's cave mouth, deep in the mountains), and how much its tunnel winds, tangle
         // (0 to 4, in place of the map's tangle's, 0 to 1; over 1, it meanders, swinging
         // up to 0.55 radians a unit of it either side of the way to the cavern, in long
-        // waves: see CavernsKit.meander). {x, y, from ([x, y], its first cell),
-        // dir (the way the row runs)}, or null for a junction.
+        // waves: see CavernsKit.meander). A meandering one runs on straight out of its first
+        // rows for BRIDGE_LEAD, past the rock round them, and its swing grows over
+        // BRIDGE_RAMP, so it can't turn back into that rock; and if what it opens (not that
+        // rock or the row) doesn't join its first rows to the cavern, a plain winding one
+        // (see CavernsKit.approach) is laid too (Maynard, 12-11: it dead-ended in about half
+        // of games). {x, y, from ([x, y], its first cell), dir (the way the row runs)}, or
+        // null for a junction.
         placeBridge: function(i, j, name, {length, face, dir}) {
             const cavern = this.cavern(i, j);
             if (!cavern.size) return null;
@@ -718,10 +727,37 @@
                 way = new Set(best.tunnel),
                 reach = max(MIN_REACH, length / 2);
             const tangle = this.places?.[name]?.tangle ?? this.attrs.tangle / 200,
-                tunnelRng = this.game.rngFor('cave-bridge-tunnel', name);
-            for (const [x, y] of tangle > 1 ? meander(tunnelRng, ...best.mouth, s.wx, s.wy, Math.min(1.3, 0.55 * tangle)) :
-                approach(tunnelRng, ...best.mouth, atan2(ny, nx), s.wx, s.wy, tangle)) {
-                sweep(x, y, reach, way);
+                tunnelRng = this.game.rngFor('cave-bridge-tunnel', name),
+                [mx, my] = best.mouth,
+                // (Whether what's open of way joins its first rows to the cavern)
+                joined = () => {
+                    const open = k => way.has(k) && !rock.has(k) && !row.has(k),
+                        seen = new Set(best.tunnel),
+                        queue = [...best.tunnel];
+                    for (let n = 0; n < queue.length; n++) {
+                        const [x, y] = cellOf(queue[n]);
+                        for (const [dx, dy] of hex.dirs) {
+                            const q = (x + dx) + ',' + (y + dy);
+                            if (cavern.has(q)) return true;
+                            if (!seen.has(q) && open(q)) {
+                                seen.add(q);
+                                queue.push(q);
+                            }
+                        }
+                    }
+                    return false;
+                };
+            if (tangle > 1) {
+                for (let t = 0; t <= BRIDGE_LEAD; t += MAX_STEP / 2) sweep(mx + nx * t, my + ny * t, reach, way);
+                for (const [x, y] of meander(tunnelRng, mx + nx * BRIDGE_LEAD, my + ny * BRIDGE_LEAD, s.wx, s.wy,
+                    Math.min(1.3, 0.55 * tangle), BRIDGE_RAMP)) {
+                    sweep(x, y, reach, way);
+                }
+            }
+            if (tangle <= 1 || !joined()) {
+                for (const [x, y] of approach(tunnelRng, mx, my, atan2(ny, nx), s.wx, s.wy, Math.min(1, tangle))) {
+                    sweep(x, y, reach, way);
+                }
             }
             for (const k of rock) {
                 const [x, y] = cellOf(k);

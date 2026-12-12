@@ -150,6 +150,38 @@ test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out
     expect(r.out).toBeGreaterThan(26);
 });
 
+test('the cave mouth\'s tunnel gets to the Caverns\' start, walked without a climb, whatever the seed (Maynard, 12-11: with these it dead-ended)', async ({page}) => {
+    const walked = [];
+    for (const seed of [1, 3, 4, 6, 11]) {
+        walked.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, seed, null);
+            const g = hc.app.game, core = g.getPlayerCore(), cav = g.maps.get('caverns'), gen = cav.tileGenerator,
+                [ox, oy] = cav.origin, b = g.world.bridges.byId.get('caverns/town:cave_mouth'), f = b.face[0],
+                // (Every block from the start to the bridge made)
+                b0 = gen.blocks.of(0, 0), b1 = gen.blocks.of(b.cells[0].x - ox, b.cells[0].y - oy);
+            for (const c of hc.hex.disk(b0[0], b0[1], hc.hexDist({x:b0[0], y:b0[1]}, {x:b1[0], y:b1[1]}) + 2)) gen.makeBlock(c.x, c.y);
+            // Out from in front of the bridge, a step at a time, as your core steps without climbing
+            const H = g.heightOf(core),
+                walk = (x, y) => cav.has(x, y) && g.isOpen(x, y) && !g.fixtureBlocks(x, y),
+                front = b.cells.map(c => [c.x + hc.hex.dirs[f][0], c.y + hc.hex.dirs[f][1]]).filter(([x, y]) => walk(x, y)),
+                seen = new Set(front.map(([x, y]) => g.key(x, y))),
+                queue = [...front];
+            for (let i = 0; i < queue.length; i++) {
+                const [x, y] = queue[i];
+                for (const [dx, dy] of hc.hex.dirs) {
+                    const nx = x + dx, ny = y + dy;
+                    if (!seen.has(g.key(nx, ny)) && walk(nx, ny) && !g.isClimb(g.climbRiseOf(x, y, nx, ny, H), core)) {
+                        seen.add(g.key(nx, ny));
+                        queue.push([nx, ny]);
+                    }
+                }
+            }
+            done(seen.has(g.key(ox, oy)));
+        })), seed));
+    }
+    expect(walked).toEqual([true, true, true, true, true]);
+});
+
 test('a safe map: no enemy steps or jumps into it, or goes after what\'s there; your pieces can, and a map that isn\'t, they can', async ({page}) => {
     const r = await inTown(page, (g, town, caverns) => {
         // (The town, made safe: it isn't any more, Maynard, 12-11)

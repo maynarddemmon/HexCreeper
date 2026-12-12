@@ -75,15 +75,19 @@
         // The points of a meander from (x, y) to (tx, ty): always heading for it, but
         // swinging either side of that way, up to amp (radians), in long waves (14 to 22
         // units), so it winds from side to side as it goes (a bridge's long tunnel: see
-        // CavernsTileGenerator.placeBridge); straight for it once it's nearly there. [[x, y]].
-        meander = (rng, x, y, tx, ty, amp) => {
+        // CavernsTileGenerator.placeBridge); straight for it once it's nearly there. With
+        // ramp (units), its swing grows from none over that far, so it sets off for it
+        // (Maynard, 12-11: a bridge's tunnel set off sideways, into the rock kept round
+        // its first rows, and dead-ended). [[x, y]].
+        meander = (rng, x, y, tx, ty, amp, ramp = 0) => {
             const wave = 14 + rng() * 8,
                 phase = rng() * TAU,
                 points = [[x, y]];
             for (let s = 0; hypot(tx - x, ty - y) > MAX_STEP && s < 1000; s += MAX_STEP) {
                 const toward = atan2(ty - y, tx - x),
                     left = hypot(tx - x, ty - y),
-                    heading = toward + (left < 3 ? 0 : amp * Math.min(1, left / 6) * sin(TAU * s / wave + phase));
+                    grown = ramp > 0 ? Math.min(1, s / ramp) : 1,
+                    heading = toward + (left < 3 ? 0 : amp * grown * Math.min(1, left / 6) * sin(TAU * s / wave + phase));
                 x += cos(heading) * MAX_STEP;
                 y += sin(heading) * MAX_STEP;
                 points.push([x, y]);

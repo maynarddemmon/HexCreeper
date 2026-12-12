@@ -63,6 +63,11 @@
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
             
+            /*  Whether piece q has the points for a move costing cost (an action, if not
+                given) now: and for an action too, as a piece of yours needs those to move at
+                all, even onto going that costs less, a dirt path say (see Game.legalMoves). */
+            ready = (q, cost) => game.canMove(q) && game.canAfford(q, cost),
+            
             /*  Stops going (if it was), saying why: note is an i18n key, or '' for nothing. */
             stopNav = note => {
                 if (nav) clearTimeout(nav.timer);
@@ -159,12 +164,13 @@
                         stop = nav.kind === 'goto' ? 'nav-no-route' : 'nav-explored';
                     } else {
                         // The step on, if it can make it, points or not (dear going costs more:
-                        // see Combat.moveCost). Without the points, the turn ends, to wait for them.
+                        // see Combat.moveCost). Without the points (an action's too, for a
+                        // step onto cheaper going: see ready), the turn ends, to wait for them.
                         const [x, y] = route[0],
                             move = game.findMove(p, x, y, 'follow', false),
                             // A shut door on the way: the step opens it (see Fixtures.stepAction).
                             opens = game.stepAction(p, x, y);
-                        if (!game.canAfford(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
+                        if (!ready(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
                             endTurn();
                         } else if (opens && game.playerAct(p, x, y, 'follow')) {
                             did = 'open';
@@ -175,7 +181,7 @@
                                 q = action && game.pieces.get(action.id);
                             if (!action) {
                                 stop = 'nav-blocked';
-                            } else if (!game.canAfford(q, action.kind === 'jump' || action.kind === 'swap' ? game.actionCost(q) :
+                            } else if (!ready(q, action.kind === 'jump' || action.kind === 'swap' ? game.actionCost(q) :
                                 game.moveCost(q, game.findMove(q, action.x, action.y, action.kind, false) ?? {})) ||
                                 (action.kind === 'swap' && !game.canMove(game.pieces.get(action.other)))) {
                                 // Its action is in a turn to come.

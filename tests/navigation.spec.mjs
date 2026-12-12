@@ -202,6 +202,26 @@ test('an enemy stopping a piece other than the core frames that piece with it', 
     expect(Math.abs(f.left)).toBeLessThan(0.5);
 });
 
+test('going, a step onto cheaper going (a dirt path) waits for an action\'s points, as any step does', async ({page}) => {
+    // The core with the points for its step onto the path (three quarters of an action)
+    // but not for an action, which a piece needs to move at all (as stepping off a bridge
+    // in the town onto its path, a turn in four): the turn ends, and it steps in the next,
+    // not stopping as blocked.
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore();
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {solid:'path', top:0}));
+        core.ap = 80;
+        return [g.surfaceAt(1, 0)?.id, g.moveCost(core, g.findMove(core, 1, 0, 'follow', false)), g.canMove(core)];
+    });
+    expect(r).toEqual(['dirt_path', 75, false]);
+    await page.evaluate(() => {hc.app.goTo({x:1, y:0});});
+    await expect(status(page, 'Arrived.')).toBeVisible({timeout:10000});
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [c.x, c.y, g.turn > 1];
+    })).toEqual([1, 0, true]);
+});
+
 test('Explore: O sends the piece off a step a turn; a key stops it and does nothing else', async ({page}) => {
     const start = await page.evaluate(() => hc.app.game.turn);
     await page.keyboard.press('o');
