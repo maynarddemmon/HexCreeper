@@ -84,7 +84,7 @@ JS.Packages(file => {
     );
     file(MAP_TILE_ROOT + 'CavernsLayouts.js').provides('hc.CavernsLayouts').requires('hc.cavernsKit','hc.attrs','hc.hexDist','hc.layoutKit');
     // (Layouts, laid out by hand: what a map laid out and one placed share; a map laid out)
-    file(MAP_TILE_ROOT + 'LayoutKit.js').provides('hc.layoutKit').requires('hc.hex','hc.solids','hc.Fixtures','hc.TERRAIN_STEPS_PER_METER');
+    file(MAP_TILE_ROOT + 'LayoutKit.js').provides('hc.layoutKit').requires('hc.hex','hc.solids','hc.Fixtures','hc.Items','hc.enemyTrees','hc.TERRAIN_STEPS_PER_METER');
     file(MAP_TILE_ROOT + 'LayoutTileGenerator.js').provides('hc.LayoutTileGenerator').requires('hc.TileGenerator','hc.layoutKit','hc.solids','hc.Fixtures','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
     file(MAP_TILE_ROOT + 'CavernsTileGenerator.js').provides('hc.CavernsTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.ITEM_GOLD','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING','hc.Parts','hc.CavernsLayout','hc.CavernsStreams','hc.CavernsCells','hc.CavernsLayouts','hc.layoutKit');
     

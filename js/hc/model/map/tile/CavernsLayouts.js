@@ -16,6 +16,12 @@
     the generator's state, and the layouts themselves with the game (see
     GameMap.exportComponents), so a saved game carries on the same.
     
+    Its enemies (its legend's: see LayoutKit.js) spawn the first time one of your pieces
+    sees any cell of it (see wakeLayouts), each on its own cell, else on the nearest of the
+    layout's other open cells it fits on (see SpawnGenerator.spawnGroup), leashed to its cell
+    (see Spawners.js), so they keep to it, going after only those of your pieces near it.
+    Which have spawned (woken) is kept with the generator's state.
+    
     Apart: an entrance of it (see LayoutKit.js) looks back at the cavern, depth rows (its
     place's, [least, most], or LAYOUT_DEPTH) past the cavern's edge: straight out behind
     that entrance, or a little round (LAYOUT_TURNS), or farther out, where it and the rock
@@ -38,7 +44,7 @@
     'use strict';
     
     const {
-            attrs:{pick}, hex, hexDist,
+            attrs:{pick}, hex, hexDist, rollBetween,
             cavernsKit:{MIN_REACH, MAX_STEP, approach, meander, sweep}
         } = pkg,
         
@@ -104,7 +110,36 @@
             const layout = this.layouts?.[rec.id],
                 cells = layout ? pkg.layoutKit.orient(layout, rec.x, rec.y, rec.turn, rec.mirror) : [];
             for (const [x, y, e] of cells) this.laid.set(key(x, y), {e, name});
+            this.layoutCells.set(name, cells);
             return cells;
+        },
+        
+        /*  Spawns the enemies of each layout that has any (see above), the first time one of
+            your pieces sees one of its cells (each layout once: woken). */
+        wakeLayouts: function() {
+            const mc = this.mapCells;
+            for (const [name, cells] of this.layoutCells) {
+                if (this.woken.has(name) || !cells.some(([, , e]) => e.enemy) ||
+                    !cells.some(([x, y]) => this.isMade(x, y) && mc.inSight(x, y))) continue;
+                this.woken.add(name);
+                const open = cells.filter(([, , e]) => !e.wall && !e.hole);
+                for (const [x, y, e] of cells) {
+                    if (!e.enemy) continue;
+                    const rng = this.game.rngFor('laid-enemy', key(x, y));
+                    if (rng() * 100 >= e.enemyChance) continue;
+                    const ids = Object.keys(e.enemy),
+                        id = ids.length > 1 ? pick(e.enemy, rng) : ids[0],
+                        // (Its cell, else the nearest of the layout's others)
+                        spots = [[x, y], ...open.filter(([ox, oy]) => ox !== x || oy !== y)
+                            .map(([ox, oy]) => [ox, oy, hexDist({x:ox, y:oy}, {x, y})])
+                            .sort((a, b) => a[2] - b[2]).map(([ox, oy]) => [ox, oy])],
+                        pieces = mc.map.spawnGenerator.spawnGroup(id, spots);
+                    if (!pieces) continue;
+                    const [hx, hy] = mc.at(x, y),
+                        leash = {x:hx, y:hy, wander:rollBetween(...e.wander, rng), aggro:rollBetween(...e.aggro, rng), guard:false};
+                    for (const p of pieces) p.leash = {...leash};
+                }
+            }
         },
         
         /*  Makes laid cell (x, y) ({e}: see layLaid) as its entry says (see

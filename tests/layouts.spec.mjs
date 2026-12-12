@@ -32,9 +32,10 @@ const HOARD = {
     legend:{'.':{}, c:{fixture:'chest'}, t:{fixture:'trap'}}
 };
 
-// Starts a caverns map, without enemies, with the tile generator's attrs, places, layouts
-// and streams given (as a map's file has them), the fixtures it puts at places, and the
-// seed; and gives what fn (run in the page, with the game and its tile generator) returns.
+// Starts a caverns map, without enemies (but its layouts'), with the tile generator's attrs,
+// places, layouts and streams given (as a map's file has them), the fixtures it puts at
+// places, and the seed; and gives what fn (run in the page, with the game and its tile
+// generator) returns.
 const inCaverns = (page, {attrs = {maxSize:1500}, places = {}, layouts = {}, streams, fixtures = [], seed = 7}, fn) =>
     page.evaluate(([attrs, places, layouts, streams, fixtures, seed, fnText]) => {
         const C = hc.CavernsTileGenerator, g = hc.app.game,
@@ -42,7 +43,8 @@ const inCaverns = (page, {attrs = {maxSize:1500}, places = {}, layouts = {}, str
         g.mapDef = {
             ...g.mapDef, fixtures,
             tileGenerator:{type:'caverns', attrs, places:C.parsePlaces(places, 'Test', own), layouts:own,
-                streams:streams ? C.parseStreams(streams, 'Test') : []}
+                streams:streams ? C.parseStreams(streams, 'Test') : []},
+            spawnGenerator:{type:'none', attrs:{}}
         };
         g.seed = seed;
         g.reset();
@@ -366,4 +368,120 @@ test('layouts in files of their own, listed in init.json5, loaded with a map who
         'Map hedge_maze tile generator place c layout unlisted left out: there\'s no such layout',
         'Map hedge_maze tile generator place c left out: it has no layout it can put'
     ]);
+});
+
+test('a placed layout\'s entry may give its fixture\'s contents and lock, and an enemy there, with its leash', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const warnings = [], warn = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        const K = hc.layoutKit,
+            good = K.parseLayout({rows:['c g G'], legend:{
+                c:{fixture:'chest', contents:['dagger', {kind:'gold_coin', count:[10, 20]}], locked:true},
+                g:{enemy:'goblin'},
+                G:{enemy:{goblin:2, goblin_pair:1}, enemyChance:50, wander:3, aggro:[4, 6]}
+            }}, 'Test', true),
+            bad = K.parseLayout({rows:['. a b d e f h i j'], legend:{
+                '.':{},
+                a:{fixture:'chest', contents:'gold'},
+                b:{fixture:'chest', contents:['no_such_thing']},
+                d:{fixture:'trap', contents:['dagger']},
+                e:{fixture:'trap', locked:true},
+                f:{enemy:'no_such_enemy'},
+                h:{wall:'stone_wall', enemy:'goblin'},
+                i:{enemy:'goblin', enemyChance:120, wander:-1},
+                j:{aggro:4}
+            }}, 'Test', true);
+        console.warn = warn;
+        return {good:good.legend, bad:Object.keys(bad.legend), warnings};
+    });
+    expect(r.good).toEqual({
+        c:{fixture:'chest', locked:true, chance:100, contents:[
+            {kind:'dagger', count:[1, 1], contents:[]}, {kind:'gold_coin', count:[10, 20], contents:[]}
+        ]},
+        g:{enemy:{goblin:1}, chance:100, enemyChance:100, wander:[0, 2], aggro:[8, 12]},
+        G:{enemy:{goblin:2, goblin_pair:1}, chance:100, enemyChance:50, wander:[3, 3], aggro:[4, 6]}
+    });
+    expect(r.bad).toEqual(['.']);
+    expect(r.warnings.filter(w => !w.includes('isn\'t in the legend')).sort()).toEqual([
+        'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability}',
+        'Test layout: legend "b": contents: has kinds of item that aren\'t known: no_such_thing',
+        'Test layout: legend "d": contents: needs a fixture that holds things (a chest)',
+        'Test layout: legend "e": locked: should be true or false, with a fixture that has a lock',
+        'Test layout: legend "f": enemy: has ones that aren\'t known: no_such_enemy',
+        'Test layout: legend "h": enemy: can\'t be with a wall or a hole',
+        'Test layout: legend "i": enemyChance: should be a number from 0 to 100, with an enemy',
+        'Test layout: legend "i": wander: should be a whole number of cells, or [min, max], with an enemy',
+        'Test layout: legend "j": aggro: should be a whole number of cells, or [min, max], with an enemy'
+    ]);
+});
+
+// A treasure room: a chest of its own loot, locked, another with its kind's, never locked,
+// two goblins leashed close, and a place an enemy never is (its chance 0).
+const TREASURY = {
+    rows:[
+        '  . . .',
+        ' . c . g',
+        '. . k . .',
+        ' g . . n',
+        '  . . .'
+    ],
+    legend:{
+        '.':{},
+        c:{fixture:'chest', contents:[{kind:'gold_coin', count:25}, 'dagger'], locked:true},
+        k:{fixture:'chest', locked:false},
+        g:{enemy:'goblin', wander:1, aggro:[5, 5]},
+        n:{enemy:'goblin', enemyChance:0}
+    }
+};
+
+test('a layout\'s chest holds the loot it gives, locked or not as it says, whatever its kind\'s', async ({page}) => {
+    const r = await inCaverns(page, {
+        places:{hoard:{cavern:'next', when:'size >= 500', layout:'treasury', within:true}},
+        layouts:{treasury:TREASURY}, seed:4
+    }, (g, T) => {
+        const cells = g.gameMap.mapCells,
+            lock = hc.fixtures.get('chest').lock.difficulty;
+        return T.layoutCells.get('hoard').filter(([, , e]) => e.fixture === 'chest').map(([x, y, e]) => {
+            const f = cells.fixture(x, y);
+            return {
+                own:!!e.contents, locked:f.state.locked,
+                difficulty:f.lockDifficulty === undefined ? null : f.lockDifficulty >= lock.min && f.lockDifficulty <= lock.max,
+                items:f.inventory.items.map(it => it.kind + ' ' + it.count)
+            };
+        });
+    });
+    expect(r.find(c => c.own)).toEqual({own:true, locked:true, difficulty:true, items:['gold_coin 25', 'dagger 1']});
+    // (Its kind's contents, rolled)
+    expect(r.find(c => !c.own)).toMatchObject({own:false, locked:false, difficulty:null});
+});
+
+test('a layout\'s enemies spawn the first time your pieces see into it, leashed to their cells, and only then', async ({page}) => {
+    const r = await inCaverns(page, {
+        places:{hoard:{cavern:'next', when:'size >= 500', layout:'treasury', within:true}},
+        layouts:{treasury:TREASURY}, seed:4
+    }, (g, T) => {
+        const cells = g.gameMap.mapCells, core = g.getPlayerCore(),
+            leashed = () => g.piecesOf('enemy').filter(p => p.leash).map(p => ({id:p.enemyId, leash:p.leash})),
+            homes = T.layoutCells.get('hoard').filter(([, , e]) => e.enemy && e.enemyChance).map(([x, y]) => cells.at(x, y)),
+            before = leashed().length,
+            // (The core to its place's cell, next to it: it sees in)
+            place = T.placeOf('hoard'),
+            [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [place.x + dx, place.y + dy])
+                .find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
+        g.gameMap.board.delete(g.key(core.x, core.y));
+        [core.x, core.y] = cells.at(nx, ny);
+        g.placed(core);
+        g.piecesMoved();
+        const after = leashed();
+        // (Saved, and moved again: none again)
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        g.piecesMoved();
+        return {before, after, homes, again:leashed().length, woken:[...g.gameMap.tileGenerator.woken]};
+    });
+    expect(r.before).toBe(0);
+    expect(r.after.map(p => p.id)).toEqual(['goblin', 'goblin']);
+    expect(r.after.map(p => [p.leash.x, p.leash.y]).sort()).toEqual(r.homes.sort());
+    for (const p of r.after) expect(p.leash).toMatchObject({wander:1, aggro:5, guard:false});
+    expect(r.again).toBe(2);
+    expect(r.woken).toEqual(['hoard']);
 });

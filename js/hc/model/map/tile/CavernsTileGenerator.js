@@ -423,6 +423,8 @@
             this.pendingLayouts = new Map(); // place name -> [[i, j]], a layout's, the sites it may go to, likewise
             this.placedLayouts = new Map();  // place name -> {id, x, y, turn, mirror, site}, its layout's (see CavernsLayouts.js)
             this.laid = new Map();           // "x,y" -> {e (its entry), name (its place)}, the cells they lay (see layLaid)
+            this.layoutCells = new Map();    // place name -> its layout's cells, [[x, y, entry]] (see layLaid)
+            this.woken = new Set();          // the names of the places whose layouts' enemies have spawned (see wakeLayouts)
             this.placing = false;         // whether it's putting those there now (see placePending)
             
             // What's worked out from the seed, kept since it's asked for again and again.
@@ -909,8 +911,10 @@
                 places:[...this.placesFound].map(([name, c]) => [name, c.x, c.y, c.site, ...c.from ? [c.dir] : []]),
                 forced:[...this.forced],
                 sealed:[...this.sealed],
-                // (Where each place's layout is: see CavernsLayouts.js)
+                // (Where each place's layout is, and whose enemies have spawned: see
+                // CavernsLayouts.js)
                 layouts:[...this.placedLayouts].map(([name, p]) => [name, p.id, p.x, p.y, p.turn, p.mirror, p.site]),
+                woken:[...this.woken],
                 network:n ? {
                     sites:n.order.map(key => {
                         const s = n.sites.get(key);
@@ -945,6 +949,7 @@
                     this.layLaid(name, rec);
                 }
             }
+            this.woken = new Set(Array.isArray(state.woken) ? state.woken.filter(name => typeof name === 'string') : []);
             if (n) {
                 for (const [key, parent, deadEnd] of saved.sites) {
                     n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd});
@@ -962,7 +967,7 @@
         
         // Makes the blocks within reach of your pieces: every cell they could see, through
         // level bridges too (from where each would be over there: see Sight.lookouts), in
-        // its map.
+        // its map; then the enemies of the layouts they see into (see wakeLayouts).
         piecesMoved: function() {
             const k = BLOCK_RADIUS;
             for (const {x, y, piece} of this.mapCells.lookouts()) {
@@ -972,6 +977,7 @@
                     [bi, bj] = this.blocks.of(x, y);
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }
+            this.wakeLayouts();
         }
     });
     pkg.TileGenerator.register('caverns', pkg.CavernsTileGenerator);

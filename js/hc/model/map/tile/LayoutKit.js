@@ -27,8 +27,19 @@
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
               and a map's (see LayoutTileGenerator.js) start, stream, depth, spring, drain
-              and bridge; a placed one's entrance (true: a tunnel may come in to it here,
-              on open ground).
+              and bridge; a placed one's
+                entrance true: a tunnel may come in to it here, on open ground
+                contents what its fixture (one that holds things: a chest) holds, in place
+                         of its kind's: a list of items, as a kind's contents are (see
+                         Items.parseItemList), rolled from the seed
+                locked   true or false: whether its fixture (one with a lock) is locked, in
+                         place of its kind's chance (its difficulty rolled as its kind's)
+                enemy    an enemy's or group's id (see Enemies.js), or {id:weight}, one picked
+                         from the seed, on enemyChance % of them (100 if not given): there
+                         (or as near as it fits, in the layout) once one of your pieces sees
+                         into it, leashed to its cell (see Spawners.js), wander and aggro
+                         (cells: a whole number, or [min, max], rolled for each) its leash's,
+                         [0, 2] and [8, 12] if not given (see CavernsLayouts.js).
     heights   optional, {"rows":[...], "step", "base"}: how much higher each cell is than
               its entry says (so ground can rise and roll without an entry for each
               height): rows as the layout's, a character a cell where its cell's is, a
@@ -51,7 +62,20 @@
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'start',
             'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
-        PLACED_KEYS = ['wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'entrance'],
+        PLACED_KEYS = [
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'entrance',
+            'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
+        ],
+        WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
+        AGGRO = [8, 12], // ...and how far from it one of your pieces can be for it to go after it
+        
+        // A whole number of cells, or [min, max], as [min, max]; or null if it isn't.
+        spanOf = v => Number.isInteger(v) && v >= 0 ? [v, v] :
+            Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n >= 0) && v[1] >= v[0] ? [...v] : null,
+        
+        // The kinds of item a list of them (see Items.parseItemList, as made usable) has that
+        // aren't known, all the way down.
+        unknownItems = list => list.flatMap(e => [...pkg.items.get(e.kind) ? [] : [e.kind], ...unknownItems(e.contents)]),
         
         /*  Legend entry e (character ch's) as a file has it, made usable: what's wrong with it
             pushed onto problems (in words), and null if anything is. A placed layout's
@@ -86,10 +110,56 @@
                 bad('facing', 'should be a whole number from 0 to 5');
             }
             if (e.place !== undefined && !(typeof e.place === 'string' && !!e.place)) bad('place', 'should be a name');
+            let extra = {};
             if (placed) {
                 if (e.place?.includes?.('/')) bad('place', 'can\'t have a "/" in it');
                 if (e.entrance !== undefined && !(typeof e.entrance === 'boolean' && !e.wall && !e.hole)) {
                     bad('entrance', 'should be true or false, on open ground (not with a wall or a hole)');
+                }
+                // (What its fixture holds, and whether it's locked)
+                const kind = typeof e.fixture === 'string' ? pkg.fixtures.get(e.fixture) : null;
+                if (e.contents !== undefined) {
+                    const list = pkg.Items.parseItemList(e.contents),
+                        unknown = list ? unknownItems(list) : [];
+                    if (!list) {
+                        bad('contents', 'should be ' + pkg.Items.parseItemList.says);
+                    } else if (unknown.length) {
+                        bad('contents', 'has kinds of item that aren\'t known: ' + unknown.join(', '));
+                    } else if (!kind?.inventory) {
+                        bad('contents', 'needs a fixture that holds things (a chest)');
+                    } else {
+                        extra.contents = list;
+                    }
+                }
+                if (e.locked !== undefined && !(typeof e.locked === 'boolean' && !!kind?.lock)) {
+                    bad('locked', 'should be true or false, with a fixture that has a lock');
+                }
+                // (An enemy there, and its leash)
+                if (e.enemy !== undefined) {
+                    const weights = typeof e.enemy === 'string' ? {[e.enemy]:1} : isObj(e.enemy) ? e.enemy : null,
+                        ids = Object.keys(weights ?? {});
+                    if (!ids.length || !Object.values(weights).every(w => Number.isFinite(w) && w > 0)) {
+                        bad('enemy', 'should be an enemy\'s or a group\'s id, or {id:weight} (each above 0)');
+                    } else if (ids.some(id => !pkg.enemyTrees(id))) {
+                        bad('enemy', 'has ones that aren\'t known: ' + ids.filter(id => !pkg.enemyTrees(id)).join(', '));
+                    } else if (e.wall || e.hole) {
+                        bad('enemy', 'can\'t be with a wall or a hole');
+                    } else {
+                        extra = {...extra, enemy:{...weights}, enemyChance:e.enemyChance ?? 100, wander:WANDER, aggro:AGGRO};
+                    }
+                }
+                if (e.enemyChance !== undefined && !(Number.isFinite(e.enemyChance) && e.enemyChance >= 0 &&
+                    e.enemyChance <= 100 && e.enemy !== undefined)) {
+                    bad('enemyChance', 'should be a number from 0 to 100, with an enemy');
+                }
+                for (const k of ['wander', 'aggro']) {
+                    if (e[k] === undefined) continue;
+                    const span = spanOf(e[k]);
+                    if (!span || e.enemy === undefined) {
+                        bad(k, 'should be a whole number of cells, or [min, max], with an enemy');
+                    } else {
+                        extra[k] = span;
+                    }
                 }
             } else {
                 if (e.start !== undefined && typeof e.start !== 'boolean') bad('start', 'should be true or false');
@@ -109,7 +179,7 @@
                 }
                 if (e.bridge && (e.wall || e.fixture)) bad('bridge', 'can\'t be with a wall or another fixture');
             }
-            return problems.length > count ? null : {...e, chance:e.chance ?? 100};
+            return problems.length > count ? null : {...e, chance:e.chance ?? 100, ...extra};
         },
         
         // A row and its column, as cells (see Grid.js: the first row's first cell (0, 0)).
@@ -287,7 +357,10 @@
                     top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
                 if (terrain && (top || e.solid)) cells.setGround(x, y, e.solid ?? null, top);
                 if (fixture && e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
-                    cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, e.facing === undefined ? null : {facing:e.facing});
+                    const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, e.facing === undefined ? null : {facing:e.facing});
+                    // (Its own contents and lock: see above)
+                    if (e.contents) cells.fillFixture(f, e.contents, rng);
+                    if (e.locked !== undefined) cells.lockFixture(f, e.locked, rng);
                 }
             }
         },

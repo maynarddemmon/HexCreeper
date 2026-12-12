@@ -113,6 +113,13 @@
             return f;
         }
         
+        /*  Fills fixture f (one that holds things) with what list (see Items.parseItemList)
+            gives, in place of what it holds (see Fixtures.fillFixture). */
+        fillFixture(f, list, rng) {this.game.fillFixture(f, list, rng);}
+        
+        /*  Locks fixture f (one with a lock), or unlocks it (see Fixtures.lockFixture). */
+        lockFixture(f, locked, rng) {this.game.lockFixture(f, locked, rng);}
+        
         // ---- What's on the ground (see Items.js) ----
         /*  Whether there's anything on the ground on its cell (x, y). */
         hasGround(x, y) {return !!this.game.groundAt(...this.at(x, y))?.inventory.items.length;}

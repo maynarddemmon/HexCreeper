@@ -584,6 +584,26 @@
             return f;
         },
         
+        /*  Puts in fixture f (one that holds things), in place of what it holds, what list
+            (see Items.parseItemList) gives, rolled by rng, worn as its kind's contents are
+            (see makeFixture). */
+        fillFixture: function(f, list, rng=Math.random) {
+            f.inventory = {items:[]};
+            this.rollItems(f, list, rng, this.fixtureType(f).shop ? null : CONTENTS_WORN);
+        },
+        
+        /*  Locks fixture f (one with a lock: see SkillUses.js, Lockpicking), its difficulty
+            rolled by rng as its kind's lock says, or (locked false) unlocks it. */
+        lockFixture: function(f, locked, rng=Math.random) {
+            const {lock} = this.fixtureType(f);
+            f.state = {...f.state, locked};
+            if (locked && lock) {
+                f.lockDifficulty = rollBetween(lock.difficulty.min, lock.difficulty.max, rng);
+            } else {
+                delete f.lockDifficulty;
+            }
+        },
+        
         /*  How tall fixture f stands, meters: its own height, or its kind's (see height). */
         fixtureHeight: function(f) {return f.height ?? this.fixtureType(f).height;},
         
