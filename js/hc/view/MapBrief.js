@@ -83,7 +83,8 @@
             self._description.setVisible(!!gameMap.description);
             self._warning.setVisible(!!underway);
             
-            const objectives = gameMap.objectives ?? [],
+            // (Not those hidden till others are met or failed: see Goals.showObjectives)
+            const objectives = (gameMap.objectives ?? []).filter(o => !o.after?.length),
                 textAttrs = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal'};
             self._goalsHeader.setText(i18n(objectives.length ? 'brief-goals' : 'brief-no-goals'));
             for (const view of [...self._goals.getSubviews()]) view.destroy();

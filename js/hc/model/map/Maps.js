@@ -435,6 +435,8 @@
                             // (Not enumerable, so it isn't saved or copied with the map: maps
                             // link to each other)
                             Object.defineProperty(gameMap, 'linked', {value:linked, configurable:true, writable:true});
+                            // (Its goals and theirs after others' on another map: see Goals.js)
+                            for (const problem of pkg.goals.checkAfter({...linked, [gameMap.id]:gameMap})) console.warn(problem);
                             callback(gameMap);
                             return;
                         }

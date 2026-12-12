@@ -57,6 +57,7 @@
 	],
 	"goals":[
 		{
+			"id":"way_down",
 			"name":"The Way Down",
 			"description":"Find the teleporter deep in the caverns, down to the ice caverns, and turn it on.",
 			"expression":"teleportersOn >= 1",

@@ -180,7 +180,8 @@
                 currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
-                objectives:m.objectives.map(s => ({...s})),
+                // (Each objective's state, by its id: see Goals.js)
+                objectives:Object.fromEntries((m.def?.objectives ?? []).map((o, i) => [o.id, {...m.objectives[i]}])),
                 // (What's in its buffers now: see Flow.js, Running water)
                 buffers:Object.fromEntries([...m.buffers].map(([name, b]) => [name, {...b}])),
                 corePath:m.corePath.map(c => [...c]),
@@ -268,6 +269,9 @@
             const defs = o.def?.objectives ?? [];
             try {
                 for (const obj of defs) {
+                    if (typeof obj?.id !== 'string' || !(obj.after === undefined || Array.isArray(obj.after))) {
+                        throw new Error('each needs an id, and its after must be a list');
+                    }
                     pkg.goals.compile(obj.expression);
                     pkg.goals.compileTemplate(obj.progress ?? '');
                 }
@@ -295,12 +299,12 @@
             this.rememberedFromObj(o, m, world);
             this.currentsFromObj(o.currents, m, world);
             this.gasesFromObj(o.gases, m, world);
-            m.objectives = defs.map((obj, i) => {
-                const s = o.objectives?.[i];
-                return {
-                    value:!!s?.value, locked:!!s?.locked, progress:typeof s?.progress === 'string' ? s.progress : '',
-                    rewarded:!!s?.rewarded
-                };
+            m.objectives = defs.map(obj => {
+                const s = pkg.isObj(o.objectives) && typeof obj.id === 'string' ? o.objectives[obj.id] : null;
+                return s ? {
+                    value:!!s.value, locked:!!s.locked, progress:typeof s.progress === 'string' ? s.progress : '',
+                    rewarded:!!s.rewarded, shown:!!s.shown
+                } : pkg.goals.initialState(obj);
             });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
             for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {

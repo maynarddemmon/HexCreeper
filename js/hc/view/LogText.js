@@ -51,6 +51,10 @@
                         i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
                     break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
+                // (A goal or penalty shown, once what it's after is: see Goals.showObjectives)
+                case 'objective-shown':
+                    text = i18n('log-' + (e.penalty ? 'penalty' : 'goal') + '-shown' + (e.map ? '-elsewhere' : ''), e.what, e.map);
+                    break;
                 case 'treat': {
                     // (Whose wound, and what came of it: see SkillUses.playerTreat)
                     const whose = e.self ? i18n('log-treat-own', e.wound) : i18n('log-treat-other', d, e.wound),

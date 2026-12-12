@@ -1327,6 +1327,7 @@ def main(out):
     w('\t// (Maynard, 12-11: found once you\'ve seen it)')
     w('\t"goals":[')
     w('\t\t{')
+    w('\t\t\t"id":"find_cave_entrance",')
     w('\t\t\t"name":"Find the cave entrance",')
     w('\t\t\t"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",')
     w('\t\t\t"expression":"bridgesFound >= 1",')

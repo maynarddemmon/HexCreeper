@@ -127,7 +127,6 @@ myt.I18N.setDictionary({
 "info-none":"–",
 "objective-penalty":"Penalty: $0",
 "objective-optional":"$0 (optional)",
-"objective-locked":"$0 · locked",
 
 // Status
 "status-place":"Place piece: choose an empty cell next to the selected piece. Esc cancels.",
@@ -337,6 +336,10 @@ myt.I18N.setDictionary({
 "log-left":"$0 is overloaded: left behind.",
 "log-teleport":"$0 goes through a teleporter.",
 "log-enter-map":"$0 comes out in $1.",
+"log-goal-shown":"New goal: $0.",
+"log-goal-shown-elsewhere":"New goal in $1: $0.",
+"log-penalty-shown":"New penalty to avoid: $0.",
+"log-penalty-shown-elsewhere":"New penalty to avoid in $1: $0.",
 "log-teleport-unlinked":"$0 goes through a teleporter, alone: its links are broken.",
 "log-teleport-carried":"$0 goes through a teleporter, with what's linked below it ($1).",
 "log-teleport-carried-unlinked":"$0 goes through a teleporter, with what's linked below it ($1): some links are broken.",

@@ -216,8 +216,7 @@
             this.ground = world.ground;
             this.board = world.board;
             this.seenCells = world.seenCells;
-            this.objectives = (def?.objectives ?? [])
-                .map(() => ({value:false, locked:false, progress:'', rewarded:false}));
+            this.objectives = (def?.objectives ?? []).map(o => pkg.goals.initialState(o));
             this.corePath = [[...this.origin]];
             this.initiativeTurn = null;
         },

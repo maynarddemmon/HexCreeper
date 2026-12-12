@@ -583,14 +583,18 @@ test('a goal in the Caverns: find the altar in the temple (25 xp), met once you\
             // (The core onto the dais, beside the altar: it sees it)
             altar = T.placeOf('temple/altar'),
             [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [altar.x + dx, altar.y + dy]).find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
+        // (Blood on the altar is hidden till then: Maynard, 12-12)
+        const blood = () => map.objectives[map.def.objectives.findIndex(q => q.id === 'blood_on_altar')].shown,
+            hidden = blood();
         map.board.delete(g.key(core.x, core.y));
         [core.x, core.y] = cells.at(nx, ny);
         g.placed(core);
         g.piecesMoved();
         g.evaluateObjectives();
-        done({kind:o.kind, xp:o.xp, description:o.description, before, after:state()});
+        done({kind:o.kind, xp:o.xp, description:o.description, before, after:state(), blood:[hidden, blood()]});
     })));
-    expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
+    expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true},
+        blood:[false, true]});
     expect(r.description).toMatch(/temple/);
 });
 
@@ -609,6 +613,8 @@ test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the
         map.board.delete(g.key(c.x, c.y));
         [c.x, c.y] = cells.at(nx, ny);
         g.placed(c);
+        // (It sees the altar: found, so this goal's shown)
+        g.piecesMoved();
         Object.assign(map.rules, {apPool:'10', pourCost:'0.5', wringCost:'0.5'});
         c.ap = g.apMax(c);
         // A vial of blood, 30 mL, poured over it: it takes it all in
@@ -634,7 +640,7 @@ test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the
     })));
     expect(r).toEqual({
         kind:'goal', xp:50,
-        before:expect.objectContaining({value:false, progress:'0/50 mL'}),
+        before:expect.objectContaining({value:false, progress:'0/50 mL', shown:true}),
         pour:['', true, 30, 0],
         part:expect.objectContaining({value:false, progress:'30/50 mL', rewarded:false}),
         wring:[true, 70, 0, 40],

@@ -17,6 +17,7 @@
 	"enemyAI":{"type":"squad"},
 	"goals":[
 		{
+			"id":"explorer",
 			"name":"Explorer",
 			"description":"Visit 12 chambers.",
 			"ends":true,
@@ -25,6 +26,7 @@
 			"lockOnSuccess":true
 		},
 		{
+			"id":"hold_out",
 			"name":"Hold Out",
 			"description":"Last until turn 30.",
 			"ends":true,
@@ -35,6 +37,7 @@
 	],
 	"penalties":[
 		{
+			"id":"overrun",
 			"name":"Overrun",
 			"description":"Let 30 enemy pieces be on the board at once.",
 			"ends":true,

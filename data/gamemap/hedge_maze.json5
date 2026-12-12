@@ -25,6 +25,7 @@
 	"enemyAI":{"type":"squad"},
 	"goals":[
 		{
+			"id":"explorer",
 			"name":"Explorer",
 			"description":"Visit 24 chambers.",
 			"ends":true,
@@ -32,6 +33,7 @@
 			"progress":"{quadsVisited}/24 chambers",
 			"lockOnSuccess":true
 		},{
+			"id":"find_treasure",
 			"name":"Find Treasure",
 			"description":"Find 100 gold.",
 			"ends":true,

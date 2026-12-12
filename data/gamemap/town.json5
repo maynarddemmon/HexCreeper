@@ -345,6 +345,7 @@
 	// (Maynard, 12-11: found once you've seen it)
 	"goals":[
 		{
+			"id":"find_cave_entrance",
 			"name":"Find the cave entrance",
 			"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
 			"expression":"bridgesFound >= 1",

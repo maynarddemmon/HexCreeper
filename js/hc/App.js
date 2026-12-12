@@ -780,16 +780,17 @@
         },
         
         /*  A goal or penalty as a line of the info panel, with its state: [text, color].
-            Good is a goal met or a penalty avoided; bad and locked can't be put right. */
+            Good is a goal met or a penalty avoided; bad and locked can't be put right. Good
+            and locked, it's green; bad and locked, red (Maynard, 12-12); bad, a penalty's
+            red too. */
         objectiveLine = (o, state) => {
             const good = pkg.goals.isGood(o, state),
                 status = o.kind === 'goal' ? (good ? 'met' : state.locked ? 'failed' : 'unmet') : (good ? 'avoided' : state.locked ? 'failed' : 'incurred');
             let text = o.kind === 'goal' ? o.name : i18n('objective-penalty', o.name);
             if (!o.required) text = i18n('objective-optional', text);
-            if (state.locked) text = i18n('objective-locked', text);
             return [
                 OBJECTIVE_MARKS[o.kind][status] + ' ' + text,
-                good ? colorText : state.locked || o.kind === 'penalty' ? colorError : colorTextMuted
+                good ? state.locked ? colorSuccess : colorText : state.locked || o.kind === 'penalty' ? colorError : colorTextMuted
             ];
         },
         
@@ -999,17 +1000,18 @@
                 }
                 for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
-                // For each of the map's objectives (the selected piece's map's), its name and
-                // state, then in small text its description and progress; then, if the
-                // preference says (hc.cfg.OTHER_MAPS_GOALS), those of the other maps in play,
-                // each after its map's name, muted (see Game.Maps in play). Made again when
-                // the maps change.
+                // For each of the map's objectives (the selected piece's map's) that's shown
+                // (see Goals.showObjectives), its name and state, then in small text its
+                // description and progress; then, if the preference says
+                // (hc.cfg.OTHER_MAPS_GOALS), those of the other maps in play, each after its
+                // map's name, muted (see Game.Maps in play). Made again when the maps change,
+                // or which are shown.
                 const maps = [game.gameMap,
                         ...pkg.cfg.OTHER_MAPS_GOALS ? [...game.maps.values()].filter(m => m !== game.gameMap) : []],
                     entries = maps.flatMap(m => (m.def?.objectives ?? [])
-                        .map((o, i) => ({m, o, state:m.objectives[i]}))),
+                        .map((o, i) => ({m, o, state:m.objectives[i]}))).filter(e => e.state.shown),
                     list = entries.map(e => e.o),
-                    rowsKey = maps.map(m => m.id + ':' + (m.def?.objectives?.length ?? 0)).join(';');
+                    rowsKey = entries.map(e => e.m.id + '.' + e.o.id).join(';');
                 if (self._rowsFor !== rowsKey) {
                     self._rowsFor = rowsKey;
                     for (const r of self.goalRows) {

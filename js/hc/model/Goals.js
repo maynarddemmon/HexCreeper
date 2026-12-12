@@ -103,6 +103,20 @@
         
         isBool = v => v === undefined || typeof v === 'boolean';
     
+    // (An objective's id: lower case letters, digits and _; and a reference to one, "<map
+    // id>.<id>.<succeeded|failed>", its map's id left out for one of the same map: see
+    // after, in fromMap)
+    const ID = /^[a-z0-9_]+$/,
+        REF = /^(?:([a-z0-9_]+)\.)?([a-z0-9_]+)\.(succeeded|failed)$/,
+        
+        /*  Whether objective o (see fromMap) locks in state (a reference's: 'succeeded',
+            a goal met or a penalty avoided; 'failed', the other), so a reference to it can
+            hold for good. */
+        locksIn = (o, state) => {
+            const value = (state === 'succeeded') === (o.kind === 'goal');
+            return value ? o.lockOnSuccess : o.lockOnFailure;
+        };
+    
     pkg.goals = {
         NAMES,
         FUNCTION_NAMES,
@@ -110,13 +124,21 @@
         compileTemplate,
         
         /*  A map's goals and penalties, from its file's "goals" and "penalties", as one
-            list of objectives: {kind:'goal' | 'penalty', name, description, expression,
-            progress, lockOnSuccess, lockOnFailure, required, ends, xp}, with the defaults
-            filled in. progress is text with expressions in braces, e.g. "{kills}/40
-            destroyed"; it's shown as play goes on (see evaluateObjectives). ends: whether it
-            can end the game (false by default: see evaluateObjectives); xp: a goal's, given
-            to your core the first time it's met (0 by default; whole xp, not hundredths).
-            Throws an Error saying what's wrong with the first bad one. */
+            list of objectives: {kind:'goal' | 'penalty', id, name, description, expression,
+            progress, lockOnSuccess, lockOnFailure, required, ends, xp, after}, with the
+            defaults filled in. id: lower case letters, digits and _, each its own on the
+            map (Maynard, 12-12: every one has one). progress is text with expressions in
+            braces, e.g. "{kills}/40 destroyed"; it's shown as play goes on (see
+            evaluateObjectives). ends: whether it can end the game (false by default: see
+            evaluateObjectives); xp: a goal's, given to your core the first time it's met (0
+            by default; whole xp, not hundredths). after (Maynard, 12-12): what it's hidden
+            till, a reference to another objective or a list of them (all must hold),
+            "<map id>.<id>.<state>" (the map's id left out for one of the same map), state
+            "succeeded" (a goal met, a penalty avoided) or "failed" (the other), locked so
+            (the other must lock that way); as [{map (null for its own), id, state}], [] if
+            none. Hidden, it's as if it weren't there: see showObjectives. Throws an Error
+            saying what's wrong with the first bad one (a reference to another map is
+            checked once the maps a game in it may go to are loaded: see checkAfter). */
         fromMap: data => {
             const objectives = [];
             for (const kind of ['goal', 'penalty']) {
@@ -128,6 +150,17 @@
                     const where = `${kind} ${i + 1}`;
                     if (typeof o?.name !== 'string' || !o.name) {
                         throw new Error(`The ${where} needs a name`);
+                    }
+                    if (typeof o.id !== 'string' || !ID.test(o.id)) {
+                        throw new Error(`The ${where} needs an id (lower case letters, digits and _)`);
+                    }
+                    if (objectives.some(other => other.id === o.id)) {
+                        throw new Error(`The ${where}'s id, ${o.id}, is another's too`);
+                    }
+                    const refs = o.after === undefined ? [] : Array.isArray(o.after) ? o.after : [o.after];
+                    if (!refs.every(r => typeof r === 'string' && REF.test(r))) {
+                        throw new Error(`The ${where}'s after must be "<map id>.<id>.succeeded" or ".failed" ` +
+                            '(the map left out for one of this map), or a list of them');
                     }
                     if (o.description !== undefined && typeof o.description !== 'string') {
                         throw new Error(`The ${where}'s description must be text`);
@@ -155,6 +188,7 @@
                     }
                     objectives.push({
                         kind,
+                        id:o.id,
                         name:o.name,
                         description:o.description ?? '',
                         expression:o.expression,
@@ -163,12 +197,58 @@
                         lockOnFailure:o.lockOnFailure ?? false,
                         required:o.required ?? true,
                         ends:o.ends ?? false,
-                        xp:o.xp ?? 0
+                        xp:o.xp ?? 0,
+                        after:refs.map(r => {
+                            const [, map, id, state] = r.match(REF);
+                            return {map:map ?? null, id, state};
+                        })
                     });
                 });
             }
+            // (Those after one of the same map: it's there, not it, and locks that way)
+            for (const o of objectives) {
+                for (const r of o.after) {
+                    if (r.map !== null) continue;
+                    const other = objectives.find(q => q.id === r.id),
+                        ref = r.id + '.' + r.state;
+                    if (!other || other === o) {
+                        throw new Error(`${o.id} is after ${ref}, but there's no other ${r.id}`);
+                    }
+                    if (!locksIn(other, r.state)) {
+                        throw new Error(`${o.id} is after ${ref}, but ${r.id} doesn't lock when it's ${r.state}`);
+                    }
+                }
+            }
             return objectives;
         },
+        
+        /*  The problems with the references to other maps' objectives in those of maps
+            ({id:def}: a map and those a game in it may go to; see after, in fromMap), as
+            text: one to a map that isn't there, an objective it hasn't, or one that doesn't
+            lock that way. A reference to the map's own id is as one without. */
+        checkAfter: maps => {
+            const problems = [];
+            for (const [id, def] of Object.entries(maps)) {
+                for (const o of def?.objectives ?? []) {
+                    for (const r of o.after ?? []) {
+                        const map = r.map ?? id, other = maps[map]?.objectives?.find(q => q.id === r.id),
+                            ref = map + '.' + r.id + '.' + r.state;
+                        if (!maps[map]) {
+                            problems.push(`Map ${id}'s ${o.id} is after ${ref}, but a game there can't get to map ${map}`);
+                        } else if (!other || other === o) {
+                            problems.push(`Map ${id}'s ${o.id} is after ${ref}, but there's no other ${r.id} there`);
+                        } else if (!locksIn(other, r.state)) {
+                            problems.push(`Map ${id}'s ${o.id} is after ${ref}, but it doesn't lock when it's ${r.state}`);
+                        }
+                    }
+                }
+            }
+            return problems;
+        },
+        
+        /*  An objective's state when its map comes into play (see GameMap.objectives):
+            shown unless it's after another. */
+        initialState: o => ({value:false, locked:false, progress:'', rewarded:false, shown:!o.after?.length}),
         
         /*  Whether an objective in that state is where the player wants it: a goal true or
             a penalty false. */
@@ -179,12 +259,47 @@
         // The map's objectives (see goals.fromMap).
         getMapObjectives: function() { return this.gameMap?.def?.objectives ?? []; },
         
-        /*  Evaluates the objectives that aren't locked, and their progress text (so a locked
-            one's stays as it was when it locked), locking any that lock, and gives a goal's
-            xp to your core the first time it's met (rewarded). Then ends the game if the
-            map is won (every required goal true and penalty false, and one of them ends) or
-            lost (a required one that ends locked the wrong way). A map with nothing
-            required that ends can't be won. */
+        /*  Shows the objectives on the maps in play whose after holds (see goals.fromMap:
+            each it's after locked that way, on a map in play), till no more do, each told
+            in the log; once shown, one stays shown (shown, saved). Returns whether any on
+            the current map was. */
+        showObjectives: function() {
+            let here = false, more = true;
+            while (more) {
+                more = false;
+                for (const m of this.maps.values()) {
+                    (m.def?.objectives ?? []).forEach((o, i) => {
+                        const state = m.objectives[i];
+                        if (state.shown || !(o.after ?? []).every(r => this.objectiveReached(m, r))) return;
+                        state.shown = more = true;
+                        if (m === this.gameMap) here = true;
+                        this.logCombat({kind:'objective-shown', what:o.name, penalty:o.kind === 'penalty',
+                            map:m === this.gameMap ? null : m.name ?? m.id});
+                    });
+                }
+            }
+            return here;
+        },
+        
+        /*  Whether reference r ({map, id, state}: see goals.fromMap, after) from an
+            objective of map m holds: the objective it names, on m (its map null or m's) or
+            the map in play it names, is shown and locked, met (a goal; avoided, a penalty)
+            for 'succeeded', else not. */
+        objectiveReached: function(m, r) {
+            const map = r.map === null || r.map === m.id ? m : this.maps.get(r.map),
+                i = map?.def?.objectives?.findIndex(o => o.id === r.id) ?? -1,
+                state = i >= 0 ? map.objectives[i] : null;
+            return !!state?.shown && state.locked && pkg.goals.isGood(map.def.objectives[i], state) === (r.state === 'succeeded');
+        },
+        
+        /*  Shows the objectives that may be (see showObjectives), and evaluates those of the
+            current map that are shown and aren't locked, and their progress text (so a
+            locked one's stays as it was when it locked), locking any that lock, and gives a
+            goal's xp to your core the first time it's met (rewarded); again, if that shows
+            more of them. Then ends the game if the map is won (every required goal shown is
+            true and every such penalty false, and one of them ends) or lost (a required
+            one shown that ends locked the wrong way). A map with nothing required that ends
+            can't be won. One that isn't shown is as if it weren't there. */
         evaluateObjectives: function() {
             if (this.over) return;
             const list = this.getMapObjectives(),
@@ -192,9 +307,27 @@
                     value:name => VALUES[name](this),
                     call:(name, args) => FUNCTIONS[name](this, ...args)
                 };
+            this.showObjectives();
+            // (Shown by those evaluated, more are evaluated: a chain is only as long as the list)
+            for (let pass = 0; pass <= list.length; pass++) {
+                this._evaluateShown(list, scope);
+                if (!this.showObjectives()) break;
+            }
+            const required = list.map((o, i) => [o, this.gameMap.objectives[i]]).filter(([o, s]) => o.required && s.shown),
+                lostBy = required.findIndex(([o, s]) => o.ends && s.locked && !pkg.goals.isGood(o, s));
+            if (lostBy >= 0) {
+                this.endGame('lost', list.indexOf(required[lostBy][0]));
+            } else if (required.some(([o]) => o.ends) && required.every(([o, s]) => pkg.goals.isGood(o, s))) {
+                this.endGame('won');
+            }
+        },
+        
+        /** @private Evaluates the shown objectives of list (the current map's) that aren't
+            locked (see evaluateObjectives), in scope. */
+        _evaluateShown: function(list, scope) {
             list.forEach((o, i) => {
                 const state = this.gameMap.objectives[i];
-                if (state.locked) return;
+                if (state.locked || !state.shown) return;
                 state.value = !!compile(o.expression)(scope);
                 state.progress = compileTemplate(o.progress ?? '').map(part => typeof part === 'string' ? part : formatValue(part(scope))).join('');
                 if (state.value ? o.lockOnSuccess : o.lockOnFailure) state.locked = true;
@@ -204,14 +337,6 @@
                     if (core && o.xp > 0) this.gainXp(core, o.xp * pkg.XP_UNIT);
                 }
             });
-            
-            const required = list.map((o, i) => [o, this.gameMap.objectives[i]]).filter(([o]) => o.required),
-                lostBy = required.findIndex(([o, s]) => o.ends && s.locked && !pkg.goals.isGood(o, s));
-            if (lostBy >= 0) {
-                this.endGame('lost', list.indexOf(required[lostBy][0]));
-            } else if (required.some(([o]) => o.ends) && required.every(([o, s]) => pkg.goals.isGood(o, s))) {
-                this.endGame('won');
-            }
         },
         
         /*  Ends the game: outcome 'won' or 'lost'. lostBy is the index of the objective that

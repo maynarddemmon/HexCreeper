@@ -31,8 +31,10 @@ const state = page => page.evaluate(() => {
     return {over:g.over, outcome:g.outcome, lostBy:g.lostBy, objectives:g.gameMap.objectives.map(({value, locked}) => ({value, locked}))};
 });
 
-// (One that can end the game, unless more says not: see Goals.evaluateObjectives)
-const goal = (expression, more = {}) => ({name:expression, expression, ends:true, ...more});
+// (One that can end the game, unless more says not: see Goals.evaluateObjectives; each with
+// an id of its own)
+let goals = 0;
+const goal = (expression, more = {}) => ({id:'g' + ++goals, name:expression, expression, ends:true, ...more});
 
 test('expressions: arithmetic, comparisons, logic, ternaries and calls', async ({page}) => {
     await startGame(page);
@@ -65,22 +67,40 @@ test('a map\'s goals and penalties get their defaults, and a bad one is refused'
             return 'error: ' + err.message;
         }
     }, data);
-    expect(await read({goals:[{name:'G', expression:'turn > 1'}], penalties:[{name:'P', description:'d', expression:'kills > 1', lockOnSuccess:true, required:false, ends:true}]})).toEqual([
-        {kind:'goal', name:'G', description:'', expression:'turn > 1', progress:'', lockOnSuccess:false, lockOnFailure:false, required:true, ends:false, xp:0},
-        {kind:'penalty', name:'P', description:'d', expression:'kills > 1', progress:'', lockOnSuccess:true, lockOnFailure:false, required:false, ends:true, xp:0}
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn > 1'}], penalties:[{id:'p', name:'P', description:'d', expression:'kills > 1', lockOnSuccess:true, required:false, ends:true}]})).toEqual([
+        {kind:'goal', id:'g', name:'G', description:'', expression:'turn > 1', progress:'', lockOnSuccess:false, lockOnFailure:false, required:true, ends:false, xp:0, after:[]},
+        {kind:'penalty', id:'p', name:'P', description:'d', expression:'kills > 1', progress:'', lockOnSuccess:true, lockOnFailure:false, required:false, ends:true, xp:0, after:[]}
     ]);
-    expect(await read({goals:[{name:'G', expression:'turn', ends:1}]})).toMatch(/must be true or false/);
-    expect(await read({goals:[{name:'G', expression:'turn', xp:-1}]})).toMatch(/xp must be a whole number/);
-    expect(await read({penalties:[{name:'P', expression:'turn', xp:5}]})).toMatch(/only a goal's/);
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', ends:1}]})).toMatch(/must be true or false/);
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', xp:-1}]})).toMatch(/xp must be a whole number/);
+    expect(await read({penalties:[{id:'p', name:'P', expression:'turn', xp:5}]})).toMatch(/only a goal's/);
     expect(await read({})).toEqual([]);
-    expect(await read({goals:[{expression:'turn'}]})).toBe('error: The goal 1 needs a name');
-    expect(await read({penalties:[{name:'P', expression:'tunr > 1'}]})).toBe('error: The penalty 1\'s expression: Unknown name "tunr" at 0');
-    expect(await read({goals:[{name:'G', expression:'turn', required:'yes'}]})).toMatch(/must be true or false/);
+    expect(await read({goals:[{id:'g', expression:'turn'}]})).toBe('error: The goal 1 needs a name');
+    expect(await read({penalties:[{id:'p', name:'P', expression:'tunr > 1'}]})).toBe('error: The penalty 1\'s expression: Unknown name "tunr" at 0');
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', required:'yes'}]})).toMatch(/must be true or false/);
     expect(await read({goals:{}})).toBe('error: "goals" must be a list');
-    expect(await read({goals:[{name:'G', expression:'turn', progress:'{turn'}]})).toBe('error: The goal 1\'s progress: Unmatched "{" at 0');
-    expect(await read({goals:[{name:'G', expression:'turn', progress:'turn}'}]})).toBe('error: The goal 1\'s progress: Unmatched "}" at 4');
-    expect(await read({goals:[{name:'G', expression:'turn', progress:'{tunr}/3'}]})).toBe('error: The goal 1\'s progress: In "{tunr}": Unknown name "tunr" at 0');
-    expect(await read({goals:[{name:'G', expression:'turn', progress:3}]})).toBe('error: The goal 1\'s progress must be text');
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', progress:'{turn'}]})).toBe('error: The goal 1\'s progress: Unmatched "{" at 0');
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', progress:'turn}'}]})).toBe('error: The goal 1\'s progress: Unmatched "}" at 4');
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', progress:'{tunr}/3'}]})).toBe('error: The goal 1\'s progress: In "{tunr}": Unknown name "tunr" at 0');
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn', progress:3}]})).toBe('error: The goal 1\'s progress must be text');
+    // Every one has an id of its own (Maynard, 12-12)
+    expect(await read({goals:[{name:'G', expression:'turn'}]})).toBe('error: The goal 1 needs an id (lower case letters, digits and _)');
+    expect(await read({goals:[{id:'Big', name:'G', expression:'turn'}]})).toMatch(/needs an id/);
+    expect(await read({goals:[{id:'g', name:'G', expression:'turn'}], penalties:[{id:'g', name:'P', expression:'turn'}]}))
+        .toBe('error: The penalty 1\'s id, g, is another\'s too');
+    // after: another (of this map, or another's), locked that way
+    const after = (a, more = {}) => read({goals:[{id:'a', name:'A', expression:'turn', lockOnSuccess:true, ...more}, {id:'b', name:'B', expression:'turn', after:a}]});
+    expect((await after('a.succeeded'))[1].after).toEqual([{map:null, id:'a', state:'succeeded'}]);
+    expect((await after(['caverns.x.failed', 'a.succeeded']))[1].after).toEqual([{map:'caverns', id:'x', state:'failed'}, {map:null, id:'a', state:'succeeded'}]);
+    expect(await after('a.done')).toMatch(/after must be "<map id>.<id>.succeeded" or ".failed"/);
+    expect(await after(3)).toMatch(/after must be/);
+    expect(await after('c.succeeded')).toBe('error: b is after c.succeeded, but there\'s no other c');
+    expect(await after('b.succeeded')).toBe('error: b is after b.succeeded, but there\'s no other b');
+    expect(await after('a.failed')).toBe('error: b is after a.failed, but a doesn\'t lock when it\'s failed');
+    expect(await after('a.succeeded', {lockOnSuccess:false})).toMatch(/a doesn't lock when it's succeeded/);
+    // (A penalty avoided locks when it's false: lockOnFailure)
+    expect(await read({penalties:[{id:'a', name:'A', expression:'turn', lockOnFailure:true}], goals:[{id:'b', name:'B', expression:'turn', after:'a.succeeded'}]}))
+        .toHaveLength(2);
 });
 
 test('every value an expression can use is a number, at the start of a game', async ({page}) => {
@@ -206,12 +226,12 @@ test('goals, their state and the outcome are saved with the game', async ({page}
         return [copy.getMapObjectives().map(o => o.expression), copy.gameMap.objectives, copy.outcome];
     });
     expect(kept).toEqual([['turn == 2', 'turn > 50'], [
-        {value:true, locked:true, progress:'', rewarded:true}, {value:false, locked:false, progress:'', rewarded:false}
+        {value:true, locked:true, progress:'', rewarded:true, shown:true}, {value:false, locked:false, progress:'', rewarded:false, shown:true}
     ], null]);
     
     const refused = await page.evaluate(() => {
         const data = hc.app.game.exportToObj();
-        data.maps[0].def = {...data.maps[0].def, objectives:[{kind:'goal', name:'x', expression:'alert(1)'}]};
+        data.maps[0].def = {...data.maps[0].def, objectives:[{kind:'goal', id:'x', name:'x', expression:'alert(1)'}]};
         try {
             new hc.Game().importFromObj(data);
             return null;
@@ -248,13 +268,20 @@ test('the brief and the info panel show the map\'s goals and penalties', async (
         g.kills = 40;
         g.evaluateObjectives();
     });
-    await expect(visible(ICONS.ICON_CHECKED + ' Cull (optional) · locked')).toBeVisible();
+    // (Met and locked: green; Maynard, 12-12)
+    await expect(visible(ICONS.ICON_CHECKED + ' Cull (optional)')).toHaveCSS('color', await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.style.color = 'var(--gain)'; // (colorSuccess: see hc.js)
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+    }));
     await expect(visible('40/40 destroyed')).toBeVisible();
 });
 
 test('a map whose goals are bad isn\'t loaded', async ({page}) => {
     await startGame(page);
-    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"goals":[{"name":"G", "expression":"turn >"}]}'}));
+    await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"goals":[{"id":"g", "name":"G", "expression":"turn >"}]}'}));
     await button(page, T('btn-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(page.getByText(T('dlg-map-failed-title'))).toBeVisible();
@@ -277,4 +304,64 @@ test('goals that don\'t end the game (the default) don\'t: a goal\'s xp goes to 
     await page.evaluate(() => {hc.app.game.turn = 2; hc.app.game.evaluateObjectives();});
     expect(await xp()).toBe(before + 300);
     expect(await state(page)).toMatchObject({over:false});
+});
+
+test('one after another is hidden till that one locks so: not evaluated, listed or counted; then shown, said in the log, and saved so', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    // (Maynard, 12-12: hidden, it's as if it weren't there; the second would win the map)
+    await playWith(page, [goal('turn >= 2', {id:'first', name:'First', lockOnSuccess:true, ends:false}),
+        goal('turn >= 1', {id:'second', name:'Second', after:'first.succeeded'})]);
+    const visible = text => page.getByText(text, {exact:true}).filter({visible:true});
+    const shown = () => page.evaluate(() => {
+        const g = hc.app.game;
+        return {over:g.over, outcome:g.outcome, objectives:g.gameMap.objectives.map(({value, locked, shown}) => ({value, locked, shown})),
+            log:g.combatLog.filter(e => e.kind === 'objective-shown').map(e => hc.logText.logLine(e))};
+    });
+    expect(await shown()).toEqual({over:false, outcome:null, log:[],
+        objectives:[{value:false, locked:false, shown:true}, {value:false, locked:false, shown:false}]});
+    await expect(visible(ICONS.ICON_OPEN + ' First')).toBeVisible();
+    await expect(visible(ICONS.ICON_OPEN + ' Second')).toHaveCount(0);
+    const kept = await page.evaluate(() => {
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(hc.app.game.exportToObj())));
+        return copy.gameMap.objectives.map(s => s.shown);
+    });
+    expect(kept).toEqual([true, false]);
+    // First met and locked: Second shown, and evaluated at once, so the map's won
+    await wait(page);
+    expect(await shown()).toMatchObject({over:true, outcome:'won', log:['2 │ New goal: Second.'],
+        objectives:[{value:true, locked:true, shown:true}, {value:true, locked:false, shown:true}]});
+});
+
+test('one after another map\'s is shown once that one locks so, that map in play; a reference that can\'t hold is warned of', async ({page}) => {
+    await startGame(page);
+    await playWith(page, [goal('turn >= 2', {id:'here', name:'Here', lockOnSuccess:true, ends:false})]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, here = g.gameMap, out = [];
+        g.mapDefs = {other:{...g.mapDef, id:'other', name:'Elsewhere', objectives:hc.goals.fromMap({goals:[
+            {id:'there', name:'There', expression:'turn > 0', after:here.id + '.here.succeeded'}
+        ]})}};
+        const other = g.makeMap('other');
+        g.evaluateObjectives();
+        out.push(other.objectives[0].shown);
+        g.playerWait();
+        out.push(here.objectives[0].locked, other.objectives[0].shown,
+            g.combatLog.filter(e => e.kind === 'objective-shown').map(e => hc.logText.logLine(e)));
+        // (Evaluated only on its own map, as ever)
+        out.push(other.objectives[0].value);
+        // Warned of: a map a game there can't get to, an objective it hasn't, one that doesn't lock so
+        const map = (id, goals) => ({id, objectives:hc.goals.fromMap({goals})}),
+            a = map('a', [{id:'x', name:'X', expression:'turn', lockOnFailure:true}]);
+        out.push(hc.goals.checkAfter({a, b:map('b', [
+            {id:'y', name:'Y', expression:'turn', after:['c.x.succeeded', 'a.z.failed', 'a.x.succeeded', 'a.x.failed', 'b.y2.failed']},
+            {id:'y2', name:'Y2', expression:'turn', lockOnFailure:true}
+        ])}));
+        return out;
+    });
+    expect(r).toEqual([false, true, true, ['2 │ New goal in Elsewhere: There.'], false, [
+        'Map b\'s y is after c.x.succeeded, but a game there can\'t get to map c',
+        'Map b\'s y is after a.z.failed, but there\'s no other z there',
+        'Map b\'s y is after a.x.succeeded, but it doesn\'t lock when it\'s succeeded'
+    ]]);
 });

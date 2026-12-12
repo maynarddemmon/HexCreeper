@@ -94,9 +94,9 @@ test.describe('on a cleared board', () => {
                 coinsIn = holder => holder.inventory.items.find(it => it.kind === 'gold_coin'),
                 goal = () => [g.goldFound, g.gameMap.objectives[0].progress, g.outcome];
             g.gameMap.def = {...g.gameMap.def, objectives:hc.goals.fromMap({goals:[
-                {name:'Finder', expression:'goldFound >= 18', progress:'{goldFound}/18', ends:true}
+                {id:'finder', name:'Finder', expression:'goldFound >= 18', progress:'{goldFound}/18', ends:true}
             ]})};
-            g.gameMap.objectives = [{value:false, locked:false, progress:''}];
+            g.gameMap.objectives = [{value:false, locked:false, progress:'', shown:true}];
             // Off the ground, by hand
             g.addItem(g.groundAt(0, 0, true), gold(4), true);
             g.playerTake(c, coinsIn(g.groundAt(0, 0)).id);
