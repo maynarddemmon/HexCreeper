@@ -300,8 +300,8 @@
         /*  Piece p wrings out item id (a rag or sponge it carries: all its stack) into
             what to names (see wringProblem), for the wringCost rule's action points, if it
             can: all but what it keeps of each (see absorbs.keeps), or as much as a flask
-            has room for, joining what's there (a cell's: see Terrain.addToMix). Returns
-            whether it did. */
+            has room for, joining what's there (a cell's: see Terrain.addToMix; but what a
+            fixture there takes in, see Fixtures.offerAt). Returns whether it did. */
         playerWring: function(p, id, to) {
             return this.doAction(p, !this.wringProblem(p, id, to), () => this.wringCost(p), () => {
                 const {item} = this.findItem(p, id),
@@ -315,7 +315,7 @@
                 if (flask) {
                     this.addItem(flask, {id:this.nextItemId++, ...out}, true);
                 } else {
-                    this.addToMix(to.x, to.y, out.parts);
+                    this.addToMix(to.x, to.y, this.offerAt(to.x, to.y, out.parts));
                 }
             });
         },

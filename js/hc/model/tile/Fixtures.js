@@ -124,6 +124,10 @@
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
       fluid source your pieces next to it can drink from and fill flasks from (see
       Flasks.fluidAt), drawn on its top (see RenderCells.drawFeature).
+    - offerings: [fluid ids]: what it takes in, poured out or wrung out onto its cell by
+      one of your pieces (an altar, blood: Maynard, 12-12): each of those fluids goes into
+      it (its offered, {fluid:mL}, saved), not onto the ground, where the rest of what's
+      poured lies (see offerAt).
     - spring, drain: {"rate"}: it's a generator (a spring: it puts up to rate mL of its
       buffer's fluid on its cell a turn, as much as its buffer has) or a sink (a drain: it
       takes up to rate mL a turn of what lies on its cell: what's of its buffer's fluid
@@ -315,6 +319,11 @@
             (v.refill === undefined || (Number.isFinite(v.refill) && v.refill >= 0)) ?
                 {fluid:v.fluid, capacity:v.capacity, refill:v.refill ?? 0} : undefined,
         
+        // (Its offerings: see above; a fluid that isn't known is warned of once the data's
+        // in, see Maps.js)
+        parseOfferings = v => v === undefined ? null :
+            Array.isArray(v) && v.length && v.every(id => typeof id === 'string' && !!id) ? [...new Set(v)] : undefined,
+        
         // (A shop's: see above)
         parseShop = v => v === undefined ? null :
             isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) ?
@@ -406,6 +415,7 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
+                    offerings:parseOfferings(e.offerings),
                     workshop:e.workshop === undefined ? null :
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     shop:parseShop(e.shop),
@@ -466,6 +476,7 @@
                         'needs a state "grown" (true or false)'],
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
+                    ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
@@ -1161,6 +1172,31 @@
         takeHeld: function(f, ml) {
             const all = this.heldMl(f);
             return Parts.split(f.liquid ?? {}, all > 0 ? Math.min(1, ml / all) : 0);
+        },
+        
+        /*  What of parts ({fluid:mL}), poured out or wrung out onto cell (x, y) by one of
+            your pieces, lies there (see Flasks.playerPour, Absorbents.playerWring): all of
+            it but what a fixture there takes in (see offerings), into its offered
+            ({fluid:mL}), told with a word. parts isn't changed. */
+        offerAt: function(x, y, parts) {
+            const f = this.gameMap.fixtures.get(this.key(x, y)),
+                takes = f ? this.fixtureType(f).offerings : null,
+                rest = {...parts},
+                taken = {};
+            for (const fluid of takes ?? []) {
+                if (rest[fluid] > 0) {
+                    taken[fluid] = rest[fluid];
+                    delete rest[fluid];
+                }
+            }
+            const ml = Parts.total(taken);
+            if (ml > 0) {
+                f.offered ??= {};
+                for (const [fluid, n] of Object.entries(taken)) f.offered[fluid] = (f.offered[fluid] ?? 0) + n;
+                this.fx(x, y, i18n('fx-offered', this.fixtureType(f).name,
+                    this.itemLabel({kind:pkg.liquids.LIQUID, parts:taken, count:ml})), '--place-ink', {});
+            }
+            return rest;
         },
         
         /*  Turns left before a countdown fixture is gone, or null. */

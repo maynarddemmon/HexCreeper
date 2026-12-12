@@ -260,7 +260,10 @@
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
                     (f.inventory === undefined || isInventory(f.inventory)) &&
                     [f.lockDifficulty, f.regrowAt].every(v => v === undefined || Number.isInteger(v)) &&
-                    (f.harvested === undefined || typeof f.harvested === 'boolean'))
+                    (f.harvested === undefined || typeof f.harvested === 'boolean') &&
+                    // (What's been offered on it: see Fixtures.offerAt)
+                    (f.offered === undefined || (pkg.isObj(f.offered) &&
+                        Object.values(f.offered).every(ml => Number.isFinite(ml) && ml >= 0))))
             ) throw new Error('Malformed game data');
             const defs = o.def?.objectives ?? [];
             try {

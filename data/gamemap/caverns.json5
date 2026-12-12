@@ -46,7 +46,8 @@
 			"to":{"map":"caverns_2", "place":"bridge_up_b"}
 		}
 	],
-	// (Found once you've seen it: see the temple's place)
+	// (Found once you've seen it: see the temple's place; and blood poured on it, which it
+	// takes in, a vial's worth: see the altar fixture's offerings)
 	"goals":[
 		{
 			"name":"Find the altar in the temple",
@@ -54,6 +55,13 @@
 			"expression":"altarsFound >= 1",
 			"lockOnSuccess":true,
 			"xp":25
+		},{
+			"name":"Blood on the altar",
+			"description":"The temple's altar thirsts. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":50
 		}
 	]
 }

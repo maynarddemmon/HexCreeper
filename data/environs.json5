@@ -353,6 +353,8 @@
 	//     (capacity mL of the fluid, an item that's a fluid), filling back up refill mL a
 	//     turn (0 if not given): your pieces next to it can drink from it and fill flasks
 	//     from it, and it's drawn as a pool on its top: a font.
+	//   offerings: ["<fluid>", ...]: what it takes in, poured or wrung out onto its cell by
+	//     one of your pieces (not onto the ground), counted on it: an altar's blood.
 	//   shop: {"restock":n, "buys":[categories]}: it's a shop (a store's counter: see
 	//     js/hc/model/Trade.js), with an inventory: its contents are its stock, new, rolled
 	//     again every n turns. A piece of yours next to it buys what's in it, and sells it
@@ -794,7 +796,8 @@
 			"size":0.5,
 			"holds":{"capacity":250}
 		},
-		// The Caverns' temple's (see data/layouts/temple.json5, and their goal)
+		// The Caverns' temple's (see data/layouts/temple.json5, and their goals: find it, and
+		// pour blood on it, which it takes in)
 		"altar":{
 			"type":"feature",
 			"name":"Altar",
@@ -806,6 +809,7 @@
 			"coverage":40,
 			"defense":8,
 			"moveCost":0,
+			"offerings":["blood"],
 			"fillColor":"#3e3a38",
 			"borderColor":"#5a5450"
 		},

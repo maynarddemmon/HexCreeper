@@ -76,6 +76,14 @@
             return ml < 1 ? i18n('status-holds-none') : i18n('status-holds', formatVolume(ml), game.liquidName(liquid));
         },
         
+        /*  What's been offered on fixture f (see Fixtures.offerAt), in words: "52 mL of
+            blood offered on it", or '' for nothing. */
+        offeredText = f => {
+            const ml = pkg.Parts.total(f.offered);
+            return ml < 1 ? '' : i18n('status-offered', formatVolume(ml),
+                game.liquidName({kind:pkg.liquids.LIQUID, parts:f.offered, count:ml}));
+        },
+        
         /*  The clouds in the air over cell (x, y) (see Gases.js), a line each, '' if none:
             what each is and what it does a turn ("Healing spores in the air: heals 1 HP a
             turn"), or, too thin to do anything, that it's a trace. */
@@ -176,6 +184,8 @@
                     }
                     // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
                     if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
+                    // What's been offered on it (an altar's blood: see Fixtures.offerAt)
+                    if (fixture?.offered) status = statusLines(status, offeredText(fixture));
                     // Open ground's surface (its own, or its map's base surface; a
                     // column's solid, or a named one's, by name: see Terrain.namedOf): what
                     // it is and, if it isn't 1, what a step onto it costs (after any

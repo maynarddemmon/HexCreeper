@@ -37,7 +37,10 @@
                 (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y))))).length,
             // Altars (fixtures of the altar kind: the Caverns' temple's) on the map that you've
             // found (see Fixtures.revealFixtures: all of them, without fog)
-            altarsFound:g => [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'altar' && f.revealedAt != null).length
+            altarsFound:g => [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'altar' && f.revealedAt != null).length,
+            // Blood (mL) your pieces have poured out or wrung out on the map's fixtures that
+            // take it in (see Fixtures.offerAt: an altar's; Maynard, 12-12)
+            bloodOffered:g => [...g.gameMap.own(g.gameMap.fixtures)].reduce((n, f) => n + (f.offered?.blood ?? 0), 0)
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),

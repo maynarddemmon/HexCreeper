@@ -593,3 +593,52 @@ test('a goal in the Caverns: find the altar in the temple (25 xp), met once you\
     expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
     expect(r.description).toMatch(/temple/);
 });
+
+test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the blood (not the rest), and at 50 mL the goal is met (50 xp)', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+        hc.app.startMap(m, 1, null);
+        const g = hc.app.game, map = g.gameMap, T = map.tileGenerator, cells = map.mapCells, c = g.getPlayerCore(),
+            i = map.def.objectives.findIndex(o => o.name === 'Blood on the altar'),
+            o = map.def.objectives[i], state = () => ({...map.objectives[i]}),
+            altar = T.placeOf('temple/altar'), f = map.fixtures.get(g.key(altar.x, altar.y)),
+            blood = () => g.mixAt(altar.x, altar.y).blood ?? 0,
+            round = v => Math.round(v * 10) / 10,
+            out = {kind:o.kind, xp:o.xp};
+        // (The core onto the dais, beside the altar)
+        const [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [altar.x + dx, altar.y + dy]).find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
+        map.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = cells.at(nx, ny);
+        g.placed(c);
+        Object.assign(map.rules, {apPool:'10', pourCost:'0.5', wringCost:'0.5'});
+        c.ap = g.apMax(c);
+        // A vial of blood, 30 mL, poured over it: it takes it all in
+        const vial = g.makeItem('vial'), rag = g.makeItem('rag');
+        g.addItem(c, vial);
+        g.addItem(vial, g.makeLiquid('blood', 30));
+        g.evaluateObjectives();
+        out.before = state();
+        out.pour = [g.pourProblem(c, vial.id, altar.x, altar.y), g.playerPour(c, vial.id, altar.x, altar.y), round(f.offered?.blood), blood()];
+        g.evaluateObjectives();
+        out.part = state();
+        // A rag of blood and water wrung out over it: the blood it takes in, the water lies there
+        rag.soaked = {blood:50, water:50};
+        g.addItem(c, rag);
+        out.wring = [g.playerWring(c, rag.id, {x:altar.x, y:altar.y}), round(f.offered.blood), blood(), round(g.mixAt(altar.x, altar.y).water ?? 0)];
+        g.evaluateObjectives();
+        out.after = state();
+        // (Kept with a saved game)
+        const data = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.importFromObj(data);
+        out.saved = round(g.gameMap.fixtures.get(g.key(altar.x, altar.y)).offered.blood);
+        done(out);
+    })));
+    expect(r).toEqual({
+        kind:'goal', xp:50,
+        before:expect.objectContaining({value:false, progress:'0/50 mL'}),
+        pour:['', true, 30, 0],
+        part:expect.objectContaining({value:false, progress:'30/50 mL', rewarded:false}),
+        wring:[true, 70, 0, 40],
+        after:expect.objectContaining({value:true, locked:true, rewarded:true, progress:'50/50 mL'}),
+        saved:70
+    });
+});

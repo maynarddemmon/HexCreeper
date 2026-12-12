@@ -146,14 +146,15 @@
         
         /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
             own or one next to it, where it joins what lies there (see Terrain.addToMix), for
-            the pourCost rule's action points, if it can. Returns whether it did. */
+            the pourCost rule's action points, if it can (but what a fixture there takes in:
+            see Fixtures.offerAt). Returns whether it did. */
         playerPour: function(p, id, x, y) {
             const ok = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
             return this.doAction(p, ok, () => this.pourCost(p), () => {
                 const {item, holder} = this.consumeTarget(p, id);
                 this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
                 this.takeOut(holder, item);
-                this.addToMix(x, y, item.parts);
+                this.addToMix(x, y, this.offerAt(x, y, item.parts));
                 this.tidyAround(p);
             });
         },

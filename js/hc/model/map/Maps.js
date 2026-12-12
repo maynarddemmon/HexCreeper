@@ -224,6 +224,9 @@
                             if (f.holds && !pkg.items.get(f.holds.fluid)?.fluid) {
                                 console.warn('Fixture', f.id, 'holds', f.holds.fluid, 'which is no fluid');
                             }
+                            for (const id of f.offerings ?? []) {
+                                if (!pkg.items.get(id)?.fluid) console.warn('Fixture', f.id, 'takes offerings of', id, 'which is no fluid');
+                            }
                         }
                         for (const it of pkg.items.list()) {
                             if (it.dissolves && !pkg.items.get(it.dissolves)) {
