@@ -66,8 +66,11 @@
       high as its height, its sides lit and shaded as a wall's: its footprint "hex" (the
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
-      along the walls round it, or toward one), or "door" (a thin box across its cell along
-      the wall it's in, swung back open, a bar behind it barred).
+      along the walls round it, or toward one), "door" (a thin box across its cell along
+      the wall it's in, swung back open, a bar behind it barred), or "crack" (Maynard,
+      12-11: a jagged line across its cell along a rect's line, zig-zagging like an
+      irregular lightning bolt, as thick as its depth in the middle and thinning to points
+      at its ends, each its own, by its cell: see RenderCells.footprintsOf).
     - size: how much of its cell its footprint takes (default 0.7: 1, edge to edge); taper,
       how much smaller its top is than its foot (default 0; 1, to a point: a stalagmite);
       depth, how deep a rect is, across its line (default 0.35, of its cell).
@@ -129,9 +132,10 @@
       rate if not its kind's, are the fixture's own (f.buffer, f.rate: what the map's file
       gives it, see parsePlacedFixtures).
     - spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
-      "wanderRange", "aggroRange", "protectGenerator", "activeRange"}: it's a creature
-      generator (Maynard, 12-11, after Gauntlet's: see LocalizedSpawnGenerator.js), making
-      enemies near it while one of your pieces is near, till it's broken. spawns: an enemy
+      "wanderRange", "aggroRange", "protectGenerator", "activeRange", "destroyXp",
+      "xpProgression"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
+      LocalizedSpawnGenerator.js), making enemies near it while one of your pieces is near,
+      till it's broken. spawns: an enemy
       or group id (see Enemies.js), or {id:weight} to pick one from each time; spawnRate:
       the turns between them (default 4), or a formula of spawnCount (how many it's made),
       activeCount (how many of them are alive) and level (your highest piece's level);
@@ -143,7 +147,13 @@
       from the range for each, see Spawners.js); protectGenerator (0 to 100, default 50):
       how many in a hundred of them guard it (go after what threatens it, however far);
       activeRange (default 15): how near it one of your pieces has to be for it to make
-      any.
+      any; destroyXp (default 0), the xp the piece of yours that breaks it gets; and
+      xpProgression (default "xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it
+      spawns is worth, as its kind says: see Characters.js) and spawnCount (how many it
+      made before that one: 0 for the first) for what that one's worth, in xp points (not
+      below 0), so one can't be farmed. A step of yours into one in the way attacks it
+      (see Movement.boardView: target), as into an enemy; enemies don't break it (see
+      Terrain.barrierAt).
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
       other; it must be orientable): a deck a piece stands on, over whatever's under it (a
       hole, a liquid, mud: what it steps onto is the deck, see Terrain.moveCostAt, and it's
@@ -177,12 +187,14 @@
         {I18N:{get:i18n}} = myt,
         
         SHAPES = ['flat', 'ring', 'fade'],
-        // (What a spawner's spawnRate can be a formula of: see spawner)
+        // (What a spawner's spawnRate can be a formula of, and its xpProgression: see
+        // spawner)
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
+        SPAWN_XP_VARS = ['xp', 'spawnCount'],
         RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
         CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'crack'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -314,7 +326,8 @@
         
         /*  A kind's spawner (see spawner), {spawns:{id:weight}, spawnRate (a number or a
             formula of SPAWNER_VARS), maxSpawned, maxActive, spawnDistance, wanderRange,
-            aggroRange ({min, max} each), protectGenerator, activeRange}, with the defaults:
+            aggroRange ({min, max} each), protectGenerator, activeRange, destroyXp,
+            xpProgression (a number or a formula of SPAWN_XP_VARS)}, with the defaults:
             null without one, undefined if it doesn't make sense (an enemy or group that
             isn't known is warned of once the data's in: see Maps.js). */
         parseSpawner = v => {
@@ -333,11 +346,14 @@
                     wanderRange:span(v.wanderRange, 3, 6),
                     aggroRange:span(v.aggroRange, 8, 12),
                     protectGenerator:v.protectGenerator ?? 50,
-                    activeRange:v.activeRange ?? 15
+                    activeRange:v.activeRange ?? 15,
+                    destroyXp:v.destroyXp ?? 0,
+                    xpProgression:parseFormula(v.xpProgression, 'xp * 0.75 ^ spawnCount', SPAWN_XP_VARS)
                 };
             return spawns && out.spawnRate !== undefined && isNatNum(out.maxSpawned) && isNatNum(out.maxActive) &&
                 out.spawnDistance && out.wanderRange && out.aggroRange && isNatNum(out.protectGenerator) &&
-                out.protectGenerator <= 100 && isIntOfAtLeast(out.activeRange, 1) ? out : undefined;
+                out.protectGenerator <= 100 && isIntOfAtLeast(out.activeRange, 1) && nonNeg(out.destroyXp) &&
+                out.xpProgression !== undefined ? out : undefined;
         },
         
         // [min, max] as {min, max}, or null.
@@ -455,7 +471,8 @@
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
                         'spawnRate (turns, or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
                         '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
-                        'numbers), protectGenerator (0 to 100), activeRange (at least 1)}'],
+                        'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +
+                        'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
                     ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories)}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
@@ -474,6 +491,7 @@
     
     pkg.fixtures = new Subtypes('fixture', parseFixture);
     pkg.SPAWNER_VARS = SPAWNER_VARS;
+    pkg.SPAWN_XP_VARS = SPAWN_XP_VARS;
     
     /*  The kinds of fixture of a type, as {value, label} options (for a map component's
         attrs: see ProximityTileGenerator.js and CavernsTileGenerator.js), with none ('')
@@ -621,7 +639,9 @@
         /*  Whether piece can break fixture f: it's a piece of yours, f has HP, and its most
             damage is more than f's DR (its material's hardness) after its penetration (see
             Combat.js). Only Attack hits one (see Game.attackAt): a step into one in the way
-            doesn't, so chests you only mean to open don't break (see containerStep). */
+            doesn't, so chests you only mean to open don't break (see containerStep); but
+            for a creature generator, which a step into attacks, as it would an enemy (see
+            Movement.boardView: target). */
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
@@ -636,7 +656,9 @@
             Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). A
             creature generator struck by a piece of yours keeps which, and when (f.hitBy,
-            f.hitAt: what it spawns guards it, see Spawners.js). */
+            f.hitAt: what it spawns guards it, see Spawners.js); broken by one, that piece
+            earns its destroyXp, by the skill it struck with (as a kill's: see
+            Skills.settleXp), and the log says so. */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
                 this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
@@ -661,6 +683,13 @@
                     this.removeFixture(f);
                     this.fx(f.x, f.y, '', '--solid', {burst:true});
                     broken = true;
+                    if (kind.spawner && attacker?.owner === 'player') {
+                        this.logCombat({kind:'generator-broken', a:this.whoOf(attacker), what:kind.name});
+                        if (kind.spawner.destroyXp > 0) {
+                            this.earnXp(attacker, this.attackSkill(attacker, attack),
+                                Math.round(kind.spawner.destroyXp * pkg.XP_UNIT));
+                        }
+                    }
                 }
             }
             return broken;
@@ -975,7 +1004,11 @@
                 const kind = this.fixtureType(f),
                     // One in the way shows once it's in sight, whatever its kind says.
                     reveal = this.fixtureBlocks(f.x, f.y) ? {mode:'instant', range:0} : kind.reveal;
-                if (f.revealedAt == null && finds(f, reveal)) f.revealedAt = this.turn;
+                if (f.revealedAt == null && finds(f, reveal)) {
+                    f.revealedAt = this.turn;
+                    // (A creature generator, as an enemy coming into sight is: see Spawners.js)
+                    if (kind.spawner) this.logCombat({kind:'generator-seen', what:kind.name});
+                }
                 if (f.revealedAt != null && !f.shown && finds(f, kind.showMagnitude)) {
                     f.shown = true;
                 }

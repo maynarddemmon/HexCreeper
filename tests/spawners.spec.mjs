@@ -8,7 +8,8 @@ import {startGame, clearBoard} from './helpers.mjs';
 // (A spawner's defaults (see Fixtures.js: spawner), parsed)
 const DEFAULTS = {
     spawns:{creeper:1}, spawnRate:4, maxSpawned:0, maxActive:3, spawnDistance:{min:0, max:1},
-    wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15
+    wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15,
+    destroyXp:0, xpProgression:'xp * 0.75 ^ spawnCount'
 };
 
 // (A board with nothing on it but your core, made hard to kill (see clearBoard), and the
@@ -184,6 +185,71 @@ test('a guard goes after what threatens its generator, however far; the rest onl
     expect(r).toEqual({
         before:[[], []], hit:{by:true, at:true}, struck:[[core], []], later:[[], []], byIt:[[core], [core]],
         gone:{spawned:0, guarding:0}
+    });
+});
+
+test('a step of yours into a creature generator attacks it, as into an enemy, if it can hurt it; broken, it gives its destroyXp; an enemy\'s step doesn\'t, nor do they break it on their way', async ({page}) => {
+    await startGame(page);
+    const r = await withFissure(page, 1, (g, fissure) => {
+        const core = g.getPlayerCore(),
+            k = g.key(fissure.x, fissure.y),
+            out = {blocks:g.fixtureBlocks(fissure.x, fissure.y), weak:g.findMove(core, fissure.x, fissure.y)};
+        // (Hard enough to break it in a hit: rubble's DR 2, 15 HP)
+        Object.assign(core, {damage:{bludgeoning:[20, 20]}});
+        const e = g.addPiece('core', 'enemy', fissure.x + 1, fissure.y);
+        g.placed(e);
+        const m = g.findMove(core, fissure.x, fissure.y);
+        Object.assign(out, {
+            attack:m?.attack, hits:m?.hits?.map(h => [h.target === g.gameMap.fixtures.get(k), !!h.fixture]),
+            enemy:g.findMove(e, fissure.x, fissure.y)?.attack ?? null, barrier:g.barrierAt(fissure.x, fissure.y)
+        });
+        const xp = core.xp;
+        out.acted = g.playerAct(core, fissure.x, fissure.y);
+        out.gone = !g.gameMap.fixtures.has(k);
+        out.xp = core.xp - xp;
+        out.log = g.combatLog.filter(l => l.kind === 'generator-broken').map(l => l.what);
+        return out;
+    }, {destroyXp:10});
+    expect(r).toEqual({
+        blocks:true, weak:null, attack:true, hits:[[true, true]], enemy:null, barrier:null, acted:true, gone:true,
+        xp:expect.any(Number), log:['Creeper fissure']
+    });
+    // (10 xp, in hundredths: its skill's share of it, and Luck's, see Skills.gainXp)
+    expect(r.xp).toBeGreaterThanOrEqual(1000);
+});
+
+test('what a creature generator spawns is worth less each time, by its xpProgression (xp * 0.75 ^ spawnCount by default)', async ({page}) => {
+    await startGame(page);
+    const r = await withFissure(page, 14, (g, fissure, turns) => {
+        turns(12);
+        return {
+            unit:hc.XP_UNIT, base:hc.enemies.get('creeper').xp * hc.XP_UNIT,
+            worth:g.piecesOf('enemy').sort((a, b) => a.id - b.id).map(e => e.xpValue)
+        };
+    });
+    expect(r.base).toBeGreaterThan(0);
+    expect(r.worth).toEqual([0, 1, 2].map(n => Math.round(r.base * 0.75 ** n)));
+    const floored = await withFissure(page, 14, (g, fissure, turns) => {
+        turns(24);
+        return g.piecesOf('enemy').sort((a, b) => a.id - b.id).map(e => e.xpValue);
+    }, {maxActive:0, xpProgression:'Math.floor(xp * Math.pow(0.75, spawnCount))'});
+    // (In whole points, as Maynard wrote it, the floor round all of it: 4, 3, 2, 1, 1, 0 for a creeper's 4)
+    expect(floored).toEqual([0, 1, 2, 3, 4, 5].map(n => Math.floor(r.base / r.unit * 0.75 ** n) * r.unit));
+});
+
+test('a creature generator coming into sight is logged, and counts as an enemy in sight: no collecting', async ({page}) => {
+    await startGame(page);
+    const r = await withFissure(page, 3, g => {
+        const f = [...g.gameMap.fixtures.values()][0],
+            core = g.getPlayerCore();
+        f.revealedAt = null;
+        const before = {seen:g.generatorsInSight().length, enemy:g.enemyInSight(), collect:g.canCollect(core)};
+        g.revealFixtures();
+        return {before, after:{seen:g.generatorsInSight().length, enemy:g.enemyInSight(), collect:g.canCollect(core)},
+            log:g.combatLog.filter(l => l.kind === 'generator-seen').map(l => l.what)};
+    });
+    expect(r).toEqual({
+        before:{seen:0, enemy:false, collect:true}, after:{seen:1, enemy:true, collect:false}, log:['Creeper fissure']
     });
 });
 

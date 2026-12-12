@@ -227,10 +227,11 @@
             return six[e];
         },
         
-        // Once a solid or fixture at cell c is damaged (hp of maxHp left), a bar across its
-        // middle shows how much it has left (s: a hex's size, in px, there).
-        drawDamage = (c, hp, maxHp, s = cam.size) => {
-            if (hp < maxHp && s >= 22) {
+        // Once a solid or fixture at cell c is damaged (hp of maxHp left), or from the first
+        // with always, a bar across its middle shows how much it has left (s: a hex's size,
+        // in px, there).
+        drawDamage = (c, hp, maxHp, s = cam.size, always = false) => {
+            if ((hp < maxHp || always) && s >= 22) {
                 const [cx, cy] = cellCenter(c.x, c.y),
                     w = s * 0.56,
                     h = Math.max(3, s * 0.06);

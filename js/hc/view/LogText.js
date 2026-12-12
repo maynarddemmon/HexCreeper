@@ -20,6 +20,9 @@
         // A skill's name, by its id (the id, if there's none: data since changed).
         skillName = id => pkg.skills.get(id)?.name ?? id,
         
+        // (A name in the middle of a line: "Creeper fissure" as "creeper fissure")
+        lowerFirst = s => String(s ?? '').charAt(0).toLowerCase() + String(s ?? '').slice(1),
+        
         /*  An entry of the combat log (see Combat.js) in words, after its turn. */
         logLine = e => {
             const a = e.a && logName(e.a, true),
@@ -86,6 +89,9 @@
                     break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
+                // (A creature generator: see Spawners.js)
+                case 'generator-seen': text = i18n('log-generator-seen', lowerFirst(e.what)); break;
+                case 'generator-broken': text = i18n('log-generator-broken', a, lowerFirst(e.what)); break;
                 case 'shovel': text = i18n('log-shovel', a, e.what); break;
                 case 'worn': text = i18n('log-worn', a, e.item, e.condition); break;
                 case 'broke': text = i18n('log-broke', a, e.item); break;

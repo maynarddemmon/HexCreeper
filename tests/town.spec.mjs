@@ -40,18 +40,53 @@ test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mou
     expect(r.description).toMatch(/north/);
 });
 
+test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm, past the lake, three in the west; each well away from where you start, off the paths, with ground all round it', async ({page}) => {
+    const r = await inTown(page, (g, town) => {
+        const map = g.gameMap, core = g.getPlayerCore(),
+            fissures = [...map.fixtures.values()].filter(f => f.subtype === 'creeper_fissure' && map.has(f.x, f.y)),
+            cells = [...map.terrain.values()].filter(t => map.has(t.x, t.y)),
+            [sx] = hc.hex.center(core.x, core.y),
+            near = (f, test) => Math.min(...cells.filter(test).map(t => g.cellDist(f, t))),
+            // (The lake: water all round each cell of it, 2 out, as the river, 3 across,
+            // hasn't; not the chasm)
+            water = new Set(cells.filter(t => t.stream === 'river' && !g.isHoleRecord(t)).map(t => g.key(t.x, t.y))),
+            lakeEast = Math.max(...cells.filter(t => hc.hex.disk(t.x, t.y, 2).every(c => water.has(g.key(c.x, c.y))))
+                .map(t => hc.hex.center(t.x, t.y)[0]));
+        return {
+            count:fissures.length,
+            each:fissures.map(f => ({
+                fromStart:g.cellDist(f, core),
+                onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path',
+                ringOpen:hc.hex.dirs.every(([dx, dy]) => g.isOpen(f.x + dx, f.y + dy)),
+                blocks:g.fixtureBlocks(f.x, f.y)
+            })),
+            mouth:Math.min(...fissures.map(f => g.cellDist(f, town.bridge.cells[0]))),
+            chasm:Math.min(...fissures.map(f => near(f, t => g.isHoleRecord(t)))),
+            pastLake:fissures.filter(f => hc.hex.center(f.x, f.y)[0] > lakeEast).length,
+            west:fissures.filter(f => hc.hex.center(f.x, f.y)[0] < sx - 20).length
+        };
+    });
+    expect(r.count).toBe(6);
+    for (const f of r.each) expect(f).toEqual({fromStart:expect.any(Number), onPath:false, ringOpen:true, blocks:true});
+    expect(Math.min(...r.each.map(f => f.fromStart))).toBeGreaterThanOrEqual(25);
+    expect(r.mouth).toBeLessThan(8);
+    expect(r.chasm).toBeLessThan(10);
+    expect(r.pastLake).toBe(1);
+    expect(r.west).toBe(3);
+});
+
 test('a creeper fissure below the cave mouth: creepers crawl out of it once you\'re near, as many as it lets be alive, and keep near it', async ({page}) => {
     // (By its own spawner, whatever Maynard's tuned it to: see Fixtures.js, spawner)
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, core = g.getPlayerCore(),
+            mouth = town.bridge.cells[0],
             fissures = [...map.fixtures.values()].filter(f => f.subtype === 'creeper_fissure' && map.has(f.x, f.y)),
-            f = fissures[0],
+            f = fissures.reduce((a, b) => g.cellDist(a, mouth) <= g.cellDist(b, mouth) ? a : b),
             s = g.fixtureType(f).spawner,
             turns = n => {
                 for (let i = 0; i < n; i++) g.endPlayerTurn();
             },
-            out = {fissures:fissures.length, fromMouth:g.cellDist(f, town.bridge.cells[0]),
-                onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path', started:g.cellDist(core, f) > s.activeRange};
+            out = {fromMouth:g.cellDist(f, mouth), started:g.cellDist(core, f) > s.activeRange};
         turns(6);
         out.far = g.piecesOf('enemy').length;
         // (Your core at the edge of its activeRange: near enough to stir it, and out of their
@@ -62,11 +97,11 @@ test('a creeper fissure below the cave mouth: creepers crawl out of it once you\
         g.placed(core);
         // (Long enough for as many as it lets be alive: with a formula, 40 turns)
         turns(typeof s.spawnRate === 'number' ? s.spawnRate * Math.max(1, s.maxActive) + 1 : 40);
-        const creepers = g.piecesOf('enemy').filter(e => e.enemyId === 'creeper' && e.leash);
+        const creepers = g.piecesOf('enemy').filter(e => e.enemyId === 'creeper' && e.leash?.x === f.x && e.leash.y === f.y);
         return {...out, creepers:creepers.length, most:s.maxActive,
             strayed:s.activeRange > s.aggroRange.max ? creepers.filter(e => g.cellDist(e, f) > e.leash.wander).length : 0};
     });
-    expect(r).toMatchObject({fissures:1, onPath:false, started:true, far:0, strayed:0});
+    expect(r).toMatchObject({started:true, far:0, strayed:0});
     expect(r.fromMouth).toBeLessThan(8);
     expect(r.creepers).toBeGreaterThan(0);
     // (Its maxActive, if it has one: 0, no limit)

@@ -27,7 +27,8 @@
     
     const {I18N:{get:i18n}} = myt,
         {view:V} = pkg,
-        {game, draw} = V;
+        {game, draw} = V,
+        GENERATOR = 'generator:'; // (see enemiesInSight)
     
     pkg.AutoPilot = ({endTurn, afterTurn, cancelModes}) => {
         let nav = null,      // what's going on (see startNav), or null
@@ -44,12 +45,20 @@
             // when one of your pieces is hurt or an enemy comes into view that wasn't in sight
             // the step before, and when you press a key or click.
         
-            // The ids of the enemies you can see.
+            // The ids of the enemies you can see, and of the creature generators (each
+            // "generator:" and its cell's key: Maynard, 12-11, as an enemy, see
+            // Spawners.generatorsInSight).
             enemiesInSight = () => {
                 const sight = game.cellsInSight();
-                return new Set(game.piecesOf('enemy')
-                    .filter(e => !sight || sight.has(game.key(e.x, e.y))).map(e => e.id));
+                return new Set([
+                    ...game.piecesOf('enemy').filter(e => !sight || sight.has(game.key(e.x, e.y))).map(e => e.id),
+                    ...game.generatorsInSight().map(f => GENERATOR + game.key(f.x, f.y))
+                ]);
             },
+            
+            // What an id from enemiesInSight is: the enemy, or the generator.
+            seenOf = id => String(id).startsWith(GENERATOR) ?
+                game.gameMap.fixtures.get(String(id).slice(GENERATOR.length)) : game.pieces.get(id),
             
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
@@ -199,7 +208,7 @@
                 if (stop) {
                     // Stopped by enemies coming into view: the view frames the piece and them.
                     if (stop === 'nav-enemy' || stop === 'rest-enemy') {
-                        const seen = nav.seen.map(id => game.pieces.get(id)).filter(e => e);
+                        const seen = nav.seen.map(seenOf).filter(e => e);
                         // (Each where it's seen from the piece: through a level bridge, there)
                         V.frame([p, ...seen].map(q => {
                             const s = q === p ? q : game.wayTo(p, q).to;

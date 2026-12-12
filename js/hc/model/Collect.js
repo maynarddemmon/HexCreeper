@@ -100,10 +100,16 @@
         },
         
         /*  Whether piece p could collect now (see above): yours, not resting or asleep, no
-            enemy in sight, and the points for a take. */
+            enemy in sight (nor a creature generator: see Spawners.generatorsInSight), and the
+            points for a take. */
         canCollect: function(p) {
-            return this.canAct(p, 'takeCost') && !this.isDown(p) &&
-                !this.piecesOf('enemy').some(e => this.inSight(e.x, e.y));
+            return this.canAct(p, 'takeCost') && !this.isDown(p) && !this.enemyInSight();
+        },
+        
+        /*  Whether there's an enemy in your sight, or a creature generator (see
+            Spawners.generatorsInSight). */
+        enemyInSight: function() {
+            return this.piecesOf('enemy').some(e => this.inSight(e.x, e.y)) || this.generatorsInSight().length > 0;
         },
         
         /*  Piece p collects what it would next (see nextCollect), for a take's points, if
@@ -151,7 +157,7 @@
         /*  Each of your pieces collects all it can (see above), and looks in the corpses
             round it. */
         autoCollect: function() {
-            if (this.over || this.piecesOf('enemy').some(e => this.inSight(e.x, e.y))) return;
+            if (this.over || this.enemyInSight()) return;
             for (const p of this.piecesOf('player')) {
                 if (this.isDown(p)) continue;
                 this.searchAround(p);

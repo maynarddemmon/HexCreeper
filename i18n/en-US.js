@@ -297,6 +297,8 @@ myt.I18N.setDictionary({
 "log-gas":"$0 takes $1 damage from $2.",
 "log-destroyed":"$0 is destroyed.",
 "log-destroyed-linked":"$0 is destroyed, and $1 linked below it.",
+"log-generator-seen":"You spot a $0.",
+"log-generator-broken":"$0 breaks the $1.",
 "log-xp":"$0 gains $1 XP.",
 "log-treat-own":"their $0",
 "log-treat-other":"$0's $1",

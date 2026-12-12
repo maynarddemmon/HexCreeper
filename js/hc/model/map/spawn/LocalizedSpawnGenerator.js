@@ -20,11 +20,13 @@
     What it spawns is leashed to it (piece.leash, saved with the piece: see Spawners.js):
     {x, y}, its cell, where it is in the world; and each piece's own wander and aggro,
     rolled from its wanderRange and aggroRange, and guard, whether it guards it (its
-    protectGenerator in a hundred of them). */
+    protectGenerator in a hundred of them). And each is worth what its xpProgression says
+    (piece.xpValue: Maynard, 12-11, so a generator can't be farmed), of xp, what its kind's
+    worth, and spawnCount, how many it made before it (see xpOf). */
 (pkg => {
     'use strict';
     
-    const {hexDist, rollBetween, SPAWNER_VARS} = pkg,
+    const {hexDist, rollBetween, SPAWNER_VARS, SPAWN_XP_VARS, XP_UNIT} = pkg,
         RATE_MAX = 1000000; // (A spawnRate that comes to more, or to nothing: this many turns)
     
     pkg.LocalizedSpawnGenerator = new JS.Class('LocalizedSpawnGenerator', pkg.SpawnGenerator, {
@@ -55,7 +57,6 @@
                 id = pkg.attrs.pick(s.spawns, rng),
                 pieces = id ? this.spawnGroup(id, this.spots(rng)) : null;
             if (pieces) {
-                f.spawned++;
                 for (const p of pieces) {
                     p.leash = {
                         x:f.x, y:f.y,
@@ -63,10 +64,21 @@
                         aggro:rollBetween(s.aggroRange.min, s.aggroRange.max, rng),
                         guard:rng() * 100 < s.protectGenerator
                     };
+                    p.xpValue = this.xpOf(p.xpValue ?? 0, f.spawned);
                 }
+                f.spawned++;
                 f.spawnIn = this.rate();
             }
             return pieces;
+        },
+        
+        /*  What one it spawns is worth (xp, hundredths: see Characters.js, xpValue), by its
+            xpProgression, for one worth xp (hundredths) as its kind says, the spawnCount'th
+            it's made (from 0): its points, as hundredths, not below 0. */
+        xpOf: function(xp, spawnCount) {
+            const e = this.spawner.xpProgression,
+                v = typeof e === 'number' ? e : pkg.attrs.evaluate(e, SPAWN_XP_VARS, {xp:xp / XP_UNIT, spawnCount});
+            return Number.isFinite(v) ? Math.max(0, Math.round(v * XP_UNIT)) : 0;
         },
         
         /*  How many of what it's made are alive, on any map. */

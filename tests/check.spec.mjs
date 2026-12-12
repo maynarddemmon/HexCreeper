@@ -102,7 +102,7 @@ test('a bad item, fixture or condition is refused with what\'s wrong with it: ea
         'Bad item pick: equip.slot: should be one of weapon, offhand, body, head, hands, feet (it\'s "hand"); ' +
             'equip.damage: should be dice by damage type ({"slashing":[1, 8]}) (it\'s {"piercing":[3,1]}); ' +
             'volume: should be a number, at least 0 (it\'s -1); stack: should be a whole number, at least 1 (it\'s 0)',
-        'Bad fixture chest: shape: should be one of hex, circle, square, triangle, rect, door (it\'s "blob"); ' +
+        'Bad fixture chest: shape: should be one of hex, circle, square, triangle, rect, door, crack (it\'s "blob"); ' +
             'lock: needs a state "locked" (true or false) (it\'s {"chance":50,"difficulty":[1,2]})'
     ]);
     expect(r.durability).toEqual([

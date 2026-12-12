@@ -91,8 +91,10 @@
 				"w":{"stream":"river", "depth":0.4},
 				// the brook's foot, by the cave mouth: a drain
 				"%":{"stream":"river", "depth":0.4, "drain":true},
-				// a creeper fissure in the cove, by the cave mouth: creepers crawl out of it
-				"K":{"solid":"granite_boulder", "fixture":"creeper_fissure", "chance":100}
+				// a creeper fissure in the rock (the first, below the cave mouth): creepers crawl out of it
+				"K":{"solid":"granite_boulder", "fixture":"creeper_fissure", "chance":100},
+				// a creeper fissure in the ground: creepers crawl out of it
+				"J":{"fixture":"creeper_fissure", "chance":100}
 			},
 			"rows":[
 				"N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N N",
@@ -131,7 +133,7 @@
 				" N N M M M M M M M M M M g G f f f f f f f f f f f t t t t T T T T T r q ^ , , , f f f f f , f f f f f T T T T T T T T f f t t t t f f f T T T T T M M M M G G T T G g g M M M M M M M M M M M M M N",
 				"N N M M M M M M M M M g M M G f f f f f f f f f f t t t . t T T T T T r ~ r r T , , f f f f , f f f f f T T T T T T f f f t t . . t f f f f f T T M M M M G T T T T G G g g M M M M M M M M M M M N",
 				" N N M M M M M M M M g g g G G f f f f f f f f f t . . . . t T T T T T ^ q q r r r , , , , , , f f f f f T T T T f f f f t t . . t t f f f f f T T M M f T T T T T T G G g g g M M M M M M M M M M N",
-				"N N M M M M M M M g g g g G G G G f f f f f f f t . . . . . t T T T T , r r q q q r r r f f f , f f f f f f f f f f f f t t . . . t t f f f f f f f f f f f T T T T T G G g g g M M M M M M M M M N",
+				"N N M M M M M M M g g g g G G G G f f f f f f f t . . J . . t T T T T , r r q q q r r r f f f , f f f f f f f f f f f f t t . . . t t f f f f f f f f f f f T T T T T G G g g g M M M M M M M M M N",
 				" N N M M M M M g g g g g G G T T g g f f f f f f t t . . . t T T T T T f f r r r q q q q r r f , f f f f f f f f f f f f t . . . t t f f f f f f f f f f f f f f f f f G G G g g M M M M M M M M M N",
 				"N N M M M M g g g g G g G G T T T T g g g f f f f t t . . t T T T T T f f T T T r r r q q q r ^ f f f f f f f f f f f f f t t . t t f f f f f f f f f f f f f f f f f f G G G G g g M M M M M M M N",
 				" N N M M M g g g G G G G G T T T T T g g f f f f f t t t t f f f T f f f f T T T T T T r r q ~ r r f f f f f f f f f f f f t t t t f f f f f f f f f f f f f f f f f f T G G G G g g M g g M M M N N",
@@ -147,10 +149,10 @@
 				" g g G G G G G f f f f f f f f f f f f f f f f f T T T T T t T t t t . # _ _ _ # , . . r r q q q r r r . . . . . t . # # # # # t T L L L L L L L L L L L L L L L L L L L f f f f f f f G G g g M M N",
 				"g g g g G G G G f f f f f f f f f f f f f f f f f T T T T T t t t t . # # D # # , . r r q q r r r . . . . . . . . . # _ _ _ # . t L L L L L L L L L L L L L L L L L L L f f f f f f f G G g g M M N",
 				" N g g g g G G G f f f f f f f f f f f f f f f f f T T T T f t t t t . . . , , , r r q q r r . . . . # # # # # # . . # _ _ _ # . t L L L L L L L L L L L L L L L L L L L f f f f f G G G G g g M M N",
-				"N M M M g g G G G f f f f f f f f t t t t f f f f T T T T f t . . . . . . , . . r q q r r . . . . , W _ _ _ _ # . . # # D # # . t L L L L t t L L L L L L L L L L L L L f f f f f G G G G g g M M N",
-				" N N M M g g G G G f f f f f f f t . . . t f f f f T T T f t . # # # # # , . . r q r r . . . . . , # # _ _ F _ # . . , , , , , , b b b b , t t L L L L L L L L L L L L f f f f f f G G G g g g M M N",
-				"N N M M g g G G G f f f f f f f t . . . . t T f f f f f f f . # _ _ _ # , . . . r q r . . . . . , . # _ _ _ _ # . , , t t t t T L L L L t t t L L L L L L L L L L L L f f f f f f f G G G g g g g N",
-				" N N M M g g G G f f f f f f f t . . . . . t T f f f f f f t . # _ _ _ # , . . r q r . . . . . , . . # # # # # # , . . t t t r r L L L L t t L L L L L L L L L L L L L f f f f f f f G G G g g g g N",
+				"N M M M g g G G G f f f f f f f f t t t t f f f f T T T T f t . . . . . . , . . r q q r r . . . . , W _ _ _ _ # . . # # D # # . t L L L L t t L L L L L L L L L L L L L f f f . . G G G G g g M M N",
+				" N N M M g g G G G f f f f f f f t . . . t f f f f T T T f t . # # # # # , . . r q r r . . . . . , # # _ _ F _ # . . , , , , , , b b b b , t t L L L L L L L L L L L L f f f . J . G G G g g g M M N",
+				"N N M M g g G G G f f f f f f f t . . . . t T f f f f f f f . # _ _ _ # , . . . r q r . . . . . , . # _ _ _ _ # . , , t t t t T L L L L t t t L L L L L L L L L L L L f f f f . . f G G G g g g g N",
+				" N N M M g g G G f f f f f f f t . . J . . t T f f f f f f t . # _ _ _ # , . . r q r . . . . . , . . # # # # # # , . . t t t r r L L L L t t L L L L L L L L L L L L L f f f f f f f G G G g g g g N",
 				"N N M M M g G G G f f f f f f f t . . . . t T T f f f f t t . # # D # # , . . . r q r . . . . , . . . . . . . . , . . r r r r q q L L L L L t L L L L L L L L L L L L L f f f f f f G G G G g g g g",
 				" N N M M g g G G G f f f f f f f t t . . t T T T f f f f t t . . . , , , . . . . r q r . . . . , . . . . . . , , r r r q q q q r L L L L L L L L L L L L L L L L L L L f f f f f f G G G g g g g g g",
 				"N N M M M g g G G G f f f f f f f t t t t T T T T f f f f t t t t . , , , , , , . r q r . . . , . . . . , , , r r q q q r r r r L L L L L L L L L L L L L L L L L L L L f f f f f G G g g g g g g g",
@@ -173,15 +175,15 @@
 				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # _ _ _ # . t t f f f T t t f , t f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
 				"N N M M M M M M g g G G G G G G G f f f f f f f t t t . t T T T f f f f T t t t t t . # # # # # . # # # # # . t f T T T T T T T T , t t f f f f f f f f r q r f f f f G G g g M M M M M M M M M N N",
 				" N N M M M M M g g g G G G G G G T f f f f f f t t . . . t T T T f f T T T T t t t t . . . . . . . . . . . . f t t T T T T T T T t , , , f f f f f f r q q r f f f G G g g g M M M M M M M M M M N N",
-				"N N M M M M M M g g g g G G G G G T T T T T T t . . . . . t T T T T T T T T T f T t t t t t t t t t t t f f f T T T T T T T T T T T T t , f f f f f f r q r f f f G G g g M M M M M M M M M M M N N",
+				"N N M M M M M M g g g g G G G G G T T T T T T t . . J . . t T T T T T T T T T f T t t t t t t t t t t t f f f T T T T T T T T T T T T t , f f f f f f r q r f f f G G g g M M M M M M M M M M M N N",
 				" N N M M M M M M g g g g g g G G G T T T T T T t . . . t t T T T T T T T T T f f f f f f t t t t f f f f f f T T T T T T T T T T T T T t , , f f f f r q r r G G G g g g M M M M M M M M M M M M N N",
 				"N N M M M M M M g g g g g g g G G T T T T T T T t t t t t f f T T T T T T T T f f f f f f f f f f f f f f f T T T T T T T T T T T T T t t f , f f f f r q q q r G g g g M M M M M M M M M M M M N N",
 				" N N M M M M M M g g g g g g g G G T T T T T T T t t t t T T T T T T T T T T T f f f f f f f f f f f f f f f T T T T T T T T T T T T T t f f , , , f f r r q q r r g g M M X M M M M M M M M M M N N",
 				"N N M M M M M M M M M M M g g G G G T T T T T T T T T f f T T T T T T T T T T T T f f f f f f f f f f f f f f f T T T T T T T T T T T T T T T t t , f f f f r q q r g M M M M M M M M M M M M M N N",
 				" N N M M M M M M M M M M M g g G G G T T T T T T T f f f f T T T T T T T T T T T f f f f T f f f f f f f f f f f T T T T T T t t t t T T T T T T f , , , f f r r q r X X M M M M M M M M M M M M N N",
-				"N N M M M M M M M M M M M M g G G G G T T T T T f f f f f f f T T T T T T T T T T f f f T T f f f f f f f f f f f f f T T T t . . . t T T T T T T f f t t f f r X X r X X M M M M M M M M M M M M N",
-				" N N M M M M M M M M M M M g g g G G f T T T T f f f f f f f f T T T T T T T T t t t t f f f f T f f f f f f f f f f f f T t . . . t t T T T T T f f f G t G G r q r X X X X M M M M M M M M M M N N",
-				"N N M M M M M M M M M M M M g g g G G f T T T f f f f f f f f f T T T T T T T t . . t t f f f T T T T f f f f f f f f f f t . . . . . t T T T T f f f G G G G G r q X X X X X X X M M M M M M M M N",
+				"N N M M M M M M M M M M M M g G G G G T T T T T f f f f f f f T T T T T T T T T T f f f T T f f f f f f f f f f f f f T T T t . . . t T T T T T T . . t t f f r X X r X X M M M M M M M M M M M M N",
+				" N N M M M M M M M M M M M g g g G G f T T T T f f f f f f f f T T T T T T T T t t t t f f f f T f f f f f f f f f f f f T t . . . t t T T T T T . J . G t G G r q r X X X X M M M M M M M M M M N N",
+				"N N M M M M M M M M M M M M g g g G G f T T T f f f f f f f f f T T T T T T T t . . t t f f f T T T T f f f f f f f f f f t . . . . . t T T T T f . . G G G G G r q X X X X X X X M M M M M M M M N",
 				" N N M M M M M M M M M M M g g g g G G f T T f f f f f f f f f f T T T T T T t t . . . t f f T T T T T f f f f f f f f f f t . . . . t T T T T T f f G G G X X g r X X X X X X X X M M M M M M M N N",
 				"N N M M M M M M M M M M M M g g g g G G f T f f f f f f f f f f T T T T T T t t . . . . t f f T T T T T f f f f f f f f f f t . t . t T T T T T T T f G G G X X g X X X X X X X X M M M M M M M N N",
 				" N N M M M M M M M M M M M M g g g g G G G f f f f f f f f f f f T T T T T T t . . . . t f f T T T T T f f f f f f f f f f f t t t t f T T T T T T T G G g g X X X X X X X X X X M M M M M M M M N N",

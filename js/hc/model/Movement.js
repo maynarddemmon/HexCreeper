@@ -606,16 +606,21 @@
                 open: (x, y) => this.isOpen(x, y) && !(avoidHarm && (this.isHarm(x, y) || this.mustSwim(x, y))),
                 harm: (x, y) => this.isHarm(x, y),
                 target: (id, x, y) => {
-                    // (Not a fixture: only Attack hits one. See Fixtures.canBreakFixture. Not
-                    // a piece too far up or down to reach: see Attacks.meleeReaches.)
+                    // (Not a fixture: only Attack hits one, see Fixtures.canBreakFixture; but
+                    // a creature generator you know of, which a piece of yours steps into to
+                    // attack it, as an enemy (Maynard, 12-11: see Spawners.js). Not a piece
+                    // too far up or down to reach: see Attacks.meleeReaches.)
                     const g = this.pieces.get(id),
                         t = this.pieceAt(x, y),
-                        wall = this.wallAt(x, y);
+                        wall = this.wallAt(x, y),
+                        f = t || wall ? null : this.fixtureAt(x, y);
                     let hit = null;
                     if (t && t.owner !== g.owner) {
                         if (this.meleeReaches(g, g.x, g.y, t)) hit = {attacker:g, target:t};
                     } else if (this.canBreak(g, wall)) {
                         hit = {attacker:g, target:wall, solid:true};
+                    } else if (f && this.fixtureType(f).spawner && this.canBreakFixture(g, f)) {
+                        hit = {attacker:g, target:f, fixture:true};
                     }
                     return hit;
                 }

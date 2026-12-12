@@ -646,7 +646,8 @@
         // ---- Barriers ----
         // Enemies break through what's in their way: a wall, or a
         // fixture in the way with HP that a step wouldn't open and that isn't a container
-        // (a barricade, a barred door; not a chest), if they can damage it. Their routes go
+        // (a barricade, a barred door; not a chest) or a creature generator (theirs: see
+        // Spawners.js), if they can damage it. Their routes go
         // through one at a cost of the hits it would take (see distanceField), and their
         // squads plan to break one on the way (see SquadAI.js).
         
@@ -660,7 +661,8 @@
             if (wall) {
                 const kind = this.solidOf(wall);
                 if (kind) retval = {target:wall, solid:true, hp:wall.hp, dr:kind.dr};
-            } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y)) {
+            } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y) &&
+                !this.fixtureType(f).spawner) {
                 retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).material?.hardness ?? 0};
             }
             return retval;

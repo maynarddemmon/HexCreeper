@@ -299,6 +299,9 @@ BROOK_FALL = 0.7      # how much its bed falls to its drain (meters)
 BROOK_WIND, BROOK_BENDS = 1.8, 3   # how far it winds from a straight line, and how many times
 BROOK_BED = 0.9      # how far its bed's below the river's banks where it forks, at its head
 FISSURE_AT = (5, 3)   # about where the creeper fissure is, from the cave mouth (rows down, columns east)
+FISSURE_CLEAR = 25    # how near where you start the others may be, at least (hexes)
+FISSURE_BY_CHASM = 4  # how far from the chasm's brink nearest where you start, toward there, one is
+FISSURE_PAST_LAKE = 4 # how far east of the lake's east shore one is
 BROOK_HEAD = 5        # its head: cut from so far along it (hexes) up to the river (see main)
 BROOK_UNDER = 0.6     # how far under its banks its water stands at most (where its head meets the river)
 EDGE_CUT, MIDDLE_CUT, BROOK_CUT = 0.8, 2.3, 0.4   # how deep the river's edges and middle are cut, and the brook (see the legend)
@@ -992,7 +995,8 @@ def main(out):
         'w': ({'stream': 'river', 'depth': BROOK_CUT}, 'the brook, a fork of the river'),
         '%': ({'stream': 'river', 'depth': BROOK_CUT, 'drain': True}, 'the brook\'s foot, by the cave mouth: a drain'),
         'K': ({'solid': 'granite_boulder', 'fixture': 'creeper_fissure', 'chance': 100},
-              'a creeper fissure in the cove, by the cave mouth: creepers crawl out of it'),
+              'a creeper fissure in the rock (the first, below the cave mouth): creepers crawl out of it'),
+        'J': ({'fixture': 'creeper_fissure', 'chance': 100}, 'a creeper fissure in the ground: creepers crawl out of it'),
     }
 
     # The chasm, as high as the lowest ground on its rim: it's drawn a few meters below
@@ -1146,6 +1150,38 @@ def main(out):
                    all(grid.get(n, ' ') in 'g.,tTfG' for n in neighbors(*k))),
                   key=lambda k: math.dist(world(*k), target))
     grid[fissure] = 'K'
+
+    # Five more (Maynard, 12-11: six in all): one by the chasm on the town's side, one on the
+    # far (east) side of the lake, and one in each of the three westernmost clearings in the
+    # forest. Each on the ground (not a path) nearest where it's wanted, with ground or path
+    # all round it, at least FISSURE_CLEAR from where you start (so they stir only once you
+    # go out to them), the trees round it gone (so its creepers have room to come up: rock
+    # 'K', else 'J')
+    def place_fissure(target, ok=lambda k: True):
+        k = min((k for k in grid if grid[k] in '.tfTgG' and ok(k) and hexes(k, start) >= FISSURE_CLEAR and
+                 all(grid.get(n, ' ') in '.tfTgG,' for n in neighbors(*k))),
+                key=lambda k: math.dist(world(*k), target))
+        grid[k] = 'K' if grid[k] in 'gG' else 'J'
+        for n in neighbors(*k):
+            grid[n] = {'T': '.', 'f': '.', 't': '.', 'G': 'g'}.get(grid[n], grid[n])
+        return k
+    def near(ch, k, d):
+        return any(grid.get(n) == ch for i in range(1, d + 1) for n in ring(k, i))
+    chasm = [k for k, ch in grid.items() if ch == 'X']
+    sx, sy = world(*start)
+    brink = min(chasm, key=lambda k: math.dist(world(*k), (sx, sy)))
+    bx, by = world(*brink)
+    reach = math.dist((bx, by), (sx, sy))
+    fissures = [fissure, place_fissure((bx + (sx - bx) * FISSURE_BY_CHASM / reach, by + (sy - by) * FISSURE_BY_CHASM / reach),
+                                       lambda k: not near('X', k, 2))]
+    lake = [world(*k) for k, ch in grid.items() if ch == 'L']
+    fissures.append(place_fissure((max(x for x, _ in lake) + FISSURE_PAST_LAKE, sum(y for _, y in lake) / len(lake)),
+                                  lambda k: not near('L', k, 1)))
+    for o in sorted(clearings, key=lambda k: world(*k)[0])[:3]:
+        fissures.append(place_fissure(world(*o)))
+    assert all(math.dist(world(*a), world(*b)) > 12 for a in fissures for b in fissures if a != b), \
+        ('creeper fissures too close together', fissures)
+    print('fissures', fissures, file=sys.stderr)
 
     # The mountains: as high as they like (they can't be climbed), but at least 3 m above
     # what's next to them (as its height's written: see digit), rising into the range,

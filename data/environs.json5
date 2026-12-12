@@ -321,7 +321,9 @@
 	//     as its height, its sides lit and shaded (see js/hc/view/Render.js: drawFeature):
 	//     its footprint "hex" (default), "circle", "square", "triangle", "rect" (a box along a
 	//     line across its cell: across its facing if it's orientable, else along the walls
-	//     round it) or "door" (a thin box along the wall it's in, swung back open); size, how
+	//     round it), "door" (a thin box along the wall it's in, swung back open) or "crack" (a
+	//     jagged line along a rect's, like an irregular lightning bolt, thick in the middle
+	//     and thinning to its ends, its glow down the middle in its borderColor); size, how
 	//     much of its cell that takes (0.7 if not given; 1, edge to edge); taper, how much
 	//     smaller its top is (0 if not given; 1, a point); depth, a rect's, across its line
 	//     (0.35 if not given).
@@ -363,7 +365,12 @@
 	//     ([3, 6]) and aggroRange ([8, 12]), how far from it each wanders, and how far from
 	//     it one of your pieces can be for it to go after it (each its own, from the range);
 	//     protectGenerator (0 to 100: 50), how many in a hundred of them guard it, going
-	//     after whatever threatens it however far (see js/hc/model/Spawners.js).
+	//     after whatever threatens it however far (see js/hc/model/Spawners.js); destroyXp
+	//     (0), what breaking it is worth to the piece of yours that does; xpProgression
+	//     ("xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it spawns is worth) and
+	//     spawnCount (how many it made before that one) for what that one's worth, so it
+	//     can't be farmed. A step of yours into one in the way (moveCost 0) attacks it, as
+	//     into an enemy.
 	// Maps choose which kinds of each type they place (their tile generator's attrs; see
 	// js/hc/model/map/tile/ProximityTileGenerator.js and CavernsTileGenerator.js).
 	"fixtures":{
@@ -817,14 +824,14 @@
 		"creeper_fissure":{
 			"type":"feature",
 			"name":"Creeper fissure",
-			"description":"A crack in the ground, rimmed with loose rock. Creepers crawl up out of it.",
+			"description":"A jagged crack in the ground, rimmed with loose rock, a sickly glow down in it. Creepers crawl up out of it. Step into it to break it.",
 			"height":0,
-			"shape":"rect", "size":1, "depth":0.3,
+			"shape":"crack", "size":1, "depth":0.28,
 			"orientable":true,
 			"composition":"rubble",
 			"hp":15,
 			"coverage":0,
-			"moveCost":1,
+			"moveCost":0,
 			"leaves":"loose_stone",
 			"spawner":{
 				"spawns":"creeper",
@@ -835,7 +842,9 @@
 				"wanderRange":[3, 12],
 				"aggroRange":[14, 18],
 				"protectGenerator":50,
-				"activeRange":20
+				"activeRange":20,
+				"destroyXp":10,
+				"xpProgression":"xp * 0.75 ^ spawnCount"
 			},
 			"fillColor":"#120f0c",
 			"borderColor":"#5d6b3b"

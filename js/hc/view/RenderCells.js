@@ -34,6 +34,11 @@
         
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
+        
+        // A crack's points along it, ends and all, and how thick its glow is, of it (see
+        // crackOf).
+        CRACK_POINTS = 7,
+        CRACK_GLOW = 0.35,
         // How thick a ramp's or a bridge's deck is drawn (see drawDeck), in meters
         DECK_THICK = 0.15,
         // The angle (radians, on the board) of the way from a cell toward the one next to it
@@ -60,9 +65,50 @@
             return 0;
         },
         
+        /*  A crack's footprints (see Fixtures.js, shape), feature t's (its kind's, kind):
+            a jagged line through its cell's middle at angle a (see axisOf), as long as a
+            rect of its size, zig-zagging like an irregular lightning bolt (CRACK_POINTS
+            points along it, each but its ends turned aside, the other way from the last, by
+            from 0.6 to 1.4 of its depth, and a little along it, its own way, by its cell), as
+            thick as its depth in the middle and thinning to points at its ends: its outline,
+            and its glow (CRACK_GLOW as thick, down its middle). Each the points round it
+            (world units, from its cell's middle). */
+        crackOf = (t, kind, a) => {
+            const rng = pkg.makeRng(pkg.hashString('crack|' + t.x + ',' + t.y)),
+                n = CRACK_POINTS,
+                half = kind.size * HEX_APOTHEM,
+                thick = kind.depth * HEX_APOTHEM,
+                pts = Array.from({length:n}, (_, i) => {
+                    const u = i / (n - 1),
+                        inner = i > 0 && i < n - 1;
+                    return [
+                        -half + 2 * half * u + (inner ? (rng() - 0.5) * half / n : 0),
+                        inner ? (i % 2 ? 1 : -1) * thick * (0.6 + 0.8 * rng()) : 0,
+                        thick * Math.pow(Math.sin(Math.PI * u), 0.75)
+                    ];
+                }),
+                cos = Math.cos(a), sin = Math.sin(a),
+                // (Its outline at part k of its thickness: down one side, back up the other)
+                outline = k => {
+                    const one = [], other = [];
+                    pts.forEach(([x, y, w], i) => {
+                        const [px, py] = pts[Math.max(0, i - 1)], [nx, ny] = pts[Math.min(n - 1, i + 1)],
+                            l = Math.hypot(nx - px, ny - py) || 1,
+                            ox = -(ny - py) / l * w * k, oy = (nx - px) / l * w * k;
+                        one.push([x + ox, y + oy]);
+                        other.push([x - ox, y - oy]);
+                    });
+                    return [...one, ...other.slice(1, -1).reverse()]
+                        .map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]);
+                };
+            return [outline(1), outline(CRACK_GLOW)];
+        },
+        
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
-            height: see Fixtures.fixtureHeight): [[points, height]]. One but for a door (see Fixtures.js, shape):
+            height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
+            [[points, height, color]]. One but for a crack (its glow, in its edge color, over
+            it: see crackOf) or a door (see Fixtures.js, shape):
             shut, a thin box across its cell along the wall it's in, edge to edge; open, swung
             from that line's first end round into the cell's back half; barred, a shorter bar
             behind it, half as high. */
@@ -86,6 +132,10 @@
                     }), h]];
                 case 'rect':
                     return [[box(size * HEX_APOTHEM, kind.depth * HEX_APOTHEM), h]];
+                case 'crack': {
+                    const [outline, glow] = crackOf(t, kind, a);
+                    return [[outline, h], [glow, h, 'edge']];
+                }
                 case 'door': {
                     const thick = DOOR_THICK / 2;
                     if (!t.state?.open) {
@@ -207,8 +257,8 @@
             ctx.globalAlpha = kind.shape === 'door' || game.fixtureBlocks(t.x, t.y) ? 1 :
                 kind.harvest && !t.state?.grown ? 0.25 : 0.6;
             let topAt = null;
-            for (const [foot, h] of footprintsOf(t, kind)) {
-                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, fill, faces);
+            for (const [foot, h, color] of footprintsOf(t, kind)) {
+                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, color === 'edge' ? edge : fill, faces);
                 topAt ??= drawn;
             }
             ctx.globalAlpha = 1;
@@ -233,7 +283,8 @@
                 ctx.fillStyle = edge;
                 ctx.fill();
             }
-            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
+            // (A creature generator's, from the first: Maynard, 12-11, it's an enemy)
+            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s, !!kind.spawner);
         },
         
         /*  Ramp or bridge t's deck (see Fixtures.js, ramp), on the screen: [[sx, sy, z]...],

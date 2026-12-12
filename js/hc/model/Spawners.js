@@ -50,6 +50,17 @@
             return threats.length ? threats : players.filter(p => this.cellDist(p, home) <= leash.aggro);
         },
         
+        /*  The creature generators you know of (see Fixtures.fixtureAt) in your sight (or,
+            without fog, those on the current map): each an enemy in sight, for what stops
+            for one (Maynard, 12-11): collecting, Go to and Explore (see Collect.js,
+            AutoPilot.js). */
+        generatorsInSight: function() {
+            const sight = this.cellsInSight(),
+                m = this.gameMap;
+            return [...(sight ? m.fixtures.values() : m.own(m.fixtures))].filter(f => f.revealedAt != null &&
+                !!this.fixtureType(f).spawner && (!sight || sight.has(this.key(f.x, f.y))));
+        },
+        
         /*  Those of your pieces threatening the creature generator on cell home ({x, y}): within
             GUARD_REACH of it, or one that struck it within GUARD_MEMORY turns (see
             Fixtures.damageFixture); none if there's no generator there. */

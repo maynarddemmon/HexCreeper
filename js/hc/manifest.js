@@ -57,7 +57,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc','hc.check');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg');
-    file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions','hc.SPAWNER_VARS').requires(
+    file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
         'hc.Parts','hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
     );
     
@@ -69,7 +69,7 @@ JS.Packages(file => {
     // Map Spawn Generators
     file(MAP_SPAWN_ROOT + 'ProximitySpawnGenerator.js').provides('hc.ProximitySpawnGenerator').requires('hc.SpawnGenerator','hc.hexDist');
     file(MAP_SPAWN_ROOT + 'CavernsSpawnGenerator.js').provides('hc.CavernsSpawnGenerator').requires('hc.SpawnGenerator','hc.hexDist','hc.attrs','hc.enemies');
-    file(MAP_SPAWN_ROOT + 'LocalizedSpawnGenerator.js').provides('hc.LocalizedSpawnGenerator').requires('hc.SpawnGenerator','hc.hex','hc.hexDist','hc.attrs','hc.SPAWNER_VARS');
+    file(MAP_SPAWN_ROOT + 'LocalizedSpawnGenerator.js').provides('hc.LocalizedSpawnGenerator').requires('hc.SpawnGenerator','hc.hex','hc.hexDist','hc.attrs','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS','hc.XP_UNIT');
     
     // Map Tile Generators
     file(MAP_TILE_ROOT + 'ProximityTileGenerator.js').provides('hc.ProximityTileGenerator').requires('hc.TileGenerator','hc.makeChunks','hc.solids','hc.Fixtures','hc.hexDist','hc.ITEM_GOLD','hc.TERRAIN_BOTTOM','hc.TERRAIN_CEILING');
