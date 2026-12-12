@@ -40,28 +40,37 @@ test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mou
     expect(r.description).toMatch(/north/);
 });
 
-test('a creeper fissure below the cave mouth: creepers crawl out of it once you\'re near, and keep near it', async ({page}) => {
+test('a creeper fissure below the cave mouth: creepers crawl out of it once you\'re near, as many as it lets be alive, and keep near it', async ({page}) => {
+    // (By its own spawner, whatever Maynard's tuned it to: see Fixtures.js, spawner)
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, core = g.getPlayerCore(),
             fissures = [...map.fixtures.values()].filter(f => f.subtype === 'creeper_fissure' && map.has(f.x, f.y)),
             f = fissures[0],
+            s = g.fixtureType(f).spawner,
             turns = n => {
                 for (let i = 0; i < n; i++) g.endPlayerTurn();
             },
             out = {fissures:fissures.length, fromMouth:g.cellDist(f, town.bridge.cells[0]),
-                onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path'};
+                onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path', started:g.cellDist(core, f) > s.activeRange};
         turns(6);
         out.far = g.piecesOf('enemy').length;
-        // (Your core 13 from it: near enough to stir it, out of their reach)
-        const spot = hc.hex.disk(f.x, f.y, 13).find(c => g.cellDist(c, f) === 13 && g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y));
+        // (Your core at the edge of its activeRange: near enough to stir it, and out of their
+        // reach if that's further than their aggro)
+        const spot = hc.hex.disk(f.x, f.y, s.activeRange).find(c => g.cellDist(c, f) === s.activeRange &&
+            g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y));
         [core.x, core.y] = [spot.x, spot.y];
         g.placed(core);
-        turns(16);
+        // (Long enough for as many as it lets be alive: with a formula, 40 turns)
+        turns(typeof s.spawnRate === 'number' ? s.spawnRate * Math.max(1, s.maxActive) + 1 : 40);
         const creepers = g.piecesOf('enemy').filter(e => e.enemyId === 'creeper' && e.leash);
-        return {...out, creepers:creepers.length, strayed:creepers.filter(e => g.cellDist(e, f) > e.leash.wander).length};
+        return {...out, creepers:creepers.length, most:s.maxActive,
+            strayed:s.activeRange > s.aggroRange.max ? creepers.filter(e => g.cellDist(e, f) > e.leash.wander).length : 0};
     });
-    expect(r).toEqual({fissures:1, fromMouth:expect.any(Number), onPath:false, far:0, creepers:2, strayed:0});
+    expect(r).toMatchObject({fissures:1, onPath:false, started:true, far:0, strayed:0});
     expect(r.fromMouth).toBeLessThan(8);
+    expect(r.creepers).toBeGreaterThan(0);
+    // (Its maxActive, if it has one: 0, no limit)
+    if (r.most) expect(r.creepers).toBe(r.most);
 });
 
 test('the town is where a game starts: the default map, and the first a game can start in; the Caverns are reached from it', async ({page}) => {

@@ -5,17 +5,25 @@ import {startGame, clearBoard} from './helpers.mjs';
     LocalizedSpawnGenerator.js): a fixture whose kind has a spawner makes enemies near it
     while one of your pieces is near, and what it makes stays near it. */
 
-// (A board with nothing on it but your core, made hard to kill (see clearBoard), and a
-// creeper fissure dx cells east of it: what fn (run in the page, with the game and the
-// fissure's cell, and turns(n), which ends n turns and gives how many enemies there are
-// after each) gives)
-const withFissure = async (page, dx, fn, kind = 'creeper_fissure') => {
+// (A spawner's defaults (see Fixtures.js: spawner), parsed)
+const DEFAULTS = {
+    spawns:{creeper:1}, spawnRate:4, maxSpawned:0, maxActive:3, spawnDistance:{min:0, max:1},
+    wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15
+};
+
+// (A board with nothing on it but your core, made hard to kill (see clearBoard), and the
+// tests' creature generator dx cells east of it: a creeper fissure with the defaults, and
+// what's in spawner over them, whatever the creeper fissure's tuned to (Maynard, 12-11:
+// it's his to tune). What fn (run in the page, with the game and the generator's cell, and
+// turns(n), which ends n turns and gives how many enemies there are after each) gives.)
+const withFissure = async (page, dx, fn, spawner = {}) => {
     await clearBoard(page);
-    return page.evaluate(([dx, fnText, kind]) => {
+    return page.evaluate(([dx, fnText, spawner]) => {
         const g = hc.app.game, core = g.getPlayerCore(), fx = core.x + dx, fy = core.y;
+        hc.fixtures.byId.set('test_fissure', {...hc.fixtures.get('creeper_fissure'), id:'test_fissure', spawner});
         g.fixMaxHp(core, 1000);
         core.fixedHp = 1000;
-        g.gameMap.fixtures.set(g.key(fx, fy), {...g.makeFixture(fx, fy, kind), revealedAt:g.turn, shown:true});
+        g.gameMap.fixtures.set(g.key(fx, fy), {...g.makeFixture(fx, fy, 'test_fissure'), revealedAt:g.turn, shown:true});
         const turns = n => {
             const out = [];
             for (let i = 0; i < n; i++) {
@@ -25,10 +33,10 @@ const withFissure = async (page, dx, fn, kind = 'creeper_fissure') => {
             return out;
         };
         return new Function('g', 'fissure', 'turns', 'return (' + fnText + ')(g, fissure, turns);')(g, {x:fx, y:fy}, turns);
-    }, [dx, fn.toString(), kind]);
+    }, [dx, fn.toString(), {...DEFAULTS, ...spawner}]);
 };
 
-test('a creature generator\'s kind: its spawner, with its defaults; one that doesn\'t make sense is refused, saying why', async ({page}) => {
+test('a creature generator\'s kind: its spawner, with its defaults; one that doesn\'t make sense is refused, saying why; the creeper fissure spawns creepers', async ({page}) => {
     const problems = await startGame(page);
     const r = await page.evaluate(() => {
         const fissure = hc.fixtures.get('creeper_fissure');
@@ -40,18 +48,16 @@ test('a creature generator\'s kind: its spawner, with its defaults; one that doe
             none:{name:'none', type:'feature', spawner:{spawns:{creeper:0}}}
         });
         return {
-            fissure:{name:fissure.name, hp:fissure.hp, moveCost:fissure.moveCost, spawner:fissure.spawner},
+            fissure:{name:fissure.name, spawner:fissure.spawner},
             plain:hc.fixtures.get('plain')?.spawner, table:hc.fixtures.get('table')?.spawner,
             kinds:hc.fixtures.list().map(f => f.id)
         };
     });
-    const defaults = {
-        spawns:{creeper:1}, spawnRate:4, maxSpawned:0, maxActive:3, spawnDistance:{min:0, max:1},
-        wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15
-    };
-    expect(r.fissure).toEqual({name:'Creeper fissure', hp:15, moveCost:1, spawner:defaults});
-    expect(r.plain).toEqual(defaults);
-    expect(r.table).toEqual({...defaults, spawns:{creeper:1, goblin:2}, spawnRate:'4 + activeCount * 2'});
+    // (The creeper fissure's numbers are Maynard's to tune: only what it spawns)
+    expect(r.fissure).toMatchObject({name:'Creeper fissure', spawner:{spawns:{creeper:1}}});
+    expect(Object.keys(r.fissure.spawner).sort()).toEqual(Object.keys(DEFAULTS).sort());
+    expect(r.plain).toEqual(DEFAULTS);
+    expect(r.table).toEqual({...DEFAULTS, spawns:{creeper:1, goblin:2}, spawnRate:'4 + activeCount * 2'});
     expect(r.kinds).toEqual(['plain', 'table']);
     expect(problems.errors.filter(e => e.startsWith('Bad fixture')).map(e => e.split(':')[0])).toEqual([
         'Bad fixture bad', 'Bad fixture backward', 'Bad fixture none'
@@ -89,14 +95,9 @@ test('a creature generator spawns every spawnRate turns while one of your pieces
 
 test('a creature generator\'s spawnRate can be a formula of what it\'s made; it makes no more than its maxSpawned', async ({page}) => {
     await startGame(page);
-    await page.evaluate(() => {
-        const fissure = hc.fixtures.get('creeper_fissure');
-        hc.fixtures.byId.set('test_generator', {...fissure, id:'test_generator',
-            spawner:{...fissure.spawner, maxSpawned:2, maxActive:0, spawnRate:'1 + spawnCount * 2'}});
-    });
     const r = await withFissure(page, 14, (g, fissure, turns) => ({
         counts:turns(8), spawned:g.gameMap.fixtures.get(g.key(fissure.x, fissure.y)).spawned
-    }), 'test_generator');
+    }), {maxSpawned:2, maxActive:0, spawnRate:'1 + spawnCount * 2'});
     // (1 turn to the first, then 1 + 1 * 2; then no more)
     expect(r).toEqual({counts:[1, 1, 1, 2, 2, 2, 2, 2], spawned:2});
 });
