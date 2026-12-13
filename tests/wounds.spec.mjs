@@ -41,6 +41,56 @@ test('each loss of HP is a wound of its type, oldest first; a critical one lower
     ]);
 });
 
+test('a type that aggregates adds to its wound, as critical, untreated, last hurt within its turns; subtypes apart (Maynard, 12-12)', async ({page}) => {
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [],
+            hurt = (type, n, crit = false) => g.addWound(c, type, n, crit);
+        g.fixMaxHp(c, 1000);
+        out.push(['fire', 'acid', 'poison', 'poison.mold', 'poison.sap', 'disease', 'hunger', 'slashing', 'blast']
+            .map(t => hc.Damage.aggregates(t)));
+        // Acid: within 10 turns, one burn (and a critical one apart); 11 after its last, another
+        hurt('acid', 2);
+        g.turn += 5;
+        hurt('acid', 1);
+        hurt('acid', 2, true);
+        g.turn += 10;
+        hurt('acid', 1, true);
+        out.push(wounds(c));
+        g.turn += 11;
+        hurt('acid', 1);
+        out.push(wounds(c).slice(2));
+        c.wounds.length = 0;
+        g.syncHp(c, true);
+        // Each poison its own: sap, mold and poison apart, each adding to its own
+        for (const t of ['poison', 'poison.sap', 'poison.mold', 'poison.sap', 'poison']) hurt(t, 1);
+        out.push(wounds(c));
+        c.wounds.length = 0;
+        // Treated (First Aid), no more: a new one; saved before (no hitAt), only the needs
+        hurt('fire', 1);
+        c.wounds[0].treated = true;
+        hurt('fire', 1);
+        hurt('fire', 1);
+        delete c.wounds[1].hitAt;
+        hurt('fire', 1);
+        hurt('hunger', 1);
+        delete c.wounds[3].hitAt;
+        g.turn += 100;
+        hurt('hunger', 1);
+        // Cuts, never
+        hurt('slashing', 1);
+        hurt('slashing', 1);
+        out.push(wounds(c));
+        return out;
+    }, WOUNDS);
+    expect(r).toEqual([
+        [10, 10, 10, 10, 10, 10, Infinity, 0, 0],
+        [['acid', 3, false], ['acid', 3, true]],
+        [['acid', 1, false]],
+        [['poison', 2, false], ['poison.sap', 2, false], ['poison.mold', 1, false]],
+        [['fire', 1, false], ['fire', 2, false], ['fire', 1, false], ['hunger', 2, false], ['slashing', 1, false], ['slashing', 1, false]]
+    ]);
+});
+
 test('healing closes wounds oldest first, partly too; only healing that heals critical wounds closes those, and them first', async ({page}) => {
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];

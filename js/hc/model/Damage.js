@@ -2,7 +2,7 @@
     harm a loss of HP is, slashing, fire, poison, thirst... Each loss of HP is a wound of
     its damage type (see Vitals.js, Wounds), which decides what heals it (see heals maps,
     below), and whether a wound of it adds to the one of its type a piece has (aggregates:
-    poison, disease, the needs).
+    within so many turns of that one's last, or always, see aggregates below).
 
     A damage type: {name, wound (what a wound of it is called: slashing's a cut),
     aggregates}. A subtype is the type's id, a ".", and anything ("poison.mold"): it's the
@@ -43,9 +43,16 @@
         CATEGORIES = new Map(),
         TYPE_CATEGORIES = new Map();
     
+    // (aggregates: true, Infinity; false, 0; not given, null, its type's for a subtype)
     pkg.damageTypes = new Subtypes('damage type', (e, id, at = pkg.check.problems()) =>
-        at.all(e, [['aggregates', pkg.check.optBool], ['wound', pkg.check.optText]]) ?
-            {wound:e.wound ?? null, aggregates:e.aggregates === true} : null);
+        at.all(e, [
+            ['aggregates', pkg.check.says(v => v === undefined || typeof v === 'boolean' || pkg.check.nonNeg(v),
+                'true or false, or turns (at least 0), if given')],
+            ['wound', pkg.check.optText]
+        ]) ? {
+            wound:e.wound ?? null,
+            aggregates:e.aggregates === undefined ? null : e.aggregates === true ? Infinity : e.aggregates || 0
+        } : null);
     
     const base = type => type.split('.')[0],
         
@@ -162,9 +169,10 @@
             only, with types): for warnings, once the types are defined. */
         badKeys: (map, types = false) => isObj(map) ? Object.keys(map).filter(k => !pkg.Damage.isKey(k, types)) : [],
         
-        /*  Whether a wound of damage type type adds to the one of its type a piece has (see
-            Vitals.addWound). */
-        aggregates: type => pkg.damageTypes.get(base(type))?.aggregates === true,
+        /*  For how many turns since a wound of damage type (or subtype) type was last hurt
+            new damage of it adds to it (see Vitals.addWound; Maynard, 12-12): its own
+            aggregates, a subtype's else its type's (0, never; Infinity, always). */
+        aggregates: type => pkg.damageTypes.get(type)?.aggregates ?? pkg.damageTypes.get(base(type))?.aggregates ?? 0,
         
         /*  What a damage type (or subtype) is called, and what a wound of it is: {name,
             wound}. */

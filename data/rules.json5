@@ -663,10 +663,14 @@
 	
 	// The types of damage (see js/hc/model/Damage.js): what kind of harm a loss of HP is.
 	// Each loss is a wound of its type (see js/hc/model/Vitals.js: Wounds; "wound": what a
-	// wound of it is called, its name if not given): "aggregates":true, a wound of it adds
-	// to the one of its type a piece has, if it has one, rather than being one of its own.
-	// A subtype is its type's id, ".", and anything ("poison.mold": a poison of its own),
-	// here only to name it. What does each: weapons' and creatures' "damage", what hurts
+	// wound of it is called, its name if not given). "aggregates": turns (Maynard, 12-12),
+	// new damage of it adds to the wound of its type (or subtype) a piece has, critical or
+	// not as it is, not treated (First Aid ends it), if that was last hurt no more than so
+	// many turns ago, rather than being one of its own (standing in acid: one burn;
+	// another pool, later: another); true, always (the needs); false or not given, never
+	// (each cut its own). A subtype is its type's id, ".", and anything ("poison.mold": a
+	// poison of its own, apart from the others), here to name it, and its aggregates, if
+	// not its type's. What does each: weapons' and creatures' "damage", what hurts
 	// ("hurts"), falls bludgeoning, each need its own; what stops or heals each: "armor",
 	// "resistance", "immunities", "heals" (see Damage.js).
 	"damageTypes":{
@@ -674,23 +678,37 @@
 		"slashing":{"name":"slashing", "wound":"cut"},
 		"piercing":{"name":"piercing", "wound":"puncture"},
 		"bludgeoning":{"name":"bludgeoning", "wound":"crush"},
+		
 		"blast":{"name":"blast", "wound":"crush"},
 		"sonic":{"name":"sonic", "wound":"crush"},
+		
 		// Energetic: material elements, then immaterial ones
-		"fire":{"name":"fire", "wound":"burn"},
-		"cold":{"name":"cold", "wound":"frostbite"},
-		"acid":{"name":"acid", "wound":"burn"},
-		"shock":{"name":"shock", "wound":"burn"},
-		"necrotic":{"name":"necrotic", "wound":"undeath"},
-		"radiant":{"name":"radiant", "wound":"divine wound"},
+		"fire":{"name":"fire", "wound":"burn", "aggregates":10},
+		"cold":{"name":"cold", "wound":"frostbite", "aggregates":10},
+		"acid":{"name":"acid", "wound":"burn", "aggregates":10},
+		"shock":{"name":"shock", "wound":"burn", "aggregates":10},
+		
+		"necrotic":{"name":"necrotic", "wound":"undeath", "aggregates":10},
+		"radiant":{"name":"radiant", "wound":"divine wound", "aggregates":10},
+		
 		// Mental (a placeholder)
-		"psychic":{"name":"psychic", "wound":"trauma"},
+		"psychic":{"name":"psychic", "wound":"trauma", "aggregates":10},
+		
 		// Breath: drowning, choking (a creature that needn't breathe: "immunities":{"suffocation":100})
-		"suffocation":{"name":"suffocation", "wound":"asphyxia", "aggregates":true},
+		"suffocation":{"name":"suffocation", "wound":"asphyxia", "aggregates":10},
+		
 		// Systemic: malignant, then the needs
-		"poison":{"name":"poison", "aggregates":true},
+		"poison":{"name":"poison", "aggregates":10},
 		"poison.mold":{"name":"mold", "wound":"mold poisoning"},
-		"disease":{"name":"disease", "aggregates":true},
+		"poison.sap":{"name":"sap", "wound":"sap poisoning", "aggregates":10},
+		"poison.oil":{"name":"oil", "wound":"oil poisoning", "aggregates":10},
+		"poison.tar":{"name":"tar", "wound":"tar poisoning", "aggregates":10},
+		"poison.slime":{"name":"slime", "wound":"slime poisoning", "aggregates":10},
+		"poison.mercury":{"name":"mercury", "wound":"mercury poisoning", "aggregates":10},
+		
+		"disease":{"name":"disease", "aggregates":10},
+		
+		// Needs
 		"thirst":{"name":"thirst", "wound":"dehydration", "aggregates":true},
 		"hunger":{"name":"hunger", "wound":"starvation", "aggregates":true},
 		"fatigue":{"name":"fatigue", "wound":"exhaustion", "aggregates":true}

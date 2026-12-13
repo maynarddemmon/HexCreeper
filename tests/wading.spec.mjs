@@ -86,7 +86,7 @@ test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s
         // A step in: 1 m of lava on a 1.7 m human, 6 tenths: 6 times 10
         g.playerAct(c, 1, 0);
         out.push([c.x, c.y], wounds(c));
-        // The turn's end: again, less its resistance (10)
+        // The turn's end: again, less its resistance (10), adding to the burn (fire aggregates)
         hc.species.get('human').resistance = {fire:10};
         g.tickBodies();
         out.push(wounds(c));
@@ -100,8 +100,8 @@ test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s
     expect(r).toEqual([
         true, true, false, {fire:[1, 10]},
         [1, 0], [['fire', 60]],
-        [['fire', 60], ['fire', 50]],
-        [['fire', 60], ['fire', 50]]
+        [['fire', 110]],
+        [['fire', 110]]
     ]);
 });
 
@@ -119,7 +119,8 @@ test('acid, and a mix: each fluid that hurts does its share; shallow, still at l
         out.push(wounds(c));
         return out;
     }, WOUNDS);
-    expect(r).toEqual([[['acid', 8]], [['acid', 8], ['acid', 2]]]);
+    // (Each adding to the burn: acid aggregates, see the damage types)
+    expect(r).toEqual([[['acid', 8]], [['acid', 10]]]);
 });
 
 test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: a trace of acid in a pool (Maynard, 12-12)', async ({page}) => {

@@ -19,12 +19,14 @@
     points (hpShown): rounded down, but at least 1 while it's alive.
     
     Wounds: what a piece's HP has lost is its wounds (piece.wounds, saved with it, oldest
-    first: [{id, type, amount, isCrit, treated}], amount in points; treated, once First
-    Aid has healed it: see SkillUses.js), its HP its max less them, so a piece whose max
-    goes up (a level) has as much more HP. Each loss is a wound of its damage type (see
-    Damage.js: an attack's its weapon's, a fall's bludgeoning, a need's that need), but
-    one of a type that aggregates (poison, disease, the needs) adds to the one of its
-    type (or subtype) already there, if there's one (see addWound). A critical wound (isCrit: a critical hit's)
+    first: [{id, type, amount, isCrit, treated, hitAt}], amount in points; treated, once
+    First Aid has healed it: see SkillUses.js; hitAt, the turn it was last hurt), its HP
+    its max less them, so a piece whose max goes up (a level) has as much more HP. Each
+    loss is a wound of its damage type (see Damage.js: an attack's its weapon's, a fall's
+    bludgeoning, a need's that need), but one of a type that aggregates adds to the one of
+    its type (or subtype) there, critical or not as it is, not treated, and hurt within
+    that type's aggregates turns (acid, a turn after a turn; the needs, always: see
+    addWound; Maynard, 12-12). A critical wound (isCrit: a critical hit's)
     takes its amount off HP's max too (one MODIFIER_CRITICAL modifier, all of them
     together), so nothing heals the piece past it but what heals critical wounds. Healing
     closes wounds, oldest first, the critical ones first if it heals those (crit), and
@@ -67,7 +69,8 @@
             /*  Whether a piece's wounds as saved make sense (see Wounds, above). */
             isWounds: v => Array.isArray(v) && v.every(w => isObj(w) && Number.isInteger(w.id) &&
                 typeof w.type === 'string' && Number.isFinite(w.amount) && w.amount > 0 &&
-                typeof w.isCrit === 'boolean' && (w.treated === undefined || typeof w.treated === 'boolean'))
+                typeof w.isCrit === 'boolean' && (w.treated === undefined || typeof w.treated === 'boolean') &&
+                (w.hitAt === undefined || Number.isInteger(w.hitAt)))
         },
         
         // ---- Bounds ----
@@ -213,20 +216,26 @@
         // ---- Wounds (see above) ----
         /*  Piece p takes a wound of damage type type (see Damage.js) of amount points (no more than the
             HP it has: what it loses), critical if isCrit: added to its wounds, or, of a type
-            that aggregates (and not critical), to the one of its type there. Its HP comes
-            down by it (to its min: then it's dead, see Game.hurt). Returns the points it
-            lost. */
+            that aggregates (see Damage.aggregates), to the one of its type there that's as
+            critical, not treated (First Aid ends that), and last hurt no more than that
+            many turns ago (one saved before it was kept: only for always). Either way, the
+            wound's hitAt is now. Its HP comes down by it (to its min: then it's dead, see
+            Game.hurt). Returns the points it lost. */
         addWound: function(p, type, amount, isCrit = false) {
             const stat = p.vitals.hp,
                 lost = hundredths(Math.min(amount, (stat.value - stat.min) / VITAL_UNIT));
             if (!(lost > 0)) return 0;
             const wounds = p.wounds ??= [],
-                same = !isCrit && pkg.Damage.aggregates(type) ? wounds.find(w => w.type === type && !w.isCrit) : null;
+                turn = this.turn ?? 0,
+                turns = pkg.Damage.aggregates(type),
+                same = turns > 0 ? wounds.findLast(w => w.type === type && w.isCrit === isCrit && !w.treated &&
+                    (turns === Infinity || (w.hitAt !== undefined && turn - w.hitAt <= turns))) : null;
             if (same) {
                 same.amount = hundredths(same.amount + lost);
+                same.hitAt = turn;
             } else {
                 p.woundSeq = (p.woundSeq ?? 0) + 1;
-                wounds.push({id:p.woundSeq, type, amount:lost, isCrit});
+                wounds.push({id:p.woundSeq, type, amount:lost, isCrit, hitAt:turn});
             }
             this.syncHp(p, true);
             return lost;

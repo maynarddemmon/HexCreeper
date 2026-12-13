@@ -40,7 +40,7 @@ test('a map gives a type its own key, a subtype\'s type\'s, else the smallest ca
         ['bludgeoning', 'piercing', 'slashing'], 5, true,
         [{name:'slashing', wound:'cut'}, {name:'mold', wound:'mold poisoning'},
             {name:'poison (spider)', wound:'poison (spider)'}],
-        [true, true, false],
+        [10, Infinity, 0],
         'physical 4, fire 1', 'all 2', '3'
     ]);
 });
