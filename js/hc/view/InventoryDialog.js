@@ -30,7 +30,7 @@
         MOVING_X = 420,        // a Transfer's words, right of the load bar's
         // What the top row says, by what's being chosen: where to transfer, fill from, soak
         // in or wring out into
-        MOVING_TEXT = {transfer:'inv-moving', fill:'inv-filling', soak:'inv-soaking', wring:'inv-wringing'},
+        MOVING_TEXT = {transfer:'inv-moving', fill:'inv-filling', soak:'inv-soaking', wring:'inv-wringing', pour:'inv-pouring'},
         
         /*  Each section's columns, left to right: id, width (the least, for name, which
             takes what's left), and whether it sorts (sort). The rest hold buttons, with no
@@ -210,7 +210,8 @@
         /*  Shows it. opts:
                 title
                 describe(moving)  what to show (moving: what's being moved, transferred, or
-                    filled, soaked or wrung, if anything: {id, label, fill, soak, wring}, see
+                    filled, soaked, wrung or poured, if anything: {id, label, fill, soak, wring,
+                    pour}, see
                     refresh): [{ref, title, totals, open, expanded, rows}], a
                     section for each holder (ref: what names it: see Reach.reachHolder;
                     totals: {count, weight, volume}, what it holds, in
@@ -233,7 +234,8 @@
                     Unequip for what's equipped; consume Eat, or Drink for a fluid; buy and
                     sell, at a shop, say price, what all of it costs or fetches); fillFrom: the refs of
                     the sources it could be filled from (Fill asks which, if there's more
-                    than one), in the order to
+                    than one); pourInto: the ids of what it could be poured into (Pour asks
+                    which, or onto the ground, if there's any), in the order to
                     show them unsorted (see Items.inventoryOrder). A section for a stream
                     or pool (something to drink from, not to put things in) has drink (why
                     it can't be drunk from, or '') and note (what to say in place of its
@@ -248,24 +250,30 @@
                     loadBar), or null for none
                 gold()      the gold the piece carries and all your pieces do, {held,
                     total}, at the top right (see goldText),
-                    but for while choosing where (a Transfer, Fill, Soak or Wring: Cancel
+                    but for while choosing where (a Transfer, Fill, Soak, Wring or Pour: Cancel
                     is there then)
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
                 tips        {take, drop, transfer, equip, unequip, collect, eat, drink,
-                    drinkFrom, fill, fillFrom, pour, buy, sell}: each action's tooltip, of
+                    drinkFrom, fill, fillFrom, pour, pourInto, pourHere, pourGround, buy, sell}: each
+                    action's tooltip, of
                     what it's for in words (and its id, or for drinkFrom the source's ref;
                     for fillFrom, the source's title; for buy and sell, its price, and
                     whether it's a stack)
                 hereProblem(id, ref)  why item id can't go in the holder ref names
                 fillProblem(id, ref)  why item id can't be filled from the source ref names
+                pourProblem(id, ref)  why what's in item id can't be poured into item ref, or
+                    out on the ground ref names ('ground', 'near:x,y'), or with none, out on the
+                    ground anywhere
                 quantity(action, id, ref)  for take, drop, transfer (to holder ref), buy or
                     sell: {count, fits, label, text}, how many of item id there are, how
                     many of them can go (or be bought: there's room and gold for), what it is
                     in words, and what to say (if not "There are..."); or null (see move)
                 onAction(action, id, ref, count)  does an action (take, drop, transfer,
-                    equip, unequip, eat, drink, fill, pour, drinkFrom, buy or sell): to item id (to
-                    holder ref, for transfer; from source ref, for fill, if given; no more
+                    equip, unequip, eat, drink, fill, pour, pourInto, pourHere, drinkFrom, buy or
+                    sell): to item id (to holder ref, for transfer; into item ref, for pourInto;
+                    onto the ground ref names, for pourHere; from
+                    source ref, for fill, if given; no more
                     than count of it, if given), or for drinkFrom, to ref */
         show: function(opts) {
             this.callSuper();
@@ -288,7 +296,10 @@
             const self = this,
                 scroller = self.getContentView().getIDE(),
                 scrollTop = scroller.scrollTop,
-                {describe, tips, hereProblem, fillProblem, soakProblem, wringProblem, onAction, onToggle, quantity} = self._opts,
+                {
+                    describe, tips, hereProblem, fillProblem, soakProblem, wringProblem, pourProblem, onAction, onToggle,
+                    quantity
+                } = self._opts,
                 moving = self._moving,
                 sort = self._sort,
                 container = self._container,
@@ -374,6 +385,16 @@
                             );
                         }
                         return;
+                    } else if (moving?.pour) {
+                        // (Pouring a flask out: into another, Here, or onto the ground, see the
+                        // sections and above)
+                        if (row.flask && row.id !== moving.id) {
+                            actionBtn(
+                                useGroup(cell('use')), 'here', tips.pourInto(moving.label, row.label),
+                                pourProblem(moving.id, row.id), act('pourInto', moving.id, row.id), item, true
+                            );
+                        }
+                        return;
                     } else if (moving?.wring) {
                         // (Wringing a rag out: into a flask, or onto the ground, above)
                         if (row.flask) {
@@ -424,7 +445,14 @@
                             self.refresh();
                         } : act('fill', row.id)]);
                     }
-                    if (pour != null) uses.push(['pour', tips.pour(row.label), pour, act('pour', row.id)]);
+                    // (Pour: into another flask, onto the ground here or next to the piece, or
+                    // where on the board)
+                    if (pour != null) {
+                        uses.push(['pour', tips.pour(row.label), pour, () => {
+                            self._moving = {id:row.id, label:row.name, pour:true};
+                            self.refresh();
+                        }]);
+                    }
                     // What's worn: Repair it (see Repair.js)
                     if (repair != null) uses.push(['repair', tips.repair(row.label, row.id), repair, act('repair', row.id)]);
                     // A rag or sponge: Drink from it, Soak it (choosing where, if there's more
@@ -527,6 +555,15 @@
                                 soakProblem(moving.id, section.ref), act('soak', moving.id, section.ref), data, true
                             );
                         }
+                    } else if (moving?.pour) {
+                        // (Pouring a flask out: onto the ground here, or next to the piece, a Here
+                        // each, or where on the board, above; not into a stream)
+                        if (section.ref === 'ground' || section.ref.startsWith('near:')) {
+                            actionBtn(
+                                useGroup(hdrs.use), 'here', tips.pourHere(moving.label),
+                                pourProblem(moving.id, section.ref), act('pourHere', moving.id, section.ref), data, true
+                            );
+                        }
                     } else if (moving?.wring) {
                         // (Wringing a rag out: not into a stream; onto the ground, above)
                     } else if (moving?.fill) {
@@ -565,12 +602,14 @@
             if (load) loadBar(top, load);
             if (!moving && self._opts.gold) goldText(top, self._opts.gold());
             if (moving) {
-                const mode = moving.fill ? 'fill' : moving.soak ? 'soak' : moving.wring ? 'wring' : 'transfer';
-                new Text(top, {
-                    x:MOVING_X, valign:'middle', width:GRID_WIDTH - MOVING_X - (moving.wring ? 200 : 64),
+                const mode = moving.fill ? 'fill' : moving.soak ? 'soak' : moving.wring ? 'wring' : moving.pour ? 'pour' :
+                    'transfer';
+                const asking = new Text(top, {
+                    x:MOVING_X, valign:'middle', width:GRID_WIDTH - MOVING_X - 64,
                     text:i18n(MOVING_TEXT[mode], moving.label),
                     fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'
-                }).enableEllipsis();
+                });
+                asking.enableEllipsis();
                 const cancel = new UnderlineBtn(top, {
                     align:'right', alignOffset:padding, valign:'middle', fontSize:fontSizeMedium,
                     text:i18n('btn-cancel'), tooltip:i18n('tip-cancel-' + mode)
@@ -588,6 +627,18 @@
                             tooltip:problem || tips.wringGround(moving.label)
                         }, [{doActivated:act('wringGround', moving.id)}]);
                     ground.getIDE().dataset.action = 'wringGround';
+                    asking.setWidth(ground.x - MOVING_X - 4);
+                }
+                // (Pouring a flask out onto the ground: where, on the board)
+                if (moving.pour) {
+                    const problem = pourProblem(moving.id, null),
+                        ground = new UnderlineBtn(top, {
+                            align:'right', alignOffset:padding + cancel.width + 16, valign:'middle',
+                            fontSize:fontSizeMedium, text:i18n('btn-pour-ground'), disabled:!!problem,
+                            tooltip:problem || tips.pourGround(moving.label)
+                        }, [{doActivated:act('pour', moving.id)}]);
+                    ground.getIDE().dataset.action = 'pourGround';
+                    asking.setWidth(ground.x - MOVING_X - 4);
                 }
             }
             for (const section of describe(moving)) addSection(section);

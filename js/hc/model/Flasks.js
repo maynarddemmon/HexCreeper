@@ -137,6 +137,32 @@
             return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
         },
         
+        /*  Why piece p can't pour what's in item id (a flask, that it can get at) into
+            another, ref (an item's id: something else that holds fluids, that it can get
+            at), as a transfer of it is (see Reach.playerTransfer; Maynard, 12-13: "Pour
+            into..."): '' if it can (as much as fits), else 'missing', 'empty' (nothing in
+            it), 'there' (into itself), or why it can't be transferred (see moveProblem). */
+        pourIntoProblem: function(p, id, ref) {
+            const flask = p?.owner === 'player' ? this.reachItem(p, id)?.item : null,
+                liquid = flask ? this.liquidIn(flask) : null;
+            return !flask ? 'missing' : !liquid ? 'empty' : ref === id ? 'there' :
+                this.transferProblem(p, liquid.id, ref);
+        },
+        
+        /*  What piece p could pour what's in item id into (see pourIntoProblem): the flasks
+            it can get at (see Absorbents._flasksInReach; not your other pieces'). */
+        pourIntoTargets: function(p, id) {
+            return this._flasksInReach(p).filter(f => f.id !== id && !this.pourIntoProblem(p, id, f.id));
+        },
+        
+        /*  Piece p pours what's in item id into item ref (see pourIntoProblem): a transfer
+            of it, as much as fits, for the transferCost rule's action points, if it can.
+            Returns whether it did. */
+        playerPourInto: function(p, id, ref) {
+            return !this.pourIntoProblem(p, id, ref) &&
+                this.playerTransfer(p, this.liquidIn(this.reachItem(p, id).item).id, ref);
+        },
+        
         /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
             first: [{x, y}]. */
         pourTargets: function(p, id) {

@@ -77,10 +77,11 @@
                                 {take:why(game.takeProblem(p, it.id))},
                             slot = kind.equip?.slot;
                         // Something that holds fluids is filled (from where, if there's a choice),
-                        // and poured out.
+                        // and poured out, or into another (Maynard, 12-13: see Flasks.pourIntoTargets)
                         if (kind.inventory?.fluids) {
+                            const onto = game.pourProblem(p, it.id);
                             actions.fill = why(game.fillProblem(p, it.id));
-                            actions.pour = why(game.pourProblem(p, it.id));
+                            actions.pour = why(onto && game.pourIntoTargets(p, it.id).length ? '' : onto);
                         }
                         // What wears that it carries, worn, can be repaired (see Repair.js).
                         if (carried && !party && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
@@ -139,6 +140,7 @@
                             container:!!it.inventory, expanded:!!it.expanded, equipped:!!it.equipped,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
+                            pourInto:kind.inventory?.fluids ? game.pourIntoTargets(p, it.id).map(f => f.id) : [],
                             soakFrom:absorbs ? game.soakSources(p).map(s => s.ref) : [],
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
                             durability:game.durabilityOf(it),
@@ -254,7 +256,9 @@
                         const label = game.itemName(it),
                             each = Number((game.tradePrice(p, it, it.count, action) / it.count).toFixed(1));
                         return {...q, label, text:i18n('qty-text-' + action, label, q.count, each, q.fits)};
-                    };
+                    },
+                    // The cell the ground ref names is ('ground': p's; 'near:x,y'), [x, y]
+                    groundCell = ref => ref === 'ground' ? [p.x, p.y] : ref.slice('near:'.length).split(',').map(Number);
                 inventoryDialog.show({
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
@@ -262,12 +266,13 @@
                     describe:moving => {
                         // (The open ground next to p with nothing on it, only to transfer
                         // something to: Maynard, 12-13, see Reach.reachHolders)
+                        // (and to pour onto)
                         const transferring = !!moving && !moving.fill && !moving.soak && !moving.wring,
                             tops = game.reachHolders(p, {empty:transferring}),
                             party = tops.filter(top => top.ref.startsWith('party:'));
                         // (Below p, down a climb, somewhere to put things, what's there out of
                         // reach: see Reach.reachHolders)
-                        return [
+                        const sections = [
                             ...tops.filter(top => !party.includes(top)).map(top => top.shop ? {
                                 // (A shop: its stock, to buy; see Trade.js)
                                 ref:top.ref, title:title(top), totals:null, open:true, shop:true,
@@ -293,6 +298,24 @@
                             }] : [],
                             ...game.fluidSources(p, game.hasAbsorbent(p)).map(sourceSection)
                         ];
+                        // Pouring, the ground of every cell it could be poured out on, a Here each,
+                        // those where nothing can be put too (a chest's: Maynard, 12-13), among the
+                        // rest of the ground, round the piece in order (see Flasks.pourTargets)
+                        if (moving?.pour) {
+                            const around = game.neighbors(p.x, p.y),
+                                dirOf = ref => ref === 'ground' ? -1 :
+                                    around.findIndex(([x, y]) => 'near:' + x + ',' + y === ref);
+                            for (const c of game.pourTargets(p, moving.id)) {
+                                const dir = around.findIndex(([x, y]) => x === c.x && y === c.y),
+                                    ref = dir < 0 ? 'ground' : 'near:' + c.x + ',' + c.y;
+                                if (sections.some(s => s.ref === ref)) continue;
+                                const next = sections.findIndex(s => s.ref.startsWith('near:') && dirOf(s.ref) > dir),
+                                    last = sections.findLastIndex(s => s.ref === 'ground' || s.ref.startsWith('near:'));
+                                sections.splice(next < 0 ? last + 1 : next, 0,
+                                    {ref, title:title({ref, dir}), totals:null, open:true, expanded:null, rows:[]});
+                            }
+                        }
+                        return sections;
                     },
                     tips:{
                         // (Of a stack, how many is asked: see InventoryDialog's move.)
@@ -319,6 +342,9 @@
                         fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
                         fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
                         pour:what => i18n('tip-pour', what, cost(game.pourCost(p))),
+                        pourInto:(what, into) => i18n('tip-pour-into', what, into, cost(game.transferCost(p))),
+                        pourGround:what => i18n('tip-pour-ground', what, cost(game.pourCost(p))),
+                        pourHere:what => i18n('tip-pour-here', what, cost(game.pourCost(p))),
                         // (A rag or sponge: see Absorbents.js)
                         soak:what => i18n('tip-soak', what, cost(game.soakCost(p))),
                         soakFrom:(what, from) => i18n('tip-soak-from', what, from, cost(game.soakCost(p))),
@@ -342,6 +368,10 @@
                     hereProblem:(id, ref) => why(game.transferProblem(p, id, ref)),
                     fillProblem:(id, ref) => why(game.fillProblem(p, id, ref)),
                     soakProblem:(id, ref) => why(game.soakProblem(p, id, ref)),
+                    // (Into another flask, ref its id; or onto the ground, anywhere it could)
+                    pourProblem:(id, ref) => why(ref == null ? game.pourProblem(p, id) :
+                        typeof ref === 'string' ? game.pourProblem(p, id, ...groundCell(ref)) :
+                        game.pourIntoProblem(p, id, ref)),
                     // (Into a flask, ref its id; or onto the ground, anywhere it could)
                     wringProblem:(id, ref) => why(ref == null ?
                         game.wringProblem(p, id) || (game.wringTargets(p, id).cells.length ? '' : 'nowhere') :
@@ -379,6 +409,8 @@
                             action === 'drinkFrom' ? game.playerDrink(p, ref) :
                             action === 'soak' ? game.playerSoak(p, id, ref ?? null) :
                             action === 'wring' ? game.playerWring(p, id, 'flask:' + ref) :
+                            action === 'pourInto' ? game.playerPourInto(p, id, ref) :
+                            action === 'pourHere' ? game.playerPour(p, id, ...groundCell(ref)) :
                             action === 'suck' ? game.playerSuck(p, id) :
                             action === 'repair' ? game.playerRepair(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :

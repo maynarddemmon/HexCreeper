@@ -378,22 +378,118 @@ test('the Inventory dialog asks where a flask is to fill from, if there\'s a cho
     await btn(`data-item="${id}"`, 'fill').click();
     await btn('data-holder="source:1,0"', 'fill').click();
     await expect(page.getByText('0.25 L water')).toBeVisible();
-    // Pour asks where, on the board: the dialog goes; Esc leaves it.
-    const pouring = page.getByText(T('status-pour', 'flask'));
+    // Pour asks where; Onto the ground, where on the board: the dialog goes; Esc leaves it.
+    const pouring = page.getByText(T('status-pour', 'flask')), ground = page.locator('[data-action="pourGround"]');
     await expect(btn(`data-item="${id}"`, 'pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
     await btn(`data-item="${id}"`, 'pour').click();
+    await ground.click();
     await expect(pouring).toBeVisible();
     await expect(page.getByText('0.25 L water')).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(pouring).toHaveCount(0);
     await page.keyboard.press('i');
     await btn(`data-item="${id}"`, 'pour').click();
+    await ground.click();
     await page.evaluate(() => hc.app.centerOn(false));
     await page.mouse.click(...await cellOnPage(page, 0, 1));
     await expect(pouring).toHaveCount(0);
     expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 1),
         hc.app.game.getPlayerCore().inventory.items[0].inventory.items.length]))
         .toEqual([399750, {water:250}, 0]);
+});
+
+test('Pour: into another flask, as a transfer (as much as fits), or onto the ground', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            canteen = g.makeItem('canteen'), flask = g.makeItem('flask'), pouch = g.makeItem('belt_pouch');
+        g.gameMap.rules.apPool = '10';
+        g.gameMap.rules.pourCost = '0.5';
+        g.gameMap.rules.transferCost = '0.25';
+        c.ap = g.apMax(c);
+        c.inventory.items.length = 0;
+        g.addItem(canteen, g.makeItem('water', 900), true);
+        for (const it of [canteen, flask, pouch]) g.addItem(c, it, true);
+        canteen.expanded = flask.expanded = true;
+        return {canteen:canteen.id, flask:flask.id, pouch:pouch.id};
+    });
+    // (The model: into a flask, not into itself, nor into what doesn't hold fluids, nor
+    // from what's empty)
+    const r = await page.evaluate(({canteen, flask, pouch}) => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [g.pourIntoProblem(c, canteen, flask), g.pourIntoProblem(c, canteen, canteen), g.pourIntoProblem(c, canteen, pouch),
+            g.pourIntoProblem(c, flask, canteen), g.pourIntoTargets(c, canteen).map(f => f.id === flask)];
+    }, ids);
+    expect(r).toEqual(['', 'there', 'fluid', 'empty', [true]]);
+    await page.keyboard.press('i');
+    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`),
+        asking = page.getByText(T('inv-pouring', 'canteen'));
+    // Pour asks: into the flask (its Here), Here on the ground, or Onto the ground; Esc doesn't
+    // pour it
+    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    await expect(asking).toBeVisible();
+    await expect(btn(`data-item="${ids.flask}"`, 'here')).toHaveAttribute('title', T('tip-pour-into', 'canteen', 'flask', 0.25));
+    await expect(btn(`data-item="${ids.canteen}"`, 'pour')).toHaveCount(0);
+    await expect(btn(`data-item="${ids.canteen}"`, 'here')).toHaveCount(0);
+    await expect(btn(`data-item="${ids.pouch}"`, 'here')).toHaveCount(0);
+    await expect(page.locator('[data-action="pourGround"]')).toHaveAttribute('title', T('tip-pour-ground', 'canteen', 0.5));
+    await page.keyboard.press('Escape');
+    await expect(asking).toHaveCount(0);
+    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    await btn(`data-item="${ids.flask}"`, 'here').click();
+    await expect(asking).toHaveCount(0);
+    expect(await page.evaluate(({canteen, flask}) => {
+        const g = hc.app.game, c = g.getPlayerCore(), of = id => g.liquidIn(g.findItem(c, id).item)?.count;
+        return [of(canteen), of(flask), c.ap];
+    }, ids)).toEqual([650, 250, 975]);
+    // Here, on the ground under the piece or next to it, empty too (the flask full: nowhere
+    // to pour into, but still asking where): poured out there at once
+    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    await expect(asking).toBeVisible();
+    await expect(btn(`data-item="${ids.flask}"`, 'here')).toHaveAttribute('title', T('inv-why-volume'));
+    await expect(btn('data-holder="ground"', 'here')).toHaveAttribute('title', T('tip-pour-here', 'canteen', 0.5));
+    await expect(page.locator('[data-holder^="near:"][data-action="here"]')).toHaveCount(6);
+    await btn('data-holder="near:1,0"', 'here').click();
+    await expect(asking).toHaveCount(0);
+    expect(await page.evaluate(({canteen}) => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [g.liquidIn(g.findItem(c, canteen).item)?.count ?? 0, g.mixAt(1, 0), c.ap];
+    }, ids)).toEqual([0, {water:650}, 925]);
+    // Onto the ground: where, on the board, as before
+    await page.evaluate(({canteen}) => {
+        const g = hc.app.game;
+        g.addItem(g.findItem(g.getPlayerCore(), canteen).item, g.makeItem('water', 100), true);
+    }, ids);
+    await page.keyboard.press('i');
+    await page.keyboard.press('i');
+    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    await page.locator('[data-action="pourGround"]').click();
+    await expect(page.getByText(T('status-pour', 'canteen'))).toBeVisible();
+});
+
+test('Pour from a flask in a chest: Here on any cell it could pour on, the chest\'s too', async ({page}) => {
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), canteen = g.makeItem('canteen'),
+            chest = g.makeFixture(1, 0, 'chest', () => 0, 'feature');
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        chest.revealedAt = g.turn;
+        chest.state.open = true;
+        g.gameMap.fixtures.set(g.key(1, 0), chest);
+        g.addItem(canteen, g.makeItem('water', 500), true);
+        g.addItem(chest, canteen, true);
+        return canteen.id;
+    });
+    await page.keyboard.press('i');
+    await page.locator(`[data-item="${id}"][data-action="pour"]`).click();
+    // (The ground under the piece, then round it in order: the chest's, east, where nothing
+    // can be put, too)
+    expect(await page.locator('[data-action="here"]').evaluateAll(es => es.map(e => e.dataset.holder)))
+        .toEqual(['ground', 'near:1,-1', 'near:1,0', 'near:0,1', 'near:-1,1', 'near:-1,0', 'near:0,-1']);
+    await page.locator('[data-holder="near:1,0"][data-action="here"]').click();
+    expect(await page.evaluate(id => {
+        const g = hc.app.game;
+        return [g.mixAt(1, 0), g.liquidIn(g.findItem(g.fixtureAt(1, 0), id).item) ?? null];
+    }, id)).toEqual([{water:500}, null]);
 });
 
 test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {
