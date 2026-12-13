@@ -672,6 +672,26 @@
 			"hp":5,
 			"xp":8
 		},
+		// Bombers (Maynard, 12-13): glass flasks of acid that break where they land, and
+		// splash what's round it (see items.json5: glass_flask; js/hc/model/Attacks.js:
+		// splash); thrown from as far off as its str lets it (the throwIncrements rule's)
+		"goblin_bomber":{
+			"extends":"goblin",
+			"name":"Goblin Bomber",
+			"description":"A goblin with a flask or two of acid, keeping its distance to throw them.",
+			"backgrounds":[[1, "denizen"]],
+			"stats":{"dex":12},
+			"hp":5,
+			"xp":7,
+			"trained":["short_blades", "bite", "dodge"],
+			"favored":["throwing"],
+			"items":[
+				"dagger",
+				{"kind":"glass_flask", "count":[1, 2], "contents":[{"kind":"acid", "count":250}]},
+				{"kind":"mold_cake", "count":[0, 1]},
+				{"kind":"gold_coin", "count":[0, 5]}
+			]
+		},
 		"hobgoblin_spearman":{
 			"extends":"hobgoblin",
 			"name":"Hobgoblin Spearman",
@@ -692,6 +712,37 @@
 			"items":[
 				"pike",
 				{"kind":"mold_cake", "count":[0, 2]}
+			]
+		},
+		
+		// Kobolds (Maynard, 12-13: the lower caverns): small and weak, in packs, with a
+		// bomber or two
+		"kobold":{
+			"name":"Kobold",
+			"description":"A small, scaly creature with a dagger, never far from the rest of its pack.",
+			"species":"kobold",
+			"hp":4,
+			"xp":4,
+			"trained":["short_blades", "bite"],
+			"favored":["dodge"],
+			"items":[
+				"dagger",
+				{"kind":"mushroom_jerky", "count":[0, 1]},
+				{"kind":"gold_coin", "count":[0, 3]}
+			]
+		},
+		"kobold_bomber":{
+			"extends":"kobold",
+			"name":"Kobold Bomber",
+			"description":"A kobold with a bandolier of glass flasks of acid, and the arm to throw them.",
+			"stats":{"str":8, "dex":12},
+			"xp":6,
+			"trained":["short_blades", "dodge"],
+			"favored":["throwing"],
+			"items":[
+				"dagger",
+				{"kind":"glass_flask", "count":[2, 3], "contents":[{"kind":"acid", "count":250}]},
+				{"kind":"gold_coin", "count":[0, 3]}
 			]
 		},
 		
@@ -812,6 +863,26 @@
 			"name":"Orc Warband",
 			"description":"An orc reaver leading two bands and an archer.",
 			"members":[{"orc_reaver":["orc_band", "orc_band", "orc_archer"]}]
+		},
+		"goblin_bombers":{
+			"name":"Goblin Bombers",
+			"description":"A goblin reaver with a goblin and a bomber.",
+			"members":[{"goblin_reaver":["goblin", "goblin_bomber"]}]
+		},
+		"kobold_pair":{
+			"name":"Kobold Pair",
+			"description":"A pair of kobolds.",
+			"members":[{"kobold":["kobold"]}]
+		},
+		"kobold_pack":{
+			"name":"Kobold Pack",
+			"description":"A pack of kobolds: three, and a bomber.",
+			"members":[{"kobold":["kobold", "kobold", "kobold_bomber"]}]
+		},
+		"kobold_bombers":{
+			"name":"Kobold Bombers",
+			"description":"Two kobolds and two bombers.",
+			"members":[{"kobold":["kobold", "kobold_bomber", "kobold_bomber"]}]
 		},
 		"ogre_band":{
 			"name":"Ogre Band",

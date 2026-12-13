@@ -96,5 +96,7 @@ Rules and attrs are never shown to the player: they're tuned in `data/rules.json
 | `jumpClose` (no planned jumps this close) | 1 |
 | `standoff` (share of a strike from out of reach next turn) | 0.5 |
 | `throwWeapon` (cost of throwing its weapon) | 20 |
+| `throwFlask` (cost of throwing a flask that splashes: a bomb) | 5 |
 | `pickup` / `rearm` (per missile picked up, up to 5; more if it ran out) | 1 / 10 |
 | `scavenge` (hexes a piece that ran out goes after missiles) | 8 |
+| `harm` (per HP a squad piece can be expected to lose to where it steps or ends its turn, or to its own bombs; on routes, `harm / approach` steps) | 3 |

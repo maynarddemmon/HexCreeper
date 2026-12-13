@@ -371,7 +371,9 @@
         /*  The kinds of what enemy p has to throw or shoot (see enemyKits), remembered (as
             missiles) so it picks them up again once it has used them. */
         noteMissiles: function(p) {
-            const kinds = new Set(this.throwables(p).map(it => it.kind)),
+            // (Not what holds things: a flask that didn't break is just a flask, Maynard,
+            // 12-13)
+            const kinds = new Set(this.throwables(p).filter(it => !it.inventory).map(it => it.kind)),
                 look = holder => {
                     for (const it of holder.inventory?.items ?? []) {
                         if (this.itemKind(it).ammo) kinds.add(it.kind);
@@ -530,16 +532,61 @@
             return this.strayCell(x, y, Number.isFinite(n) ? Math.max(1, n) : 1);
         },
         
-        /*  The cell n hexes from (x, y) in one of the six directions, at random: as far as
-            it gets that way, a wall (or the map's edge) stopping it short. [x, y]. */
+        /*  The cell n hexes from (x, y) in one of the six directions, at random (see
+            strayAlong). [x, y]. */
         strayCell: function(x, y, n) {
-            const [dx, dy] = pkg.hex.dirs[Math.min(5, Math.floor(this.combatRoll() * 6))];
+            return this.strayAlong(x, y, pkg.hex.dirs[Math.min(5, Math.floor(this.combatRoll() * 6))], n);
+        },
+        
+        /*  The cell n hexes from (x, y) by [dx, dy] (one of the six directions): as far as it
+            gets that way, a wall (or the map's edge) stopping it short. [x, y]. */
+        strayAlong: function(x, y, [dx, dy], n) {
             for (let i = 0; i < n; i++) {
                 const nx = x + dx, ny = y + dy;
                 if (!this.mapAt(nx, ny) || this.isWall(nx, ny)) break;
                 [x, y] = [nx, ny];
             }
             return [x, y];
+        },
+        
+        /*  Where what piece a throws at d (a piece, or a cell: {x, y}), with chance (%) to
+            hit it, could land, and how likely each is, without rolling (Maynard, 12-13: for
+            the enemies' plans, see SquadAI.js): by d, hitting (see landingOf); each roll
+            that misses (each 1 in 100), the throwStray rule's hexes from d, each of the six
+            ways; fumbling (see Combat.critOdds), 1 to 3 hexes from a, each way. [{x, y,
+            odds (of 1), hit (whether it hit d)}], each cell once for hits and once for
+            the rest. */
+        throwLandings: function(a, d, chance) {
+            const {crit, fumble} = this.critOdds(a, d.owner != null ? d : null, chance),
+                out = new Map(),
+                add = ([x, y], odds, hit = false) => {
+                    const k = this.key(x, y) + (hit ? '!' : ''),
+                        e = out.get(k);
+                    if (e) {
+                        e.odds += odds;
+                    } else {
+                        out.set(k, {x, y, odds, hit});
+                    }
+                },
+                strays = new Map(); // hexes astray -> the chance of it (of 1)
+            let fumbles = 0;
+            for (let roll = 1; roll <= 100; roll++) {
+                const outcome = this.outcomeOf(roll, chance, {crit, fumble});
+                if (outcome === OUTCOME_MISS) {
+                    const n = Math.round(this.rule('throwStray', {missBy:Math.max(1, roll - chance)})),
+                        far = Number.isFinite(n) ? Math.max(1, n) : 1;
+                    strays.set(far, (strays.get(far) ?? 0) + 0.01);
+                } else if (outcome === OUTCOME_FUMBLE) {
+                    fumbles += 0.01;
+                } else {
+                    add([d.x, d.y], 0.01, true);
+                }
+            }
+            for (const dir of pkg.hex.dirs) {
+                for (const [n, odds] of strays) add(this.strayAlong(d.x, d.y, dir, n), odds / 6);
+                for (let n = 1; fumbles > 0 && n <= 3; n++) add(this.strayAlong(a.x, a.y, dir, n), fumbles / 18);
+            }
+            return [...out.values()];
         },
         
         /*  How hard what's thrown finds what it lands on at (x, y) (see Items.js: shatters):
@@ -592,21 +639,7 @@
                 }
             }
             if (!Object.keys(parts).length) return [];
-            const rings = [[[x, y]]],
-                used = new Set([this.key(x, y)]);
-            for (let r = 1; r < shares.length; r++) {
-                const ring = [];
-                for (const [cx, cy] of rings[r - 1]) {
-                    for (const [nx, ny] of this.neighbors(cx, cy)) {
-                        const k = this.key(nx, ny);
-                        if (!used.has(k) && this.mapAt(nx, ny) && !this.isWall(nx, ny)) {
-                            used.add(k);
-                            ring.push([nx, ny]);
-                        }
-                    }
-                }
-                rings.push(ring);
-            }
+            const rings = this.splashRings(x, y, shares.length);
             for (let r = shares.length - 1; r > 0; r--) {
                 if (!rings[r].length) {
                     shares[r - 1] += shares[r];
@@ -623,6 +656,58 @@
                 if (q) this.splashOn(q, parts, (hits[r] ?? 0) / 100);
             }
             return splashed.map(([cx, cy]) => [cx, cy]);
+        },
+        
+        /*  The fluids of the liquid item it holds (see Items.liquidIn): {fluid:mL}, {} if
+            none. */
+        fluidsIn: function(it) {
+            return {...this.liquidIn(it)?.parts ?? {}};
+        },
+        
+        /*  Whether item it, thrown, could break and splash something that hurts (a glass
+            flask of acid: a fluid with an immersion, see splash, Swimming.immersionOf). */
+        isBomb: function(it) {
+            return !!this.itemKind(it).shatters && Object.keys(this.fluidsIn(it)).some(f => pkg.items.get(f)?.immersion);
+        },
+        
+        /*  The cells a splash at (x, y) reaches (see splash): (x, y), then each ring round
+            it, up to n in all, the cells next to the last ring's that aren't walls (so it
+            doesn't splash past one), each once. [[[x, y]], ...], a ring's cells each. */
+        splashRings: function(x, y, n) {
+            const rings = [[[x, y]]],
+                used = new Set([this.key(x, y)]);
+            for (let r = 1; r < n; r++) {
+                const ring = [];
+                for (const [cx, cy] of rings[r - 1]) {
+                    for (const [nx, ny] of this.neighbors(cx, cy)) {
+                        const k = this.key(nx, ny);
+                        if (!used.has(k) && this.mapAt(nx, ny) && !this.isWall(nx, ny)) {
+                            used.add(k);
+                            ring.push([nx, ny]);
+                        }
+                    }
+                }
+                rings.push(ring);
+            }
+            return rings;
+        },
+        
+        /*  What item it, thrown, would do landing at (x, y), without rolling (Maynard,
+            12-13: for the enemies' plans, see SquadAI.js): the chance (of 1) it breaks on
+            what's there now (see shatterChance, hardnessAt), what liquid it holds
+            ({fluid:mL}), and the cells it would splash, each with its share of a roll of
+            the fluids' immersion for a piece there (its kind's splashHit: see splash):
+            {chance, fluids, cells:[{x, y, hit}]}; or null if it holds no liquid, or can't
+            break. */
+        splashOf: function(it, x, y) {
+            const kind = this.itemKind(it),
+                fluids = this.fluidsIn(it);
+            if (!kind.shatters || !Object.keys(fluids).length) return null;
+            const hits = kind.splashHit ?? [100],
+                cells = this.splashRings(x, y, (kind.splash ?? [100]).length)
+                    .flatMap((ring, r) => ring.map(([cx, cy]) => ({x:cx, y:cy, hit:(hits[r] ?? 0) / 100})))
+                    .filter(c => c.hit > 0);
+            return {chance:this.shatterChance(it, this.hardnessAt(x, y)) / 100, fluids, cells};
         },
         
         /*  The cell next to t on the way from piece a: next to t (through a bridge too), a

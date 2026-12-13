@@ -29,6 +29,9 @@
     keep their distance. Picking up what it throws or shoots, off the ground on its cell
     or next to it, is an action they plan (pickup for each, and rearm more for a piece that
     has run out), and a piece that has run out goes after the nearest within scavenge.
+    A flask of acid (a bomb: Maynard, 12-13) is planned on its own, worth what its splash can
+    be expected to do wherever it may land, to your pieces and theirs (see planSquad: flasks
+    that splash).
     
     A climb (see SkillUses.climbCheck) can fail, so a step that climbs costs a plan the
     chance of failing it times climbFail (the step lost), and going down, the fall's HP
@@ -89,6 +92,7 @@
                 // reach could make next turn, from where it ends
                 num('standoff', 0.5, 0, 5, 0.1),
                 num('throwWeapon', 20, 0, 200),    // the cost of throwing its weapon (a spear)
+                num('throwFlask', 5, 0, 200),      // the cost of throwing a flask that splashes (of acid: see planSquad)
                 num('pickup', 1, 0, 50, 0.1),      // value of each missile picked up (up to 5)
                 num('rearm', 10, 0, 100),          // more for a pick-up by a piece that has run out
                 num('scavenge', 8, 0, 30),         // how far (hexes) a piece that has run out goes after missiles
@@ -194,10 +198,12 @@
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
                                     if (ok) this.game.endAction();
-                                    // (A climb failed, so the piece isn't where the plan has it:
-                                    // the rest of the turn is planned again, from here)
-                                    if (ok && m && !m.attack && this.game.pieces.has(pc.id) &&
-                                        this.game.pieces.has(root.id) && (pc.x !== m.x || pc.y !== m.y)) {
+                                    // (A climb failed, so the piece isn't where the plan has it;
+                                    // or a flask was thrown, so what's on the ground isn't what
+                                    // the plan had: the rest of the turn is planned again, from
+                                    // here)
+                                    if (ok && this.game.pieces.has(root.id) && (a.splash ||
+                                        (m && !m.attack && this.game.pieces.has(pc.id) && (pc.x !== m.x || pc.y !== m.y)))) {
                                         const rest = this.game.group(root);
                                         plan = this.planSquad(rest, budgetOf(rest), sf, caution);
                                         next = 0;
@@ -666,10 +672,118 @@
                 kitsOf = new Map(squad.map(p => [p.id, this.game.enemyKits(p)])),
                 usedOf = (st, id, src) => st.used.get(id + ':' + src) ?? 0,
                 leftOf = (st, id, kit) => kit.src === null ? Infinity : kit.count - usedOf(st, id, kit.src),
+                // (Not its bombs, which are planned on their own: see below)
                 usable = (st, id) => {
-                    const has = kitsOf.get(id).filter(kit => leftOf(st, id, kit) > 0);
+                    const has = kitsOf.get(id).filter(kit => leftOf(st, id, kit) > 0),
+                        kits = has.filter(kit => !bombSigs.has(kit));
                     return has.some(kit => kit.src !== null && !kit.weaponThrow) ?
-                        has.filter(kit => !kit.weaponThrow) : has;
+                        kits.filter(kit => !kit.weaponThrow) : kits;
+                },
+                
+                // ---- Flasks that splash (Maynard, 12-13) ----
+                // A kit that throws what holds a liquid that hurts and can break (a glass flask
+                // of acid: see Attacks.isBomb) is a bomb, planned on its own: what a throw of
+                // one is worth is what its splash can be expected to do wherever it may land
+                // (see Attacks.throwLandings: hitting, by its target; missing, astray;
+                // fumbling, by the thrower; and whether it breaks there, Attacks.splashOf):
+                // to your pieces, as a strike's damage is (hit, with the chances of kills),
+                // less what it does to the enemies' (harm for each HP, and expose for the
+                // chance of losing one, as ending a turn in harm costs), less the flask
+                // (throwFlask). The splash it leaves on the ground isn't counted (Maynard,
+                // 12-13: the next turn's plans weigh it, see Risks.js). Each kind of bomb
+                // (what it is and what it holds) is tried once, with the first of them the
+                // piece has left.
+                bombSigs = new Map(), // a bomb kit -> its kind and what it holds, as text
+                bombsOf = new Map(squad.map(p => {
+                    const groups = new Map();
+                    for (const kit of kitsOf.get(p.id)) {
+                        if (kit.item && !kit.weaponThrow && this.game.isBomb(kit.item)) {
+                            const liquid = this.game.fluidsIn(kit.item),
+                                sig = kit.item.kind + JSON.stringify(Object.keys(liquid).sort().map(f => [f, liquid[f]]));
+                            bombSigs.set(kit, sig);
+                            groups.set(sig, [...groups.get(sig) ?? [], kit]);
+                        }
+                    }
+                    return [p.id, [...groups.values()]];
+                })),
+                // The bombs piece id has left in st, one of each kind
+                bombsLeft = (st, id) => bombsOf.get(id).map(kits => kits.find(kit => leftOf(st, id, kit) > 0)).filter(Boolean),
+                // The HP piece q can be expected to lose to a splash of kit's liquid, hit (of a
+                // roll of its immersion: see Swimming.splashOn)
+                splashHarms = new Map(),
+                splashHarm = (q, kit, hit) => {
+                    const k = q.id + bombSigs.get(kit) + ':' + hit;
+                    if (!splashHarms.has(k)) {
+                        splashHarms.set(k, this.game.expectedHarm(q,
+                            this.game.immersionOf(this.game.fluidsIn(kit.item), hit)));
+                    }
+                    return splashHarms.get(k);
+                },
+                // Where a throw of bomb kit by piece id from (x, y) at player piece t, with
+                // chance (of 1) to hit, could splash: [{x, y, hits:Map(hit -> chance)}], each
+                // cell once (see above)
+                splashes = new Map(),
+                splashCells = (id, kit, x, y, t, chance) => {
+                    const k = id + bombSigs.get(kit) + '@' + x + ',' + y + '>' + t.id + ':' + Math.round(chance * 1000);
+                    if (!splashes.has(k)) {
+                        const cells = new Map();
+                        for (const l of this.game.throwLandings({...byId.get(id), x, y}, t, chance * 100)) {
+                            const sp = this.game.splashOf(kit.item, l.x, l.y);
+                            if (!sp || !(sp.chance > 0)) continue;
+                            for (const c of sp.cells) {
+                                const ck = nk(c.x, c.y);
+                                let cell = cells.get(ck);
+                                if (!cell) cells.set(ck, cell = {x:c.x, y:c.y, hits:new Map()});
+                                cell.hits.set(c.hit, (cell.hits.get(c.hit) ?? 0) + l.odds * sp.chance);
+                            }
+                        }
+                        splashes.set(k, [...cells.values()]);
+                    }
+                    return splashes.get(k);
+                },
+                // What a throw of bomb kit by piece id from (x, y) at player piece t in st
+                // would splash on whom: {s (the throw, as shotWith), players:[{q, chance,
+                // hp}], enemies:[{q, chance, hp}]} (chance: of being splashed at all, of 1;
+                // hp: what it can be expected to lose, all told), or null if it can't
+                bombOn = (st, id, x, y, t, kit) => {
+                    const s = shotWith(id, kit, x, y, t, flankOf(st, t));
+                    if (!s) return null;
+                    const players = new Map(), enemies = new Map(),
+                        add = (m, q, hits) => {
+                            const e = m.get(q.id) ?? {q, chance:0, hp:0};
+                            for (const [hit, c] of hits) {
+                                e.chance += c;
+                                e.hp += c * splashHarm(q, kit, hit);
+                            }
+                            m.set(q.id, e);
+                        };
+                    for (const cell of splashCells(id, kit, x, y, t, s.chance)) {
+                        const p = livePlayerAt(st, cell.x, cell.y),
+                            e = p ? null : enemyAt(st, cell.x, cell.y);
+                        if (p) add(players, p, cell.hits);
+                        if (e) add(enemies, e, cell.hits);
+                    }
+                    return {s, players:[...players.values()], enemies:[...enemies.values()]};
+                },
+                // A splash that hits a piece with chance (of 1), for hp on average all told, as
+                // a strike (see struck): the HP it loses, if it's hit, two whole numbers about
+                // what it would lose then
+                splashStrike = ({chance, hp}) => {
+                    const m = chance > 0 ? hp / chance : 0,
+                        lo = Math.floor(m),
+                        odds = Array(lo + 2).fill(0);
+                    odds[lo] = 1 - (m - lo);
+                    odds[lo + 1] = m - lo;
+                    return {chance:Math.min(1, chance), odds};
+                },
+                // What a bomb's direct hit on player piece t is worth, from (x, y) in st (for
+                // bestShot): the hit's damage and its splash on t, if it breaks there
+                bombShot = (st, id, x, y, t, kit) => {
+                    const s = shotWith(id, kit, x, y, t, flankOf(st, t));
+                    if (!s) return 0;
+                    const sp = this.game.splashOf(kit.item, t.x, t.y),
+                        hit = sp?.cells.find(c => c.x === t.x && c.y === t.y)?.hit ?? 0;
+                    return s.chance * (s.mean + (sp ? sp.chance * splashHarm(t, kit, hit) : 0));
                 },
                 // Whether piece id has run out in st: it had missiles (see
                 // Attacks.noteMissiles), and has none left to throw or shoot, nor has it
@@ -713,7 +827,7 @@
                 },
                 // The most hexes off piece id could strike from in st (not throwing its
                 // weapon), 1 if none past the cells next to it.
-                reachIn = (st, id) => usable(st, id)
+                reachIn = (st, id) => [...usable(st, id), ...bombsLeft(st, id)]
                     .reduce((r, kit) => (kit.weaponThrow ? r : Math.max(r, kit.reach)), 1),
                 // The best expected damage (chance times mean) of piece id's strikes past the
                 // cells next to it from (x, y) in st, on player pieces as likely as they're
@@ -727,6 +841,9 @@
                             if (c > 1e-9 && dist > 1 && dist <= r) {
                                 const s = shotOn(st, id, x, y, t);
                                 if (s && !s.kit.weaponThrow) b = Math.max(b, c * s.chance * s.mean);
+                                for (const kit of bombsLeft(st, id)) {
+                                    if (dist <= kit.reach) b = Math.max(b, c * bombShot(st, id, x, y, t, kit));
+                                }
                             }
                         }
                     }
@@ -1026,6 +1143,38 @@
                                 n.hp.set(t.id, after);
                                 n.gain += killValue(n) + (meanOf(h) - meanOf(after)) *
                                     (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0));
+                                out.push(n);
+                            }
+                        }
+                        // Throwing a bomb at a player piece (see bombOn): worth what its
+                        // splash can be expected to do, to your pieces and the enemies', and
+                        // the hit's damage, less the flask.
+                        for (const kit of bombsLeft(st, id)) {
+                            for (const t of players) {
+                                const dist = this.game.cellDist({x:x0, y:y0}, t),
+                                    b = dist > 1 && dist <= kit.reach && there(st, t.id) > 1e-9 ?
+                                        bombOn(st, id, x0, y0, t, kit) : null;
+                                if (!b) continue;
+                                const n = {
+                                    ...st,
+                                    ap:spent(st, id),
+                                    hp:new Map(st.hp),
+                                    used:new Map(st.used).set(id + ':' + kit.src, usedOf(st, id, kit.src) + 1),
+                                    gain:st.gain - killValue(st) - A.throwFlask,
+                                    actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:kit.item.id, splash:true}]
+                                };
+                                for (const [q, strike] of [[t, b.s], ...b.players.map(e => [e.q, splashStrike(e)])]) {
+                                    const h = hpOdds(n, q.id),
+                                        after = struck(h, strike);
+                                    n.hp.set(q.id, after);
+                                    n.gain += (meanOf(h) - meanOf(after)) * (A.hit + (q.id === this.game.playerCoreId ? A.coreHit : 0));
+                                }
+                                for (const {q, chance, hp} of b.enemies) {
+                                    const losing = inSquad.has(q.id) && this.game.parentDeathOf(q) === 'death' ? sub(q.id).length : 1;
+                                    n.gain -= A.harm * hp + A.expose * losing * chance *
+                                        Math.min(1, hp / chance / Math.max(1, this.game.hpOf(q)));
+                                }
+                                n.gain += killValue(n);
                                 out.push(n);
                             }
                         }
