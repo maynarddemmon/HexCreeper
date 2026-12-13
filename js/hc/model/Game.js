@@ -66,7 +66,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms
+            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -429,10 +429,10 @@
         hasMoves: function(p) {return this.legalMoves(p).length > 0;},
         
         // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
-        // optionally refuse to step any piece that moves onto an active harm tile, or (not
-        // climbing) to make a climb (see Terrain.hardestClimb).
+        // with avoidHarm, refuse to step any piece onto where it would hurt piece (see
+        // Risks.hurtsAt), or (not climbing) to make a climb (see Terrain.hardestClimb).
         canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed', climbing = true) {
-            const r = this.resolveStep(this.boardView(avoidHarm), piece.id, dx, dy, mode);
+            const r = this.resolveStep(this.boardView(avoidHarm ? piece : null), piece.id, dx, dy, mode);
             return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
@@ -446,9 +446,9 @@
             if (m.attack) {
                 const {kills, broken} = this.applyHits(piece, m.hits);
                 // Your piece advances into the space cleared, if a piece was destroyed or a
-                // solid or fixture broken, and the whole group can step there (not onto harm
-                // you know of, nor a climb). (To attack without moving, there's Attack:
-                // playerAttack.)
+                // solid or fixture broken, and the whole group can step there (not where it
+                // would hurt it: Maynard, 12-12, see Risks.hurtsAt; nor a climb). (To attack
+                // without moving, there's Attack: playerAttack.)
                 if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) &&
                     this.canStep(piece, m.dx, m.dy, true, mode, false)) {
                     this.moveGroup(piece, m.dx, m.dy, mode);

@@ -1,6 +1,9 @@
 /*  Routes for your pieces to go somewhere by themselves, a step a turn (Go to and Explore:
     see App.js; a module included in Game). A route is planned only from what you know:
-    cells you haven't seen may be anything, and harm tiles you know of are kept off. A shut
+    cells you haven't seen may be anything, and where you've seen would hurt the piece
+    (see Risks.riskAt: by its own resistance, how deep a liquid is on it, its Swimming...)
+    is kept off, so it halts rather than take damage (Maynard, 12-12); slipping counts as
+    the action points standing up would cost. A shut
     door a step would open (Fixtures.stepOpens) is a way through, an action dearer: the
     step into it opens it. It's planned again before every step, as what you know
     changes.
@@ -76,11 +79,12 @@
             costOf(x, y, nk, fx, fy, fk), nk its key from keysNear(p.x, p.y), from (fx, fy)
             (fk its key; with neither, before any climb), worked out once for each cell
             (and the climb from there, if you've seen both: see Terrain.stepCost; a cell you
-            haven't seen may be anything): its moveCost (see Game.moveCostAt) for a cell you've seen that's open, with
-            no harm you know of and no piece on it (swarmCost times that if one of p's swarm
-            is: its whole tree, which makes way for it in Follow), or a door a step would
-            open (a step more, for opening it); UNSEEN_COST for one you haven't seen, if
-            unseen is true; 0 for one it can't go on. @private */
+            haven't seen may be anything): its moveCost (see Game.moveCostAt) for a cell
+            you've seen that's open, that wouldn't hurt p (see Risks.riskStepCost: what it
+            would cost in action points added), and no piece on it (swarmCost times that if
+            one of p's swarm is: its whole tree, which makes way for it in Follow), or a door
+            a step would open (a step more, for opening it); UNSEEN_COST for one you haven't
+            seen, if unseen is true; 0 for one it can't go on. @private */
         _stepCosts: function(p, unseen, swarmCost) {
             const topOf = q => {
                     while (this.parent(q)) q = this.parent(q);
@@ -94,6 +98,7 @@
                     return id === undefined ? step : topOf(this.pieces.get(id)) === top ? swarmCost * step : 0;
                 },
                 costs = new Map(),
+                risk = this.riskStepCost(p),
                 // (The keys of cells you've seen, as costs has worked them out, and p's own)
                 known = new Set([pkg.hex.keysNear(p.x, p.y).key(p.x, p.y)]);
             return (x, y, nk, fx, fy, fk) => {
@@ -101,12 +106,12 @@
                 if (v === undefined) {
                     const k = this.key(x, y), seen = this.hasSeen(k);
                     if (seen) known.add(nk);
-                    // (Not where there's no room for p: see Terrain.roomFor)
-                    // (Not where it'd swim: see Swimming.mustSwim)
-                    v = seen ? (this.isOpen(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) &&
-                        this.roomFor(p, x, y) ? pieceCost(k, x, y) :
-                        this.stepOpens(x, y) && !this.isHarm(x, y) && !this.mustSwim(x, y, height) ? pieceCost(k, x, y) + TENTHS :
-                            0) :
+                    // (Not where there's no room for p: see Terrain.roomFor; nor where it would
+                    // hurt p, see Risks.riskStepCost)
+                    const extra = seen ? risk(x, y) : 0,
+                        cost = n => n && extra !== Infinity ? n + extra : 0;
+                    v = seen ? cost(this.isOpen(x, y) && this.roomFor(p, x, y) ? pieceCost(k, x, y) :
+                        this.stepOpens(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
                         unseen && this.mapAt(x, y) ? UNSEEN_COST * TENTHS : 0;
                     costs.set(nk, v);
                 }

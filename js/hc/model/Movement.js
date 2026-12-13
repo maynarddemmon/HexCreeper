@@ -534,13 +534,13 @@
         canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
         
         /*  Jumps piece p to (x, y), if it can (jumpCells, with drops if given; an enemy won't
-            land on harm). It lands on the tiles there, and is exhausted for the
+            land where it would hurt it: see Risks.hurtsAt). It lands on the tiles there, and is exhausted for the
             jumpExhaustion rule's turns more (see Effects.js); dropping more than a step, it
             takes the fall's damage (see jumpDamage), logged. (Its action is the caller's to
             spend.) */
         jumpPiece: function(p, x, y, drops = false) {
             let done = false;
-            const cells = this.jumpCells(this.boardView(p.owner !== 'player'), p.id, false, drops);
+            const cells = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null), p.id, false, drops);
             if (cells.some(c => c.x === x && c.y === y)) {
                 const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
                 this.applyMoves(p, [[p.id, x, y]], true);
@@ -581,14 +581,21 @@
                 () => this.jumpPiece(p, x, y, true));
         },
         
-        /*  A view of the board as it is, for resolveStep. With avoidHarm, harm
-            tiles count as closed, and where a human would swim (see Swimming.mustSwim). */
-        boardView: function(avoidHarm = false) {
+        /*  A view of the board as it is, for resolveStep. With avoid (a piece), where it
+            would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), and
+            followers treat it as a wall; without, they treat harm you know of as one (see
+            Fixtures.isHarm). */
+        boardView: function(avoid = null) {
             const kids = new Map(),
                 // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
                 // Needs.js, Sleep)
                 overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
-                    .map(p => p.id));
+                    .map(p => p.id)),
+                risk = avoid ? this.riskOf(avoid) : null,
+                hurts = (x, y) => {
+                    const r = risk(x, y);
+                    return r.lethal || r.enter + r.stay > 0;
+                };
             for (const p of this.mapPieces()) {
                 if (p.parentId) {
                     if (!kids.has(p.parentId)) kids.set(p.parentId, []);
@@ -605,8 +612,8 @@
                 trailOf: id => this.pieces.get(id).trail,
                 parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
                 occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
-                open: (x, y) => this.isOpen(x, y) && !(avoidHarm && (this.isHarm(x, y) || this.mustSwim(x, y))),
-                harm: (x, y) => this.isHarm(x, y),
+                open: avoid ? (x, y) => this.isOpen(x, y) && !hurts(x, y) : (x, y) => this.isOpen(x, y),
+                harm: avoid ? hurts : (x, y) => this.isHarm(x, y),
                 target: (id, x, y) => {
                     // (Not a fixture: only Attack hits one, see Fixtures.canBreakFixture; but
                     // a creature generator you know of, which a piece of yours steps into to

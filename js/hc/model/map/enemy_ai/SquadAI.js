@@ -96,15 +96,30 @@
         },
         
         // Methods /////////////////////////////////////////////////////////////
+        /*  What squad's risks (see Risks.riskOf) go by: its kinds of piece, by species and
+            height (squads alike share a field: see takeTurn). */
+        riskKey: function(squad) {
+            return [...new Set(squad.map(p => p.species + '|' + this.game.heightOf(p)))].sort().join(',');
+        },
+        
         // Each squad, nearest the player first.
         takeTurn: function() {
             let players = this.game.piecesOf('player');
             // (Without enemies there's nothing to plan, so no distances to work out.)
             if (players.length && this.game.piecesOf('enemy').length) {
-                // (Through the doors they'd open: see Fixtures.stepOpens.)
-                const field = this.game.distanceField(players, 30, true, this.game.piecesOf('enemy')),
-                    fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
-                    front = squad => Math.min(...squad.map(fd)),
+                // (Through the doors they'd open: see Fixtures.stepOpens. Each squad by its own
+                // risks, Maynard, 12-12, see Risks.js: squads alike, one field.)
+                const enemies = this.game.piecesOf('enemy'),
+                    fields = new Map(),
+                    fieldOf = squad => {
+                        const k = this.riskKey(squad);
+                        if (!fields.has(k)) {
+                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.game.riskStepCost(squad)));
+                        }
+                        return fields.get(k);
+                    },
+                    fd = (p, field) => field.get(this.game.key(p.x, p.y)) ?? Infinity,
+                    front = squad => Math.min(...squad.map(p => fd(p, fieldOf(squad)))),
                     // (Its own map's squads: those of maps bridged to it are seen, but have
                     // their own turn, see Game.Maps in play)
                     mapId = this.game.gameMap.id,
@@ -131,7 +146,8 @@
                             this.wander(root);
                             continue;
                         }
-                        const sf = leash ? this.game.distanceField(targets, 30, true, squad) : field,
+                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.game.riskStepCost(squad)) :
+                                fieldOf(squad),
                             near = Math.min(...squad.map(p => sf.get(this.game.key(p.x, p.y)) ?? Infinity)) <=
                                 this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
                         if (near) {
@@ -330,12 +346,13 @@
                         const vals = members.map(m => m === g ? field.get(this.game.key(x, y)) ?? Infinity : fd(m));
                         return [Math.min(...vals), sumOf(vals)];
                     },
-                    view = this.game.boardView(true);
+                    // (Not landing where it would hurt it: see Risks.hurtsAt)
+                    views = new Map(members.map(g => [g.id, this.game.boardView(g)]));
                 let jump = null,
                     jumpKey = [cur, sumOf(members.map(fd))];
                 for (const g of members) {
                     if (this.game.canAfford(g)) {
-                        for (const c of this.game.jumpCells(view, g.id, true)) {
+                        for (const c of this.game.jumpCells(views.get(g.id), g.id, true)) {
                             const k = after(g, c.x, c.y);
                             if (k[0] < jumpKey[0] || (k[0] === jumpKey[0] && k[1] < jumpKey[1])) {
                                 jump = [g, c];
@@ -378,7 +395,7 @@
                 if (rng() < WANDER_REST) return;
                 if (!root.roam) {
                     const cells = hex.disk(home.x, home.y, leash.wander)
-                        .filter(c => g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y) && !g.isHarm(c.x, c.y));
+                        .filter(c => g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y) && !g.group(root).some(q => g.hurtsAt(q, c.x, c.y)));
                     if (!cells.length) return;
                     const c = cells[Math.floor(rng() * cells.length)];
                     root.roam = {x:c.x, y:c.y};
@@ -387,7 +404,7 @@
             } else {
                 delete root.roam;
             }
-            const field = g.distanceField([goal], leash.wander + leash.aggro, false, []);
+            const field = g.distanceField([goal], leash.wander + leash.aggro, false, [], g.riskStepCost(g.group(root)));
             if (field.get(g.key(root.x, root.y)) === undefined) {
                 delete root.roam;
             } else {
@@ -435,8 +452,12 @@
             // Player pieces (static during planning), and each one's line up to its top,
             // for the chance it's still there.
             const players = this.game.piecesOf('player'),
-                // (Where the squad's shortest would swim, it keeps off: see Swimming.mustSwim)
-                shortest = Math.min(...squad.map(p => this.game.heightOf(p))),
+                // (Where it would hurt any of the squad, it keeps off, for now: see Risks.js)
+                risk = this.game.riskOf(squad),
+                hurts = (x, y) => {
+                    const r = risk(x, y);
+                    return r.lethal || r.enter + r.stay > 0;
+                },
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
                 // The cells next to (x, y) (see Terrain.neighbors: through bridges too), once each
@@ -798,9 +819,9 @@
                                     other = sq === undefined ? this.game.pieceAt(x, y) : null;
                                 return sq ?? (other && !inSquad.has(other.id) ? other.id : undefined);
                             },
-                            open: (x, y) => isOpenIn(st, x, y) && !this.game.isHarm(x, y) && !this.game.mustSwim(x, y, shortest),
+                            open: (x, y) => isOpenIn(st, x, y) && !hurts(x, y),
                             passable: (x, y) => isOpenIn(st, x, y),
-                            harm: (x, y) => this.game.isHarm(x, y),
+                            harm: hurts,
                             // (Not a player piece too far up or down to reach)
                             target: (id, x, y) => {
                                 const t = livePlayerAt(st, x, y);

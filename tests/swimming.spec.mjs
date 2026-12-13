@@ -85,8 +85,12 @@ test('the check is harder for what it carries (swimDifficulty, of load); routes 
         g.encumbrance = () => 0.5;
         out.push(g.swimDifficulty(c));
         c.x = 0;
-        out.push(g.boardView(true).open(1, 0), g.boardView(false).open(1, 0));
+        // Where it would hurt the piece, failing to swim (see Risks.hurtsAt): not with a sure
+        // check, with an even chance yes
+        out.push(g.boardView(c).open(1, 0));
+        Object.assign(g.gameMap.rules, {skillCheckMin:50, skillCheckMax:50});
+        out.push(g.boardView(c).open(1, 0), g.boardView().open(1, 0));
         return out;
     });
-    expect(r).toEqual([5, 20, false, true]);
+    expect(r).toEqual([5, 20, true, false, true]);
 });

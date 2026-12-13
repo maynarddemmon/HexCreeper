@@ -1,0 +1,139 @@
+/* global wet */
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard} from './helpers.mjs';
+
+/*  Risks (see Risks.js; Maynard, 12-12: the AI and routing rework, part 1): what a cell
+    would cost a piece on average, its own, and routes, advancing after a kill and the
+    squads keeping off where it would hurt. Your core alone at (0, 0), max HP 1000, a 1.7 m
+    human; wet(x, y, parts) puts liquid on a cell, still. */
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.fixMaxHp(c, 1000);
+        Object.assign(g.gameMap.rules, {apPool:'10', bloodLoss:'0'});
+        c.ap = g.apMax(c);
+        window.wet = (x, y, parts) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:parts, still:true}));
+    });
+});
+
+test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimming, a gas, a harm you know of, slipping; lethal', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            round = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? Math.round(100 * v) / 100 : v])),
+            risk = (x, y, p = c) => round(g.riskAt(p, x, y)),
+            creeper = g.addPiece('core', 'enemy', 9, 9, null, 'creeper');
+        out.dry = risk(1, 0);
+        // 170 mm of acid (1-4, one roll: 2.5 on average), on the step in and at the turn's end
+        wet(1, 0, {acid:170000});
+        out.acid = [risk(1, 0), g.hurtsAt(c, 1, 0)];
+        // Ichor (necrotic 1-3): a 0.8 mm film is nothing to a human (under minHarm); 170 mm
+        // is a roll's worth, 2; to a creeper (immune to necrotic), nothing at all
+        wet(2, 0, {ichor:800});
+        wet(3, 0, {ichor:170000});
+        out.ichor = [g.hurtsAt(c, 2, 0), risk(3, 0), g.hurtsAt(creeper, 3, 0)];
+        // 1.5 m of water: an even chance of failing to swim, the drowning's 3.5 then; its
+        // exhaustion, a turn's recovery; sure, nothing. Tar, deep, can't be swum: lethal
+        wet(4, 0, {water:1500000});
+        Object.assign(g.gameMap.rules, {skillCheckMin:50, skillCheckMax:50});
+        out.swim = [risk(4, 0), g.apRecovery(c) / 2];
+        Object.assign(g.gameMap.rules, {skillCheckMin:100, skillCheckMax:100});
+        out.sure = risk(4, 0);
+        wet(5, 0, {tar:1500000});
+        out.tar = risk(5, 0).lethal;
+        // Choking spores (poison 1, at the turn's end), thick enough
+        g.addGas(0, 2, 'choking_spores', 4);
+        out.gas = risk(0, 2);
+        // A harm you know of (its magnitude, less armor), on the step in; one you don't, nothing
+        const f = {...g.makeFixture(0, -2, 'harm'), magnitude:3, pool:3};
+        g.gameMap.fixtures.set(g.key(0, -2), f);
+        out.harm = [risk(0, -2).enter];
+        f.revealedAt = g.turn;
+        out.harm.push(risk(0, -2).enter);
+        // Slipping (a blood film, 5 mm: slip 15): its chance times standing up (1 action)
+        g.gameMap.rules.slipChance = 'slip';
+        wet(-2, 0, {blood:5000});
+        out.slip = [risk(-2, 0), g.standUpCost(c)];
+        // As many HP as it has left: lethal
+        g.setHp(c, 2);
+        out.low = risk(1, 0).lethal;
+        return out;
+    });
+    expect(r.dry).toEqual({enter:0, stay:0, ap:0, lethal:false});
+    expect(r.acid).toEqual([{enter:2.5, stay:2.5, ap:0, lethal:false}, true]);
+    expect(r.ichor).toEqual([false, {enter:2, stay:2, ap:0, lethal:false}, false]);
+    expect(r.swim[0]).toEqual({enter:1.75, stay:1.75, ap:r.swim[1], lethal:false});
+    expect(r.sure).toEqual({enter:0, stay:0, ap:0, lethal:false});
+    expect(r.tar).toBe(true);
+    expect(r.gas).toEqual({enter:0, stay:1, ap:0, lethal:false});
+    expect(r.harm).toEqual([0, 3]);
+    expect(r.slip).toEqual([{enter:0, stay:0, ap:r.slip[1] * 0.15, lethal:false}, r.slip[1]]);
+    expect(r.low).toBe(true);
+});
+
+test('Go to keeps off where it would hurt the piece (it halts rather than take damage), but not a thin film; slipping costs', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            route = (x, y) => g.routeTo(c, x, y)?.map(([cx, cy]) => cx + ',' + cy) ?? null;
+        // Acid on (1, 0): to (2, 0), round it
+        wet(1, 0, {acid:170000});
+        out.round = route(2, 0);
+        // Acid all round: no route at all
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:170000});
+        out.none = route(2, 0);
+        // A thin film of ichor (nothing to it): straight through
+        for (const [x, y] of g.neighbors(0, 0)) g.gameMap.terrain.delete(g.key(x, y));
+        wet(1, 0, {ichor:800});
+        out.film = route(2, 0);
+        return out;
+    });
+    expect(r.round).not.toContain('1,0');
+    expect(r.round.at(-1)).toBe('2,0');
+    expect(r.none).toBe(null);
+    expect(r.film).toEqual(['1,0', '2,0']);
+});
+
+test('after a kill your piece advances unless the cell would hurt it: not into acid, but over a thin film of ichor', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            kill = (x, y) => {
+                const e = g.addPiece('core', 'enemy', x, y);
+                g.setHp(e, 1);
+                c.ap = g.apMax(c);
+                g.playerAct(c, x, y);
+                return [c.x, c.y];
+            };
+        wet(1, 0, {acid:170000});
+        out.push(kill(1, 0));
+        wet(0, 1, {ichor:800});
+        out.push(kill(0, 1));
+        return out;
+    });
+    expect(r).toEqual([[0, 0], [0, 1]]);
+});
+
+test('squads by their own risks: creepers (immune to necrotic) go through ichor; goblins round it; a field by a squad\'s risk', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {};
+        // A band of deep ichor two cells wide (too wide to jump), x = 3 and 4, y = -4 to 4
+        for (let y = -4; y <= 4; y++) {
+            wet(3, y, {ichor:170000});
+            wet(4, y, {ichor:170000});
+        }
+        const creeper = g.addPiece('core', 'enemy', 9, 9, null, 'creeper'),
+            goblin = g.addPiece('core', 'enemy', 9, 8, null, 'goblin'),
+            field = p => g.distanceField([c], 12, false, [], g.riskStepCost(p)),
+            fc = field(creeper), fg = field(goblin);
+        out.through = [fc.get(g.key(5, 0)), fg.get(g.key(5, 0)), fg.get(g.key(3, 0)) ?? null];
+        out.squad = [g.riskStepCost([creeper, goblin])(3, 0), g.riskStepCost([creeper])(3, 0)];
+        out.key = g.gameMap.enemyAI.riskKey([creeper, goblin, g.addPiece('core', 'enemy', 9, 7, null, 'goblin')]);
+        return out;
+    });
+    // (Through it, 5 steps; round its end, more; on it, never)
+    expect(r.through[0]).toBe(5);
+    expect(r.through[1]).toBeGreaterThan(5);
+    expect(r.through[2]).toBe(null);
+    expect(r.squad).toEqual([Infinity, 0]);
+    expect(r.key).toBe('creeper|0.6,goblin|1.1');
+});

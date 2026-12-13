@@ -1097,6 +1097,25 @@
             }
         },
         
+        /*  What harm fixture t does amount of, as a harm (see Harms.js): split between its
+            damage types by their shares (see above), whole points. */
+        fixtureHurts: function(t, amount) {
+            const shares = Object.entries(this.fixtureType(t).damage ?? {[DAMAGE_BLUDGEONING]:1}),
+                all = shares.reduce((n, [, w]) => n + w, 0),
+                hurts = {};
+            let left = amount;
+            shares.forEach(([type, w], i) => {
+                const n = i === shares.length - 1 ? left : Math.round(amount * w / all);
+                hurts[type] = n;
+                left -= n;
+            });
+            return hurts;
+        },
+        
+        /*  How much harm fixture t would do to a piece on it, entering it: its magnitude
+            (or what's left of its pool), as much as its pool has (see useFixture). */
+        fixtureAmount: function(t) {return Math.min(t.magnitude ?? t.pool ?? 0, t.pool ?? Infinity);},
+        
         // What fixture t (a heal or a harm) does to piece p, amount times: a harm's split
         // between its damage types by their shares (see above), less the piece's resistance
         // and armor. Returns how much of it was used (all of it but for a heal: what it
@@ -1106,17 +1125,8 @@
             if (t.type === FIXTURE_HEAL) {
                 used = this.applyHeal(p, amount);
             } else {
-                const shares = Object.entries(this.fixtureType(t).damage ?? {[DAMAGE_BLUDGEONING]:1}),
-                    all = shares.reduce((n, [, w]) => n + w, 0),
-                    hurts = {};
-                let left = amount;
-                shares.forEach(([type, w], i) => {
-                    const n = i === shares.length - 1 ? left : Math.round(amount * w / all);
-                    hurts[type] = n;
-                    left -= n;
-                });
                 // (A harm, see Harms.js, that armor stops too)
-                const harm = this.harmParts(p, hurts, {armor:true});
+                const harm = this.harmParts(p, this.fixtureHurts(t, amount), {armor:true});
                 this.logCombat({kind:'harm', d:this.whoOf(p), dmg:harm.total});
                 if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
                 this.dealHarm(p, harm);

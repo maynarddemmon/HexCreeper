@@ -114,10 +114,11 @@
             return swims * 2 > all;
         },
         
-        /*  How hard a Swimming check is for piece p where it is: the swimDifficulty rule's,
-            of the liquid's depth (a share of its height) and its load (see above). */
-        swimDifficulty: function(p) {
-            const depth = this.liquidShare(p.x, p.y, this.heightOf(p)),
+        /*  How hard a Swimming check is for piece p where it is (or at (x, y)): the
+            swimDifficulty rule's, of the liquid's depth (a share of its height) and its load
+            (see above). */
+        swimDifficulty: function(p, x = p.x, y = p.y) {
+            const depth = this.liquidShare(x, y, this.heightOf(p)),
                 load = Math.min(2, this.encumbrance(p) ?? 0);
             return this.rule('swimDifficulty', {depth, load}) || 0;
         },
@@ -209,15 +210,15 @@
             return Number.isFinite(v) && v > 0 ? v : 0;
         },
         
-        /*  The current where piece p is (see above): {speed (cells a turn: see
+        /*  The current where piece p is (or would be, at (x, y)) (see above): {speed (cells a turn: see
             currentSpeed), x, y (the way it runs, a
             unit long), chance (that it pushes p a cell this turn), brink (whether it runs
             into a hole)}, or null if there's none, or it can't push p. At the brink (the
             way nearest the way it runs from p's cell is a hole: a river pouring into a
             chasm), the water's shallow, running off as fast as it comes, so the
             currentBrinkPush rule's chance is its own, at any depth. */
-        currentOn: function(p) {
-            const liquid = this.liquidOn(p.x, p.y), current = this.world.currents.get(this.key(p.x, p.y));
+        currentOn: function(p, x = p.x, y = p.y) {
+            const liquid = this.liquidOn(x, y), current = this.world.currents.get(this.key(x, y));
             if (!liquid || !current) return null;
             const [vx, vy] = current, flux = Math.hypot(vx, vy),
                 speed = this.currentSpeed(flux, liquid.mm),
@@ -226,7 +227,7 @@
                 angle = Math.atan2(vy, vx),
                 way = WAYS.reduce((a, b) => Math.abs(Math.atan2(Math.sin(b.angle - angle), Math.cos(b.angle - angle))) <
                     Math.abs(Math.atan2(Math.sin(a.angle - angle), Math.cos(a.angle - angle))) ? b : a),
-                brink = flux > 0 && this.isHole(...this.step(p.x, p.y, way.dx, way.dy));
+                brink = flux > 0 && this.isHole(...this.step(x, y, way.dx, way.dy));
             if (!(flux > 0) || (!brink && depth <= rules.currentPushDepth) || speed < rules.currentPushSpeed) return null;
             // (The liquid's flow, by its fluids' shares)
             let all = 0, flow = 0;
