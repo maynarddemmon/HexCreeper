@@ -313,6 +313,7 @@
 			"height":0.6,
 			"corpse":"husk",
 			"damage":{"slashing":[1, 4]},
+			"immunities":{"necrotic":100},
 			"attackSkill":"claws",
 			"stats":{
 				"str":[3, 8, 18],

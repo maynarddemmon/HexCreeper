@@ -653,7 +653,12 @@
 		// milliliters: of HP lost, the piece's max HP, and its whole blood (by this, a
 		// piece at 0 HP has lost 40% of its blood); and healing as many HP makes as much
 		// back.
-		"bloodLoss":"hp / maxHp * blood * 0.4"
+		"bloodLoss":"hp / maxHp * blood * 0.4",
+		// The least a harm (not an attack, nor a need: what hurts in food, drink, gas,
+		// effects and fixtures, a liquid's immersion and drowning) does, in HP, once
+		// resistance is off it: less, it does nothing, and isn't shown or logged (so a
+		// trace of ichor in a pool isn't 0.01 HP a turn; Maynard, 12-12).
+		"minHarm":0.1
 	},
 	
 	// The types of damage (see js/hc/model/Damage.js): what kind of harm a loss of HP is.

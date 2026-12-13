@@ -26,10 +26,13 @@
                    "hobgoblin":90, "*":5}, a species' own, else that of the nearest it
                    extends (a hobgoblin would have a goblin's), else "*"'s, else 0 (see
                    consumeEffects)
-        heals      what a dose of it heals: points, or a heals map by damage type
-                   ({"ALL":5, "radiant":0}: see Damage.js, Vitals.healMap)
-        hurts      what a dose of it does to the piece, by damage type ({"poison.mold":1}:
-                   see Damage.js), less its resistance (a goblin's to mold: none)
+        heals      what a dose of it heals: points, or a heals map by damage type of
+                   amounts ({"ALL":[5, 5, "crit"], "radiant":0}: see Damage.js, isAmount;
+                   Vitals.healMap): each points, [min, max] (rolled), or [min, max, "crit"],
+                   healing critical wounds too (holy water; Maynard, 12-12)
+        hurts      what a dose of it does to the piece, by damage type, of amounts
+                   ({"poison.mold":1}, {"acid":[1, 5]}, {"fire":[0, 12, "crit"]}: a critical
+                   wound), less its resistance (a goblin's to mold: none)
         swimmable, drowning
                    for a fluid, whether a piece can swim in it (true if not given), and what
                    it does to one in over its head that fails to stay afloat, or can't swim
@@ -37,8 +40,6 @@
         immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
                    10]}: dice, rolled once for each tenth of the piece's height in it: see
                    Swimming.immerse), or null
-        healsCrit  whether what it heals heals critical wounds too (holy water: see
-                   Vitals.js, Wounds)
         treat      what First Aid does with it, if anything (a bandage: see SkillUses.js):
                    {heal, by damage type ({"KINETIC":[1, 6]}: see Damage.js), the range of
                    HP a success heals a wound of it ([min, max], rolled as damage is: a
@@ -196,7 +197,7 @@
                     entry.durability === null ? null : parseDurability(entry.durability),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, healsCrit = false,
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false,
                     adjective = null,
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
                     soaks = FLUID_FLOW.soaks, value = null, slip = 0
@@ -235,10 +236,11 @@
                     ['repairKit', repairKit === null || (optString(repairKit) && !!repairKit), 'should be a skill id'],
                     ['durability', !(durability && stack > 1), 'should be null for something that stacks'],
                     ...CONSUME_EFFECTS.map(e => [e, !!effects[e], 'should be a number, or {species id:number}']),
-                    ['heals', pkg.Damage.isMap(heals, Number.isFinite, {number:true}),
-                        'should be HP, or {damage type:HP} (see Damage.js)'],
-                    ['hurts', hurts === null || pkg.Damage.isMap(hurts, v => nonNeg(v), {types:true}),
-                        'should be {damage type:points}'],
+                    ['heals', pkg.Damage.isAmount(heals) || pkg.Damage.isMap(heals, v => pkg.Damage.isAmount(v)),
+                        'should be HP, [min, max] or [min, max, "crit"], or {damage type:any of those} (see Damage.js)'],
+                    ['hurts', hurts === null || pkg.Damage.isMap(hurts, v => pkg.Damage.isAmount(v), {types:true}),
+                        'should be {damage type:points, [min, max] or [min, max, "crit"]}'],
+                    ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && isDice(immersion)),
                         'should be dice by damage type, on a fluid'],
                     ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
@@ -251,8 +253,8 @@
                     ['category', category === null || optString(category), 'should be a category id'],
                     ['subcategory', subcategory === null || optString(subcategory), 'should be a subcategory id'],
                     ['decay', decay !== undefined, 'should be what it decays into, and when (see Decayable.js)'],
-                    ...['autocollect', 'absorbed', 'mixes', 'loose', 'healsCrit'].map(k =>
-                        [k, typeof {autocollect, absorbed, mixes, loose, healsCrit}[k] === 'boolean', 'should be true or false']),
+                    ...['autocollect', 'absorbed', 'mixes', 'loose'].map(k =>
+                        [k, typeof {autocollect, absorbed, mixes, loose}[k] === 'boolean', 'should be true or false']),
                     ['dissolves', dissolves === null || (optString(dissolves) && !!dissolves && !fluid),
                         'should be a fluid\'s id, on something that isn\'t a fluid'],
                     ['adjective', adjective === null || (optString(adjective) && !!adjective), 'should be text'],
@@ -277,7 +279,7 @@
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                healsCrit, flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
+                flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
             } : null;
         },
         
@@ -471,7 +473,7 @@
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
-            healsCrit:false, ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0
+            ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.

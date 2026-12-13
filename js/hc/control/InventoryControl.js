@@ -208,18 +208,25 @@
                         drink:why(s.shallow ? 'shallow' : game.drinkProblem(p, s.ref)), shallow:!!s.shallow
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
-                    // words ("thirst +25, HP +2.5", "mold poisoning 1"), or that it does nothing
-                    // (see Eating.consumeEffects: what heals, the most it does; what hurts, by
-                    // damage type)
+                    // words ("thirst +25, HP +2.5", "mold poisoning 1", "acid burn 1–5", "HP +5
+                    // (critical)"), or that it does nothing (see Eating.consumeEffects: what
+                    // heals, the most it does; what hurts, by damage type; each an amount, a
+                    // range's ends and whether it's critical: Maynard, 12-12, see Damage.isAmount)
                     consumeWords = kind => {
-                        const {healsCrit:_crit, hurts, heals, ...rest} = game.consumeEffects(p, kind),
-                            most = typeof heals === 'number' ? heals : Math.max(0, ...Object.values(heals ?? {})),
-                            number = v => (v > 0 ? '+' : '') + Number(v.toFixed(2)),
+                        const {hurts, heals, ...rest} = game.consumeEffects(p, kind),
+                            amounts = Object.values(pkg.isObj(heals) ? heals : {ALL:heals}).map(pkg.Damage.amountOf),
+                            most = amounts.reduce((a, b) => b.max > a.max ? b : a, {min:0, max:0, crit:false}),
+                            round = v => Number(v.toFixed(2)),
+                            number = v => (v > 0 ? '+' : '') + round(v),
+                            amount = ({min, max, crit}, sign = '') => {
+                                const n = min < max ? `${sign}${round(min)}–${round(max)}` : sign + round(max);
+                                return crit ? i18n('consume-crit', n) : n;
+                            },
                             words = [
-                                ...Object.entries({...rest, heals:most}).filter(([, v]) => v)
-                                    .map(([e, v]) => i18n('consume-' + e, number(v))),
-                                ...Object.entries(hurts ?? {}).filter(([, v]) => v > 0)
-                                    .map(([t, v]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, Number(v.toFixed(2))))
+                                ...Object.entries(rest).filter(([, v]) => v).map(([e, v]) => i18n('consume-' + e, number(v))),
+                                ...most.max > 0 ? [i18n('consume-heals', amount(most, '+'))] : [],
+                                ...Object.entries(hurts ?? {}).map(([t, v]) => [t, pkg.Damage.amountOf(v)]).filter(([, a]) => a.max > 0)
+                                    .map(([t, a]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, amount(a)))
                             ];
                         return words.length ? words.join(', ') : i18n('consume-nothing');
                     },

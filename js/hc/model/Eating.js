@@ -8,16 +8,27 @@
     const {I18N:{get:i18n}} = myt,
         {isObj, VITAL_UNIT, Items:{CONSUME_EFFECTS}} = pkg,
         
-        // Maps by damage type of points (a number: all of them; see Damage.js): one times f,
-        // two added together, and the most one gives
-        scaleMap = (m, f) => isObj(m) ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v * f])) : m * f,
+        // Amounts (points, [min, max], or [min, max, "crit"]: see Damage.isAmount): one times
+        // f, and two added together (a range if either is, critical if either is)
+        scaleAmount = (v, f) => Array.isArray(v) ? [v[0] * f, v[1] * f, ...v.slice(2)] : v * f,
+        addAmounts = (a, b) => {
+            if (!Array.isArray(a) && !Array.isArray(b)) return a + b;
+            const x = pkg.Damage.amountOf(a), y = pkg.Damage.amountOf(b);
+            return [x.min + y.min, x.max + y.max, ...x.crit || y.crit ? ['crit'] : []];
+        },
+        // Maps by damage type of amounts (an amount: all of them; see Damage.js): one times
+        // f, two added together, and the most one gives
+        scaleMap = (m, f) => isObj(m) ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, scaleAmount(v, f)])) :
+            scaleAmount(m, f),
         addMaps = (a, b) => {
-            if (!isObj(a) && !isObj(b)) return a + b;
-            const out = isObj(a) ? {...a} : a ? {ALL:a} : {};
-            for (const [k, v] of Object.entries(isObj(b) ? b : b ? {ALL:b} : {})) out[k] = (out[k] ?? 0) + v;
+            if (!isObj(a) && !isObj(b)) return addAmounts(a ?? 0, b ?? 0);
+            const asMap = v => isObj(v) ? v : Array.isArray(v) || v ? {ALL:v} : {},
+                out = {...asMap(a)};
+            for (const [k, v] of Object.entries(asMap(b))) out[k] = addAmounts(out[k] ?? 0, v);
             return out;
         },
-        mostOf = m => isObj(m) ? Math.max(0, ...Object.values(m)) : m ?? 0;
+        mostOf = m => isObj(m) ? Math.max(0, ...Object.values(m).map(v => pkg.Damage.amountOf(v).max)) :
+            pkg.Damage.amountOf(m).max;
     
     pkg.Eating = new JS.Module('Eating', {
         /*  Whether a kind can be eaten or drunk: it quenches, satiates or rests (some
@@ -39,34 +50,28 @@
         doseOf: function(it) {return this.isLiquid(it) ? this.liquidDose(it) : this.itemKind(it).dose;},
         
         /** @private What n of a kind does for piece p by its species (see consumeEffects),
-            before what its needs make of it: {quench, satiates, rests, heals, hurts,
-            healsCrit}. */
+            before what its needs make of it: {quench, satiates, rests, heals, hurts}. */
         _rawEffects: function(p, kind, n) {
             const lineage = pkg.species.lineage(p.species),
                 share = n / kind.dose,
                 of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * share,
-                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})])),
-                heals = scaleMap(kind.heals ?? 0, share);
-            // (How much of what it heals heals critical wounds too: see healsCrit)
-            return {
-                ...effects, heals, hurts:scaleMap(kind.hurts ?? {}, share),
-                healsCrit:kind.healsCrit ? mostOf(heals) : 0
-            };
+                effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
+            return {...effects, heals:scaleMap(kind.heals ?? 0, share), hurts:scaleMap(kind.hurts ?? {}, share)};
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
             piece p now, by its species (see parseItem: its own, else the nearest it
-            extends, else "*"): {quench, satiates, rests, heals (points, or a heals map: see
-            Vitals.healMap), hurts (by damage type), healsCrit (how much of heals heals
-            critical wounds too: see healsCrit)}, in points (as much less
-            as n is less than a dose). For a liquid (an item: see Liquids.js), n
-            milliliters of it (a dose, if not given), each of its fluids doing as much as
-            its share of that is of it. What quench and satiates add counts for more the
+            extends, else "*"): {quench, satiates, rests, heals (an amount, or a heals map
+            of them: see Damage.isAmount, Vitals.healMap), hurts (by damage type, of
+            amounts)}, in points (as much less as n is less than a dose: a range's ends
+            each so). For a liquid (an item: see Liquids.js), n milliliters of it (a dose,
+            if not given), each of its fluids doing as much as its share of that is of it
+            (ranges adding up, critical if any is). What quench and satiates add counts for more the
             emptier thirst and hunger are (see Needs.consumedGain). */
         consumeEffects: function(p, kind, n = this.isLiquid(kind) ? this.liquidDose(kind) : kind.dose) {
             let effects;
             if (this.isLiquid(kind)) {
-                effects = {...Object.fromEntries([...CONSUME_EFFECTS, 'healsCrit', 'heals'].map(e => [e, 0])), hurts:{}};
+                effects = {...Object.fromEntries([...CONSUME_EFFECTS, 'heals'].map(e => [e, 0])), hurts:{}};
                 for (const [f, share] of Object.entries(this.liquidShares(kind))) {
                     const fluid = pkg.items.get(f);
                     if (fluid) {
@@ -88,21 +93,36 @@
             by its quench, its hunger by its satiates, its fatigue by its rests (see
             Needs.js); what's absorbed of a liquid goes into its blood (see
             Bodies.absorb); it's healed by its heals (see Vitals.healMap), and hurt by its
-            hurts, less its resistance (see Game.harmParts, Needs.changeHp: it can kill it). */
+            hurts, less its resistance (see Game.harmParts, Needs.changeHp: it can kill
+            it), each amount rolled (see rollAmount), a critical one's healing critical
+            wounds too (first: see Vitals.heal), or hurting as a critical wound. */
         consume: function(p, it, n) {
-            const {quench, satiates, heals, hurts, rests, healsCrit} = this.consumeEffects(p, this.consumedAs(it), n);
+            const {quench, satiates, heals, hurts, rests} = this.consumeEffects(p, this.consumedAs(it), n);
             this.changeNeed(p, 'thirst', VITAL_UNIT * quench);
             this.changeNeed(p, 'hunger', VITAL_UNIT * satiates);
             this.changeNeed(p, 'fatigue', VITAL_UNIT * rests);
             if (this.isLiquid(it)) this.absorb(p, it, n);
-            // (Critical wounds first, if it heals those: see Vitals.heal)
             if (mostOf(heals) > 0) {
-                const shown = this.healMap(p, heals, {crit:healsCrit > 0});
+                const map = isObj(heals) ? heals : {ALL:heals},
+                    rolled = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, this.rollAmount(v)])),
+                    crit = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, pkg.Damage.amountOf(v).crit])),
+                    shown = this.healMap(p, rolled, {crit});
                 if (shown) this.fx(p.x, p.y, `+${shown} HP`, '--heal', {});
             }
-            for (const d of this.harmParts(p, hurts).parts) {
-                if (this.pieces.has(p.id)) this.changeHp(p, -d.dmg, d.type);
+            for (const [type, v] of Object.entries(hurts ?? {})) {
+                const crit = pkg.Damage.amountOf(v).crit;
+                for (const d of this.harmParts(p, {[type]:this.rollAmount(v)}).parts) {
+                    if (this.pieces.has(p.id)) this.changeHp(p, -d.dmg, d.type, {}, crit);
+                }
             }
+        },
+        
+        /*  Amount v (see Damage.isAmount), rolled: its points; a range's, from its min to its
+            max, to the hundredth (what's eaten or drunk is so many points a dose, and as
+            much less for less of one: not dice). */
+        rollAmount: function(v) {
+            const {min, max} = pkg.Damage.amountOf(v);
+            return max > min ? Math.round(100 * (min + (max - min) * this.combatRoll())) / 100 : min;
         },
         
         /*  What piece p would eat or drink for item id (wherever it can get at it): it, or

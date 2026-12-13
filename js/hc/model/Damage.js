@@ -26,8 +26,11 @@
                     through armor (see Combat.js)
         immunities  {key:n}: the % chance a piece ignores an attack's damage of a type
         heals, hurts
-                    {key:n or [min, max]}: what heals a piece, each wound by its type's
-                    (see Vitals.heal); what hurts it (see Game.damage) */
+                    {key:amount}: what heals a piece, each wound by its type's (see
+                    Vitals.heal); what hurts it (see Game.damage). An amount (an item's:
+                    Maynard, 12-12; see isAmount) is points, [min, max] (rolled), or [min,
+                    max, "crit"]: critical (healing critical wounds too; hurting, a critical
+                    wound) */
 (pkg => {
     'use strict';
     
@@ -122,6 +125,16 @@
             const k = keysOf(type).find(k => Object.hasOwn(map, k));
             return k === undefined ? dflt : map[k];
         },
+        
+        /*  Whether v is an amount (see heals, hurts, above): points, [min, max] or [min,
+            max, "crit"], each points ok says are good (at least 0, if not given), min no more
+            than max. */
+        isAmount: (v, ok = n => Number.isFinite(n) && n >= 0) => typeof v === 'number' ? ok(v) :
+            Array.isArray(v) && (v.length === 2 || (v.length === 3 && v[2] === 'crit')) && ok(v[0]) && ok(v[1]) &&
+            v[0] <= v[1],
+        
+        /*  Amount v (see isAmount; nothing, none) as {min, max, crit}. */
+        amountOf: v => Array.isArray(v) ? {min:v[0], max:v[1], crit:v[2] === 'crit'} : {min:v ?? 0, max:v ?? 0, crit:false},
         
         /*  The sum of what each of maps gives type (see valueOf). */
         sumOf: (maps, type) => maps.reduce((n, m) => n + pkg.Damage.valueOf(m, type), 0),

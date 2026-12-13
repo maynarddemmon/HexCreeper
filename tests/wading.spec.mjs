@@ -121,3 +121,30 @@ test('acid, and a mix: each fluid that hurts does its share; shallow, still at l
     }, WOUNDS);
     expect(r).toEqual([[['acid', 8]], [['acid', 8], ['acid', 2]]]);
 });
+
+test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: a trace of acid in a pool (Maynard, 12-12)', async ({page}) => {
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [], seen = [];
+        g.rollRange = (min, max) => max;
+        g.fx = (x, y, text) => seen.push(text);
+        g.logCombat = e => seen.push(e.kind);
+        out.push(g.gameMap.rules.minHarm);
+        // 1% acid: 0.04, nothing; 3%: 0.12, a wound
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:100, water:9900}}));
+        out.push(g.immerse(c), wounds(c), [...seen]);
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:300, water:9700}}));
+        out.push(Math.round(100 * g.immerse(c)) / 100, wounds(c).map(([t, n]) => [t, Math.round(100 * n) / 100]));
+        // So for anything that hurts (see Game.harmParts), a gas, food: not for the rule at 0
+        out.push(g.harmParts(c, {fire:0.05}), g.harmParts(c, {fire:0.1}).total);
+        g.gameMap.rules.minHarm = 0;
+        out.push(g.harmParts(c, {fire:0.05}).total);
+        return out;
+    }, WOUNDS);
+    expect(r).toEqual([
+        0.1,
+        0, [], [],
+        0.12, [['acid', 0.12]],
+        {parts:[], total:0, slight:true}, 0.1,
+        0.05
+    ]);
+});

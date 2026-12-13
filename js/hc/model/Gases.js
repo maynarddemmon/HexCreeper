@@ -99,10 +99,13 @@
                     if (gas.heals && this.isHurt(p)) used = this.healMap(p, gas.heals) > 0 || used;
                     if (this.gasHurts(gas)) {
                         // (Less its resistance, or none if it's immune: see Game.harmParts)
-                        const {parts, total} = this.harmParts(p, gas.hurts);
-                        this.logCombat({kind:'gas', d:this.whoOf(p), dmg:total, gas:gas.name});
-                        if (total > 0) this.damage(p, parts, null);
-                        else this.fx(p.x, p.y, '0', '--miss', {});
+                        // (Too little to matter: nothing shown or logged)
+                        const {parts, total, slight} = this.harmParts(p, gas.hurts);
+                        if (!slight) {
+                            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:total, gas:gas.name});
+                            if (total > 0) this.damage(p, parts, null);
+                            else this.fx(p.x, p.y, '0', '--miss', {});
+                        }
                         used = true;
                     }
                     if (used) c.parts[id] = n - 1;

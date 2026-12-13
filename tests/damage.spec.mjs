@@ -120,7 +120,7 @@ test('healing by a map: each wound by its type\'s, none of one it gives nothing 
         return out;
     }, WOUNDS);
     expect(r).toEqual([
-        {ALL:5, radiant:0},
+        {ALL:[5, 5, 'crit'], radiant:0},
         [['radiant', 3, false], ['fire', 1, false]],
         []
     ]);

@@ -33,7 +33,7 @@
     Healing that heals critical wounds: First Aid (one wound at a time, of a type its
     item treats: see SkillUses.js; a critical success makes a critical wound a wound, a
     fumble a wound critical, or a critical one worse: see setCritical, worsenWound) and
-    holy water (healsCrit: see Items.js); nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
+    holy water (its heals' "crit": see Items.js, Damage.isAmount); nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
     point, at least (see syncHp). */
 (pkg => {
     'use strict';
@@ -168,18 +168,20 @@
         isHurt: function(p, opts = {}) {return (p.wounds ?? []).some(w => this._heals(w, opts));},
         
         /** @private Whether healing with opts (see heal) closes wound w. */
-        _heals: (w, {crit = false, treats = null} = {}) => (crit || !w.isCrit) && (!treats || treats(w)),
+        _heals: (w, {crit = false, treats = null} = {}) =>
+            ((typeof crit === 'function' ? crit(w) : crit) || !w.isCrit) && (!treats || treats(w)),
         
         /*  Piece p's HP goes up by up to n points: its wounds closing (see Wounds, above),
             oldest first, its critical ones first if crit (healing that heals critical
-            wounds), only those treats (wound => whether it treats it) says, if given, and
+            wounds: true, or wound => whether it heals it if it's critical), only those
+            treats (wound => whether it treats it) says, if given, and
             each by no more than capOf (wound => points) says, if given; and it makes back
             blood for them (see Bodies.restoreBlood). Returns how many whole points that
             shows (see hpShown). */
         heal: function(p, n, {crit = false, treats = null, capOf = null} = {}) {
             const was = this.hpShown(p), before = p.vitals.hp.value,
                 wounds = p.wounds ?? [],
-                order = [...crit ? wounds.filter(w => w.isCrit) : [], ...wounds.filter(w => !w.isCrit)]
+                order = [...wounds.filter(w => w.isCrit), ...wounds.filter(w => !w.isCrit)]
                     .filter(w => this._heals(w, {crit, treats}));
             let left = hundredths(n);
             for (const w of order) {
@@ -197,12 +199,15 @@
         /*  Piece p is healed by map (a heals map, by damage type, of points: see Damage.js;
             a number, all of them that): up to its most, each wound by no more than its
             type's, and none of a type it gives nothing (holy water's {"ALL":5,
-            "radiant":0}: 5, but no divine wounds), critical ones first if crit (see heal).
-            Returns how many whole points that shows. */
+            "radiant":0}: 5, but no divine wounds), critical ones first if crit (see heal:
+            true, or a map by damage type of whether it heals a type's critical wounds:
+            Maynard, 12-12, an amount's "crit", see Eating.consume). Returns how many whole
+            points that shows. */
         healMap: function(p, map, {crit = false} = {}) {
             const value = w => pkg.Damage.valueOf(map, w.type),
-                most = isObj(map) ? mathMax(0, ...Object.values(map)) : map;
-            return most > 0 ? this.heal(p, most, {crit, treats:w => value(w) > 0, capOf:value}) : 0;
+                most = isObj(map) ? mathMax(0, ...Object.values(map)) : map,
+                critOf = isObj(crit) ? w => !!pkg.Damage.valueOf(crit, w.type, false) : crit;
+            return most > 0 ? this.heal(p, most, {crit:critOf, treats:w => value(w) > 0, capOf:value}) : 0;
         },
         
         // ---- Wounds (see above) ----

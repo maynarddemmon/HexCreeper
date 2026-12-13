@@ -62,9 +62,13 @@
 	//              species it extends (a hobgoblin would have a goblin's), else "*"'s,
 	//              else 0.
 	//   heals:     what a dose of it heals: HP, or by damage type, each wound by its
-	//              type's at most ({"ALL":5, "radiant":0}: up to 5, but not divine wounds)
-	//   hurts:     what a dose of it does to the piece by damage type ({"poison.mold":1}),
-	//              less the piece's resistance (a goblin's to mold: all of it)
+	//              type's at most ({"ALL":5, "radiant":0}: up to 5, but not divine wounds).
+	//              Each is HP, [min, max] (rolled), or [min, max, "crit"]: healing critical
+	//              wounds too, first (holy water's {"ALL":[5, 5, "crit"], "radiant":0})
+	//   hurts:     what a dose of it does to the piece by damage type ({"poison.mold":1},
+	//              {"acid":[1, 5]}), less the piece's resistance (a goblin's to mold: all of
+	//              it), each as heals' ([0, 12, "crit"]: a critical wound, taking off its max
+	//              HP too, that only First Aid or holy water heals)
 	//   ammo:      {"type", "damage", "penetration"}: what it's shot from (a ranged
 	//              weapon whose ammo has type), and the damage it does (by damage type, as
 	//              a weapon's)
@@ -655,8 +659,7 @@
 			"spill":{"color":"#bcdcf4", "opacity":0.5, "full":1, "deep":300},
 			"dose":50,
 			"quench":50,
-			"heals":{"ALL":5, "radiant":0},
-			"healsCrit":true
+			"heals":{"ALL":[5, 5, "crit"], "radiant":0}
 		},
 		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
 		// goes into the blood (see js/hc/model/Liquids.js, Bodies), and its malt, grape
@@ -746,7 +749,8 @@
 			"slip":0,
 			"dose":250,
 			"quench":120,
-			"satiates":20
+			"satiates":20,
+			"hurts":{"poison.sap":[0,4]}
 		},
 		"blood":{
 			"category":"drink",
@@ -833,7 +837,8 @@
 			"slip":30,
 			"flow":0.5, "film":0.3,
 			"spill":{"color":"#2a2419", "full":2},
-			"dose":250
+			"dose":250,
+			"hurts":{"poison.oil":[1,3]}
 		},
 		"tar":{
 			"category":"material",
@@ -849,7 +854,8 @@
 			"slip":0,
 			"flow":0.1, "film":2,
 			"spill":{"color":"#181410", "full":5},
-			"dose":250
+			"dose":250,
+			"hurts":{"poison.tar":[1,3,"crit"]}
 		},
 		"slime":{
 			"category":"material",
@@ -865,7 +871,8 @@
 			"slip":30,
 			"flow":0.25, "film":1,
 			"spill":{"color":"#5a8a22", "full":1},
-			"dose":250
+			"dose":250,
+			"hurts":{"poison.slime":[1,5,"crit"]}
 		},
 		"ichor":{
 			"category":"material",
@@ -880,8 +887,10 @@
 			"fluid":true,
 			"slip":15,
 			"flow":0.5, "film":0.5,
+			"immersion":{"necrotic":[1, 3]},
 			"spill":{"color":"#4b3f8a", "full":1},
-			"dose":250
+			"dose":250,
+			"hurts":{"necrotic":[1,5,"crit"]}
 		},
 		"quicksilver":{
 			"category":"material",
@@ -896,7 +905,8 @@
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
 			"slip":15,
-			"dose":250
+			"dose":250,
+			"hurts":{"poison.mercury":[1,8,"crit"]}
 		},
 		"lava":{
 			"category":"material",
@@ -912,7 +922,8 @@
 			"flow":0.1, "film":5,
 			"immersion":{"fire":[1, 10]},
 			"mixes":false,
-			"dose":250
+			"dose":250,
+			"hurts":{"fire":[5,50,"crit"]}
 		},
 		"acid":{
 			"category":"material",
@@ -928,7 +939,8 @@
 			"fluid":true,
 			"slip":6,
 			"immersion":{"acid":[1, 4]},
-			"dose":250
+			"dose":250,
+			"hurts":{"acid":[1,6]}
 		},
 		// What a liquid is, as an item: what holds fluids holds one, a mix of them (see
 		// js/hc/model/Liquids.js). Its name, description, weight and dose are its fluids'.

@@ -406,6 +406,7 @@ myt.I18N.setDictionary({
 "consume-satiates":"hunger $0",
 "consume-heals":"HP $0",
 "consume-hurts":"$0 $1",
+"consume-crit":"$0 (critical)",
 "consume-rests":"fatigue $0",
 "consume-nothing":"nothing for this piece",
 "tip-fill":"Fill $0 from what's here, for $1 action points.",

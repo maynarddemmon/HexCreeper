@@ -318,7 +318,8 @@
         /*  Piece p is in the liquid on its cell: each fluid with immersion there does it that
             much damage, by type (see above), less its resistance and immunities (see
             Game.harmParts), rolled once for each tenth of its height the liquid's over, for
-            its share of the liquid. Logged as what hurt it. Returns the HP it took. */
+            its share of the liquid. Logged as what hurt it, unless too little to (see
+            Game.harmParts: the minHarm rule). Returns the HP it took. */
         immerse: function(p) {
             const liquid = this.liquidOn(p.x, p.y);
             if (!liquid || !this.pieces.has(p.id) || this.over) return 0;
@@ -336,8 +337,8 @@
                     hurts[type] = (hurts[type] ?? 0) + n * ml / all;
                 }
             }
-            const {parts, total} = this.harmParts(p, hurts);
-            if (!names.length) return 0;
+            const {parts, total, slight} = this.harmParts(p, hurts);
+            if (!names.length || slight) return 0;
             this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(total * 100) / 100, gas:names.join(', ')});
             if (total > 0) this.damage(p, parts, null);
             else this.fx(p.x, p.y, '0', '--miss', {});

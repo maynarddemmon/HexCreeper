@@ -70,7 +70,7 @@ test('holy water heals critical wounds too; food and sleep don\'t', async ({page
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.damage(c, [{type:'bludgeoning', crit:3, dmg:0}], null);
         g.damage(c, 4, null);
-        out.push(hc.items.get('holy_water').healsCrit, hc.items.get('water').healsCrit);
+        out.push(hc.items.get('holy_water').heals.ALL, hc.items.get('water').heals);
         // A dose heals 5: the critical wound's 3, then 2 of the other
         out.push(g.playerDrink(c, 'source:1,0'), wounds(c), g.hpOf(c), g.maxHpOf(c));
         g.damage(c, [{type:'bludgeoning', crit:2, dmg:0}], null);
@@ -79,7 +79,7 @@ test('holy water heals critical wounds too; food and sleep don\'t', async ({page
         return out;
     }, WOUNDS);
     expect(r).toEqual([
-        true, false,
+        [5, 5, 'crit'], 0,
         true, [['bludgeoning', 2, false]], 18, 20,
         [['bludgeoning', 2, true]], 18
     ]);

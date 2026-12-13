@@ -280,6 +280,80 @@ test('heals, hurts and rests: food can mend (or hurt, less resistance) and rest 
     expect(r).toEqual([3.5, 7500 - 2000 - 4, '', 2.5, ['bludgeoning', 'poison.mold'], true]);
 });
 
+test('heals and hurts take ranges, rolled, and "crit": a critical wound, or healing critical ones too (Maynard, 12-12)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await pinNeeds(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            wounds = () => c.wounds.map(w => [w.type, Math.round(100 * w.amount) / 100, w.isCrit]),
+            ok = e => !!hc.items.parse({name:'x', volume:1, weight:1, dose:1, ...e}, 'x'),
+            stalk = hc.items.get('crawler_stalk'),
+            eat = () => {
+                const a = g.makeItem('crawler_stalk', 1);
+                g.addItem(c, a);
+                c.ap = g.apMax(c);
+                g.playerConsume(c, a.id);
+            };
+        out.push([
+            {heals:[2, 5]}, {heals:{ALL:[5, 5, 'crit'], radiant:0}}, {hurts:{acid:[1, 5]}}, {hurts:{fire:[0, 12, 'crit']}},
+            {hurts:{fire:[5, 1]}}, {hurts:{fire:[1, 5, true]}}, {heals:{ALL:[-1, 5]}}, {hurts:{PHYSICAL:[1, 2]}},
+            {heals:5, healsCrit:true}
+        ].map(ok));
+        g.gameMap.rules.placeCost = '0';
+        g.gameMap.rules.apPool = '10';
+        g.fixMaxHp(c, 20, 20);
+        g.combatRoll = () => 0.5;
+        stalk.rests = {};
+        // Hurts: 3 of acid's 1–5, a wound; 6 of fire's 0–12, a critical one (taking off the max)
+        stalk.heals = 0;
+        stalk.hurts = {acid:[1, 5], fire:[0, 12, 'crit']};
+        out.push(g.consumeEffects(c, stalk, stalk.dose / 2).hurts);
+        eat();
+        out.push(wounds(), g.maxHpOf(c));
+        // Heals: 3 of 2–4, not critical, only the acid wound; critical, the fire one first
+        stalk.hurts = {};
+        stalk.heals = {ALL:[2, 4]};
+        eat();
+        out.push(wounds());
+        stalk.heals = {ALL:[2, 4, 'crit']};
+        eat();
+        out.push(wounds(), g.maxHpOf(c));
+        // Critical for one type only: a fire wound's, not a cut's
+        g.damage(c, [{type:'slashing', crit:2, dmg:0}], null);
+        stalk.heals = {ALL:1, fire:[1, 1, 'crit']};
+        eat();
+        out.push(wounds());
+        return out;
+    });
+    expect(r).toEqual([
+        [true, true, true, true, false, false, false, false, false],
+        {acid:[0.5, 2.5], fire:[0, 6, 'crit']},
+        [['acid', 3, false], ['fire', 6, true]], 14,
+        [['fire', 6, true]],
+        [['fire', 3, true]], 17,
+        [['fire', 2, true], ['slashing', 2, true]]
+    ]);
+});
+
+test('the Inventory says a range, and what\'s critical: "HP +2–4 (critical)", "burn 1–5"', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await pinNeeds(page);
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), stalk = hc.items.get('crawler_stalk'), a = g.makeItem('crawler_stalk');
+        stalk.rests = {};
+        stalk.heals = {ALL:[2, 4, 'crit'], radiant:0};
+        stalk.hurts = {acid:[1, 5]};
+        c.inventory.items.length = 0;
+        g.addItem(c, a);
+        return a.id;
+    });
+    await page.keyboard.press('i');
+    await expect(page.locator(`[data-item="${id}"][data-action="eat"]`)).toHaveAttribute('title',
+        'Eat crawler stalk (a bite: hunger +15.8, HP +2–4 (critical), burn 1–5), for 0.25 action points.');
+});
+
 test('raising or lowering con scales the needs with their bounds (and the levelling sheet shows it)', async ({page}) => {
     await startGame(page);
     await clearBoard(page);

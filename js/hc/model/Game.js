@@ -538,7 +538,8 @@
         // (rolled: see Combat.rollRange; see Damage.js), each type its immunity rolled for
         // (see Combat.hitDamage), less its resistance and, with armor, its armor. Returns
         // the parts it would take ([{type, crit, dmg}]: to deal, see damage), and the
-        // points they came to.
+        // points they came to; if those are fewer than the minHarm rule's, none (slight:
+        // too little to show or log; Maynard, 12-12).
         harmParts: function(p, hurts, {armor = false} = {}) {
             const guard = this.guardOf(p),
                 parts = Object.entries(hurts ?? {}).map(([type, v]) => {
@@ -550,7 +551,8 @@
                     };
                 }).filter(d => d.dmg > 0),
                 total = parts.reduce((n, d) => n + d.dmg, 0);
-            return {parts, total};
+            return total > 0 && total < (this.gameMap.rules.minHarm ?? 0) ? {parts:[], total:0, slight:true} :
+                {parts, total, slight:false};
         },
         
         // A piece has lost shown HP points (its HP already down: see damage, and
