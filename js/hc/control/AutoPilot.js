@@ -63,9 +63,6 @@
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
             
-            // The ids of your pieces lying prone (see Prone.js).
-            proneIds = () => new Set(game.piecesOf('player').filter(p => game.isProne(p)).map(p => p.id)),
-            
             /*  Whether piece q has the points for a move costing cost (an action, if not
                 given) now: and for an action too, as a piece of yours needs those to move at
                 all, even onto going that costs less, a dirt path say (see Game.legalMoves). */
@@ -81,24 +78,21 @@
             },
             
             /*  Why going on would stop, after a step or a turn (an i18n key, or '' if it goes
-                on): the game's over, one of your pieces was hurt, or slipped and fell prone
-                (see Prone.js), or an enemy came into view. Remembers what's in sight, the HP
-                and who's prone for next time, and the enemies that came into view (nav.seen,
-                their ids). */
+                on): the game's over, one of your pieces was hurt, or an enemy came into view (a
+                piece that slips and falls doesn't stop it: it gets up and goes on, see
+                navStep; Maynard, 12-12). Remembers what's in sight and the HP for next time,
+                and the enemies that came into view (nav.seen, their ids). */
             navStopReason = () => {
                 const enemies = enemiesInSight(),
                     hp = playerHp(),
-                    prone = proneIds(),
-                    fell = [...prone].some(id => !nav.prone.has(id)),
                     hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
                     seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
                     // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
                     left = (game.leftBehind ?? 0) !== nav.leftBehind;
                 nav.enemies = enemies;
                 nav.hp = hp;
-                nav.prone = prone;
                 nav.leftBehind = game.leftBehind ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : fell ? 'nav-slipped' : left ? 'nav-left-behind' :
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : left ? 'nav-left-behind' :
                     seen ? 'nav-enemy' : '';
             },
             
@@ -114,6 +108,11 @@
                     game.playerAct(q, x, y, kind);
             },
             
+            /*  The piece of the swarm going that's lying prone (slipped, say: see Prone.js)
+                and can stand up now (the points, the room), the piece going first; or null. */
+            proneToStand = p => [p, ...nav.ids.map(id => game.pieces.get(id))]
+                .find(q => q && game.isProne(q) && game.canToggleProne(q)) ?? null,
+            
             /*  Does an action from formationAction. Returns whether it did. */
             doFormation = ({kind, id, target, x, y}) => {
                 const q = game.pieces.get(id);
@@ -126,7 +125,10 @@
                 it in Follow mode (which tries Fixed, then Free, if it can't follow), while it
                 has the action points; without them, it ends the turn and waits for that turn to
                 play. A shut door next on the way, it opens (a step into it does), and steps
-                through it next. If it can't step, it untangles its swarm (planUntangle), an action at a
+                through it next. Lying prone (it slipped, say), it stands up first, waiting for
+                the turn with the points for it, and so do the pieces of its swarm that can
+                (Maynard, 12-12: a slip doesn't stop it); with no room to stand, it stops. If
+                it can't step, it untangles its swarm (planUntangle), an action at a
                 time, with the points the swarm has, until it can step on, keeping off positions
                 the swarm has been in on the way. Getting into a formation, it takes the next
                 action for it (formationAction), with the points the swarm has, then ends the
@@ -166,9 +168,17 @@
                     } else {
                         stop = 'nav-blocked';
                     }
-                } else if (game.isProne(p)) {
-                    // (Lying prone, it doesn't crawl there by itself: see Prone.js)
+                } else if (game.isProne(p) && game.proneProblem(p) === 'room') {
+                    // (Lying prone with no room to stand, it doesn't crawl there by itself)
                     stop = 'nav-prone';
+                } else if (game.isProne(p) && !game.canToggleProne(p)) {
+                    endTurn();
+                } else if (proneToStand(p)) {
+                    if (game.playerToggleProne(proneToStand(p))) {
+                        did = 'stand';
+                    } else {
+                        stop = 'nav-blocked';
+                    }
                 } else {
                     const route = navRoute(p);
                     if (!route) {
@@ -260,7 +270,7 @@
                         loose = lastForm?.root === root.id ? lastForm.ids : [],
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
                     nav = {
-                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), prone:proneIds(),
+                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(),
                         leftBehind:game.leftBehind ?? 0,
                         timer:null, visited:new Set(), root:root.id, ids
                     };

@@ -107,6 +107,40 @@ test('Go to: G, then a cell; the piece goes there a step a turn, its swarm follo
     await expect(status(page, 'Arrived.')).toHaveCount(0);
 });
 
+test('Go to: a piece that slips and falls gets up and goes on (Maynard, 12-12); one that can\'t stand, stops', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        // A band of blood, x = 1 to 3 (no way round it), and every step onto a slick cell slips
+        for (let x = 1; x <= 3; x++) {
+            for (let y = -12; y <= 12; y++) g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{blood:5000}, still:true}));
+        }
+        g.gameMap.rules.slipChance = '100';
+        const goProne = g.goProne;
+        window.falls = 0;
+        g.goProne = p => {
+            window.falls++;
+            goProne.call(g, p);
+        };
+        hc.view.draw();
+    });
+    await page.keyboard.press('g');
+    await page.mouse.click(...await cellOnPage(page, 4, 0));
+    await expect(status(page, 'Arrived.')).toBeVisible({timeout:15000});
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore();
+        return {at:[core.x, core.y], prone:g.isProne(core), falls:window.falls};
+    })).toEqual({at:[4, 0], prone:false, falls:3});
+    // Lying down under a low ceiling (no room to stand): it doesn't crawl off by itself
+    await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore();
+        g.goProne(core);
+        g.roomToStand = () => false;
+    });
+    await page.keyboard.press('g');
+    await page.mouse.click(...await cellOnPage(page, 6, 0));
+    await expect(status(page, 'Stopped: it\'s lying down, with no room to stand up.')).toBeVisible();
+});
+
 // Rows of cells (the 2nd and 4th shifted right): O open, S solid; A leads, B and C are
 // linked to it, D to C. C is as far from A as a link goes, and can only close up through
 // the open cell below it, so A can't step straight down (south). Below is open ground.
