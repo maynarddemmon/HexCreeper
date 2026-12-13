@@ -14,7 +14,8 @@
         
         {
             CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutColor, cutToHex, dataColor,
-            addPoly, drawDamage, drawFixture, drawGround, drawTeleporter, fogged, footprintsOf, hullOf, polyArea, deckCorners, drawDeck,
+            addPoly, drawDamage, drawFixture, drawGround, drawTeleporter, fillShades, fogged, footprintsOf, groundShadows, hullOf,
+            planGround, polyArea, deckCorners, drawDeck,
             rgbaOf, shadowDir, sideColor, solidFillAlpha, sweep, turning
         } = pkg.renderKit,
         
@@ -1000,9 +1001,17 @@
                 // The shadows on it (not on a wall: its top is where it's cut off, or its map's
                 // ceiling, see View.cutZ): alpha (how much its caster covers) -> [shapes]; of
                 // the cells round it that stand higher, and of the features that do (each its
-                // footprint swept away from the light: see tall), on it too; on the liquid
-                // that covers it, if any, from as high as that is
-                if (near.length && !wall) {
+                // footprint swept away from the light: see tall), on it too, and of what lies
+                // on it (see RenderCells.groundShadows), all merged, so what's in one shadow
+                // casts none darker there (Maynard, 12-13: see fillShades); on the liquid that
+                // covers it, if any, from as high as that is
+                // (Whether what lies on it, if it isn't on a ramp's deck, has its shadows drawn
+                // with them: see drawGround)
+                const deck = fixture?.revealedAt != null && game.fixtureType(fixture).ramp,
+                    groundShaded = shadows && !wall && !!lying && !deck,
+                    // (How it's drawn, worked out once: see RenderCells.planGround)
+                    plan = groundShaded ? planGround(lying) : undefined;
+                if ((near.length || groundShaded) && !wall) {
                     let shades = null;
                     for (const f of tall) {
                         const ox = f.x - wx, oy = f.y - wy, dz = f.top - zl;
@@ -1049,26 +1058,13 @@
                         if (!shades.has(a)) shades.set(a, []);
                         shades.get(a).push(shape);
                     }
-                    if (shades) {
-                        ctx.fillStyle = tone(SHADOW.color);
-                        for (const [a, shapes] of shades) {
-                            ctx.beginPath();
-                            for (const shape of shapes) {
-                                shape.forEach(([px, py], i) => {
-                                    const X = W2 + (px - camX) * skl, Y = H2 + (py - camY) * skl;
-                                    if (i) {
-                                        ctx.lineTo(X, Y);
-                                    } else {
-                                        ctx.moveTo(X, Y);
-                                    }
-                                });
-                                ctx.closePath();
-                            }
-                            ctx.globalAlpha = a;
-                            ctx.fill();
+                    if (groundShaded) {
+                        for (const [a, shapes] of groundShadows(lying, plan)) {
+                            shades ??= new Map();
+                            shades.set(a, [...shades.get(a) ?? [], ...shapes]);
                         }
-                        ctx.globalAlpha = 1;
                     }
+                    if (shades) fillShades(shades, ([px, py]) => [W2 + (px - camX) * skl, H2 + (py - camY) * skl], tone(SHADOW.color));
                 }
                 
                 // Its edges
@@ -1113,7 +1109,7 @@
                     if (marks) V.marks.delete(key);
                 }
                 // (What lies on it first, under a fixture there: Maynard, 12-13)
-                if (lying && !ramp) drawGround(lying);
+                if (lying && !ramp) drawGround(lying, groundShaded, plan);
                 if (fixture && !ramp) drawFixture(fixture, sides);
                 if (port) drawTeleporter(port, now);
                 // The clouds in the air over it, while it's in sight (see Gases.js): a haze of

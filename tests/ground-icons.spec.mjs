@@ -228,6 +228,50 @@ test('pyramids are laid out clear of each other, foot and shadow, in their cell,
     expect(r[2].biggest).toBeLessThan(0.38 * 0.9);
 });
 
+test('shadows merge: what lies in a wall\'s shadow casts none darker there; out of it, it does', async ({page}) => {
+    const shade = wall => page.evaluate(async wall => {
+        const g = hc.app.game, V = hc.view;
+        // (The light from the left, shadows long: a wall's covers the cell next to it)
+        Object.assign(hc.cfg.SHADOW, {angle:0, color:'#0006', length:2});
+        if (wall) g.gameMap.terrain.set(g.key(2, 0), g.makeWall(2, 0, 'stone_wall'));
+        V.panTo(...hc.hex.center(3, 0), false, 120);
+        V.stopPan();
+        const at = () => {
+            V.render(performance.now());
+            // (Right of a stalagmite pile's foot, in its shadow)
+            return pixel(3, 0, [0.26, 0]);
+        };
+        const bare = at();
+        put(3, 0, 'stalagmite', 5);
+        const lying = at();
+        g.gameMap.ground.delete(g.key(3, 0));
+        return {bare, lying};
+    }, wall);
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+    // (Without the wall first: it's left standing)
+    const inLight = await shade(false);
+    expect(inLight.lying[0]).toBeLessThan(inLight.bare[0] - 10);
+    const inShadow = await shade(true);
+    expect(inShadow.bare[0]).toBeLessThan(inLight.bare[0] - 10);
+    expect(near(inShadow.lying, inShadow.bare)).toBe(true);
+});
+
+test('shadows of different strengths merge: as strong as the strongest where they overlap', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const V = hc.view, ctx = V.canvas.getContext('2d'), {fillShades} = hc.renderKit,
+            px = (x, y) => [...ctx.getImageData(Math.round(x * V.dpr), Math.round(y * V.dpr), 1, 1).data].slice(0, 3);
+        V.render(performance.now());
+        const before = [px(110, 110), px(150, 110), px(190, 110)];
+        // (Two squares, a weak one and a strong one, overlapping in the middle)
+        fillShades(new Map([[1, [[[130, 90], [210, 90], [210, 130], [130, 130]]]], [0.4, [[[90, 90], [170, 90], [170, 130], [90, 130]]]]]),
+            p => p, '#000');
+        return {before, after:[px(110, 110), px(150, 110), px(190, 110)]};
+    });
+    // (The weak alone lighter than the strong; where they overlap, as the strong alone)
+    expect(r.after[0][0]).toBeGreaterThan(r.after[2][0]);
+    expect(r.after[1]).toEqual(r.after[2]);
+});
+
 test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color', async ({page}) => {
     const r = await page.evaluate(async () => {
         // (Drawn: the middle of a rock's pyramid is its material's color, more or less)

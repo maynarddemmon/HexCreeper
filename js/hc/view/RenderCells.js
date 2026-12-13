@@ -3,6 +3,8 @@
     
     /*  What stands on a cell, drawn (see RenderTerrain.js: drawTerrain draws each with its cell):
         features as prisms, doors, heal and harm tiles, teleporters and ground markers. */
+    let shadeCanvas = null; // (Where fillShades merges shadows of more than one strength)
+    
     const V = pkg.view,
         {ctx, game, cam, css, worldToScreen, scaleAt, cellZ, cutZ, cellCenter, addCellPath} = V,
         
@@ -31,7 +33,7 @@
         // What lies on a cell, drawn (see drawGround): how far toward a corner a groundIcon's
         // position (1 to 6) is, of the way; how far apart what's in a row is, of a cell; how
         // long the shadow of what stands up there is for each meter it stands, of a cell
-        // (see castShadow); the coins' radius, of a cell, how much higher each of their icons
+        // (see shadowShape); the coins' radius, of a cell, how much higher each of their icons
         // stands them (meters), and how many sides they're drawn with (see drawCoins); a
         // pyramid's edge, of a cell, at the least and (all but) the most; how far clear of
         // each other a cluster of them is kept, foot and shadow, and how far from the
@@ -467,23 +469,27 @@
             }
         },
         
-        /*  What lies on a cell's ground (g: see Items.js), drawn (Maynard, 12-13): each
+        /*  How what lies on a cell's ground (g: see Items.js) is drawn (Maynard, 12-13):
+            {shadows ([{alpha, points}]: what casts them, see shadowShape, and how strong,
+            of 1), draw (draws it, but not its shadows: see drawGround)}. Each
             group of what's drawn the same way (see Items.groundIcons) at its position (0
             its middle, 1 to 6 GROUND_REACH of the way to each of its corners, from the
             top round to the right): its one picture, once it's loaded; else its shape,
             each icon its own picture once that's loaded. Coins are one cylinder there, as
-            high as there are icons, with its shadow (see drawCoins); the rest a row from
+            high as there are icons (see drawCoins), and debris pyramids (see drawPyramids),
+            each with its shadow; the rest a row from
             there toward the cell's middle (ROW_STEP apart, the first on top: skulls, then
             bones a little closer, each lying a different way, the same way every time, by
             its cell). If anything there has none, a diamond in its top left. */
-        drawGround = g => {
+        planGround = g => {
             const s = sizeAt(g.x, g.y),
+                [wx, wy] = pkg.hex.center(g.x, g.y),
+                shadows = [],
                 [cx, cy] = cellCenter(g.x, g.y),
                 {icons, plain} = game.groundIcons(g.inventory.items),
                 rng = pkg.makeRng((Math.imul(g.x, 73856093) ^ Math.imul(g.y, 19349663)) >>> 0),
                 rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
                 stacks = [];        // [() => {...}]
-            ctx.lineWidth = itemLine(s);
             for (const {shape, position, picture, marks, piles} of icons) {
                 const [px, py] = groundSpot(position),
                     [dx, dy] = rowStep(position),
@@ -496,16 +502,31 @@
                     },
                     pic = picture && spriteOf(picture.path, s * SPRITE_ACROSS * picture.size, picture.color);
                 rows.set(position, row);
+                // (Or, coins or pyramids, the first one's own picture, once it's loaded)
+                const m = marks[0],
+                    own = !pic && (shape === 'coins' || shape === 'pyramid') && m?.sprite &&
+                        spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
                 if (shape === 'coins' && !pic) {
+                    if (!own) {
+                        const {h, foot} = coinsShape([px, py], marks);
+                        shadows.push({alpha:1, points:foot.map(([fx, fy]) => [wx + fx, wy + fy, h])});
+                    }
                     stacks.push(() => drawCoins(g.x, g.y, [px, py], marks, s));
                     continue;
                 }
                 if (shape === 'pyramid' && !pic) {
-                    // (Or, as coins, the first one's own picture, once it's loaded)
-                    const m = marks[0], own = m?.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color),
-                        turn = rng();
-                    stacks.push(own ? () => drawSprite(own, cx + px * s, cy + py * s) :
-                        () => drawPyramids(g.x, g.y, [px, py], piles, s, turn));
+                    const turn = rng();
+                    if (own) {
+                        stacks.push(() => drawSprite(own, cx + px * s, cy + py * s));
+                        continue;
+                    }
+                    const laid = pyramidsShape(piles, [px, py], turn);
+                    // (As strong as any, what's clear too, so the cell's shadows are all as
+                    // strong as each other, as a rule, and filled as one: see fillShades)
+                    for (const q of laid) {
+                        shadows.push({alpha:1, points:[...q.foot.map(([fx, fy]) => [wx + fx, wy + fy, 0]), [wx + q.x, wy + q.y, q.h]]});
+                    }
+                    stacks.push(() => drawPyramids(g.x, g.y, laid, s));
                     continue;
                 }
                 if (pic) {
@@ -527,27 +548,66 @@
                             shape === 'bone' ? () => drawBone(x, y, r, m.color, angle) : () => {});
                 });
             }
-            for (const {draws} of rows.values()) {
-                for (let i = draws.length - 1; i >= 0; i--) draws[i]();
-            }
-            for (const draw of stacks) draw();
-            if (plain) {
-                const [lx, ly] = TILE_LABEL_OFFSET,
-                    x = cx - lx * s,
-                    y = cy - ly * s,
-                    r = s * 0.11;
-                ctx.beginPath();
-                ctx.moveTo(x, y - r);
-                ctx.lineTo(x + r, y);
-                ctx.lineTo(x, y + r);
-                ctx.lineTo(x - r, y);
-                ctx.closePath();
-                ctx.fillStyle = css('--item');
-                ctx.fill();
+            const draw = () => {
                 ctx.lineWidth = itemLine(s);
-                ctx.strokeStyle = css('--item-ink');
-                ctx.stroke();
+                for (const {draws} of rows.values()) {
+                    for (let i = draws.length - 1; i >= 0; i--) draws[i]();
+                }
+                for (const d of stacks) d();
+                if (plain) drawDiamond(cx, cy, s);
+            };
+            return {shadows, draw};
+        },
+        
+        /*  The diamond on a cell's ground, drawn s px across, its middle at (cx, cy), for
+            what lies there that has no groundIcon (see drawGround), in its top left. */
+        drawDiamond = (cx, cy, s) => {
+            const [lx, ly] = TILE_LABEL_OFFSET,
+                x = cx - lx * s,
+                y = cy - ly * s,
+                r = s * 0.11;
+            ctx.beginPath();
+            ctx.moveTo(x, y - r);
+            ctx.lineTo(x + r, y);
+            ctx.lineTo(x, y + r);
+            ctx.lineTo(x - r, y);
+            ctx.closePath();
+            ctx.fillStyle = css('--item');
+            ctx.fill();
+            ctx.lineWidth = itemLine(s);
+            ctx.strokeStyle = css('--item-ink');
+            ctx.stroke();
+        },
+        
+        /*  What lies on a cell's ground (g), drawn (as plan has it, if it's planned: see
+            planGround), with its shadows on the
+            ground under it first, merged (see fillShades), unless shaded (they're drawn
+            already, with the cell's: see RenderTerrain.drawTerrain); none if shadows are
+            off, or the cell's drawn smaller than SHADOW.minSize. */
+        drawGround = (g, shaded = false, plan = planGround(g)) => {
+            if (!shaded) {
+                const shapes = groundShadows(g, plan);
+                if (shapes.size) {
+                    const z = V.pointZ(g.x, g.y);
+                    fillShades(shapes, ([px, py]) => worldToScreen(px, py, z), SHADOW.color);
+                }
             }
+            plan.draw();
+        },
+        
+        /*  The shadows of what lies on a cell's ground (g; plan, if it's planned: see
+            planGround), each kept to the cell: alpha -> [shapes ([[x, y]...], world units)];
+            none if shadows are off, or the cell's drawn smaller than SHADOW.minSize. */
+        groundShadows = (g, plan = planGround(g)) => {
+            const out = new Map();
+            if (!SHADOW.on || sizeAt(g.x, g.y) < SHADOW.minSize) return out;
+            for (const {alpha, points} of plan.shadows) {
+                const shape = shadowShape(g.x, g.y, points);
+                if (!shape) continue;
+                if (!out.has(alpha)) out.set(alpha, []);
+                out.get(alpha).push(shape);
+            }
+            return out;
         },
         
         /*  How thick what lies on a cell drawn s px across is outlined, px (see ITEM_LINE). */
@@ -577,13 +637,26 @@
         /*  A picture (see spriteOf: {img, w, h}) drawn with its middle at (x, y). */
         drawSprite = ({img, w, h}, x, y) => ctx.drawImage(img, x - w / 2, y - h / 2, w, h),
         
+        /*  The cylinder coins (marks: see Items.groundIcons) are drawn as at foot (see
+            drawCoins): {h (meters), foot ([[x, y]...], from its cell's middle, in cells)}. */
+        coinsShape = ([fx, fy], marks) => {
+            const r = COIN_RADIUS * marks[0].size;
+            return {
+                h:marks.length * COIN_THICK,
+                foot:Array.from({length:COIN_SIDES}, (_, k) => {
+                    const a = 2 * Math.PI * k / COIN_SIDES;
+                    return [fx + r * Math.cos(a), fy + r * Math.sin(a)];
+                })
+            };
+        },
+        
         /*  Coins on cell (x, y) (marks: see Items.groundIcons, one each) at foot (from its
             middle, in cells: see groundSpot): one cylinder (Maynard, 12-13), COIN_THICK
             meters high for each mark (so 1 + log2 of how many there are, at most 10), a
             little prism as a fixture is (see drawPrism: its side darker, lit or shaded as
             the light has it, seen in perspective), outlined thin, all round and its top (see
-            ITEM_LINE); the first mark's color and size (COIN_RADIUS across at 1); with its
-            shadow (see castShadow). Or the first mark's own picture
+            ITEM_LINE); the first mark's color and size (COIN_RADIUS across at 1) (its
+            shadow's drawn first, with the cell's: see planGround). Or the first mark's own picture
             there, once it's loaded (s: how big the cell is drawn, px across). */
         drawCoins = (x, y, [fx, fy], marks, s) => {
             const [wx, wy] = pkg.hex.center(x, y),
@@ -594,13 +667,8 @@
                 drawSprite(pic, ...worldToScreen(wx + fx, wy + fy, z));
                 return;
             }
-            const h = marks.length * COIN_THICK,
-                r = COIN_RADIUS * m.size,
+            const {h, foot} = coinsShape([fx, fy], marks),
                 fill = dataColor(m.color, '--coin'),
-                foot = Array.from({length:COIN_SIDES}, (_, k) => {
-                    const a = 2 * Math.PI * k / COIN_SIDES;
-                    return [fx + r * Math.cos(a), fy + r * Math.sin(a)];
-                }),
                 // (A shape of world points, [[x, y]...], at height zt, as a path on the screen)
                 path = (shape, zt) => {
                     ctx.beginPath();
@@ -615,7 +683,6 @@
                     ctx.closePath();
                 },
                 world = foot.map(([px, py]) => [wx + px, wy + py]);
-            castShadow(x, y, world.map(([px, py]) => [px, py, h]), z, s);
             drawPrism(x, y, foot, z, h, 0, toward(fill, -0.35), null);
             // (All round it, on the screen: its foot and its top together)
             const round = hullOf([z, z + h].flatMap(zt => world.map(([px, py]) => worldToScreen(px, py, zt))));
@@ -637,33 +704,90 @@
             ctx.stroke();
         },
         
-        /*  The shadow on cell (x, y)'s ground (at z, meters; drawn s px across) of what
-            stands on it: points ([[x, y, h]...], world units, each h meters up), from what's
-            on the ground under each to where the light casts it, GROUND_SHADOW of a cell for
-            each meter (far longer than a fixture's, so how high it is shows at a glance), as
-            the board's fall (SHADOW's way and color: Maynard, 12-13), as strong as alpha (of
-            1) says, kept to the cell; none if it's drawn smaller than SHADOW.minSize. */
-        castShadow = (x, y, points, z, s, alpha = 1) => {
-            if (s < SHADOW.minSize) return;
+        /*  The shadow on cell (x, y)'s ground of what stands on it: points ([[x, y, h]...],
+            world units, each h meters up), from what's on the ground under each to where
+            the light casts it, GROUND_SHADOW of a cell for each meter (far longer than a
+            fixture's, so how high it is shows at a glance), as the board's fall (SHADOW's
+            way: Maynard, 12-13), kept to the cell: a shape ([[x, y]...], world units), or
+            null if none's left. */
+        shadowShape = (x, y, points) => {
             const [wx, wy] = pkg.hex.center(x, y),
                 [ux, uy] = shadowDir(),
                 shade = cutToHex(hullOf(points.flatMap(([px, py, h]) =>
                     [[px, py], [px + ux * h * GROUND_SHADOW, py + uy * h * GROUND_SHADOW]])), wx, wy);
-            if (shade.length < 3) return;
-            ctx.beginPath();
-            shade.forEach(([px, py], k) => {
-                const [sx, sy] = worldToScreen(px, py, z);
-                if (k) {
-                    ctx.lineTo(sx, sy);
-                } else {
-                    ctx.moveTo(sx, sy);
+            return shade.length < 3 ? null : shade;
+        },
+        
+        /*  Shadows drawn (shades: alpha, how strong, of 1 -> [shapes, [[x, y]...]], each a
+            point as project ([x, y] -> [sx, sy]) puts it on the screen) in color, merged
+            (Maynard, 12-13: what's in one shadow casts none darker there): where they
+            overlap, as strong as the strongest, not stronger. Those as strong as each other
+            are filled as one; if they aren't all as strong, they're merged on a canvas of
+            their own (the weakest first, each cutting out what's under it), then put on the
+            board as one. */
+        fillShades = (shades, project, color) => {
+            const groups = [...shades].filter(([, shapes]) => shapes.length).sort(([a], [b]) => a - b);
+            if (!groups.length) return;
+            // (Each shape onto c's path, all the same way round, so where they overlap
+            // they're filled once: by the nonzero rule)
+            const trace = (c, shapes) => {
+                c.beginPath();
+                for (const shape of shapes) {
+                    const pts = shape.map(project),
+                        area = pts.reduce((v, [ax, ay], i) => {
+                            const [bx, by] = pts[(i + 1) % pts.length];
+                            return v + ax * by - bx * ay;
+                        }, 0);
+                    if (area < 0) pts.reverse();
+                    pts.forEach(([sx, sy], i) => i ? c.lineTo(sx, sy) : c.moveTo(sx, sy));
+                    c.closePath();
                 }
-            });
-            ctx.closePath();
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = SHADOW.color;
-            ctx.fill();
-            ctx.globalAlpha = 1;
+            };
+            if (groups.length === 1) {
+                trace(ctx, groups[0][1]);
+                ctx.globalAlpha = groups[0][0];
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                return;
+            }
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (const [, shapes] of groups) {
+                for (const shape of shapes) {
+                    for (const [sx, sy] of shape.map(project)) {
+                        x0 = Math.min(x0, sx);
+                        y0 = Math.min(y0, sy);
+                        x1 = Math.max(x1, sx);
+                        y1 = Math.max(y1, sy);
+                    }
+                }
+            }
+            x0 = Math.floor(x0) - 1;
+            y0 = Math.floor(y0) - 1;
+            const dpr = V.dpr,
+                w = Math.max(1, Math.ceil((x1 - x0 + 2) * dpr)),
+                h = Math.max(1, Math.ceil((y1 - y0 + 2) * dpr));
+            shadeCanvas ??= document.createElement('canvas');
+            if (shadeCanvas.width < w || shadeCanvas.height < h) {
+                shadeCanvas.width = Math.max(shadeCanvas.width, w);
+                shadeCanvas.height = Math.max(shadeCanvas.height, h);
+            }
+            const c = shadeCanvas.getContext('2d');
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.clearRect(0, 0, w, h);
+            c.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
+            c.fillStyle = color;
+            for (const [a, shapes] of groups) {
+                trace(c, shapes);
+                c.globalCompositeOperation = 'destination-out';
+                c.globalAlpha = 1;
+                c.fill();
+                c.globalCompositeOperation = 'source-over';
+                c.globalAlpha = a;
+                c.fill();
+            }
+            c.globalAlpha = 1;
+            ctx.drawImage(shadeCanvas, 0, 0, w, h, x0, y0, w / dpr, h / dpr);
         },
         
         /*  How big a pyramid of volume mL is drawn (see drawPyramids): its edge, of a cell.
@@ -742,29 +866,28 @@
             return {out, ok};
         },
         
-        /*  What lies on cell (x, y) drawn as pyramids (piles: see Items.groundIcons, the most
-            first), around foot (from its middle, in cells: see groundSpot; each where
-            pyramidLayout puts it, from turn), the cell drawn s px across (Maynard, 12-13):
+        /*  Pyramids (piles: see Items.groundIcons, the most first) around foot (from a cell's
+            middle, in cells: see groundSpot), each where pyramidLayout puts it (from turn):
+            as pyramidLayout has them, with each one's foot ([[x, y]...] its corners, one
+            toward the bottom of the screen, then round), color, and opacity (of 1). */
+        pyramidsShape = (piles, foot, turn) => pyramidLayout(piles, foot, turn).map(p => ({
+            ...p,
+            foot:[90, 210, 330].map(deg => [p.x + p.r * Math.cos(deg * Math.PI / 180), p.y + p.r * Math.sin(deg * Math.PI / 180)]),
+            color:dataColor(p.pile.material?.color, '--solid'),
+            opacity:(p.pile.material?.opacity ?? 100) / 100
+        })),
+        
+        /*  What lies on cell (x, y) drawn as pyramids (laid: see pyramidsShape), the cell
+            drawn s px across (Maynard, 12-13):
             each a tetrahedron (see pyramidEdge), its point up, a corner of its foot toward
             the bottom of the screen, in its material's color (grey without one) as solid as
             its opacity says, lit as a fixture is (see drawPrism), outlined thin and solid,
-            darker (see ITEM_LINE: so what's nearly clear still shows). Their shadows first
-            (see castShadow, fainter for what's clear), all on the ground under them; then
-            the pyramids, the biggest first. */
-        drawPyramids = (x, y, foot, piles, s, turn) => {
+            darker (see ITEM_LINE: so what's nearly clear still shows); the biggest first.
+            laid: as pyramidsShape has them. (Their shadows are drawn first, with the cell's:
+            see planGround.) */
+        drawPyramids = (x, y, laid, s) => {
             const [wx, wy] = pkg.hex.center(x, y),
-                z = V.pointZ(x, y),
-                laid = pyramidLayout(piles, foot, turn).map(p => ({
-                    ...p,
-                    // (Its foot's corners: one toward the bottom of the screen, then round)
-                    foot:[90, 210, 330].map(deg => [p.x + p.r * Math.cos(deg * Math.PI / 180), p.y + p.r * Math.sin(deg * Math.PI / 180)]),
-                    color:dataColor(p.pile.material?.color, '--solid'),
-                    opacity:(p.pile.material?.opacity ?? 100) / 100
-                }));
-            for (const p of laid) {
-                castShadow(x, y, [...p.foot.map(([px, py]) => [wx + px, wy + py, 0]), [wx + p.x, wy + p.y, p.h]], z, s,
-                    0.4 + 0.6 * p.opacity);
-            }
+                z = V.pointZ(x, y);
             for (const p of laid) {
                 const corners = p.foot.map(([px, py]) => worldToScreen(wx + px, wy + py, z)),
                     tip = worldToScreen(wx + p.x, wy + p.y, z + p.h);
@@ -924,5 +1047,8 @@
         };
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
-    Object.assign(pkg.renderKit, {footprintsOf, drawTeleporter, drawFixture, drawGround, deckCorners, drawDeck, pyramidLayout});
+    Object.assign(pkg.renderKit, {
+        footprintsOf, drawTeleporter, drawFixture, drawGround, planGround, groundShadows, fillShades, deckCorners, drawDeck,
+        pyramidLayout
+    });
 })(hc);
