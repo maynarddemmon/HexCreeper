@@ -572,8 +572,10 @@
 	// stats: "str >= 14", or "*" for always) holds (a reaver's greatsword, long sword or
 	// short sword: see js/hc/model/Items.js, parseItemList); its best weapon is equipped,
 	// the one it can use that does the most damage (see js/hc/model/Equipment.js),
-	// "trained" and "favored", skills it trains and favors as well as its backgrounds', and
-	// "skills", {id:n}, levels it has in skills (trained) on top. An enemy has the XP a
+	// "trained" and "favored", skills it trains and favors as well as its backgrounds',
+	// "skills", {id:n}, levels it has in skills (trained) on top, and "morale" (Maynard,
+	// 12-13), the % of its band's HP, all told, below which a squad it leads flees, 0 for
+	// never (the enemy AI's, 20, if not given: see js/hc/model/map/enemy_ai/SquadAI.js). An enemy has the XP a
 	// character takes to get to its level, shared by its trained skills (a favored one
 	// getting twice as much), and doesn't learn more (see js/hc/model/Skills.js).
 	
@@ -586,6 +588,8 @@
 			"species":"creeper",
 			"hp":4,
 			"xp":4,
+			// (It never flees: see js/hc/model/map/enemy_ai/SquadAI.js, stanceOf)
+			"morale":0,
 			"trained":["dodge"],
 			"favored":["claws"]
 		},

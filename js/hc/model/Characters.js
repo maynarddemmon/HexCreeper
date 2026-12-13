@@ -241,6 +241,8 @@
                 ['trained', isSkillIds], ['favored', isSkillIds],
                 ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
                     'should be {skill id:level (a whole number, at least 0)}'],
+                ['morale', entry.morale === undefined || (Number.isFinite(entry.morale) && entry.morale >= 0 && entry.morale <= 100),
+                    'should be a number from 0 to 100'],
                 ['backgrounds', !!backgrounds, 'should be a background block: [[count, a background id, a list of them, or "*"], ...]']
             ]) && ok;
             if (!ok) return null;
@@ -249,7 +251,8 @@
                 penetration:structuredClone(entry.penetration ?? 0), armor:structuredClone(entry.armor ?? 0),
                 resistance:structuredClone(entry.resistance ?? null), immunities:structuredClone(entry.immunities ?? null),
                 hp:entry.hp, xp:entry.xp, items,
-                trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills}};
+                trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills},
+                morale:entry.morale ?? null};
         },
         
         // What a profile is if the data doesn't say (or has no such one), and yours

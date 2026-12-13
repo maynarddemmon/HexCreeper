@@ -6,7 +6,7 @@
 //                    [--items long_sword,leather_armor,dart:8]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
 //                    [--rule name=formula ...] [--ai name=value ...] [--swarm n]
-//                    [--terrain open|mixed] [--json]
+//                    [--terrain open|mixed] [--hold] [--json]
 // e.g. npm run sim -- --level 2 --groups goblin,goblin_pair,goblin_trio --rule "hitMax=90"
 import {spawn} from 'node:child_process';
 import path from 'node:path';
@@ -56,6 +56,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                     break;
                 }
                 case '--terrain': opts.terrain = next(); break;
+                case '--hold': opts.hold = true; break;
                 case '--json': json = true; break;
                 default: throw new Error('Unknown argument ' + arg);
             }
@@ -69,7 +70,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 ['', r => r.name], ['fights', r => r.fights], ['win %', r => r.winRate], ['lost', r => r.losses],
                 ['timeout', r => r.timeouts], ['turns', r => r.turns], ['HP left', r => r.hpLeft + ' (' + r.hpLeftPct + '%)'],
                 ['dealt', r => r.dealt], ['taken', r => r.taken], ['hit %', r => r.hits], ['their hit %', r => r.theirHits],
-                ['shots', r => r.shots], ['their shots', r => r.theirShots],
+                ['shots', r => r.shots], ['their shots', r => r.theirShots], ['their 1st', r => r.theirFirst],
                 ['AI ms', r => r.aiMs],
                 ['groups', r => Object.entries(r.groups).map(([id, n]) => id + ' ' + n).join(', ')]
             ],

@@ -528,6 +528,12 @@
         damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING} = {}) {
             const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min),
                 parts = Array.isArray(dmg) ? dmg : [{type, crit:0, dmg}];
+            // (When it was last struck by the other side, and from past the cells next to
+            // it: for the enemy AI, see SquadAI.noteSquad; Maynard, 12-13)
+            if (attacker && attacker.owner !== target.owner) {
+                target.struckOn = this.turn;
+                if (this.cellDist(attacker, target) > 1) target.shotOn = this.turn;
+            }
             for (const part of parts) if (part.crit > 0) this.addWound(target, part.type, part.crit, true);
             for (const part of parts) if (part.dmg > 0) this.addWound(target, part.type, part.dmg);
             this.bleed(target, (was - hp.value) / VITAL_UNIT);

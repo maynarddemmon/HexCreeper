@@ -23,7 +23,7 @@
 		"soldier":{"name":"Soldier","description":"Drilled and hardened in a lord's army.","playable":true,"statAdj":{"str":1,"con":1,"int":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"short_sword","leather_armor",{"kind":"gold_coin","count":5}]}
 	},
 	"enemies":{
-		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4},
+		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4,"morale":0},
 		"goblin":{"name":"Goblin","description":"A small humanoid with green skin, big eyes and sharp teeth.","species":"goblin","backgrounds":[[1,["urchin","denizen"]]],"hp":5,"xp":5,"items":[{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]},{"kind":"gold_coin","count":[0,5]}]},
 		"goblin_reaver":{"extends":"goblin","name":"Goblin Reaver","backgrounds":[[1,"reaver"]],"description":"A goblin with a cruel blade.","stats":{"str":12,"con":12},"hp":8,"xp":10,"items":["short_sword",{"kind":"mold_cake","count":[0,2]},{"kind":"mushroom_jerky","count":[0,1]}]},
 		"goblin_archer":{"extends":"goblin","name":"Goblin Archer","description":"A goblin with a short bow, keeping its distance.","backgrounds":[[1,"denizen"]],"stats":{"dex":12},"hp":5,"xp":8,"items":["short_bow",{"kind":"quiver","contents":[{"kind":"arrow","count":20}]}]},

@@ -89,6 +89,8 @@ Rules and attrs are never shown to the player: they're tuned in `data/rules.json
 | `killPer` / `coreKill` (per piece destroyed; the core; times the chance) | 6 / 1000 |
 | `expose` (caution; 0 = reckless) | 12 |
 | `patience` (turns) | 2 |
+| `fight` (caution once a squad is fighting: see [Fight or flight](enemy-ai.md)) | 0.25 |
+| `morale` (% of its band's HP below which a squad flees, if worse off than your pieces near it; 0 = never; an enemy profile's `morale` in place of it) | 20 |
 | `poise` (ending 2 steps away) | 1 |
 | `approach` (per step farther out) | 0.5 |
 | `jump` (cost of a jump) | 0.5 |

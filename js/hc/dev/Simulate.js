@@ -7,8 +7,9 @@
         (your HP at the end of the fights you won, on average, and in % of max), dealt and
         taken (damage, on average), hits and misses (yours and theirs, in %), shots and
         theirShots (attacks past the cells next to the attacker, reaches, throws and
-        shots, a fight on average), groups ({id:count}: what each tier picked), hero (what
-        the hero is and has equipped)}.
+        shots, a fight on average), theirFirst (the turn of the enemies' first attack, on
+        average: a fight's last, if they never attacked), groups ({id:count}: what each
+        tier picked), hero (what the hero is and has equipped)}.
     opts (all optional):
         map        the map whose rules, enemy AI and challengeTable to use ("caverns")
         level      your hero's level (1)
@@ -45,12 +46,14 @@
         terrain    'open' (the default: plain ground) or 'mixed': surfaces scattered
                    round the arena, a sixth each of loose stone, mud and stream (for
                    footing: see Solids.js)
+        hold       the hero holds its ground (Maynard, 12-13: for how readily the enemies
+                   come on): it attacks what it can, but never steps
     
     The hero is played by a simple bot: each of your pieces in turn attacks the enemy next
     to it with the least HP (a step into it: with its swarm too), else makes its best
     attack past the cells next to it (a reach, a shot, or a throw of what it carries but
     hasn't equipped, by expected damage: Attack and Throw), else steps toward the nearest
-    enemy, while it has the points, then the turn ends. It never throws its weapon, picks
+    enemy (unless it holds), while it has the points, then the turn ends. It never throws its weapon, picks
     nothing up and doesn't keep its distance. A better player would do better, so these numbers are on the hard
     side. The arena: no walls, no spawning, and no levelling in the fight beyond what kills
     give. Each row also has aiMs: the enemies' turns' time, on average a turn (ms). */
@@ -62,7 +65,7 @@
         DEFAULTS = {
             map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1,
             rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
-            train:null, favor:null
+            train:null, favor:null, hold:false
         },
         
         // Mixed terrain's surfaces, each with its share of the arena's cells (the rest plain)
@@ -103,9 +106,10 @@
             tiles.piecesMoved = spawns.piecesMoved = spawns.turnEnded = () => {};
             game.revealFixtures = () => {};
             // The combat log, tallied rather than kept
-            const tally = {dealt:0, taken:0, hits:0, misses:0, theirHits:0, theirMisses:0, shots:0, theirShots:0};
+            const tally = {dealt:0, taken:0, hits:0, misses:0, theirHits:0, theirMisses:0, shots:0, theirShots:0, first:null};
             game.logCombat = e => {
                 const yours = e.a?.owner === 'player';
+                if (!yours && e.a && ['hit', 'soak', 'miss'].includes(e.kind)) tally.first ??= game.turn;
                 if (e.kind === 'hit' || e.kind === 'soak') {
                     tally[yours ? 'hits' : 'theirHits']++;
                     tally[yours ? 'dealt' : 'taken'] += e.dmg ?? 0;
@@ -156,7 +160,7 @@
                 for (const p of game.piecesOf('player')) {
                     const going = () => !game.over && game.turn === turn && game.pieces.has(p.id) && game.canMove(p) &&
                         game.piecesOf('enemy').length;
-                    while (going() && heroAct(game, p, tally)) {/* (acts while it can) */}
+                    while (going() && heroAct(game, p, tally, opts.hold)) {/* (acts while it can) */}
                 }
                 if (!game.over && game.turn === turn) game.playerWait();
             }
@@ -211,7 +215,7 @@
                 .join(', ') + ')',
         
         /*  The hero bot's next action (see above). Returns whether it did something. */
-        heroAct = (game, hero, tally) => {
+        heroAct = (game, hero, tally, hold = false) => {
             const moves = game.legalMoves(hero, 'fixed'),
                 // (a move's hits: [{attacker, target}])
                 attacks = moves.filter(m => m.attack && m.hits.some(h => h.target.owner === 'enemy')),
@@ -238,6 +242,7 @@
                 if (done) tally.shots++;
                 return done;
             }
+            if (hold) return false;
             const enemies = game.piecesOf('enemy'),
                 near = c => Math.min(...enemies.map(e => hexDist(c, e))),
                 now = near(hero),
@@ -288,6 +293,7 @@
                     theirHits:percent(sum('theirHits'), sum('theirMisses')),
                     shots:round(sum('shots') / results.length),
                     theirShots:round(sum('theirShots') / results.length),
+                    theirFirst:round(average(results, r => r.tally.first ?? r.turns)),
                     hero:results[0]?.hero ?? '',
                     aiMs:round(sumOf('aiMs') / Math.max(1, sumOf('aiTurns')), 2),
                     groups

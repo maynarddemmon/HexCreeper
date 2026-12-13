@@ -43,6 +43,15 @@
     pieces could shoot (or throw at) one of your pieces, or one that has run out has
     missiles to go after.
     
+    Fight or flight (Maynard, 12-13: see stanceOf): a squad is wary till it has struck one of
+    your pieces, been struck, or run out of patience, and fights from then on, minding its
+    exposure only so much (fight). Once its band is down to a small share of its HP
+    (morale) and worse off than your pieces near it, it flees: away from your pieces,
+    striking only when cornered, till your pieces close in on it (it turns and fights) or
+    it has got away (it holds its ground there till you come near): see rallies. And each
+    piece has its own patience (hover), so one that hangs back near your pieces while the
+    rest of its squad fights comes on.
+    
     A squad leashed to a creature generator (Maynard, 12-11: what one spawned; see
     Spawners.js) goes after only those of your pieces its leash lets it (near the
     generator, or threatening it: Spawners.leashTargets), planning and marching by its
@@ -60,7 +69,15 @@
         
         // How many of its turns a squad wandering near its creature generator rests (see
         // wander).
-        WANDER_REST = 0.5;
+        WANDER_REST = 0.5,
+        
+        // A piece keeps its distance (see standoff, in planSquad) only if the best it could
+        // strike from there is at least this much of what it would next to its target
+        // (Maynard, 12-13: else a goblin with a flask of water hung back to throw it).
+        STANDOFF_SHARE = 0.5,
+        
+        // How a squad stands (see stanceOf: Maynard, 12-13, fight or flight)
+        WARY = 'wary', FIGHT = 'fight', FLIGHT = 'flight';
     
     pkg.SquadAI = new JS.Class('SquadAI', pkg.EnemyAI, {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -82,6 +99,14 @@
                 // steps of a player piece
                 num('footing', 1, 0, 10, 0.1),
                 num('patience', 2, 1, 20),         // turns without a hit before a nearby squad stops minding exposure
+                // fight or flight (Maynard, 12-13: see stanceOf): once a squad is fighting (it
+                // has struck one of your pieces, or been struck, or run out of patience), it
+                // minds exposure (and its footing, and ending 2 off) only this much
+                num('fight', 0.25, 0, 1, 0.05),
+                // a squad whose band is down to this % of its HP, all told, and worse off than
+                // your pieces near it, flees (0: never; its leader's profile's morale in place
+                // of this, if it has one)
+                num('morale', 20, 0, 100),
                 num('poise', 1, 0, 10, 0.1),       // bonus for a piece ending exactly 2 steps away (can strike next turn, can't be hit)
                 num('approach', 0.5, 0, 10, 0.1),  // penalty per step of distance for pieces further away
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
@@ -115,6 +140,90 @@
             there worth harm / approach steps; Infinity where it could well die. */
         hazardCost: function(squad) {
             return this.game.riskStepCost(squad, {hpSteps:this.attrs.harm / Math.max(0.05, this.attrs.approach)});
+        },
+        
+        /*  How squad (its pieces; root, its leader) stands this turn (Maynard, 12-13: fight
+            or flight): FLIGHT if its morale breaks, its band (the pieces spawned with it: see
+            Generators.spawnGroup; or with none, the squad) down to under morale % of its HP
+            all told (its leader's profile's morale, or this AI's: see ATTRS), and worse off
+            (a smaller share of its HP) than your pieces within planRange of it are; else
+            FIGHT once it's engaged (it has struck one of your pieces, or been struck, or run
+            out of patience: see takeTurn); else WARY. */
+        stanceOf: function(root, squad) {
+            const g = this.game,
+                // (A piece without a profile of its own is a creeper: see Characters.giveProfile)
+                morale = pkg.enemies.get(root.enemyId ?? 'creeper')?.morale ?? this.attrs.morale,
+                band = this.bandOf(root, squad),
+                share = root.might > 0 ? band.reduce((n, p) => n + g.hpOf(p), 0) / root.might : 1;
+            if (share * 100 < morale) {
+                const yours = g.piecesOf('player').filter(p => squad.some(q => g.cellDist(p, q) <= this.attrs.planRange)),
+                    max = yours.reduce((n, p) => n + g.maxHpOf(p), 0),
+                    theirs = max > 0 ? yours.reduce((n, p) => n + g.hpOf(p), 0) / max : 1;
+                if (share < theirs) return FLIGHT;
+            }
+            return root.engaged ? FIGHT : WARY;
+        },
+        
+        /*  The pieces of squad's band (root, its leader): those spawned with it, that are
+            left (see Generators.spawnGroup: piece.band), or with none, the squad. */
+        bandOf: function(root, squad) {
+            return root.band != null ? this.game.piecesOf('enemy').filter(p => p.band === root.band) : squad;
+        },
+        
+        /*  Notes what squad's band (see bandOf) has, all told, when it first comes to take a
+            turn: its pieces' max HP (might, on each of them, so a piece that leads what's
+            left of it once its leader is gone has it too), for its morale (see stanceOf).
+            Whether one of your pieces has struck one of its pieces since its last turn
+            (Game.damage: struckOn, the turn; turnWas, on its leader, its last turn's)
+            engages its band (see engage). Returns whether one has from past the cells next
+            to it (shotOn: a shot, a throw, a reach), which it can't answer by keeping out of
+            reach. */
+        noteSquad: function(root, squad) {
+            const g = this.game;
+            if (!(root.might > 0)) {
+                const band = this.bandOf(root, squad),
+                    might = band.reduce((n, p) => n + g.maxHpOf(p), 0);
+                for (const p of band) p.might ??= might;
+                root.might ??= might;
+            }
+            const since = (p, k) => p[k] !== undefined && p[k] > (root.turnWas ?? -Infinity);
+            if (squad.some(p => since(p, 'struckOn'))) this.engage(root, squad);
+            return squad.some(p => since(p, 'shotOn'));
+        },
+        
+        /*  Squad's band (see bandOf) is fighting from now on (see stanceOf): engaged, on
+            each of its pieces, so what's left of it once its leader is gone fights on. */
+        engage: function(root, squad) {
+            for (const p of this.bandOf(root, squad)) p.engaged = true;
+        },
+        
+        /*  The fewest steps from squad's pieces to your pieces (Infinity with none). */
+        nearestOf: function(squad) {
+            const g = this.game, players = g.piecesOf('player');
+            return Math.min(...squad.flatMap(q => players.map(p => g.cellDist(p, q))));
+        },
+        
+        /*  Whether squad, fleeing (see stanceOf), rallies (Maynard, 12-13: else it fled for
+            good, and was chased for good, a step ahead): once your pieces have closed in on
+            it since its last turn (fledTo, on its leader, how near they were as it ended
+            it), it can't shake them off, and turns and fights; once it has got away (none
+            of your pieces within planRange of it, or none of them can see it: see
+            Sight.inSight), it holds its ground there (holds, on its leader), not coming on
+            till you come near it, and fights then. Either way, what its band has left is all
+            it has from then on, for its morale (might). */
+        rallies: function(root, squad) {
+            const g = this.game,
+                near = this.nearestOf(squad),
+                pursued = root.fledTo !== undefined && near < root.fledTo,
+                away = near > this.attrs.planRange || !squad.some(q => g.inSight(q.x, q.y));
+            if (pursued || away) {
+                const band = this.bandOf(root, squad),
+                    left = band.reduce((n, p) => n + g.hpOf(p), 0);
+                for (const p of band) p.might = left;
+                if (away) root.holds = true;
+                delete root.fledTo;
+            }
+            return pursued || away;
         },
         
         // Each squad, nearest the player first.
@@ -157,6 +266,11 @@
                         // them; with none, it wanders near the generator (see wander).
                         const leash = this.game.leashOf(root),
                             targets = leash ? this.game.leashTargets(root) : players;
+                        const shot = this.noteSquad(root, squad),
+                            struck = new Set(); // (the ids of its pieces that strike this turn)
+                        let stance = this.stanceOf(root, squad);
+                        if (stance === FLIGHT && this.rallies(root, squad)) stance = this.stanceOf(root, squad);
+                        root.turnWas = this.game.turn;
                         if (!targets.length) {
                             this.wander(root);
                             continue;
@@ -167,12 +281,18 @@
                                 this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
                         if (near) {
                             // Patience: the longer a nearby squad goes without landing a hit, the
-                            // less it cares about exposure, so it can't hang back forever.
+                            // less it cares about exposure, so it can't hang back forever. Once
+                            // it's fighting, it minds it only so much (fight), not at all just
+                            // after it's been struck from further off (it can't keep out of
+                            // reach of that: see noteSquad), and fleeing, as much as it can (see
+                            // stanceOf).
                             const idle = root.idle || 0,
-                                caution = Math.max(0, 1 - idle / Math.max(1, this.attrs.patience)),
+                                wary = Math.max(0, 1 - idle / Math.max(1, this.attrs.patience)),
+                                flee = stance === FLIGHT,
+                                caution = flee ? 1 : shot ? 0 : stance === FIGHT ? Math.min(wary, this.attrs.fight) : wary,
                                 hpBefore = this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0),
                                 nBefore = this.game.piecesOf('player').length;
-                            let plan = this.planSquad(squad, budget, sf, caution),
+                            let plan = this.planSquad(squad, budget, sf, caution, flee),
                                 next = 0,
                                 fresh = true,
                                 ok = true;
@@ -190,7 +310,7 @@
                                     ok = !fresh && this.game.pieces.has(root.id);
                                     if (ok) {
                                         const rest = this.game.group(root);
-                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution);
+                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution, flee);
                                         next = 0;
                                         fresh = true;
                                     }
@@ -198,6 +318,7 @@
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
                                     if (ok) this.game.endAction();
+                                    if (ok && (a.attack || a.ranged)) struck.add(a.id);
                                     // (A climb failed, so the piece isn't where the plan has it;
                                     // or a flask was thrown, so what's on the ground isn't what
                                     // the plan had: the rest of the turn is planned again, from
@@ -205,7 +326,7 @@
                                     if (ok && this.game.pieces.has(root.id) && (a.splash ||
                                         (m && !m.attack && this.game.pieces.has(pc.id) && (pc.x !== m.x || pc.y !== m.y)))) {
                                         const rest = this.game.group(root);
-                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution);
+                                        plan = this.planSquad(rest, budgetOf(rest), sf, caution, flee);
                                         next = 0;
                                         fresh = true;
                                     }
@@ -214,9 +335,34 @@
                             if (this.game.over) return;
                             const hit = this.game.piecesOf('player').length < nBefore ||
                                 this.game.piecesOf('player').reduce((a, q) => a + this.game.hpOf(q), 0) < hpBefore;
-                            if (this.game.pieces.has(root.id)) root.idle = hit ? 0 : idle + 1;
-                        } else {
+                            if (this.game.pieces.has(root.id)) {
+                                root.idle = hit ? 0 : idle + 1;
+                                // (Fighting from now on, once it has struck, or run out of
+                                // patience: see stanceOf)
+                                if (hit || root.idle >= this.attrs.patience) this.engage(root, this.game.group(root));
+                            }
+                        } else if (stance !== FLIGHT && !root.holds) {
+                            // (Fleeing, or holding its ground once it has got away, it doesn't
+                            // come on: see stanceOf, rallies)
                             this.marchSquad(root, sf, targets);
+                        }
+                        if (this.game.pieces.has(root.id)) {
+                            // Each piece's own patience (Maynard, 12-13): the turns it has
+                            // ended within 2 steps of your pieces without striking (hover), so
+                            // one that hangs back while the rest of its squad fights (a leader,
+                            // 2 off) comes on (see planSquad)
+                            const yours = this.game.piecesOf('player');
+                            for (const p of this.game.group(root)) {
+                                p.hover = struck.has(p.id) || !yours.some(q => this.game.cellDist(p, q) <= 2) ? 0 : (p.hover ?? 0) + 1;
+                            }
+                            // (How near your pieces are as it ends a turn fleeing; near enough
+                            // to plan its turn, it doesn't hold its ground any more: see rallies)
+                            if (stance === FLIGHT) {
+                                root.fledTo = this.nearestOf(this.game.group(root));
+                            } else {
+                                delete root.fledTo;
+                            }
+                            if (near) delete root.holds;
                         }
                     }
                 }
@@ -455,7 +601,14 @@
         // exposure counts the chance of losing it (expose), and a slip's chance, standing up's
         // points as steps of approach, and within 2 steps of a player piece, lying prone's
         // defense as footing. Only where it could well die is out.
-        planSquad: function(squad, budget, field, caution = 1) {
+        //
+        // caution: how much exposure (and footing near your pieces, and ending 2 off) counts,
+        // 0 to 1 (see stanceOf), for each piece less as it has hung back near your pieces
+        // without striking (its own patience: hover, see takeTurn). With flee (Maynard,
+        // 12-13: its morale broken, see stanceOf), the squad tries to get away: each piece
+        // out of reach is worth a step of approach for each step it is from your pieces, not
+        // less, and strikes only if it can't get further from them (cornered).
+        planSquad: function(squad, budget, field, caution = 1, flee = false) {
             const A = this.attrs,
                 ids = squad.map(p => p.id),
                 byId = new Map(squad.map(p => [p.id, p])),
@@ -495,8 +648,12 @@
                     if (!r.enter && !r.ap) return 0;
                     const slip = r.ap > 0 ? this.game.slipChanceAt(byId.get(id), x, y) / 100 : 0;
                     return A.harm * r.enter + A.approach * r.ap / costs.get(id) +
-                        (near ? caution * A.footing * slip * proneDefense : 0);
+                        (near ? care.get(id) * A.footing * slip * proneDefense : 0);
                 },
+                // Piece id's caution: the squad's, less as it has hung back near your pieces
+                // without striking (hover, see takeTurn: its own patience), unless fleeing
+                care = new Map(squad.map(p => [p.id, flee ? caution :
+                    caution * Math.max(0, 1 - (p.hover ?? 0) / Math.max(1, A.patience))])),
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
                 // The cells next to (x, y) (see Terrain.neighbors: through bridges too), once each
@@ -849,6 +1006,18 @@
                     }
                     return b;
                 },
+                // The best piece id could be expected to do striking one of your pieces next
+                // to it (chance times mean, from where it is, unflanked: once), for whether a
+                // strike from further off is worth keeping its distance for (see evaluate)
+                melees = new Map(),
+                meleeOf = id => {
+                    if (!melees.has(id)) {
+                        const p = byId.get(id);
+                        melees.set(id, players.reduce((b, t) => Math.max(b,
+                            chanceOf(p, t, {a:[p.x, p.y], d:[t.x, t.y], flank:0, adj:meleeAdj.get(id)}) * oddsOf(p, t).mean), 0));
+                    }
+                    return melees.get(id);
+                },
                 // The ground cells with missiles each piece uses on them (see
                 // Attacks.missilesNear), within scavenge of it, and how far it is from (x,
                 // y) to where it could pick some up (next to them): Infinity if none.
@@ -928,7 +1097,7 @@
                             const hp = this.game.hpOf(byId.get(id)),
                                 threat = threatTo(st, id, x, y, near),
                                 losing = this.game.parentDeathOf(byId.get(id)) === 'death' ? sub(id).length : 1;
-                            v -= caution * (
+                            v -= care.get(id) * (
                                 A.exposeHit * threat + A.expose * losing * Math.min(1, threat / Math.max(1, hp))
                             );
                         } else {
@@ -936,18 +1105,24 @@
                                 footing = d <= 2 ? Math.max(0, -(this.game.surfaceAt(x, y)?.defenseAdj ?? 0)) : 0,
                                 r = reachIn(st, id),
                                 stash = outOf(st, id) ? stashDist(id, x, y) : Infinity;
-                            if (stash < Infinity) {
+                            if (flee) {
+                                // Fleeing (see stanceOf): the further from your pieces, the
+                                // better, a step as much as one of approach.
+                                v += A.approach * Math.min(d, 30);
+                            } else if (stash < Infinity) {
                                 // Run out: after the nearest missiles it could pick up.
                                 v -= A.approach * stash;
-                            } else if (r > 1 && (shot = bestShot(st, id, x, y))) {
+                            } else if (r > 1 && (shot = bestShot(st, id, x, y)) && shot >= STANDOFF_SHARE * meleeOf(id)) {
                                 // A reach, a throw or a shot: what it could strike from here
                                 // next turn, and only the steps past its reach to go. (With
-                                // nothing to strike from here, it closes in, as any piece.)
+                                // nothing to strike from here, or nothing near what it
+                                // would do next to its target, STANDOFF_SHARE, it closes in, as
+                                // any piece.)
                                 v += A.standoff * A.hit * shot - A.approach * Math.min(Math.max(0, d - r), 30);
                             } else {
-                                v += (d === 2 ? caution * A.poise : 0) - A.approach * Math.min(d, 30);
+                                v += (d === 2 ? care.get(id) * A.poise : 0) - A.approach * Math.min(d, 30);
                             }
-                            v -= caution * A.footing * footing;
+                            v -= care.get(id) * A.footing * footing;
                         }
                     }
                     // Player pieces left flanked, for the strikes to come
@@ -988,7 +1163,14 @@
                         };
                     for (const id of ids) {
                         if (!can(st, id)) continue;
-                        const pc = byId.get(id);
+                        const pc = byId.get(id),
+                            // (Fleeing, it strikes only if it can't get further from your
+                            // pieces: cornered)
+                            [px0, py0] = st.pos.get(id),
+                            away = flee && PIECE_TYPES[pc.type].steps(pc).some(([dx, dy]) => {
+                                const r = this.game.resolveStep(view, id, dx, dy, 'fixed');
+                                return !!r && !r.attack && r.moves.some(([gid, x, y]) => gid === id && fdist(x, y) > fdist(px0, py0));
+                            });
                         // Swapping with a squad piece next to it that has the points: both
                         // spend them.
                         for (const other of ids) {
@@ -1017,7 +1199,7 @@
                                     // each piece is in st: see Combat.moveCost)
                                     cost = !r || seen.has(sig) ? 0 : r.attack ? costs.get(id) :
                                         this.game.moveCost(pc, r, gid => st.pos.get(gid));
-                                if (r && !seen.has(sig) && can(st, id, cost)) {
+                                if (r && !seen.has(sig) && can(st, id, cost) && !(r.attack && away)) {
                                     seen.add(sig);
                                     const action = {id, dx, dy, mode};
                                     if (r.attack) {
@@ -1124,7 +1306,7 @@
                         }
                         // Striking a player piece past the cells next to it (see shotOn): worth
                         // what a strike is (above), less throwWeapon for throwing its weapon.
-                        for (const t of players) {
+                        for (const t of away ? [] : players) {
                             const dist = this.game.cellDist({x:x0, y:y0}, t),
                                 s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t) : null;
                             if (s) {
@@ -1149,7 +1331,7 @@
                         // Throwing a bomb at a player piece (see bombOn): worth what its
                         // splash can be expected to do, to your pieces and the enemies', and
                         // the hit's damage, less the flask.
-                        for (const kit of bombsLeft(st, id)) {
+                        for (const kit of away ? [] : bombsLeft(st, id)) {
                             for (const t of players) {
                                 const dist = this.game.cellDist({x:x0, y:y0}, t),
                                     b = dist > 1 && dist <= kit.reach && there(st, t.id) > 1e-9 ?
@@ -1201,7 +1383,7 @@
                 // pruning even though its first step looks bad on its own.
                 potential = (st, left) => {
                     const best = [];
-                    if (left > 0) {
+                    if (left > 0 && !flee) {
                         for (const id of ids) {
                             if (can(st, id)) {
                                 const [x, y] = st.pos.get(id);

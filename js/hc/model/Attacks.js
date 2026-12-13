@@ -326,8 +326,9 @@
             them: [{kit (see attackKit), src (what it uses up: 'ammo', a thrown item's id,
             'weapon', or null for a reach), count (how many it has: Infinity for a reach),
             item (what's thrown), weaponThrow (it's its weapon), reach (the most hexes
-            off)}]: its weapon's shot (with the ammo for it) or reach, what it has to throw,
-            then its weapon thrown (a spear), last. */
+            off)}]: its weapon's shot (with the ammo for it) or reach, what it has to throw
+            (but what holds things, a flask, unless it's a bomb: see isBomb; Maynard, 12-13: a
+            goblin threw its flask of water), then its weapon thrown (a spear), last. */
         enemyKits: function(p) {
             const out = [],
                 kit = this.attackKit(p),
@@ -341,7 +342,7 @@
             if (kit.melee && kit.melee.range[1] > 1) {
                 out.push({kit:{...kit, ammo:null}, src:null, count:Infinity, reach:kit.melee.range[1]});
             }
-            for (const it of this.throwables(p)) {
+            for (const it of this.throwables(p).filter(i => !i.inventory || this.isBomb(i))) {
                 const t = this.attackKit(p, it),
                     weaponThrow = it === weapon;
                 out.push({
