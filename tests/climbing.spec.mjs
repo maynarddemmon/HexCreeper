@@ -188,6 +188,7 @@ test('a swap isn\'t a climb, and your piece doesn\'t advance up a climb after a 
     await putTops(page, [[1, 0, 10], [-1, 0, 5]]);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
+        g.gameMap.rules.bloodLoss = '0';    // (No ichor spilled: a creeper's would be a harm now, and keep the attacker back)
         g.setGold(100);
         g.playerPlace(1, 0, c);
         g.playerPlace(-1, 0, c);

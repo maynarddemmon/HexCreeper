@@ -248,7 +248,8 @@ test('pools and lava pools are sources of their liquids: what will go in a flask
         out.push(g.playerFill(c, pot.id), g.itemName(pot.inventory.items[0]));
         return out;
     });
-    expect(r).toEqual([['lava', 'salt water'], 'inedible', '', true, 'salt water', 241.25, true, 'lava']);
+    // (Lava can be drunk now, as it hurts: see items.json5, hurts)
+    expect(r).toEqual([['lava', 'salt water'], '', '', true, 'salt water', 241.25, true, 'lava']);
 });
 
 test('drinking and filling take what lies on the cell, till there\'s too little to be a source', async ({page}) => {

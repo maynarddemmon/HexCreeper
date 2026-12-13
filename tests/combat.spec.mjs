@@ -23,6 +23,7 @@ test('a group attack hits with every member in line, for no gold; then the group
     const fwd = await setupRow(page);
     const r = await page.evaluate(fwd => {
         const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.rules.bloodLoss = '0';    // (No ichor spilled: a creeper's would be a harm now, and keep the attacker back)
         for (const p of g.piecesOf('player')) g.addPiece('core', 'enemy', p.x + fwd[0], p.y + fwd[1]);
         const s0 = g.goldHeld(), m = g.findMove(c, c.x + fwd[0], c.y + fwd[1]);
         g.playerAct(c, m.x, m.y);
@@ -50,6 +51,7 @@ test('killing a squad leader destroys the squad and every piece counts as a kill
 test('after a kill the attacker advances, unless that would land on harm', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), d = hc.hex.dirs[1];
+        g.gameMap.rules.bloodLoss = '0';    // (No ichor spilled: a creeper's would be a harm now, and keep the attacker back)
         g.addPiece('core', 'enemy', d[0], d[1]);
         g.playerAct(c, d[0], d[1]);
         const advanced = c.x === d[0] && c.y === d[1];

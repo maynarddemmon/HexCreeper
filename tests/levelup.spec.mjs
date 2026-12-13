@@ -147,6 +147,7 @@ test('a level up plays rings out from the piece, which stay on it (with its text
     // A kill that levels the core up, by stepping onto the enemy: it moves on into the cell.
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 1, 0);
+        g.gameMap.rules.bloodLoss = '0';    // (No ichor spilled: a creeper's would be a harm now, and keep the attacker back)
         e.xpValue = 500;
         c.xp = g.xpRule('xpToLevel', c) - 100;
         g.playerAct(c, 1, 0);
