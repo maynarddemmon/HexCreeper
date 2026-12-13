@@ -392,9 +392,11 @@
                             .map(([id, s]) => [id, {...s}]))
                     };
                 if (p.xpPaid) piece.xpPaid = {damage:p.xpPaid.damage, defend:p.xpPaid.defend};
-                // A named enemy's id and band (see newBand), if it has them and they're usable
+                // A named enemy's id, band (see newBand) and parentDeath (see Game.parentDeathOf),
+                // if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
                 if (!Number.isInteger(piece.band)) delete piece.band;
+                if (!pkg.PARENT_DEATHS.includes(piece.parentDeath)) delete piece.parentDeath;
                 // (An enemy's missiles: see Attacks.noteMissiles)
                 if (Array.isArray(piece.missiles) && piece.missiles.every(k => typeof k === 'string')) {
                     piece.missiles = [...piece.missiles];

@@ -134,7 +134,9 @@
             first. A free cell is open, empty, without a harm tile, at least SPAWN_CLEAR from
             your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
             carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
-            Game.newBand). Returns them, or null if it fits at none of the spots. */
+            Game.newBand), and one with pieces below it its group's parentDeath (see
+            Enemies.js, Game.parentDeathOf). Returns them, or null if it fits at none of the
+            spots. */
         spawnGroup: function(id, spots) {
             const game = this.game,
                 cells = this.mapCells,
@@ -179,6 +181,7 @@
                         const p = cells.addEnemy(px, py, parent < 0 ? null : pieces[parent].id, node.enemyId);
                         p.enemyId = node.enemyId;
                         p.band = band;
+                        if (node.below.length) p.parentDeath = node.parentDeath;
                         pieces.push(p);
                     }
                     game.recomputeRanks();

@@ -763,7 +763,10 @@
 	// is a list of nodes, each an enemy's id (one piece, on its own), {"<enemy id>":[nodes]}
 	// for an enemy with those linked below it, or a group's id, standing for all its trees
 	// (so a group can't have nodes below it). An id names an enemy or a group, not both. A
-	// spawn generator's table can name either (see js/hc/model/Enemies.js).
+	// spawn generator's table can name either (see js/hc/model/Enemies.js). "parentDeath":
+	// what happens to the pieces linked to one of its pieces when it dies, "detach" (if not
+	// given: they're let go, each leading what's below it) or "death" (they die with it);
+	// each node by its own group's.
 	"enemyGroups":{
 		"goblin_pair":{
 			"name":"Goblin Pair",

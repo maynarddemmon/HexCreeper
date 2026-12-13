@@ -27,7 +27,7 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, rollD100} = pkg,
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, PARENT_DEATHS, rollD100} = pkg,
         
         /*  What a piece of yours can do on the board on its turn, by id: a move (a click or a
             key), and what the piece menu's items of the same ids do (see App.js, menuItems).
@@ -557,9 +557,9 @@
         
         // A piece has lost shown HP points (its HP already down: see damage, and
         // Needs.changeHp); returns the list of pieces destroyed (empty if it survived:
-        // it's destroyed at its min HP). Destroying a piece also destroys everything
-        // linked below it, each leaving its remains where it was (see
-        // Items.leaveRemains). Killed by attacker, a piece of yours, with skill (the id of
+        // it's destroyed at its min HP). Destroying a piece also destroys what dies with it
+        // (see diesWith: what's linked below it, or nothing, the pieces linked to it let
+        // go), each leaving its remains where it was (see Items.leaveRemains). Killed by attacker, a piece of yours, with skill (the id of
         // the skill it struck the blow with), that skill earns their kill share (see
         // Skills.killXp), once the action is over, with the other kills of the action
         // (see Skills.settleXp); killed by anything else (a harm), no one does.
@@ -567,8 +567,12 @@
             this.breakRest(target); // (being hurt ends a rest: see Needs.js)
             this.fx(target.x, target.y, `-${shown}`, '--dmg', {flash:true, bump:attacker ? {from:attacker} : null});
             if (!target.vitals.hp.isEmpty()) return [];
-            const lost = this.group(target),
+            const lost = this.diesWith(target),
                 col = target.owner === 'player' ? '--core' : '--enemy';
+            // (Let go: each the top of its own squad, with what's below it)
+            if (this.parentDeathOf(target) !== 'death') {
+                for (const q of this.pieces.values()) if (q.parentId === target.id) q.parentId = null;
+            }
             this.logCombat({kind:'destroyed', d:this.whoOf(target), linked:lost.length - 1});
             for (const g of lost) {
                 this.removePiece(g);
@@ -594,6 +598,17 @@
             }
             return lost;
         },
+        
+        /*  What happens to the pieces linked to piece p when it dies (one of
+            PARENT_DEATHS: Maynard, 12-12): an enemy's its group's (piece.parentDeath: see
+            Enemies.js), "detach" if it doesn't say; one of yours, "death". */
+        parentDeathOf: function(p) {
+            return p.owner === 'player' ? 'death' : PARENT_DEATHS.includes(p.parentDeath) ? p.parentDeath : PARENT_DEATHS[0];
+        },
+        
+        /*  The pieces that die with piece p (it first): all linked below it, if what happens
+            to them is death (see parentDeathOf), else only it. */
+        diesWith: function(p) {return this.parentDeathOf(p) === 'death' ? this.group(p) : [p];},
         
         // ---- Tiles ----
         // Your pieces have moved (or one was placed): the tiles they now need, the fixtures

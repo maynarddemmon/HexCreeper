@@ -32,10 +32,11 @@ test('a group attack hits with every member in line, for no gold; then the group
     expect(r).toEqual({hits:3, gained:0, left:0, at:fwd});
 });
 
-test('killing a squad leader destroys the squad and every piece counts as a kill', async ({page}) => {
+test('killing a squad leader whose group says death destroys the squad and every piece counts as a kill', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs, d = D[0];
         const lead = g.addPiece('core', 'enemy', d[0], d[1]);
+        lead.parentDeath = 'death';
         const far = D.map(([dx, dy]) => ({x:lead.x + dx, y:lead.y + dy})).filter(q => hc.hexDist(q, c) > 1 && !g.pieceAt(q.x, q.y));
         g.addPiece('core', 'enemy', far[0].x, far[0].y, lead.id);
         g.addPiece('core', 'enemy', far[1].x, far[1].y, lead.id);
@@ -46,6 +47,45 @@ test('killing a squad leader destroys the squad and every piece counts as a kill
         return {kills:g.kills - k0, left:g.piecesOf('enemy').length};
     });
     expect(r).toEqual({kills:3, left:0});
+});
+
+test('killing a squad leader that detaches (the default) lets go of those linked to it: each its own squad, with what\'s below it (Maynard, 12-12)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs, d = D[0], out = {};
+        const lead = g.addPiece('core', 'enemy', d[0], d[1]),
+            far = D.map(([dx, dy]) => ({x:lead.x + dx, y:lead.y + dy})).filter(q => hc.hexDist(q, c) > 1 && !g.pieceAt(q.x, q.y)),
+            a = g.addPiece('core', 'enemy', far[0].x, far[0].y, lead.id),
+            b = g.addPiece('core', 'enemy', far[1].x, far[1].y, lead.id),
+            under = D.map(([dx, dy]) => ({x:b.x + dx, y:b.y + dy})).find(q => !g.pieceAt(q.x, q.y) && hc.hexDist(q, c) > 1),
+            kid = g.addPiece('core', 'enemy', under.x, under.y, b.id);
+        g.recomputeRanks();
+        out.before = [g.parentDeathOf(lead), g.parentDeathOf(c), g.diesWith(lead).length];
+        g.setHp(lead, 1);
+        const k0 = g.kills;
+        g.playerAct(c, lead.x, lead.y);
+        out.after = {kills:g.kills - k0, left:g.piecesOf('enemy').length, linked:g.combatLog.find(e => e.kind === 'destroyed').linked,
+            parents:[a.parentId, b.parentId, kid.parentId === b.id]};
+        return out;
+    });
+    expect(r.before).toEqual(['detach', 'death', 1]);
+    expect(r.after).toEqual({kills:1, left:3, linked:0, parents:[null, null, true]});
+});
+
+test('a group\'s parentDeath: detach if not given, death, nothing else; each node by its own group\'s, which spawning gives its leaders', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {},
+            deaths = trees => trees.map(t => [t.enemyId, t.parentDeath, deaths(t.below)]);
+        out.parse = [undefined, 'death', 'detach', 'bogus'].map(v =>
+            hc.enemyGroups.parse({members:['goblin'], ...v === undefined ? {} : {parentDeath:v}}, 'x')?.parentDeath ?? null);
+        hc.enemyGroups.get('goblin_trio').parentDeath = 'death';
+        out.pack = deaths(hc.enemyTrees('goblin_pack')).map(([id, death, below]) => [id, death, below.map(([kid, d]) => [kid, d])]);
+        const pieces = g.gameMap.spawnGenerator.spawnGroup('goblin_trio', [[6, 0], [6, 3], [-6, 0]]);
+        out.spawned = pieces.map(p => [p.enemyId, p.parentDeath ?? null]);
+        return out;
+    });
+    expect(r.parse).toEqual(['detach', 'death', 'detach', null]);
+    expect(r.pack).toEqual([['goblin_reaver', 'detach', [['goblin_reaver', 'death'], ['goblin_reaver', 'death'], ['goblin_reaver', 'death']]]]);
+    expect(r.spawned).toEqual([['goblin_reaver', 'death'], ['goblin', null], ['goblin', null]]);
 });
 
 test('after a kill the attacker advances, unless that would land on harm', async ({page}) => {
@@ -307,9 +347,10 @@ test('a multi-kill: the kills of one action give each killer the multiKillBonusX
         const g = hc.app.game, c = g.getPlayerCore(), mine = g.piecesOf('player');
         Object.assign(g.gameMap.rules, {xpToLevel:'1000', childXPBonus:'0', parentXPShare:'0'}); // (no sharing)
         // Your three pieces in a row, each with an enemy in front, worth 5 xp; the middle
-        // one's has two more linked below it, out of the way.
+        // one's has two more linked below it, out of the way, that die with it.
         for (const p of mine) g.addPiece('core', 'enemy', p.x + fwd[0], p.y + fwd[1]).xpValue = 500;
         const lead = g.pieceAt(c.x + fwd[0], c.y + fwd[1]);
+        lead.parentDeath = 'death';
         for (const [x, y] of [[c.x + 2 * fwd[0], c.y + 2 * fwd[1]], [c.x + 3 * fwd[0], c.y + 3 * fwd[1]]]) g.addPiece('core', 'enemy', x, y, lead.id).xpValue = 500;
         g.recomputeRanks();
         for (const p of mine) p.xp = 0;

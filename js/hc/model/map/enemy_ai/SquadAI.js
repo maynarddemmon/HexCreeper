@@ -744,11 +744,13 @@
                         }
                         if (near.length) {
                             // What the player can be expected to do to it next turn, and the
-                            // chance of losing it (and what's linked below it).
+                            // chance of losing it (and what's linked below it, if that dies
+                            // with it: see Game.parentDeathOf).
                             const hp = this.game.hpOf(byId.get(id)),
-                                threat = threatTo(st, id, x, y, near);
+                                threat = threatTo(st, id, x, y, near),
+                                losing = this.game.parentDeathOf(byId.get(id)) === 'death' ? sub(id).length : 1;
                             v -= caution * (
-                                A.exposeHit * threat + A.expose * sub(id).length * Math.min(1, threat / Math.max(1, hp))
+                                A.exposeHit * threat + A.expose * losing * Math.min(1, threat / Math.max(1, hp))
                             );
                         } else {
                             const d = fdist(x, y),
