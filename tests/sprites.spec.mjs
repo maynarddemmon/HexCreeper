@@ -124,6 +124,7 @@ test('a token shows its species\' picture inside its border; without one, or if 
         };
         hc.species.get('goblin').images = ['creature/goblin_0'];
         hc.species.get('creeper').images = ['creature/none'];
+        hc.species.get('kobold').images = [];   // (none, whatever pictures the data gives it)
         // A goblin, a creeper (its picture missing) and a kobold (none), level 1 (no symbol)
         const pieces = ['goblin', 'creeper', 'kobold'].map((species, i) => {
             const p = g.addPiece('core', 'enemy', c.x + 2 + i, c.y);
