@@ -63,7 +63,6 @@
             
             fontFamilyMono:'SpaceMono, ui-monospace, monospace',
             
-            colorHeaderBg:'var(--header-bg)',
             colorHeaderText:'var(--header-text)',
             colorPanel:'var(--dlg-bg)',
             colorMenu:'var(--menu-bg)',

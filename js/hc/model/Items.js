@@ -1025,6 +1025,7 @@
             liquid, or something that dissolves, joins the liquid there (see _joins), used
             up. Returns why it couldn't (see addProblem), or '' if it did. */
         addItem: function(holder, it, force = false) {
+            this.rememberGround(holder);
             const loop = holder.kind !== undefined && this.holdsItem(it, holder),
                 problem = force ? (loop ? 'loop' : '') : this.addProblem(holder, it);
             if (!problem && this._joins(holder, it)) {
@@ -1064,6 +1065,7 @@
             fluids: see Liquids.splitLiquid; of what a stack is soaked with, their share: see
             Absorbents.js). */
         takeOut: function(holder, it, count = it.count) {
+            this.rememberGround(holder);
             const items = holder.inventory.items;
             let retval = it;
             if (count < it.count && this.isLiquid(it)) {
@@ -1211,6 +1213,39 @@
                 };
             });
             return {icons, plain};
+        },
+        
+        /*  What lies on the ground at (x, y) as your pieces last saw it (Maynard, 12-13: a
+            corpse rotting to bones while they slept): out of sight, with fog of war, as it
+            was then if it's changed since (see rememberGround), so it's drawn and named as
+            it was till it's seen again (undefined if there was nothing); else as it is (see
+            groundAt). Out of sight as the view last worked it out (see
+            Sight.cellsInSight). k: its key, if it's at hand. */
+        seenGroundAt: function(x, y, k = this.key(x, y)) {
+            const w = this.world, rg = w.rememberedGround, sight = this._sight;
+            if (rg.size && rg.has(k) && pkg.cfg.VISION.fog && !this.over && sight && !sight.has(k)) {
+                const g = rg.get(k);
+                return g.inventory.items.length ? g : undefined;
+            }
+            return w.ground.get(k);
+        },
+        
+        /*  What lies on a cell's ground (holder: anything else, nothing) is about to change
+            (see addItem, takeOut): out of your pieces' sight but seen before, with fog of
+            war, what was there is kept, unless it already is (see seenGroundAt): the things
+            there (not what's in them), or nothing. Once it's in sight again, it's let go
+            (see Sight.cellsInSight). */
+        rememberGround: function(holder) {
+            if (holder.owner !== undefined || holder.kind !== undefined || holder.x === undefined ||
+                !pkg.cfg.VISION.fog || this.over) return;
+            const w = this.world, k = this.key(holder.x, holder.y);
+            if (w.rememberedGround.has(k) || w.ground.get(k) !== holder || !w.seenCells.has(k)) return;
+            const sight = this.cellsInSight();
+            if (!sight || sight.has(k)) return;
+            w.rememberedGround.set(k, {
+                x:holder.x, y:holder.y,
+                inventory:{items:holder.inventory.items.map(({inventory:_inside, ...it}) => structuredClone(it))}
+            });
         },
         
         /*  What's on the ground at (x, y), a holder ({x, y, inventory}), or undefined if

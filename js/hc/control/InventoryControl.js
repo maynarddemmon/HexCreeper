@@ -259,8 +259,11 @@
                     title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
                     load:() => encumbranceShown(p),
                     gold:() => ({held:game.countOf(p, ITEM_GOLD), total:game.goldHeld()}),
-                    describe:() => {
-                        const tops = game.reachHolders(p),
+                    describe:moving => {
+                        // (The open ground next to p with nothing on it, only to transfer
+                        // something to: Maynard, 12-13, see Reach.reachHolders)
+                        const transferring = !!moving && !moving.fill && !moving.soak && !moving.wring,
+                            tops = game.reachHolders(p, {empty:transferring}),
                             party = tops.filter(top => top.ref.startsWith('party:'));
                         // (Below p, down a climb, somewhere to put things, what's there out of
                         // reach: see Reach.reachHolders)

@@ -110,6 +110,10 @@
             remembered  key -> the terrain record of a cell as your pieces last saw it (null:
                         plain ground), for one out of sight what lies on which has changed
                         since (see Terrain.seenTerrainAt)
+            rememberedGround  key -> what lay on a cell's ground as your pieces last saw it
+                        ({x, y, inventory}: the things there, not what's in them; nothing
+                        there, none), for one out of sight whose ground has changed since
+                        (see Items.seenGroundAt)
             gases       key -> {x, y, parts:{gas id:density}}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
@@ -146,6 +150,7 @@
             this.quietAt = new Map();
             this.currents = new Map();
             this.remembered = new Map();
+            this.rememberedGround = new Map();
             this.gases = new Map();
         }
         

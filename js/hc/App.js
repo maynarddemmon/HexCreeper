@@ -8,7 +8,6 @@
         logTxt,
         gameView,
         
-        endTurnBtn,
         centerBtn, // on while the camera's following the selected piece (see follow)
         logBtn, // on while the combat log shows (see toggleLog)
         pieceMenu,
@@ -41,7 +40,7 @@
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
-                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderBg, colorHeaderText,
+                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderText,
                 fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
             },
             cfg:{
@@ -821,6 +820,7 @@
         HUD_BAR_WIDTH = 120,
         HUD_BAR_HEIGHT = 6,
         HUD_VALUE_X = HUD_LABEL_WIDTH + HUD_GAP, // where a line's value starts (a bar, on a bar's line)
+        HUD_TURN_GAP = 4, // between the selected piece and the turn (see TurnBtn)
         
         /*  A line of the info panel: its label, right aligned (so the labels line up at
             their right), and after it its value, left aligned (so the values line up at
@@ -853,6 +853,51 @@
             // (Only if it's changed: setting the text costs a layout, and it's asked each
             // frame: see InfoPanel.update)
             update: function(text) {setText(this._value, text);}
+        }),
+        
+        /*  The turn, in the info panel, which ends it (Maynard, 12-13: it was End Turn in
+            the header): "turn 12", or "End Turn" while it's under the pointer, pressed or
+            focused (by Tab: a click lets the focus go, so it doesn't stay so till something
+            else is clicked); Enter, or a click, ends the turn (as Space does anywhere).
+            Named End Turn for screen readers (and tests). Not once the game's over. */
+        TurnBtn = new JSClass('TurnBtn', Btn, {
+            initNode: function(parent, attrs) {
+                attrs.buttonType = 'underline';
+                attrs.textColor ??= colorAccent;
+                attrs.fontFamily = fontFamilyMono;
+                attrs.fontSize = fontSizeMedium;
+                attrs.fontWeight = 'normal';
+                attrs.tooltip = i18n('tip-end-turn');
+                this.callSuper(parent, attrs);
+                this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
+                this.getIDE().setAttribute('aria-label', i18n('btn-end-turn'));
+            },
+            
+            /*  The turn it shows, n. */
+            setTurn: function(n) {
+                if (this._turn !== n) {
+                    this._turn = n;
+                    this.showLabel();
+                }
+            },
+            
+            /*  "End Turn" while it's under the pointer, pressed or focused; else the turn. */
+            showLabel: function() {
+                const ending = !this.disabled && (this.focused || this.mouseOver || this.mouseDown);
+                this.setTextAndFit(ending ? i18n('btn-end-turn') : i18n('info-turn-value', this._turn ?? ''));
+            },
+            
+            /** @overrides (Its label goes with its state: see showLabel) */
+            updateUI: function() {
+                this.callSuper();
+                if (this.inited) this.showLabel();
+            },
+            
+            doActivated: function() {
+                const clicked = this.mouseOver;
+                endTurn();
+                if (clicked) this.getIDE().blur();
+            }
         }),
         
         /*  A line of the info panel for one of the selected piece's numbers: its label, a
@@ -952,6 +997,10 @@
                 self.getIDS().pointerEvents = 'none'; // Let clicks go through to the map.
                 
                 self.selected = new HudLine(self, {label:i18n('info-selected'), valueColor:colorAccent});
+                self.turnBtn = new TurnBtn(self.selected, {x:HUD_VALUE_X, y:-2});
+                
+                new View(self, {height:padding/2});
+                
                 // (Colors as the bars by the pieces: see index.html.)
                 self.bars = Object.fromEntries([
                     ['ap', '--ap-bar'], ['hp', '--hp-bar'], ...NEEDS.map(n => [n, `--${n}-bar`]),
@@ -984,7 +1033,7 @@
                     // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
                     const name = sel.id === game.playerCoreId || sel.name ? logName(game.whoOf(sel), true) :
                         i18n(sel.parentId ? 'info-linked' : 'info-detached');
-                    self.selected.update(i18n('info-selected-value', name, sel.level, game.turn));
+                    self.selected.update(i18n('info-selected-value', name, sel.level));
                     // AP, with a dash at each whole point
                     const pool = game.apMax(sel),
                         dashes = [];
@@ -1018,7 +1067,19 @@
                     const toLevel = game.xpRule('xpToLevel', sel);
                     show(bars.xp, sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
                 } else {
-                    self.selected.update(i18n('info-turn-value', game.turn));
+                    self.selected.update('');
+                }
+                // The turn, after the rest (see TurnBtn), as far along as its text goes (worked
+                // out only when it changes, or once the fonts are in)
+                const value = self.selected._value, turnBtn = self.turnBtn,
+                    after = value.text + '|' + document.fonts?.status;
+                turnBtn.setTurn(game.turn);
+                turnBtn.setDisabled(game.over);
+                if (self._turnAfter !== after) {
+                    self._turnAfter = after;
+                    const range = document.createRange();
+                    range.selectNodeContents(value.getIDE());
+                    turnBtn.setX(HUD_VALUE_X + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
                 }
                 for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
@@ -1087,7 +1148,7 @@
             gameView = appView.gameView = new pkg.GameView(appView, {
                 percentOfParentWidth:100, percentOfParentHeight:100
             }, [M.SizeToParent]);
-            appView.buildHdrView(new WideView(appView, {bgColor:colorHeaderBg, height:HEADER_HEIGHT, pointerEvents:'none'}));
+            appView.buildHdrView(new WideView(appView, {height:HEADER_HEIGHT, pointerEvents:'none'}));
             
             const hudY = HEADER_HEIGHT + padding;
             infoPanel = new InfoPanel(appView, {x:padding, y:hudY});
@@ -1196,11 +1257,9 @@
             
             new PlainText(hdrView, {text:i18n('game-title'), fontSize:fontSizeVeryLarge, fontWeight:'bold', fontFamily:fontFamilyMono});
             
-            new Spacer(hdrView);
+            new PlainText(hdrView, {text:ICON_SEPARATOR});
             
-            endTurnBtn = new Btn(hdrView, {buttonType:'solid', text:i18n('btn-end-turn'), fontSize:fontSizeMedium, tooltip:i18n('tip-end-turn')}, [{
-                doActivated:endTurn
-            }]);
+            // (End Turn is the turn, in the info panel: see TurnBtn)
             // (On while the camera's following the selected piece: see update)
             centerBtn = new ToggleIconBtn(hdrView, {
                 icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
@@ -1259,7 +1318,6 @@
         update: () => {
             const gameOver = game.over;
             
-            endTurnBtn.setDisabled(gameOver);
             centerBtn.setOn(V.following());
             logBtn.setOn(pkg.cfg.COMBAT_LOG);
             // (Not till the saveLockout rule's turns have gone by since the last save: see
@@ -1609,8 +1667,9 @@
                 // (Choosing something, keys don't move it or open its menu)
                 if (V.mode) return;
                 if (k === 'Enter') {
-                    // Opens the selected piece's menu, its first item focused.
-                    if (game.getSelected()) {
+                    // Opens the selected piece's menu, its first item focused; but on the
+                    // turn, focused, it's End Turn's (see TurnBtn)
+                    if (game.getSelected() && e.target !== infoPanel?.turnBtn.getIDE()) {
                         handled();
                         V.menuOpen = true;
                         this.update(); // shows it now, so it can take the focus

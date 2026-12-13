@@ -29,7 +29,9 @@
             kept), and the fixtures you know of with an inventory on its cell or next to it
             ('fixture:x,y'), open if they can be got at now (see fixtureOpen; a shop, with
             shop, never: what's in it is bought, see Trade.js), the ground
-            next to it where there's something ('near:x,y': all of it), and your other pieces
+            next to it where there's something ('near:x,y': all of it; with empty, the open
+            ground with nothing on it too, marked empty, somewhere to put things: Maynard,
+            12-13, see InventoryControl, Transfer), and your other pieces
             next to it ('party:id': what they carry; what they have equipped stays theirs,
             as what's worn on a corpse: see moveProblem). dir: where it is, an index into
             hex.dirs, or -1 for p's own cell. Not on a cell next to it out of reach (see
@@ -37,7 +39,7 @@
             down's, with down: only somewhere to put things (nothing in it can be got at),
             its ground too with nothing on it, if it's open (kept once something's put
             there: see _move). */
-        reachHolders: function(p) {
+        reachHolders: function(p, {empty = false} = {}) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
                 {ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}}}
@@ -60,9 +62,10 @@
             // What's on the ground next to it
             for (const {x, y, at} of around) {
                 const g = at ? this.groundAt(x, y) : null;
-                if (at && (g?.inventory.items.length || (at.down && this.isOpen(x, y)))) {
+                const bare = !g?.inventory.items.length && !at?.down;
+                if (at && (g?.inventory.items.length || ((at.down || empty) && this.isOpen(x, y)))) {
                     const holder = g ?? {x, y, inventory:{items:[]}};
-                    out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at});
+                    out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at, ...bare ? {empty:true} : {}});
                 }
             }
             // Your pieces next to it (each by how tall it is, feet to head)
@@ -101,7 +104,8 @@
                 const found = this.reachItem(p, ref);
                 retval = found?.item.inventory ? found.item : null;
             } else {
-                const top = this.reachHolders(p).find(t => t.ref === ref);
+                // (The empty ground next to it too: somewhere to put things)
+                const top = this.reachHolders(p, {empty:true}).find(t => t.ref === ref);
                 retval = top?.open && !(taking && top.down) ? top.holder : null;
             }
             return retval;

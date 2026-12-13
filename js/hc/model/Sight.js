@@ -71,9 +71,11 @@
                     }
                 }
                 for (const k of sight) this.gameMap.seenCells.add(k);
-                // (What's remembered of a cell in sight is let go: see Terrain.seenTerrainAt)
-                const {remembered} = this.world;
+                // (What's remembered of a cell in sight is let go: see Terrain.seenTerrainAt,
+                // Items.seenGroundAt)
+                const {remembered, rememberedGround} = this.world;
                 if (remembered.size) for (const k of sight) remembered.delete(k);
+                if (rememberedGround.size) for (const k of sight) rememberedGround.delete(k);
                 this._sight = sight;
                 this._sightKey = sightKey;
             }

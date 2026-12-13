@@ -120,7 +120,7 @@ myt.I18N.setDictionary({
 "info-map":"Map",
 "info-goal-elsewhere":"$0: $1",
 "info-selected":"Selected",
-"info-selected-value":"$0 · level $1 · turn $2",
+"info-selected-value":"$0 · level $1 ·",
 "info-turn-value":"turn $0",
 "info-linked":"Linked piece",
 "info-detached":"Detached piece",

@@ -176,6 +176,8 @@
                 // (What your pieces last saw on cells out of sight that have changed since,
                 // records, and those that were plain ground: see Terrain.seenTerrainAt)
                 ...this.rememberedToObj(m),
+                // (And what lay on the ground there: see Items.seenGroundAt)
+                rememberedGround:[...this.world.of(this.world.rememberedGround, m)].map(g => structuredClone(g)),
                 // (What ran through its cells, for the view: see World.currents)
                 currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
@@ -297,6 +299,13 @@
             for (const k of unpackKeys(o.settling)) world.settling.add(k);
             this.quietFromObj(o.quiet, m, world);
             this.rememberedFromObj(o, m, world);
+            // (What your pieces last saw on the ground out of sight: see Items.seenGroundAt;
+            // none from a save from before it)
+            for (const g of isArr(o.rememberedGround) ? o.rememberedGround : []) {
+                if (isNum(g?.x) && isNum(g.y) && isInventory(g.inventory) && m.has(g.x, g.y)) {
+                    world.rememberedGround.set(this.key(g.x, g.y), structuredClone(g));
+                }
+            }
             this.currentsFromObj(o.currents, m, world);
             this.gasesFromObj(o.gases, m, world);
             m.objectives = defs.map(obj => {

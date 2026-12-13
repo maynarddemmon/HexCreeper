@@ -788,7 +788,7 @@
                     .filter(([dq, dr, ox, oy]) => (dq || dr) && ox * ux + oy * uy < 0.2 &&
                         Math.abs(ox * uy - oy * ux) < 2 * HEX_RADIUS) : [],
                 fog = css('--fog'),
-                {fixtures, teleporters, ground} = game.world,
+                {fixtures, teleporters} = game.world,
                 pts = new Float64Array(12),
                 // (The ramps and bridges among them, drawn after them: see below)
                 onDecks = [],
@@ -890,7 +890,9 @@
                     key = pkg.cellKey(x, y),
                     fixture = fixtures.get(key),
                     port = teleporters.get(key),
-                    lying = ground.get(key),
+                    // (What lies on it: out of sight, as it was last seen, see
+                    // Items.seenGroundAt)
+                    lying = game.seenGroundAt(x, y, key),
                     marks = V.marks?.get(key),
                     kind = kindOf(t),
                     wall = kind === 'wall',

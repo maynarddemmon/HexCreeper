@@ -3,23 +3,43 @@ import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, T
 
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
-test('the header has every button, and End Turn ends the turn, which the info panel shows', async ({page}) => {
+test('the header has every button; the turn, in the info panel, is End Turn', async ({page}) => {
     await startGame(page);
     const headerHeight = await page.evaluate(() => hc.cfg.HEADER_HEIGHT);
-    for (const name of ['End Turn', 'Center', 'Combat log', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
+    for (const name of ['Center', 'Combat log', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
         await expect(button(page, name)).toBeVisible();
         expect((await button(page, name).boundingBox()).y).toBeLessThan(headerHeight);
     }
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 1), {exact:true})).toBeVisible();
-    await button(page, T('btn-end-turn')).click();
+    // The turn, after the selected piece, in the info panel (Maynard, 12-13: End Turn was in
+    // the header); "End Turn" under the pointer, or focused
+    const endTurn = button(page, T('btn-end-turn')),
+        selected = page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true});
+    await expect(selected).toBeVisible();
+    await expect(endTurn).toHaveText(T('info-turn-value', 1));
+    const [a, b] = [await selected.boundingBox(), await endTurn.boundingBox()];
+    expect(b.y).toBeGreaterThan(headerHeight);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(4);
+    expect(b.x).toBeGreaterThan(a.x + 20);
+    await endTurn.hover();
+    await expect(endTurn).toHaveText(T('btn-end-turn'));
+    await endTurn.click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(2);
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 2), {exact:true})).toBeVisible();
+    await page.mouse.move(600, 600);
+    await expect(endTurn).toHaveText(T('info-turn-value', 2));
+    // Focused (Tab, say), "End Turn" too; Enter ends the turn
+    await endTurn.focus();
+    await expect(endTurn).toHaveText(T('btn-end-turn'));
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBe(3);
+    await endTurn.blur();
+    await expect(endTurn).toHaveText(T('info-turn-value', 3));
     // With nothing selected, just the turn
     await page.evaluate(() => {
         hc.app.game.selectedId = null;
         hc.view.draw();
     });
-    await expect(page.getByText(T('info-turn-value', 2), {exact:true})).toBeVisible();
+    await expect(selected).toHaveCount(0);
+    await expect(endTurn).toHaveText(T('info-turn-value', 3));
 });
 
 test('the Inventory shows the piece\'s gold and all your pieces\', "held / total", at the top right, level with the load bar', async ({page}) => {
@@ -468,7 +488,7 @@ test('the info panel: the map on a line (its seed is in Settings), then the sele
     const [map, maxHp, maxThirst] = r;
     await expect(page.getByText(map, {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(/seed/i).filter({visible:true})).toHaveCount(0);
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     for (const label of ['AP', 'HP', 'Thirst', 'Hunger', 'Fatigue', 'XP']) await expect(bar(label)).toBeVisible();
     await expect(bar('HP')).toContainText(`1/${maxHp}`);
@@ -484,7 +504,7 @@ test('the info panel: the map on a line (its seed is in Settings), then the sele
         g.pieceAt(x, y).parentId = null;
         hc.view.draw();
     });
-    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1), {exact:true})).toBeVisible();
 });
 
 test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {

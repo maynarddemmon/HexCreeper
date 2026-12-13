@@ -288,6 +288,61 @@ test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color'
     expect(red).toBeGreaterThan(0x55);
 });
 
+test('out of sight, what lies on the ground is as your pieces last saw it: a corpse that rots while they sleep is a corpse till they wake', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            shown = () => (g.seenGroundAt(2, 0)?.inventory.items ?? []).map(it => it.kind),
+            there = () => (g.groundAt(2, 0)?.inventory.items ?? []).map(it => it.kind),
+            corpse = put(2, 0, 'corpse');
+        g.addItem(corpse, g.makeItem('dagger'), true);
+        g.cellsInSight();
+        const out = {seen:shown()};
+        // Asleep, it sees nothing: the corpse rots to bones, a rock's dropped there, and
+        // something lands where it's never seen
+        g.addEffect(c, hc.EFFECT_SLEEPING, 5);
+        g.decayItem(corpse, g.itemKind(corpse).decay);
+        put(2, 0, 'rock');
+        put(30, 0, 'rock');
+        g.cellsInSight();
+        out.asleep = {shown:shown(), there:there(), never:g.world.rememberedGround.has(g.key(30, 0))};
+        // (What's kept is what lay there, not what was in it)
+        out.kept = g.world.rememberedGround.get(g.key(2, 0)).inventory.items.map(it => [it.kind, !!it.inventory]);
+        // Awake, as it is
+        g.removeEffect(c, hc.EFFECT_SLEEPING);
+        g.cellsInSight();
+        out.awake = shown();
+        out.left = g.world.rememberedGround.size;
+        // In sight, nothing's kept
+        put(2, 0, 'rock');
+        out.inSight = g.world.rememberedGround.size;
+        return out;
+    });
+    expect(r.seen).toEqual(['corpse']);
+    expect(r.asleep.shown).toEqual(['corpse']);
+    expect(r.asleep.there).toEqual(['bones', 'dagger', 'rock']);
+    expect(r.asleep.never).toBe(false);
+    expect(r.kept).toEqual([['corpse', false]]);
+    expect(r.awake).toEqual(['bones', 'dagger', 'rock']);
+    expect(r.left).toBe(0);
+    expect(r.inSight).toBe(0);
+});
+
+test('what lies on the ground as last seen is saved', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), corpse = put(2, 0, 'corpse');
+        g.cellsInSight();
+        g.addEffect(c, hc.EFFECT_SLEEPING, 5);
+        g.decayItem(corpse, g.itemKind(corpse).decay);
+        const saved = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.reset();
+        g.importFromObj(saved);
+        g.cellsInSight();
+        return [g.isAsleep(g.getPlayerCore()), (g.seenGroundAt(2, 0)?.inventory.items ?? []).map(it => it.kind),
+            g.groundAt(2, 0).inventory.items.map(it => it.kind)];
+    });
+    expect(r).toEqual([true, ['corpse'], ['bones']]);
+});
+
 test('drawn: coins in a cell\'s top right, a skull in its bottom left, the diamond only beside something with no icon', async ({page}) => {
     const r = await page.evaluate(() => {
         const V = hc.view;

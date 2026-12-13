@@ -209,7 +209,9 @@
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows it. opts:
                 title
-                describe()  what to show: [{ref, title, totals, open, expanded, rows}], a
+                describe(moving)  what to show (moving: what's being moved, transferred, or
+                    filled, soaked or wrung, if anything: {id, label, fill, soak, wring}, see
+                    refresh): [{ref, title, totals, open, expanded, rows}], a
                     section for each holder (ref: what names it: see Reach.reachHolder;
                     totals: {count, weight, volume}, what it holds, in
                     words, against what it can; open: whether what's in it can be got at;
@@ -588,7 +590,7 @@
                     ground.getIDE().dataset.action = 'wringGround';
                 }
             }
-            for (const section of describe()) addSection(section);
+            for (const section of describe(moving)) addSection(section);
             self.setContentHeightToFit(container.height);
             scroller.scrollTop = scrollTop;
         },

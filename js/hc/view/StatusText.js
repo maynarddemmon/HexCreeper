@@ -230,8 +230,9 @@
                                 lyingText(hx, hy), footing);
                         status = status ? statusLines(status, what) : statusLines(what, about);
                     }
-                    // What's on the ground there (see Items.js).
-                    const onGround = game.groundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
+                    // What's on the ground there (see Items.js): out of sight, as it was last
+                    // seen (see Items.seenGroundAt)
+                    const onGround = game.seenGroundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
                     if (onGround.length) {
                         status = statusLines(status,
                             i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));

@@ -467,6 +467,41 @@ test('what\'s on the ground next to a piece can be got at, all of it, and things
     expect(r).toEqual([['near:1,0@1'], true, true, false, '', '', true, true, 'weight']);
 });
 
+test('Transfer offers the open ground next to the piece, with nothing on it too, as somewhere to put things', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), dagger = g.makeItem('dagger');
+        g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
+        c.inventory.items.length = 0;
+        g.addItem(c, dagger);
+        // (A wall to the west: not open ground)
+        g.gameMap.terrain.set(g.key(-1, 0), g.makeWall(-1, 0, 'stone_wall'));
+        hc.view.draw();
+        return dagger.id;
+    });
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), near = o => g.reachHolders(c, o)
+            .filter(t => t.ref.startsWith('near:')).map(t => t.ref + (t.empty ? ' empty' : ''));
+        return {plain:near(), empty:near({empty:true})};
+    });
+    // (Not there unless asked for: the Inventory asks while transferring)
+    expect(r.plain).toEqual([]);
+    expect(r.empty).toEqual(['near:1,-1 empty', 'near:1,0 empty', 'near:0,1 empty', 'near:-1,1 empty', 'near:0,-1 empty']);
+    await page.keyboard.press('i');
+    const here = page.locator('[data-holder^="near:"][data-action="here"]');
+    await expect(page.getByText('dagger', {exact:true})).toBeVisible();
+    await expect(here).toHaveCount(0);
+    await page.locator(`[data-item="${id}"][data-action="transfer"]`).click();
+    await expect(here).toHaveCount(5);
+    await page.locator('[data-holder="near:1,0"][data-action="here"]').click();
+    expect(await page.evaluate(() => hc.app.game.groundAt(1, 0)?.inventory.items.map(it => it.kind))).toEqual(['dagger']);
+    // (Out of the Transfer, the ground east shows, with the dagger on it; the rest doesn't)
+    await expect(here).toHaveCount(0);
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')))).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-2')))).toHaveCount(0);
+});
+
 test('a flask can be drunk from as it is', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
