@@ -14,7 +14,10 @@
 	// Materials solids are made of. hardness is the damage reduction (DR) of a solid made of
 	// it: an attack does the attacker's damage less the DR (after its penetration). density isn't used yet. opacity
 	// (0-100, default 100) is how much it blocks sight: 100 blocks it, 0 not at all, and in
-	// between, sight past it is shortened (see docs/design/fog-of-war.md). "debris" is what
+	// between, sight past it is shortened (see docs/design/fog-of-war.md), and how solid
+	// what's made of it is drawn. "color" (any CSS color, or a --variable from index.html) is
+	// what's made of it is drawn in: a solid of it (unless it says), and a pile of it on the
+	// ground (see items.json5: groundIcon, pyramid). "debris" is what
 	// a blow that damages a solid or fixture made of it knocks off: [{"kind" (an item kind),
 	// "perDamage" (how many a point of damage; past a whole one, the chance of one more)}],
 	// on the ground on its cell (a solid still standing: the open cell next to it nearest
@@ -25,89 +28,90 @@
 	// see js/hc/model/Flow.js).
 	"materials":{
 		// Organic
-		"flesh":    {"name":"flesh",     "hardness":0, "density":0.95, "organic":true, "description":"", "debris":[{"kind":"raw_meat", "perDamage":0.25}, {"kind":"giblets", "perDamage":1}]},
-		"fungus":   {"name":"fungus",    "hardness":0, "density":0.9,  "organic":true, "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
-		"bone":     {"name":"bone",      "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
-		"dust":     {"name":"dust",      "hardness":0, "density":1.2,  "organic":true, "description":""},
-		"vegetable":{"name":"vegetable", "hardness":0, "density":0.9,  "organic":true, "description":""},
-		"dirt":     {"name":"dirt",      "hardness":1, "density":1.3,  "organic":true, "soaks":2, "description":"Earth: soil, sand and clay"},
+		"flesh":    {"name":"flesh",     "color":"#9c5058", "hardness":0, "density":0.95, "organic":true, "description":"", "debris":[{"kind":"raw_meat", "perDamage":0.25}, {"kind":"giblets", "perDamage":1}]},
+		"fungus":   {"name":"fungus",    "color":"#6e5c7e", "hardness":0, "density":0.9,  "organic":true, "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
+		"bone":     {"name":"bone",      "color":"#e0d8c4", "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
+		"dust":     {"name":"dust",      "color":"#9a8f80", "hardness":0, "density":1.2,  "organic":true, "description":""},
+		"vegetable":{"name":"vegetable", "color":"#4e7a3e", "hardness":0, "density":0.9,  "organic":true, "description":""},
+		"dirt":     {"name":"dirt",      "color":"#5a4a3a", "hardness":1, "density":1.3,  "organic":true, "soaks":2, "description":"Earth: soil, sand and clay"},
 		// (A path's: its floor's a dirt path, lighter, so you can see where it goes)
-		"trodden_dirt":{"extends":"dirt", "name":"trodden earth", "description":"Earth packed hard by feet"},
-		"leather":  {"name":"leather",   "hardness":1, "density":0.86, "description":""},
-		"water":    {"name":"water",     "hardness":0, "density":1.0,  "description":""},
-		"cloth":    {"name":"cloth",     "hardness":0, "density":0.5,  "description":""},
-		"sponge":   {"name":"sponge",    "hardness":0, "density":0.08, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
+		"trodden_dirt":{"extends":"dirt", "name":"trodden earth", "color":"#6a5c4a", "description":"Earth packed hard by feet"},
+		"leather":  {"name":"leather",   "color":"#8a5a3a", "hardness":1, "density":0.86, "description":""},
+		"water":    {"name":"water",     "color":"#4a78b0", "hardness":0, "density":1.0,  "description":""},
+		"cloth":    {"name":"cloth",     "color":"#b8ae98", "hardness":0, "density":0.5,  "description":""},
+		"sponge":   {"name":"sponge",    "color":"#d0b860", "hardness":0, "density":0.08, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
 		// Liquids (see items.json5: Liquids)
-		"blood":      {"name":"blood",       "hardness":0, "density":1.06, "description":""},
-		"oil":        {"name":"oil",         "hardness":0, "density":0.91, "description":""},
-		"slime":      {"name":"slime",       "hardness":0, "density":1.1,  "description":""},
-		"alcohol":    {"name":"alcohol",     "hardness":0, "density":0.79, "description":""},
-		"malt":       {"name":"malt",        "hardness":0, "density":1.4,  "description":""},
-		"grape":      {"name":"grape juice", "hardness":0, "density":1.3,  "description":""},
-		"lava":       {"name":"lava",        "hardness":0, "density":3.1,  "description":""},
-		"honey":      {"name":"honey",       "hardness":0, "density":1.42, "description":""},
-		"vinegar":    {"name":"vinegar",     "hardness":0, "density":1.01, "description":""},
-		"acid":       {"name":"acid",        "hardness":0, "density":1.2,  "description":""},
-		"milk":       {"name":"milk",        "hardness":0, "density":1.03, "description":""},
-		"sap":        {"name":"sap",         "hardness":0, "density":1.05, "description":""},
-		"tar":        {"name":"tar",         "hardness":0, "density":1.15, "description":""},
-		"fat":        {"name":"fat",         "hardness":0, "density":0.9,  "description":""},
-		"ichor":      {"name":"ichor",       "hardness":0, "density":1.1,  "description":""},
-		"quicksilver":{"name":"quicksilver", "hardness":0, "density":13.5, "description":"Quicksilver (mercury) is a heavy silvery metal that's liquid"},
+		"blood":      {"name":"blood",       "color":"#7a1010", "hardness":0, "density":1.06, "description":""},
+		"oil":        {"name":"oil",         "color":"#2a2419", "hardness":0, "density":0.91, "description":""},
+		"slime":      {"name":"slime",       "color":"#5a8a22", "hardness":0, "density":1.1,  "description":""},
+		"alcohol":    {"name":"alcohol",     "color":"#d8dccf", "hardness":0, "density":0.79, "description":""},
+		"malt":       {"name":"malt",        "color":"#8a5a1e", "hardness":0, "density":1.4,  "description":""},
+		"grape":      {"name":"grape juice", "color":"#5a1846", "hardness":0, "density":1.3,  "description":""},
+		"lava":       {"name":"lava",        "color":"#e0520f", "hardness":0, "density":3.1,  "description":""},
+		"honey":      {"name":"honey",       "color":"#c88a18", "hardness":0, "density":1.42, "description":""},
+		"vinegar":    {"name":"vinegar",     "color":"#b39a5e", "hardness":0, "density":1.01, "description":""},
+		"acid":       {"name":"acid",        "color":"#9ac22a", "hardness":0, "density":1.2,  "description":""},
+		"milk":       {"name":"milk",        "color":"#ece6d6", "hardness":0, "density":1.03, "description":""},
+		"sap":        {"name":"sap",         "color":"#b9b46a", "hardness":0, "density":1.05, "description":""},
+		"tar":        {"name":"tar",         "color":"#181410", "hardness":0, "density":1.15, "description":""},
+		"fat":        {"name":"fat",         "color":"#e6d9a8", "hardness":0, "density":0.9,  "description":""},
+		"ichor":      {"name":"ichor",       "color":"#4b3f8a", "hardness":0, "density":1.1,  "description":""},
+		"quicksilver":{"name":"quicksilver", "color":"#b8bcc4", "hardness":0, "density":13.5, "description":"Quicksilver (mercury) is a heavy silvery metal that's liquid"},
 		
 		// Wood
-		"pinewood":{"name":"pine",     "hardness":4, "density":0.5,  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
-		"oakwood": {"name":"oak",      "hardness":5, "density":0.75, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
-		"ironwood":{"name":"ironwood", "hardness":7, "density":1.25, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"pinewood":{"name":"pine",     "color":"#c49a64", "hardness":4, "density":0.5,  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"oakwood": {"name":"oak",      "color":"#8a5a2b", "hardness":5, "density":0.75, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"ironwood":{"name":"ironwood", "color":"#5a4030", "hardness":7, "density":1.25, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
 		
 		// Metal
-		"tin":      {"name":"tin",       "hardness":10, "density":7.27,  "description":"Tin is a soft silvery-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"iron":     {"name":"iron",      "hardness":17, "density":7.87,  "description":"Iron is a soft, silver-white or gray, metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"steel":    {"name":"steel",     "hardness":20, "density":7.9,   "description":"Steel is an alloy of iron and carbon with improved strength and fracture resistance", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"copper":   {"name":"copper",    "hardness":12, "density":8.96,  "description":"Copper is a reddish lustrous metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"bronze":   {"name":"bronze",    "hardness":14, "density":8.5,   "description":"Bronze is an alloy of copper and tin", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"brass":    {"name":"brass",     "hardness":14, "density":8.5,   "description":"Brass is an alloy of copper and zinc", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"silver":   {"name":"silver",    "hardness":10, "density":10.49, "description":"Silver is a white metal with brilliant metallic luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"gold":     {"name":"gold",      "hardness":7,  "density":19.3,  "description":"Gold is a lustrous, ductile, and malleable, yellow metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"platinum": {"name":"platinum",  "hardness":6,  "density":21.45, "description":"Platinum is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"palladium":{"name":"palladium", "hardness":8,  "density":12.01, "description":"Palladium is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"nickel":   {"name":"nickel",    "hardness":8,  "density":8.91,  "description":"Nickel is a silvery-white lustrous metal with a slight golden tinge", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
-		"lead":     {"name":"lead",      "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"tin":      {"name":"tin",       "color":"#c0c4c8", "hardness":10, "density":7.27,  "description":"Tin is a soft silvery-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"iron":     {"name":"iron",      "color":"#5c6168", "hardness":17, "density":7.87,  "description":"Iron is a soft, silver-white or gray, metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"steel":    {"name":"steel",     "color":"#8c949c", "hardness":20, "density":7.9,   "description":"Steel is an alloy of iron and carbon with improved strength and fracture resistance", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"copper":   {"name":"copper",    "color":"#c07040", "hardness":12, "density":8.96,  "description":"Copper is a reddish lustrous metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"bronze":   {"name":"bronze",    "color":"#a87a40", "hardness":14, "density":8.5,   "description":"Bronze is an alloy of copper and tin", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"brass":    {"name":"brass",     "color":"#c8a848", "hardness":14, "density":8.5,   "description":"Brass is an alloy of copper and zinc", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"silver":   {"name":"silver",    "color":"#d0d4d8", "hardness":10, "density":10.49, "description":"Silver is a white metal with brilliant metallic luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"gold":     {"name":"gold",      "color":"#e8b93a", "hardness":7,  "density":19.3,  "description":"Gold is a lustrous, ductile, and malleable, yellow metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"platinum": {"name":"platinum",  "color":"#e0e2e4", "hardness":6,  "density":21.45, "description":"Platinum is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"palladium":{"name":"palladium", "color":"#c8ccd0", "hardness":8,  "density":12.01, "description":"Palladium is a lustrous, ductile, and malleable, silver-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"nickel":   {"name":"nickel",    "color":"#b0b0a8", "hardness":8,  "density":8.91,  "description":"Nickel is a silvery-white lustrous metal with a slight golden tinge", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		"lead":     {"name":"lead",      "color":"#6e7078", "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
 		
 		// Stone
-		"alabaster": {"name":"alabaster",  "hardness":6,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"soapstone": {"name":"soapstone",  "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"sandstone": {"name":"sandstone",  "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"limestone": {"name":"limestone",  "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"granite":   {"name":"granite",    "hardness":13, "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"marble":    {"name":"marble",     "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"basalt":    {"name":"basalt",     "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"serpentine":{"name":"serpentine", "hardness":7,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"calcite":   {"name":"calcite",    "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"halite":    {"name":"halite",     "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
-		"rubble":    {"name":"rubble",     "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"alabaster": {"name":"alabaster",  "color":"#ece6da", "hardness":6,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"soapstone": {"name":"soapstone",  "color":"#8a9088", "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"sandstone": {"name":"sandstone",  "color":"#b49870", "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"limestone": {"name":"limestone",  "color":"#57504a", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"granite":   {"name":"granite",    "color":"#888",    "hardness":13, "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"marble":    {"name":"marble",     "color":"#cdc7ba", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"basalt":    {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"serpentine":{"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"calcite":   {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"halite":    {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
+		"rubble":    {"name":"rubble",     "color":"#7a6f63", "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		
 		// See-through
-		"glass":  {"name":"glass",   "hardness":3, "density":2.5,  "opacity":10, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
-		"ice":    {"name":"ice",     "hardness":2, "density":0.92, "opacity":50, "description":"", "debris":[{"kind":"ice_shards", "perDamage":0.25}, {"kind":"ice_shavings", "perDamage":1}]},
-		"crystal":{"name":"crystal", "hardness":9, "density":2.65, "opacity":15, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
-		"plastic":{"name":"plastic", "hardness":3, "density":1.2,  "opacity":30, "description":""},
+		"glass":  {"name":"glass",   "color":"#9cc8d8", "hardness":3, "density":2.5,  "opacity":10, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
+		"ice":    {"name":"ice",     "color":"#9cf",    "hardness":2, "density":0.92, "opacity":50, "description":"", "debris":[{"kind":"ice_shards", "perDamage":0.25}, {"kind":"ice_shavings", "perDamage":1}]},
+		"crystal":{"name":"crystal", "color":"#c8b8e8", "hardness":9, "density":2.65, "opacity":15, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
+		"plastic":{"name":"plastic", "color":"#d8d0b0", "hardness":3, "density":1.2,  "opacity":30, "description":""},
 		
 		// What a level bridge is made of (see js/hc/model/Bridges.js): nothing breaks it.
-		"vithrael":{"name":"vithrael", "hardness":1000000, "density":20, "description":""},
+		"vithrael":{"name":"vithrael", "color":"#8a6fd0", "hardness":1000000, "density":20, "description":""},
 		// The mountains round the town: granite nothing breaks.
-		"mountain_granite":{"name":"granite", "hardness":1000000, "density":2.7, "description":"The mountains' bones: nothing breaks it."},
+		"mountain_granite":{"name":"granite", "color":"#5d5852", "hardness":1000000, "density":2.7, "description":"The mountains' bones: nothing breaks it."},
 		
 		// Fired clay
-		"ceramic":{"name":"ceramic", "hardness":4, "density":2.3, "description":"Fired clay"},
+		"ceramic":{"name":"ceramic", "color":"#b86a48", "hardness":4, "density":2.3, "description":"Fired clay"},
 		// Fibre
-		"rope":{"name":"rope", "hardness":1, "density":0.9, "description":""}
+		"rope":{"name":"rope", "color":"#8a7a5a", "hardness":1, "density":0.9, "description":""}
 	},
 	
 	// Solids: what a cell's column is made of, a wall's (see js/hc/model/Terrain.js): what
 	// each is made of ("composition", a material above) and its hit points, and optionally
 	// the colors it's drawn in ("fillColor" and "borderColor": any CSS color, or a
-	// --variable from index.html); without them it's the usual gray. A wall is only ever
+	// --variable from index.html); without a fillColor it's its material's color, without
+	// a borderColor the usual gray's. A wall is only ever
 	// something solid (bars, nets and hedges are fixtures: see below).
 	// "coverage" (0-100, default 100) is how much of the cell the material fills, e.g. a
 	// pile of rubble: its opacity is its material's times its coverage. "defense" (default
@@ -128,36 +132,36 @@
 		"stone_wall":      {"name":"Granite wall",       "composition":"granite",   "hp":30, "leaves":"loose_stone"},
 		// A level bridge's row (see js/hc/model/Bridges.js): it can't be broken, and is opaque but
 		// for its portal face, which opens onto another place.
-		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "fillColor":"#8a6fd0", "borderColor":"#0000"},
+		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "borderColor":"#0000"},
 		// The mountains round the town: it can't be broken, or climbed (its ground as high as it likes).
-		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "fillColor":"#5d5852", "borderColor":"#6f6a63", "climbable":false, "named":true},
-		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "leaves":"loose_stone", "height":1.5},
-		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "leaves":"loose_stone"},
-		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "fillColor":"#d8d0c4", "borderColor":"#ece6dc", "leaves":"loose_stone"},
+		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "borderColor":"#6f6a63", "climbable":false, "named":true},
+		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "fillColor":"--solid", "leaves":"loose_stone", "height":1.5},
+		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "fillColor":"--solid", "leaves":"loose_stone"},
+		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "borderColor":"#ece6dc", "leaves":"loose_stone"},
 		"salt_formation":  {"name":"Salt formation",     "composition":"halite",    "hp":8,  "fillColor":"#cfc7ba", "borderColor":"#e4ddd2", "height":2},
-		"sandstone_wall":  {"name":"Sandstone wall",     "composition":"sandstone", "hp":20, "fillColor":"#b49870", "borderColor":"#c9ae86", "leaves":"loose_stone"},
-		"wall_of_iron":    {"name":"Wall of iron",       "composition":"iron",      "hp":15, "fillColor":"#5c6168", "borderColor":"#7c838c"},
-		"wall_of_fungus":  {"name":"Wall of fungus",     "composition":"fungus",    "hp":3,  "fillColor":"#6e5c7e", "borderColor":"#8a76a0"},
-		"wall_of_flesh":   {"name":"Wall of flesh",      "composition":"flesh",     "hp":6,  "fillColor":"#9c5058", "borderColor":"#b6666f"},
-		"glass_wall":      {"name":"Glass wall",         "composition":"glass",     "hp":4,  "fillColor":"#9cc8d8", "borderColor":"#c4e4ee"},
-		"ice_wall":        {"name":"Ice wall",           "composition":"ice",       "hp":6,  "fillColor":"#9cf",    "borderColor":"#e8f4f8", "leaves":"ice"},
-		"crystal_wall":    {"name":"Crystal wall",       "composition":"crystal",   "hp":20, "fillColor":"#c8b8e8", "borderColor":"#e0d4f6"},
+		"sandstone_wall":  {"name":"Sandstone wall",     "composition":"sandstone", "hp":20, "borderColor":"#c9ae86", "leaves":"loose_stone"},
+		"wall_of_iron":    {"name":"Wall of iron",       "composition":"iron",      "hp":15, "borderColor":"#7c838c"},
+		"wall_of_fungus":  {"name":"Wall of fungus",     "composition":"fungus",    "hp":3,  "borderColor":"#8a76a0"},
+		"wall_of_flesh":   {"name":"Wall of flesh",      "composition":"flesh",     "hp":6,  "borderColor":"#b6666f"},
+		"glass_wall":      {"name":"Glass wall",         "composition":"glass",     "hp":4,  "borderColor":"#c4e4ee"},
+		"ice_wall":        {"name":"Ice wall",           "composition":"ice",       "hp":6,  "borderColor":"#e8f4f8", "leaves":"ice"},
+		"crystal_wall":    {"name":"Crystal wall",       "composition":"crystal",   "hp":20, "borderColor":"#e0d4f6"},
 		// Packed earth: plain ground's column in the Hedge Maze (see a tile generator's baseSolid)
-		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "fillColor":"#5a4a3a", "borderColor":"#6e5c48"},
+		"earth":           {"name":"Earth",              "composition":"dirt",      "hp":10, "borderColor":"#6e5c48"},
 		// A building's walls (the town's): stone that can't be climbed
 		"town_wall":       {"extends":"stone_wall", "name":"Building wall", "description":"A building's stone wall, too sheer to climb.", "climbable":false, "named":true},
 		// The rocky ground at the foot of the town's mountains
 		"granite_boulder": {"extends":"stone_wall", "name":"Granite Boulder", "description":"Rough granite, tumbled from the mountains.", "named":true},
 		// A path's column (the town's): its floor's a dirt path
-		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "fillColor":"#6a5c4a", "borderColor":"#7e6e5a"},
-		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "fillColor":"#d8d0b0", "borderColor":"#ece6cc"},
+		"path":            {"name":"Path",               "composition":"trodden_dirt", "hp":10, "borderColor":"#7e6e5a"},
+		"plastic_wall":    {"name":"Plastic wall",       "composition":"plastic",   "hp":6,  "borderColor":"#ece6cc"},
 		// The Caverns' temple and treasure room (see data/layouts): white marble, its walls and
 		// its floors (open ground of it is a marble floor: see surfaces)
-		"marble_wall":     {"name":"Marble wall",        "composition":"marble",    "hp":40, "fillColor":"#cdc7ba", "borderColor":"#e2ddd2", "leaves":"loose_stone"},
+		"marble_wall":     {"name":"Marble wall",        "composition":"marble",    "hp":40, "borderColor":"#e2ddd2", "leaves":"loose_stone"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
 		// column you climb over. (Stalagmites and ice spikes are fixtures: see below.)
-		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "fillColor":"#57504a", "borderColor":"#6b645c", "leaves":"loose_stone"},
-		"rubble":          {"name":"Rubble",             "composition":"rubble",    "hp":6,  "coverage":70, "fillColor":"#7a6f63", "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
+		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "borderColor":"#6b645c", "leaves":"loose_stone"},
+		"rubble":          {"name":"Rubble",             "composition":"rubble",    "hp":6,  "coverage":70, "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
 	},
 	

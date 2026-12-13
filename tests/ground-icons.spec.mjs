@@ -34,14 +34,14 @@ test('how many icons: 1 + log2 of how many, rounded down, at most 10', async ({p
     expect(r).toEqual([0, 1, 2, 2, 3, 3, 4, 7, 10, 10]);
 });
 
-test('the data\'s icons, from the categories: coins in the top right; skulls in the bottom left, the corpses 1, 1.5 and 2, a husk\'s the color of ichor; bones; dust none', async ({page}) => {
-    const r = await page.evaluate(() => Object.fromEntries(['gold_coin', 'small_corpse', 'corpse', 'large_corpse', 'husk', 'bones', 'dust', 'dagger']
+test('the data\'s icons, from the categories: coins in the top right; skulls in the bottom left, the corpses 1, 1.5 and 2, a husk\'s the color of ichor; bones; dust none; debris pyramids in the middle', async ({page}) => {
+    const r = await page.evaluate(() => Object.fromEntries(['gold_coin', 'small_corpse', 'corpse', 'large_corpse', 'husk', 'bones', 'dust', 'rock', 'wood_scraps', 'dagger']
         .map(id => [id, hc.items.get(id).groundIcon])));
     const icon = (shape, position, size, color = null) => ({shape, sprite:null, position, size, color});
     expect(r).toEqual({
         gold_coin:icon('coins', 2, 1), small_corpse:icon('skull', 5, 1), corpse:icon('skull', 5, 1.5),
         large_corpse:icon('skull', 5, 2), husk:icon('skull', 5, 1, '#4b3f8a'), bones:icon('bone', 5, 1),
-        dust:null, dagger:null
+        dust:null, rock:icon('pyramid', 0, 1), wood_scraps:icon('pyramid', 0, 1), dagger:null
     });
 });
 
@@ -135,12 +135,16 @@ test('what a cell\'s ground is drawn as: each shape together, as many as its cou
         put(4, 0, 'husk', 1);
         put(4, 0, 'corpse', 1);
         put(4, 0, 'husk', 1);
-        return [show(at(1, 0)), show(at(2, 0)), at(3, 0), show(at(4, 0))];
+        const raw = ({icons, plain}) => ({
+            icons:icons.map(({piles, ...i}) => ({...i, piles:piles.map(q => [q.material?.id ?? null, q.volume])})), plain
+        });
+        return [show(at(1, 0)), show(at(2, 0)), raw(at(3, 0)), show(at(4, 0))];
     });
     expect(r[0]).toEqual({icons:[['coins', 2, [1, 1, 1, 1, 1, 1, 1]]], plain:false});
     // (Three corpses: 2 skulls, the biggest two; two bones: 2)
     expect(r[1]).toEqual({icons:[['coins', 2, [1, 1]], ['skull', 5, [2, 1.5]], ['bone', 5, [1, 1]]], plain:false});
-    expect(r[2]).toEqual({icons:[{shape:'skull', position:3, picture:null, marks:[{size:1, color:'#4b3f8a', sprite:null}]}], plain:true});
+    expect(r[2]).toEqual({icons:[{shape:'skull', position:3, picture:null, marks:[{size:1, color:'#4b3f8a', sprite:null}],
+        piles:[['fungus', 20000]]}], plain:true});
     // (A husk and a corpse are one skull group, where the husks, the most, say)
     expect(r[3]).toEqual({icons:[['skull', 3, [1.5, 1]]], plain:false});
 });
@@ -159,6 +163,85 @@ test('a picture by count: the one for the most no more than how many there are a
     expect(r.pictures).toEqual([null, 'coins', 'pile', 'pile', 'hoard', 'hoard']);
     // (A path: each icon's own)
     expect(r.marks).toEqual(['skull', null]);
+});
+
+test('materials have colors, which their solids are drawn in unless they say; a material\'s debris is a pyramid of it, one for each material, by volume, the most first', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, m = id => hc.solids.getMaterial(id), s = id => hc.solids.get(id);
+        put(1, 0, 'wood_scraps', 2);
+        put(1, 0, 'rock', 1);
+        put(1, 0, 'wood_splinters', 10);
+        put(1, 0, 'metal_scraps', 3);
+        const {icons} = g.groundIcons(g.groundAt(1, 0).inventory.items);
+        return {
+            colors:[m('granite').color, m('glass').color, m('ice').opacity],
+            // (The ice wall says no color: its material's; salt formations their own; basalt
+            // walls the usual stone's)
+            fills:[s('ice_wall').fillColor, s('salt_formation').fillColor, m('halite').color, s('wall_of_stone').fillColor],
+            everyMaterial:hc.solids.getMaterials().filter(x => !x.color).map(x => x.id),
+            icons:icons.map(i => [i.shape, i.piles.map(q => [q.material.id, q.volume])])
+        };
+    });
+    expect(r.colors).toEqual(['#888', '#9cc8d8', 50]);
+    expect(r.fills).toEqual(['#9cf', '#cfc7ba', '#d8d0c4', '--solid']);
+    expect(r.everyMaterial).toEqual([]);
+    // (Pine, 400 + 100 mL; rubble 300; iron 90)
+    expect(r.icons).toEqual([['pyramid', [['pinewood', 500], ['rubble', 300], ['iron', 90]]]]);
+});
+
+test('pyramids are laid out clear of each other, foot and shadow, in their cell, drawn smaller if they must be', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const {pyramidLayout, shadowDir} = hc.renderKit, [ux, uy] = shadowDir(),
+            pile = volume => ({material:null, volume}),
+            // (How far apart two are: r round the line from each one's middle to its point's
+            // shadow, a cell a meter for each meter it stands)
+            apart = (p, q) => {
+                const dx = q.x - p.x, dy = q.y - p.y, along = dx * ux + dy * uy,
+                    off = Math.max(0, along - p.h, -(along + q.h));
+                return Math.hypot(Math.abs(dx * uy - dy * ux), off) - p.r - q.r;
+            },
+            check = (piles, turn) => {
+                const laid = pyramidLayout(piles, [0, 0], turn);
+                let least = Infinity;
+                for (const [i, p] of laid.entries()) {
+                    for (const q of laid.slice(i + 1)) least = Math.min(least, apart(p, q));
+                }
+                return {
+                    n:laid.length, least, reach:Math.max(...laid.map(p => Math.hypot(p.x, p.y) + p.r)),
+                    first:[laid[0].x, laid[0].y], biggest:laid[0].a
+                };
+            };
+        return [
+            check([pile(2400), pile(200), pile(60)], 0.3),
+            check([pile(700), pile(300), pile(120), pile(90), pile(40)], 0.7),
+            // (A stalagmite's worth and more: too big to lay out as big as they'd be)
+            check([pile(9000), pile(3000), pile(3000)], 0.1)
+        ];
+    });
+    for (const {n, least, reach} of r) {
+        expect(n).toBeGreaterThan(2);
+        expect(least).toBeGreaterThanOrEqual(0.0099);
+        expect(reach).toBeLessThanOrEqual(0.4501);
+    }
+    // (The biggest in the middle, as big as it is, unless they had to be drawn smaller)
+    expect(r[0].first).toEqual([0, 0]);
+    expect(r[2].biggest).toBeLessThan(0.38 * 0.9);
+});
+
+test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color', async ({page}) => {
+    const r = await page.evaluate(async () => {
+        // (Drawn: the middle of a rock's pyramid is its material's color, more or less)
+        put(4, 0, 'rock', 1);
+        hc.view.panTo(...hc.hex.center(5, 1), false, 120);
+        hc.view.stopPan();
+        hc.view.render(performance.now());
+        return {pixel:pixel(4, 0, [0, 0.03])};
+    });
+    const [red, green, blue] = r.pixel;
+    // (Rubble, #7a6f63, lit or shaded a little: brownish grey, not the floor's #444)
+    expect(red).toBeGreaterThan(green);
+    expect(green).toBeGreaterThan(blue);
+    expect(red).toBeGreaterThan(0x55);
 });
 
 test('drawn: coins in a cell\'s top right, a skull in its bottom left, the diamond only beside something with no icon', async ({page}) => {

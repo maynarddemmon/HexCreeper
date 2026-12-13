@@ -2,8 +2,10 @@
     Subtypes.js): what a cell's terrain is made of, and what lies on it (see Terrain.js).
     
     A material has a hardness, which is the damage reduction (dr) of anything made of it,
-    a density (not used yet), an opacity (0-100, default 100: how much it blocks sight)
-    and its debris: what a blow that damages a solid or fixture made of it knocks off,
+    a density (not used yet), an opacity (0-100, default 100: how much it blocks sight,
+    and how solid what's made of it is drawn), a color (any CSS color, or a --variable
+    from index.html; null if not given: what's made of it is drawn in, a solid's fill and
+    what lies on the ground: see RenderCells.drawPyramids) and its debris: what a blow that damages a solid or fixture made of it knocks off,
     [{kind (an item kind), perDamage (how many a point of damage, above 0)}] (none if not
     given: see Terrain.dropDebris).
     
@@ -12,8 +14,9 @@
     on how much material is in it, its coverage (0-100, default 100: how much of the cell
     the material fills; its opacity is the material's times this), its defense (default
     0: how hard it is to hit, as a piece's defense; see Attacks.strikeThing), and
-    optionally the colors it's drawn in, fillColor and borderColor (any CSS color, or a
-    --variable from index.html), in place of the usual wall colors, and leaves: the
+    optionally the colors it's drawn in, fillColor (its material's color if not given:
+    Maynard, 12-13) and borderColor (any CSS color, or a --variable from index.html), in
+    place of the usual wall colors, and leaves: the
     surface mix it leaves when it's broken (none if not given, or one that isn't known).
     One with a height (in meters: a boulder, rubble) makes a column instead of a wall:
     open ground that high, climbed onto, never broken, drawn in its colors (see
@@ -60,7 +63,7 @@
             v.every(d => isObj(d) && text(d.kind) && pos(d.perDamage)) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
-        // {id:{name, hardness, density, opacity, debris, soaks, organic, description}}: soaks,
+        // {id:{name, hardness, density, opacity, color, debris, soaks, organic, description}}: soaks,
         // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
         // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool)
         materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {
@@ -69,12 +72,14 @@
                     ['hardness', nonNeg],
                     ['density', m.density === undefined || nonNeg(m.density), 'should be ' + nonNeg.says],
                     ['opacity', optPercent],
+                    ['color', optString],
                     ['debris', !!debris, 'should be a list of {kind (an item id), perDamage (above 0)}'],
                     ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
                     ['organic', optBool]
                 ]);
             return ok ? {
-                hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, debris, soaks:m.soaks ?? 0,
+                hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, color:m.color || null, debris,
+                soaks:m.soaks ?? 0,
                 organic:!!m.organic
             } : null;
         }),
@@ -99,7 +104,8 @@
                 const coverage = s.coverage ?? 100;
                 own = {
                     composition:s.composition, hp:s.hp, digHp:s.digHp ?? s.hp / 4, coverage, defense:s.defense ?? 0,
-                    fillColor:s.fillColor || null, borderColor:s.borderColor || null, leaves:s.leaves || null,
+                    fillColor:s.fillColor || material.color || null, borderColor:s.borderColor || null,
+                    leaves:s.leaves || null,
                     material, dr:material.hardness, opacity:material.opacity * coverage / 100, height:s.height ?? null,
                     climbable:s.climbable ?? true, named:s.named ?? false
                 };

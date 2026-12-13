@@ -29,17 +29,28 @@
         TILE_LABEL_OFFSET = [0.3, 0.32],
         
         // What lies on a cell, drawn (see drawGround): how far toward a corner a groundIcon's
-        // position (1 to 6) is, of the way; how far apart what's in a row is, of a cell; the
-        // coins' radius, of a cell; how much higher each of their icons stands them
-        // (meters), how long their shadow is for each meter (of a cell), and how many sides
-        // they're drawn with (see drawCoins); a skull's radius at size 1 (a bone's is half as
-        // long again, 4 of it), and a picture's width, of a cell
+        // position (1 to 6) is, of the way; how far apart what's in a row is, of a cell; how
+        // long the shadow of what stands up there is for each meter it stands, of a cell
+        // (see castShadow); the coins' radius, of a cell, how much higher each of their icons
+        // stands them (meters), and how many sides they're drawn with (see drawCoins); a
+        // pyramid's edge, of a cell, at the least and (all but) the most; how far clear of
+        // each other a cluster of them is kept, foot and shadow, and how far from the
+        // cell's middle they may reach, of a cell, how many ways round each is tried, and
+        // how much smaller they're all drawn at a time when they can't be (see
+        // pyramidLayout); a skull's radius at size 1 (a
+        // bone's is half as long again, 4 of it), and a picture's width, of a cell
         GROUND_REACH = 0.5,
         ROW_STEP = 0.11,
+        GROUND_SHADOW = 1,
         COIN_RADIUS = 0.09,
         COIN_THICK = 0.03,
-        COIN_SHADOW = 1,
         COIN_SIDES = 24,
+        PYRAMID_MIN = 0.1,
+        PYRAMID_MAX = 0.6,
+        PYRAMID_GAP = 0.01,
+        PYRAMID_REACH = 0.45,
+        PYRAMID_TRIES = 12,
+        PYRAMID_SHRINK = 0.85,
         SKULL_RADIUS = 0.07,
         SPRITE_ACROSS = 0.2,
         
@@ -473,7 +484,7 @@
                 rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
                 stacks = [];        // [() => {...}]
             ctx.lineWidth = itemLine(s);
-            for (const {shape, position, picture, marks} of icons) {
+            for (const {shape, position, picture, marks, piles} of icons) {
                 const [px, py] = groundSpot(position),
                     [dx, dy] = rowStep(position),
                     row = rows.get(position) ?? {next:0, draws:[]},
@@ -489,9 +500,18 @@
                     stacks.push(() => drawCoins(g.x, g.y, [px, py], marks, s));
                     continue;
                 }
+                if (shape === 'pyramid' && !pic) {
+                    // (Or, as coins, the first one's own picture, once it's loaded)
+                    const m = marks[0], own = m?.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color),
+                        turn = rng();
+                    stacks.push(own ? () => drawSprite(own, cx + px * s, cy + py * s) :
+                        () => drawPyramids(g.x, g.y, [px, py], piles, s, turn));
+                    continue;
+                }
                 if (pic) {
-                    const [x, y] = shape === 'coins' ? [cx + px * s, cy + py * s] : along(1);
-                    (shape === 'coins' ? stacks : row.draws).push(() => drawSprite(pic, x, y));
+                    const heap = shape === 'coins' || shape === 'pyramid',
+                        [x, y] = heap ? [cx + px * s, cy + py * s] : along(1);
+                    (heap ? stacks : row.draws).push(() => drawSprite(pic, x, y));
                     continue;
                 }
                 // (Bones each lying a different way: round by a golden turn from the last, give
@@ -562,11 +582,8 @@
             meters high for each mark (so 1 + log2 of how many there are, at most 10), a
             little prism as a fixture is (see drawPrism: its side darker, lit or shaded as
             the light has it, seen in perspective), outlined thin, all round and its top (see
-            ITEM_LINE); the first mark's color
-            and size (COIN_RADIUS across at 1). Its shadow on the ground under it, COIN_SHADOW
-            of a cell for each meter it stands (far longer than a fixture's, so how high it
-            is shows at a glance), as the board's fall (SHADOW), kept to the cell; none if
-            the cell's drawn smaller than SHADOW.minSize. Or the first mark's own picture
+            ITEM_LINE); the first mark's color and size (COIN_RADIUS across at 1); with its
+            shadow (see castShadow). Or the first mark's own picture
             there, once it's loaded (s: how big the cell is drawn, px across). */
         drawCoins = (x, y, [fx, fy], marks, s) => {
             const [wx, wy] = pkg.hex.center(x, y),
@@ -598,16 +615,7 @@
                     ctx.closePath();
                 },
                 world = foot.map(([px, py]) => [wx + px, wy + py]);
-            if (s >= SHADOW.minSize) {
-                const [ux, uy] = shadowDir(),
-                    len = h * COIN_SHADOW,
-                    shade = cutToHex(hullOf([...world, ...world.map(([px, py]) => [px + ux * len, py + uy * len])]), wx, wy);
-                if (shade.length >= 3) {
-                    path(shade, z);
-                    ctx.fillStyle = SHADOW.color;
-                    ctx.fill();
-                }
-            }
+            castShadow(x, y, world.map(([px, py]) => [px, py, h]), z, s);
             drawPrism(x, y, foot, z, h, 0, toward(fill, -0.35), null);
             // (All round it, on the screen: its foot and its top together)
             const round = hullOf([z, z + h].flatMap(zt => world.map(([px, py]) => worldToScreen(px, py, zt))));
@@ -627,6 +635,178 @@
             ctx.fillStyle = fill;
             ctx.fill();
             ctx.stroke();
+        },
+        
+        /*  The shadow on cell (x, y)'s ground (at z, meters; drawn s px across) of what
+            stands on it: points ([[x, y, h]...], world units, each h meters up), from what's
+            on the ground under each to where the light casts it, GROUND_SHADOW of a cell for
+            each meter (far longer than a fixture's, so how high it is shows at a glance), as
+            the board's fall (SHADOW's way and color: Maynard, 12-13), as strong as alpha (of
+            1) says, kept to the cell; none if it's drawn smaller than SHADOW.minSize. */
+        castShadow = (x, y, points, z, s, alpha = 1) => {
+            if (s < SHADOW.minSize) return;
+            const [wx, wy] = pkg.hex.center(x, y),
+                [ux, uy] = shadowDir(),
+                shade = cutToHex(hullOf(points.flatMap(([px, py, h]) =>
+                    [[px, py], [px + ux * h * GROUND_SHADOW, py + uy * h * GROUND_SHADOW]])), wx, wy);
+            if (shade.length < 3) return;
+            ctx.beginPath();
+            shade.forEach(([px, py], k) => {
+                const [sx, sy] = worldToScreen(px, py, z);
+                if (k) {
+                    ctx.lineTo(sx, sy);
+                } else {
+                    ctx.moveTo(sx, sy);
+                }
+            });
+            ctx.closePath();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = SHADOW.color;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        },
+        
+        /*  How big a pyramid of volume mL is drawn (see drawPyramids): its edge, of a cell.
+            The edge a tetrahedron that big would have (a cell's a meter across), shrunk
+            toward PYRAMID_MAX as it nears it, never past it, and grown to at least about
+            PYRAMID_MIN, so a pebble shows and a heap stays in its cell (a pebble 0.11, a rock
+            0.17, a stalagmite 0.29, 100 liters 0.56). */
+        pyramidEdge = mL => {
+            const real = Math.cbrt(6 * Math.SQRT2 * Math.max(0, mL) / 1e6),
+                t = PYRAMID_MAX * Math.tanh(real / PYRAMID_MAX);
+            return Math.hypot(PYRAMID_MIN, t);
+        },
+        
+        /*  Where pyramids go (piles: see Items.groundIcons, the most first) around foot (from
+            a cell's middle, in cells: see groundSpot), so none stands in another's shadow
+            (Maynard, 12-13): [{pile, x, y (its middle, from the cell's), a (its edge: see
+            pyramidEdge), r (from its middle to its corners), h (how high: meters, a cell a
+            meter across)}]. The biggest at foot; each of the rest the nearest to it it can
+            be, tried a golden turn round from the last (from turn, of a whole one) and on
+            round, then a little further out, where what it takes up (its foot and its
+            shadow: a capsule, r round the line from its middle to where its point's shadow
+            falls) is PYRAMID_GAP clear of every other's, and it's in the cell (within
+            PYRAMID_REACH of its middle). If one can't be, they're all drawn smaller
+            (PYRAMID_SHRINK at a time, a few times) till they fit, else each goes where it's
+            clearest. */
+        pyramidLayout = (piles, foot, turn) => {
+            let laid = null;
+            for (let i = 0, scale = 1; i < 6 && !laid?.ok; i++, scale *= PYRAMID_SHRINK) {
+                laid = layPyramids(piles, foot, turn, scale);
+            }
+            return laid.out;
+        },
+        
+        /*  Pyramids laid out (see pyramidLayout), each scale times as big: {out, ok (whether
+            each is clear of the rest and in the cell)}. */
+        layPyramids = (piles, [fx, fy], turn, scale) => {
+            const [ux, uy] = shadowDir(),
+                out = [],
+                // (How far apart two pyramids' capsules are: their lines all run the same way)
+                apart = (p, q) => {
+                    const dx = q.x - p.x, dy = q.y - p.y,
+                        along = dx * ux + dy * uy,
+                        across = Math.abs(dx * uy - dy * ux),
+                        lp = p.h * GROUND_SHADOW, lq = q.h * GROUND_SHADOW,
+                        off = Math.max(0, along - lp, -(along + lq));
+                    return Math.hypot(across, off) - p.r - q.r;
+                };
+            let ok = true;
+            for (const pile of piles) {
+                const a = pyramidEdge(pile.volume) * scale,
+                    me = {pile, a, r:a / Math.sqrt(3), h:a * Math.sqrt(2 / 3), x:fx, y:fy};
+                if (out.length) {
+                    // (The clearest place in the cell, and anywhere, should it come to that)
+                    let inside = null, anywhere = null;
+                    const first = out[0], i = out.length;
+                    search:
+                    for (let d = first.r + me.r + PYRAMID_GAP; d <= 2 * PYRAMID_REACH; d += 0.02) {
+                        for (let k = 0; k < PYRAMID_TRIES; k++) {
+                            const at = 2 * Math.PI * (turn + i * 0.618 + k / PYRAMID_TRIES),
+                                x = fx + Math.cos(at) * d, y = fy + Math.sin(at) * d,
+                                clear = Math.min(...out.map(o => apart(o, {...me, x, y}))),
+                                fits = Math.hypot(x, y) + me.r <= PYRAMID_REACH;
+                            if (!anywhere || clear > anywhere.clear) anywhere = {x, y, clear};
+                            if (!fits) continue;
+                            if (!inside || clear > inside.clear) inside = {x, y, clear};
+                            if (clear >= PYRAMID_GAP) break search;
+                        }
+                    }
+                    const at = inside ?? anywhere;
+                    if (!inside || inside.clear < PYRAMID_GAP) ok = false;
+                    me.x = at.x;
+                    me.y = at.y;
+                }
+                out.push(me);
+            }
+            return {out, ok};
+        },
+        
+        /*  What lies on cell (x, y) drawn as pyramids (piles: see Items.groundIcons, the most
+            first), around foot (from its middle, in cells: see groundSpot; each where
+            pyramidLayout puts it, from turn), the cell drawn s px across (Maynard, 12-13):
+            each a tetrahedron (see pyramidEdge), its point up, a corner of its foot toward
+            the bottom of the screen, in its material's color (grey without one) as solid as
+            its opacity says, lit as a fixture is (see drawPrism), outlined thin and solid,
+            darker (see ITEM_LINE: so what's nearly clear still shows). Their shadows first
+            (see castShadow, fainter for what's clear), all on the ground under them; then
+            the pyramids, the biggest first. */
+        drawPyramids = (x, y, foot, piles, s, turn) => {
+            const [wx, wy] = pkg.hex.center(x, y),
+                z = V.pointZ(x, y),
+                laid = pyramidLayout(piles, foot, turn).map(p => ({
+                    ...p,
+                    // (Its foot's corners: one toward the bottom of the screen, then round)
+                    foot:[90, 210, 330].map(deg => [p.x + p.r * Math.cos(deg * Math.PI / 180), p.y + p.r * Math.sin(deg * Math.PI / 180)]),
+                    color:dataColor(p.pile.material?.color, '--solid'),
+                    opacity:(p.pile.material?.opacity ?? 100) / 100
+                }));
+            for (const p of laid) {
+                castShadow(x, y, [...p.foot.map(([px, py]) => [wx + px, wy + py, 0]), [wx + p.x, wy + p.y, p.h]], z, s,
+                    0.4 + 0.6 * p.opacity);
+            }
+            for (const p of laid) {
+                const corners = p.foot.map(([px, py]) => worldToScreen(wx + px, wy + py, z)),
+                    tip = worldToScreen(wx + p.x, wy + p.y, z + p.h);
+                // (Each side that faces the camera, lit as the light has it, as a fixture's:
+                // see drawPrism, which leans its top toward the cell's middle)
+                ctx.globalAlpha = p.opacity;
+                corners.forEach((c, i) => {
+                    const d = corners[(i + 1) % 3],
+                        [ax, ay] = p.foot[i], [bx, by] = p.foot[(i + 1) % 3],
+                        l = Math.hypot(bx - ax, by - ay);
+                    // (The foot's corners go round clockwise on the board, as must a side on
+                    // the screen that shows)
+                    if ((d[0] - c[0]) * (tip[1] - c[1]) - (d[1] - c[1]) * (tip[0] - c[0]) <= 0) return;
+                    ctx.beginPath();
+                    ctx.moveTo(...c);
+                    ctx.lineTo(...d);
+                    ctx.lineTo(...tip);
+                    ctx.closePath();
+                    ctx.fillStyle = litColor(p.color, (by - ay) / l, (ax - bx) / l);
+                    ctx.fill();
+                    V.addDrawn(x, y, [...c, ...d, ...tip]);
+                });
+                ctx.globalAlpha = 1;
+                ctx.beginPath();
+                hullOf([...corners, tip]).forEach(([sx, sy], k) => {
+                    if (k) {
+                        ctx.lineTo(sx, sy);
+                    } else {
+                        ctx.moveTo(sx, sy);
+                    }
+                });
+                ctx.closePath();
+                for (const [sx, sy] of corners) {
+                    ctx.moveTo(...tip);
+                    ctx.lineTo(sx, sy);
+                }
+                ctx.lineWidth = itemLine(s);
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = toward(p.color, -0.6);
+                ctx.stroke();
+                ctx.lineJoin = 'miter';
+            }
         },
         
         /*  CSS color c lighter (k more than 0: toward white, by k of the way) or darker
@@ -744,5 +924,5 @@
         };
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
-    Object.assign(pkg.renderKit, {footprintsOf, drawTeleporter, drawFixture, drawGround, deckCorners, drawDeck});
+    Object.assign(pkg.renderKit, {footprintsOf, drawTeleporter, drawFixture, drawGround, deckCorners, drawDeck, pyramidLayout});
 })(hc);

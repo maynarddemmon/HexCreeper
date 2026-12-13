@@ -47,7 +47,7 @@
 	},
 	"solids":{
 		"stone_wall":{"name":"Granite wall","composition":"granite","hp":30,"leaves":"loose_stone"},
-		"boulder":{"name":"Boulder","composition":"basalt","hp":12,"leaves":"loose_stone"}
+		"boulder":{"name":"Boulder","composition":"basalt","hp":12,"fillColor":"--solid","leaves":"loose_stone"}
 	},
 	"fixtures":{
 		"barricade":{"type":"feature","name":"Barricade","description":"Planks nailed across the way.","composition":"pinewood","hp":10,"coverage":80,"defense":2,"moveCost":0,"destroyInto":"broken_barricade","fillColor":"#7a5a3a","borderColor":"#5a4028"},

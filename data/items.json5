@@ -153,7 +153,9 @@
 	//              Every item a piece can equip needs one that a skill has.
 	//   groundIcon: how it's drawn lying on the ground (most kinds get theirs from their
 	//              category, below): {"shape", "sprite", "position", "size", "color"}:
-	//              shape, one of coins (a little stack of them), skull or bone (in a row);
+	//              shape, one of coins (a cylinder, as high as how many), skull or bone (in
+	//              a row), pyramid (one for each material, its color, as big as how much of
+	//              it there is: see environs.json5, materials);
 	//              sprite, a picture in place of the shape (drawn till it's loaded, or if
 	//              there's none): a path under img/sprites, a picture for each icon the
 	//              shape would draw, or {"<n>":"<path>"...}, one for them all, the one with
@@ -196,7 +198,8 @@
 		{"id":"drink", "subcategories":["flask"]},
 		"medical",
 		"tool",
-		{"id":"material", "subcategories":["rock"]},
+		// (A pyramid of each material in a cell's middle, as big as how much of it there is)
+		{"id":"material", "subcategories":["rock"], "groundIcon":{"shape":"pyramid"}},
 		"container",
 		// (A stack of coins in a cell's top right)
 		{"id":"money", "groundIcon":{"shape":"coins", "position":2}},

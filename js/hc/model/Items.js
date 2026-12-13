@@ -53,7 +53,9 @@
                    given: see Attacks.splash)
         groundIcon how it's drawn lying on the ground (Maynard, 12-13; see groundIcons and
                    RenderCells.drawGround), usually its category's (see defineCategories):
-                   {shape (one of GROUND_ICONS: coins, a stack; skull and bone, in a row),
+                   {shape (one of GROUND_ICONS: coins, a cylinder; skull and bone, in a row;
+                   pyramid, one for each material, by how much of it there is: see piles in
+                   groundIcons),
                    sprite (a picture, in place of the shape, which is drawn till it's
                    loaded, or if it can't be: a path under SPRITE_DIR, as a species' image's,
                    one for each icon; or {"<n>":path...}, one picture for all there are of
@@ -180,7 +182,7 @@
         NO_CORPSE = 'none',        // a species that leaves no corpse
         
         // The shapes an item kind can be drawn as on the ground (see groundIcon, above)
-        GROUND_ICONS = ['coins', 'skull', 'bone'],
+        GROUND_ICONS = ['coins', 'skull', 'bone', 'pyramid'],
         
         // The most icons of a shape a cell draws (see groundIconCount), and the most a
         // groundIcon's position can be (its corners: see groundIcon, above)
@@ -1156,7 +1158,7 @@
         // ---- The ground ----
         /*  What items (on a cell's ground) are drawn as there (Maynard, 12-13; see each
             kind's groundIcon, RenderCells.drawGround): {icons:[{shape, position, picture,
-            marks:[{size, color, sprite}]}], plain}. What has the same shape is drawn
+            marks:[{size, color, sprite}], piles}], plain}. What has the same shape is drawn
             together, whatever its kind (coins of any metal in one stack), what has none
             with what has the same sprite; each shape in GROUND_ICONS's order, then the
             rest as they come. Where (position), and the one picture for all of them if
@@ -1164,16 +1166,18 @@
             {path, size, color}, its sprite's path for how many there are all told (see
             groundIcon), or null. marks are as many as groundIconCount of how many there
             are, the biggest first, each its own kind's size, color and sprite (a path, or
-            null): what's drawn without the picture, or till it's loaded. plain: whether
-            anything there has no groundIcon (and is drawn as the diamond). */
+            null): what's drawn without the picture, or till it's loaded. piles: what
+            there's of each material among them, [{material (a material, or null for
+            none), volume (mL)}], the most first (the pyramids: Maynard, 12-13). plain:
+            whether anything there has no groundIcon (and is drawn as the diamond). */
         groundIcons: function(items) {
             const groups = new Map();
             let plain = false;
             for (const it of items) {
-                const icon = this.itemKind(it).groundIcon;
+                const kind = this.itemKind(it), icon = kind.groundIcon;
                 if (icon) {
                     const key = icon.shape ?? JSON.stringify(icon.sprite);
-                    groups.set(key, [...groups.get(key) ?? [], {icon, count:it.count}]);
+                    groups.set(key, [...groups.get(key) ?? [], {icon, kind, count:it.count}]);
                 } else {
                     plain = true;
                 }
@@ -1183,6 +1187,7 @@
             const icons = keys.map(key => {
                 const all = groups.get(key),
                     total = all.reduce((t, e) => t + e.count, 0),
+                    piles = new Map(),
                     // (How many of each kind, by its icon: the one with the most, the first if
                     // it's a tie)
                     byKind = all.reduce((m, {icon, count}) => m.set(icon, (m.get(icon) ?? 0) + count), new Map()),
@@ -1190,13 +1195,19 @@
                     path = Array.isArray(lead.sprite) ? lead.sprite.findLast(([n]) => n <= total)?.[1] ?? null : null,
                     n = pkg.groundIconCount(total),
                     marks = [];
+                for (const {kind, count} of all) {
+                    const id = kind.material ?? null;
+                    if (!piles.has(id)) piles.set(id, {material:id === null ? null : pkg.solids.getMaterial(id) ?? null, volume:0});
+                    piles.get(id).volume += kind.volume * count;
+                }
                 for (const {icon, count} of [...all].sort((a, b) => b.icon.size - a.icon.size)) {
                     const sprite = typeof icon.sprite === 'string' ? icon.sprite : null;
                     for (let i = 0; i < count && marks.length < n; i++) marks.push({size:icon.size, color:icon.color, sprite});
                 }
                 return {
                     shape:lead.shape, position:lead.position,
-                    picture:path && {path, size:lead.size, color:lead.color}, marks
+                    picture:path && {path, size:lead.size, color:lead.color}, marks,
+                    piles:[...piles.values()].sort((a, b) => b.volume - a.volume)
                 };
             });
             return {icons, plain};
