@@ -24,7 +24,7 @@
     - showMagnitude: when its magnitude shows, as revealMode; "hidden": once it's used.
     - damage: a harm's damage types, {type:share} (see Damage.js): its magnitude split
       between them by their shares (bludgeoning, if not given), each less the piece's
-      resistance and armor (see Game.harmParts).
+      resistance and armor (see Harms.harmParts).
     - showPool: whether what's left in it shows (default false).
     - area: which pieces it affects when one of yours enters it: a radius (default 0, just
       the piece on it) or {"radius", "shape"}: "flat" (every piece within the radius
@@ -1115,10 +1115,11 @@
                     hurts[type] = n;
                     left -= n;
                 });
-                const {parts, total} = this.harmParts(p, hurts, {armor:true});
-                this.logCombat({kind:'harm', d:this.whoOf(p), dmg:total});
-                if (total > 0) this.damage(p, parts, null);
-                else this.fx(p.x, p.y, '0', '--miss', {});
+                // (A harm, see Harms.js, that armor stops too)
+                const harm = this.harmParts(p, hurts, {armor:true});
+                this.logCombat({kind:'harm', d:this.whoOf(p), dmg:harm.total});
+                if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
+                this.dealHarm(p, harm);
             }
             return used;
         },

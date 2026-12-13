@@ -24,8 +24,8 @@
                     Needs.statVars).
         defenseAdj  added to the piece's defense while it lasts (see
                     Attacks.defenseOf): off balance, after a fumble (see Combat.fumble).
-        hurts       what it does to the piece each turn, by damage type ({type:points}:
-                    see Damage.js; less its resistance: see Bodies.tickBodies), which
+        hurts       what it does to the piece each turn, by damage type (amounts, as any
+                    harm: see Harms.js; less its resistance: see Bodies.tickBodies), which
                     can kill.
         bloodAlcohol, sleeps, wakesAt, rousableAt
                     drink (tipsy, drunk, smashed, passed out, alcohol poisoning): the blood
@@ -56,8 +56,7 @@
             ['wakesAt', optString], ['rousableAt', optString],
             ['bloodAlcohol', e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0),
                 'should be a number, at least 0'],
-            ['hurts', e.hurts === undefined || pkg.Damage.isMap(e.hurts, n => Number.isFinite(n) && n >= 0, {types:true}),
-                'should be {damage type:points}'],
+            ['hurts', e.hurts === undefined || pkg.Damage.isHarm(e.hurts), 'should be ' + pkg.Damage.isHarm.says],
             ['defenseAdj', e.defenseAdj === undefined || Number.isFinite(e.defenseAdj), 'should be a number']
         ]) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,

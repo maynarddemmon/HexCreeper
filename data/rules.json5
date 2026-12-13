@@ -745,7 +745,8 @@
 	// "lasts":true: it doesn't count down, but lasts till the game ends it (prone). What
 	// each does is the game's, by its id (see js/hc/model/Effects.js), and its data's:
 	// "statAdj" ({stat:n}: added to its stats while it lasts) and "hurts" (HP it loses each
-	// turn, by damage type: {"poison":1}, less its resistance). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
+	// turn, by damage type: {"poison":1}, less its resistance; a harm, as a gas's: see
+	// js/hc/model/Harms.js). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
 	// the blood alcohol (%) it starts at (a piece has the highest it's reached); "sleeps"
 	// (it's asleep, and nothing wakes it till its blood alcohol is down to "wakesAt"'s, or
 	// to "rousableAt"'s, roused).

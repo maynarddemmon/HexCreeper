@@ -27,12 +27,13 @@
         immunities  {key:n}: the % chance a piece ignores an attack's damage of a type
         heals, hurts
                     {key:amount}: what heals a piece, each wound by its type's (see
-                    Vitals.heal); what hurts it (see Game.damage). An amount (an item's:
-                    Maynard, 12-12; see isAmount) is points, or [min, max] (rolled), and
-                    after those, in any order, "crit": critical (healing critical wounds too;
-                    hurting, a critical wound); and for what hurts, a save: a formula of the
-                    piece's stats (STAT_VARS: "25 + con"), the d100 roll at or under which it
-                    takes none of it (see Eating.consume) */
+                    Vitals.heal); what hurts it, a harm: an item's hurts, a gas's, an
+                    effect's, a fluid's immersion and drowning (see Harms.js: isHarm). An
+                    amount (Maynard, 12-12; see isAmount) is points, or [min, max] (rolled),
+                    and after those, in any order, "crit": critical (healing critical wounds
+                    too; hurting, a critical wound); and for what hurts, a save: a formula of
+                    the piece's stats (STAT_VARS: "25 + con"), the d100 roll at or under which
+                    it takes none of it (see Harms.saveChance) */
 (pkg => {
     'use strict';
     
@@ -146,6 +147,11 @@
             return extras.length - saves.length <= 1 && saves.length <= (save ? 1 : 0) &&
                 saves.every(e => typeof e === 'string' && !pkg.attrs.formulaProblem(e, pkg.STAT_VARS));
         },
+        
+        /*  Whether v is a harm (see Harms.js): a map by damage type (types and subtypes, not
+            categories) of amounts, each with a save if it likes (see isAmount). */
+        isHarm: Object.assign(v => pkg.Damage.isMap(v, x => pkg.Damage.isAmount(x, undefined, {save:true}), {types:true}),
+            {says:'{damage type:points, or [min, max] then "crit" and a save formula, if any}'}),
         
         /*  Amount v (see isAmount; nothing, none) as {min, max, crit, save (its formula, or
             null)}. */

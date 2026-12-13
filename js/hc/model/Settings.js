@@ -354,7 +354,7 @@
             rexpr('bloodAlcohol', ['alcohol', 'blood']),
             rexpr('alcoholBurn', ['blood', ...STAT_VARS]),
             rexpr('bloodLoss', ['hp', 'maxHp', 'blood']),
-            // The least a harm does (HP: less, nothing; see Game.harmParts)
+            // The least a harm does (HP: less, nothing; see Harms.harmParts)
             rnum('minHarm', 0, 10, 0.01),
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),

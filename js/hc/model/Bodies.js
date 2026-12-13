@@ -182,14 +182,11 @@
                     blood.count = Parts.total(blood.parts);
                 }
                 if (blood?.parts[ALCOHOL] > 0 || this.intoxicationOn(p)) this.updateDrink(p);
-                // (What each effect hurts, by damage type: see Effects.js, hurts)
+                // (What each effect hurts, by damage type, as a harm from within: see
+                // Effects.js, hurts; Harms.js)
                 for (const e of [...p.effects ?? []]) {
                     const hurts = pkg.effects.get(e.id)?.hurts;
-                    if (hurts && this.pieces.has(p.id)) {
-                        for (const d of this.harmParts(p, hurts).parts) {
-                            if (this.pieces.has(p.id)) this.changeHp(p, -d.dmg, d.type);
-                        }
-                    }
+                    if (hurts && this.pieces.has(p.id)) this.dealHarm(p, this.harmParts(p, hurts), {bleeds:false});
                 }
             }
         }

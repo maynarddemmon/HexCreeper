@@ -258,7 +258,8 @@
 	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, a cloud of it,
 	// so dense (units). Each turn every piece where one is at least 1 dense is healed (if
 	// hurt) "heals" HP (0 if not given), or hurt by "hurts" ({"poison":1}: HP by damage type,
-	// less the piece's resistance: see rules.json5's "damageTypes"), each time spending 1 of it
+	// each points, [min, max], then "crit" and a save if it likes, as every harm: see
+	// js/hc/model/Harms.js; less the piece's resistance: see rules.json5's "damageTypes"), each time spending 1 of it
 	// there; then "spread" of it (a share: 0.2 if not given) drifts to the cells round it,
 	// and "fade" (0.1 if not given) is gone. "color": how it's drawn (any CSS color), as a
 	// haze over the cell, stronger the denser it is.

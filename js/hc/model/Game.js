@@ -27,7 +27,7 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, PARENT_DEATHS, rollD100} = pkg,
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, PARENT_DEATHS} = pkg,
         
         /*  What a piece of yours can do on the board on its turn, by id: a move (a click or a
             key), and what the piece menu's items of the same ids do (see App.js, menuItems).
@@ -66,7 +66,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone
+            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -532,27 +532,6 @@
             this.bleed(target, (was - hp.value) / VITAL_UNIT);
             if (skill) this.damaged(attacker, target, skill, (was - hp.value) / span);
             return this.hurt(target, parts.reduce((n, d) => n + (d.crit ?? 0) + (d.dmg ?? 0), 0), attacker, skill);
-        },
-        
-        // What hurts piece p would do, not an attack: hurts, by damage type, of points or [min, max]
-        // (rolled: see Combat.rollRange; see Damage.js), each type its immunity rolled for
-        // (see Combat.hitDamage), less its resistance and, with armor, its armor. Returns
-        // the parts it would take ([{type, crit, dmg}]: to deal, see damage), and the
-        // points they came to; if those are fewer than the minHarm rule's, none (slight:
-        // too little to show or log; Maynard, 12-12).
-        harmParts: function(p, hurts, {armor = false} = {}) {
-            const guard = this.guardOf(p),
-                parts = Object.entries(hurts ?? {}).map(([type, v]) => {
-                    const g = guard(type),
-                        n = Array.isArray(v) ? this.rollRange(...v) : v;
-                    return {
-                        type, crit:0, dmg:n > 0 && !(g.immunity > 0 && rollD100(() => this.combatRoll()) <= g.immunity) ?
-                            Math.max(0, n - g.resistance - (armor ? g.armor : 0)) : 0
-                    };
-                }).filter(d => d.dmg > 0),
-                total = parts.reduce((n, d) => n + d.dmg, 0);
-            return total > 0 && total < (this.gameMap.rules.minHarm ?? 0) ? {parts:[], total:0, slight:true} :
-                {parts, total, slight:false};
         },
         
         // A piece has lost shown HP points (its HP already down: see damage, and

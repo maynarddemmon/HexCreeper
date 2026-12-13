@@ -6,7 +6,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {isObj, VITAL_UNIT, STAT_VARS, rollD100, Items:{CONSUME_EFFECTS}} = pkg,
+        {isObj, VITAL_UNIT, Items:{CONSUME_EFFECTS}} = pkg,
         
         // Amounts (points, or [min, max], "crit" and a save: see Damage.isAmount): one times
         // f, and two added together (a range if either is, critical if either is; their
@@ -99,12 +99,12 @@
         /*  Piece p eats or drinks n of item it (see consumeEffects): its thirst goes
             by its quench, its hunger by its satiates, its fatigue by its rests (see
             Needs.js); what's absorbed of a liquid goes into its blood (see
-            Bodies.absorb); it's healed by its heals (see Vitals.healMap), and hurt by its
-            hurts, less its resistance (see Game.harmParts, Needs.changeHp: it can kill
-            it), each amount rolled (see rollAmount), a critical one's healing critical
-            wounds too (first: see Vitals.heal), or hurting as a critical wound. A hurt
-            with a save does none if p makes it (see saveChance: a d100 roll at or under
-            it), logged; a liquid's fluids each their own (Maynard, 12-12). */
+            Bodies.absorb); it's healed by its heals (see Vitals.healMap), each amount
+            rolled (see rollAmount), a critical one's healing critical wounds too (first: see
+            Vitals.heal); and hurt by its hurts, as any harm (see Harms.js: rolled, times
+            as much of a dose as it is, a save made shrugged off, a critical one a critical
+            wound, less its resistance; it doesn't bleed for it, and it can kill it), a
+            liquid's fluids each their own amounts and saves (Maynard, 12-12). */
         consume: function(p, it, n) {
             const kind = this.consumedAs(it),
                 {quench, satiates, heals, rests} = this.consumeEffects(p, kind, n);
@@ -119,36 +119,17 @@
                     shown = this.healMap(p, rolled, {crit});
                 if (shown) this.fx(p.x, p.y, `+${shown} HP`, '--heal', {});
             }
-            for (const hurts of this._hurtsEach(p, kind, n)) {
-                for (const [type, v] of Object.entries(hurts ?? {})) {
-                    const {max, crit, save} = pkg.Damage.amountOf(v);
-                    if (!(max > 0) || !this.pieces.has(p.id)) continue;
-                    if (save && rollD100(() => this.combatRoll()) <= this.saveChance(p, save)) {
-                        this.logCombat({kind:'shrug', a:this.whoOf(p), type});
-                        this.fx(p.x, p.y, i18n('fx-shrug'), '--miss', {});
-                        continue;
-                    }
-                    for (const d of this.harmParts(p, {[type]:this.rollAmount(v)}).parts) {
-                        if (this.pieces.has(p.id)) this.changeHp(p, -d.dmg, d.type, {}, crit);
-                    }
-                }
-            }
+            if (this.pieces.has(p.id)) this.dealHarm(p, this.harmParts(p, this.hurtsOf(kind, n)), {bleeds:false});
         },
         
-        /** @private What hurts piece p eating or drinking n of kind (see consumeEffects):
-            a list of maps by damage type, a liquid's one for each of its fluids (each its
-            own saves), anything else's its own. */
-        _hurtsEach: function(p, kind, n = this.isLiquid(kind) ? this.liquidDose(kind) : kind.dose) {
-            if (!this.isLiquid(kind)) return [this._rawEffects(p, kind, n).hurts];
+        /*  What hurts a piece eating or drinking n of kind (see consumeEffects), as a harm
+            (see Harms.harmParts): {hurts, scale}, its hurts times as much of a dose as n is;
+            a liquid's one for each of its fluids that hurts, for its share. */
+        hurtsOf: function(kind, n = this.isLiquid(kind) ? this.liquidDose(kind) : kind.dose) {
+            if (!this.isLiquid(kind)) return kind.hurts ? [{hurts:kind.hurts, scale:n / kind.dose}] : [];
             return Object.entries(this.liquidShares(kind)).map(([f, share]) => [pkg.items.get(f), share])
-                .filter(([fluid]) => fluid?.hurts).map(([fluid, share]) => this._rawEffects(p, fluid, n * share / fluid.volume).hurts);
-        },
-        
-        /*  The % chance piece p makes save (a formula of its stats as they are now: see
-            Needs.statVars), from 0 to 100 (none, if it makes no sense). */
-        saveChance: function(p, save) {
-            const n = pkg.attrs.evaluate(save, STAT_VARS, this.statVars(p));
-            return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+                .filter(([fluid]) => fluid?.hurts)
+                .map(([fluid, share]) => ({hurts:fluid.hurts, scale:n * share / fluid.volume / fluid.dose}));
         },
         
         /*  Amount v (see Damage.isAmount), rolled: its points; a range's, from its min to its

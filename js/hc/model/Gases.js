@@ -28,7 +28,8 @@
         color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain); heals, HP a
         turn to each piece in it (0 if not given; a heals map by damage type: see
         Vitals.healMap), hurts, what it does to each piece in it a turn by damage type
-        ({type:points}: see Damage.js; null if nothing), less its resistance; fade and spread,
+        (amounts: points, [min, max], "crit" and a save, as any harm: see Harms.js; null if
+        nothing), less its resistance; fade and spread,
         the shares of it a turn that are gone and that drift to the cells round it (0.1
         and 0.2 if not given). */
     pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
@@ -39,7 +40,7 @@
         return at.all(e, [
             ['color', pkg.check.text],
             ['heals', pkg.Damage.isMap(own.heals, isPoints, {number:true}), 'should be HP, or {damage type:HP}'],
-            ['hurts', own.hurts === null || pkg.Damage.isMap(own.hurts, isPoints, {types:true}), 'should be {damage type:points}'],
+            ['hurts', own.hurts === null || pkg.Damage.isHarm(own.hurts), 'should be ' + pkg.Damage.isHarm.says],
             ['fade', isShare(own.fade), 'should be a number from 0 to 1'],
             ['spread', isShare(own.spread), 'should be a number from 0 to 1']
         ]) ? own : null;
@@ -75,7 +76,7 @@
         },
         
         /*  Whether gas (a kind of gas) hurts (see above). */
-        gasHurts: gas => !!gas?.hurts && Object.values(gas.hurts).some(n => n > 0),
+        gasHurts: gas => !!gas?.hurts && Object.values(gas.hurts).some(v => pkg.Damage.amountOf(v).max > 0),
         
         /*  Whether a gas that hurts is thick enough over cell (x, y) to (see above). */
         isGasHarm: function(x, y) {
@@ -98,14 +99,14 @@
                     let used = false;
                     if (gas.heals && this.isHurt(p)) used = this.healMap(p, gas.heals) > 0 || used;
                     if (this.gasHurts(gas)) {
-                        // (Less its resistance, or none if it's immune: see Game.harmParts)
+                        // (Less its resistance, or none if it's immune: see Harms.harmParts)
                         // (Too little to matter: nothing shown or logged)
-                        const {parts, total, slight} = this.harmParts(p, gas.hurts);
-                        if (!slight) {
-                            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:total, gas:gas.name});
-                            if (total > 0) this.damage(p, parts, null);
-                            else this.fx(p.x, p.y, '0', '--miss', {});
+                        const harm = this.harmParts(p, gas.hurts);
+                        if (!harm.slight) {
+                            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100, gas:gas.name});
+                            if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
                         }
+                        this.dealHarm(p, harm);
                         used = true;
                     }
                     if (used) c.parts[id] = n - 1;

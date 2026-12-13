@@ -380,7 +380,7 @@ test('a hurt can have a save, a formula of stats: a d100 roll at or under it, no
         g.combatRoll = () => 0.3;
         g.consume(c, liquid({blood:1}, 250), 250);
         out.push(wounds(), shrugs());
-        // Its stats as they are: con 4, 29, it doesn't (2.2 more: disease aggregates)
+        // Its stats as they are: con 4, 29, it doesn't (2 more, rolled as dice: disease aggregates)
         c.stats.con = 4;
         g.consume(c, liquid({blood:1}, 250), 250);
         out.push(wounds());
@@ -394,7 +394,7 @@ test('a hurt can have a save, a formula of stats: a d100 roll at or under it, no
         35, 100, 0,
         [['disease', 3, true]], [],
         [['disease', 3, true]], ['X shrugs off the disease.'],
-        [['disease', 5.2, true]],
+        [['disease', 5, true]],
         {disease:[0.5, 2.5, 'crit', '25 + con']}
     ]);
 });

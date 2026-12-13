@@ -473,6 +473,26 @@
             return rolled(this.gameMap.rules, min, max, this.combatRoll(), this.combatRoll());
         },
         
+        /*  How likely each roll of min to max (see rollRange) is: [odds], by what it comes
+            to (none, for one it can't), worked out once for each damageRoll rule. */
+        rollOdds: function(min, max) {
+            const rules = this.gameMap.rules,
+                memo = rules.damageRoll + '|' + min + '|' + max;
+            let raw = ROLL_ODDS.get(memo);
+            if (!raw) {
+                const each = 1 / (ODDS_STEPS * ODDS_STEPS);
+                raw = [];
+                for (let i = 0; i < ODDS_STEPS; i++) {
+                    for (let j = 0; j < ODDS_STEPS; j++) {
+                        const k = rolled(rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS);
+                        raw[k] = (raw[k] ?? 0) + each;
+                    }
+                }
+                ROLL_ODDS.set(memo, raw);
+            }
+            return raw;
+        },
+        
         /*  What a hit by attacker a (with attack) does through guard (see guardOf), critical
             if crit, each type of its damage apart (see damageParts): first, if its target
             has an immunity to the type, a d100 roll, at or under it, and it does nothing of
@@ -584,25 +604,8 @@
             it's exact for one roll over a range whose size divides ODDS_STEPS, and close
             otherwise. With critShare (0 to 1), that share of the hits are critical hits. */
         damageOdds: function(a, d, attack, critShare = 0) {
-            const rules = this.gameMap.rules,
-                guard = this.guardOf(d, a, attack),
-                // (How likely each roll of min to max is, worked out once)
-                rollOdds = (min, max) => {
-                    const memo = rules.damageRoll + '|' + min + '|' + max;
-                    let raw = ROLL_ODDS.get(memo);
-                    if (!raw) {
-                        const each = 1 / (ODDS_STEPS * ODDS_STEPS);
-                        raw = [];
-                        for (let i = 0; i < ODDS_STEPS; i++) {
-                            for (let j = 0; j < ODDS_STEPS; j++) {
-                                const k = rolled(rules, min, max, (i + 0.5) / ODDS_STEPS, (j + 0.5) / ODDS_STEPS);
-                                raw[k] = (raw[k] ?? 0) + each;
-                            }
-                        }
-                        ROLL_ODDS.set(memo, raw);
-                    }
-                    return raw;
-                },
+            const guard = this.guardOf(d, a, attack),
+                rollOdds = (min, max) => this.rollOdds(min, max),
                 // (Odds of each amount, from the odds of each roll: k => what it does, and immune
                 // that share of the time)
                 mapOdds = (raw, does, immune) => {

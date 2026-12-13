@@ -138,23 +138,18 @@
                 this.logCombat({kind:'swim', a:this.whoOf(p), tread, roll:check.roll, chance:check.chance});
                 return true;
             }
-            // (Each fluid's drowning, for its share)
-            const hurts = {};
-            for (const [f, ml] of Object.entries(liquid.fluids)) {
-                for (const [type, range] of Object.entries(pkg.items.get(f)?.drowning ?? {})) {
-                    hurts[type] = (hurts[type] ?? 0) + this.rollRange(...range) * ml / all;
-                }
-            }
-            const {parts, total} = this.harmParts(p, hurts),
-                hp = Math.round(total * 100) / 100;
+            // (Each fluid's drowning, for its share: a harm, see Harms.js)
+            const harm = this.harmParts(p, Object.entries(liquid.fluids)
+                    .map(([f, ml]) => ({hurts:pkg.items.get(f)?.drowning ?? {}, scale:ml / all}))),
+                hp = Math.round(harm.total * 100) / 100;
             this.logCombat(check ? {kind:'swim-fail', a:this.whoOf(p), liquid:name, hp, roll:check.roll, chance:check.chance} :
                 {kind:'sink', a:this.whoOf(p), liquid:name, hp});
             if (check) {
                 const turns = this.gameMap.rules.swimExhaustion;
                 if (turns > 0) this.addEffect(p, EFFECT_EXHAUSTED, turns);
             }
-            if (total > 0) this.damage(p, parts, null);
-            else this.fx(p.x, p.y, '0', '--miss', {});
+            if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
+            this.dealHarm(p, harm);
             return false;
         },
         
@@ -318,9 +313,9 @@
         
         /*  Piece p is in the liquid on its cell: each fluid with immersion there does it that
             much damage, by type (see above), less its resistance and immunities (see
-            Game.harmParts), rolled once for each tenth of its height the liquid's over (a
+            Harms.harmParts), rolled once for each tenth of its height the liquid's over (a
             part of a tenth, as much of a roll: see immersionRolls), for its share of the
-            liquid. Logged as what hurt it, unless too little to (see Game.harmParts: the
+            liquid. Logged as what hurt it, unless too little to (see Harms.harmParts: the
             minHarm rule). Returns the HP it took. */
         immerse: function(p) {
             const liquid = this.liquidOn(p.x, p.y);
@@ -344,28 +339,22 @@
         /** @private Piece p takes rolls (any number: a part, as much of a roll) of the
             immersion of each of fluids ({fluid:mL}) for its share of them, as immerse. */
         _liquidHarm: function(p, fluids, rolls) {
-            const all = Parts.total(fluids),
-                whole = Math.floor(rolls + 1e-9),
-                part = rolls - whole > 1e-9 ? rolls - whole : 0,
-                hurts = {},
-                names = [];
-            for (const [f, ml] of Object.entries(fluids)) {
-                const immersion = pkg.items.get(f)?.immersion;
-                if (!immersion) continue;
-                names.push(pkg.items.get(f).name);
-                for (const [type, range] of Object.entries(immersion)) {
-                    let n = 0;
-                    for (let i = 0; i < whole; i++) n += this.rollRange(...range);
-                    if (part) n += part * this.rollRange(...range);
-                    hurts[type] = (hurts[type] ?? 0) + n * ml / all;
-                }
-            }
-            const {parts, total, slight} = this.harmParts(p, hurts);
-            if (!names.length || slight) return 0;
-            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(total * 100) / 100, gas:names.join(', ')});
-            if (total > 0) this.damage(p, parts, null);
-            else this.fx(p.x, p.y, '0', '--miss', {});
-            return total;
+            const names = Object.keys(fluids).filter(f => pkg.items.get(f)?.immersion).map(f => pkg.items.get(f).name),
+                harm = this.harmParts(p, this.immersionOf(fluids, rolls));
+            if (!names.length || harm.slight) return 0;
+            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100, gas:names.join(', ')});
+            if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
+            this.dealHarm(p, harm);
+            return harm.total;
+        },
+        
+        /*  What fluids ({fluid:mL}) do by their immersion, rolled rolls times (see
+            immersionRolls), as a harm (see Harms.js): [{hurts, scale (the fluid's share),
+            times}], one for each fluid with an immersion. */
+        immersionOf: function(fluids, rolls) {
+            const all = Parts.total(fluids);
+            return Object.entries(fluids).filter(([f]) => pkg.items.get(f)?.immersion)
+                .map(([f, ml]) => ({hurts:pkg.items.get(f).immersion, scale:ml / all, times:rolls}));
         }
     });
 })(hc);

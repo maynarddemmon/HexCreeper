@@ -135,7 +135,7 @@ test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: 
         out.push(g.immerse(c), wounds(c), [...seen]);
         g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5100, water:164900}}));
         out.push(Math.round(100 * g.immerse(c)) / 100, wounds(c).map(([t, n]) => [t, Math.round(100 * n) / 100]));
-        // So for anything that hurts (see Game.harmParts), a gas, food: not for the rule at 0
+        // So for anything that hurts (see Harms.harmParts), a gas, food: not for the rule at 0
         out.push(g.harmParts(c, {fire:0.05}), g.harmParts(c, {fire:0.1}).total);
         g.gameMap.rules.minHarm = 0;
         out.push(g.harmParts(c, {fire:0.05}).total);
@@ -145,7 +145,7 @@ test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: 
         0.1,
         0, [], [],
         0.12, [['acid', 0.12]],
-        {parts:[], total:0, slight:true}, 0.1,
+        {parts:[], total:0, slight:true, shrugged:[]}, 0.1,
         0.05
     ]);
 });
