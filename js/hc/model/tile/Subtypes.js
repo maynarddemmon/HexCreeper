@@ -13,7 +13,11 @@
     the parent's. Parents can extend others in turn. It's all worked out once, as the set
     is defined, so lookups cost nothing more; an entry whose parent isn't there, or is
     bad, or that's in a loop (a extends b extends a), is left out with an error. Sets made
-    with extendable false (enemy groups) don't do this. */
+    with extendable false (enemy groups) don't do this.
+    
+    A set can also give each entry a base (baseOf: item kinds, their category's and
+    subcategory's: see Items.defineCategories): what it has under all of that, worked out
+    entry and all, merged the same way. */
 (pkg => {
     'use strict';
     
@@ -77,6 +81,9 @@
             this.extendable = extendable;
             this.byId = new Map();
             this.parentOf = new Map();
+            
+            // entry (with its "extends" worked out) -> what it has under it, {...} or null
+            this.baseOf = null;
         },
         
         /*  Replaces the subtypes with those given, as the data has them: {id:entry},
@@ -93,7 +100,9 @@
                 for (const [id, why] of bad) console.error('Bad ' + this.kind, id + ':', why);
                 data = entries;
             }
-            for (const [id, entry] of Object.entries(data ?? {})) {
+            for (let [id, entry] of Object.entries(data ?? {})) {
+                const base = this.baseOf && isObj(entry) ? this.baseOf(entry) : null;
+                if (base) entry = merge(base, entry);
                 const at = check.problems(),
                     own = at.all(entry, [['name', check.string], ['description', check.optString]]) ?
                         this.parse(entry, id, at) : null;

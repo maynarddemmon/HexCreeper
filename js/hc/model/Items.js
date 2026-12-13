@@ -51,6 +51,20 @@
         splash     broken, how what it held spreads: the % of it on the cell it lands on,
                    then on each ring of cells round it (a flask's [40, 30, 30]; [100] if not
                    given: see Attacks.splash)
+        groundIcon how it's drawn lying on the ground (Maynard, 12-13; see groundIcons and
+                   RenderCells.drawGround), usually its category's (see defineCategories):
+                   {shape (one of GROUND_ICONS: coins, a stack; skull and bone, in a row),
+                   sprite (a picture, in place of the shape, which is drawn till it's
+                   loaded, or if it can't be: a path under SPRITE_DIR, as a species' image's,
+                   one for each icon; or {"<n>":path...}, one picture for all there are of
+                   the shape, the path with the most n no more than how many: {"1":"coin",
+                   "2":"coins", "3":"coin_pile"}), at least one of the two; position (where
+                   in the cell: 0 its middle, the default; 1 to 6 toward its corners, top,
+                   top right, bottom right, bottom, bottom left, top left), size (1 if not
+                   given: a shape's, or a sprite's, SPRITE_ACROSS of a cell across at 1),
+                   color (the shape's own if not given; a sprite's, if greyscale, tinted
+                   it)}, or none (or null): what has none is drawn as a diamond in the
+                   cell's top left, together with the rest
         splashHit  broken, what it held does at once to those it splashes: the % of a roll
                    of each fluid's immersion (for its share) on the cell it lands on, then
                    on each ring (a flask's [100, 50, 25]; [100] if not given: see
@@ -96,10 +110,12 @@
                    "bloody", "oily": see Absorbents.soakAdjective), if anything
         category   what sort of thing it is (weapon, food...): one of the data's
                    "itemCategories", which an inventory lists in that order, after what's
-                   equipped (see inventoryOrder); last, if not given
+                   equipped (see inventoryOrder); last, if not given. What its category
+                   gives every kind in it, it has under its own (see defineCategories)
         subcategory  what sort of weapon or armor it is (short_blade, bow, shield...):
-                   the skill using it uses is the one with it (see Skills.js). Everything
-                   with equip needs one a skill has.
+                   one of its category's subcategories (see defineCategories), whose
+                   defaults it has too. The skill using it uses is the one with it (see
+                   Skills.js). Everything with equip needs one a skill has.
         decay      if it decays, when and into what (see Decayable.js): an item decayed
                    into a kind that stacks is as many of it, else one; what was in it goes
                    into what held it (a piece's, or the ground under it, if it can't
@@ -145,7 +161,10 @@
 (pkg => {
     'use strict';
     
-    let categories = []; // the item categories, in order (see Items.defineCategories)
+    let categories = [],          // the item categories' ids, in order (see Items.defineCategories)
+        subcategoriesOf = new Map(), // category id -> its subcategories' ids, in order
+        categoryOf = new Map(),      // subcategory id -> its category's
+        kindBases = new Map();       // category or subcategory id -> what each kind in it has under its own
     
     const {I18N:{get:i18n}} = myt,
         {
@@ -159,6 +178,38 @@
         
         DEFAULT_CORPSE = 'corpse', // what a species leaves when it dies, if it doesn't say
         NO_CORPSE = 'none',        // a species that leaves no corpse
+        
+        // The shapes an item kind can be drawn as on the ground (see groundIcon, above)
+        GROUND_ICONS = ['coins', 'skull', 'bone'],
+        
+        // The most icons of a shape a cell draws (see groundIconCount), and the most a
+        // groundIcon's position can be (its corners: see groundIcon, above)
+        GROUND_ICON_MAX = 10,
+        GROUND_POSITIONS = 6,
+        
+        // What a category or subcategory (see defineCategories) has of its own, not
+        // given to its kinds, and what it can't give them
+        CATEGORY_OWN = ['id', 'subcategories'],
+        CATEGORY_NOT = ['extends', 'category', 'subcategory'],
+        
+        // A text with something in it
+        isText = s => typeof s === 'string' && s !== '',
+        
+        /*  A kind's groundIcon as the data has it, made usable ({shape (or null), sprite
+            (null, a path, or [[n, path]...], n going up, for a picture by count), position,
+            size, color}), or null for none, or undefined if it isn't one. */
+        parseGroundIcon = v => {
+            if (v === undefined || v === null) return null;
+            if (!isObj(v)) return undefined;
+            const {shape = null, sprite = null, position = 0, size = 1, color = null} = v,
+                byCount = isObj(sprite) ? Object.entries(sprite).map(([n, path]) => [Number(n), path]) : null,
+                spriteOk = sprite === null || isText(sprite) || (byCount?.length > 0 &&
+                    byCount.every(([n, path]) => isIntOfAtLeast(n, 1) && isText(path)));
+            return (shape === null || GROUND_ICONS.includes(shape)) && spriteOk && (shape !== null || sprite !== null) &&
+                isIntOfAtLeast(position, 0) && position <= GROUND_POSITIONS && nonNeg(size) && size > 0 &&
+                (color === null || isText(color)) ?
+                {shape, sprite:byCount ? byCount.sort((a, b) => a[0] - b[0]) : sprite, position, size, color} : undefined;
+        },
         
         // A list of ids (a fluid's traits, what holds fluids withstands), or null
         isIdList = v => Array.isArray(v) && v.every(id => optString(id) && id),
@@ -230,6 +281,7 @@
                 shatters = entry.shatters ?? null,
                 splash = entry.splash ?? [100],
                 splashHit = entry.splashHit ?? [100],
+                groundIcon = parseGroundIcon(entry.groundIcon),
                 drowning = entry.drowning ?? (entry.fluid === true ? DROWNING : null),
                 // (Each that's wrong, why: see Check.js)
                 ok = at.all(entry, [
@@ -267,6 +319,9 @@
                     ['splash', Array.isArray(splash) && splash.length > 0 && splash.every(nonNeg) &&
                         Math.abs(splash.reduce((a, b) => a + b, 0) - 100) < 0.01,
                         'should be a list of %s, adding up to 100: on the cell, then each ring round it'],
+                    ['groundIcon', groundIcon !== undefined,
+                        'should be {shape (' + GROUND_ICONS.join(', ') + '), sprite (a path, or {"<n>":path...}), ' +
+                        'at least one of them, position (0 to ' + GROUND_POSITIONS + '), size (more than 0), color}'],
                     ['splashHit', Array.isArray(splashHit) && splashHit.length > 0 && splashHit.every(nonNeg),
                         'should be a list of %s of a roll: on the cell, then each ring round it'],
                     ['drowning', drowning === null || (fluid === true && pkg.Damage.isHarm(drowning)),
@@ -302,7 +357,7 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable, shatters, splash:[...splash],
-                splashHit:[...splashHit],
+                splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon),
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
                 flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
@@ -513,6 +568,7 @@
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            groundIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
@@ -540,6 +596,13 @@
             (it.inventory === undefined || isInventory(it.inventory)));
     
     pkg.items = new Subtypes('item', parseItem);
+    pkg.items.baseOf = entry => pkg.Items.kindBase(entry);
+    
+    /*  How many icons of a shape a cell draws for n things drawn as it (see groundIcon):
+        1 + log2(n) rounded down, at most GROUND_ICON_MAX (Maynard, 12-13: a coin 1, 2 or 3
+        coins 2, 4 to 7 3, 100 7); none for none. */
+    pkg.groundIconCount = n => n >= 1 ? Math.min(GROUND_ICON_MAX, 1 + Math.floor(Math.log2(n))) : 0;
+    pkg.GROUND_ICONS = GROUND_ICONS;
     
     pkg.Items = new JS.Module('Items', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -557,14 +620,76 @@
             listEntries: list => list.flatMap(e => e.pick ? pkg.Items.listEntries(e.pick.map(o => o.entry)) : [e]),
             
             /*  The item categories (see category), in the order inventories list them: the
-                data's itemCategories, ids. Returns whether they were usable (else there are
-                none). */
+                data's itemCategories (before the item kinds: see Maps.js), each its id, or
+                {id, subcategories, ...}: what else it has, every kind in it has under its
+                own, as if it extended it (Maynard, 12-13: its groundIcon, say), and its
+                subcategories (see subcategory) are each an id or {id, ...} in turn, with
+                what each kind of it has over its category's. Their ids are the categories'
+                own, and their subcategories' each one category's. Returns what's wrong with
+                them ([text...]): what's wrong is left out. */
             defineCategories: list => {
-                const ok = Array.isArray(list) && list.every(optString);
-                categories = ok ? [...list] : [];
-                return ok;
+                const problems = [],
+                    seen = new Set(),
+                    // (An entry made usable, {id, base}, or null, saying why in problems)
+                    parse = (e, what) => {
+                        const id = isObj(e) ? e.id : e;
+                        if (!isText(id) || seen.has(id)) {
+                            problems.push(what + ' ' + JSON.stringify(id) + (isText(id) ?
+                                ': there\'s another with that id' : ' should be an id, or {id, ...}'));
+                            return null;
+                        }
+                        seen.add(id);
+                        const base = isObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => !CATEGORY_OWN.includes(k))) : {},
+                            not = CATEGORY_NOT.filter(k => k in base);
+                        if (not.length) {
+                            problems.push(what + ' ' + id + ' can\'t give its kinds ' + not.join(', ') + ': left out');
+                            for (const k of not) delete base[k];
+                        }
+                        return {id, base:structuredClone(base)};
+                    };
+                categories = [];
+                subcategoriesOf = new Map();
+                categoryOf = new Map();
+                kindBases = new Map();
+                if (!Array.isArray(list)) return ['itemCategories should be a list'];
+                for (const e of list) {
+                    const c = parse(e, 'Category');
+                    if (!c) continue;
+                    categories.push(c.id);
+                    kindBases.set(c.id, c.base);
+                    const subs = isObj(e) ? e.subcategories ?? [] : [];
+                    if (!Array.isArray(subs)) problems.push('Category ' + c.id + ': subcategories should be a list');
+                    subcategoriesOf.set(c.id, []);
+                    for (const s of Array.isArray(subs) ? subs : []) {
+                        const sub = parse(s, 'Subcategory (of ' + c.id + ')');
+                        if (!sub) continue;
+                        subcategoriesOf.get(c.id).push(sub.id);
+                        categoryOf.set(sub.id, c.id);
+                        kindBases.set(sub.id, sub.base);
+                    }
+                }
+                return problems;
             },
-            categories: () => [...categories]
+            categories: () => [...categories],
+            
+            /*  The ids of category id's subcategories (see defineCategories), in order: none
+                for none, or for no such category. */
+            subcategories: id => [...subcategoriesOf.get(id) ?? []],
+            
+            /*  The id of the category subcategory id is of, or null for none. */
+            subcategoryCategory: id => categoryOf.get(id) ?? null,
+            
+            /*  What an item kind as the data has it (its "extends" worked out) has under its
+                own: its category's, its subcategory's over that (see defineCategories), or
+                null for nothing. */
+            kindBase: entry => {
+                const cat = kindBases.get(entry.category),
+                    sub = categoryOf.get(entry.subcategory) === entry.category ? kindBases.get(entry.subcategory) : null;
+                if (!cat && !sub) return null;
+                const merge = (base, over) => Object.fromEntries([...Object.keys(base), ...Object.keys(over)].map(k =>
+                    [k, k in over ? (isObj(over[k]) && isObj(base[k]) ? merge(base[k], over[k]) : over[k]) : base[k]]));
+                return structuredClone(merge(cat ?? {}, sub ?? {}));
+            }
         },
         
         /*  The order to list holder's items in: what's equipped (that its piece wears, or
@@ -1029,6 +1154,54 @@
         },
         
         // ---- The ground ----
+        /*  What items (on a cell's ground) are drawn as there (Maynard, 12-13; see each
+            kind's groundIcon, RenderCells.drawGround): {icons:[{shape, position, picture,
+            marks:[{size, color, sprite}]}], plain}. What has the same shape is drawn
+            together, whatever its kind (coins of any metal in one stack), what has none
+            with what has the same sprite; each shape in GROUND_ICONS's order, then the
+            rest as they come. Where (position), and the one picture for all of them if
+            there is one, are those of the kind there's most of among them: picture,
+            {path, size, color}, its sprite's path for how many there are all told (see
+            groundIcon), or null. marks are as many as groundIconCount of how many there
+            are, the biggest first, each its own kind's size, color and sprite (a path, or
+            null): what's drawn without the picture, or till it's loaded. plain: whether
+            anything there has no groundIcon (and is drawn as the diamond). */
+        groundIcons: function(items) {
+            const groups = new Map();
+            let plain = false;
+            for (const it of items) {
+                const icon = this.itemKind(it).groundIcon;
+                if (icon) {
+                    const key = icon.shape ?? JSON.stringify(icon.sprite);
+                    groups.set(key, [...groups.get(key) ?? [], {icon, count:it.count}]);
+                } else {
+                    plain = true;
+                }
+            }
+            const keys = [...GROUND_ICONS.filter(shape => groups.has(shape)),
+                ...[...groups.keys()].filter(k => !GROUND_ICONS.includes(k))];
+            const icons = keys.map(key => {
+                const all = groups.get(key),
+                    total = all.reduce((t, e) => t + e.count, 0),
+                    // (How many of each kind, by its icon: the one with the most, the first if
+                    // it's a tie)
+                    byKind = all.reduce((m, {icon, count}) => m.set(icon, (m.get(icon) ?? 0) + count), new Map()),
+                    lead = [...byKind].reduce((a, b) => b[1] > a[1] ? b : a)[0],
+                    path = Array.isArray(lead.sprite) ? lead.sprite.findLast(([n]) => n <= total)?.[1] ?? null : null,
+                    n = pkg.groundIconCount(total),
+                    marks = [];
+                for (const {icon, count} of [...all].sort((a, b) => b.icon.size - a.icon.size)) {
+                    const sprite = typeof icon.sprite === 'string' ? icon.sprite : null;
+                    for (let i = 0; i < count && marks.length < n; i++) marks.push({size:icon.size, color:icon.color, sprite});
+                }
+                return {
+                    shape:lead.shape, position:lead.position,
+                    picture:path && {path, size:lead.size, color:lead.color}, marks
+                };
+            });
+            return {icons, plain};
+        },
+        
         /*  What's on the ground at (x, y), a holder ({x, y, inventory}), or undefined if
             there's nothing; with make, one with nothing in it, kept. */
         groundAt: function(x, y, make = false) {

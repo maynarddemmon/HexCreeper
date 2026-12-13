@@ -9,7 +9,7 @@
         {cfg:{ANIM, TELEPORTER}, FIXTURE_HEAL, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         {
-            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutColor, dataColor, drawDamage, litColor, sizeAt, turning
+            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutColor, dataColor, drawDamage, litColor, rgbaOf, sizeAt, turning
         } = pkg.renderKit,
         
         /*  Clips what's drawn next to faces ([x0, y0, ...] each, on the screen; undone by
@@ -26,6 +26,20 @@
         // Where a heal or harm tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
         TILE_LABEL_OFFSET = [0.3, 0.32],
+        
+        // What lies on a cell, drawn (see drawGround): how far toward a corner a groundIcon's
+        // position (1 to 6) is, of the way; how far apart what's in a row is, of a cell; a
+        // coin's radius, and how far each may be off the stack's foot, of a cell; how thick
+        // a coin is (meters), and how many sides it's drawn with; a skull's radius at size 1
+        // (a bone's is half as long again, 4 of it), and a picture's width, of a cell
+        GROUND_REACH = 0.5,
+        ROW_STEP = 0.11,
+        COIN_RADIUS = 0.065,
+        COIN_JITTER = 0.03,
+        COIN_THICK = 0.04,
+        COIN_SIDES = 16,
+        SKULL_RADIUS = 0.07,
+        SPRITE_ACROSS = 0.2,
         
         // What a fixture holds (see drawFeature): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
@@ -434,26 +448,232 @@
             }
         },
         
-        /*  The marker on a cell with things on the ground (see Items.js): a small bundle
-            in its top left corner. */
+        /*  What lies on a cell's ground (g: see Items.js), drawn (Maynard, 12-13): each
+            group of what's drawn the same way (see Items.groundIcons) at its position (0
+            its middle, 1 to 6 GROUND_REACH of the way to each of its corners, from the
+            top round to the right): its one picture, once it's loaded; else its shape,
+            each icon its own picture once that's loaded. Coins are a stack there (see
+            drawCoins); the rest a row from there toward the cell's middle (ROW_STEP apart,
+            the first on top: skulls, then bones a little closer, each lying a different
+            way). If anything there has none, a diamond in its top left. Each scattered a
+            little, the same way every time, by its cell. */
         drawGround = g => {
             const s = sizeAt(g.x, g.y),
                 [cx, cy] = cellCenter(g.x, g.y),
-                [lx, ly] = TILE_LABEL_OFFSET,
-                x = cx - lx * s,
-                y = cy - ly * s,
-                r = s * 0.11;
+                {icons, plain} = game.groundIcons(g.inventory.items),
+                rng = pkg.makeRng((Math.imul(g.x, 73856093) ^ Math.imul(g.y, 19349663)) >>> 0),
+                rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
+                stacks = [];        // [() => {...}]
+            ctx.lineWidth = Math.max(1, s * 0.02);
+            for (const {shape, position, picture, marks} of icons) {
+                const [px, py] = groundSpot(position),
+                    [dx, dy] = rowStep(position),
+                    row = rows.get(position) ?? {next:0, draws:[]},
+                    // (Where the next along the row goes, and how far along the one after it does)
+                    along = step => {
+                        const n = row.next;
+                        row.next += step;
+                        return [cx + (px + dx * n) * s, cy + (py + dy * n) * s];
+                    },
+                    pic = picture && spriteOf(picture.path, s * SPRITE_ACROSS * picture.size, picture.color);
+                rows.set(position, row);
+                if (shape === 'coins' && !pic) {
+                    const jitter = marks.map(() => [(rng() - 0.5) * 2 * COIN_JITTER, (rng() - 0.5) * 2 * COIN_JITTER]);
+                    stacks.push(() => drawCoins(g.x, g.y, [px, py], marks, jitter, s));
+                    continue;
+                }
+                if (pic) {
+                    const [x, y] = shape === 'coins' ? [cx + px * s, cy + py * s] : along(1);
+                    (shape === 'coins' ? stacks : row.draws).push(() => drawSprite(pic, x, y));
+                    continue;
+                }
+                // (Bones each lying a different way: round by a golden turn from the last, give
+                // or take; closer together than skulls)
+                const turn = rng();
+                marks.forEach((m, i) => {
+                    const [x, y] = along(shape === 'bone' ? 0.7 : 1),
+                        r = s * SKULL_RADIUS * m.size,
+                        mine = m.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color),
+                        angle = Math.PI * (turn + i * 0.618 + (rng() - 0.5) * 0.15);
+                    row.draws.push(mine ? () => drawSprite(mine, x, y) :
+                        shape === 'skull' ? () => drawSkull(x, y, r, m.color) :
+                            shape === 'bone' ? () => drawBone(x, y, r, m.color, angle) : () => {});
+                });
+            }
+            for (const {draws} of rows.values()) {
+                for (let i = draws.length - 1; i >= 0; i--) draws[i]();
+            }
+            for (const draw of stacks) draw();
+            if (plain) {
+                const [lx, ly] = TILE_LABEL_OFFSET,
+                    x = cx - lx * s,
+                    y = cy - ly * s,
+                    r = s * 0.11;
+                ctx.beginPath();
+                ctx.moveTo(x, y - r);
+                ctx.lineTo(x + r, y);
+                ctx.lineTo(x, y + r);
+                ctx.lineTo(x - r, y);
+                ctx.closePath();
+                ctx.fillStyle = css('--item');
+                ctx.fill();
+                ctx.lineWidth = Math.max(1, s * 0.025);
+                ctx.strokeStyle = css('--item-ink');
+                ctx.stroke();
+            }
+        },
+        
+        /*  Where a groundIcon's position is in a cell, from its middle, in cells: [x, y]
+            (see drawGround). */
+        groundSpot = position => position ? CORNERS[position - 1].map(c => c * GROUND_REACH) : [0, 0],
+        
+        /*  A step along the row of what's drawn at a groundIcon's position (see
+            drawGround), in cells: toward the cell's middle, or from it toward the top right
+            corner. */
+        rowStep = position => {
+            const [x, y] = position ? CORNERS[position - 1] : CORNERS[4],
+                d = Math.hypot(x, y);
+            return [-x / d * ROW_STEP, -y / d * ROW_STEP];
+        },
+        
+        /*  The picture at path (under img/sprites: see Sprites.js), to draw across px wide,
+            tinted color if given (a greyscale picture); or null while it's loading, or if
+            there's none. */
+        spriteOf = (path, across, color) => {
+            const img = pkg.sprites.get(path, Math.max(1, Math.round(across * V.dpr)), color ? dataColor(color, '--bone') : null);
+            return img && {img, w:across, h:across * img.height / img.width};
+        },
+        
+        /*  A picture (see spriteOf: {img, w, h}) drawn with its middle at (x, y). */
+        drawSprite = ({img, w, h}, x, y) => ctx.drawImage(img, x - w / 2, y - h / 2, w, h),
+        
+        /*  A stack of coins on cell (x, y) (marks: see Items.groundIcons, one each) at foot
+            (from its middle, in cells: see groundSpot): each a disc COIN_THICK meters thick,
+            a little prism as a fixture is (see drawPrism: its edge darker, lit or shaded as
+            the light has it, seen in perspective; far thicker than a coin is, so it shows),
+            on the one under it, nudged off foot by its jitter ([dx, dy], in cells), its face
+            outlined, or its own picture there once that's loaded (s: how big the cell is
+            drawn, px across). */
+        drawCoins = (x, y, [fx, fy], marks, jitter, s) => {
+            const [wx, wy] = pkg.hex.center(x, y),
+                z = V.pointZ(x, y),
+                ink = css('--coin-ink');
+            marks.forEach((m, i) => {
+                const ox = fx + jitter[i][0],
+                    oy = fy + jitter[i][1],
+                    top = z + (i + 1) * COIN_THICK,
+                    pic = m.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
+                if (pic) {
+                    drawSprite(pic, ...worldToScreen(wx + ox, wy + oy, top));
+                    return;
+                }
+                const foot = Array.from({length:COIN_SIDES}, (_, k) => {
+                        const a = 2 * Math.PI * k / COIN_SIDES;
+                        return [ox + COIN_RADIUS * m.size * Math.cos(a), oy + COIN_RADIUS * m.size * Math.sin(a)];
+                    }),
+                    fill = dataColor(m.color, '--coin');
+                drawPrism(x, y, foot, top - COIN_THICK, COIN_THICK, 0, toward(fill, -0.35), null);
+                ctx.beginPath();
+                foot.forEach(([px, py], k) => {
+                    const [sx, sy] = worldToScreen(wx + px, wy + py, top);
+                    if (k) {
+                        ctx.lineTo(sx, sy);
+                    } else {
+                        ctx.moveTo(sx, sy);
+                    }
+                });
+                ctx.closePath();
+                ctx.fillStyle = fill;
+                ctx.fill();
+                ctx.lineWidth = Math.max(1, s * 0.012);
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+            });
+        },
+        
+        /*  CSS color c lighter (k more than 0: toward white, by k of the way) or darker
+            (less: toward black). */
+        toward = (c, k) => {
+            const [r, g, b] = rgbaOf(c), to = k > 0 ? 255 : 0, f = Math.abs(k),
+                v = n => Math.round(n + (to - n) * f);
+            return `rgb(${v(r)},${v(g)},${v(b)})`;
+        },
+        
+        /*  A skull, its middle at (x, y), its cranium of radius r, in color (the --bone color
+            if not given): a ball lit from above and to the left, a jaw under it, two dark
+            eyes and a nose. */
+        drawSkull = (x, y, r, color) => {
+            const fill = dataColor(color, '--bone'),
+                ink = css('--bone-ink'),
+                cy = y - r * 0.15;
+            ctx.strokeStyle = ink;
+            // (The jaw, under the ball)
             ctx.beginPath();
-            ctx.moveTo(x, y - r);
-            ctx.lineTo(x + r, y);
-            ctx.lineTo(x, y + r);
-            ctx.lineTo(x - r, y);
+            ctx.moveTo(x - r * 0.62, y + r * 0.4);
+            ctx.lineTo(x + r * 0.62, y + r * 0.4);
+            ctx.lineTo(x + r * 0.5, y + r * 1.0);
+            ctx.lineTo(x - r * 0.5, y + r * 1.0);
             ctx.closePath();
-            ctx.fillStyle = css('--item');
+            ctx.fillStyle = toward(fill, -0.25);
             ctx.fill();
-            ctx.lineWidth = Math.max(1, s * 0.025);
-            ctx.strokeStyle = css('--item-ink');
             ctx.stroke();
+            const ball = ctx.createRadialGradient(x - r * 0.35, cy - r * 0.4, r * 0.1, x, cy, r * 1.05);
+            ball.addColorStop(0, toward(fill, 0.5));
+            ball.addColorStop(0.55, fill);
+            ball.addColorStop(1, toward(fill, -0.4));
+            ctx.beginPath();
+            ctx.arc(x, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = ball;
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = ink;
+            for (const side of [-1, 1]) {
+                ctx.beginPath();
+                ctx.ellipse(x + side * r * 0.38, y + r * 0.05, r * 0.22, r * 0.26, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.moveTo(x, y + r * 0.38);
+            ctx.lineTo(x + r * 0.11, y + r * 0.6);
+            ctx.lineTo(x - r * 0.11, y + r * 0.6);
+            ctx.closePath();
+            ctx.fill();
+        },
+        
+        /*  A long bone, its middle at (x, y), 4r long, lying at angle a (radians): a shaft
+            with two knobs at each end; in color (the --bone color if not given). */
+        drawBone = (x, y, r, color, a) => {
+            const dx = Math.cos(a) * r * 1.7, dy = Math.sin(a) * r * 1.7,
+                nx = -Math.sin(a) * r * 0.32, ny = Math.cos(a) * r * 0.32,
+                fill = dataColor(color, '--bone'),
+                ink = css('--bone-ink'),
+                path = () => {
+                    ctx.beginPath();
+                    ctx.moveTo(x - dx, y - dy);
+                    ctx.lineTo(x + dx, y + dy);
+                },
+                width = ctx.lineWidth;
+            ctx.lineCap = 'round';
+            path();
+            ctx.lineWidth = r * 0.62;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+            ctx.fillStyle = fill;
+            ctx.lineWidth = Math.max(1, r * 0.12);
+            for (const end of [-1, 1]) {
+                for (const side of [-1, 1]) {
+                    ctx.beginPath();
+                    ctx.arc(x + end * dx + side * nx, y + end * dy + side * ny, r * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            }
+            path();
+            ctx.lineWidth = r * 0.38;
+            ctx.strokeStyle = fill;
+            ctx.stroke();
+            ctx.lineCap = 'butt';
+            ctx.lineWidth = width;
         },
         
         /*  A fixture's numbers, in its corners: its magnitude bottom right

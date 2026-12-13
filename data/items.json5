@@ -148,9 +148,26 @@
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
 	//   subcategory: what sort of weapon or armor it is (short_blade, polearm, bow,
-	//              light_armor, shield...): the skill it's used with is the one with it
-	//              in its "subcategories" (see skills.json5). Every item a piece can equip
-	//              needs one that a skill has.
+	//              light_armor, shield...): one of its category's (below). The skill it's
+	//              used with is the one with it in its "subcategories" (see skills.json5).
+	//              Every item a piece can equip needs one that a skill has.
+	//   groundIcon: how it's drawn lying on the ground (most kinds get theirs from their
+	//              category, below): {"shape", "sprite", "position", "size", "color"}:
+	//              shape, one of coins (a little stack of them), skull or bone (in a row);
+	//              sprite, a picture in place of the shape (drawn till it's loaded, or if
+	//              there's none): a path under img/sprites, a picture for each icon the
+	//              shape would draw, or {"<n>":"<path>"...}, one for them all, the one with
+	//              the most n no more than how many there are ({"1":"coin", "2":"coins",
+	//              "3":"coin_pile"}); at least one of the two. position: where in the cell,
+	//              0 (if not given) its middle, 1 to 6 toward its corners (top, top right,
+	//              bottom right, bottom, bottom left, top left). size: 1 if not given (a
+	//              picture's a fifth of a cell across at 1). color: the shape's own if not
+	//              given (a greyscale picture's tinted it). Things drawn the same way are
+	//              drawn together, where the one there's most of says: a shape as many
+	//              times as 1 + log2 of how many there are all told (rounded down, at most
+	//              10), the biggest first. What has none is drawn as a little diamond in
+	//              the top left, together with whatever else has none (see
+	//              js/hc/model/Items.js: groundIcon).
 	//   decay:     {"byCountdown":n or [min, max], "into":"<item>", "contentsPreserved":true}:
 	//              n turns after it's made (rolled), it becomes into (as many of it, if it
 	//              stacks, else one), or without into it's gone; what's in it goes into what
@@ -165,7 +182,27 @@
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
-	"itemCategories":["weapon", "ammo", "armor", "food", "drink", "medical", "tool", "material", "container", "money", "remains"],
+	// The item categories, in the order an inventory lists them (see category, above):
+	// each its id, or {"id", "subcategories", ...}: whatever else it has, every kind in it
+	// has under its own, as though it extended it (all but extends, category and
+	// subcategory), and its subcategories, each an id or {"id", ...} in turn, what's in it
+	// over its category's (see js/hc/model/Items.js: defineCategories)
+	"itemCategories":[
+		{"id":"weapon", "subcategories":["short_blade", "long_blade", "axe", "club", "staff", "polearm", "dart", "sling",
+			"bow", "crossbow"]},
+		"ammo",
+		{"id":"armor", "subcategories":["light_armor", "heavy_armor", "shield"]},
+		"food",
+		{"id":"drink", "subcategories":["flask"]},
+		"medical",
+		"tool",
+		{"id":"material", "subcategories":["rock"]},
+		"container",
+		// (A stack of coins in a cell's top right)
+		{"id":"money", "groundIcon":{"shape":"coins", "position":2}},
+		// (Skulls, by size, and bones in its bottom left: see the kinds)
+		{"id":"remains", "groundIcon":{"shape":"skull", "position":5}}
+	],
 	
 	// Durability (see js/hc/model/Durability.js): what can be equipped that doesn't stack
 	// (weapons, armor, shields, tools) has a durability, 100 down to 0, and is in the first
@@ -240,11 +277,13 @@
 			"autocollect":true
 		},
 		
-		// Remains
+		// Remains: drawn on the ground as skulls (their category's: see itemCategories), by
+		// size (a creeper's husk the color of ichor), and bones; dust as nothing but itself
 		"corpse":{
 			"category":"remains",
 			"name":"corpse",
 			"description":"What's left of something that died, and everything it had.",
+			"groundIcon":{"size":1.5},
 			"material":"flesh",
 			"volume":70000,
 			"inventory":{},
@@ -252,16 +291,19 @@
 		},
 		"small_corpse":{
 			"extends":"corpse",
+			"groundIcon":{"size":1},
 			"volume":30000
 		},
 		"large_corpse":{
 			"extends":"corpse",
+			"groundIcon":{"size":2},
 			"volume":250000
 		},
 		"husk":{
 			"extends":"corpse",
 			"name":"husk",
 			"description":"The dry shell a creeper leaves.",
+			"groundIcon":{"size":1, "color":"#4b3f8a"},
 			"material":"fungus",
 			"volume":20000,
 			"weight":3000,
@@ -272,6 +314,7 @@
 			"name":"bones",
 			"plural":"bones",
 			"description":"Picked clean.",
+			"groundIcon":{"shape":"bone"},
 			"material":"bone",
 			"volume":5000,
 			"decay":{"byCountdown":[300, 500], "into":"dust", "notInsideOf":["piece", "item.container"]}
@@ -281,6 +324,7 @@
 			"name":"dust",
 			"plural":"dust",
 			"description":"A little heap of dust. It won't be here long.",
+			"groundIcon":null,
 			"material":"dust",
 			"volume":10,
 			"stack":1000,

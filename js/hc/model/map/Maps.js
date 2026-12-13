@@ -211,11 +211,12 @@
                         }
                         pkg.effects.define(data.effects);
                         
-                        // Items (after the materials they're made of)
-                        pkg.items.define(data.items);
-                        if (!pkg.Items.defineCategories(data.itemCategories ?? [])) {
-                            console.warn('itemCategories should be a list of ids:', data.itemCategories);
+                        // Items (after the materials they're made of; their categories first,
+                        // what they give their kinds)
+                        for (const problem of pkg.Items.defineCategories(data.itemCategories ?? [])) {
+                            console.warn('itemCategories:', problem);
                         }
+                        pkg.items.define(data.items);
                         // (What wears: see Durability.js)
                         for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
                         // Liquids (see Liquids.js: after the items, their fluids)
@@ -254,6 +255,9 @@
                             }
                             if (it.category && !pkg.Items.categories().includes(it.category)) {
                                 console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
+                            } else if (it.subcategory && pkg.Items.subcategoryCategory(it.subcategory) !== it.category) {
+                                console.warn('Item', it.id, 'has subcategory', it.subcategory, 'not one of its category\'s,',
+                                    it.category, '(see itemCategories)');
                             }
                         }
                         for (const e of pkg.effects.list()) {
@@ -308,6 +312,18 @@
                         pkg.defineSkills(data.skills, data.skillGroups);
                         pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
                             'The untrainedPenalties rule');
+                        for (const s of pkg.skills.list()) {
+                            for (const sub of s.subcategories) {
+                                if (!pkg.Items.subcategoryCategory(sub)) {
+                                    console.warn('Skill', s.id, 'has subcategory', sub, 'which no item category has');
+                                }
+                            }
+                        }
+                        if (pkg.durability.brokenWeapon() &&
+                            !pkg.Items.subcategoryCategory(pkg.durability.brokenWeapon().subcategory)) {
+                            console.warn('A broken weapon has subcategory', pkg.durability.brokenWeapon().subcategory,
+                                'which no item category has');
+                        }
                         for (const it of pkg.items.list()) {
                             if (it.equip && !pkg.subcategorySkill(it.subcategory)) {
                                 console.warn('Item', it.id, 'can be equipped, and has subcategory', it.subcategory,

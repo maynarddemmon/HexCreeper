@@ -1112,9 +1112,10 @@
                     onDecks.push({f:ramp, dim, lying, marks});
                     if (marks) V.marks.delete(key);
                 }
+                // (What lies on it first, under a fixture there: Maynard, 12-13)
+                if (lying && !ramp) drawGround(lying);
                 if (fixture && !ramp) drawFixture(fixture, sides);
                 if (port) drawTeleporter(port, now);
-                if (lying && !ramp) drawGround(lying);
                 // The clouds in the air over it, while it's in sight (see Gases.js): a haze of
                 // each, stronger the denser it is
                 const gases = dim ? null : game.gasAt(x, y);
