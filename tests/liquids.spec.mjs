@@ -492,6 +492,33 @@ test('Pour from a flask in a chest: Here on any cell it could pour on, the chest
     }, id)).toEqual([{water:500}, null]);
 });
 
+test('what\'s spilled on a cell is in its section of the Inventory, under its title, before what lies there: one section a cell', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.inventory.items.length = 0;
+        g.addItem(c, g.makeItem('rag'), true);
+        g.addItem(g.groundAt(1, 0, true), g.makeItem('dagger'), true);
+        g.addToMix(1, 0, {blood:200});     // (a film: only to soak a rag in)
+        g.addToMix(0, 1, {blood:200});     // (nothing lies there)
+        g.gameMap.terrain.set(g.key(-1, 0), g.makeGround(-1, 0, 'stream'));
+    });
+    await page.keyboard.press('i');
+    const title = dir => page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-' + dir)), {exact:true}),
+        film = T('inv-source-named', 'Bloodstain', T('inv-source-shallow', 'blood'));
+    // Each cell once; what's spilled under its title, then the grid (its headings), then
+    // what lies there
+    for (const dir of [1, 2, 4]) await expect(title(dir)).toHaveCount(1);
+    await expect(page.getByText(film, {exact:true})).toHaveCount(2);
+    const east = await title(1).boundingBox(),
+        note = await page.getByText(film, {exact:true}).first().boundingBox(),
+        dagger = await page.getByText('dagger', {exact:true}).boundingBox();
+    expect(note.y).toBeGreaterThan(east.y);
+    expect(dagger.y).toBeGreaterThan(note.y);
+    // (Its Drink or Soak in its heading, as before)
+    await expect(page.locator('[data-holder="source:-1,0"][data-action="drink"]')).toHaveCount(1);
+    await expect(page.getByText(T('inv-nothing'), {exact:true})).toHaveCount(1); // (only under the piece)
+});
+
 test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],

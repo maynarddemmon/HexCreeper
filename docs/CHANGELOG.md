@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-13
+- **What's spilled on a cell is in its section of the Inventory** (Maynard: each cell's ground came twice, its puddle in a section of its own at the bottom): a stream, pool or puddle is now a line under its cell's title ("On the ground (east)"), before what lies there: "Bloodstain. There's a film of blood here..." Its Drink, Fill or Soak is in that section's headings.
 - **Pour into another flask, or Here** (Maynard): Pour in the Inventory asks "Pour canteen into?": each flask in reach has a Here (into it: as much as fits, for a transfer's points), the ground of every cell it could be poured on a Here (poured out there at once; a chest's cell too), and Onto the ground goes on to the board, as Pour did.
 - **What lies on the ground is as last seen** (Maynard: corpses turned to bones while your pieces slept): out of sight, what's on a cell's ground is drawn and named as your pieces last saw it till it's in sight again, as what's spilled there already was (`Items.seenGroundAt`, `World.rememberedGround`, saved with its map). Asleep, they see nothing, so what changes while they sleep shows when they wake.
 - **Transfer to any ground next to the piece** (Maynard): while transferring, the Inventory offers the open ground on every side the piece can reach, with nothing on it too (it offered only ground with something on it).

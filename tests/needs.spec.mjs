@@ -206,7 +206,9 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
     });
     await page.keyboard.press('i');
     const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
-    await expect(page.getByText('Stream (east)')).toBeVisible();
+    // (The stream, in its cell's section: see InventoryControl, sourceOf)
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('inv-source-named', 'Stream', T('inv-source', 'water')), {exact:true})).toBeVisible();
     await expect(btn(`data-item="${ids.jerky}"`, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
     await btn(`data-item="${ids.flask}"`, 'fill').click();
     await expect(page.getByText('0.25 L water')).toBeVisible();

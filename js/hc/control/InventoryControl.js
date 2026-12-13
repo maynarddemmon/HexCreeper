@@ -200,13 +200,15 @@
                         ref === 'ground' ? i18n('inv-ground') :
                         ref.startsWith('near:') ? where(i18n('inv-ground'), dir, down) :
                         where(game.fixtureType(holder).name, dir, down),
-                    // A stream or pool's section: something to drink, or fill a flask from, or
-                    // soak a rag in; or a puddle too thin to drink or fill from, only to soak a
-                    // rag in (shown when p has one: see Flasks.fluidAt, shallow)
-                    sourceSection = s => ({
-                        ref:s.ref, title:where(s.name, s.dir), totals:null, open:true, expanded:null, rows:[],
-                        note:[s.shallow ? 'inv-source-shallow' : 'inv-source',
-                            game.liquidName(game.liquidOfShares(s.shares, 1))],
+                    // A stream or pool, part of its cell's section (see describe): something to
+                    // drink, or fill a flask from, or soak a rag in; or a puddle too thin to
+                    // drink or fill from, only to soak a rag in (shown when p has one: see
+                    // Flasks.fluidAt, shallow): {ref, title, note (what it is, in words: "Stream.
+                    // There's water here..."), drink, shallow}
+                    sourceOf = s => ({
+                        ref:s.ref, title:where(s.name, s.dir),
+                        note:['inv-source-named', s.name, i18n(s.shallow ? 'inv-source-shallow' : 'inv-source',
+                            game.liquidName(game.liquidOfShares(s.shares, 1)))],
                         drink:why(s.shallow ? 'shallow' : game.drinkProblem(p, s.ref)), shallow:!!s.shallow
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
@@ -295,24 +297,36 @@
                             ...party.length ? [{
                                 ref:'party', title:i18n('inv-party'), totals:null, open:true, expanded:null,
                                 gold:true, group:true, rows:party.map(memberRow)
-                            }] : [],
-                            ...game.fluidSources(p, game.hasAbsorbent(p)).map(sourceSection)
+                            }] : []
                         ];
+                        // The ground of cell (x, y) (dir: as reachHolders'): its section, made if
+                        // there's none (somewhere nothing's put, place false), among the rest of
+                        // the ground, round the piece in order
+                        const around = game.neighbors(p.x, p.y),
+                            dirOf = ref => ref === 'ground' ? -1 :
+                                around.findIndex(([x, y]) => 'near:' + x + ',' + y === ref),
+                            groundOf = (x, y, dir) => {
+                                const ref = dir < 0 ? 'ground' : 'near:' + x + ',' + y;
+                                let section = sections.find(s => s.ref === ref);
+                                if (!section) {
+                                    section = {ref, title:title({ref, dir}), totals:null, open:true, expanded:null, rows:[],
+                                        place:false};
+                                    const next = sections.findIndex(s => s.ref.startsWith('near:') && dirOf(s.ref) > dir),
+                                        last = sections.findLastIndex(s => s.ref === 'ground' || s.ref.startsWith('near:'));
+                                    sections.splice(next < 0 ? last + 1 : next, 0, section);
+                                }
+                                return section;
+                            };
+                        // What's spilled on each cell, to drink or fill or soak from, in its
+                        // section (Maynard, 12-13: they were sections of their own, after the
+                        // rest, each cell's ground twice)
+                        for (const s of game.fluidSources(p, game.hasAbsorbent(p))) groundOf(s.x, s.y, s.dir).source = sourceOf(s);
                         // Pouring, the ground of every cell it could be poured out on, a Here each,
-                        // those where nothing can be put too (a chest's: Maynard, 12-13), among the
-                        // rest of the ground, round the piece in order (see Flasks.pourTargets)
+                        // those where nothing can be put too (a chest's: Maynard, 12-13; see
+                        // Flasks.pourTargets)
                         if (moving?.pour) {
-                            const around = game.neighbors(p.x, p.y),
-                                dirOf = ref => ref === 'ground' ? -1 :
-                                    around.findIndex(([x, y]) => 'near:' + x + ',' + y === ref);
                             for (const c of game.pourTargets(p, moving.id)) {
-                                const dir = around.findIndex(([x, y]) => x === c.x && y === c.y),
-                                    ref = dir < 0 ? 'ground' : 'near:' + c.x + ',' + c.y;
-                                if (sections.some(s => s.ref === ref)) continue;
-                                const next = sections.findIndex(s => s.ref.startsWith('near:') && dirOf(s.ref) > dir),
-                                    last = sections.findLastIndex(s => s.ref === 'ground' || s.ref.startsWith('near:'));
-                                sections.splice(next < 0 ? last + 1 : next, 0,
-                                    {ref, title:title({ref, dir}), totals:null, open:true, expanded:null, rows:[]});
+                                groundOf(c.x, c.y, around.findIndex(([x, y]) => x === c.x && y === c.y));
                             }
                         }
                         return sections;

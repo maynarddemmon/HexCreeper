@@ -236,11 +236,14 @@
                     the sources it could be filled from (Fill asks which, if there's more
                     than one); pourInto: the ids of what it could be poured into (Pour asks
                     which, or onto the ground, if there's any), in the order to
-                    show them unsorted (see Items.inventoryOrder). A section for a stream
-                    or pool (something to drink from, not to put things in) has drink (why
-                    it can't be drunk from, or '') and note (what to say in place of its
-                    rows: an I18N key, or [key, ...its values]); so does one below the
-                    piece (somewhere to put things, what's in it out of reach), shut or not.
+                    show them unsorted (see Items.inventoryOrder). A cell's ground's section
+                    with a stream, pool or puddle on it has source ({ref, title, note, drink,
+                    shallow}: what it is, under the title, before the grid; drink, why it
+                    can't be drunk from, or ''; its Drink, Fill or Soak in the headings);
+                    place false if nothing's put there (no Here, nor "Nothing"). A section
+                    has note (what to say in place of its rows: an I18N key, or [key, ...its
+                    values]) if it's below the piece (somewhere to put things, what's in it
+                    out of reach), shut or not.
                     A shop's section has shop (true): its rows are its stock, each only to
                     buy, and nothing goes in it with a Transfer (see Trade.js).
                 onSheet()   switches to the piece's character sheet (Character, on the
@@ -524,6 +527,9 @@
                         x:padding + (hasToggle ? TOGGLE_WIDTH + 2 : 0), valign:'middle', text:section.title,
                         fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'
                     });
+                    // What's spilled there, under its title, before what lies there (Maynard, 12-13)
+                    const src = section.source, srcData = src ? {holder:src.ref} : null;
+                    if (src) note(box, src.note);
                     const grid = new M.Grid(box, {
                             x:padding, width:GRID_WIDTH, sizeHeightToRows:true, overflow:'hidden',
                             bgColor:'transparent', rowSpacing:0, columnSpacing:0
@@ -549,10 +555,10 @@
                     if (totals) for (const id of NUMERIC) hdrs[id].addText(CELL_PAD, totals[id], NUMBER, ICON_SIZE);
                     if (moving?.soak) {
                         // (Soaking a rag: in a stream, pool or puddle)
-                        if (section.drink != null) {
+                        if (src) {
                             actionBtn(
-                                useGroup(hdrs.use), 'soak', tips.soakFrom(moving.label, section.title),
-                                soakProblem(moving.id, section.ref), act('soak', moving.id, section.ref), data, true
+                                useGroup(hdrs.use), 'soak', tips.soakFrom(moving.label, src.title),
+                                soakProblem(moving.id, src.ref), act('soak', moving.id, src.ref), srcData, true
                             );
                         }
                     } else if (moving?.pour) {
@@ -568,20 +574,20 @@
                         // (Wringing a rag out: not into a stream; onto the ground, above)
                     } else if (moving?.fill) {
                         // (Filling: from a stream or pool, not a puddle too thin to)
-                        if (section.drink != null && !section.shallow) {
+                        if (src && !src.shallow) {
                             actionBtn(
-                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, section.title),
-                                fillProblem(moving.id, section.ref), act('fill', moving.id, section.ref), data, true
+                                useGroup(hdrs.use), 'fill', tips.fillFrom(moving.label, src.title),
+                                fillProblem(moving.id, src.ref), act('fill', moving.id, src.ref), srcData, true
                             );
                         }
                     } else if (moving) {
-                        // (A stream isn't somewhere to put anything, nor a shop: what's sold to it is
-                        // sold, see Trade.js)
-                        if (section.drink == null && !section.group && !section.shop) here(useGroup(hdrs.use), section.ref, data);
-                    } else if (section.drink != null) {
+                        // (Not where nothing's put, nor a shop: what's sold to it is sold, see
+                        // Trade.js)
+                        if (section.place !== false && !section.group && !section.shop) here(useGroup(hdrs.use), section.ref, data);
+                    } else if (src) {
                         actionBtn(
-                            useGroup(hdrs.use), 'drink', tips.drinkFrom(section.title, section.ref), section.drink,
-                            act('drinkFrom', null, section.ref), data, true
+                            useGroup(hdrs.use), 'drink', tips.drinkFrom(src.title, src.ref), src.drink,
+                            act('drinkFrom', null, src.ref), srcData, true
                         );
                     }
                     if (section.open && section.expanded !== false) {
@@ -590,7 +596,7 @@
                     grid.setLocked(false);
                     if (!section.open) {
                         note(box, section.note ?? 'inv-shut');
-                    } else if (section.expanded !== false && !section.rows.length) {
+                    } else if (section.expanded !== false && !section.rows.length && !src && (section.note || section.place !== false)) {
                         note(box, section.note ?? 'inv-nothing');
                     }
                 };

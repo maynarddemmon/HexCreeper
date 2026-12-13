@@ -426,6 +426,7 @@ myt.I18N.setDictionary({
 "tip-pour-into":"Pour what's in $0 into $1 (as much as fits), for $2 action points.",
 "tip-pour-ground":"Pour what's in $0 out on the ground, on a cell you pick on the board, for $1 action points.",
 "inv-source":"There's $0 here, to drink, or fill a flask with.",
+"inv-source-named":"$0. $1",
 "inv-source-shallow":"There's a film of $0 here, too thin to drink or fill a flask from: soak a rag or sponge in it.",
 "inv-why-stats":"Can't be equipped: needs $0.",
 "sheet-equipment-misfit":"$0 (needs $1)",
