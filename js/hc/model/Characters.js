@@ -105,7 +105,9 @@
             typical:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
             and immunities (by damage type, or null: see Damage.js), slots, playable, backgrounds:[ids] or null,
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null, body: an item list, what's in its body: see Bodies.js}, images: the paths
+            null, body: an item list, what's in its body: see Bodies.js}, material: what it's
+            made of, a material's id (flesh, if not given: an iron golem's, iron; its hardness
+            is how hard it is to what's thrown at it, see Attacks.hardnessAt), images: the paths
             of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
             saying why in at (a Problems: see Check.js). */
         parseSpecies = (entry, id, at = check.problems()) => {
@@ -130,7 +132,8 @@
                 ['slots', entry.slots === undefined || isNatNum(entry.slots), 'should be ' + nat.says],
                 ['height', entry.height === undefined || pos(entry.height), 'should be ' + pos.says],
                 ['corpse', optText],
-                ['attackSkill', optText]
+                ['attackSkill', optText],
+                ['material', optText]
             ]);
             for (const s of STATS) {
                 const v = entry.stats?.[s] ?? DEFAULT_STAT,
@@ -148,7 +151,8 @@
                 immunities:structuredClone(entry.immunities ?? null), slots:entry.slots ?? DEFAULT_SLOTS,
                 playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images
+                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images,
+                material:entry.material ?? 'flesh'
             } : null;
         },
         

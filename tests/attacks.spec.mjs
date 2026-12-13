@@ -139,6 +139,7 @@ test('throwing (T): what it carries, as far as its increment times throwIncremen
         g.fixMaxHp(e, 1000);
         const ap = c.ap;
         out.weapon = opt(e);                     // (not without throwing: its fists don't reach)
+        g.combatRoll = () => 0;                  // (a hit: a miss lands astray, see Attacks.landingOf)
         out.thrown = g.playerAttack(c, 3, 0, darts);
         out.after = [darts.count, g.groundAt(3, 0)?.inventory.items.map(it => [it.kind, it.count]), c.ap < ap];
         return out;
@@ -234,6 +235,7 @@ test('T: a menu of what it can throw (none for one thing), then a click throws',
         const e = foe(3);
         g.fixMaxHp(e, 1000);
         g.gameMap.enemyAI.takeTurn = () => {};
+        g.combatRoll = () => 0;     // (hits: a miss lands astray, see Attacks.landingOf)
         return {spear:give('spear').id, darts:give('dart', 2).id};
     });
     const mode = () => page.evaluate(() => [hc.view.mode?.id === 'attack', hc.view.mode?.throwingId ?? null, hc.view.mode?.id === 'throwChoice']);
@@ -344,6 +346,7 @@ test('solids and fixtures: a target anywhere in range, a hit roll against their 
         const hp = barricade.target.hp;
         g.playerAttack(c, 0, 2, spear);
         out.barricade = [barricade.target.hp < hp, g.countOf(g.groundAt(0, 2), 'spear')];
+        n = 0;      // (a hit again: a miss lands astray, see Attacks.landingOf)
         g.playerAttack(c, 3, 0, darts);
         out.wall = [g.countOf(g.groundAt(2, 0), 'dart'), g.groundAt(3, 0) ?? null];
         // At nothing: it lands there

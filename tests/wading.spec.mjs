@@ -76,14 +76,14 @@ test('wading: a step into liquid costs wadeCost times as much, of its depth as a
     expect(r.slice(2)).toEqual([1, 1]);
 });
 
-test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s in, rounded up, on a step in and each turn\'s end; less resistance; immune, nothing', async ({page}) => {
+test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s in, a part of one as much of a roll, on a step in and each turn\'s end; less resistance; immune, nothing', async ({page}) => {
     await putTerrain(page, 1, 0, 'ground', 'lava_pool');
     await putTerrain(page, 0, 1, 'ground', 'acid_pool');
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.rollRange = (min, max) => max;    // (every die its most)
         out.push(g.isHarm(1, 0), g.isHarm(0, 1), g.isHarm(-1, 0), hc.items.get('lava').immersion);
-        // A step in: 1 m of lava on a 1.7 m human, 6 tenths: 6 times 10
+        // A step in: 1 m of lava on a 1.7 m human, 5.88 tenths: 5.88 times 10
         g.playerAct(c, 1, 0);
         out.push([c.x, c.y], wounds(c));
         // The turn's end: again, less its resistance (10), adding to the burn (fire aggregates)
@@ -99,28 +99,28 @@ test('immersion: lava does 1d10 fire for each tenth of the piece\'s height it\'s
     }, WOUNDS);
     expect(r).toEqual([
         true, true, false, {fire:[1, 10]},
-        [1, 0], [['fire', 60]],
-        [['fire', 110]],
-        [['fire', 110]]
+        [1, 0], [['fire', 58.82]],
+        [['fire', 107.64]],
+        [['fire', 107.64]]
     ]);
 });
 
-test('acid, and a mix: each fluid that hurts does its share; shallow, still at least once', async ({page}) => {
+test('acid, and a mix: each fluid that hurts does its share; shallow, as much less (Maynard, 12-12)', async ({page}) => {
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.rollRange = (min, max) => max;
-        // 0.3 m of acid: 2 tenths, 2 times 4
+        // 0.3 m of acid: 1.76 tenths, 1.76 times 4
         g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:300000}}));
         g.immerse(c);
         out.push(wounds(c));
-        // 10 mm, half acid and half water: once, half of 4
+        // 10 mm, half acid and half water: 0.06 of a tenth, half of that of 4
         g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5000, water:5000}}));
         g.immerse(c);
         out.push(wounds(c));
         return out;
     }, WOUNDS);
     // (Each adding to the burn: acid aggregates, see the damage types)
-    expect(r).toEqual([[['acid', 8]], [['acid', 10]]]);
+    expect(r).toEqual([[['acid', 7.06]], [['acid', 7.18]]]);
 });
 
 test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: a trace of acid in a pool (Maynard, 12-12)', async ({page}) => {
@@ -130,10 +130,10 @@ test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: 
         g.fx = (x, y, text) => seen.push(text);
         g.logCombat = e => seen.push(e.kind);
         out.push(g.gameMap.rules.minHarm);
-        // 1% acid: 0.04, nothing; 3%: 0.12, a wound
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:100, water:9900}}));
+        // 170 mm, a tenth of the core (one roll): 1% acid, 0.04, nothing; 3%, 0.12, a wound
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:1700, water:168300}}));
         out.push(g.immerse(c), wounds(c), [...seen]);
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:300, water:9700}}));
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5100, water:164900}}));
         out.push(Math.round(100 * g.immerse(c)) / 100, wounds(c).map(([t, n]) => [t, Math.round(100 * n) / 100]));
         // So for anything that hurts (see Game.harmParts), a gas, food: not for the rule at 0
         out.push(g.harmParts(c, {fire:0.05}), g.harmParts(c, {fire:0.1}).total);

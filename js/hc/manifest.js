@@ -130,7 +130,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable'
+        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable','hc.attrs'
     );
     file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items');
     file(MODEL_ROOT + 'Reach.js').provides('hc.Reach').requires('hc.Items','hc.ITEM_GOLD');
@@ -144,7 +144,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist');
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.check','hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');
-    file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires('hc.hexDist','hc.SKILL_DODGE');
+    file(MODEL_ROOT + 'Attacks.js').provides('hc.Attacks').requires('hc.hexDist','hc.SKILL_DODGE','hc.Items','hc.attrs');
     file(MODEL_ROOT + 'Collect.js').provides('hc.Collect').requires('hc.hex','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Absorbents.js').provides('hc.Absorbents').requires('hc.items','hc.liquids','hc.Parts');
     file(MODEL_ROOT + 'Digging.js').provides('hc.Digging').requires('hc.solids','hc.TERRAIN_STEPS_PER_METER');

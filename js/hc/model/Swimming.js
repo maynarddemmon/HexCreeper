@@ -5,9 +5,10 @@
     height (above it, it'll swim, later), a step into it costing the wadeCost rule's times
     as much, of depth, the share (see wadeFactor: Terrain.stepCost). A fluid with
     immersion (lava, acid) hurts a piece in it, by damage type, once for each tenth of its
-    height it's in (rounded up: any contact, once; all of it, ten times), on each step into
-    it and at the end of each turn in it (see immerse), less its resistance; a mix does its
-    fluids' by their shares. A cell with such a fluid on it is a harm (see liquidHarms),
+    height it's in (all of it, ten times; Maynard, 12-12: a part of a tenth, as much of a
+    roll, so a thin film does next to nothing), on each step into it and at the end of
+    each turn in it (see immerse), less its resistance; a mix does its fluids' by their
+    shares. What a thrown flask splashes hits those it lands on at once (see splashOn). A cell with such a fluid on it is a harm (see liquidHarms),
     so routes and the enemies keep off it.
     Above wadeDepth, in a liquid that can be swum (most of it a swimmable fluid: not tar,
     honey, quicksilver or lava), a piece swims: a step there costs the swimCost rule's
@@ -317,23 +318,45 @@
         
         /*  Piece p is in the liquid on its cell: each fluid with immersion there does it that
             much damage, by type (see above), less its resistance and immunities (see
-            Game.harmParts), rolled once for each tenth of its height the liquid's over, for
-            its share of the liquid. Logged as what hurt it, unless too little to (see
-            Game.harmParts: the minHarm rule). Returns the HP it took. */
+            Game.harmParts), rolled once for each tenth of its height the liquid's over (a
+            part of a tenth, as much of a roll: see immersionRolls), for its share of the
+            liquid. Logged as what hurt it, unless too little to (see Game.harmParts: the
+            minHarm rule). Returns the HP it took. */
         immerse: function(p) {
             const liquid = this.liquidOn(p.x, p.y);
             if (!liquid || !this.pieces.has(p.id) || this.over) return 0;
-            const all = Parts.total(liquid.fluids),
-                times = Math.min(10, Math.ceil(10 * liquid.mm / 1000 / this.heightOf(p) - 1e-9)),
+            return this._liquidHarm(p, liquid.fluids, this.immersionRolls(p, liquid.mm));
+        },
+        
+        /*  How many rolls of a fluid's immersion piece p takes in liquid mm deep: one for
+            each tenth of its height, at most ten, and a part of a tenth as much of a roll
+            (Maynard, 12-12). */
+        immersionRolls: function(p, mm) {return Math.min(10, 10 * mm / 1000 / this.heightOf(p));},
+        
+        /*  Piece p is hit by a splash of what a thrown flask held, fluids ({fluid:mL}: see
+            Attacks.splash), at once: share (of 1) of a roll of each fluid's immersion, for
+            its share of them (Maynard, 12-12: a flask's splashHit, 100% where it broke,
+            less on each ring round it). As immerse, logged. Returns the HP it took. */
+        splashOn: function(p, fluids, share) {
+            return this.pieces.has(p.id) && !this.over && share > 0 ? this._liquidHarm(p, fluids, share) : 0;
+        },
+        
+        /** @private Piece p takes rolls (any number: a part, as much of a roll) of the
+            immersion of each of fluids ({fluid:mL}) for its share of them, as immerse. */
+        _liquidHarm: function(p, fluids, rolls) {
+            const all = Parts.total(fluids),
+                whole = Math.floor(rolls + 1e-9),
+                part = rolls - whole > 1e-9 ? rolls - whole : 0,
                 hurts = {},
                 names = [];
-            for (const [f, ml] of Object.entries(liquid.fluids)) {
+            for (const [f, ml] of Object.entries(fluids)) {
                 const immersion = pkg.items.get(f)?.immersion;
                 if (!immersion) continue;
                 names.push(pkg.items.get(f).name);
                 for (const [type, range] of Object.entries(immersion)) {
                     let n = 0;
-                    for (let i = 0; i < times; i++) n += this.rollRange(...range);
+                    for (let i = 0; i < whole; i++) n += this.rollRange(...range);
+                    if (part) n += part * this.rollRange(...range);
                     hurts[type] = (hurts[type] ?? 0) + n * ml / all;
                 }
             }

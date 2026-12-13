@@ -90,7 +90,7 @@ test('a critical hit: its weapon\'s range rolled, at least 1, a critical wound t
     expect(r.odds).toEqual([1, 2, 3, 4, 5, 6]);
 });
 
-test('a fumble: off balance till its next turn, a dropped weapon, or what\'s thrown broken', async ({page}) => {
+test('a fumble: off balance till its next turn, a dropped weapon, or what\'s shot broken (not what\'s thrown)', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 1, 0),
             rules = g.gameMap.rules, club = g.makeItem('club'), out = {};
@@ -115,14 +115,17 @@ test('a fumble: off balance till its next turn, a dropped weapon, or what\'s thr
         out.unarmed = g.fumble(c, null);
         out.unarmedWhat = g.combatLog.at(-1).what;
         set(0, 0, 1);
-        out.thrown = g.fumble(c, {kind:'thrown'});
+        out.shot = g.fumble(c, {kind:'ranged'});
+        // (What's thrown lands astray instead: see Attacks.landingOf)
+        out.thrown = [g.fumble(c, {kind:'thrown'}), g.combatLog.at(-1).what];
         return out;
     });
     expect(r.offBalance).toEqual([1, 10, 'fumble', 'off_balance']);
     expect(r.enemy).toBe(2);
     expect(r.drop).toEqual([null, ['club']]);
     expect([r.unarmed, r.unarmedWhat]).toEqual([false, 'off_balance']);
-    expect(r.thrown).toBe(true);
+    expect(r.shot).toBe(true);
+    expect(r.thrown).toEqual([false, 'off_balance']);
 });
 
 test('pointing at an enemy gives each side\'s chance of a critical hit with its chance to hit', async ({page}) => {

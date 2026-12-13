@@ -123,11 +123,11 @@
 		},
 		"throwing":{
 			"name":"Throwing",
-			"description":"Throwing anything: darts, a spear, a dagger.",
+			"description":"Throwing anything: darts, a spear, a dagger, a flask.",
 			"group":"weapons",
 			"abilityExpr":"dex",
 			"useUntrained":true,
-			"subcategories":["dart"]
+			"subcategories":["dart", "flask", "rock"]
 		},
 		// Armor
 		"dodge":{

@@ -116,9 +116,19 @@
 	//              ({"suffocation":[1, 6]} if not given; see js/hc/model/Swimming.js: swimStep)
 	//   immersion: for a fluid, what it does to a piece in it, by damage type ({"fire":[1, 10]}:
 	//              see rules.json5's "damageTypes"), rolled once for each tenth of the
-	//              piece's height it's in, rounded up, on each step into it and at the end
-	//              of each turn in it, less the piece's resistance (see js/hc/model/Liquids.js:
-	//              immerse); a cell with it is a harm (avoided)
+	//              piece's height it's in (a part of a tenth, as much of a roll: a thin film
+	//              does next to nothing), on each step into it and at the end of each turn
+	//              in it, less the piece's resistance (see js/hc/model/Swimming.js: immerse);
+	//              a cell with it is a harm (avoided)
+	//   shatters:  thrown, the % chance it breaks where it lands, a formula of targetHardness
+	//              (the hardest of the ground's material, a fixture there, a piece there and
+	//              its armor, and what it struck) and projectileHardness (its own material's):
+	//              see js/hc/model/Attacks.js, shatterChance; never, if not given
+	//   splash:    broken, how what it held spreads: % on the cell it lands on, then on each
+	//              ring round it ([40, 30, 30]; [100] if not given: see Attacks.splash)
+	//   splashHit: broken, what it held does at once to those on the cell it lands on, then
+	//              on each ring: % of a roll of each fluid's immersion, for its share of what
+	//              it held ([100, 50, 25]; [100] if not given: see Swimming.splashOn)
 	//   spill:     for a fluid, how it's drawn lying on a cell (open ground or a column's
 	//              top), {"color", "opacity", "full":mm, "deep":mm}: color (#rgb or
 	//              #rrggbb), opacity (how much it shows: 1 if not given; water less, rising
@@ -1019,13 +1029,15 @@
 		// environs.json5), for crafting and cooking later
 		"rock":{
 			"category":"material",
+			"subcategory":"rock",
 			"name":"rock",
 			"plural":"rocks",
 			"description":"A fist-sized chunk of stone.",
 			"value":0.1,
 			"material":"rubble",
 			"volume":300,
-			"stack":10
+			"stack":10,
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}}
 		},
 		"pebbles":{
 			"category":"material",
@@ -1323,15 +1335,23 @@
 		},
 		
 		// Containers
+		// Containers that can be thrown break where they land by their "shatters" (of how hard
+		// what they land on is, and they are: see the materials' hardness), splashing what
+		// they hold by "splash" (Maynard, 12-12)
 		"vial":{
 			"category":"drink",
+			"subcategory":"flask",
 			"name":"vial",
-			"description":"A small glass vial: 50 ml of anything but what's hot.",
+			"description":"A small glass vial: 50 ml of anything but what's hot. Thrown, it breaks on most things.",
 			"value":0.5,
 			"material":"glass",
 			"volume":60,
 			"weight":40,
-			"inventory":{"capacity":1, "volume":50, "fluids":true}
+			"inventory":{"capacity":1, "volume":50, "fluids":true},
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
+			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
+			"splash":[100],
+			"splashHit":[100]
 		},
 		"ceramic_vessel":{
 			"category":"drink",
@@ -1345,13 +1365,60 @@
 		},
 		"flask":{
 			"category":"drink",
+			"subcategory":"flask",
 			"name":"flask",
-			"description":"A small tin flask: a quarter of a liter.",
+			"description":"A small tin flask: a quarter of a liter. Thrown, it doesn't break.",
 			"value":1,
 			"material":"tin",
 			"volume":300,
 			"weight":150,
-			"inventory":{"capacity":1, "volume":250, "fluids":true}
+			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}}
+		},
+		"ceramic_flask":{
+			"category":"drink",
+			"subcategory":"flask",
+			"name":"ceramic flask",
+			"description":"A fired-clay flask: a quarter of a liter. Thrown, it breaks on anything half as hard as it, or harder.",
+			"value":0.5,
+			"material":"ceramic",
+			"volume":300,
+			"weight":250,
+			"inventory":{"capacity":1, "volume":250, "fluids":true, "withstands":["hot"]},
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
+			"shatters":"targetHardness >= projectileHardness / 2 ? 100 : 0",
+			"splash":[50, 50],
+			"splashHit":[100, 50]
+		},
+		"glass_flask":{
+			"category":"drink",
+			"subcategory":"flask",
+			"name":"glass flask",
+			"description":"A glass flask: a quarter of a liter. Thrown, it breaks on most things.",
+			"value":1,
+			"material":"glass",
+			"volume":300,
+			"weight":200,
+			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
+			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
+			"splash":[50, 50],
+			"splashHit":[100, 50]
+		},
+		"crystal_flask":{
+			"category":"drink",
+			"subcategory":"flask",
+			"name":"crystal flask",
+			"description":"A cut-crystal flask: a quarter of a liter. Thrown, it breaks on hard things, seldom on soft ones.",
+			"value":5,
+			"material":"crystal",
+			"volume":300,
+			"weight":220,
+			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
+			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
+			"splash":[50, 50],
+			"splashHit":[100, 50]
 		},
 		"canteen":{
 			"category":"drink",

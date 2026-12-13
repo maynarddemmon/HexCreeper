@@ -48,7 +48,7 @@
 				// a dirt path
 				",":{"solid":"path"},
 				// a building's walls, 2.5 m high: they can't be climbed
-				"#":{"solid":"town_wall", "height":2.5},
+				"#":{"solid":"town_wall", "height":5},
 				// a building's floor
 				"_":{"solid":"stone_wall"},
 				// a building's door, facing east, toward the square

@@ -321,6 +321,13 @@
 		// and can be picked up.
 		"ammoBreak":"20",
 		
+		// How far a missed throw lands from its target, in hexes, in one of the six
+		// directions at random, of missBy, how much the roll missed by (Maynard, 12-12; see
+		// js/hc/model/Attacks.js); a wall stops it short. A fumbled throw lands 1 to 3 hexes
+		// from the thrower, a direction at random. What lands may break, by its "shatters",
+		// and splash what it holds (see items.json5).
+		"throwStray":"missBy <= 10 ? 1 : missBy <= 25 ? 2 : 3",
+		
 		
 		// Misfit item penalties ///////////////////////////////////////////////////////////////////
 		// Equipment can require stats (its equip.requires, in items.json5): outside its

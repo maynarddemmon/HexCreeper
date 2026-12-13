@@ -41,8 +41,20 @@
                    it does to one in over its head that fails to stay afloat, or can't swim
                    in it (by damage type: DROWNING, if not given; see Swimming.swimStep)
         immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
-                   10]}: dice, rolled once for each tenth of the piece's height in it: see
-                   Swimming.immerse), or null
+                   10]}: dice, rolled once for each tenth of the piece's height in it, a part
+                   of a tenth as much of a roll: see Swimming.immerse), or null
+        shatters   thrown, the % chance it breaks where it lands (Maynard, 12-12; see
+                   Attacks.shatterChance): a formula of targetHardness (the hardest of what
+                   it lands on: the ground, a wall or fixture it strikes, a piece there and
+                   its armor) and projectileHardness (its material's), 0 to 100 ("100 - 10 *
+                   (projectileHardness - targetHardness)": glass); or null, it never does
+        splash     broken, how what it held spreads: the % of it on the cell it lands on,
+                   then on each ring of cells round it (a flask's [40, 30, 30]; [100] if not
+                   given: see Attacks.splash)
+        splashHit  broken, what it held does at once to those it splashes: the % of a roll
+                   of each fluid's immersion (for its share) on the cell it lands on, then
+                   on each ring (a flask's [100, 50, 25]; [100] if not given: see
+                   Swimming.splashOn)
         treat      what First Aid does with it, if anything (a bandage: see SkillUses.js):
                    {heal, by damage type ({"KINETIC":[1, 6]}: see Damage.js), the range of
                    HP a success heals a wound of it ([min, max], rolled as damage is: a
@@ -215,6 +227,9 @@
                 hurts = entry.hurts ?? null,
                 immersion = entry.immersion ?? null,
                 swimmable = entry.swimmable ?? true,
+                shatters = entry.shatters ?? null,
+                splash = entry.splash ?? [100],
+                splashHit = entry.splashHit ?? [100],
                 drowning = entry.drowning ?? (entry.fluid === true ? DROWNING : null),
                 // (Each that's wrong, why: see Check.js)
                 ok = at.all(entry, [
@@ -248,6 +263,14 @@
                     ['immersion', immersion === null || (fluid === true && isDice(immersion)),
                         'should be dice by damage type, on a fluid'],
                     ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
+                    ['shatters', shatters === null ||
+                        (typeof shatters === 'string' && !pkg.attrs.formulaProblem(shatters, SHATTER_VARS)),
+                        'should be a formula of ' + SHATTER_VARS.join(' and ')],
+                    ['splash', Array.isArray(splash) && splash.length > 0 && splash.every(nonNeg) &&
+                        Math.abs(splash.reduce((a, b) => a + b, 0) - 100) < 0.01,
+                        'should be a list of %s, adding up to 100: on the cell, then each ring round it'],
+                    ['splashHit', Array.isArray(splashHit) && splashHit.length > 0 && splashHit.every(nonNeg),
+                        'should be a list of %s of a roll: on the cell, then each ring round it'],
                     ['drowning', drowning === null || (fluid === true && isDice(drowning)),
                         'should be dice by damage type, on a fluid'],
                     ['dose', isIntOfAtLeast(dose, 1), 'should be a whole number, at least 1'],
@@ -280,7 +303,8 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable,
+                hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable, shatters, splash:[...splash],
+                splashHit:[...splashHit],
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
                 flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
@@ -296,6 +320,8 @@
         
         // What eating or drinking an item can do (see parseItem)
         CONSUME_EFFECTS = ['quench', 'satiates', 'rests'],
+        // What an item's shatters formula goes by (see parseItem)
+        SHATTER_VARS = ['targetHardness', 'projectileHardness'],
         DROWNING = {suffocation:[1, 6]}, // what a fluid does to one drowning in it, if it doesn't say
         
         /*  One of them as the data has it, made usable: by species, {id:n, "*":n} (a
@@ -474,7 +500,8 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
+            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
             ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0
@@ -511,6 +538,7 @@
             DEFAULT_CORPSE,
             NO_CORPSE,
             CONSUME_EFFECTS,
+            SHATTER_VARS,
             
             /*  The item categories (see category), in the order inventories list them: the
                 data's itemCategories, ids. Returns whether they were usable (else there are

@@ -540,16 +540,17 @@
             fumbleBreak, fumbleWear) from those that can happen: it's off balance
             (EFFECT_OFF_BALANCE, till its next turn: through the enemies' turn for one of
             yours, through yours for an enemy); a melee attacker with a weapon drops it, onto
-            its own cell; what's thrown or shot breaks; a melee attacker's weapon that wears,
-            and isn't broken, wears badly (see Durability.wear). Logged, and shown. Returns whether what's thrown or shot
-            broke (see Attacks.spendMissile). */
+            its own cell; what's shot breaks (what's thrown lands astray instead: see
+            Attacks.landingOf; Maynard, 12-12); a melee attacker's weapon that wears, and isn't
+            broken, wears badly (see Durability.wear). Logged, and shown. Returns whether
+            what's shot broke (see Attacks.spendMissile). */
         fumble: function(a, attack) {
             const rules = this.gameMap.rules,
                 melee = !attack || attack.kind === 'melee',
                 weapon = melee ? this.equippedIn(a, 'weapon') : null,
                 options = [
                     [FUMBLE_OFF_BALANCE, rules.fumbleOffBalance], [FUMBLE_DROP, weapon ? rules.fumbleDrop : 0],
-                    [FUMBLE_BREAK, melee ? 0 : rules.fumbleBreak],
+                    [FUMBLE_BREAK, attack?.kind === 'ranged' ? rules.fumbleBreak : 0],
                     [FUMBLE_WEAR, weapon && this.durabilityOf(weapon) > 0 ? rules.fumbleWear : 0]
                 ].filter(([, w]) => w > 0),
                 total = options.reduce((n, [, w]) => n + w, 0);
@@ -661,19 +662,20 @@
         
         /*  Attacker a attacks piece d: a hit roll, then damage, less its armor (see above).
             With attack (see Attacks.attackOption), as that: reach, a throw or a shot (what's
-            thrown or shot lands by d, hit or miss: see Attacks.spendMissile). Returns the
-            pieces destroyed (see damage), or [] if none. */
+            shot lands by d, hit or miss, and what's thrown, hitting it; missing, a throw
+            lands astray: see Attacks.landingOf, spendMissile). Returns the pieces destroyed
+            (see damage), or [] if none. */
         strike: function(a, d, attack) {
+            const roll = rollD100(() => this.combatRoll()),
+                chance = this.hitChance(a, d, attack ? {attack} : null),
+                // (A critical hit, or a fumble: see critOdds, outcomeOf)
+                outcome = this.outcomeOf(roll, chance, this.critOdds(a, d, chance)),
+                [x, y] = this.landingOf(a, attack, [d.x, d.y], roll, chance, outcome);
             // (What a throw or a shot does shows once it lands: see Animation.flight)
-            return this.flight(a, attack, d.x, d.y, () => {
+            return this.flight(a, attack, x, y, () => {
                 let lost = [], broken = false;
-                const roll = rollD100(() => this.combatRoll()),
-                    chance = this.hitChance(a, d, attack ? {attack} : null),
-                    // (A critical hit, or a fumble: see critOdds, outcomeOf)
-                    outcome = this.outcomeOf(roll, chance, this.critOdds(a, d, chance)),
-                    crit = outcome === OUTCOME_CRIT,
-                    entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}},
-                    {x, y} = d;
+                const crit = outcome === OUTCOME_CRIT,
+                    entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}};
                 // (What a stops and what it does earns xp: see Skills.js)
                 if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
                     this.logCombat({kind:'miss', ...entry});

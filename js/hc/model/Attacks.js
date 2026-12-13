@@ -6,9 +6,11 @@
     weapon is (with its own damage).
         melee   reach: range [min, max] hexes (a spear's [2, 3]); inside min, its close
                 accuracy (-30, say), or none (null: it can't)
-        thrown  something the piece carries that can be thrown (darts, a spear: chosen
-                with T, see throwables), out to its increment times the throwIncrements
-                rule's (of the piece's str): one of it goes, and lands by the target
+        thrown  something the piece carries that can be thrown (darts, a spear, a flask:
+                chosen with T, see throwables), out to its increment times the
+                throwIncrements rule's (of the piece's str): one of it goes, and lands by
+                the target, hitting; missing, astray (see landingOf), and it may break
+                where it lands, splashing what it held (see spendMissile)
         ranged  a bow or sling: out to its increment times its maxIncrements (5), shooting
                 ammo the piece carries (anywhere: a quiver too) of one of its ammo types
                 (an ammo kind's ammo.type), which lands by the target unless it breaks
@@ -490,14 +492,16 @@
             lands by it (in the cell before it, on the way, for a wall). Returns whether it
             broke it. */
         strikeThing: function(a, t, solid, attack) {
+            const roll = rollD100(() => this.combatRoll()),
+                chance = this.thingHitChance(a, t, solid, attack),
+                // (A critical hit, or a fumble: see Combat.critOdds, outcomeOf)
+                outcome = this.outcomeOf(roll, chance, this.critOdds(a, null, chance)),
+                missed = outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE,
+                by = solid && attack && attack.kind !== 'melee' ? this.cellBefore(a, t) : [t.x, t.y],
+                [lx, ly] = this.landingOf(a, attack, by, roll, chance, outcome);
             // (What a throw or a shot does shows once it lands: see Animation.flight)
-            const [lx, ly] = solid && attack && attack.kind !== 'melee' ? this.cellBefore(a, t) : [t.x, t.y];
             return this.flight(a, attack, lx, ly, () => {
-                const roll = rollD100(() => this.combatRoll()),
-                    chance = this.thingHitChance(a, t, solid, attack),
-                    // (A critical hit, or a fumble: see Combat.critOdds, outcomeOf)
-                    outcome = this.outcomeOf(roll, chance, this.critOdds(a, null, chance)),
-                    {x, y} = t;
+                const {x, y} = t;
                 let broken = false, lost = false;
                 if (outcome === OUTCOME_MISS || outcome === OUTCOME_FUMBLE) {
                     this.fx(x, y, 'miss', '--miss', {bump:{from:a}});
@@ -509,9 +513,116 @@
                     // (What hit it wears, the harder it is the more: see Durability.js)
                     this.wearWeapon(a, attack, this.thingDr(t, solid), this.thingAgainst(t, solid));
                 }
-                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly, lost);
+                if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, lx, ly, lost, missed ? null : {t, solid});
                 return broken;
             });
+        },
+        
+        /*  Where what piece a throws or shoots (attack) at what's by (x, y) lands, by the
+            outcome of its roll (against chance): there, but for a throw that misses
+            (Maynard, 12-12), which lands astray (see strayCell): from (x, y), as many
+            hexes as the throwStray rule's (of missBy, how much the roll missed by); a
+            fumble, from a, 1 to 3. [x, y]. */
+        landingOf: function(a, attack, [x, y], roll, chance, outcome) {
+            if (attack?.kind !== 'thrown' || (outcome !== OUTCOME_MISS && outcome !== OUTCOME_FUMBLE)) return [x, y];
+            if (outcome === OUTCOME_FUMBLE) return this.strayCell(a.x, a.y, 1 + Math.floor(this.combatRoll() * 3));
+            const n = Math.round(this.rule('throwStray', {missBy:Math.max(1, roll - chance)}));
+            return this.strayCell(x, y, Number.isFinite(n) ? Math.max(1, n) : 1);
+        },
+        
+        /*  The cell n hexes from (x, y) in one of the six directions, at random: as far as
+            it gets that way, a wall (or the map's edge) stopping it short. [x, y]. */
+        strayCell: function(x, y, n) {
+            const [dx, dy] = pkg.hex.dirs[Math.min(5, Math.floor(this.combatRoll() * 6))];
+            for (let i = 0; i < n; i++) {
+                const nx = x + dx, ny = y + dy;
+                if (!this.mapAt(nx, ny) || this.isWall(nx, ny)) break;
+                [x, y] = [nx, ny];
+            }
+            return [x, y];
+        },
+        
+        /*  How hard what's thrown finds what it lands on at (x, y) (see Items.js: shatters):
+            the hardest of the ground there (its floor's material: see Digging.floorSolidAt),
+            a fixture on it, a piece on it (its species' material, and what it wears that
+            isn't a weapon: its armor), and struck, the wall or fixture it hit ({t, solid}:
+            see strikeThing), if any (Maynard, 12-12). */
+        hardnessAt: function(x, y, struck = null) {
+            const hard = id => pkg.solids.getMaterial(id)?.hardness ?? 0,
+                f = this.gameMap.fixtures.get(this.key(x, y)),
+                q = this.pieceAt(x, y),
+                all = [this.floorSolidAt(x, y)?.dr ?? 0, f ? this.fixtureType(f).material?.hardness ?? 0 : 0];
+            if (q) {
+                all.push(hard(pkg.species.get(q.species)?.material),
+                    ...this.equipment(q).filter(it => this.slotOf(it) !== 'weapon').map(it => hard(this.itemKind(it).material)));
+            }
+            if (struck) all.push(this.thingDr(struck.t, struck.solid));
+            return Math.max(0, ...all);
+        },
+        
+        /*  The % chance item it, thrown, breaks landing on what's hardness hard (see
+            hardnessAt): its kind's shatters formula (see Items.js), 0 to 100; 0 for one
+            that doesn't say. */
+        shatterChance: function(it, hardness) {
+            const kind = this.itemKind(it);
+            if (!kind.shatters) return 0;
+            const n = pkg.attrs.evaluate(kind.shatters, pkg.Items.SHATTER_VARS,
+                {targetHardness:hardness, projectileHardness:pkg.solids.getMaterial(kind.material)?.hardness ?? 0});
+            return Number.isNaN(n) ? 0 : Math.max(0, Math.min(100, n));
+        },
+        
+        /*  Item it, broken at (x, y), splashes what it held (Maynard, 12-12): what's liquid
+            onto (x, y) and the rings of cells round it, its kind's splash shares (% of it
+            on the cell, then each ring: see Items.js), each ring's share split evenly
+            between its cells, those next to the last ring's that aren't walls (so it doesn't
+            splash past one), and a ring with none giving its share to the one inside it;
+            the rest of it on the ground at (x, y). Each piece on the cell or a ring is hit
+            by it at once, its kind's splashHit for that ring (% of a roll of each fluid's
+            immersion: see Swimming.splashOn). Returns the cells it splashed: [[x, y]]. */
+        splash: function(x, y, it) {
+            const kind = this.itemKind(it),
+                shares = [...kind.splash ?? [100]],
+                hits = kind.splashHit ?? [100],
+                parts = {};
+            for (const c of it.inventory?.items ?? []) {
+                if (this.isLiquid(c)) {
+                    for (const [f, ml] of Object.entries(c.parts)) parts[f] = (parts[f] ?? 0) + ml;
+                } else {
+                    this.addItem(this.groundAt(x, y, true), c, true);
+                }
+            }
+            if (!Object.keys(parts).length) return [];
+            const rings = [[[x, y]]],
+                used = new Set([this.key(x, y)]);
+            for (let r = 1; r < shares.length; r++) {
+                const ring = [];
+                for (const [cx, cy] of rings[r - 1]) {
+                    for (const [nx, ny] of this.neighbors(cx, cy)) {
+                        const k = this.key(nx, ny);
+                        if (!used.has(k) && this.mapAt(nx, ny) && !this.isWall(nx, ny)) {
+                            used.add(k);
+                            ring.push([nx, ny]);
+                        }
+                    }
+                }
+                rings.push(ring);
+            }
+            for (let r = shares.length - 1; r > 0; r--) {
+                if (!rings[r].length) {
+                    shares[r - 1] += shares[r];
+                    shares[r] = 0;
+                }
+            }
+            const splashed = rings.flatMap((cells, r) => cells.map(([cx, cy]) => {
+                const share = shares[r] / 100 / cells.length;
+                this.addToMix(cx, cy, Object.fromEntries(Object.entries(parts).map(([f, ml]) => [f, ml * share])));
+                return [cx, cy, r];
+            }));
+            for (const [cx, cy, r] of splashed) {
+                const q = this.pieceAt(cx, cy);
+                if (q) this.splashOn(q, parts, (hits[r] ?? 0) / 100);
+            }
+            return splashed.map(([cx, cy]) => [cx, cy]);
         },
         
         /*  The cell next to t on the way from piece a: next to t (through a bridge too), a
@@ -526,8 +637,10 @@
         /*  After piece p's throw or shot (attack) at (x, y): one of what was thrown (no
             longer equipped, if it was: a spear), or of the ammo, lands there (ammo that
             doesn't break: see above); into a hole, it's lost; broken (a fumble's: see
-            Combat.fumble), it's gone. */
-        spendMissile: function(p, attack, x, y, broken = false) {
+            Combat.fumble), it's gone. What's thrown may break as it lands, by its shatters
+            (see shatterChance: on what's at (x, y), and struck, the wall or fixture it hit,
+            if any: see hardnessAt), splashing what it held (see splash). */
+        spendMissile: function(p, attack, x, y, broken = false, struck = null) {
             let one = null;
             if (attack.kind === 'thrown') {
                 one = this.takeOut(p, attack.item, 1);
@@ -541,6 +654,14 @@
             if (broken && one) {
                 this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
                 one = null;
+            }
+            if (one && attack.kind === 'thrown' && !this.isHole(x, y)) {
+                const chance = this.shatterChance(one, this.hardnessAt(x, y, struck));
+                if (chance > 0 && this.combatRoll() * 100 < chance) {
+                    this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
+                    this.splash(x, y, one);
+                    one = null;
+                }
             }
             // (Into a hole, it's lost: for now, gone)
             if (one && this.isHole(x, y)) {

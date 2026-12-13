@@ -23,7 +23,10 @@
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
 	// "height": how tall it stands, in meters (1.7 if not given): its eyes are near the top
 	// (see the eyeHeight rule), so it sees over what's lower, and it can't stand where the
-	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights). "image": the
+	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights). "material":
+	// what it's made of (a material in environs.json5: "flesh" if not given; an iron
+	// golem's "iron"), whose hardness, or its armor's, is how hard it is to what's thrown
+	// at it (see items.json5: "shatters"). "image": the
 	// picture its pieces' tokens show, {"name", "count"}: files in img/sprites/creature/,
 	// name (its id if not given) then, with a count, "_0" to one less than count
 	// ("goblin_0.webp"...), or without one, nothing more ("goblin.webp"); one is picked for

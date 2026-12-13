@@ -190,6 +190,9 @@
             rexpr('rangePenalty', ['rangeIncrement']),
             rexpr('pieceInLine', STAT_VARS),
             rexpr('ammoBreak', STAT_VARS),
+            // How far a missed throw lands from its target, hexes, of how much it missed by
+            // (see Attacks.strayCell)
+            rexpr('throwStray', ['missBy']),
             // What's taken from accuracy (or defense) when a piece's stats are outside what
             // its equipment requires (see Equipment.misfitOf), of misfit, how many points
             rexpr('misfitPenalty', ['misfit']),
