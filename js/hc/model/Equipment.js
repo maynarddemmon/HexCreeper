@@ -24,16 +24,54 @@
         equippedIn: function(p, slot) {return this.equipment(p).find(it => this.slotOf(it) === slot);},
         
         /*  Piece p equips what it carries that it can, each in a slot with nothing in it
-            yet, in order (as an enemy does what its profile gives it). */
+            yet, in order (as an enemy does what its profile gives it); in the weapon slot,
+            the best weapon it carries (see bestWeapon: Maynard, 12-12), in place of what's
+            there. */
         equipAll: function(p) {
             // (Not both a two-handed weapon and something in the offhand)
-            const twoHanded = x => this.itemKind(x).equip?.hands === 2 && this.slotOf(x) === 'weapon';
+            const twoHanded = x => this.itemKind(x).equip?.hands === 2 && this.slotOf(x) === 'weapon',
+                best = this.bestWeapon(p);
+            if (best && !best.equipped) this._equipIn(p, best, 'weapon');
             for (const it of p.inventory?.items ?? []) {
                 const slot = this.slotOf(it),
                     clash = twoHanded(it) ? this.equippedIn(p, 'offhand') :
                         slot === 'offhand' && this.equipment(p).find(twoHanded);
                 if (slot && !this.equippedIn(p, slot) && !clash) it.equipped = true;
             }
+        },
+        
+        /*  The best weapon piece p carries (in its own inventory) that its stats let it use
+            (not outside its hardMin or hardMax: see statMisfit): a weapon over a digging
+            tool (a shovel: see Digging.js), then one that fits its stats (within its min
+            and max) over one that doesn't, then a bow or sling it has ammo for (it keeps to
+            shooting: see weaponDamage), then the one that does the most damage on average,
+            the first of those that tie; or null. */
+        bestWeapon: function(p) {
+            const rank = it => {
+                const kind = this.itemKind(it),
+                    types = kind.equip?.attacks?.ranged?.ammo;
+                return [kind.tool ? 0 : 1, this.statMisfit(p, it).length ? 0 : 1, types && this.findAmmo(p, types) ? 1 : 0,
+                    this.weaponDamage(p, it)];
+            };
+            let best = null, bestRank = null;
+            for (const it of p.inventory?.items ?? []) {
+                if (this.slotOf(it) !== 'weapon' || this.statMisfit(p, it, true).length) continue;
+                const r = rank(it),
+                    i = r.findIndex((v, k) => v !== bestRank?.[k]);
+                if (!best || (i >= 0 && r[i] > bestRank[i])) [best, bestRank] = [it, r];
+            }
+            return best;
+        },
+        
+        /*  The damage weapon it does on average (its dice's middles, added: see Damage.js),
+            for piece p: a bow's or sling's, its ammo's, if p carries some (see
+            Attacks.findAmmo); else its own. */
+        weaponDamage: function(p, it) {
+            const equip = this.itemKind(it).equip,
+                types = equip?.attacks?.ranged?.ammo,
+                ammo = types ? this.findAmmo(p, types) : null,
+                dice = ammo ? this.itemKind(ammo.item).ammo?.damage : equip?.damage;
+            return Object.values(dice ?? {}).reduce((n, [min, max]) => n + (min + max) / 2, 0);
         },
         
         /** @private Item it, which piece p carries, is equipped in slot, in place of

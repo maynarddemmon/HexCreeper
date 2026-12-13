@@ -280,12 +280,12 @@
                             }
                         }
                         for (const f of pkg.fixtures.list()) {
-                            for (const {kind} of f.breaksInto ?? []) {
+                            for (const {kind} of pkg.Items.listEntries(f.breaksInto ?? [])) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Fixture', f.id, 'breaks into item', kind, 'which there is none of');
                                 }
                             }
-                            for (const {kind} of f.harvest?.items ?? []) {
+                            for (const {kind} of pkg.Items.listEntries(f.harvest?.items ?? [])) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Fixture', f.id, 'is harvested for item', kind, 'which there is none of');
                                 }
@@ -319,7 +319,7 @@
                         pkg.species.define(data.species);
                         pkg.backgrounds.define(data.backgrounds);
                         for (const sp of pkg.species.list()) {
-                            for (const {kind} of sp.body ?? []) {
+                            for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Species', sp.id, 'has in its body', kind, 'which there is none of');
                                 }
@@ -335,7 +335,7 @@
                             if (corpse !== NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
                                 console.warn('Species', s.id, 'leaves corpse', corpse, 'which there is none of that holds things');
                             }
-                            for (const {kind} of s.butchered?.items ?? []) {
+                            for (const {kind} of pkg.Items.listEntries(s.butchered?.items ?? [])) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Species', s.id, 'is butchered for item', kind, 'which there is none of');
                                 }
@@ -394,7 +394,7 @@
                             }
                         }
                         for (const b of pkg.backgrounds.list()) {
-                            for (const {kind} of b.items) {
+                            for (const {kind} of pkg.Items.listEntries(b.items)) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Background', b.id, 'gives item', kind, 'which there is none of');
                                 }
@@ -402,7 +402,7 @@
                             pkg.warnSkills([...b.trained, ...b.favored], 'Background ' + b.id, b.playable);
                         }
                         for (const e of pkg.enemies.list()) {
-                            for (const {kind} of e.items) {
+                            for (const {kind} of pkg.Items.listEntries(e.items)) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Enemy', e.id, 'carries item', kind, 'which there is none of');
                                 }

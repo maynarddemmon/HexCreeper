@@ -403,7 +403,8 @@ test('a placed layout\'s entry may give its fixture\'s contents and lock, and an
     });
     expect(r.bad).toEqual(['.']);
     expect(r.warnings.filter(w => !w.includes('isn\'t in the legend')).sort()).toEqual([
-        'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability}',
+        'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability}, ' +
+            'or {pick:[[a formula of stats, or "*", one of those], ...]}',
         'Test layout: legend "b": contents: has kinds of item that aren\'t known: no_such_thing',
         'Test layout: legend "d": contents: needs a fixture that holds things (a chest)',
         'Test layout: legend "e": locked: should be true or false, with a fixture that has a lock',

@@ -166,6 +166,69 @@ test('backgrounds give items: your character starts with them, equipped, and an 
     ]);
 });
 
+test('an item list\'s pick gives the first entry whose formula of the piece\'s stats holds, or "*"; for a container, only "*" (Maynard, 12-12)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, parse = hc.Items.parseItemList,
+            swords = {pick:[['str >= 14', 'greatsword'], ['str >= 12', {kind:'long_sword'}], ['*', 'short_sword']]},
+            list = parse([swords, 'rag']);
+        out.bad = [[{pick:[]}], [{pick:[['str >=', 'dagger']]}], [{pick:[['bogus > 1', 'dagger']]}], [{pick:[['*', {kind:3}]]}],
+            [{pick:['dagger']}]].map(v => parse(v));
+        out.parsed = list.map(e => e.pick ? e.pick.map(o => [o.when, o.entry.kind]) : e.kind);
+        out.picked = [16, 14, 12, 11, 3].map(str => {
+            const e = g.addPiece('core', 'enemy', 4, 4, null, 'goblin');
+            e.stats.str = str;
+            e.inventory.items.length = 0;
+            g.rollItems(e, list, () => 0);
+            g.removePiece(e);
+            return e.inventory.items.map(it => it.kind);
+        });
+        // A container (no stats): only what's always; with nothing always, nothing
+        const ground = g.groundAt(2, 2, true);
+        g.rollItems(ground, list, () => 0);
+        g.rollItems(ground, parse([{pick:[['str >= 1', 'dagger']]}]), () => 0);
+        out.ground = ground.inventory.items.map(it => it.kind);
+        return out;
+    });
+    expect(r.bad).toEqual([null, null, null, null, null]);
+    expect(r.parsed).toEqual([[['str >= 14', 'greatsword'], ['str >= 12', 'long_sword'], [null, 'short_sword']], 'rag']);
+    expect(r.picked).toEqual([['greatsword', 'rag'], ['greatsword', 'rag'], ['long_sword', 'rag'], ['short_sword', 'rag'],
+        ['short_sword', 'rag']]);
+    expect(r.ground).toEqual(['short_sword', 'rag']);
+});
+
+test('a piece equips its best weapon: one it can use, not a digging tool, fitting its stats, a bow with ammo, then the most damage', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = [],
+            armed = (str, dex, kinds) => {
+                const e = g.addPiece('core', 'enemy', 4, 4, null, 'goblin');
+                Object.assign(e.stats, {str, dex});
+                e.inventory.items.length = 0;
+                for (const k of kinds) g.addItem(e, typeof k === 'string' ? g.makeItem(k) : g.makeItem(...k), true);
+                g.equipAll(e);
+                g.removePiece(e);
+                return g.equipment(e).map(it => it.kind);
+            };
+        // Greatsword (2-10, str 14, at least 11), short sword (2-6), dagger (1-4)
+        out.push(armed(14, 10, ['dagger', 'short_sword', 'greatsword']));
+        out.push(armed(12, 10, ['dagger', 'greatsword', 'short_sword']));   // (the greatsword doesn't fit)
+        out.push(armed(10, 10, ['greatsword', 'dagger']));                  // (it can't use it)
+        out.push(armed(12, 10, ['greatsword']));                            // (not fitting beats none)
+        // A short bow (dex 12) with arrows (1-6) over a dagger; without them, the dagger
+        out.push(armed(10, 12, ['dagger', 'short_bow', ['arrow', 10]]));
+        out.push(armed(10, 12, ['dagger', 'short_bow']));
+        // A sling (stones, 1-5) over a club; a dagger over a shovel, which digs
+        out.push(armed(10, 12, ['club', 'sling', ['sling_stone', 10]]));
+        out.push(armed(10, 10, ['shovel', 'dagger']), armed(10, 10, ['shovel']));
+        return out;
+    });
+    expect(r).toEqual([['greatsword'], ['short_sword'], ['dagger'], ['greatsword'], ['short_bow'], ['dagger'], ['sling'],
+        ['dagger'], ['shovel']]);
+});
+
 test('the Inventory dialog and the character sheet each switch to the other', async ({page}) => {
     await startGame(page);
     await clearBoard(page);

@@ -386,7 +386,10 @@
 			"statAdj":{"str":2, "wis":-1, "cha":-1},
 			"trained":["axes"],
 			"favored":["long_blades", "unarmed"],
-			"items":["greatsword", {"kind":"rag", "count":[1, 3]}]
+			"items":[
+				{"pick":[["str >= 14", "greatsword"], ["str >= 12", "long_sword"], ["*", "short_sword"]]},
+				{"kind":"rag", "count":[1, 3]}
+			]
 		},
 		"soldier":{
 			"name":"Soldier",
@@ -562,6 +565,10 @@
 	// maxHp rule's), for enemies, "xp" (what it's worth: else the xpValue rule's),
 	// "items", what it carries (see items.json5): item ids, or {"kind":id, "count":n}
 	// for more than one, count also [min, max] (rolled for each piece, so it may have none),
+	// or {"pick":[[when, item], ...]}, the first item whose when (a formula of the piece's
+	// stats: "str >= 14", or "*" for always) holds (a reaver's greatsword, long sword or
+	// short sword: see js/hc/model/Items.js, parseItemList); its best weapon is equipped,
+	// the one it can use that does the most damage (see js/hc/model/Equipment.js),
 	// "trained" and "favored", skills it trains and favors as well as its backgrounds', and
 	// "skills", {id:n}, levels it has in skills (trained) on top. An enemy has the XP a
 	// character takes to get to its level, shared by its trained skills (a favored one

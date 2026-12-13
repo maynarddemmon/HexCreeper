@@ -130,7 +130,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable','hc.attrs'
+        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable','hc.attrs','hc.STAT_VARS'
     );
     file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items');
     file(MODEL_ROOT + 'Reach.js').provides('hc.Reach').requires('hc.Items','hc.ITEM_GOLD');

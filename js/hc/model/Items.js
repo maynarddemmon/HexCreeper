@@ -483,18 +483,32 @@
             "contents":a list of what's in each, "chance":% (that there's any at all: 100 if
             not given), "durability":n or [min, max] (what wears starts at: see
             Durability.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
-            "count":1000}]}. */
+            "count":1000}]}; or {"pick":[[when, entry], ...]} (Maynard, 12-12), the first
+            entry (an item id or one of those) whose when, a formula of the stats of the
+            piece it's for (STAT_VARS: "str >= 14"), holds, or that's "*" (always: a
+            container's, which no piece is for, has only those): {pick:[{when (null for
+            "*"), entry}]}; see rollItems. */
         parseItemList = check.says(v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
-                items = Array.isArray(v ?? []) ? (v ?? []).map(e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
+                parseEntry = e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
+                    isObj(e) && Array.isArray(e.pick) ? parsePick(e.pick) :
                     isObj(e) && typeof e.kind === 'string' ? {
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
                         ...e.chance === undefined ? {} : {chance:e.chance},
                         ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)}
-                    } : null) : [null];
-            return items.every(e => e && natRange(e.count) && e.contents && e.durability !== null &&
-                (e.chance === undefined || (nonNeg(e.chance) && e.chance >= 0 && e.chance <= 100))) ? items : null;
-        }, 'a list of item ids, or {kind, count, contents, chance, durability}'),
+                    } : null,
+                parsePick = list => {
+                    const pick = list.length && list.every(o => Array.isArray(o) && o.length === 2 && typeof o[0] === 'string' &&
+                        (o[0] === '*' || !pkg.attrs.formulaProblem(o[0], pkg.STAT_VARS))) ?
+                        list.map(([when, e]) => ({when:when === '*' ? null : when, entry:parseEntry(e)})) : null;
+                    return pick && pick.every(o => ok(o.entry)) ? {pick} : null;
+                },
+                ok = e => !!e && (!!e.pick || (natRange(e.count) && e.contents && e.durability !== null &&
+                    (e.chance === undefined || (nonNeg(e.chance) && e.chance >= 0 && e.chance <= 100)))),
+                items = Array.isArray(v ?? []) ? (v ?? []).map(parseEntry) : [null];
+            return items.every(ok) ? items : null;
+        }, 'a list of item ids, or {kind, count, contents, chance, durability}, or {pick:[[a formula of stats, or "*", ' +
+            'one of those], ...]}'),
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
@@ -539,6 +553,10 @@
             NO_CORPSE,
             CONSUME_EFFECTS,
             SHATTER_VARS,
+            
+            /*  The entries of an item list (see parseItemList) it can give, a pick's each:
+                [{kind, ...}] (for checking the data). */
+            listEntries: list => list.flatMap(e => e.pick ? pkg.Items.listEntries(e.pick.map(o => o.entry)) : [e]),
             
             /*  The item categories (see category), in the order inventories list them: the
                 data's itemCategories, ids. Returns whether they were usable (else there are
@@ -689,6 +707,13 @@
             return !it.equipped ? weight :
                 weight * this.gameMap.rules.equippedWeight *
                     (this.isWornMisfit(p, it) ? this.gameMap.rules.misfitWeight : 1);
+        },
+        
+        /*  The entry of pick (see parseItemList: [{when, entry}]) that's for a piece whose
+            stats are vars (null for none: only an entry that's always): the first whose
+            when holds, or null. */
+        pickEntry: function(pick, vars) {
+            return pick.find(({when}) => when === null || (vars && pkg.attrs.evaluate(when, pkg.STAT_VARS, vars) > 0))?.entry ?? null;
         },
         
         /*  Whether piece p (yours) has item it equipped with its stats outside its hardMin
@@ -966,8 +991,16 @@
         /*  Puts in holder (whatever its limits) the items a list of them (see
             parseItemList) gives, how many of each rolled by rng, with what's in them; what
             wears (see Durability.js) at its entry's durability, else worn ([min, max]),
-            else perfect (each rolled on its own). */
+            else perfect (each rolled on its own). A pick gives its first entry whose when
+            holds for holder's stats as they are now (a piece's: see Needs.statVars), or
+            that's always; with none, nothing (see pickEntry). */
         rollItems: function(holder, list, rng, worn = null) {
+            if (list.some(e => e.pick)) {
+                const vars = holder.stats ? this.statVars(holder) : null;
+                list = list.flatMap(e => e.pick ? [this.pickEntry(e.pick, vars)].filter(Boolean) : [e]);
+                // (A pick may give a pick)
+                if (list.some(e => e.pick)) return this.rollItems(holder, list, rng, worn);
+            }
             const wearIn = (it, range) => {
                 if (range && this.isDurable(it)) {
                     this.setDurability(it, rollBetween(...range, this.rngFor('durability', it.id)));
