@@ -121,7 +121,7 @@ JS.Packages(file => {
         'hc.Subtypes','hc.attrs','hc.STAT_VARS','hc.SKILL_LUCK','hc.SKILL_THROWING','hc.SKILL_UNARMED'
     );
     file(MODEL_ROOT + 'NumericStat.js').provides('hc.NumericStat','hc.AbsoluteMaxModifier').requires('hc.VITAL_UNIT');
-    file(MODEL_ROOT + 'Damage.js').provides('hc.Damage','hc.damageTypes').requires('hc.Subtypes');
+    file(MODEL_ROOT + 'Damage.js').provides('hc.Damage','hc.damageTypes').requires('hc.Subtypes','hc.attrs','hc.STAT_VARS');
     file(MODEL_ROOT + 'Vitals.js').provides('hc.Vitals').requires('hc.NumericStat','hc.NEEDS','hc.VITAL_UNIT','hc.Damage');
     file(MODEL_ROOT + 'Needs.js').provides('hc.Needs').requires(
         'hc.NEEDS','hc.VITAL_UNIT','hc.NumericStat',
@@ -134,7 +134,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items');
     file(MODEL_ROOT + 'Reach.js').provides('hc.Reach').requires('hc.Items','hc.ITEM_GOLD');
-    file(MODEL_ROOT + 'Eating.js').provides('hc.Eating').requires('hc.Items','hc.VITAL_UNIT');
+    file(MODEL_ROOT + 'Eating.js').provides('hc.Eating').requires('hc.Items','hc.VITAL_UNIT','hc.STAT_VARS','hc.attrs');
     file(MODEL_ROOT + 'Flasks.js').provides('hc.Flasks').requires('hc.Items');
     file(MODEL_ROOT + 'Enemies.js').provides('hc.enemyGroups','hc.defineEnemies','hc.enemyTrees').requires('hc.Subtypes','hc.enemies');
     file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist','hc.Parts');

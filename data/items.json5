@@ -68,7 +68,11 @@
 	//   hurts:     what a dose of it does to the piece by damage type ({"poison.mold":1},
 	//              {"acid":[1, 5]}), less the piece's resistance (a goblin's to mold: all of
 	//              it), each as heals' ([0, 12, "crit"]: a critical wound, taking off its max
-	//              HP too, that only First Aid or holy water heals)
+	//              HP too, that only First Aid or holy water heals). After [min, max], a
+	//              hurt may have a save too, a formula of the piece's stats: a d100 roll at
+	//              or under it and it takes none of that (blood's [1, 5, "crit", "25 +
+	//              con"]: "<name> shrugs off the disease"). A liquid's fluids each roll
+	//              their own.
 	//   ammo:      {"type", "damage", "penetration"}: what it's shot from (a ranged
 	//              weapon whose ammo has type), and the damage it does (by damage type, as
 	//              a weapon's)
@@ -769,7 +773,8 @@
 			"spill":{"color":"#7a1010", "full":1},
 			"dose":250,
 			"quench":60,
-			"satiates":20
+			"satiates":20,
+			"hurts":{"disease":[1, 5, "crit", "25 + con"]}
 		},
 		"honey":{
 			"category":"food",

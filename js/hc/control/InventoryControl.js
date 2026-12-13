@@ -209,18 +209,23 @@
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
                     // words ("thirst +25, HP +2.5", "mold poisoning 1", "acid burn 1–5", "HP +5
-                    // (critical)"), or that it does nothing (see Eating.consumeEffects: what
-                    // heals, the most it does; what hurts, by damage type; each an amount, a
-                    // range's ends and whether it's critical: Maynard, 12-12, see Damage.isAmount)
+                    // (critical)", "disease 1–5 (critical, 35% to avoid)"), or that it does
+                    // nothing (see Eating.consumeEffects: what heals, the most it does; what
+                    // hurts, by damage type; each an amount, a range's ends, whether it's
+                    // critical, and p's chance of its save: Maynard, 12-12, see Damage.isAmount)
                     consumeWords = kind => {
                         const {hurts, heals, ...rest} = game.consumeEffects(p, kind),
                             amounts = Object.values(pkg.isObj(heals) ? heals : {ALL:heals}).map(pkg.Damage.amountOf),
                             most = amounts.reduce((a, b) => b.max > a.max ? b : a, {min:0, max:0, crit:false}),
                             round = v => Number(v.toFixed(2)),
                             number = v => (v > 0 ? '+' : '') + round(v),
-                            amount = ({min, max, crit}, sign = '') => {
-                                const n = min < max ? `${sign}${round(min)}–${round(max)}` : sign + round(max);
-                                return crit ? i18n('consume-crit', n) : n;
+                            amount = ({min, max, crit, save}, sign = '') => {
+                                const n = min < max ? `${sign}${round(min)}–${round(max)}` : sign + round(max),
+                                    notes = [
+                                        ...crit ? [i18n('consume-crit')] : [],
+                                        ...save ? [i18n('consume-save', Math.round(game.saveChance(p, save)))] : []
+                                    ];
+                                return notes.length ? i18n('consume-notes', n, notes.join(', ')) : n;
                             },
                             words = [
                                 ...Object.entries(rest).filter(([, v]) => v).map(([e, v]) => i18n('consume-' + e, number(v))),

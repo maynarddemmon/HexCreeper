@@ -32,7 +32,10 @@
                    healing critical wounds too (holy water; Maynard, 12-12)
         hurts      what a dose of it does to the piece, by damage type, of amounts
                    ({"poison.mold":1}, {"acid":[1, 5]}, {"fire":[0, 12, "crit"]}: a critical
-                   wound), less its resistance (a goblin's to mold: none)
+                   wound), less its resistance (a goblin's to mold: none); an amount may
+                   have a save, a formula of the piece's stats (blood's {"disease":[1, 5,
+                   "crit", "25 + con"]}: a d100 roll at or under it, none of it; Maynard,
+                   12-12)
         swimmable, drowning
                    for a fluid, whether a piece can swim in it (true if not given), and what
                    it does to one in over its head that fails to stay afloat, or can't swim
@@ -238,8 +241,9 @@
                     ...CONSUME_EFFECTS.map(e => [e, !!effects[e], 'should be a number, or {species id:number}']),
                     ['heals', pkg.Damage.isAmount(heals) || pkg.Damage.isMap(heals, v => pkg.Damage.isAmount(v)),
                         'should be HP, [min, max] or [min, max, "crit"], or {damage type:any of those} (see Damage.js)'],
-                    ['hurts', hurts === null || pkg.Damage.isMap(hurts, v => pkg.Damage.isAmount(v), {types:true}),
-                        'should be {damage type:points, [min, max] or [min, max, "crit"]}'],
+                    ['hurts', hurts === null ||
+                        pkg.Damage.isMap(hurts, v => pkg.Damage.isAmount(v, undefined, {save:true}), {types:true}),
+                        'should be {damage type:points, or [min, max] then "crit" and a save formula, if any}'],
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && isDice(immersion)),
                         'should be dice by damage type, on a fluid'],

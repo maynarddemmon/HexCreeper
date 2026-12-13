@@ -344,14 +344,59 @@ test('the Inventory says a range, and what\'s critical: "HP +2–4 (critical)", 
         const g = hc.app.game, c = g.getPlayerCore(), stalk = hc.items.get('crawler_stalk'), a = g.makeItem('crawler_stalk');
         stalk.rests = {};
         stalk.heals = {ALL:[2, 4, 'crit'], radiant:0};
-        stalk.hurts = {acid:[1, 5]};
+        stalk.hurts = {acid:[1, 5], disease:[1, 5, 'crit', '25 + con']};
+        c.stats.con = 10;
         c.inventory.items.length = 0;
         g.addItem(c, a);
         return a.id;
     });
     await page.keyboard.press('i');
     await expect(page.locator(`[data-item="${id}"][data-action="eat"]`)).toHaveAttribute('title',
-        'Eat crawler stalk (a bite: hunger +15.8, HP +2–4 (critical), burn 1–5), for 0.25 action points.');
+        'Eat crawler stalk (a bite: hunger +15.8, HP +2–4 (critical), burn 1–5, disease 1–5 (critical, 35% to avoid)), for 0.25 action points.');
+});
+
+test('a hurt can have a save, a formula of stats: a d100 roll at or under it, none of it (blood\'s disease; Maynard, 12-12)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await pinNeeds(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            wounds = () => c.wounds.map(w => [w.type, Math.round(100 * w.amount) / 100, w.isCrit]),
+            ok = (hurts, heals = 0) => !!hc.items.parse({name:'x', volume:1, weight:1, dose:1, hurts, heals}, 'x'),
+            shrugs = () => g.combatLog.filter(e => e.kind === 'shrug').map(e => hc.logText.logLine(e).replace(/^.* shrugs/, 'X shrugs')),
+            liquid = (shares, ml) => ({id:g.nextItemId++, ...g.liquidOfShares(shares, ml)});
+        out.push(hc.items.get('blood').hurts, [
+            ok({disease:[1, 5, 'crit', '25 + con']}), ok({disease:[1, 5, '25 + con', 'crit']}), ok({disease:[1, 5, '25 + con']}),
+            ok({disease:[1, 5, '25 + bogus']}), ok({disease:[1, 5, '25', '30']}), ok({disease:[1, 5, 'crit', 'crit']}),
+            ok(null, [1, 5, '25'])
+        ]);
+        g.fixMaxHp(c, 20, 20);
+        c.stats.con = 10;
+        out.push(g.saveChance(c, '25 + con'), g.saveChance(c, '200'), g.saveChance(c, 'con - 50'));
+        // A d100 of 51 doesn't make 35: 3 of 1–5, critical; 31 does: none, and it shrugs it off
+        g.combatRoll = () => 0.5;
+        g.consume(c, liquid({blood:1}, 250), 250);
+        out.push(wounds(), shrugs());
+        g.combatRoll = () => 0.3;
+        g.consume(c, liquid({blood:1}, 250), 250);
+        out.push(wounds(), shrugs());
+        // Its stats as they are: con 4, 29, it doesn't (2.2: a critical wound of its own)
+        c.stats.con = 4;
+        g.consume(c, liquid({blood:1}, 250), 250);
+        out.push(wounds());
+        // In a mix, blood's own, at its share
+        out.push(g.consumeEffects(c, liquid({blood:0.5, water:0.5}, 250)).hurts);
+        return out;
+    });
+    expect(r).toEqual([
+        {disease:[1, 5, 'crit', '25 + con']},
+        [true, true, true, false, false, false, false],
+        35, 100, 0,
+        [['disease', 3, true]], [],
+        [['disease', 3, true]], ['X shrugs off the disease.'],
+        [['disease', 3, true], ['disease', 2.2, true]],
+        {disease:[0.5, 2.5, 'crit', '25 + con']}
+    ]);
 });
 
 test('raising or lowering con scales the needs with their bounds (and the levelling sheet shows it)', async ({page}) => {

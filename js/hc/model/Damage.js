@@ -28,9 +28,11 @@
         heals, hurts
                     {key:amount}: what heals a piece, each wound by its type's (see
                     Vitals.heal); what hurts it (see Game.damage). An amount (an item's:
-                    Maynard, 12-12; see isAmount) is points, [min, max] (rolled), or [min,
-                    max, "crit"]: critical (healing critical wounds too; hurting, a critical
-                    wound) */
+                    Maynard, 12-12; see isAmount) is points, or [min, max] (rolled), and
+                    after those, in any order, "crit": critical (healing critical wounds too;
+                    hurting, a critical wound); and for what hurts, a save: a formula of the
+                    piece's stats (STAT_VARS: "25 + con"), the d100 roll at or under which it
+                    takes none of it (see Eating.consume) */
 (pkg => {
     'use strict';
     
@@ -126,15 +128,25 @@
             return k === undefined ? dflt : map[k];
         },
         
-        /*  Whether v is an amount (see heals, hurts, above): points, [min, max] or [min,
-            max, "crit"], each points ok says are good (at least 0, if not given), min no more
-            than max. */
-        isAmount: (v, ok = n => Number.isFinite(n) && n >= 0) => typeof v === 'number' ? ok(v) :
-            Array.isArray(v) && (v.length === 2 || (v.length === 3 && v[2] === 'crit')) && ok(v[0]) && ok(v[1]) &&
-            v[0] <= v[1],
+        /*  Whether v is an amount (see heals, hurts, above): points, or [min, max] and then,
+            in any order, "crit" and (with save) a save formula of STAT_VARS that makes
+            sense, each at most once; each points ok says are good (at least 0, if not
+            given), min no more than max. */
+        isAmount: (v, ok = n => Number.isFinite(n) && n >= 0, {save = false} = {}) => {
+            if (typeof v === 'number') return ok(v);
+            if (!Array.isArray(v) || v.length < 2 || !ok(v[0]) || !ok(v[1]) || v[0] > v[1]) return false;
+            const extras = v.slice(2), saves = extras.filter(e => e !== 'crit');
+            return extras.length - saves.length <= 1 && saves.length <= (save ? 1 : 0) &&
+                saves.every(e => typeof e === 'string' && !pkg.attrs.formulaProblem(e, pkg.STAT_VARS));
+        },
         
-        /*  Amount v (see isAmount; nothing, none) as {min, max, crit}. */
-        amountOf: v => Array.isArray(v) ? {min:v[0], max:v[1], crit:v[2] === 'crit'} : {min:v ?? 0, max:v ?? 0, crit:false},
+        /*  Amount v (see isAmount; nothing, none) as {min, max, crit, save (its formula, or
+            null)}. */
+        amountOf: v => {
+            if (!Array.isArray(v)) return {min:v ?? 0, max:v ?? 0, crit:false, save:null};
+            const extras = v.slice(2);
+            return {min:v[0], max:v[1], crit:extras.includes('crit'), save:extras.find(e => e !== 'crit') ?? null};
+        },
         
         /*  The sum of what each of maps gives type (see valueOf). */
         sumOf: (maps, type) => maps.reduce((n, m) => n + pkg.Damage.valueOf(m, type), 0),
