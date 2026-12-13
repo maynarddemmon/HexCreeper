@@ -156,8 +156,7 @@ test('your piece takes from the ground under it, and drops there, for the takeCo
         g.addItem(ground, box);
         g.addItem(ground, brick);
         const out = [];
-        // (So the turn doesn't end once no piece has the points: there's always placing.)
-        g.gameMap.rules.placeCost = '0';
+        g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
         // Out of the box on the ground: as much as it can carry (2 g: 2 of the 3).
         g.gameMap.rules.carryWeight = '2';
         out.push(g.takeProblem(c, brick.id), g.playerTake(c, pebbles.id), g.countOf(c, 'pebble'), g.countOf(box, 'pebble'), c.ap);
@@ -244,6 +243,7 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
         g.addItem(corpse, dagger);
         g.addItem(g.groundAt(c.x, c.y, true), corpse);
         g.setGold(12);
+        g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
         return {dagger:dagger.id, corpse:corpse.id};
     });
     await page.keyboard.press('i');
@@ -376,7 +376,7 @@ test('take all takes what\'s in a holder, a thing at a time, while the points la
     const ids = await putContainers(page);
     const r = await page.evaluate(ids => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
+        g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
         c.ap = 40;      // one take (0.25)
         out.push(g.playerTakeAll(c, 'fixture:1,0'), g.countOf(c, 'dagger'), g.countOf(c, 'gold_coin'), c.ap);
         c.ap = 100;

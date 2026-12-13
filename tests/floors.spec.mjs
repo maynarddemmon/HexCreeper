@@ -58,6 +58,7 @@ test('a step onto dear going costs its moveCost times an action; a group pays fo
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
         g.gameMap.rules.apPool = '4';
         g.setGold(100);
+        g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
         c.ap = 400;
         g.playerAct(c, 1, 0);                    // onto mud: 2
         out.push(c.ap);

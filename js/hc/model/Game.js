@@ -743,13 +743,19 @@
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
-            // Auto-end once no piece of yours can do anything that keeps the turn (see
-            // PIECE_ACTIONS) and there's nothing to spend gold on (in any map with a piece of
-            // yours).
-            const more = this.liveMaps().some(m => this.withMap(m, () =>
-                this.piecesOf('player').some(p => KEEPS_TURN.some(id => this.canDo(id, p))) || this.canAffordPlace()));
-            if (!more) { this.endPlayerTurn(); return; }
+            // Auto-end once nothing keeps the turn
+            if (!this.keepsTurn()) { this.endPlayerTurn(); return; }
             // The selection stays where it is, even on a piece that has acted.
+        },
+        
+        /*  Whether the turn goes on after an action of yours (see afterPlayerAction): a piece
+            of yours can do something that keeps the turn (see PIECE_ACTIONS), in any map with
+            a piece of yours. (Gold to spend on Place kept it too, but Place is put away for
+            now: Maynard, 12-12; see App.js, MENU_KEYS. When it's back: "||
+            this.canAffordPlace()" after the some().) */
+        keepsTurn: function() {
+            return this.liveMaps().some(m => this.withMap(m, () =>
+                this.piecesOf('player').some(p => KEEPS_TURN.some(id => this.canDo(id, p)))));
         },
         
         playerWait: function() {

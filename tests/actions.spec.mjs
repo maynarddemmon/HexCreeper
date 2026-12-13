@@ -57,7 +57,7 @@ test('a piece can act if it\'s yours, the game\'s on, it isn\'t asleep, and it h
     })).toEqual([false, true, false, false, true, false, false]);
 });
 
-test('what a piece can do on the board, each by the game\'s check; the turn ends by itself once none of yours can do any that keeps it, and there\'s no gold for a place', async ({page}) => {
+test('what a piece can do on the board, each by the game\'s check; the turn ends by itself once none of yours can do any that keeps it, gold or not', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, A = hc.Game.PIECE_ACTIONS, c = g.getPlayerCore(), out = {};
         out.checks = Object.values(A).every(a => typeof g[a.can] === 'function');
@@ -76,7 +76,7 @@ test('what a piece can do on the board, each by the game\'s check; the turn ends
         a.ap = g.rallyCost(a);
         out.stepped = [g.playerAct(c, -1, 0), g.turn - turn, g.canRally(a)];
         out.rallied = [g.playerRally(a), g.turn - turn];
-        // With gold for a place, it goes on
+        // Gold for a place doesn't keep it now (Place is put away: Maynard, 12-12)
         g.setGold(1000);
         c.ap = g.actionCost(c);
         a.ap = 0;
@@ -85,6 +85,6 @@ test('what a piece can do on the board, each by the game\'s check; the turn ends
     });
     expect(r).toEqual({
         checks:true, keep:['move', 'detach', 'attach', 'swap', 'jump', 'rally', 'attack', 'use', 'dig', 'shovel'], same:true,
-        unknown:'No piece action nope', stepped:[true, 0, true], rallied:[true, 1], gold:[true, 1]
+        unknown:'No piece action nope', stepped:[true, 0, true], rallied:[true, 1], gold:[true, 2]
     });
 });
