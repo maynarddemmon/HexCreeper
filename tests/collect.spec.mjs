@@ -62,6 +62,37 @@ test('after an action, a flagged stack takes more of its kind nearby, loose or i
     expect(r).toEqual([15, 4, 50, 6, true, 1]);
 });
 
+test('it takes from an open container in reach too (a table, an open chest), not a shut one, a shop\'s, or what you left (Maynard, 12-12)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            put = (x, y, subtype) => {
+                const f = g.makeFixture(x, y, subtype, () => 0, 'feature');   // (0: no contents)
+                f.revealedAt = g.turn;
+                g.gameMap.fixtures.set(g.key(x, y), f);
+                return f;
+            },
+            table = put(1, 0, 'table'), chest = put(-1, 0, 'chest'), far = put(3, 0, 'table');
+        chest.state.open = false;
+        give('gold_coin', 2, table);
+        give('gold_coin', 3, chest);
+        give('gold_coin', 4, far);
+        // The table's, into a new stack (it carries no gold); not the shut chest's, nor the far table's
+        g.afterPlayerAction();
+        out.push(g.countOf(c, 'gold_coin'), g.countOf(chest, 'gold_coin'), g.countOf(far, 'gold_coin'));
+        // Opened, the chest's
+        chest.state.open = true;
+        g.afterPlayerAction();
+        out.push(g.countOf(c, 'gold_coin'), g.countOf(chest, 'gold_coin'));
+        // What it puts in one, it leaves there
+        g.playerTransfer(c, c.inventory.items.find(it => it.kind === 'gold_coin').id, 'fixture:1,0', 2);
+        g.afterPlayerAction();
+        out.push(g.countOf(c, 'gold_coin'), g.countOf(table, 'gold_coin'));
+        return out;
+    });
+    expect(r).toEqual([2, 3, 4, 5, 0, 3, 2]);
+});
+
 test('it never starts a stack: a full one takes no more; with no stack, nothing', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {

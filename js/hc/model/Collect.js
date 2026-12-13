@@ -1,8 +1,9 @@
 /*  Auto-collect (a module included in Game): a stack one of your pieces carries (anywhere:
     in a quiver too) can be flagged (autocollect, saved; toggled in the Inventory dialog,
     for nothing), and then more of its kind on the ground on the piece's cell or next to
-    it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), goes
-    onto it, as much as it has room
+    it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), or in a
+    container there that's open (a table, an open chest or cabinet: see Reach.fixtureOpen;
+    not a shop's stock; Maynard, 12-12), goes onto it, as much as it has room
     for, for a take's points each time (the takeCost rule's). It never starts a stack but
     of gold: a piece of yours that carries no gold picks it up too, starting a stack (one
     that carries gold it hasn't flagged doesn't). It takes nothing that's equipped (worn on
@@ -58,8 +59,9 @@
         },
         
         /*  What's on the ground on (x, y), loose or in what's there (a corpse, or a pouch
-            in one), that isn't equipped: [{item, holder}]. */
-        _groundItems: function(x, y) {
+            in one), that isn't equipped, and with containers, what's in an open container
+            there (see Reach.fixtureOpen; not a shop's): [{item, holder}]. */
+        _groundItems: function(x, y, containers = false) {
             const out = [],
                 look = holder => {
                     for (const it of holder.inventory?.items ?? []) {
@@ -67,8 +69,10 @@
                         if (it.inventory) look(it);
                     }
                 },
-                g = this.groundAt(x, y);
+                g = this.groundAt(x, y),
+                f = containers ? this.fixtureAt(x, y) : null;
             if (g) look(g);
+            if (f?.inventory && !this.fixtureType(f).shop && this.fixtureOpen(f)) look(f);
             return out;
         },
         
@@ -80,7 +84,7 @@
             if (!stacks.length) return null;
             // (Only in reach: see Terrain.cellsAround)
             for (const {x, y} of this.cellsAround(p, 'hand')) {
-                for (const from of this._groundItems(x, y)) {
+                for (const from of this._groundItems(x, y, true)) {
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
                     // one may be full, or in something full, a quiver, say)

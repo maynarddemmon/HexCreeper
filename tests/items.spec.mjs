@@ -308,6 +308,7 @@ const putContainers = (page, shut = false) => page.evaluate(shut => {
         table = put(0, 0, 'table'),
         dagger = g.makeItem('dagger'), coins = g.makeItem('gold_coin', 5), pouch = g.makeItem('belt_pouch');
     chest.state.open = !shut;
+    coins.left = true;  // (So your piece doesn't auto-collect them: see Collect.js)
     g.addItem(chest, dagger);
     g.addItem(chest, coins);
     g.addItem(table, pouch);
