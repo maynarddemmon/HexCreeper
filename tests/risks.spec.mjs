@@ -2,9 +2,10 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard} from './helpers.mjs';
 
-/*  Risks (see Risks.js; Maynard, 12-12: the AI and routing rework, part 1): what a cell
-    would cost a piece on average, its own, and routes, advancing after a kill and the
-    squads keeping off where it would hurt. Your core alone at (0, 0), max HP 1000, a 1.7 m
+/*  Risks (see Risks.js; Maynard, 12-12: the AI and routing rework, parts 1 and 2): what a
+    cell would cost a piece on average, its own; routes and advancing after a kill keeping
+    off where it would hurt; squads weighing it (only where it could well kill them, out),
+    and a prone crossbow lying low. Your core alone at (0, 0), max HP 1000, a 1.7 m
     human; wet(x, y, parts) puts liquid on a cell, still. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -136,4 +137,102 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
     expect(r.through[2]).toBe(null);
     expect(r.squad).toEqual([Infinity, 0]);
     expect(r.key).toBe('creeper|0.6,goblin|1.1');
+});
+
+test('squads weigh hazards: a cost by HP on their way, out only where lethal; in plans, round a puddle, through it to strike, never into what could kill', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ai = g.gameMap.enemyAI, out = {},
+            goblin = g.addPiece('core', 'enemy', 9, 8, null, 'goblin'),
+            band = parts => {
+                for (let y = -40; y <= 40; y++) {
+                    wet(3, y, parts);
+                    wet(4, y, parts);
+                }
+            };
+        // A band of shallow ichor two cells wide, too long to go round: through it, at a
+        // cost (an HP worth harm / approach steps); 170 mm could kill a goblin: out
+        band({ichor:40000});
+        const r = g.riskAt(goblin, 3, 0),
+            field = g.distanceField([c], 30, false, [], ai.hazardCost([goblin]));
+        out.cost = [ai.hazardCost([goblin])(3, 0), Math.round(10 * (r.enter + r.stay) * ai.attrs.harm / ai.attrs.approach)];
+        out.through = [field.get(g.key(5, 0)) > 5, field.get(g.key(5, 0)) < 30, g.riskStepCost([goblin])(3, 0)];
+        band({ichor:170000});
+        out.lethal = ai.hazardCost([goblin])(3, 0);
+        for (let y = -40; y <= 40; y++) {
+            g.gameMap.terrain.delete(g.key(3, y));
+            g.gameMap.terrain.delete(g.key(4, y));
+        }
+        // A goblin (no sling) 3 steps off, 3 actions, where it has two cells next to the
+        // core 2 steps off
+        const twoWays = (x, y) => g.neighbors(0, 0).filter(([nx, ny]) => g.cellDist({x, y}, {x:nx, y:ny}) === 2).length >= 2;
+        let start;
+        for (let x = -3; x <= 3 && !start; x++) {
+            for (let y = -3; y <= 3 && !start; y++) {
+                if (g.cellDist({x, y}, c) === 3 && twoWays(x, y)) start = {x, y};
+            }
+        }
+        Object.assign(goblin, {...start, ap:3 * g.actionCost(goblin)});
+        goblin.inventory.items = [];
+        const plan = () => {
+            const f = g.distanceField([c], 30, true, [goblin], ai.hazardCost([goblin]));
+            let x = goblin.x, y = goblin.y;
+            const cells = [];
+            for (const a of ai.planSquad([goblin], 3, f)) {
+                if (a.attack) cells.push('hit');
+                else if (a.dx !== undefined) cells.push((x += a.dx) + ',' + (y += a.dy));
+            }
+            return cells;
+        };
+        out.dry = plan();
+        // Shallow acid where it struck from: another as near, if there is one
+        const [ex, ey] = out.dry.at(-2).split(',').map(Number);
+        wet(ex, ey, {acid:20000});
+        out.round = [out.dry.at(-2), plan()];
+        // On all round the core: through it, to strike
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:20000});
+        out.strike = plan();
+        // Deep enough to kill it: not at all
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:200000});
+        const near = g.neighbors(0, 0).map(([x, y]) => x + ',' + y);
+        out.deep = [g.riskAt(goblin, 1, 0).lethal, plan().some(k => near.includes(k))];
+        return out;
+    });
+    expect(r.cost[0]).toBe(r.cost[1]);
+    expect(r.cost[0]).toBeGreaterThan(0);
+    expect(r.through).toEqual([true, true, Infinity]);
+    expect(r.lethal).toBe(Infinity);
+    expect(r.dry.length).toBe(3);
+    expect(r.dry.at(-1)).toBe('hit');
+    expect(r.round[1]).not.toContain(r.round[0]);
+    expect(r.round[1].at(-1)).toBe('hit');
+    expect(r.strike.at(-1)).toBe('hit');
+    expect(r.deep).toEqual([true, false]);
+});
+
+test('an enemy prone with a crossbow and bolts stays down while none of your pieces is within 2 steps; else it stands up', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = [],
+            e = g.addPiece('core', 'enemy', 6, 0, null, 'goblin'),
+            bow = g.makeItem('crossbow'), bolts = g.makeItem('bolt');
+        e.inventory.items = [];
+        g.addItem(e, bow, true);
+        g.addItem(e, bolts, true);
+        bow.equipped = true;
+        const turn = () => {
+            g.goProne(e);
+            e.ap = g.apMax(e);
+            g.standEnemiesUp();
+            return g.isProne(e);
+        };
+        // Far off: it lies low; your core 2 steps off: it stands
+        out.push(turn());
+        e.x = 2;
+        out.push(turn());
+        // No bolts, far off: it stands
+        e.x = 6;
+        e.inventory.items = e.inventory.items.filter(it => it !== bolts);
+        out.push(turn());
+        return out;
+    });
+    expect(r).toEqual([true, false, false]);
 });

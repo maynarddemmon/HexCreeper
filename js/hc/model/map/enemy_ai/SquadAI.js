@@ -91,7 +91,11 @@
                 num('throwWeapon', 20, 0, 200),    // the cost of throwing its weapon (a spear)
                 num('pickup', 1, 0, 50, 0.1),      // value of each missile picked up (up to 5)
                 num('rearm', 10, 0, 100),          // more for a pick-up by a piece that has run out
-                num('scavenge', 8, 0, 30)          // how far (hexes) a piece that has run out goes after missiles
+                num('scavenge', 8, 0, 30),         // how far (hexes) a piece that has run out goes after missiles
+                // cost of each HP a squad piece can be expected to lose to what's where it
+                // steps or ends its turn (acid, a gas, drowning: see Risks.js; Maynard,
+                // 12-12), and on routes, harm / approach steps of the way
+                num('harm', 3, 0, 50, 0.1)
             ]
         },
         
@@ -100,6 +104,13 @@
             height (squads alike share a field: see takeTurn). */
         riskKey: function(squad) {
             return [...new Set(squad.map(p => p.species + '|' + this.game.heightOf(p)))].sort().join(',');
+        },
+        
+        /*  What a step onto each cell costs squad more, by its risks (see
+            Risks.riskStepCost): (x, y) => tenths of a step, an HP it can be expected to lose
+            there worth harm / approach steps; Infinity where it could well die. */
+        hazardCost: function(squad) {
+            return this.game.riskStepCost(squad, {hpSteps:this.attrs.harm / Math.max(0.05, this.attrs.approach)});
         },
         
         // Each squad, nearest the player first.
@@ -114,7 +125,7 @@
                     fieldOf = squad => {
                         const k = this.riskKey(squad);
                         if (!fields.has(k)) {
-                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.game.riskStepCost(squad)));
+                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.hazardCost(squad)));
                         }
                         return fields.get(k);
                     },
@@ -146,7 +157,7 @@
                             this.wander(root);
                             continue;
                         }
-                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.game.riskStepCost(squad)) :
+                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.hazardCost(squad)) :
                                 fieldOf(squad),
                             near = Math.min(...squad.map(p => sf.get(this.game.key(p.x, p.y)) ?? Infinity)) <=
                                 this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
@@ -284,24 +295,26 @@
         // it, or else one of its pieces jumps, if that gets
         // the squad's nearest piece closer, or else its pieces closer in all: so the rest
         // can follow the first over. Only with the action points for it: a leader without
-        // them doesn't step, but the others may jump.
+        // them doesn't step, but the others may jump. A cell counts its own hazard too (see
+        // hazardCost: the field counts the cells on the way, not the one it starts from),
+        // and only where it could well die is out (Maynard, 12-12).
         marchSquad: function(root, field, targets = this.game.piecesOf('player')) {
             const game = this.game,
-                fd = p => field.get(this.game.key(p.x, p.y)) ?? Infinity,
                 members = this.game.group(root),
+                hazard = this.hazardCost(members),
+                at = (x, y) => (field.get(this.game.key(x, y)) ?? Infinity) + hazard(x, y) / 10,
+                fd = p => at(p.x, p.y),
                 cur = Math.min(...members.map(fd)),
                 t = targets.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b);
             let best = null,
                 bestKey = [cur, game.cellDist(root, t) * 1000 + euclid2(root, t)];
             for (const mode of this.game.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
                 for (const m of this.game.legalMoves(root, mode)) {
-                    if (!m.attack && this.game.canStep(root, m.dx, m.dy, true, mode) && this.game.canAfford(root, this.game.moveCost(root, m))) {
+                    if (!m.attack && this.game.canStep(root, m.dx, m.dy, 'lethal', mode) &&
+                        this.game.canAfford(root, this.game.moveCost(root, m))) {
                         const moved = new Map(m.moves.map(([id, x, y]) => [id, [x, y]])),
                             k = [
-                                Math.min(...members.map(g => {
-                                    const [x, y] = moved.get(g.id) ?? [g.x, g.y];
-                                    return field.get(this.game.key(x, y)) ?? Infinity;
-                                })),
+                                Math.min(...members.map(g => at(...moved.get(g.id) ?? [g.x, g.y]))),
                                 game.cellDist(m, t) * 1000 + euclid2(m, t)
                             ],
                             better = cur !== Infinity
@@ -343,11 +356,11 @@
                 // [nearest, total] after a jump of piece g to (x, y)
                 const sumOf = vals => vals.reduce((a, v) => a + v, 0),
                     after = (g, x, y) => {
-                        const vals = members.map(m => m === g ? field.get(this.game.key(x, y)) ?? Infinity : fd(m));
+                        const vals = members.map(m => m === g ? at(x, y) : fd(m));
                         return [Math.min(...vals), sumOf(vals)];
                     },
-                    // (Not landing where it would hurt it: see Risks.hurtsAt)
-                    views = new Map(members.map(g => [g.id, this.game.boardView(g)]));
+                    // (Not landing where it could well die: see Risks.riskAt)
+                    views = new Map(members.map(g => [g.id, this.game.boardView(g, true)]));
                 let jump = null,
                     jumpKey = [cur, sumOf(members.map(fd))];
                 for (const g of members) {
@@ -404,7 +417,7 @@
             } else {
                 delete root.roam;
             }
-            const field = g.distanceField([goal], leash.wander + leash.aggro, false, [], g.riskStepCost(g.group(root)));
+            const field = g.distanceField([goal], leash.wander + leash.aggro, false, [], this.hazardCost(g.group(root)));
             if (field.get(g.key(root.x, root.y)) === undefined) {
                 delete root.roam;
             } else {
@@ -429,6 +442,13 @@
         // there is the chance it and everything above it are). A player piece the plan is
         // sure to have destroyed is gone (its cell can be stepped into); any other is
         // still in the way, and threatening as much as it's likely to still be there.
+        //
+        // What a cell would cost a squad piece (see Risks.riskAt; Maynard, 12-12) counts
+        // against a plan: harm for each HP it can be expected to lose stepping in (or
+        // landing a jump) and ending its turn there, ending it there as much again as
+        // exposure counts the chance of losing it (expose), and a slip's chance, standing up's
+        // points as steps of approach, and within 2 steps of a player piece, lying prone's
+        // defense as footing. Only where it could well die is out.
         planSquad: function(squad, budget, field, caution = 1) {
             const A = this.attrs,
                 ids = squad.map(p => p.id),
@@ -452,11 +472,24 @@
             // Player pieces (static during planning), and each one's line up to its top,
             // for the chance it's still there.
             const players = this.game.piecesOf('player'),
-                // (Where it would hurt any of the squad, it keeps off, for now: see Risks.js)
+                // (Where it could well die, none of the squad goes: see Risks.js; elsewhere,
+                // each piece by its own risks)
                 risk = this.game.riskOf(squad),
-                hurts = (x, y) => {
-                    const r = risk(x, y);
-                    return r.lethal || r.enter + r.stay > 0;
+                lethal = (x, y) => risk(x, y).lethal,
+                risks = new Map(),
+                riskTo = (id, x, y) => {
+                    const p = byId.get(id), k = p.species + '|' + this.game.heightOf(p);
+                    if (!risks.has(k)) risks.set(k, this.game.riskOf(p));
+                    return risks.get(k)(x, y);
+                },
+                // What stepping onto (x, y) costs squad piece id (see above), from (fx, fy)
+                proneDefense = Math.abs(this.game.gameMap.rules.proneMeleeDefense ?? 0),
+                stepRisk = (id, x, y, near) => {
+                    const r = riskTo(id, x, y);
+                    if (!r.enter && !r.ap) return 0;
+                    const slip = r.ap > 0 ? this.game.slipChanceAt(byId.get(id), x, y) / 100 : 0;
+                    return A.harm * r.enter + A.approach * r.ap / costs.get(id) +
+                        (near ? caution * A.footing * slip * proneDefense : 0);
                 },
                 // (Cells by number, (x, y) -> nk(x, y), not text, as they're looked up a lot.)
                 nk = (x, y) => (x + 0x8000) * 0x10000 + y + 0x8000,
@@ -758,6 +791,14 @@
                         const [x, y] = st.pos.get(id),
                             near = [];
                         let shot;
+                        // (What ending its turn there costs it, see Risks.riskAt, and as
+                        // with exposure below, the chance it's lost to it)
+                        const stay = riskTo(id, x, y).stay;
+                        if (stay > 0) {
+                            const p = byId.get(id),
+                                losing = this.game.parentDeathOf(p) === 'death' ? sub(id).length : 1;
+                            v -= A.harm * stay + A.expose * losing * Math.min(1, stay / Math.max(1, this.game.hpOf(p)));
+                        }
                         // (Those next to it that could reach it, for their heights)
                         for (const [nx, ny] of neighborsOf(x, y)) {
                             const p = livePlayerAt(st, nx, ny);
@@ -819,9 +860,9 @@
                                     other = sq === undefined ? this.game.pieceAt(x, y) : null;
                                 return sq ?? (other && !inSquad.has(other.id) ? other.id : undefined);
                             },
-                            open: (x, y) => isOpenIn(st, x, y) && !hurts(x, y),
+                            open: (x, y) => isOpenIn(st, x, y) && !lethal(x, y),
                             passable: (x, y) => isOpenIn(st, x, y),
-                            harm: hurts,
+                            harm: lethal,
                             // (Not a player piece too far up or down to reach)
                             target: (id, x, y) => {
                                 const t = livePlayerAt(st, x, y);
@@ -885,7 +926,11 @@
                                         out.push(n);
                                     } else {
                                         const pos = new Map(st.pos);
-                                        for (const [gid, x, y] of r.moves) pos.set(gid, [x, y]);
+                                        let hazard = 0;
+                                        for (const [gid, x, y] of r.moves) {
+                                            pos.set(gid, [x, y]);
+                                            hazard += stepRisk(gid, x, y, fdist(x, y) <= 2);
+                                        }
                                         out.push({
                                             pos,
                                             ap:spent(st, id, cost),
@@ -893,8 +938,9 @@
                                             opened:st.opened,
                                             used:st.used,
                                             picked:st.picked,
-                                            // (Less what a climb risks: see climbRisk)
-                                            gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)),
+                                            // (Less what a climb risks, see climbRisk, and what
+                                            // where it steps would cost it, see stepRisk)
+                                            gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - hazard,
                                             actions:[...st.actions, action]
                                         });
                                     }
@@ -955,7 +1001,7 @@
                                 opened:st.opened,
                                 used:st.used,
                                 picked:st.picked,
-                                gain:st.gain - A.jump,
+                                gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2),
                                 actions:[...st.actions, {id, jump:[x, y]}]
                             });
                         }

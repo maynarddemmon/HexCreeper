@@ -534,13 +534,13 @@
         canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
         
         /*  Jumps piece p to (x, y), if it can (jumpCells, with drops if given; an enemy won't
-            land where it would hurt it: see Risks.hurtsAt). It lands on the tiles there, and is exhausted for the
+            land where it could well die: see Risks.riskAt). It lands on the tiles there, and is exhausted for the
             jumpExhaustion rule's turns more (see Effects.js); dropping more than a step, it
             takes the fall's damage (see jumpDamage), logged. (Its action is the caller's to
             spend.) */
         jumpPiece: function(p, x, y, drops = false) {
             let done = false;
-            const cells = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null), p.id, false, drops);
+            const cells = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, false, drops);
             if (cells.some(c => c.x === x && c.y === y)) {
                 const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
                 this.applyMoves(p, [[p.id, x, y]], true);
@@ -582,10 +582,10 @@
         },
         
         /*  A view of the board as it is, for resolveStep. With avoid (a piece), where it
-            would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), and
-            followers treat it as a wall; without, they treat harm you know of as one (see
-            Fixtures.isHarm). */
-        boardView: function(avoid = null) {
+            would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), or
+            with lethal, only where it could well die (see Risks.riskAt), and followers treat
+            it as a wall; without, they treat harm you know of as one (see Fixtures.isHarm). */
+        boardView: function(avoid = null, lethal = false) {
             const kids = new Map(),
                 // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
                 // Needs.js, Sleep)
@@ -594,7 +594,7 @@
                 risk = avoid ? this.riskOf(avoid) : null,
                 hurts = (x, y) => {
                     const r = risk(x, y);
-                    return r.lethal || r.enter + r.stay > 0;
+                    return r.lethal || (!lethal && r.enter + r.stay > 0);
                 };
             for (const p of this.mapPieces()) {
                 if (p.parentId) {

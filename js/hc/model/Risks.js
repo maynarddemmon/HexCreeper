@@ -1,6 +1,9 @@
-/*  Risks (a module included in Game; Maynard, 12-12: the AI and routing rework, part 1):
-    what a cell would cost a piece in HP and action points, on average, stepping onto it
-    and ending its turn there, by the odds, for routes and the enemies' plans to weigh.
+/*  Risks (a module included in Game; Maynard, 12-12: the AI and routing rework, parts 1
+    and 2): what a cell would cost a piece in HP and action points, on average, stepping
+    onto it and ending its turn there, by the odds, for routes and the enemies' plans to
+    weigh. Your pieces' Go to and Explore keep off where it would hurt them; the squads
+    weigh it, keeping off only where it could well kill them (see riskStepCost,
+    SquadAI.hazardCost, SquadAI.planSquad).
     It's the piece's own: its resistance and immunities, its saves (see Harms.js), its
     height (how deep a liquid is on it), its Swimming, its agility (slipping). What makes
     up a cell's risk (see riskAt):
@@ -107,18 +110,22 @@
         },
         
         /*  What a step onto each cell costs pieces, over its moveCost, by their risks (see
-            riskOf): (x, y) => Infinity where it would hurt any of them (they keep off it, for
-            now: Maynard, 12-12, your pieces' Go to and Explore halt rather than take
-            damage), else its action points as so many steps (of the first of pieces' action
-            cost), in tenths of a step (as routes and distances count: see
-            Navigation.searchRoute, Terrain.distanceField). */
-        riskStepCost: function(pieces) {
+            riskOf), in tenths of a step (as routes and distances count: see
+            Navigation.searchRoute, Terrain.distanceField): (x, y) => Infinity where it's
+            lethal to any of them; else its HP (stepping in and ending a turn there) times
+            hpSteps, steps an HP is worth (Infinity, if not given: they keep off where it
+            would hurt them, as your pieces' Go to and Explore do, halting rather than take
+            damage: Maynard, 12-12), and its action points as so many steps (of the first of
+            pieces' action cost). */
+        riskStepCost: function(pieces, {hpSteps = Infinity} = {}) {
             const risk = this.riskOf(pieces),
                 first = [].concat(pieces)[0],
                 action = first ? Math.max(1, this.actionCost(first)) : 1;
             return (x, y) => {
-                const r = risk(x, y);
-                return r.lethal || r.enter + r.stay > 0 ? Infinity : r.ap > 0 ? Math.round(10 * r.ap / action) : 0;
+                const r = risk(x, y),
+                    hp = r.enter + r.stay;
+                if (r.lethal || (hp > 0 && hpSteps === Infinity)) return Infinity;
+                return Math.round(10 * ((hp > 0 ? hp * hpSteps : 0) + r.ap / action));
             };
         }
     });

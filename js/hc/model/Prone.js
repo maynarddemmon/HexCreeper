@@ -166,15 +166,26 @@
         },
         
         /*  As the enemies' turn starts, each enemy prone (on the current map) stands up, if
-            it has the points and the room (see above). */
+            it has the points and the room (see above), unless it's better off lying there
+            (see keepsProne). */
         standEnemiesUp: function() {
             for (const e of this.piecesOf('enemy')) {
                 const cost = this.standUpCost(e);
-                if (this.isProne(e) && this.canAfford(e, cost) && this.roomToStand(e)) {
+                if (this.isProne(e) && !this.keepsProne(e) && this.canAfford(e, cost) && this.roomToStand(e)) {
                     this.spend(e, cost);
                     this.standUp(e);
                 }
             }
+        },
+        
+        /*  Whether enemy e, prone, is better off lying there (Maynard, 12-12): it shoots
+            what can be shot prone (a crossbow: see proneAttackAdj) and has ammo for it (see
+            Attacks.findAmmo), and none of your pieces is within 2 steps of it (to strike it
+            prone next turn): lying down, it's harder to shoot (see proneDefenseAdj). */
+        keepsProne: function(e) {
+            const ranged = this.weaponAttacks(e).ranged;
+            return !!ranged?.prone && !!this.findAmmo(e, ranged.ammo ?? []) &&
+                !this.piecesOf('player').some(p => this.cellDist(p, e) <= 2);
         },
         
         // ---- In combat ----

@@ -430,9 +430,10 @@
         
         // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
         // with avoidHarm, refuse to step any piece onto where it would hurt piece (see
-        // Risks.hurtsAt), or (not climbing) to make a climb (see Terrain.hardestClimb).
+        // Risks.hurtsAt; 'lethal', only where it could well die), or (not climbing) to
+        // make a climb (see Terrain.hardestClimb).
         canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed', climbing = true) {
-            const r = this.resolveStep(this.boardView(avoidHarm ? piece : null), piece.id, dx, dy, mode);
+            const r = this.resolveStep(this.boardView(avoidHarm ? piece : null, avoidHarm === 'lethal'), piece.id, dx, dy, mode);
             return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
