@@ -131,8 +131,8 @@
             map's cells: see MapCells.js; tried in turn) it fits at: its first tree's top
             piece there, each piece below on a free cell next to the one it's linked to, and
             each other tree's top piece on the nearest free cell within GROUP_SPREAD of the
-            first. A free cell is open, empty, without a harm tile, at least SPAWN_CLEAR from
-            your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
+            first. A free cell is open, empty, where it wouldn't hurt the piece (see
+            MapCells.hurtsAt: Maynard, 12-12), at least SPAWN_CLEAR from your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
             carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
             Game.newBand), and one with pieces below it its group's parentDeath (see
             Enemies.js, Game.parentDeathOf). Returns them, or null if it fits at none of the
@@ -150,7 +150,7 @@
                         out = [],
                         // (For node: room for it)
                         free = (cx, cy, node) => cells.isOpen(cx, cy) && !cells.pieceAt(cx, cy) &&
-                            !cells.isHarm(cx, cy) && !used.has(cx + ',' + cy) && cells.roomFor(cx, cy, node.enemyId) &&
+                            !cells.hurtsAt(cx, cy, node.enemyId) && !used.has(cx + ',' + cy) && cells.roomFor(cx, cy, node.enemyId) &&
                             !players.some(p => cells.cellDist(p, {x:cx, y:cy}) < SPAWN_CLEAR),
                         put = (node, cx, cy, parent) => {
                             used.add(cx + ',' + cy);

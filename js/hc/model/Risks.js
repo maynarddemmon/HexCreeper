@@ -1,9 +1,11 @@
 /*  Risks (a module included in Game; Maynard, 12-12: the AI and routing rework, parts 1
-    and 2): what a cell would cost a piece in HP and action points, on average, stepping
+    to 3): what a cell would cost a piece in HP and action points, on average, stepping
     onto it and ending its turn there, by the odds, for routes and the enemies' plans to
     weigh. Your pieces' Go to and Explore keep off where it would hurt them; the squads
     weigh it, keeping off only where it could well kill them (see riskStepCost,
-    SquadAI.hazardCost, SquadAI.planSquad).
+    SquadAI.hazardCost, SquadAI.planSquad); followers keep off where it would hurt each
+    (see harmTo, Movement.boardView), and spawning where it would hurt the new piece (see
+    probeOf, MapCells.hurtsAt).
     It's the piece's own: its resistance and immunities, its saves (see Harms.js), its
     height (how deep a liquid is on it), its Swimming, its agility (slipping). What makes
     up a cell's risk (see riskAt):
@@ -80,6 +82,35 @@
         hurtsAt: function(p, x, y) {
             const r = this.riskAt(p, x, y);
             return r.lethal || r.enter + r.stay > 0;
+        },
+        
+        /*  (p, x, y, lethal) => whether cell (x, y) would hurt piece p (see hurtsAt), or
+            with lethal, could well kill it (riskAt's lethal), each piece's risks worked out
+            once (see riskOf): for a move's pieces, each keeping off by its own. */
+        harmTo: function() {
+            const risks = new Map();
+            return (p, x, y, lethal = false) => {
+                if (!risks.has(p.id)) risks.set(p.id, this.riskOf(p));
+                const r = risks.get(p.id)(x, y);
+                return r.lethal || (!lethal && r.enter + r.stay > 0);
+            };
+        },
+        
+        /*  A piece like one of profile profileId (see Game.addPiece: an enemy's; a creeper,
+            without one) would be, not on the board, kept for each: to weigh where one could
+            go before it's there (see MapCells.hurtsAt: spawning). */
+        probeOf: function(profileId) {
+            const probes = this._probes ??= new Map(),
+                k = profileId ?? '';
+            if (!probes.has(k)) {
+                const p = {
+                    id:-1 - probes.size, type:'core', owner:'enemy', x:0, y:0, parentId:null,
+                    mapId:this.gameMap.id, rank:this.gameMap.rules.rankBase, trail:[]
+                };
+                this.giveProfile(p, profileId);
+                probes.set(k, p);
+            }
+            return probes.get(k);
         },
         
         /*  The risks of cells to pieces (as riskAt), each worked out once: (x, y) =>

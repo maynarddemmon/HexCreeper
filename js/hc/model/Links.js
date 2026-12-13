@@ -46,8 +46,8 @@
         },
         // Empty cells adjacent to at least one player piece.
         // Empty cells a piece could be placed on: next to any of your pieces, or with from
-        // given, next to that piece; with room for it (of your core's species: see
-        // Terrain.roomFor).
+        // given, next to that piece; with room for it, and where it wouldn't hurt it (of
+        // your core's species: see Terrain.roomFor, Risks.hurtsAt; Maynard, 12-12).
         placeCells: function(from = null) {
             const seen = new Set(),
                 out = [],
@@ -55,8 +55,8 @@
             for (const p of from ? [from] : this.piecesOf('player')) {
                 for (const [x, y] of this.neighbors(p.x, p.y)) {
                     const k = this.key(x, y);
-                    if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) || this.isHarm(x, y) ||
-                        (core && !this.roomFor(core, x, y))) {
+                    if (seen.has(k) || !this.isOpen(x, y) || this.pieceAt(x, y) ||
+                        (core && (!this.roomFor(core, x, y) || this.hurtsAt(core, x, y)))) {
                         continue;
                     }
                     seen.add(k);

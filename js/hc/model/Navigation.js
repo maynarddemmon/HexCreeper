@@ -266,6 +266,8 @@
                     return t + Math.max(0, this.cellDist({x:ax, y:ay}, {x:bx, y:by}) - 1) / range;
                 }, 0),
                 score = st => st.cost + LEAD_WEIGHT * far(...st.pos.get(p.id)) + tension(st.pos),
+                // (Each keeping off where it would hurt it: see Risks.harmTo; Maynard, 12-12)
+                harmTo = this.harmTo(),
                 viewOf = pos => {
                     const at = new Map(tree.map(id => [pos.get(id).join(','), id]));
                     return {
@@ -273,8 +275,8 @@
                         kidsOf: id => tree.filter(k => this.pieces.get(k).parentId === id),
                         parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
                         occupant: (x, y) => at.get(x + ',' + y) ?? (inTree.has(this.gameMap.board.get(this.key(x, y))) ? undefined : this.gameMap.board.get(this.key(x, y))),
-                        open: (x, y) => this.isOpen(x, y) && !this.isHarm(x, y),
-                        harm: (x, y) => this.isHarm(x, y),
+                        open: (x, y) => this.isOpen(x, y) && !harmTo(p, x, y),
+                        harm: (x, y, id) => harmTo(this.pieces.get(id ?? p.id), x, y),
                         trailOf: id => this.pieces.get(id).trail,
                         target: (id, x, y) => {
                             const o = this.pieceAt(x, y);

@@ -138,8 +138,13 @@
         /*  Whether a piece could be on its cell (x, y) (see Terrain.isOpen). */
         isOpen(x, y) {return this.game.isOpen(...this.at(x, y));}
         
-        /*  Whether its cell (x, y) has a harm you know of (see Fixtures.isHarm). */
-        isHarm(x, y) {return this.game.isHarm(...this.at(x, y));}
+        /*  Whether its cell (x, y) would hurt an enemy of profile profileId (the default's,
+            without one) there (see Risks.hurtsAt, probeOf: Maynard, 12-12; so a creeper,
+            immune to necrotic, may spawn in ichor). */
+        hurtsAt(x, y, profileId) {
+            const game = this.game;
+            return game.hurtsAt(game.probeOf(profileId), ...this.at(x, y));
+        }
         
         /*  Whether its cell (x, y) is in your pieces' sight (always, with fog of war off: see
             Sight.cellsInSight). */

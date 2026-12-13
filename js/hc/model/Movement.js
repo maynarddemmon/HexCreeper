@@ -10,8 +10,9 @@
       cell, and a search finds an arrangement that keeps the links in range, if there's
       one, each piece trying first to follow in the footsteps of the piece it's linked
       to on the way back to the lead (the cells that piece has just been on:
-      piece.trail). Followers keep off harm tiles you know of as if they were walls (the
-      lead may step on one). So a swarm files after its leader through tight places and
+      piece.trail). Followers keep off cells that would hurt them as if they were walls
+      (each by its own risks: see Risks.js; an enemy, only those that could well kill it;
+      the lead may step on one). So a swarm files after its leader through tight places and
       round corners, and sorts itself out where pieces are in each other's way.
     
     Your pieces step in fixed (Go to and Explore in follow). A step that can't be done in
@@ -83,8 +84,8 @@
                 open(x, y) -> whether a piece could stand there (terrain only)
                 passable(x, y) -> optional: whether the piece itself may try to go there
                     (it may still be blocked); open, if not given
-                harm(x, y) -> optional: whether there's a harm tile there you know of,
-                    which followers treat as a wall
+                harm(x, y, id) -> optional: whether the cell would hurt piece id there
+                    (see boardView), which followers treat as a wall
                 trailOf(id) -> optional: the cells the piece was on before, latest first
                 target(id, x, y) -> what the piece would hit by moving there, or null
             Returns null if it can't be done, {attack:true, hits} for an attack, or
@@ -230,7 +231,7 @@
         
         /*  Follow: the lead goes to dest; the others each stay or move a cell, so that no
             two end on the same cell, none ends where a piece outside the swarm is or on a
-            harm tile you know of (unless it's there already), no two followers trade cells
+            cell that would hurt it (view.harm; unless it's there already), no two followers trade cells
             (a piece the lead steps onto may take the lead's), and no link ends out of
             range unless it got shorter. A search finds such an arrangement, if there's one
             (it gives up after FOLLOW_TRIES tries): working out from the lead along links
@@ -300,7 +301,7 @@
                     [[0, 0], ...pkg.hex.dirs].forEach(([dx, dy], i) => {
                         const c = i ? this._stepOn(view, here[0], here[1], dx, dy) : here,
                             o = occupant(...c);
-                        if (open(...c) && (i === 0 || (!harm(...c) && this.roomFor(this.pieces.get(gid), ...c))) &&
+                        if (open(...c) && (i === 0 || (!harm(...c, gid) && this.roomFor(this.pieces.get(gid), ...c))) &&
                             (o === undefined || inTree.has(o)) && !same(c, to)) {
                             const step = stepOf(c);
                             out.push({c, key:[
@@ -583,19 +584,17 @@
         
         /*  A view of the board as it is, for resolveStep. With avoid (a piece), where it
             would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), or
-            with lethal, only where it could well die (see Risks.riskAt), and followers treat
-            it as a wall; without, they treat harm you know of as one (see Fixtures.isHarm). */
+            with lethal, only where it could well die (see Risks.riskAt). Followers treat
+            where it would hurt them as a wall, each by its own risks: an enemy, or with
+            lethal, only where it could well die (see harmTo). */
         boardView: function(avoid = null, lethal = false) {
             const kids = new Map(),
                 // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
                 // Needs.js, Sleep)
                 overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
                     .map(p => p.id)),
-                risk = avoid ? this.riskOf(avoid) : null,
-                hurts = (x, y) => {
-                    const r = risk(x, y);
-                    return r.lethal || (!lethal && r.enter + r.stay > 0);
-                };
+                harmTo = this.harmTo(),
+                hurts = (x, y) => harmTo(avoid, x, y, lethal);
             for (const p of this.mapPieces()) {
                 if (p.parentId) {
                     if (!kids.has(p.parentId)) kids.set(p.parentId, []);
@@ -613,7 +612,10 @@
                 parentOf: id => this.parent(this.pieces.get(id))?.id ?? null,
                 occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
                 open: avoid ? (x, y) => this.isOpen(x, y) && !hurts(x, y) : (x, y) => this.isOpen(x, y),
-                harm: avoid ? hurts : (x, y) => this.isHarm(x, y),
+                harm: (x, y, id) => {
+                    const p = id != null ? this.pieces.get(id) : avoid;
+                    return !!p && harmTo(p, x, y, lethal || p.owner !== 'player');
+                },
                 target: (id, x, y) => {
                     // (Not a fixture: only Attack hits one, see Fixtures.canBreakFixture; but
                     // a creature generator you know of, which a piece of yours steps into to

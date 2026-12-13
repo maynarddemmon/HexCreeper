@@ -236,3 +236,37 @@ test('an enemy prone with a crossbow and bolts stays down while none of your pie
     });
     expect(r).toEqual([true, false, false]);
 });
+
+test('followers and spawning by their own risks: a creeper follower takes ichor in its stride, not acid; creepers spawn in ichor, goblins don\'t', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            f = g.addPiece('core', 'player', -1, 0, c.id),
+            follows = () => {
+                const m = g.resolveStep(g.boardView(), c.id, 1, 0, 'follow');
+                return m?.moves.find(([id]) => id === f.id)?.slice(1) ?? [f.x, f.y];
+            };
+        // (A creeper: immune to necrotic)
+        g.giveProfile(f, null, 'creeper');
+        g.setHp(f, Infinity);
+        out.dry = follows();
+        wet(0, 0, {ichor:170000});
+        out.ichor = follows();
+        wet(0, 0, {acid:170000});
+        out.acid = follows();
+        // Spawning: deep ichor on (6, 0); a creeper may be there, a goblin goes to the next spot
+        g.gameMap.terrain.delete(g.key(0, 0));
+        g.removePiece(f);
+        wet(6, 0, {ichor:170000});
+        const spawn = id => {
+            const [p] = g.gameMap.spawnGenerator.spawnGroup(id, [[6, 0], [6, 4]]);
+            g.removePiece(p);
+            return [p.x, p.y];
+        };
+        out.spawn = [spawn('creeper'), spawn('goblin')];
+        return out;
+    });
+    expect(r.dry).toEqual([0, 0]);
+    expect(r.ichor).toEqual([0, 0]);
+    expect(r.acid).not.toEqual([0, 0]);
+    expect(r.spawn).toEqual([[6, 0], [6, 4]]);
+});

@@ -88,7 +88,7 @@
                 const parent = nodes[Math.floor((i - 1) / 2)],
                     {x:px, y:py} = mc.where(parent);
                 const spots = pkg.hex.dirs.map(([dx, dy]) => ({ x: px + dx, y: py + dy }))
-                    .filter(q => mc.isOpen(q.x, q.y) && !mc.pieceAt(q.x, q.y) && !mc.isHarm(q.x, q.y)
+                    .filter(q => mc.isOpen(q.x, q.y) && !mc.pieceAt(q.x, q.y) && !mc.hurtsAt(q.x, q.y)
                         && mc.roomFor(q.x, q.y) && !players.some(p => hexDist(p, q) < 2));
                 if (!spots.length) break;
                 const q = spots[Math.floor(Math.random() * spots.length)];
@@ -110,7 +110,7 @@
                     const {minDist, maxDist} = this.attrs,
                         d = minDist + Math.floor(rng() * (maxDist - minDist + 1)),
                         {x, y} = pkg.hex.ring(core.x, core.y, d, rng);
-                    if (!mc.isOpen(x, y) || mc.pieceAt(x, y) || mc.isHarm(x, y) || !mc.roomFor(x, y)) continue;
+                    if (!mc.isOpen(x, y) || mc.pieceAt(x, y) || mc.hurtsAt(x, y) || !mc.roomFor(x, y)) continue;
                     if (players.some(p => hexDist(p, { x, y }) < SPAWN.clearance)) continue;
                     return mc.addEnemy(x, y);
                 }
