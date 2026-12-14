@@ -96,12 +96,22 @@
 	//   dissolves: what it becomes in a liquid, a fluid's id ("salt_granules": salt): it
 	//              can go into what holds a liquid, becoming that much of it (its volume
 	//              in milliliters), and does what it does there
+	//   solubility, crust: for what dissolves in water (salt, acid powder, vinegar powder:
+	//              Maynard, 12-13), how many mL of it a mL of water holds, and the loose
+	//              material the rest lies as on the ground (its crust: salt crust): water
+	//              drying off leaves what it can no longer hold as crust, and water on the
+	//              crust dissolves it again (see js/hc/model/Liquids.js: balance). Both or
+	//              neither. What's dissolved runs with its water; the crust stays, and does
+	//              nothing (a solid layer isn't harmful unless eaten: Maynard, 12-13)
+	//   residue:   for a fluid that dries (see evaporates), what it leaves as it does, for
+	//              good ({"kind":"dried_blood", "share":0.2}: a loose material, so many mL of
+	//              it for each mL dried); water on it doesn't bring the fluid back
 	//   flow, film, evaporates: how a fluid lying on the ground runs, wets it and dries
 	//              (see js/hc/model/Flow.js): flow, the share of the way to level it runs
 	//              in a turn (1 if not given: water; thicker, less); film, the mm it leaves
 	//              on a cell it's run over, that doesn't run (0.2 if not given); evaporates,
 	//              the mm of it that dries off a cell in a hundred turns (0 if not given:
-	//              it stays)
+	//              it stays), in every map you've been to (Maynard, 12-13)
 	//   slip:      the chance (%) a step onto a thin film of it slips (0 if not given; see
 	//              js/hc/model/Prone.js and rules.json5's slipChance: agility helps): on a
 	//              film of several, by their shares. A loose material's (ice) is where it
@@ -241,6 +251,10 @@
 		"mead":{"water":78, "alcohol":12, "honey":10},
 		"whisky":{"water":60, "alcohol":40},
 		"salt_water":{"water":96.5, "salt_granules":3.5},
+		// (Acid and vinegar are powders dissolved in water, Maynard, 12-13: acid half and half,
+		// so it hurts as much as the acid before it did; see acid_powder)
+		"acid":{"water":50, "acid_powder":50},
+		"vinegar":{"water":94, "vinegar_powder":6},
 		"brackish_water":{"water":70, "slime":30}
 	},
 	// What a liquid is called: the name of the fluid it's all of, if it is; else the first
@@ -250,6 +264,10 @@
 	// and "adjective", what something soaked with it is ("rag (beery)": its main fluid's
 	// adjective, if not given; see js/hc/model/Absorbents.js).
 	"liquidNames":[
+		{"when":"acid_powder > 0.25", "name":"acid", "adjective":"acid-burnt", "dose":250, "description":"A caustic liquid that eats at what it touches."},
+		{"when":"acid_powder > 0.01", "name":"acidic water", "adjective":"acid-stained", "description":"Water with a little acid in it: it stings."},
+		{"when":"vinegar_powder > 0.03", "name":"vinegar", "adjective":"sour", "description":"Sour vinegar, for preserving and cooking (later)."},
+		{"when":"vinegar_powder > 0.005", "name":"sour water", "adjective":"sour", "description":"Water with a little vinegar in it."},
 		{"when":"alcohol > 0.3", "name":"whisky", "adjective":"boozy", "dose":50, "description":"Strong spirit: a shot is 50 ml."},
 		{"when":"alcohol > 0.08 && grape > 0.01", "name":"wine", "adjective":"wine-stained", "description":"Wine: a cup is a quarter of a liter."},
 		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "adjective":"sticky", "description":"Honey wine: a cup is a quarter of a liter."},
@@ -827,6 +845,9 @@
 			"fluid":true,
 			"slip":15,
 			"flow":0.5, "film":0.5,
+			// (It dries, leaving dried blood: Maynard, 12-13)
+			"evaporates":0.3,
+			"residue":{"kind":"dried_blood", "share":0.2},
 			// (Drawn as a puddle, but in a pool of it: see the blood_pool surface)
 			"spill":{"color":"#7a1010", "full":1},
 			"dose":250,
@@ -870,20 +891,22 @@
 			"satiates":60,
 			"quench":-20
 		},
-		"vinegar":{
+		// What makes vinegar sour (a mix: see "liquidMixes"), dissolved in water; dried, a
+		// crust of it (Maynard, 12-13)
+		"vinegar_powder":{
 			"category":"material",
-			"name":"vinegar",
+			"name":"vinegar powder",
 			"adjective":"sour",
-			"plural":"vinegar",
-			"description":"Sour vinegar, for preserving and cooking (later).",
-			"value":1,
-			"spill":{"color":"#b39a5e", "opacity":0.4},
+			"plural":"vinegar powder",
+			"description":"What makes vinegar sour.",
+			"value":15,
+			"spill":{"color":"#c8a040", "opacity":0.6},
 			"material":"vinegar",
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
 			"slip":6,
-			"evaporates":0.2,
+			"solubility":1, "crust":"vinegar_crust",
 			"dose":250
 		},
 		"oil":{
@@ -988,22 +1011,28 @@
 			"dose":250,
 			"hurts":{"fire":[5,50,"crit"]}
 		},
-		"acid":{
+		// What makes acid burn (Maynard, 12-13): acid is half of it, half water (see
+		// "liquidMixes"), so what it does, twice the acid's before, it does for that half
+		// (immersion 1-4, a dose 1-6); less of it in water, less (acidic water). Its color,
+		// with water's, is acid's green. Dried, a crust of it, that does nothing till it's
+		// wet again
+		"acid_powder":{
 			"category":"material",
-			"name":"acid",
+			"name":"acid powder",
 			"adjective":"acid-burnt",
-			"plural":"acid",
-			"description":"A caustic liquid that eats at what it touches.",
-			"value":10,
-			"spill":{"color":"#9ac22a", "opacity":0.7},
+			"plural":"acid powder",
+			"description":"What makes acid burn: it eats at what it touches, in water.",
+			"value":20,
+			"spill":{"color":"#e8ff00", "opacity":0.95},
 			"material":"acid",
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
 			"slip":6,
-			"immersion":{"acid":[1, 4]},
+			"solubility":2, "crust":"acid_crust",
+			"immersion":{"acid":[2, 8]},
 			"dose":250,
-			"hurts":{"acid":[1,6]}
+			"hurts":{"acid":[2, 12]}
 		},
 		// What a liquid is, as an item: what holds fluids holds one, a mix of them (see
 		// js/hc/model/Liquids.js). Its name, description, weight and dose are its fluids'.
@@ -1059,6 +1088,57 @@
 			// (Slick: on a step onto it, at least 20 mm of it, the ice surface; wet, more so:
 			// see "slip" above)
 			"slip":30, "wetSlip":45, "slipDepth":20
+		},
+		// What drying leaves (Maynard, 12-13): crusts of what was dissolved (see
+		// "solubility"), that water dissolves again, and dried blood, that stays; drawn
+		// where they lie, a tenth of a mm covering a cell, but not tracked about
+		"salt_crust":{
+			"category":"material",
+			"name":"salt crust",
+			"plural":"salt crust",
+			"description":"A crust of salt, left where salt water dried.",
+			"material":"halite",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true,
+			"spill":{"color":"#e4ddd0", "opacity":0.8, "full":0.1}
+		},
+		"acid_crust":{
+			"category":"material",
+			"name":"acid crust",
+			"plural":"acid crust",
+			"description":"A pale crust left where acid dried: harmless, till it's wet again.",
+			"material":"acid",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true,
+			"spill":{"color":"#d6e08a", "opacity":0.8, "full":0.1}
+		},
+		"vinegar_crust":{
+			"category":"material",
+			"name":"vinegar crust",
+			"plural":"vinegar crust",
+			"description":"A sticky brown crust left where vinegar dried.",
+			"material":"vinegar",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true,
+			"spill":{"color":"#9a7a3a", "opacity":0.7, "full":0.1}
+		},
+		"dried_blood":{
+			"category":"material",
+			"name":"dried blood",
+			"plural":"dried blood",
+			"description":"Blood, long dried, gone dark and flaky.",
+			"material":"blood",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"loose":true,
+			"spill":{"color":"#4a1a14", "opacity":0.85, "full":0.1}
 		},
 		
 		// Medical (see js/hc/model/SkillUses.js)
@@ -1378,6 +1458,8 @@
 			"volume":2,
 			"stack":100,
 			"dissolves":"salt_granules",
+			// (Water holds 15% of its volume of it; the rest lies as a crust: Maynard, 12-13)
+			"solubility":0.15, "crust":"salt_crust",
 			"dose":5,
 			"quench":-350
 		},

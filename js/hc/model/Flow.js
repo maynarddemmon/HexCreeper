@@ -20,14 +20,18 @@
     less than its hold toward any it gave to. A hole swallows what runs into it; nothing
     runs into a wall, past a map's edge or onto a cell not made yet (see
     GameMap.isMade). Then each fluid on a settling cell that dries
-    goes by its kind's evaporates (mm a hundred turns: water 0.2), part by part, so salt
-    water leaves its salt.
+    goes by its kind's evaporates (mm a hundred turns: water 0.2), part by part, leaving
+    its residue if it has one (blood, dried blood: a loose material, that stays), and
+    what's dissolved there comes to rest (see Liquids.balance): salt water drying leaves
+    a crust of salt, water running onto it dissolves it again (see dryMix). Every map
+    you've been to dries so, each turn, not only those in play (see dryStep: Maynard,
+    12-13); what runs waits for its map to be in play.
     
     The settling cells (World.settling, saved with their maps) are those with spilled
     liquid still running or drying: a cell joins when liquid's put on it in play (see
     Terrain.addToMix: poured, bled, left by a fixture) or runs onto it, or the ground next
     to it changes (a wall broken: see settleAround); it leaves once it gives less than
-    SETTLED in a turn and nothing on it dries. What a generator lays down still (streams,
+    SETTLED in a turn and nothing on it dries (or no liquid's left). What a generator lays down still (streams,
     mud: see Terrain.makeGround, MapCells.setSurface) never runs or dries, and takes in what
     runs onto it; its pools run, lying level in their basins.
     
@@ -113,6 +117,28 @@
             }
             return fluids > 0 ? {parts, ml, film:film / fluids, full:full / fluids, flow:flow / fluids} : null;
         },
+        
+        /*  A turn's drying of mix ({part:mL}, changed: see above): each fluid that dries
+            loses its evaporates (mm a hundred turns), each mL leaving its residue's share
+            of its residue; then what's dissolved comes to rest (see Liquids.balance). What
+            dried goes to sink(part, mL). Returns whether mix changed. */
+        dryMix = (mix, sink) => {
+            let changed = false;
+            for (const [part, has] of Object.entries(mix)) {
+                const kind = pkg.items.get(part), rate = kind?.evaporates;
+                if (rate && has > TRACE) {
+                    const ml = Math.min(has, rate / 100 * PER_MM), {residue} = kind;
+                    mix[part] = has - ml;
+                    if (residue) mix[residue.kind] = (mix[residue.kind] ?? 0) + ml * residue.share;
+                    sink(part, ml);
+                    changed = true;
+                }
+            }
+            return pkg.liquids.balance(mix) || changed;
+        },
+        
+        // Whether something on mix ({part:mL}) dries (see dryMix)
+        dries = mix => Object.entries(mix).some(([part, has]) => has > TRACE && pkg.items.get(part)?.evaporates),
         
         /*  How much of liquid (see liquidOf) a cell lying as c does (see flowCell) holds,
             in mm over what it soaks up, toward a cell lying as n next to it: its full on
@@ -466,22 +492,13 @@
                     if (to && !n.t?.still) gained.add(nk);
                 }
             }
-            // What dries, part by part; and the cells that have settled
+            // What dries (see dryMix); and the cells that have settled
             for (const [k, x, y, c, , m] of cells) {
                 const mix = after.get(k)?.mix ?? c.mix;
-                let dries = false;
-                for (const [part, has] of Object.entries(mix)) {
-                    const rate = pkg.items.get(part)?.evaporates;
-                    if (rate && has > TRACE) {
-                        const ml = Math.min(has, rate / 100 * PER_MM);
-                        mix[part] = has - ml;
-                        sunk(k, m, part, ml, c.t?.stream ?? null);
-                        dries = true;
-                    }
+                if (dryMix(mix, (part, ml) => sunk(k, m, part, ml, c.t?.stream ?? null)) && !after.has(k)) {
+                    after.set(k, {x, y, t:c.t, mix});
                 }
-                if (dries && !after.has(k)) after.set(k, {x, y, t:c.t, mix});
-                if (!gave.has(k) && !Object.entries(mix).some(([part, has]) =>
-                    has > TRACE && pkg.items.get(part)?.evaporates)) settling.delete(k);
+                if (!gave.has(k) && !dries(mix)) settling.delete(k);
             }
             // (Each record replaced: see Terrain.js)
             for (const [k, {x, y, t, mix}] of after) {
@@ -499,6 +516,27 @@
             const watch = this.flowWatch();
             if (++watch.turns >= STEADY_TURNS) this.quietSteady(live);
             return gave.size;
+        },
+        
+        /*  A turn's drying in the maps you've been to that aren't live (in the maps live,
+            it's part of the flow: see flowStep), for every map keeps time (Maynard,
+            12-13): what lies on each settling cell there dries (see dryMix), what dried
+            going to its map's buffers (see bufferInto); what runs waits till its map's in
+            play. A cell with no liquid left leaves the settling. */
+        dryStep: function(live) {
+            const w = this.world, inPlay = new Set(live);
+            for (const k of [...w.settling]) {
+                const [x, y] = pkg.keyCell(k), m = this.mapAt(x, y);
+                if (!m || inPlay.has(m)) continue;
+                const t = this.terrainAt(x, y),
+                    mix = t && !t.still && this.isGroundRecord(t) ? {...t.mix} : null;
+                if (mix && dryMix(mix, (part, ml) => this.bufferInto(m, part, ml, t.stream ?? null))) {
+                    Parts.prune(mix, TRACE);
+                    this.rememberSeen(x, y);
+                    w.terrain.set(k, this.makeTerrain(x, y, {...t, mix}));
+                }
+                if (!mix || !liquidOf(mix)) w.settling.delete(k);
+            }
         }
     });
 })(hc);

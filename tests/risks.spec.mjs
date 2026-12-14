@@ -26,8 +26,9 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
             risk = (x, y, p = c) => round(g.riskAt(p, x, y)),
             creeper = g.addPiece('core', 'enemy', 9, 9, null, 'creeper');
         out.dry = risk(1, 0);
-        // 170 mm of acid (1-4, one roll: 2.5 on average), on the step in and at the turn's end
-        wet(1, 0, {acid:170000});
+        // 170 mm of acid (half acid powder, 2-8 for its half: 1-4, one roll, 2.5 on average),
+        // on the step in and at the turn's end
+        wet(1, 0, {water:85000, acid_powder:85000});
         out.acid = [risk(1, 0), g.hurtsAt(c, 1, 0)];
         // Ichor (necrotic 1-3): a 0.8 mm film is nothing to a human (under minHarm); 170 mm
         // is a roll's worth, 2; to a creeper (immune to necrotic), nothing at all
@@ -78,10 +79,10 @@ test('Go to keeps off where it would hurt the piece (it halts rather than take d
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
             route = (x, y) => g.routeTo(c, x, y)?.map(([cx, cy]) => cx + ',' + cy) ?? null;
         // Acid on (1, 0): to (2, 0), round it
-        wet(1, 0, {acid:170000});
+        wet(1, 0, {water:85000, acid_powder:85000});
         out.round = route(2, 0);
         // Acid all round: no route at all
-        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:170000});
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {water:85000, acid_powder:85000});
         out.none = route(2, 0);
         // A thin film of ichor (nothing to it): straight through
         for (const [x, y] of g.neighbors(0, 0)) g.gameMap.terrain.delete(g.key(x, y));
@@ -105,7 +106,7 @@ test('after a kill your piece advances unless the cell would hurt it: not into a
                 g.playerAct(c, x, y);
                 return [c.x, c.y];
             };
-        wet(1, 0, {acid:170000});
+        wet(1, 0, {water:85000, acid_powder:85000});
         out.push(kill(1, 0));
         wet(0, 1, {ichor:800});
         out.push(kill(0, 1));
@@ -186,13 +187,13 @@ test('squads weigh hazards: a cost by HP on their way, out only where lethal; in
         out.dry = plan();
         // Shallow acid where it struck from: another as near, if there is one
         const [ex, ey] = out.dry.at(-2).split(',').map(Number);
-        wet(ex, ey, {acid:20000});
+        wet(ex, ey, {water:10000, acid_powder:10000});
         out.round = [out.dry.at(-2), plan()];
         // On all round the core: through it, to strike
-        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:20000});
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {water:10000, acid_powder:10000});
         out.strike = plan();
         // Deep enough to kill it: not at all
-        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {acid:200000});
+        for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {water:100000, acid_powder:100000});
         const near = g.neighbors(0, 0).map(([x, y]) => x + ',' + y);
         out.deep = [g.riskAt(goblin, 1, 0).lethal, plan().some(k => near.includes(k))];
         return out;
@@ -251,7 +252,7 @@ test('followers and spawning by their own risks: a creeper follower takes ichor 
         out.dry = follows();
         wet(0, 0, {ichor:170000});
         out.ichor = follows();
-        wet(0, 0, {acid:170000});
+        wet(0, 0, {water:85000, acid_powder:85000});
         out.acid = follows();
         // Spawning: deep ichor on (6, 0); a creeper may be there, a goblin goes to the next spot
         g.gameMap.terrain.delete(g.key(0, 0));

@@ -388,13 +388,14 @@
         /*  What piece p carries on its feet walking out of (x, y), taken from what lies there
             (see Terrain.takeFluids; a pool laid down too): the trackedLiquid rule's mL (of
             ml, what lies there that it can carry: its liquid, and the loose materials that
-            stain, drawn where they lie (with a spill: dirt; not gravel or ice); and height,
+            stain, drawn where they lie (with a spill: dirt; not gravel or ice, nor a crust
+            or residue, see Liquids.isDeposit: salt crust, dried blood); and height,
             how tall p is: see Characters.heightOf) of that, each part in its share; and from a
             surface that tracks a loose material (mud, dirt: see environs.json5) with none of
             it lying there (a dirt floor's mud), as much of it again as it carries, from the
             floor itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
         pickUpTrack: function(p, x, y) {
-            const carries = part => (kind => !kind?.loose || !!kind.spill)(pkg.items.get(part)),
+            const carries = part => (kind => !kind?.loose || !!kind.spill && !pkg.liquids.isDeposit(part))(pkg.items.get(part)),
                 mix = this.mixAt(x, y),
                 ml = Parts.total(mix, carries);
             if (!(ml > 0)) return null;

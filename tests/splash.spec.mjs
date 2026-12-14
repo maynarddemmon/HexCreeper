@@ -129,7 +129,8 @@ test('a broken flask splashes 40% on its cell, 30% on the ring round it, 30% on 
             e = foe(),
             near = g.addPiece('core', 'enemy', 2, 0, null, 'creeper'),
             round = (n, k = 100) => Math.round(n * k) / k,
-            acid = (x, y) => round(g.mixAt(x, y)?.acid ?? 0, 1000);
+            // (Acid is half acid powder: Maynard, 12-13)
+            acid = (x, y) => round(g.mixAt(x, y)?.acid_powder ?? 0, 1000);
         // (Three rings, so the numbers don't move with the data's: see items.json5)
         Object.assign(hc.items.get('glass_flask'), {splash:[40, 30, 30], splashHit:[100, 50, 25]});
         g.fixMaxHp(near, 1000);
@@ -142,11 +143,11 @@ test('a broken flask splashes 40% on its cell, 30% on the ring round it, 30% on 
         out.ground = lying();
         out.held = c.inventory.items.some(it => it.kind === 'glass_flask');
         out.cells = cells.map(([x, y]) => acid(x, y));
-        // All of it splashed: 250 mL; none behind the wall at (4, 0): (5, 0) is a corner of
+        // All of it splashed: 250 mL, 125 of acid powder; none behind the wall at (4, 0): (5, 0) is a corner of
         // the second ring that only (4, 0) is next to in the first
         let total = 0;
         for (let x = -1; x <= 7; x++) {
-            for (let y = -4; y <= 4; y++) total += g.mixAt(x, y)?.acid ?? 0;
+            for (let y = -4; y <= 4; y++) total += g.mixAt(x, y)?.acid_powder ?? 0;
         }
         out.total = round(total);
         // At once (splashHit [100, 50, 25] of a roll): the creeper under it, the whole of
@@ -160,9 +161,9 @@ test('a broken flask splashes 40% on its cell, 30% on the ring round it, 30% on 
     });
     expect(r.ground).toEqual([]);
     expect(r.held).toBe(false);
-    expect(r.cells).toEqual([100, 15, 0, r.cells[3]]);
-    expect(r.cells[3]).toBeCloseTo(75 / 11, 2);
-    expect(r.total).toBe(250);
+    expect(r.cells).toEqual([50, 7.5, 0, r.cells[3]]);
+    expect(r.cells[3]).toBeCloseTo(37.5 / 11, 2);
+    expect(r.total).toBe(125);
     expect(r.hit).toEqual([4, 2]);
     expect(r.after).toBe(4);
 });
@@ -203,7 +204,7 @@ test('immersion rolls go by depth: one a tenth of the piece\'s height, at most t
         for (const ml of [2000000, 340000, 170000, 85000, 1000]) {
             c.wounds = [];
             g.syncHp(c, true);
-            g.gameMap.terrain.set(g.key(0, 0), g.makeTerrain(0, 0, {mix:{acid:ml}}));
+            g.gameMap.terrain.set(g.key(0, 0), g.makeTerrain(0, 0, {mix:{water:ml / 2, acid_powder:ml / 2}}));
             out.push(Math.round(100 * g.immerse(c)) / 100);
         }
         return out;

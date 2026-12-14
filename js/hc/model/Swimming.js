@@ -338,12 +338,16 @@
         },
         
         /** @private Piece p takes rolls (any number: a part, as much of a roll) of the
-            immersion of each of fluids ({fluid:mL}) for its share of them, as immerse. */
+            immersion of each of fluids ({fluid:mL}) for its share of them, as immerse.
+            Logged by the liquid's name (acid, acidic water: see Liquids.js), else those
+            of the fluids that hurt. */
         _liquidHarm: function(p, fluids, rolls) {
-            const names = Object.keys(fluids).filter(f => pkg.items.get(f)?.immersion).map(f => pkg.items.get(f).name),
+            const hurting = Object.keys(fluids).filter(f => pkg.items.get(f)?.immersion),
+                named = pkg.liquids.nameFor(Parts.shares(fluids)),
                 harm = this.harmParts(p, this.immersionOf(fluids, rolls));
-            if (!names.length || harm.slight) return 0;
-            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100, gas:names.join(', ')});
+            if (!hurting.length || harm.slight) return 0;
+            this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100,
+                gas:named && named.when !== '*' ? named.name : hurting.map(f => pkg.items.get(f).name).join(', ')});
             if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
             this.dealHarm(p, harm);
             return harm.total;

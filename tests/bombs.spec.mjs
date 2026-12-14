@@ -66,7 +66,9 @@ test('the bombers: a kobold and a goblin with glass flasks of acid; kobolds in p
     expect(r.out.map(o => o.species)).toEqual(['kobold', 'goblin']);
     expect(r.out[0].bombs).toBeGreaterThanOrEqual(2);
     expect(r.out[1].bombs).toBeGreaterThanOrEqual(1);
-    expect(r.out.map(o => o.kinds)).toEqual([['glass_flask {"acid":250}'], ['glass_flask {"acid":250}']]);
+    // (Acid: half water, half acid powder, Maynard, 12-13)
+    const acid = 'glass_flask {"water":125,"acid_powder":125}';
+    expect(r.out.map(o => o.kinds)).toEqual([[acid], [acid]]);
     expect(r.out.map(o => o.missiles)).toEqual([['dagger'], ['dagger']]);
     // (str 8: two increments of 2)
     expect(r.out.map(o => o.reach)).toEqual([4, 4]);
@@ -126,7 +128,7 @@ test('what a flask would splash where it lands: the cell and the ring round it, 
         return {open, walled, tin:g.splashOf(tin, 3, 0), bomb:[g.isBomb(flask), g.isBomb(tin)]};
     });
     // (Glass on your core, on granite: it breaks)
-    expect(r.open).toEqual({chance:1, fluids:{acid:250}, hits:[1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], n:7});
+    expect(r.open).toEqual({chance:1, fluids:{water:125, acid_powder:125}, hits:[1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], n:7});
     expect(r.walled.n).toBe(6);
     // (A tin flask doesn't break)
     expect(r.tin).toBe(null);
@@ -142,7 +144,7 @@ test('a bomber throws a flask of acid at your piece from out of reach: it breaks
         return {
             at:[e.x, e.y], thrown:before - e.inventory.items.filter(it => g.isBomb(it)).length,
             burnt:g.combatLog.some(l => l.kind === 'gas' && l.d.core && l.gas === 'acid'), lost:hp - g.hpOf(c),
-            acid:[[0, 0], [1, 0], [-1, 0]].map(([x, y]) => (g.liquidOn(x, y)?.fluids.acid ?? 0) > 0)
+            acid:[[0, 0], [1, 0], [-1, 0]].map(([x, y]) => (g.liquidOn(x, y)?.fluids.acid_powder ?? 0) > 0)
         };
     });
     expect(r.at).toEqual([4, 0]);

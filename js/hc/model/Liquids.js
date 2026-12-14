@@ -21,6 +21,16 @@
     its share (see Eating.consumeEffects), a dose at a time: the name's dose, if it gives
     one, else its main fluid's.
     
+    Solutions (Maynard, 12-13): what dissolves in water (salt, acid powder, vinegar powder:
+    see items.json5, solubility) is a part of a liquid, dissolved, as much of it as the
+    water there holds; on the ground (see balance) the rest lies as its crust, a loose
+    material (salt crust) that stays put while the dissolved part runs with its water.
+    Water drying off leaves more of it as crust; water running onto it dissolves it
+    again. Acid is a mix, water and acid powder, and vinegar water and vinegar powder:
+    what they do, they do by the share of powder dissolved in them (see items.json5's
+    "liquidMixes" and "liquidNames": weak acid is acidic water). What a fluid leaves as
+    it dries, one way (blood, dried blood: residue), see Flow.js.
+    
     A piece's body, its blood and what's drunk into it: see Bodies.js. Wading, swimming
     and currents, in liquid: see Swimming.js. */
 (pkg => {
@@ -30,6 +40,7 @@
         
         LIQUID = 'liquid',     // the item kind a liquid is
         TRACE = Parts.TRACE,   // less of a fluid than this (in milliliters) is none (see Parts.js)
+        SOLVENT = 'water',     // what dissolves, dissolves in (see balance)
         
         // (Non-empty text: see Check.js)
         isText = pkg.check.text,
@@ -41,6 +52,8 @@
     // description}]; and the traits, {id:formula}.
     let fluids = [],
         parts = [],
+        solutes = [],     // what dissolves in water: [{id, solubility, crust}] (see balance)
+        deposits = new Set(), // the loose materials that are crusts and residues (see isDeposit)
         mixes = {},
         names = [],
         traits = {};
@@ -60,6 +73,22 @@
                 isFluid = id => !!pkg.items.get(id)?.fluid && id !== LIQUID;
             fluids = pkg.items.list().filter(k => isFluid(k.id)).map(k => k.id);
             parts = [...new Set([...fluids, ...pkg.items.list().map(k => k.dissolves).filter(Boolean)])];
+            solutes = [];
+            deposits = new Set();
+            const isLoose = id => !!pkg.items.get(id)?.loose && pkg.items.get(id).id === id;
+            for (const k of pkg.items.list()) {
+                if (k.crust && !isLoose(k.crust)) {
+                    problems.push(`${k.id}'s crust ${k.crust} should be a loose material's id`);
+                } else if (k.crust) {
+                    solutes.push({id:k.id, solubility:k.solubility, crust:k.crust});
+                    deposits.add(k.crust);
+                }
+                if (k.residue && !isLoose(k.residue.kind)) {
+                    problems.push(`${k.id}'s residue ${k.residue.kind} should be a loose material's id`);
+                } else if (k.residue) {
+                    deposits.add(k.residue.kind);
+                }
+            }
             mixes = {};
             for (const [id, m] of Object.entries(data.liquidMixes ?? {})) {
                 if (isObj(m) && Object.entries(m).every(([f, v]) => parts.includes(f) && isShare(v)) &&
@@ -114,7 +143,31 @@
         nameFor: shares => Parts.present(shares).length <= 1 ? null : names.find(n => holds(n.when, shares)) ?? null,
         
         /*  The traits a liquid of shares ({fluid:share}) has (see above): [ids]. */
-        traitsFor: shares => Object.entries(traits).filter(([, when]) => holds(when, shares)).map(([id]) => id)
+        traitsFor: shares => Object.entries(traits).filter(([, when]) => holds(when, shares)).map(([id]) => id),
+        
+        /*  What lies on a cell, mix ({part:mL}), comes to rest (see above): of each solute,
+            as much as the water there holds (its solubility times the water) is dissolved,
+            the rest its crust. Changes mix (but only checks, if apply is false); returns
+            whether it changes it (by more than a trace). */
+        balance: (mix, apply = true) => {
+            let changed = false;
+            for (const {id, solubility, crust} of solutes) {
+                const has = mix[id] ?? 0, all = has + (mix[crust] ?? 0);
+                if (!(all > TRACE)) continue;
+                const dissolved = Math.min(all, (mix[SOLVENT] ?? 0) * solubility);
+                if (Math.abs(dissolved - has) <= TRACE) continue;
+                if (!apply) return true;
+                changed = true;
+                mix[id] = dissolved;
+                mix[crust] = all - dissolved;
+            }
+            return changed;
+        },
+        
+        /*  Whether id is a loose material something leaves on the ground (a solute's crust,
+            a fluid's residue: see above), that isn't tracked about on feet (see
+            Movement.pickUpTrack). */
+        isDeposit: id => deposits.has(id)
     };
     
     pkg.Liquids = new JS.Module('Liquids', {

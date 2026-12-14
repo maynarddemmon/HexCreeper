@@ -125,7 +125,7 @@ test('what a generator lays down stays put: never runs or dries, and takes in wh
     expect(r.low).toBeGreaterThan(400700);
 });
 
-test('water dries off, a film in about a hundred turns, leaving what doesn\'t dry: blood stays, salt is left', async ({page}) => {
+test('water dries off, a film in about a hundred turns; blood dries slower, leaving dried blood; salt is left as a crust, that water dissolves again (Maynard, 12-13)', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = [],
             look = (x, y) => [
@@ -139,12 +139,50 @@ test('water dries off, a film in about a hundred turns, leaving what doesn\'t dr
         for (let i = 0; i < 50; i++) g.flowStep(g.liveMaps());
         out.push(look(0, 2));
         for (let i = 0; i < 50; i++) g.flowStep(g.liveMaps());
-        out.push(look(0, 2), [g.mixAt(2, 2), g.world.settling.has(g.key(2, 2))], g.mixAt(-2, 2));
+        const round = mix => Object.fromEntries(Object.entries(mix).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+        out.push(look(0, 2), [g.surfaceAt(2, 2).name, round(g.mixAt(2, 2)), g.world.settling.has(g.key(2, 2))],
+            [g.surfaceAt(-2, 2).name, round(g.mixAt(-2, 2)), g.world.settling.has(g.key(-2, 2))]);
+        // (Blood: 3 mL a turn, each leaving a fifth of a mL of dried blood, which stays)
+        for (let i = 0; i < 40; i++) g.flowStep(g.liveMaps());
+        out.push([g.surfaceAt(2, 2).name, round(g.mixAt(2, 2)), g.world.settling.has(g.key(2, 2))]);
+        // (Water on the crust dissolves it, as much as it holds: 15% of the water)
+        g.addToMix(-2, 2, {water:200});
+        g.addToMix(-4, 2, {water:20, salt_granules:7});
+        g.flowStep(g.liveMaps());
+        out.push(round(g.mixAt(-2, 2)), round(g.mixAt(-4, 2)));
         return out;
     });
     expect(r).toEqual([
         ['Wet floor', 200, true], ['Wet floor', 100, true], ['Stone floor', 0, false],
-        [{blood:400}, false], {salt_granules:7}
+        ['Bloodstain', {blood:100, dried_blood:60}, true], ['Salt crust', {salt_crust:7}, false],
+        ['Dried blood', {dried_blood:80}, false],
+        {water:198, salt_granules:7}, {water:18, salt_granules:2.7, salt_crust:4.3}
+    ]);
+});
+
+test('acid dries to a crust that hurts nothing, and isn\'t tracked; wet again, it\'s acidic water, and burns (Maynard, 12-13)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            round = mix => Object.fromEntries(Object.entries(mix).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+            look = () => [g.surfaceAt(0, 2).name, round(g.mixAt(0, 2)), g.liquidHarms(0, 2)];
+        // (100 mL: half water, which dries, 2 mL a turn; the acid powder crusts once
+        // there's less water than half of it)
+        g.addToMix(0, 2, g.makeItem('acid', 100).parts);
+        out.push(look());
+        for (let i = 0; i < 20; i++) g.flowStep(g.liveMaps());
+        out.push(look());
+        for (let i = 0; i < 10; i++) g.flowStep(g.liveMaps());
+        out.push(look(), g.world.settling.has(g.key(0, 2)), g.pickUpTrack(c, 0, 2));
+        g.addToMix(0, 2, {water:200});
+        g.flowStep(g.liveMaps());
+        out.push(look(), g.liquidName({kind:'liquid', count:250, parts:g.liquidOn(0, 2).fluids}));
+        return out;
+    });
+    expect(r).toEqual([
+        ['Wet floor', {water:50, acid_powder:50}, true],
+        ['Acid crust', {water:10, acid_powder:20, acid_crust:30}, true],
+        ['Acid crust', {acid_crust:50}, false], false, null,
+        ['Wet floor', {acid_powder:50, water:198}, true], 'acidic water'
     ]);
 });
 

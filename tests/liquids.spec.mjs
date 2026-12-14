@@ -14,12 +14,12 @@ test('the data: fluids, mixes, names, traits, the drink effects, blood and salt'
     const {items, liquidMixes, liquidNames, liquidTraits} = readData('items.json5', {real:true}),
         {effects, rules} = readData('rules.json5', {real:true}),
         {species} = readData('entities.json5', {real:true});
-    for (const id of ['water', 'alcohol', 'malt', 'grape', 'blood', 'oil', 'slime', 'honey', 'milk', 'sap', 'vinegar',
-        'tar', 'fat', 'ichor', 'quicksilver', 'lava', 'liquid']) {
+    for (const id of ['water', 'alcohol', 'malt', 'grape', 'blood', 'oil', 'slime', 'honey', 'milk', 'sap', 'vinegar_powder',
+        'acid_powder', 'tar', 'fat', 'ichor', 'quicksilver', 'lava', 'liquid']) {
         expect(items[id]?.fluid, id).toBe(true);
     }
     // (Drinks are mixes now, not items)
-    for (const id of ['wine', 'ale', 'mead', 'whisky', 'salt_water', 'brackish_water']) {
+    for (const id of ['wine', 'ale', 'mead', 'whisky', 'salt_water', 'brackish_water', 'acid', 'vinegar']) {
         expect(items[id], id).toBeUndefined();
         expect(liquidMixes[id], id).toBeTruthy();
     }
@@ -38,6 +38,32 @@ test('the data: fluids, mixes, names, traits, the drink effects, blood and salt'
     expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([
         [{kind:'blood', count:5000}], [{kind:'blood', count:15000}], [{kind:'ichor', count:2000}]
     ]);
+});
+
+test('acid and vinegar are powders dissolved in water, named by how much; acid burns as it did, weak acid less (Maynard, 12-13)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            name = parts => g.liquidName({kind:'liquid', count:hc.Parts.total(parts), parts}),
+            acid = g.makeItem('acid', 250);
+        g.rollRange = (min, max) => max;
+        g.combatRoll = () => 0.99; // (no save)
+        return {
+            parts:[acid.parts, g.makeItem('vinegar', 100).parts],
+            names:[g.itemName(acid), g.liquidDose(acid), name({water:950, acid_powder:50}), name({water:999, acid_powder:1}),
+                name({water:990, vinegar_powder:10})],
+            // (A roll of immersion, at its most: acid's 4, as before; a twentieth of acid
+            // powder, a tenth of that)
+            burns:[{water:125, acid_powder:125}, {water:950, acid_powder:50}].map(fluids =>
+                Math.round(100 * g.harmParts(c, g.immersionOf(fluids, 1)).total) / 100),
+            solutes:['salt_granules', 'acid_powder', 'vinegar_powder'].map(id => [hc.items.get(id).solubility, hc.items.get(id).crust])
+        };
+    });
+    expect(r).toEqual({
+        parts:[{water:125, acid_powder:125}, {water:94, vinegar_powder:6}],
+        names:['acid', 250, 'acidic water', 'cloudy water', 'sour water'],
+        burns:[4, 0.4],
+        solutes:[[0.15, 'salt_crust'], [2, 'acid_crust'], [1, 'vinegar_crust']]
+    });
 });
 
 test('a liquid is named for its one fluid, or by the first name whose formula holds', async ({page}) => {

@@ -797,6 +797,7 @@
             }
             this.waterworksStep(live);
             this.flowStep(live);
+            this.dryStep(live); // (drying in the maps not in play: see Flow.js)
             this.gasStep(live);
             if (this.over) return;
             this.tickSchedule(); // (what's due: see Schedule.js)

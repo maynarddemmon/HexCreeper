@@ -377,14 +377,15 @@
             Game.liveMaps; where what's spilled dries too, see Flow.js), wherever it is
             there, is soaked with dries a turn's worth: each fluid its evaporates (mm a
             hundred turns) over its kind's area (m²) for each of its stack, so a liter a
-            hundred turns for each millimeter and square meter. */
+            hundred turns for each millimeter and square meter; but not one that leaves a
+            residue (blood: see Flow.js), which stays. */
         drySoaked: function(maps = this.liveMaps()) {
             for (const top of this.itemTops(maps)) {
                 this.eachItem(top, it => {
                     const absorbs = it.soaked ? this.absorbsOf(it) : null;
                     if (absorbs) {
                         for (const f of Object.keys(it.soaked)) {
-                            const rate = pkg.items.get(f)?.evaporates ?? 0;
+                            const rate = pkg.items.get(f)?.residue ? 0 : pkg.items.get(f)?.evaporates ?? 0;
                             if (rate > 0) it.soaked[f] -= Math.min(it.soaked[f], rate * absorbs.area * 10 * it.count);
                         }
                         this._tidySoaked(it);

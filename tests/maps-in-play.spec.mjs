@@ -181,6 +181,28 @@ test('time goes on in a map with none of yours: what\'s due there happens (Mayna
     expect(r.onA).toEqual(['bones']);
 });
 
+test('what\'s spilled in a map with none of yours dries there, but doesn\'t run (Maynard, 12-13: see Flow.js, dryStep)', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1),
+            on = (x, y) => Object.fromEntries(Object.entries(g.mixAt(x, y)).map(([k, v]) => [k, Math.round(v)]));
+        g.enemyPhase = () => {};
+        // Salt water in a, more than its cell holds on the level: in play, it would run
+        g.addToMix(5, 5, {water:1500, salt_granules:15});
+        g.playerAct(c, 2, 0);
+        g.selectedId = kid.id;
+        kid.ap = 500;
+        put(kid, 1, 0);
+        g.playerAct(kid, 2, 0);
+        const live = g.liveMaps().map(m => m.id);
+        for (let i = 0; i < 10; i++) g.playerWait();
+        return {live, on:on(5, 5), round:g.neighbors(5, 5).map(([x, y]) => g.mixAt(x, y).water ?? 0),
+            settling:g.world.settling.has(g.key(5, 5))};
+    });
+    // (2 mL a turn dried, the salt still dissolved; none ran, and it waits to)
+    expect(r).toEqual({live:['b'], on:{water:1480, salt_granules:15}, round:Array(6).fill(0), settling:true});
+});
+
 test('a game with two maps in play is saved and loaded as it was', async ({page}) => {
     await twoMaps(page);
     const r = await page.evaluate(() => {

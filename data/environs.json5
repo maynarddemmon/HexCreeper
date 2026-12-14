@@ -197,7 +197,7 @@
 		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm; drawn in their
 		// fluids' colors, see items.json5's "spill")
 		"lava_pool":    {"when":"lava >= 50", "name":"Lava pool", "extends":"pool", "description":"A pool of molten rock."},
-		"acid_pool":    {"when":"acid >= 50", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid."},
+		"acid_pool":    {"when":"acid_powder >= 25 && acid_powder * 3 > water", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid."},
 		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "moveCost":3.0},
 		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up."},
 		"blood_pool":   {"when":"blood >= 50", "name":"Blood pool", "extends":"pool", "description":"A pool of blood."},
@@ -218,6 +218,12 @@
 		// ichor)
 		"ichor_puddle": {"when":"ichor >= 0.5", "name":"Ichor puddle", "description":"A puddle of foul ichor."},
 		"bloodstain":   {"when":"blood >= 0.1", "name":"Bloodstain", "description":"Blood spilled on the ground."},
+		// What drying leaves (Maynard, 12-13: see items.json5's "solubility" and "residue"),
+		// drawn where it lies
+		"dried_blood":  {"when":"dried_blood >= 0.02", "name":"Dried blood", "description":"Blood spilled long ago, dried dark."},
+		"salt_crust":   {"when":"salt_crust >= 0.005", "name":"Salt crust", "description":"A crust of salt, where salt water dried."},
+		"acid_crust":   {"when":"acid_crust >= 0.005", "name":"Acid crust", "description":"A pale crust where acid dried: it burns again if it's wet."},
+		"vinegar_crust":{"when":"vinegar_crust >= 0.005", "name":"Vinegar crust", "description":"A sticky crust where vinegar dried."},
 		// Water spilled on bare ground (see js/hc/model/Flow.js), drawn over the floor
 		"wet_floor":    {"when":"water >= 0.05", "name":"Wet floor", "description":"Bare floor, wet."},
 		// Bare ground, by what it's made of

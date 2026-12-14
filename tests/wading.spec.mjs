@@ -109,12 +109,14 @@ test('acid, and a mix: each fluid that hurts does its share; shallow, as much le
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.rollRange = (min, max) => max;
-        // 0.3 m of acid: 1.76 tenths, 1.76 times 4
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:300000}}));
+        // 0.3 m of acid (half acid powder, its immersion 2-8, for its half: Maynard, 12-13):
+        // 1.76 tenths, 1.76 times 4
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{water:150000, acid_powder:150000}}));
         g.immerse(c);
         out.push(wounds(c));
-        // 10 mm, half acid and half water: 0.06 of a tenth, half of that of 4
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5000, water:5000}}));
+        // 10 mm, half acid and half water (a quarter acid powder): 0.06 of a tenth, half of
+        // that of 4
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid_powder:2500, water:7500}}));
         g.immerse(c);
         out.push(wounds(c));
         return out;
@@ -130,10 +132,11 @@ test('a harm less than the minHarm rule (0.1 HP) does nothing, shown or logged: 
         g.fx = (x, y, text) => seen.push(text);
         g.logCombat = e => seen.push(e.kind);
         out.push(g.gameMap.rules.minHarm);
-        // 170 mm, a tenth of the core (one roll): 1% acid, 0.04, nothing; 3%, 0.12, a wound
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:1700, water:168300}}));
+        // 170 mm, a tenth of the core (one roll): 1% acid (0.5% acid powder), 0.04, nothing;
+        // 3%, 0.12, a wound
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid_powder:850, water:169150}}));
         out.push(g.immerse(c), wounds(c), [...seen]);
-        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid:5100, water:164900}}));
+        g.gameMap.terrain.set(g.key(c.x, c.y), g.makeTerrain(c.x, c.y, {mix:{acid_powder:2550, water:167450}}));
         out.push(Math.round(100 * g.immerse(c)) / 100, wounds(c).map(([t, n]) => [t, Math.round(100 * n) / 100]));
         // So for anything that hurts (see Harms.harmParts), a gas, food: not for the rule at 0
         out.push(g.harmParts(c, {fire:0.05}), g.harmParts(c, {fire:0.1}).total);

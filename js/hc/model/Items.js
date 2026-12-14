@@ -40,6 +40,15 @@
                    for a fluid, whether a piece can swim in it (true if not given), and what
                    it does to one in over its head that fails to stay afloat, or can't swim
                    in it (by damage type: DROWNING, if not given; see Swimming.swimStep)
+        solubility, crust
+                   for what dissolves in water (salt, acid powder: Maynard, 12-13; see
+                   Liquids.balance), how much of it a milliliter of water holds, in
+                   milliliters, and the id of the loose material the rest lies as on the
+                   ground (salt crust): water drying off leaves what it can't hold as that,
+                   and water on it dissolves it again. Both or neither
+        residue    for a fluid that dries (see evaporates), what it leaves as it does, one
+                   way (blood, dried blood; Maynard, 12-13): {kind, the loose material's id;
+                   share, how many milliliters of it each milliliter dried leaves}, or null
         immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
                    10]}: dice, rolled once for each tenth of the piece's height in it, a part
                    of a tenth as much of a roll: see Swimming.immerse), or null
@@ -270,6 +279,9 @@
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
                     soaks = FLUID_FLOW.soaks, value = null, slip = 0
                 } = entry,
+                solubility = entry.solubility ?? null,
+                crust = entry.crust ?? null,
+                residue = entry.residue ?? null,
                 wetSlip = entry.wetSlip ?? slip,
                 slipDepth = entry.slipDepth ?? 0,
                 percent = n => Number.isFinite(n) && n >= 0 && n <= 100,
@@ -341,6 +353,12 @@
                         'should be a fluid\'s id, on something that isn\'t a fluid'],
                     ['adjective', adjective === null || (optString(adjective) && !!adjective), 'should be text'],
                     ['loose', !loose || fluid, 'should be on a fluid'],
+                    ['solubility', solubility === null ? crust === null : nonNeg(solubility) && solubility > 0 && !loose,
+                        'should be a number above 0, with a crust, on what isn\'t loose'],
+                    ['crust', crust === null ? solubility === null : optString(crust) && !!crust,
+                        'should be a loose material\'s id, with a solubility'],
+                    ['residue', residue === null || (isObj(residue) && optString(residue.kind) && !!residue.kind &&
+                        nonNeg(residue.share) && evaporates > 0), 'should be {kind, share}, on a fluid that dries'],
                     ['flow', nonNeg(flow) && flow >= 0 && flow <= 1, 'should be a number from 0 to 1'],
                     ['film', nonNeg(film), 'should be ' + nonNeg.says],
                     ['evaporates', nonNeg(evaporates), 'should be ' + nonNeg.says],
@@ -362,7 +380,8 @@
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon),
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth
+                flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth, solubility, crust,
+                residue:residue && {kind:residue.kind, share:residue.share}
             } : null;
         },
         
@@ -574,7 +593,7 @@
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
-            ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0
+            ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0, solubility:null, crust:null, residue:null
         },
         
         // How many of something weighing (or taking) each, whose limit leaves room, fit.

@@ -18,7 +18,7 @@ test('the data: each fluid\'s slip, ice\'s dry and wet, the rules, the prone eff
         slip = ids => ids.map(id => items[id].slip);
     expect(slip(['oil', 'fat', 'slime'])).toEqual([30, 30, 30]);
     expect(slip(['blood', 'ichor', 'quicksilver'])).toEqual([15, 15, 15]);
-    expect(slip(['water', 'holy_water', 'alcohol', 'grape', 'malt', 'milk', 'vinegar', 'acid'])).toEqual(Array(8).fill(6));
+    expect(slip(['water', 'holy_water', 'alcohol', 'grape', 'malt', 'milk', 'vinegar_powder', 'acid_powder'])).toEqual(Array(8).fill(6));
     expect(slip(['honey', 'lava', 'sap', 'tar'])).toEqual([3, 0, 0, 0]);
     expect([items.ice.slip, items.ice.wetSlip, items.ice.slipDepth]).toEqual([30, 45, 20]);
     expect([rules.slipMinDepth, rules.slipMaxDepth, rules.slipChance, rules.proneHeight, rules.crawlAPRecovery,

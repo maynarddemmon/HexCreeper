@@ -10,7 +10,8 @@ import {startGame, clearBoard, putTerrain} from './helpers.mjs';
     else it's gone. See js/hc/model/Flow.js: Running water.
 
     On a cleared board (see clearBoard: the tests' map is flat stone), each test running a
-    turn's waterworks and flow itself, but the one through a turn. Blood and oil don't dry. */
+    turn's waterworks and flow itself, but the one through a turn. Oil doesn't dry; blood
+    does, 3 mL a turn on a cell (Maynard, 12-13), what dries going to its buffer too. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -147,8 +148,9 @@ test('through turns a spring\'s fluid runs down to a drain and back into its buf
     // than the buffer had to begin with)
     expect(r.total).toBe(5000);
     expect(r.given).toBeGreaterThan(10000);
-    // (What's held toward the cell down the slope, 80%, stays)
-    expect(r.first).toEqual([800, 4000]);
+    // (What's held toward the cell down the slope, 80%, stays, less the 3 mL that dried,
+    // back into the buffer)
+    expect(r.first).toEqual([797, 4003]);
 });
 
 test('a map\'s file gives it buffers, and its springs and drains their buffers and rates; they\'re saved as they are', async ({page}) => {
