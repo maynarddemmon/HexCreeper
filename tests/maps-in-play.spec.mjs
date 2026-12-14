@@ -159,6 +159,28 @@ test('a teleporter back to the other map goes there; a map with none of yours st
     expect(r.liveAfter).toEqual(['a', 'b']);
 });
 
+test('time goes on in a map with none of yours: what\'s due there happens (Maynard, 12-13: see Schedule.js)', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1), a = g.gameMap,
+            corpse = g.makeItem('corpse');
+        g.enemyPhase = () => {};
+        // Your pieces go to b; a corpse in a, rotting next turn
+        g.addItem(g.groundAt(5, 5, true), corpse, true);
+        g.playerAct(c, 2, 0);
+        g.selectedId = kid.id;
+        kid.ap = 500;
+        put(kid, 1, 0);
+        g.playerAct(kid, 2, 0);
+        const live = g.liveMaps().map(m => m.id);
+        g.setDecayAt(corpse, g.turn + 1);
+        g.playerWait();
+        return {live, onA:(a.ground.get(g.key(5, 5))?.inventory.items ?? []).map(it => it.kind)};
+    });
+    expect(r.live).toEqual(['b']);
+    expect(r.onA).toEqual(['bones']);
+});
+
 test('a game with two maps in play is saved and loaded as it was', async ({page}) => {
     await twoMaps(page);
     const r = await page.evaluate(() => {

@@ -329,6 +329,7 @@
                     {min, max} = harvest.regrow;
                 f.state = {...f.state, grown:false};
                 f.regrowAt = this.turn + rollBetween(min, max, rng);
+                this.schedule('regrow', f);
                 f.harvested = true;
                 this.usedSkill(p, {kind:'harvest', what:this.fixtureType(f).name, success, roll, chance, got}, f.x, f.y,
                     got.length ? got.join(', ') : i18n('fx-nothing'));

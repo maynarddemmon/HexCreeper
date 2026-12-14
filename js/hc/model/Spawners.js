@@ -24,8 +24,8 @@
             LocalizedSpawnGenerator.tick), at the end of the turn. */
         tickSpawners: function() {
             const m = this.gameMap;
-            for (const f of [...m.own(m.fixtures)]) {
-                if (this.fixtureType(f).spawner && m.fixtures.get(this.key(f.x, f.y)) === f) {
+            for (const f of [...this.fixturesToTick(m).spawners]) {
+                if (m.fixtures.get(this.key(f.x, f.y)) === f) {
                     new pkg.LocalizedSpawnGenerator(this, m, f).tick();
                 }
             }

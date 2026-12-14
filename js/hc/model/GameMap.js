@@ -120,6 +120,8 @@
                         (key -> {bridge, k})}, as a map's (see Bridges.index)
             teleporters every map's placed teleporters: key -> teleporter
             fixedCells  the keys of the bridges' and the teleporters' cells (see Fixed)
+            fixturesVersion  a number that goes up whenever a fixture's put or taken away
+                        (see Fixtures.fixturesToTick)
             version     a number that changes whenever what may change what's seen does
                         (its terrain or fixtures, set or deleted: see Fixed; a fixture's state,
                         a bridge joined: see changed), never the same as another world's:
@@ -141,7 +143,11 @@
                 (k, t) => bridgeAt.has(k) ? t?.solid === pkg.bridges.BRIDGE_SOLID && classOf(t) === 'wall' :
                     classOf(t) === 'ground',
                 k => bridgeAt.has(k), changed);
-            this.fixtures = new Fixed(this.fixedCells, undefined, undefined, changed);
+            this.fixturesVersion = 0;
+            this.fixtures = new Fixed(this.fixedCells, undefined, undefined, () => {
+                this.fixturesVersion++;
+                changed();
+            });
             this.ground = new Fixed(this.fixedCells);
             this.board = new Map();
             this.seenCells = new Set();

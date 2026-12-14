@@ -107,7 +107,7 @@
       stops (opening).
     - harvest: {"difficulty", "items", "regrow":[min, max]}: what can be harvested from it
       while its state's "grown" (which it must have) is true: see SkillUses.js, Harvesting.
-      It regrows (regrowAt, saved) in tickFixtures.
+      It regrows when it's due (regrowAt, saved: on the schedule, see Schedule.js).
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
@@ -115,7 +115,8 @@
       kit, from broken and up to perfect (a forge: see Repair.js).
     - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
       an inventory. What's in it is its stock, its contents, new (not worn), rolled when
-      it's made and again every restock turns (restockAt, saved: see tickFixtures),
+      it's made and again every restock turns (restockAt, saved: on the schedule, see
+      Schedule.js),
       dropping what was there. It can't be got at but by buying (nothing in it taken,
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
       categories it buys (see items.json5: itemCategories).
@@ -590,7 +591,10 @@
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng, kind.shop ? null : CONTENTS_WORN); // (see Durability.js)
             }
-            if (kind.shop) f.restockAt = this.turn + kind.shop.restock;
+            if (kind.shop) {
+                f.restockAt = this.turn + kind.shop.restock;
+                this.schedule('restock', f);
+            }
             this.startDecay(f, {x, y}); // (in its hex)
             return f;
         },
@@ -1134,20 +1138,34 @@
             return used;
         },
         
-        /*  At the end of a turn: the current map's fixtures whose countdown (from when they
-            were revealed) has run out are gone, what was harvested that's due to grow back
-            has (see SkillUses.js), what holds a liquid fills back up, and a shop that's due
-            to restocks (see restock). */
-        tickFixtures: function() {
-            for (const t of [...this.gameMap.own(this.gameMap.fixtures)]) {
-                // (What's been harvested grows back: see SkillUses.js)
-                if (t.regrowAt != null && this.turn >= t.regrowAt) {
-                    t.state = {...t.state, grown:true};
-                    delete t.regrowAt;
+        /*  The fixtures of map m (the current one) that need looking at every turn (see
+            tickFixtures, Spawners.tickSpawners): {ticking (what holds a liquid that fills
+            back up, and what goes after a countdown: see holds, duration), spawners (the
+            creature generators)}, found again only when its fixtures have changed (see
+            World.fixturesVersion: Maynard, 12-13, so a turn needn't look at every one, the
+            town's trees and all). */
+        fixturesToTick: function(m = this.gameMap) {
+            const v = this.world.fixturesVersion;
+            if (m._toTick?.v !== v) {
+                const ticking = [], spawners = [];
+                for (const f of m.own(m.fixtures)) {
+                    const kind = this.fixtureType(f);
+                    if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
+                    if (kind.spawner) spawners.push(f);
                 }
+                m._toTick = {v, ticking, spawners};
+            }
+            return m._toTick;
+        },
+        
+        /*  At the end of a turn: the current map's fixtures whose countdown (from when they
+            were revealed) has run out are gone, and what holds a liquid fills back up. (What
+            was harvested grows back, and a shop restocks, when it's due: see the schedule,
+            below.) */
+        tickFixtures: function() {
+            for (const t of [...this.fixturesToTick().ticking]) {
+                if (this.gameMap.fixtures.get(this.key(t.x, t.y)) !== t) continue;
                 // (What holds a liquid fills back up: see holds)
-                // (A shop restocks: see shop)
-                if (t.restockAt != null && this.turn >= t.restockAt) this.restock(t);
                 const holds = this.fixtureType(t).holds;
                 if (holds?.refill > 0) {
                     const room = holds.capacity - this.heldMl(t);
@@ -1167,12 +1185,13 @@
         },
         
         /*  Shop f's stock is rolled again (see shop), what was there gone, and it's next
-            rolled restock turns from now. */
+            rolled restock turns from now (on the schedule: see below). */
         restock: function(f) {
             const kind = this.fixtureType(f);
             f.inventory = {items:[]};
             this.rollItems(f, kind.contents, Math.random);
             f.restockAt = this.turn + (kind.shop?.restock ?? Infinity);
+            this.schedule('restock', f);
         },
         
         /*  How much liquid fixture f holds (see holds), in mL (0 for one that holds none). */
@@ -1219,6 +1238,32 @@
     
     // Fixtures decay (see Decayable.js): as if broken, what they decay into (if anything) in
     // their place; what's in one is gone with it, unless its decay keeps it.
+    // What's harvested grows back, and a shop restocks, when it's due (see Schedule.js: its
+    // regrowAt, its restockAt), in any map in play: the fixture on its cell (a copy of the
+    // one scheduled, it may be: one put there by hand, say)
+    const onCell = function(f) {return this.world.fixtures.get(this.key(f.x, f.y)) ?? null;},
+        placed = f => f,
+        allFixtures = function(fn) {
+            for (const f of this.world.fixtures.values()) fn(f);
+        };
+    pkg.Schedule.handle('regrow', {
+        resolve:onCell,
+        due:f => f.regrowAt ?? null,
+        where:placed,
+        fire:function(f) {
+            f.state = {...f.state, grown:true};
+            delete f.regrowAt;
+        },
+        each:allFixtures
+    });
+    pkg.Schedule.handle('restock', {
+        resolve:onCell,
+        due:f => Number.isFinite(f.restockAt) ? f.restockAt : null,
+        where:placed,
+        fire:function(f) {this.restock(f);},
+        each:allFixtures
+    });
+    
     pkg.Decayable.handle({
         is:thing => thing.subtype !== undefined && FIXTURE_TYPES.includes(thing.type),
         decayOf:function(f) {return this.fixtureType(f).decay;},

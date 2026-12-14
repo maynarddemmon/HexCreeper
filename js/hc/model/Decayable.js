@@ -20,12 +20,11 @@
     A thing that will decay has decayAt, the turn it does (saved); one that would but
     isn't where it can (its countdown paused) has decayLeft, the turns it has left
     (saved), till it's somewhere it can again (see decayIn: an item, wherever it's put).
-    The game keeps, by
-    turn, the things that decay then (decaying: turn -> Set), so each turn looks only at
-    what's due (tickDecay); it's made again from the things themselves when a game is
-    loaded (rebuildDecay). A thing's decayAt is what counts: an entry for another turn
+    It's on the schedule (see Schedule.js: the 'decay' event) for its decayAt, so each
+    turn looks only at what's due; its decayAt is what counts: an entry for another turn
     (it changed: see setDecayAt) is passed over, as is one for a thing no longer in the
-    game (eaten, say).
+    game (eaten, say). It decays in any map in play, one without a piece of yours too
+    (Maynard, 12-13: they stood still till then).
     
     Each sort of thing that decays registers how (see handle): items (Items.js) and
     fixtures (Fixtures.js) do. Solids, floors or creatures could, the same way. */
@@ -91,6 +90,22 @@
             }
             return decay;
         };
+    
+    // (Decaying, on the schedule: see Schedule.js; each sort of thing's own handler, see
+    // handle, says where it is and how it decays)
+    pkg.Schedule.handle('decay', {
+        due:thing => thing.decayAt ?? null,
+        where:function(thing) {return handlerOf(thing)?.where.call(this, thing) ?? null;},
+        fire:function(thing) {
+            const h = handlerOf(thing);
+            delete thing.decayAt;
+            const decay = h.decayOf.call(this, thing);
+            if (decay) h.decay.call(this, thing, decay);
+        },
+        each:function(fn) {
+            for (const h of handlers) h.each.call(this, thing => {if (thing.decayAt != null) fn(thing);});
+        }
+    });
     
     pkg.Decayable = new JS.Module('Decayable', {
         // Class Methods and Attributes ////////////////////////////////////////
@@ -169,14 +184,11 @@
             }
         },
         
-        /*  Thing decays at turn at (or next turn, if that's gone by). */
+        /*  Thing decays at turn at (or next turn, if that's gone by: see Schedule.js). */
         setDecayAt: function(thing, at) {
-            const turn = Math.max(at, this.turn + 1),
-                decaying = this.decaying ??= new Map();
             thing.decayAt = at;
             delete thing.decayLeft;
-            if (!decaying.has(turn)) decaying.set(turn, new Set());
-            decaying.get(turn).add(thing);
+            this.schedule('decay', thing);
         },
         
         /*  How many turns until thing decays (at least 1; paused, those it has left), or
@@ -199,43 +211,6 @@
             const left = [this.decayTurnsLeft(a), this.decayTurnsLeft(b)];
             return left.includes(null) ? left[0] === left[1] :
                 Math.max(...left) <= Math.min(...left) * this.gameMap.rules.decayStackFactor;
-        },
-        
-        /*  Makes the turns things decay in again, from the things (after a game is loaded). */
-        rebuildDecay: function() {
-            this.decaying = new Map();
-            // (In every map in play: see GameMap.js, World)
-            for (const h of handlers) {
-                h.each.call(this, thing => {
-                    if (thing.decayAt != null) this.setDecayAt(thing, thing.decayAt);
-                });
-            }
-        },
-        
-        /*  What's due this turn decays (once the turn has gone up). */
-        tickDecay: function() {
-            const due = this.decaying?.get(this.turn);
-            if (due) {
-                this.decaying.delete(this.turn);
-                // (In the map it's in, if that's live: see Game.liveMaps; in one that stands
-                // still, it waits a turn at a time till that's live)
-                const live = this.liveMaps?.() ?? [this.gameMap];
-                for (const thing of due) {
-                    const h = handlerOf(thing);
-                    if (thing.decayAt == null || thing.decayAt > this.turn || !h) continue;
-                    const at = h.where.call(this, thing),
-                        m = at && (this.mapAt?.(at.x, at.y) ?? this.gameMap);
-                    if (m && live.includes(m)) {
-                        this.withMap(m, () => {
-                            delete thing.decayAt;
-                            const decay = h.decayOf.call(this, thing);
-                            if (decay) h.decay.call(this, thing, decay);
-                        });
-                    } else if (m) {
-                        this.setDecayAt(thing, thing.decayAt);
-                    }
-                }
-            }
         }
     });
 })(hc);

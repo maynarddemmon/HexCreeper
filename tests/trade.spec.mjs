@@ -89,15 +89,16 @@ test('a store counter: its stock new, rolled again every 500 turns (what was the
         const g = hc.app.game,
             durable = shop.inventory.items.filter(it => g.isDurable(it)),
             out = [durable.length > 0, durable.every(it => g.durabilityOf(it) === hc.durability.WHOLE), shop.restockAt - g.turn];
-        stock(['corpse']);
+        // (Something it doesn't stock, that doesn't rot meanwhile)
+        stock(['rock']);
         g.turn = shop.restockAt - 1;
-        g.tickFixtures();
+        g.tickSchedule();
         out.push(shop.inventory.items.map(it => it.kind));
         g.turn++;
-        g.tickFixtures();
-        out.push(shop.inventory.items.some(it => it.kind === 'corpse'), shop.inventory.items.length > 10, shop.restockAt - g.turn);
+        g.tickSchedule();
+        out.push(shop.inventory.items.some(it => it.kind === 'rock'), shop.inventory.items.length > 10, shop.restockAt - g.turn);
         return out;
-    })).toEqual([true, true, 500, ['corpse'], false, true, 500]);
+    })).toEqual([true, true, 500, ['rock'], false, true, 500]);
 });
 
 test('what\'s in a shop can\'t be got at but by buying: not taken, eaten, taken all of, or put in', async ({page}) => {

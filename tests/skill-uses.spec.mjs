@@ -355,10 +355,10 @@ test('Harvest (Use): a grown patch on its cell or next to it, for an action; a s
             patch.state.grown, patch.regrowAt - g.turn, g.useActions(c, 1, 0));
         // Back after its regrow turns
         g.turn += 99;
-        g.tickFixtures();
+        g.tickSchedule();
         out.push(patch.state.grown);
         g.turn += 1;
-        g.tickFixtures();
+        g.tickSchedule();
         out.push(patch.state.grown, patch.regrowAt);
         // Again: the yield, but no XP
         let was = xp();

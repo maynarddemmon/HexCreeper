@@ -439,7 +439,7 @@
             // (The maps bridged to those with a piece of yours, if they weren't in play: a
             // game saved before stepping through a bridge made them, see Movement.applyMoves)
             this.makeBridged();
-            this.rebuildDecay();
+            this.rebuildSchedule();
         },
         
         // ---- Save lockout ----

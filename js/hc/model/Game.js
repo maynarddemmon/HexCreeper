@@ -15,6 +15,7 @@
         Liquids.js    liquids (mixes of fluids; and Bodies.js, blood and drink; Swimming.js,
                       wading, swimming and currents)
         Needs.js      thirst, hunger, fatigue and rest
+        Schedule.js   what's due to happen on a turn to come
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
         Spawners.js   creature generators, and what they spawn staying near them
@@ -66,7 +67,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks
+            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -101,7 +102,8 @@
             this.turn = 1;
             this.nextId = 1;
             this.nextItemId = 1;             // for items (see Items.js)
-            this.decaying = new Map();       // turn -> Set of what decays then (see Decayable.js)
+            this.agenda = new Map();         // turn -> what's due then (see Schedule.js)
+            this.ticked = this.turn;         // the last turn whose agenda's been seen to
             this.nextBand = 1;               // for enemies spawned together (see newBand)
             this.pieces = new Map();         // id -> piece, in every map in play (see Maps in play, below)
             this.world = new pkg.World();    // the maps in play, side by side, what's on their cells (GameMap.js)
@@ -788,12 +790,16 @@
             const core = this.getPlayerCore();
             if (core && !this.getSelected()) this.selectedId = core.id;
             this.turn++;
-            if (each(() => this.tickFixtures())) return;
+            // (In every map in play: Maynard, 12-13, see Schedule.js)
+            for (const m of this.maps.values()) {
+                this.withMap(m, () => this.tickFixtures());
+                if (this.over) return;
+            }
             this.waterworksStep(live);
             this.flowStep(live);
             this.gasStep(live);
             if (this.over) return;
-            this.tickDecay();
+            this.tickSchedule(); // (what's due: see Schedule.js)
             this.drySoaked(live); // (see Absorbents.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();

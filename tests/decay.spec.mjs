@@ -30,7 +30,7 @@ test('the data: corpses rot to bones, bones and mold cake to dust, dust to nothi
 test('a new thing that decays gets its turn, within its countdown, and is listed for that turn', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, cake = g.makeItem('mold_cake'), jerky = g.makeItem('mushroom_jerky');
-        return [cake.decayAt - g.turn, g.decaying.get(cake.decayAt)?.has(cake), jerky.decayAt];
+        return [cake.decayAt - g.turn, g.dueThen(cake.decayAt, 'decay').has(cake), jerky.decayAt];
     });
     expect(r[0]).toBeGreaterThanOrEqual(150);
     expect(r[0]).toBeLessThanOrEqual(300);
@@ -127,7 +127,7 @@ test('what\'s due is found again from the things when a game is loaded', async (
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
         copy.enemyPhase = () => {};
         const cake = copy.getPlayerCore().inventory.items.find(it => it.kind === 'mold_cake');
-        const out = [copy.decaying.get(g.turn + 1)?.has(cake)];
+        const out = [copy.dueThen(g.turn + 1, 'decay').has(cake)];
         copy.playerWait();
         out.push(copy.getPlayerCore().inventory.items.find(it => it.kind === 'dust')?.count);
         return out;
@@ -144,7 +144,7 @@ test('insideOf, notInsideOf: a countdown runs only where its holder is allowed, 
         const cake = g.makeItem('mold_cake');
         g.addItem(ground, cake, true);
         const at = cake.decayAt;
-        out.push(g.decaying.get(at)?.has(cake));
+        out.push(g.dueThen(at, 'decay').has(cake));
         g.takeOut(ground, cake);
         g.addItem(c, cake, true);                       // carried: paused
         out.push(cake.decayAt, cake.decayLeft === at - g.turn);
