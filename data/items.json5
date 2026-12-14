@@ -184,13 +184,19 @@
 	//              n turns after it's made (rolled), it becomes into (as many of it, if it
 	//              stacks, else one), or without into it's gone; what's in it goes into what
 	//              held it, unless contentsPreserved is false (see js/hc/model/Decayable.js).
-	//              Corpses rot to bones, bones crumble to dust, and dust blows away.
+	//              Corpses rot to bones, and bones crumble to dust; food goes bad, then
+	//              rots away (Maynard, 12-13). An into that's a loose material or a fluid
+	//              (dust, dirt, slime) lies on the ground: it decays only there (in a bag
+	//              it stays as it is till it's dropped), and becomes that much of what
+	//              lies on its cell, "share" (1 if not given) mL for each mL of its volume
+	//              (see js/hc/model/Items.js: decayItem).
 	//              "insideOf" and "notInsideOf": where it decays (its countdown paused
 	//              elsewhere): only while what holds it (not what holds that) is one of
 	//              insideOf's, and none of notInsideOf's: "hex" (loose on the ground),
 	//              "piece" (carried), "item" or "item.<category or kind>", "fixture" or
-	//              "fixture.<type or kind>". Bones and mold cake keep in a pack (or a pouch
-	//              in it, or anywhere), so the goblins' food doesn't turn to dust on them.
+	//              "fixture.<type or kind>". Bones and mold cake, turning to dust, keep in a
+	//              pack (or a pouch in it, or a chest), so the goblins' food doesn't turn to
+	//              dust on them.
 	// What a species leaves when it dies is one of these (its "corpse" in entities.json5:
 	// "corpse" if it doesn't say), holding everything it had, and named for it ("goblin
 	// corpse", "creeper husk", "corpse of Tess").
@@ -299,7 +305,9 @@
 		},
 		
 		// Remains: drawn on the ground as skulls (their category's: see itemCategories), by
-		// size (a creeper's husk the color of ichor), and bones; dust as nothing but itself
+		// size (a creeper's husk the color of ichor), and bones. Bones and husks crumble to
+		// dust on the ground (a loose material: see "dust"), a tenth and a twentieth of their
+		// volume (Maynard, 12-13)
 		"corpse":{
 			"category":"remains",
 			"name":"corpse",
@@ -328,7 +336,7 @@
 			"material":"fungus",
 			"volume":20000,
 			"weight":3000,
-			"decay":{"byCountdown":[50, 100], "into":"dust"}
+			"decay":{"byCountdown":[50, 100], "into":"dust", "share":0.05}
 		},
 		"bones":{
 			"category":"remains",
@@ -338,18 +346,7 @@
 			"groundIcon":{"shape":"bone"},
 			"material":"bone",
 			"volume":5000,
-			"decay":{"byCountdown":[300, 500], "into":"dust", "notInsideOf":["piece", "item.container"]}
-		},
-		"dust":{
-			"category":"remains",
-			"name":"dust",
-			"plural":"dust",
-			"description":"A little heap of dust. It won't be here long.",
-			"groundIcon":null,
-			"material":"dust",
-			"volume":10,
-			"stack":1000,
-			"decay":{"byCountdown":[50, 100]}
+			"decay":{"byCountdown":[300, 500], "into":"dust", "share":0.1}
 		},
 		
 		// Weapons (from Ouroboros)
@@ -642,7 +639,23 @@
 			"volume":300,
 			"stack":10,
 			"satiates":120,
-			"decay":{"byCountdown":[250, 350]}
+			"decay":{"byCountdown":[250, 350], "into":"rotten_meat"}
+		},
+		// Food gone bad (Maynard, 12-13): it can be eaten, but it hurts ("poison.rotten":
+		// goblins and ogres shrug it off, see entities.json5), and on the ground it rots
+		// away into the dirt, or slime
+		"rotten_meat":{
+			"category":"food",
+			"name":"rotten meat",
+			"plural":"rotten meat",
+			"description":"Meat gone green and stinking. A goblin would eat it.",
+			"value":0,
+			"material":"flesh",
+			"volume":300,
+			"stack":10,
+			"satiates":80,
+			"hurts":{"poison.rotten":2},
+			"decay":{"byCountdown":[200, 300], "into":"dirt", "share":0.5}
 		},
 		"cave_mushroom":{
 			"category":"food",
@@ -653,7 +666,19 @@
 			"volume":40,
 			"stack":20,
 			"satiates":40,
-			"decay":{"byCountdown":[150, 250]}
+			"decay":{"byCountdown":[150, 250], "into":"rotten_mushroom"}
+		},
+		"rotten_mushroom":{
+			"category":"food",
+			"name":"rotten mushroom",
+			"description":"A cave mushroom gone soft and slimy.",
+			"value":0,
+			"material":"fungus",
+			"volume":40,
+			"stack":20,
+			"satiates":25,
+			"hurts":{"poison.rotten":1},
+			"decay":{"byCountdown":[100, 200], "into":"slime", "share":0.5}
 		},
 		"mushroom_jerky":{
 			"category":"food",
@@ -690,7 +715,7 @@
 			"stack":10,
 			"satiates":{"goblin":100, "hobgoblin":90, "orc":50, "half_orc":25, "ogre":75, "*":5},
 			"hurts":{"poison.mold":1},
-			"decay":{"byCountdown":[150, 300], "into":"dust", "notInsideOf":["piece", "item.container"]}
+			"decay":{"byCountdown":[150, 300], "into":"dust", "share":0.5}
 		},
 		"crawler_stalk":{
 			"category":"food",
@@ -1075,6 +1100,21 @@
 			// (Drawn where it lies, as mud carried out of mud leaves it: see "spill")
 			"spill":{"color":"#4a3f33", "full":1}
 		},
+		// What bones and husks crumble to, on the ground (Maynard, 12-13): it builds up
+		// where they lay, and is tracked about as dirt is
+		"dust":{
+			"category":"material",
+			"name":"dust",
+			"plural":"dust",
+			"description":"Fine grey dust, of what's crumbled away.",
+			"material":"dust",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"soaks":0.1,
+			"loose":true,
+			"spill":{"color":"#9a8f80", "opacity":0.7, "full":0.5}
+		},
 		"ice":{
 			"category":"material",
 			"name":"ice",
@@ -1264,7 +1304,18 @@
 			"material":"flesh",
 			"volume":50,
 			"stack":20,
-			"decay":{"byCountdown":[150, 250]}
+			"decay":{"byCountdown":[150, 250], "into":"rotten_giblets"}
+		},
+		"rotten_giblets":{
+			"category":"material",
+			"name":"rotten giblet",
+			"plural":"rotten giblets",
+			"description":"A stinking scrap of flesh, going to dirt.",
+			"value":0,
+			"material":"flesh",
+			"volume":50,
+			"stack":20,
+			"decay":{"byCountdown":[100, 200], "into":"dirt", "share":0.5}
 		},
 		"bone_shards":{
 			"category":"material",

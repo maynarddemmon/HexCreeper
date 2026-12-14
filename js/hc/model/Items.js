@@ -1369,12 +1369,17 @@
             makes it, if anything: as many of that as there were of it, if that stacks, else
             one, named for whose remains they were if it was (corpse to bones). What was in
             it (unless its decay says not) goes where it was too: unequipped, and for a piece,
-            on the ground under it what it can't carry (see giveItem). Says so if you can see
-            it. */
+            on the ground under it what it can't carry (see giveItem). What it makes may lie
+            on the ground (dust, dirt, slime: a loose material or a fluid, so it only decays
+            on the ground): its decay's share of its volume of that joins what lies on its
+            cell (see Terrain.addToMix; Maynard, 12-13). Says so if you can see it. */
         decayItem: function(it, decay) {
             const {holder, top} = this.whereItem(it),
                 kind = decay.into ? pkg.items.get(decay.into) : null,
-                into = kind ? this.makeItem(decay.into, kind.stack > 1 ? it.count : 1) : null,
+                // (What lies on the ground, a loose material or a fluid: so much of it on
+                // its cell, if it's on the ground, as it only decays there: see decaysIn)
+                lies = kind?.fluid ? this.placeOf(holder).sort === 'hex' ? this.itemVolume(it) * decay.share : 0 : null,
+                into = kind && lies === null ? this.makeItem(decay.into, kind.stack > 1 ? it.count : 1) : null,
                 put = thing => {
                     if (holder === top && top.owner !== undefined) {
                         this.giveItem(top, thing);
@@ -1395,9 +1400,11 @@
                 this.unequip(thing);
                 put(thing);
             }
+            if (lies > 0) this.addToMix(top.x, top.y, {[decay.into]:lies});
             if (this.gameMap.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
             if (this.inSight(top.x, top.y)) {
-                const text = into ? i18n('fx-decay-into', label, this.itemLabel(into)) : i18n('fx-decay', label);
+                const text = into ? i18n('fx-decay-into', label, this.itemLabel(into)) :
+                    lies > 0 ? i18n('fx-decay-into', label, kind.name) : i18n('fx-decay', label);
                 this.fx(top.x, top.y, text, '--place-ink', {});
             }
         },

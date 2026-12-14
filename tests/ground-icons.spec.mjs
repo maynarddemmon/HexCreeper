@@ -34,14 +34,14 @@ test('how many icons: 1 + log2 of how many, rounded down, at most 10', async ({p
     expect(r).toEqual([0, 1, 2, 2, 3, 3, 4, 7, 10, 10]);
 });
 
-test('the data\'s icons, from the categories: coins in the top right; skulls in the bottom left, the corpses 1, 1.5 and 2, a husk\'s the color of ichor; bones; dust none; debris pyramids in the middle', async ({page}) => {
-    const r = await page.evaluate(() => Object.fromEntries(['gold_coin', 'small_corpse', 'corpse', 'large_corpse', 'husk', 'bones', 'dust', 'rock', 'wood_scraps', 'dagger']
+test('the data\'s icons, from the categories: coins in the top right; skulls in the bottom left, the corpses 1, 1.5 and 2, a husk\'s the color of ichor; bones; debris pyramids in the middle', async ({page}) => {
+    const r = await page.evaluate(() => Object.fromEntries(['gold_coin', 'small_corpse', 'corpse', 'large_corpse', 'husk', 'bones', 'rock', 'wood_scraps', 'dagger']
         .map(id => [id, hc.items.get(id).groundIcon])));
     const icon = (shape, position, size, color = null) => ({shape, sprite:null, position, size, color});
     expect(r).toEqual({
         gold_coin:icon('coins', 2, 1), small_corpse:icon('skull', 5, 1), corpse:icon('skull', 5, 1.5),
         large_corpse:icon('skull', 5, 2), husk:icon('skull', 5, 1, '#4b3f8a'), bones:icon('bone', 5, 1),
-        dust:null, rock:icon('pyramid', 0, 1), wood_scraps:icon('pyramid', 0, 1), dagger:null
+        rock:icon('pyramid', 0, 1), wood_scraps:icon('pyramid', 0, 1), dagger:null
     });
 });
 

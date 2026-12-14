@@ -707,6 +707,7 @@
 		// Systemic: malignant, then the needs
 		"poison":{"name":"poison", "aggregates":10},
 		"poison.mold":{"name":"mold", "wound":"mold poisoning"},
+		"poison.rotten":{"name":"rot", "wound":"food poisoning", "aggregates":10},
 		"poison.sap":{"name":"sap", "wound":"sap poisoning", "aggregates":10},
 		"poison.oil":{"name":"oil", "wound":"oil poisoning", "aggregates":10},
 		"poison.tar":{"name":"tar", "wound":"tar poisoning", "aggregates":10},

@@ -213,7 +213,8 @@
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":{"piercing":[1, 4]},
-			"resistance":{"poison.mold":1},
+			// (Mold cake and rotten food don't hurt them: Maynard, 12-13)
+			"resistance":{"poison.mold":1, "poison.rotten":2},
 			"attackSkill":"bite",
 			"stats":{
 				"str":[4, 8, 14],
@@ -298,7 +299,7 @@
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
 			"corpse":"large_corpse",
 			"damage":{"bludgeoning":[2, 6]},
-			"resistance":{"poison.mold":1},
+			"resistance":{"poison.mold":1, "poison.rotten":2},
 			"stats":{
 				"str":[10, 16, 22],
 				"agl":[3, 7,  14],

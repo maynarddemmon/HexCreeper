@@ -1,11 +1,16 @@
 /*  Decay (a module included in Game): things that, some turns after they're made, become
-    something else, or are gone. A corpse becomes bones, bones dust, a mold cake dust, and
-    dust nothing.
+    something else, or are gone. A corpse becomes bones, bones dust, a mold cake dust; raw
+    meat goes rotten, and rotten meat rots into the dirt (Maynard, 12-13).
 
     A kind of thing that decays has a "decay" (see parseDecay):
         byCountdown  how many turns after it's made it decays: n, or [min, max] (rolled)
         into         what it becomes (a kind of the same sort of thing: an item kind for
-                     an item, a fixture kind for a fixture); if not given, it's gone
+                     an item, a fixture kind for a fixture); if not given, it's gone. An
+                     item's into can be a loose material or a fluid (dust, dirt, slime):
+                     it lies on the ground, so it decays only on the ground ("hex": see
+                     decaysIn), joining what lies on its cell (see Items.decayItem)
+        share        for an into that lies on the ground, how many mL of it each mL of
+                     the thing's volume becomes (1 if not given)
         contentsPreserved  for a container, whether what's in it goes into what held it
                      (the ground under a corpse, the piece carrying a pouch); else it's
                      gone with it (default true)
@@ -66,8 +71,9 @@
             p.sort === place.sort && (p.id === null || place.ids.includes(p.id))
         ),
         
-        /*  A kind's decay as the data has it, made usable: {min, max, into, contentsPreserved}
-            (into null for none); null if there's none; undefined if it doesn't make sense. */
+        /*  A kind's decay as the data has it, made usable: {min, max, into, share,
+            contentsPreserved, insideOf, notInsideOf} (into null for none); null if there's
+            none; undefined if it doesn't make sense. */
         parseDecay = v => {
             let decay;
             if (v === undefined) {
@@ -79,11 +85,12 @@
                 if (
                     (!Array.isArray(by) || by.length === 2) && isIntOfAtLeast(min, 1) && isIntOfAtLeast(max, min) &&
                     (v.into === undefined || optString(v.into)) &&
+                    (v.share === undefined || (Number.isFinite(v.share) && v.share >= 0)) &&
                     (v.contentsPreserved === undefined || typeof v.contentsPreserved === 'boolean') &&
                     insideOf !== undefined && notInsideOf !== undefined
                 ) {
                     decay = {
-                        min, max, into:v.into || null, contentsPreserved:v.contentsPreserved ?? true,
+                        min, max, into:v.into || null, share:v.share ?? 1, contentsPreserved:v.contentsPreserved ?? true,
                         insideOf, notInsideOf
                     };
                 }
@@ -162,9 +169,12 @@
         },
         
         /*  Whether a thing whose kind's decay is decay can decay in container (see
-            insideOf). */
+            insideOf): what becomes something that lies on the ground (a loose material or
+            a fluid: dust, dirt) only on the ground, in a bag staying as it is (Maynard,
+            12-13). */
         decaysIn: function(decay, container) {
             const place = this.placeOf(container);
+            if (decay.into && pkg.items.get(decay.into)?.fluid && place.sort !== 'hex') return false;
             return (!decay.insideOf || isAmong(place, decay.insideOf)) &&
                 !(decay.notInsideOf && isAmong(place, decay.notInsideOf));
         },

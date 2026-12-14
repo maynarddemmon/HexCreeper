@@ -1,29 +1,37 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, readData} from './helpers.mjs';
 
-/*  Decay (see Decayable.js): corpses rot to bones, bones and mold cakes to dust, and dust
-    blows away; stacks that decay near enough together are one. */
+/*  Decay (see Decayable.js): corpses rot to bones, bones and mold cakes to dust, lying on
+    the ground; food goes rotten, then rots into the dirt, or slime (Maynard, 12-13); stacks
+    that decay near enough together are one. */
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
 });
 
-test('the data: corpses rot to bones, bones and mold cake to dust, dust to nothing; jerky keeps', async ({page}) => {
+test('the data: corpses rot to bones, bones and mold cake to dust on the ground; food rots; jerky keeps', async ({page}) => {
     const r = await page.evaluate(() => {
-        const d = id => hc.items.get(id).decay;
+        const d = id => hc.items.get(id).decay,
+            to = id => [d(id).into, d(id).share];
         return [
-            d('corpse'), d('small_corpse').into, d('husk').into, d('bones').into, d('mold_cake').into, d('dust'),
-            d('mushroom_jerky')
+            d('corpse'), d('small_corpse').into, to('husk'), to('bones'), to('mold_cake'),
+            [hc.items.get('dust').loose, d('dust')], d('mushroom_jerky'),
+            to('raw_meat'), to('rotten_meat'), to('cave_mushroom'), to('rotten_mushroom'), to('giblets'),
+            to('rotten_giblets'),
+            ['rotten_meat', 'rotten_mushroom'].map(id => hc.items.get(id).hurts),
+            ['goblin', 'hobgoblin', 'ogre', 'human'].map(id => hc.species.get(id).resistance?.['poison.rotten'] ?? 0)
         ];
     });
     // (The countdowns as items.json5 has them)
     const items = readData('items.json5').items,
         countdown = id => ({min:items[id].decay.byCountdown[0], max:items[id].decay.byCountdown[1]});
     expect(r).toEqual([
-        {...countdown('corpse'), into:'bones', contentsPreserved:true, insideOf:null, notInsideOf:null},
-        'bones', 'dust', 'dust', 'dust',
-        {...countdown('dust'), into:null, contentsPreserved:true, insideOf:null, notInsideOf:null}, null
+        {...countdown('corpse'), into:'bones', share:1, contentsPreserved:true, insideOf:null, notInsideOf:null},
+        'bones', ['dust', 0.05], ['dust', 0.1], ['dust', 0.5], [true, null], null,
+        ['rotten_meat', 1], ['dirt', 0.5], ['rotten_mushroom', 1], ['slime', 0.5], ['rotten_giblets', 1], ['dirt', 0.5],
+        [{'poison.rotten':2}, {'poison.rotten':1}],
+        [2, 2, 2, 0]
     ]);
 });
 
@@ -53,21 +61,54 @@ test('a corpse rots to bones named for it, and what it had falls on the ground, 
     expect(r).toEqual(['hobgoblin corpse', 'hobgoblin bones', 'bones', true, false]);
 });
 
-test('a stack decays into as many of what it becomes, if that stacks; dust blows away', async ({page}) => {
+test('a stack decays into as many of what it becomes, if that stacks: carried meat goes rotten; dropped, it rots into the dirt (Maynard, 12-13)', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), cakes = g.makeItem('mold_cake', 5);
+        const g = hc.app.game, c = g.getPlayerCore(), meat = g.makeItem('raw_meat', 5);
         g.enemyPhase = () => {};
-        g.addItem(c, cakes, true);
-        g.setDecayAt(cakes, g.turn + 1);
+        g.addItem(c, meat, true);
+        g.setDecayAt(meat, g.turn + 1);
         g.playerWait();
-        const dust = c.inventory.items.find(it => it.kind === 'dust'),
-            out = [c.inventory.items.some(it => it.kind === 'mold_cake'), dust?.count];
-        g.setDecayAt(dust, g.turn + 1);
+        const rotten = c.inventory.items.find(it => it.kind === 'rotten_meat'),
+            out = [c.inventory.items.some(it => it.kind === 'raw_meat'), rotten?.count, rotten?.decayAt, rotten?.decayLeft > 0];
+        // (Carried, it stays rotten meat; on the ground, it goes on: 5 of 300 mL, half of
+        // it dirt)
+        g.takeOut(c, rotten);
+        g.addItem(g.groundAt(1, 0, true), rotten, true);
+        g.setDecayAt(rotten, g.turn + 1);
         g.playerWait();
-        out.push(c.inventory.items.some(it => it.kind === 'dust'));
+        out.push(g.groundAt(1, 0)?.inventory.items.length ?? 0, g.mixAt(1, 0).dirt, g.surfaceAt(1, 0).name);
         return out;
     });
-    expect(r).toEqual([false, 5, false]);
+    expect(r).toEqual([false, 5, undefined, true, 0, 750, 'Stone floor']);
+});
+
+test('bones crumble to a layer of dust where they lay, a tenth of their volume; a rotten mushroom to slime, which runs (Maynard, 12-13)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, bones = g.makeItem('bones'), mush = g.makeItem('rotten_mushroom', 3);
+        g.enemyPhase = () => {};
+        g.addItem(g.groundAt(2, 0, true), bones, true);
+        g.addItem(g.groundAt(-2, 0, true), mush, true);
+        g.setDecayAt(bones, g.turn + 1);
+        g.setDecayAt(mush, g.turn + 1);
+        g.playerWait();
+        return [g.groundAt(2, 0)?.inventory.items.length ?? 0, g.mixAt(2, 0), g.surfaceAt(2, 0).name,
+            g.mixAt(-2, 0), g.world.settling.has(g.key(-2, 0))];
+    });
+    // (3 of 40 mL, half of it slime)
+    expect(r).toEqual([0, {dust:500}, 'Dusty floor', {slime:60}, true]);
+});
+
+test('rotten food can be eaten, but it hurts, by its poison.rotten: not a goblin or an ogre (Maynard, 12-13)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
+            rot = p => p.wounds.filter(w => w.type === 'poison.rotten').reduce((n, w) => n + w.amount, 0);
+        g.combatRoll = () => 0.99;
+        g.consume(c, g.makeItem('rotten_meat'), 1);
+        g.consume(gob, g.makeItem('rotten_meat'), 1);
+        return [rot(c), rot(gob)];
+    });
+    expect(r).toEqual([2, 0]);
 });
 
 test('stacks merge only within decayStackFactor of each other; the sooner counts', async ({page}) => {
@@ -120,16 +161,16 @@ test('a fixture decays into its decay\'s into, keeping what was in it on the gro
 
 test('what\'s due is found again from the things when a game is loaded', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), cakes = g.makeItem('mold_cake', 2);
+        const g = hc.app.game, c = g.getPlayerCore(), cakes = g.makeItem('raw_meat', 2);
         g.addItem(c, cakes, true);
         g.setDecayAt(cakes, g.turn + 1);
         const copy = new hc.Game();
         copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
         copy.enemyPhase = () => {};
-        const cake = copy.getPlayerCore().inventory.items.find(it => it.kind === 'mold_cake');
+        const cake = copy.getPlayerCore().inventory.items.find(it => it.kind === 'raw_meat');
         const out = [copy.dueThen(g.turn + 1, 'decay').has(cake)];
         copy.playerWait();
-        out.push(copy.getPlayerCore().inventory.items.find(it => it.kind === 'dust')?.count);
+        out.push(copy.getPlayerCore().inventory.items.find(it => it.kind === 'rotten_meat')?.count);
         return out;
     });
     expect(r).toEqual([true, 2]);
@@ -172,14 +213,19 @@ test('insideOf, notInsideOf: a countdown runs only where its holder is allowed, 
     expect(r).toEqual([true, undefined, true, true, undefined, true, true, false, true, true, false]);
 });
 
-test('the data: bones and mold cake keep in a pack, or a container in it; on an enemy too', async ({page}) => {
+test('what turns to something lying on the ground (bones, mold cake: dust) keeps anywhere but the ground: a pack, a pouch, a chest, a corpse; on an enemy too', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'), cake = g.makeItem('mold_cake', 3),
-            places = id => [hc.items.get(id).decay.notInsideOf.map(p => p.sort + (p.id ? '.' + p.id : ''))];
+            holders = [g.groundAt(0, 0, true), e, g.makeItem('belt_pouch'), g.makeFixture(5, 5, 'chest', () => 0, 'feature'),
+                g.makeItem('corpse')];
         g.addItem(e, cake, true);
-        return [places('bones'), places('mold_cake'), cake.decayAt, cake.decayLeft > 0];
+        return [...['bones', 'mold_cake', 'raw_meat'].map(id => holders.map(h => g.decaysIn(hc.items.get(id).decay, h))),
+            cake.decayAt, cake.decayLeft > 0];
     });
-    expect(r).toEqual([[['piece', 'item.container']], [['piece', 'item.container']], undefined, true]);
+    expect(r).toEqual([
+        [true, false, false, false, false], [true, false, false, false, false], [true, true, true, true, true],
+        undefined, true
+    ]);
 });
 
 test('parsing places: a sort, or item or fixture with what after a dot; nothing else', async ({page}) => {
