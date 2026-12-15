@@ -416,8 +416,8 @@
                         for (const it of pkg.items.list()) {
                             for (const e of pkg.Items.CONSUME_EFFECTS) {
                                 for (const s of Object.keys(it[e])) {
-                                    if (s !== '*' && !pkg.species.get(s)) {
-                                        console.warn('Item', it.id, 'has', e, 'for species', s, 'which there is none of');
+                                    if (s !== '*' && !pkg.species.get(s) && !pkg.traitById(s)) {
+                                        console.warn('Item', it.id, 'has', e, 'for species', s, 'which there is none of (nor a trait)');
                                     }
                                 }
                             }
@@ -430,7 +430,18 @@
                             }
                             pkg.warnSkills([...b.trained, ...b.favored], 'Background ' + b.id, b.playable);
                         }
-                        for (const t of pkg.traits.list()) pkg.warnSkills([...t.trained, ...t.favored], 'Trait ' + t.id);
+                        for (const t of pkg.traits.list()) {
+                            pkg.warnSkills([...t.trained, ...t.favored, ...t.attrs.attackSkill ? [t.attrs.attackSkill] : []],
+                                'Trait ' + t.id);
+                            const corpse = t.attrs.corpse;
+                            if (corpse && corpse !== pkg.Items.NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
+                                console.warn('Trait', t.id, 'leaves corpse', corpse, 'which there is none of that holds things');
+                            }
+                            if (pkg.Damage.badKeys(t.attrs.damage ?? null, true).length) {
+                                console.warn('Trait', t.id, 'has damage of', pkg.Damage.badKeys(t.attrs.damage, true).join(', '),
+                                    'which are no damage types');
+                            }
+                        }
                         for (const e of pkg.enemies.list()) {
                             for (const {kind} of pkg.Items.listEntries(e.items)) {
                                 if (!pkg.items.get(kind)) {

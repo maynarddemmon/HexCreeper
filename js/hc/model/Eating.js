@@ -56,19 +56,23 @@
             many milliliters: see Liquids.liquidDose). */
         doseOf: function(it) {return this.isLiquid(it) ? this.liquidDose(it) : this.itemKind(it).dose;},
         
-        /** @private What n of a kind does for piece p by its species (see consumeEffects),
-            before what its needs make of it: {quench, satiates, rests, heals, hurts}. */
+        /** @private What n of a kind does for piece p by its species or its traits (see
+            consumeEffects), before what its needs make of it: {quench, satiates, rests,
+            heals, hurts}. */
         _rawEffects: function(p, kind, n) {
-            const lineage = pkg.species.lineage(p.species),
+            // (Its species and those it extends, nearest first; then its traits, in order:
+            // Maynard, 12-14)
+            const ids = [...pkg.species.lineage(p.species), ...this.traitIds(p)],
                 share = n / kind.dose,
-                of = table => (table[lineage.find(id => id in table)] ?? table['*'] ?? 0) * share,
+                of = table => (table[ids.find(id => id in table)] ?? table['*'] ?? 0) * share,
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, of(kind[e] ?? {})]));
             return {...effects, heals:scaleMap(kind.heals ?? 0, share), hurts:scaleMap(kind.hurts ?? {}, share)};
         },
         
         /*  What eating or drinking n of a kind (a dose of it, if not given) would do for
             piece p now, by its species (see parseItem: its own, else the nearest it
-            extends, else "*"): {quench, satiates, rests, heals (an amount, or a heals map
+            extends, else the first of its traits the table names, Maynard 12-14: a mold
+            eater's; else "*"): {quench, satiates, rests, heals (an amount, or a heals map
             of them: see Damage.isAmount, Vitals.healMap), hurts (by damage type, of
             amounts)}, in points (as much less as n is less than a dose: a range's ends
             each so). For a liquid (an item: see Liquids.js), n milliliters of it (a dose,

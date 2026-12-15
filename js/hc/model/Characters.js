@@ -570,7 +570,8 @@
             p.statPoints = {available:0, spent:0};
             p.skillPoints = {available:0, spent:0};
             // (Its own: its species' resistance and immunities go with them, see Combat.resistanceFor)
-            p.damage = structuredClone(profile.damage ?? species.damage);
+            // (Its species', or its traits': see templateOf)
+            p.damage = structuredClone(profile.damage ?? this.templateOf(p).damage);
             p.penetration = structuredClone(profile.penetration);
             p.armor = structuredClone(profile.armor);
             p.resistance = structuredClone(profile.resistance);

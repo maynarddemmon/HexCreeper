@@ -59,8 +59,9 @@
 	//              if it can be drunk or eaten (below 0 to make them worse: salty food).
 	//              Each a number (for any species) or by species, e.g. {"goblin":100,
 	//              "hobgoblin":90, "*":5}: a species' own, else that of the nearest
-	//              species it extends (a hobgoblin would have a goblin's), else "*"'s,
-	//              else 0.
+	//              species it extends (a mountain dwarf would have a dwarf's), else the
+	//              first of its traits the table names (Maynard, 12-14: {"mold_eater":100}
+	//              for any mold eater), else "*"'s, else 0.
 	//   heals:     what a dose of it heals: HP, or by damage type, each wound by its
 	//              type's at most ({"ALL":5, "radiant":0}: up to 5, but not divine wounds).
 	//              Each is HP, [min, max] (rolled), or [min, max, "crit"]: healing critical

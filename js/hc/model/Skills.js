@@ -489,7 +489,7 @@
                 // (A broken weapon's improvised's: see Durability.js)
                 skill = it && (this.isBroken(it) ? pkg.subcategorySkill(pkg.durability.brokenWeapon()?.subcategory) :
                     this.itemSkill(it));
-            return skill ?? pkg.species.get(p.species)?.attackSkill ?? SKILL_UNARMED;
+            return skill ?? this.templateOf(p).attackSkill ?? SKILL_UNARMED;
         },
         
         /*  What a rule of an attack's (the accuracy and damage bonus rules: see Settings.js)

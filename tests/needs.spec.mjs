@@ -228,10 +228,10 @@ test('food by species: a species\' own value, else the nearest it extends, else 
         const g = hc.app.game, c = g.getPlayerCore(),
             cake = hc.items.get('mold_cake'),
             as = species => g.consumeEffects({species}, cake).satiates;
-        cake.satiates = {goblin:100, orc:50, '*':5};
-        const out = [hc.species.lineage('hobgoblin'), as('goblin'), as('hobgoblin'), as('orc'), as('human')];
-        cake.satiates = {goblin:100, hobgoblin:90};
-        out.push(as('hobgoblin'), as('human'), g.isConsumable(cake));
+        cake.satiates = {dwarf:100, orc:50, '*':5};
+        const out = [hc.species.lineage('mountain_dwarf'), as('dwarf'), as('mountain_dwarf'), as('orc'), as('human')];
+        cake.satiates = {dwarf:100, mountain_dwarf:90};
+        out.push(as('mountain_dwarf'), as('human'), g.isConsumable(cake));
         // As a number: for any species. Less than a dose does as much less.
         // (pinned: the data tunes them)
         const stalk = Object.assign(hc.items.get('crawler_stalk'), {satiates:{'*':50}, heals:2.5});
@@ -241,7 +241,7 @@ test('food by species: a species\' own value, else the nearest it extends, else 
     // (Not for a piece, as it is; for yours, with hunger and thirst at 75 of 100, what a
     // gain counts for then: see Needs.consumedGain.)
     const [effects, quench] = r.splice(-2);
-    expect(r).toEqual([['hobgoblin', 'goblin'], 100, 100, 50, 5, 90, 0, true]);
+    expect(r).toEqual([['mountain_dwarf', 'dwarf'], 100, 100, 50, 5, 90, 0, true]);
     expect(effects).toMatchObject({quench:0, heals:2.5, rests:0});
     expect(effects.satiates).toBeCloseTo(25 * (1 - Math.exp(-1)), 9);
     expect(quench).toBeCloseTo(25 * (1 - Math.exp(-0.2)), 9);

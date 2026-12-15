@@ -1310,8 +1310,9 @@
                 p.inventory = {items:[]};
                 return;
             }
+            // (Its species', or its traits': see Characters.templateOf)
             const species = pkg.species.get(p.species),
-                corpse = species?.corpse ?? DEFAULT_CORPSE,
+                corpse = this.templateOf(p).corpse ?? DEFAULT_CORPSE,
                 ground = this.groundAt(p.x, p.y, true),
                 had = p.inventory?.items ?? [];
             p.inventory = {items:[]};

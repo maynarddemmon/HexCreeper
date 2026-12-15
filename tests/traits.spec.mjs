@@ -2,7 +2,7 @@
     species, named by its species, backgrounds, profile and itself; each had once, their
     values added (immunities combined as chances), ranges rolled once for each creature. */
 import {test, expect} from '@playwright/test';
-import {startGame, readData, SHEET_TITLE, T} from './helpers.mjs';
+import {startGame, clearBoard, readData, SHEET_TITLE, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -290,4 +290,56 @@ test('traits train and favor skills: a species\', as it\'s made; one gained late
         return out;
     });
     expect(r).toEqual({made:[true, false], creation:false, gained:[true, true], lost:[false, true, true], old:false});
+});
+
+test('a sub-species\' statsAdj replaces its parent\'s stat by stat, and adjusts its own stats too (Maynard, 12-14)', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
+        hc.species.define({
+            ...data.species,
+            stocky:{name:'Stocky', stats:{str:[3, 10, 18], agl:[3, 10, 18]}, statsAdj:{str:[0, 2, 0], agl:[0, 2, 0]},
+                slotsAdj:2},
+            runty:{extends:'stocky', name:'Runty', stats:{agl:[3, 5, 18]}, statsAdj:{str:0}}
+        });
+        const of = id => (s => ({str:s.base.str, agl:s.base.agl, slots:s.slots}))(hc.species.get(id));
+        done([of('stocky'), of('runty')]);
+    })));
+    // (Runty: str not adjusted, its own; agl its own 5, the parent's +2 on it; slots inherited)
+    expect(r).toEqual([{str:12, agl:12, slots:10}, {str:10, agl:7, slots:10}]);
+});
+
+test('traits can give a natural attack, the skill it\'s made with and the corpse left; foods can be by trait (Maynard, 12-14)', async ({page}) => {
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, cake = hc.items.get('mold_cake');
+        hc.traits.define({
+            clawed:{name:'Clawed', damage:{slashing:[1, 6]}, attackSkill:'claws', corpse:'husk'},
+            mold_eater:{name:'Mold Eater', resistance:{'poison.mold':1}}
+        });
+        // (A profile's traits, over its species' own bite and small corpse)
+        hc.enemies.get('goblin').traits = ['clawed'];
+        const gob = g.addPiece('core', 'enemy', 5, 0, null, 'goblin');
+        // (Unarmed: a goblin may have a dagger)
+        gob.inventory.items = [];
+        cake.satiates = {mold_eater:77, '*':5};
+        const out = {damage:gob.damage, skill:g.attackSkill(gob, null), corpse:g.templateOf(gob).corpse,
+            // (A human, as it is, not as hungry as yours is)
+            satiates:[gob, {species:'human'}].map(q => g.consumeEffects(q, cake).satiates)};
+        g.leaveRemains(gob);
+        out.remains = g.groundAt(5, 0)?.inventory.items.map(it => it.kind);
+        return out;
+    });
+    expect(r).toEqual({damage:{slashing:[1, 6]}, skill:'claws', corpse:'husk', satiates:[77, 5], remains:['husk']});
+});
+
+test('the data: a hobgoblin is goblin kin, not a goblin: a goblinoid\'s bite, its own stats as written', async ({page}) => {
+    const real = readData('entities.json5', {real:true}).species;
+    const r = await page.evaluate(real => new Promise(done => hc.maps.loadIndex(data => {
+        hc.species.define({...data.species, ...real});
+        const s = hc.species.get('hobgoblin');
+        done({damage:s.damage, skill:s.attackSkill, traits:hc.app.game.speciesTraits('hobgoblin').map(t => t.id),
+            str:[s.ranges.str[0], s.base.str, s.ranges.str[1]], agl:[s.ranges.agl[0], s.base.agl, s.ranges.agl[1]]});
+    })), real);
+    expect(real.hobgoblin.extends).toBeUndefined();
+    expect(r).toEqual({damage:{piercing:[1, 4]}, skill:'bite', traits:['creature_medium', 'goblinoid', 'mold_eater', 'carrion_eater'],
+        str:real.hobgoblin.stats.str, agl:real.hobgoblin.stats.agl});
 });

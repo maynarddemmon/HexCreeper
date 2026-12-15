@@ -5,7 +5,8 @@
 	// match (see js/hc/model/Traits.js): a species, a background, an enemy's profile or a
 	// piece itself has a list of them, "traits":["mold_eater"]. Each has a "name" and a
 	// "description" (to describe the creature with), and can give:
-	//   - bases for a creature's "height", "slots" and "stats", as a species' (below): a
+	//   - bases for a creature's "height", "slots", "stats", "damage" (its natural attack),
+	//     "attackSkill" and "corpse", as a species' (below): a
 	//     species' own over its traits' (a later trait's over an earlier one's), stat by
 	//     stat; traits it has from elsewhere (its backgrounds', its profile's, its own)
 	//     over those;
@@ -41,6 +42,19 @@
 				"dex":[3, 10, 18]
 			}
 		},
+		"creature_small":{
+			"name":"Small Creature",
+			"description":"A creature of smallish height.",
+			"corpse":"small_corpse",
+			"height":[0.9, 1.1],
+			"slots":7,
+			"stats":{
+				"str":[3, 7, 16],
+				"agl":[3, 12, 18],
+				"con":[3, 10, 18],
+				"dex":[3, 11, 18]
+			}
+		},
 		"build_stout":{
 			"name":"Stout",
 			"description":"A creature of stout build.",
@@ -68,6 +82,15 @@
 				"agl":[0, 1, 0]
 			}
 		},
+		// What goblins and hobgoblins share (Maynard, 12-14): a bite, and a stomach for mold
+		// and carrion
+		"goblinoid":{
+			"name":"Goblinoid",
+			"description":"Kin of the goblins: a mouthful of sharp teeth, and a stomach for mold and carrion.",
+			"traits":["mold_eater", "carrion_eater"],
+			"damage":{"piercing":[1, 4]},
+			"attackSkill":"bite"
+		},
 		"mold_eater":{
 			"name":"Mold Eater",
 			"description":"Mold that would be toxic to most other beings is a nutritious meal for this creature.",
@@ -93,7 +116,12 @@
 	// chance it ignores damage, by damage type ({"cold":100}), a profile's and its traits'
 	// on top (combined as chances). "traits": its traits (see above), which can give its
 	// "height", "slots" and "stats" under its own, and adjust them, as can its own
-	// "heightAdj", "slotsAdj" and "statsAdj" (see above). "slots": how many stacks it can carry (8 if
+	// "heightAdj", "slotsAdj" and "statsAdj" (see above). A sub-species' "statsAdj" replaces
+	// its parent's stat by stat (each stat's whole three; {"str":0} to undo one), and its
+	// "heightAdj" and "slotsAdj" its parent's; adjustments go on top of a species' own
+	// "stats" too, so a sub-species that sets its stats still has its parent's adjustments
+	// (Maynard, 12-14: what kindred species share is better a trait, which can be taken
+	// away). "slots": how many stacks it can carry (8 if
 	// neither it nor its traits give them; see the carryCapacity rule), which a background's "slotsAdj" changes. "playable": whether you can choose it for a character (false if not
 	// given). "backgrounds": the backgrounds it can go with (any, if not given). "corpse":
 	// the item it leaves when it dies, holding all it had (see items.json5: "corpse" if not
@@ -198,41 +226,31 @@
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
-			"height":[0.9, 1.1],
-			"corpse":"small_corpse",
+			"traits":["creature_small"],
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
 			"stats":{
-				"str":[3, 7,  16],
-				"agl":[3, 12, 18],
-				"con":[3, 10, 18],
-				"dex":[3, 11, 18],
 				"int":[3, 10, 18],
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
-			},
-			"slots":7
+			}
 		},
 		"gnome":{
 			"body":[{"kind":"blood", "count":2000}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
-			"height":[0.9, 1.1],
-			"corpse":"small_corpse",
+			"traits":["creature_small"],
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
 			"stats":{
-				"str":[3, 7,  16],
 				"agl":[3, 10, 18],
-				"con":[3, 10, 18],
-				"dex":[3, 11, 18],
 				"int":[3, 12, 18],
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
 			},
-			"slots":8
+			"slotsAdj":1
 		},
 		"half_elf":{
 			"body":[{"kind":"blood", "count":4800}],
@@ -272,44 +290,43 @@
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
+			"traits":["creature_small", "goblinoid"],
 			"image":{"count":4},
-			"height":[1.0, 1.3],
+			"heightAdj":[0.1, 0.2],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
-			"corpse":"small_corpse",
-			"damage":{"piercing":[1, 4]},
-			// (Mold cake and rotten food don't hurt them: Maynard, 12-13)
-			"traits":["mold_eater", "carrion_eater"],
-			"attackSkill":"bite",
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"agl":[3, 0, 0],
+				"con":[1, -2, -4],
+				"dex":[1, -1, -2]
+			},
 			"stats":{
-				"str":[4, 8, 14],
-				"agl":[6, 12, 18],
-				"con":[4, 8, 14],
-				"dex":[4, 10, 16],
 				"int":[3, 6, 12],
 				"wis":[3, 8, 14],
 				"wil":[3, 6, 12],
 				"cha":[3, 6, 12]
-			},
-			"slots":5
+			}
 		},
 		"hobgoblin":{
 			"body":[{"kind":"blood", "count":5500}],
-			"extends":"goblin",
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
+			// (Goblin kin, not a goblin: see goblinoid. Maynard, 12-14)
+			"traits":["creature_medium", "goblinoid"],
 			"image":{"count":4},
-			"height":[1.5, 1.8],
+			"heightAdj":[0, -0.2],
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"corpse",
 			"stats":{
 				"str":[6, 11, 17],
 				"agl":[4, 10, 16],
 				"con":[5, 11, 16],
+				"dex":[4, 10, 16],
 				"int":[4, 9,  14],
+				"wis":[3, 8,  14],
 				"wil":[4, 10, 15],
 				"cha":[3, 7,  13]
-			},
-			"slots":8
+			}
 		},
 		"kobold":{
 			"body":[{"kind":"blood", "count":2000}],

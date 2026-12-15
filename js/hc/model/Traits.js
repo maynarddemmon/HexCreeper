@@ -10,6 +10,10 @@
             height       meters, or [min, max] (each creature's somewhere in it)
             slots        the stacks it can carry
             stats        {stat:[min, base, max] (or [min, max])}, stat by stat
+            damage       its natural attack, dice by damage type (Maynard, 12-14: a
+                         goblinoid's bite, {"piercing":[1, 4]}), whole
+            attackSkill  the skill it attacks with, unarmed (bite, claws)
+            corpse       the item it leaves when it dies (small_corpse)
         A species' own are over its traits' (a later trait's over an earlier one's), and
         the traits a creature has from elsewhere (its backgrounds', its profile's, its
         own) over its species' (see composeAttrs).
@@ -60,12 +64,12 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, STATS, isObj, rollBetween, check:{nat, pos}} = pkg,
+    const {Subtypes, STATS, isObj, rollBetween, check:{nat, pos, natRange}} = pkg,
         
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
         // The attributes a trait (or a species) can give a base for, and adjust
-        BASES = ['height', 'slots', 'stats'],
+        BASES = ['height', 'slots', 'stats', 'damage', 'attackSkill', 'corpse'],
         ADJS = ['heightAdj', 'slotsAdj', 'statsAdj'],
         
         // Whether v is a range of numbers ok says are good ([min, max], in order)
@@ -83,6 +87,12 @@
             entries for a Problems' all (see Check.js): a trait's or a species' (not its
             stats, without stats: it says what's wrong with each itself). */
         attrChecks = (entry, {stats = true} = {}) => [
+            ['damage', entry.damage === undefined || pkg.Damage.isMap(entry.damage, natRange, {types:true}),
+                'should be dice by damage type ({"slashing":[1, 8]})'],
+            ['attackSkill', entry.attackSkill === undefined || (typeof entry.attackSkill === 'string' && !!entry.attackSkill),
+                'should be a skill\'s id'],
+            ['corpse', entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse),
+                'should be an item\'s id (or "none")'],
             ['height', entry.height === undefined || isValue(entry.height, pos), 'should be ' + pos.says + ', or [min, max]'],
             ['slots', entry.slots === undefined || nat(entry.slots), 'should be ' + nat.says],
             ['stats', !stats || entry.stats === undefined || isStatMap(entry.stats, pkg.isStatRange),
@@ -250,7 +260,7 @@
             layers = [...ids.filter(id => own.has(id)).map(attrs), entry, ...ids.filter(id => !own.has(id)).map(attrs)],
             adjs = [entry, ...ids.map(attrs)],
             {heightAdj:_h, slotsAdj:_s, statsAdj:_st, ...out} = entry;
-        for (const f of ['height', 'slots']) {
+        for (const f of ['height', 'slots', 'damage', 'attackSkill', 'corpse']) {
             const from = layers.findLast(a => a[f] !== undefined);
             if (from) out[f] = from[f];
         }
