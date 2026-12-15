@@ -48,7 +48,8 @@ test('the simulator\'s hero can have any background: a hunter shoots, a thief th
         });
     expect(hunter[0].hero).toMatch(/^human .*hunter: .*short bow/);
     expect(hunter[0].shots).toBeGreaterThan(0);
-    expect(thief[0].hero).toMatch(/^human .*thief: .*dagger/);
+    // (Its dagger in a small scabbard: Maynard, 12-16)
+    expect(thief[0].hero).toMatch(/^human .*thief: .*small scabbard/);
     expect(thief[0].shots).toBeGreaterThan(0);
     expect(thief[0].theirShots).toBeGreaterThan(0);
     await expect(run({groups:['goblin'], fights:1, background:'clan_smith'})).rejects.toThrow(/clan_smith/);

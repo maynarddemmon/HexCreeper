@@ -1,6 +1,6 @@
 /* global give */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, T, TEST_RULES} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, T, TEST_RULES, invRow, invBtn, pick} from './helpers.mjs';
 
 /*  What equipping takes of a piece's stats (an equip's requires: see Equipment.statMisfit).
     The core is at (0, 0), alone, with stats of 10 and plenty of points. */
@@ -26,7 +26,7 @@ test('requires parses min, max, hardMin and hardMax of any of the eight stats, a
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         const define = requires => {
             try {
-                hc.items.define({...data.items, t:{name:'t', material:'steel', volume:1, equip:{slot:'weapon', requires}}});
+                hc.items.define({...data.items, t:{name:'t', material:'steel', volume:1, equipsInto:['hold'], equip:{requires}}});
             } catch {
                 return null;
             }
@@ -106,7 +106,7 @@ test('armor its stats slip past the hardMin of stays on, weighing twice as much'
         const worn = g.inventoryTotals(c).weight;
         c.stats.con = 9;
         g.afterPlayerAction();
-        return [!!shirt.equipped, g.inventoryTotals(c).weight - worn, g.itemWeight(shirt) * g.gameMap.rules.equippedWeight,
+        return [!!shirt.equipped, g.inventoryTotals(c).weight - worn, g.itemWeight(shirt) * (g.gameMap.rules.misfitWeight - 1),
             g.isWornMisfit(c, shirt)];
     });
     expect(r[0]).toBe(true);
@@ -126,7 +126,7 @@ test('armor outside its min takes from defense', async ({page}) => {
     expect(r).toBe(-6);
 });
 
-test('the Inventory dialog says why it can\'t be equipped, and shows what\'s short in red', async ({page}) => {
+test('the Inventory says why it can\'t be equipped, and shows what\'s short in red', async ({page}) => {
     await setUp(page);
     const ids = await page.evaluate(() => {
         const g = hc.app.game;
@@ -134,8 +134,12 @@ test('the Inventory dialog says why it can\'t be equipped, and shows what\'s sho
         return {sword:give('greatsword').id, bow:give('short_bow').id};
     });
     await page.keyboard.press('i');
-    const equip = id => page.locator(`[data-item="${id}"][data-action="equip"]`);
-    await expect(equip(ids.sword)).toHaveAttribute('title', T('inv-why-stats', T('misfit-min', 'Strength', 11, null, 10)));
-    await expect(equip(ids.bow)).not.toHaveClass(/disabled/);
-    await expect(page.locator(`[title="${T('tip-misfit', T('misfit-min', 'Dexterity', 12, null, 10))}"]`)).toBeVisible();
+    await pick(page, ids.sword);
+    await expect(invBtn(page, ids.sword, 'equip')).toHaveAttribute('title', T('inv-why-stats', T('misfit-min', 'Strength', 11, null, 10)));
+    await pick(page, ids.bow);
+    await expect(invBtn(page, ids.bow, 'equip')).not.toHaveClass(/disabled/);
+    // (What's short: its card's, in red, and its row's tooltip)
+    const short = T('tip-misfit', T('misfit-min', 'Dexterity', 12, null, 10));
+    await expect(page.locator(`.hc-rag-card[data-card="${ids.bow}"] p.bad`)).toHaveText(short);
+    await expect(invRow(page, ids.bow).locator('.label')).toHaveAttribute('title', new RegExp('^' + short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });

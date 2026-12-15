@@ -1,5 +1,10 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE} from './helpers.mjs';
+import fs from 'fs';
+import path from 'path';
+import {
+    startGame, clearBoard, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE, ROOT, invRow, invBtn, pick,
+    openMenu, menuItem
+} from './helpers.mjs';
 
 /*  Items and inventories (see Items.js). Tests add their own item kinds to the data's:
     "pebble" (1 g, 1 cm³, stacks of 3), "brick" (1 kg, 500 cm³) and "box" (holds 2
@@ -66,8 +71,10 @@ test('an inventory\'s limits: capacity (a stack each), weight and volume; nothin
         g.gameMap.rules.carryVolume = '1999';
         out.push(g.addProblem(c, box));
         g.gameMap.rules.carryVolume = '1000000';
-        g.gameMap.rules.carryCapacity = '0';
+        // (No room of its own: nowhere to carry it, no hand to hold it in, Maynard, 12-15)
+        c.dollMissing = ['doll/chest/arm#0', 'doll/chest/arm#1'];
         out.push(g.addProblem(c, box));
+        delete c.dollMissing;
         return out;
     });
     expect(r).toEqual(['weight', '', '', 'capacity', 'capacity', 2, 'loop', '', 'capacity', 'weight', 104, 104, 'volume', 'capacity']);
@@ -123,12 +130,14 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
         const g = hc.app.game,
             jerky = Array.from({length:30}, (_, i) => g.countOf(g.addPiece('core', 'enemy', 3 + i, 5, null, 'goblin'), 'mold_cake')),
             reaver = g.addPiece('core', 'enemy', 0, 9, null, 'hobgoblin_reaver');
-        return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind)];
+        return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind),
+            g.findItem(reaver, reaver.inventory.items.find(it => it.kind === 'belt_pouch').inventory.items.find(it => it.kind === 'dagger')?.id)?.holder.kind];
     });
     // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background, before its
-    // own (Maynard, 12-14: a background's a trait); not its food, which the data tunes.)
+    // own (Maynard, 12-14: a background's a trait); not its food, which the data tunes. Its
+    // dagger in its belt pouch, its canteen in its free hand: Maynard, 12-15.)
     expect(r.slice(0, 2)).toEqual([0, 2]);
-    expect(r[2]).toEqual(['canteen', 'dagger', 'long_sword', 'belt_pouch']);
+    expect(r.slice(2)).toEqual([['long_sword', 'belt_pouch', 'canteen'], 'belt_pouch']);
 });
 
 test('placing a piece spends gold from what its parent carries first, then the others\'', async ({page}) => {
@@ -234,7 +243,7 @@ test('weights and volumes show in the Units preference\'s units', async ({page})
     expect(r).toEqual(['2.36 kg', '0.3 L', '66.5 kg', '5.2 lb', '2.5 gal']);
 });
 
-test('the Inventory dialog (I) lists what your piece carries and what\'s on the ground, what\'s in things shown with ▸; Take takes it', async ({page}) => {
+test('the Inventory (I) shows what your piece carries and what\'s on the ground, what\'s in things shown with ▸; Take takes it', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const ids = await page.evaluate(() => {
@@ -246,31 +255,35 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
         g.addItem(g.groundAt(c.x, c.y, true), corpse);
         g.setGold(12);
         g.keepsTurn = () => true;   // (So the turn doesn't end once no piece has the points)
-        return {dagger:dagger.id, corpse:corpse.id};
+        return {dagger:dagger.id, corpse:corpse.id, gold:c.inventory.items.find(it => it.kind === 'gold_coin').id};
     });
     await page.keyboard.press('i');
-    const dialog = page.locator('body');
-    await expect(dialog.getByText(INVENTORY_TITLE)).toBeVisible();
-    await expect(dialog.getByText('12 gold coins')).toBeVisible();
-    await expect(dialog.getByText('goblin corpse')).toBeVisible();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    // (What it carries, in its list; what's on its own hex, selected at first, in that's)
+    await expect(invRow(page, ids.gold)).toContainText('12 gold coins');
+    await expect(invRow(page, ids.corpse)).toContainText('goblin corpse');
     // What's in the corpse shows once it's expanded, and hides again.
-    const btn = (id, action) => page.locator(`[data-item="${id}"][data-action="${action}"]`);
-    await expect(dialog.getByText('dagger', {exact:true}).filter({visible:true})).toHaveCount(0);
-    await btn(ids.corpse, 'toggle').click();
-    await expect(dialog.getByText('dagger', {exact:true}).filter({visible:true})).toBeVisible();
-    await btn(ids.corpse, 'toggle').click();
-    await expect(dialog.getByText('dagger', {exact:true}).filter({visible:true})).toHaveCount(0);
+    const toggle = page.locator(`[data-toggle="${ids.corpse}"]`);
+    await expect(invRow(page, ids.dagger)).toHaveCount(0);
+    await toggle.click();
+    await expect(invRow(page, ids.dagger)).toBeVisible();
+    await toggle.click();
+    await expect(invRow(page, ids.dagger)).toHaveCount(0);
     // (The corpse keeps whether it's expanded.)
     expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.groundAt(0, 0), id).item.expanded, ids.corpse)).toBe(false);
-    await btn(ids.corpse, 'toggle').click();
-    // The corpse is too heavy (66.5 kg); the dagger in it can be taken.
-    await expect(btn(ids.corpse, 'take')).toHaveClass(/disabled/);
-    await expect(btn(ids.corpse, 'take')).toHaveAttribute('title', T('inv-why-weight'));
-    await expect(btn(ids.dagger, 'take')).toHaveAttribute('title', 'Take dagger (as much as it can carry), for 0.25 action points.');
-    await btn(ids.dagger, 'take').click();
-    // It's carried now, to drop.
-    await expect(btn(ids.dagger, 'drop')).toHaveAttribute('aria-label', T('btn-drop'));
-    await expect(btn(ids.dagger, 'drop')).toHaveAttribute('title', 'Drop dagger on the ground here, for 0.15 action points.');
+    await toggle.click();
+    // The corpse is too heavy (66.5 kg); the dagger in it can be taken (each its card's Take).
+    await invRow(page, ids.corpse).click();
+    await expect(invBtn(page, ids.corpse, 'take')).toHaveClass(/disabled/);
+    await expect(invBtn(page, ids.corpse, 'take')).toHaveAttribute('title', T('inv-why-weight'));
+    await invRow(page, ids.dagger).click();
+    await expect(invBtn(page, ids.dagger, 'take')).toHaveAttribute('title', 'Take dagger (as much as it can carry), for 0.25 action points.');
+    await invBtn(page, ids.dagger, 'take').click();
+    // It's carried now, held (the gold in the other hand: nothing else to carry them in,
+    // Maynard, 12-15), to drop.
+    await pick(page, ids.dagger);
+    await expect(invBtn(page, ids.dagger, 'drop')).toHaveText(T('btn-drop'));
+    await expect(invBtn(page, ids.dagger, 'drop')).toHaveAttribute('title', 'Drop dagger (held, right hand) on the ground here, for 0.15 action points.');
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().ap)).toBe(75);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -278,7 +291,7 @@ test('the Inventory dialog (I) lists what your piece carries and what\'s on the 
     });
     expect(r).toEqual([['gold_coin', 'dagger'], 0]);
     await button(page, CLOSE).click();
-    await expect(dialog.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
 });
 
 test('pointing at a cell with things on the ground says what they are', async ({page}) => {
@@ -406,41 +419,36 @@ test('containers and what\'s in them are saved', async ({page}) => {
     expect(r).toEqual([true, ['dagger', '5 gold coins']]);
 });
 
-test('the Inventory dialog: containers near, Transfer\'s Here, and it stays open as turns end', async ({page}) => {
+test('the Inventory: the containers near, each on its hex, a shut one saying so; Move, then Esc, moves nothing; it stays open as turns end', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const ids = await putContainers(page, true);
     await page.keyboard.press('i');
-    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
-    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
-    await expect(page.getByText('Chest (east)')).toBeVisible();
-    await expect(page.getByText(T('inv-shut'))).toBeVisible();
-    // A container fixture's ▾ hides what's in it, and it keeps that.
-    await expect(page.getByText('belt pouch', {exact:true})).toBeVisible();
-    await btn('data-holder="fixture:0,0"', 'toggle').click();
-    await expect(page.getByText('belt pouch', {exact:true})).toHaveCount(0);
-    expect(await page.evaluate(() => hc.app.game.fixtureAt(0, 0).expanded)).toBe(false);
-    await btn('data-holder="fixture:0,0"', 'toggle').click();
-    await expect(page.getByText('dagger', {exact:true}).filter({visible:true})).toHaveCount(0);
-    // Transfer the pouch: each place it could go has a Here; Esc leaves the transfer.
-    await btn(`data-item="${ids.pouch}"`, 'transfer').click();
-    await expect(page.getByText(T('inv-moving', readName('items.json5', 'items', 'belt_pouch')))).toBeVisible();
-    await expect(btn('data-holder="fixture:1,0"', 'here')).toHaveAttribute('title', T('inv-why-nowhere'));
-    await expect(btn('data-holder="fixture:0,0"', 'here')).toHaveAttribute('title', T('inv-why-there'));
+    const table = page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')), {exact:true});
+    // (The piece's own hex, selected at first: the table under it, the pouch on it)
+    await expect(table).toBeVisible();
+    await expect(invRow(page, ids.pouch)).toBeVisible();
+    // (East: the chest, shut, what's in it not shown)
+    await page.locator('[data-hex="1"]').click();
+    await expect(page.getByText('Chest (east)', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('inv-shut'), {exact:true})).toBeVisible();
+    await expect(invRow(page, ids.dagger)).toHaveCount(0);
+    // The pouch: Move, then Esc, which stops it, the dialog staying open
+    await page.locator('[data-hex="-1"]').click();
+    await invRow(page, ids.pouch).click();
+    const move = invBtn(page, ids.pouch, 'move');
+    await move.click();
+    await expect(move).toHaveText(T('btn-rag-unmove'));
     await page.keyboard.press('Escape');
-    await expect(page.getByText(T('inv-moving', readName('items.json5', 'items', 'belt_pouch')))).toHaveCount(0);
-    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
-    await btn(`data-item="${ids.pouch}"`, 'transfer').click();
-    await btn('data-holder="piece"', 'here').click();
-    // That used the core's last points, so the turn ended: still open, a turn on.
-    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeVisible();
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        return [g.turn, c.inventory.items.map(it => it.kind)];
-    });
-    expect(r).toEqual([2, ['belt_pouch']]);
+    await expect(move).toHaveText(T('btn-rag-move'));
+    await expect(table).toBeVisible();
+    // Taken: that used the core's last points, so the turn ended: still open, a turn on.
+    await invBtn(page, ids.pouch, 'take').click();
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBe(2);
+    await expect(table).toBeVisible();
+    expect(await page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.map(it => it.kind))).toEqual(['belt_pouch']);
     await button(page, CLOSE).click();
-    await expect(page.getByText(T('inv-fixture-here', readName('environs.json5', 'fixtures', 'table')))).toBeHidden();
+    await expect(table).toBeHidden();
 });
 
 test('what\'s on the ground next to a piece can be got at, all of it, and things put there', async ({page}) => {
@@ -469,7 +477,7 @@ test('what\'s on the ground next to a piece can be got at, all of it, and things
     expect(r).toEqual([['near:1,0@1'], true, true, false, '', '', true, true, 'weight']);
 });
 
-test('Transfer offers the open ground next to the piece, with nothing on it too, as somewhere to put things', async ({page}) => {
+test('the open ground next to the piece, with nothing on it too, is somewhere to put things: a hex to Move something to', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -487,21 +495,21 @@ test('Transfer offers the open ground next to the piece, with nothing on it too,
             .filter(t => t.ref.startsWith('near:')).map(t => t.ref + (t.empty ? ' empty' : ''));
         return {plain:near(), empty:near({empty:true})};
     });
-    // (Not there unless asked for: the Inventory asks while transferring)
+    // (Not there unless asked for: the Inventory asks, for its hexes)
     expect(r.plain).toEqual([]);
     expect(r.empty).toEqual(['near:1,-1 empty', 'near:1,0 empty', 'near:0,1 empty', 'near:-1,1 empty', 'near:0,-1 empty']);
     await page.keyboard.press('i');
-    const here = page.locator('[data-holder^="near:"][data-action="here"]');
-    await expect(page.getByText('dagger', {exact:true})).toBeVisible();
-    await expect(here).toHaveCount(0);
-    await page.locator(`[data-item="${id}"][data-action="transfer"]`).click();
-    await expect(here).toHaveCount(5);
-    await page.locator('[data-holder="near:1,0"][data-action="here"]').click();
+    // (Every hex but the wall's takes what's put there: the piece's own, and five round it)
+    await expect(page.locator('[data-hex][data-drop^="hex:"]')).toHaveCount(6);
+    await expect(page.locator('[data-hex="4"]')).not.toHaveAttribute('data-drop', /./);
+    await pick(page, id);
+    await invBtn(page, id, 'move').click();
+    await page.locator('[data-hex="1"]').click();
     expect(await page.evaluate(() => hc.app.game.groundAt(1, 0)?.inventory.items.map(it => it.kind))).toEqual(['dagger']);
-    // (Out of the Transfer, the ground east shows, with the dagger on it; the rest doesn't)
-    await expect(here).toHaveCount(0);
-    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')))).toBeVisible();
-    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-2')))).toHaveCount(0);
+    // (East, selected: its ground, with the dagger on it)
+    await page.locator('[data-hex="1"]').click();
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')), {exact:true})).toBeVisible();
+    await expect(invRow(page, id)).toBeVisible();
 });
 
 test('a flask can be drunk from as it is', async ({page}) => {
@@ -521,20 +529,34 @@ test('a flask can be drunk from as it is', async ({page}) => {
     expect(r).toEqual(['empty', true, 0, true]);
 });
 
-test('I closes the Inventory dialog', async ({page}) => {
+test('I opens the Inventory and closes it; Shift+I does neither (Maynard, 12-16: it\'s free); the piece\'s menu\'s Inventory opens it', async ({page}) => {
     await startGame(page);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.selectedId = g.playerCoreId;
+        hc.app.centerOn(false);
+    });
+    const title = page.getByText(INVENTORY_TITLE);
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(title).toBeVisible();
+    await page.keyboard.press('Shift+I');
+    await expect(title).toBeVisible();
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(title).toBeHidden();
+    await page.keyboard.press('Shift+I');
+    await expect(title).toBeHidden();
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(title).toBeVisible();
+    await page.keyboard.press('i');
+    await openMenu(page);
+    await menuItem(page, T('btn-inventory')).click();
+    await expect(title).toBeVisible();
 });
 
-test('stepping into a chest opens it (an action) and its inventory, and never breaks it; open, just the inventory', async ({page}) => {
+test('stepping into a chest opens it (an action) and the Inventory, at its hex, what\'s first in it selected; never breaks it; open, just the Inventory', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await putContainers(page, true);
+    const ids = await putContainers(page, true);
     await page.evaluate(() => {
         const g = hc.app.game;
         g.gameMap.rules.apPool = '3';
@@ -547,15 +569,21 @@ test('stepping into a chest opens it (an action) and its inventory, and never br
         return [f.state.open, f.hp, c.ap, c.x, c.y];
     });
     const [, hp] = await chest();
-    const title = page.getByText(INVENTORY_TITLE);
+    const title = page.getByText(INVENTORY_TITLE),
+        opened = async () => {
+            await expect(title).toBeVisible();
+            // (East's: the chest, and its dagger, selected, its card's Take)
+            await expect(page.getByText('Chest (east)', {exact:true})).toBeVisible();
+            await expect(invRow(page, ids.dagger)).toHaveClass(/\bsel\b/);
+            await expect(invBtn(page, ids.dagger, 'take')).toBeVisible();
+        };
     await page.mouse.click(...await cellOnPage(page, 1, 0));
-    await expect(title).toBeVisible();
-    await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
+    await opened();
     expect(await chest()).toEqual([true, hp, 200, 0, 0]);
     await page.keyboard.press('i');
     await expect(title).toBeHidden();
     await page.mouse.click(...await cellOnPage(page, 1, 0));    // open already: no points
-    await expect(title).toBeVisible();
+    await opened();
     expect(await chest()).toEqual([true, hp, 200, 0, 0]);
 });
 
@@ -578,12 +606,12 @@ test('an inventory lists what\'s equipped first, then by category', async ({page
     ]);
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    // (Each row's name, without a container's count)
-    const rows = await page.locator('.myt-ItemRow [data-label] > span:first-child').allTextContents();
+    // (Each row's name, in what it carries)
+    const rows = await page.locator('.hc-rag-area.items .hc-rag-lrow .label').allTextContents();
     expect(rows.map(t => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
 });
 
-test('the Inventory dialog\'s headings sort every section, what\'s equipped first and what\'s in a thing under it',
+test('the Inventory\'s headings sort every list, what\'s equipped first and what\'s in a thing under it',
     async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -614,9 +642,9 @@ test('the Inventory dialog\'s headings sort every section, what\'s equipped firs
         const g = hc.app.game, c = g.getPlayerCore(),
             all = [...c.inventory.items, ...c.inventory.items.flatMap(it => it.inventory?.items ?? [])],
             byId = new Map(all.map(it => [String(it.id), it.kind]));
-        return [...document.querySelectorAll('.myt-ItemRow')].map(r => byId.get(r.querySelector('[data-item]').dataset.item));
+        return [...document.querySelectorAll('.hc-rag-area.items .hc-rag-lrow')].map(r => byId.get(r.dataset.item));
     });
-    const sortBy = id => page.locator(`[data-sort="${id}"]`).first().click();
+    const sortBy = id => page.locator(`.hc-rag-area.items [data-sort="${id}"]`).click();
     await sortBy('weight');
     await expect.poll(kinds).toEqual(expected.weight);
     await sortBy('name');
@@ -626,27 +654,27 @@ test('the Inventory dialog\'s headings sort every section, what\'s equipped firs
     await page.keyboard.press('i');
     await page.keyboard.press('i');
     await expect.poll(kinds).toEqual(expected.name);
-    // The pouch shows how many things are in it, of the most it holds; the chain shirt, what it counts
-    // for, equipped, what it is in its tooltip.
+    // The pouch shows how many things are in it, of the most it holds; the chain shirt, its
+    // weight, all of it (Maynard, 12-15: no easing, equipped), no tooltip.
     const shown = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), {formatWeight} = hc,
             pouch = c.inventory.items.find(it => it.kind === 'belt_pouch'),
             shirt = c.inventory.items.find(it => it.kind === 'chain_shirt');
         return {
-            count:'1/' + g.inventoryLimits(pouch).capacity,
-            eased:formatWeight(g.itemWeight(shirt) * g.gameMap.rules.equippedWeight),
+            count:'1/' + g.inventoryLimits(pouch).capacity, pouch:pouch.id,
             full:formatWeight(g.itemWeight(shirt)), shirt:shirt.id
         };
     });
-    await expect(page.locator('.myt-ItemRow [data-label]', {hasText:'belt pouch'})).toContainText(shown.count);
-    await expect(page.getByText(shown.eased, {exact:true})).toHaveAttribute('title', T('tip-inv-eased', shown.full));
-    // What's equipped can't be dropped or transferred (it's unequipped first).
-    await expect(page.locator(`[data-item="${shown.shirt}"][data-action="unequip"]`)).toBeVisible();
-    await expect(page.locator(`[data-item="${shown.shirt}"]:is([data-action="drop"], [data-action="transfer"])`))
-        .toHaveCount(0);
+    await expect(invRow(page, shown.pouch)).toContainText(shown.count);
+    await expect(invRow(page, shown.shirt).locator('.num').first()).toHaveText(shown.full);
+    await expect(invRow(page, shown.shirt).locator('.num').first()).not.toHaveAttribute('title', /./);
+    // What's equipped can't be dropped (it's unequipped first).
+    await pick(page, shown.shirt);
+    await expect(invBtn(page, shown.shirt, 'unequip')).toBeVisible();
+    await expect(invBtn(page, shown.shirt, 'drop')).toHaveCount(0);
 });
 
-test('Space in the Inventory dialog ends the turn, and it stays open; no button takes Space', async ({page}) => {
+test('Space in the Inventory ends the turn, and it stays open; no button takes Space', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const turn = () => page.evaluate(() => hc.app.game.turn);
@@ -662,7 +690,7 @@ test('Space in the Inventory dialog ends the turn, and it stays open; no button 
     await expect(page.getByText(SHEET_TITLE)).toHaveCount(0);
 });
 
-test('the Inventory dialog keeps its scroll after an action', async ({page}) => {
+test('the Inventory\'s lists keep their scroll after an action', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await page.evaluate(() => {
@@ -673,21 +701,21 @@ test('the Inventory dialog keeps its scroll after an action', async ({page}) => 
     });
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    // (What scrolls: the dialog's content)
-    const scrollTop = (to = null) => page.evaluate(to => {
-        const e = [...document.querySelectorAll('.myt-InventoryDialog *')]
-            .find(d => getComputedStyle(d).overflowY === 'auto' && d.scrollHeight > d.clientHeight);
-        if (to != null) e.scrollTop = to;
-        return e.scrollTop;
-    }, to);
-    const top = await scrollTop(100000);
+    // (What's on the hex: its own area, scrolled to its bottom)
+    const area = page.locator('.hc-rag-area.hex-items'),
+        scrollTop = () => area.evaluate(el => el.scrollTop);
+    await area.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+    });
+    const top = await scrollTop();
     expect(top).toBeGreaterThan(50);
-    await page.locator('[data-action="take"]').last().click();
+    await area.locator('.hc-rag-lrow').last().click();
+    await page.locator('.hc-rag-area.hex-item [data-act="take"]').click();
     await expect.poll(() => page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.length)).toBeGreaterThan(0);
     expect(await scrollTop()).toBeGreaterThan(top - 60);
 });
 
-test('H and I switch between the Inventory dialog and the character sheet; H closes the sheet', async ({page}) => {
+test('H and I switch between the Inventory and the character sheet; H closes the sheet', async ({page}) => {
     await startGame(page);
     const inventory = page.getByText(INVENTORY_TITLE);
     await page.keyboard.press('i');
@@ -710,21 +738,22 @@ test('H and I switch between the Inventory dialog and the character sheet; H clo
     await expect(inventory).toBeHidden();
 });
 
-test('the Inventory dialog lists all that\'s on the ground next to the piece, not just corpses', async ({page}) => {
+test('the Inventory shows all that\'s on the ground next to the piece, not just corpses, on its hex', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await page.evaluate(() => {
-        const g = hc.app.game, ground = g.groundAt(1, 0, true);
-        g.addItem(ground, g.makeItem('dagger'), true);
-        g.addItem(ground, g.makeItem('canteen'), true);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, ground = g.groundAt(1, 0, true), dagger = g.makeItem('dagger'), canteen = g.makeItem('canteen');
+        g.addItem(ground, dagger, true);
+        g.addItem(ground, canteen, true);
+        return [dagger.id, canteen.id];
     });
     await page.keyboard.press('i');
-    await expect(page.getByText('On the ground (east)')).toBeVisible();
-    await expect(page.getByText('dagger', {exact:true}).last()).toBeVisible();
-    await expect(page.getByText('canteen', {exact:true}).last()).toBeVisible();
+    await page.locator('[data-hex="1"]').click();
+    await expect(page.getByText('On the ground (east)', {exact:true})).toBeVisible();
+    for (const id of ids) await expect(invRow(page, id)).toBeVisible();
 });
 
-test('taking, dropping or transferring some of a stack: how many is asked (all, with Shift)', async ({page}) => {
+test('taking, dropping or moving some of a stack: how many is asked (all, with Shift)', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -740,8 +769,9 @@ test('taking, dropping or transferring some of a stack: how many is asked (all, 
     });
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    // Drop: asked, starting at all of them; typed over
-    await page.locator(`[data-item="${id}"][data-action="drop"]`).click();
+    // Drop (its card's): asked, starting at all of them; typed over
+    await pick(page, id);
+    await invBtn(page, id, 'drop').click();
     await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
     const input = page.locator('[data-qty=""]');
     await expect(input).toHaveValue('100');
@@ -749,7 +779,7 @@ test('taking, dropping or transferring some of a stack: how many is asked (all, 
     await page.keyboard.press('Enter');
     expect(await counts()).toEqual([70, 30]);
     // ▲ and the arrow keys step it; Esc does nothing
-    await page.locator(`[data-item="${id}"][data-action="drop"]`).click();
+    await invBtn(page, id, 'drop').click();
     await page.locator('[data-qty="one"]').click();
     await page.locator('[data-qty="more"]').click();
     await input.press('Shift+ArrowUp');
@@ -762,20 +792,22 @@ test('taking, dropping or transferring some of a stack: how many is asked (all, 
         const g = hc.app.game, c = g.getPlayerCore();
         return g.groundAt(c.x, c.y).inventory.items[0].id;
     });
-    await page.locator(`[data-item="${ground}"][data-action="take"]`).click({modifiers:['Shift']});
+    await pick(page, ground);
+    await invBtn(page, ground, 'take').click({modifiers:['Shift']});
     expect(await counts()).toEqual([100, 0]);
-    // Transfer: asked once there's somewhere (Here: no more than fit there)
+    // Move, then where it goes: asked once there's somewhere (no more than fit there)
     expect(await page.evaluate(id => hc.app.game.moveCount(hc.app.game.getPlayerCore(), id, 'ground'), id))
         .toEqual({count:100, fits:100});
-    await page.locator(`[data-item="${id}"][data-action="transfer"]`).click();
-    await page.locator('[data-holder="ground"][data-action="here"]').click();
-    await expect(page.getByText(T('dlg-qty-transfer'))).toBeVisible();
+    await pick(page, id);
+    await invBtn(page, id, 'move').click();
+    await page.locator('[data-hex="-1"]').click();
+    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
     await page.keyboard.type('5');
     await page.keyboard.press('Enter');
     expect(await counts()).toEqual([95, 5]);
 });
 
-test('the Inventory dialog gets the focus back once the quantity dialog hides; a row lightens under the pointer', async ({page}) => {
+test('the Inventory gets the focus back once the quantity dialog hides; a row lightens under the pointer', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -786,17 +818,17 @@ test('the Inventory dialog gets the focus back once the quantity dialog hides; a
     });
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    const drop = page.locator(`[data-item="${id}"][data-action="drop"]`),
-        bg = () => drop.evaluate(el => getComputedStyle(el.closest('.hc-inv-row')).backgroundColor);
+    const row = invRow(page, id), lighter = () => row.evaluate(el => getComputedStyle(el).backgroundImage);
     await page.mouse.move(0, 0);
-    const before = await bg();
-    await drop.hover();
-    expect(await bg()).not.toBe(before);
-    await drop.click();
+    expect(await lighter()).toBe('none');
+    await row.hover();
+    expect(await lighter()).not.toBe('none');
+    await row.click();
+    await invBtn(page, id, 'drop').click();
     await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(page.getByText(T('dlg-qty-drop'))).toBeHidden();
-    // (Esc now closes the Inventory dialog: the focus is in it)
+    // (Esc now closes the Inventory: the focus is in it)
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
@@ -817,4 +849,62 @@ test('walking an inventory: each item, at any depth, before what\'s in it', asyn
         return out;
     });
     expect(r).toEqual(['belt_pouch in holder', 'vial in belt_pouch', 'liquid in vial', 'dart in belt_pouch', 'rag in holder']);
+});
+
+test('every item kind has an icon (Maynard, 12-16): its own, else its subcategory\'s, else its category\'s, each an SVG in img/icons; one with none, a box', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, icon = kind => g.inventoryIcon(g.makeItem(kind));
+        return {
+            kinds:hc.items.list().filter(k => k.category !== 'doll').map(k => [k.id, k.inventoryIcon]),
+            some:Object.fromEntries([
+                'dagger', 'long_sword', 'club', 'quarterstaff', 'spear', 'dart', 'sling', 'short_bow', 'crossbow', 'pickaxe',
+                'arrow', 'sling_stone', 'bolt', 'leather_armor', 'leather_boots', 'chain_shirt', 'iron_helm', 'wooden_shield',
+                'canteen', 'flask', 'mushroom_jerky', 'bandage', 'tinker_kit', 'rock', 'pebbles', 'backpack', 'small_sack',
+                'quiver', 'robe', 'gold_coin', 'small_corpse', 'bones',
+                'small_scabbard', 'huge_scabbard', 'crossbow_holster', 'silver_ring', 'gold_ring', 'brooch'
+            ].map(k => [k, icon(k)])),
+            none:g.inventoryIcon({kind:'no_such_thing'})
+        };
+    });
+    expect(r.kinds.filter(([, name]) => !name)).toEqual([]);
+    expect([...new Set([...r.kinds.map(([, name]) => name), 'package'])]
+        .filter(name => !fs.existsSync(path.join(ROOT, 'img', 'icons', name + '.svg')))).toEqual([]);
+    expect(r.some).toEqual({
+        // (Weapons by subcategory; a pickaxe its own)
+        dagger:'dagger', long_sword:'sword', club:'club', quarterstaff:'staff', spear:'spear', dart:'dart', sling:'sling',
+        short_bow:'bow-arrow', crossbow:'crossbow', pickaxe:'pickaxe',
+        // (Ammo by its subcategory: stone, arrow, bolt)
+        arrow:'arrow', sling_stone:'stone', bolt:'bolt',
+        // (Armor by subcategory; boots and a helm their own)
+        leather_armor:'padded-coat', leather_boots:'boot', chain_shirt:'breastplate', iron_helm:'helm', wooden_shield:'shield',
+        canteen:'droplet', flask:'flask-round', mushroom_jerky:'muffin', bandage:'bandage', tinker_kit:'wrench', rock:'stone',
+        pebbles:'granules', backpack:'backpack', small_sack:'sack', quiver:'quiver', robe:'shirt', gold_coin:'coins',
+        // (What extends a corpse, its category's)
+        small_corpse:'skull', bones:'bone',
+        // (Sheaths their own; jewelry a ring, by its category, a brooch its own: Maynard, 12-16)
+        small_scabbard:'scabbard', huge_scabbard:'scabbard', crossbow_holster:'holster', silver_ring:'ring', gold_ring:'ring',
+        brooch:'brooch'
+    });
+    expect(r.none).toBe('package');
+});
+
+test('the Inventory\'s rows have each thing\'s icon before its name, its type the icon\'s tooltip; there\'s no Type column (Maynard, 12-16)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), dagger = g.makeItem('dagger'), arrows = g.makeItem('arrow', 5);
+        c.inventory.items = [];
+        g.addItem(c, dagger, true);
+        g.addItem(g.groundAt(c.x, c.y, true), arrows, true);
+        return {dagger:dagger.id, arrows:arrows.id};
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    const icon = id => invRow(page, id).locator('.hc-item-icon');
+    await expect(icon(ids.dagger)).toHaveAttribute('style', /icons\/dagger\.svg/);
+    await expect(icon(ids.dagger)).toHaveAttribute('title', T('cat-weapon'));
+    await expect(icon(ids.arrows)).toHaveAttribute('style', /icons\/arrow\.svg/);
+    await expect(icon(ids.arrows)).toHaveAttribute('title', T('cat-ammo'));
+    await expect(page.getByText('Type', {exact:true})).toHaveCount(0);
 });

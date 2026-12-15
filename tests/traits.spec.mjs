@@ -15,8 +15,8 @@ const TRY = {
     tough:{name:'Tough', description:'Hard to hurt.', resistance:{fire:1, PHYSICAL:1}, armor:{PHYSICAL:2}},
     warded:{name:'Warded', description:'Half the cold passes it by.', immunities:{cold:50}},
     frost_born:{name:'Frost Born', description:'Born of ice.', immunities:{cold:90}},
-    strong:{name:'Strong', description:'Strong.', statsAdj:{str:[0, 2, 1], agl:-1}, slotsAdj:1, heightAdj:[0.1, 0.3]},
-    giant:{name:'Giant', description:'Huge.', height:[3, 4], slots:20, stats:{str:[10, 15, 25]}}
+    strong:{name:'Strong', description:'Strong.', statsAdj:{str:[0, 2, 1], agl:-1}, heightAdj:[0.1, 0.3]},
+    giant:{name:'Giant', description:'Huge.', height:[3, 4], stats:{str:[10, 15, 25]}}
 };
 
 test('the data: mold and rotten food don\'t hurt goblins, ogres and their like, by their traits; a hobgoblin has a goblin\'s', async ({page}) => {
@@ -113,36 +113,36 @@ test('traits add: resistance, armor; immunities combine as chances; a range is r
     });
 });
 
-test('traits give bases for height, slots and stats, under a species\' own; and adjust them, as a species can (Maynard, 12-14)', async ({page}) => {
+test('traits give bases for height and stats, under a species\' own; and adjust them, as a species can (Maynard, 12-14)', async ({page}) => {
     // (The data's species, not the tests')
     const real = readData('entities.json5', {real:true}).species;
     const r = await page.evaluate(real => new Promise(done => hc.maps.loadIndex(data => {
         hc.species.define({...data.species, ...real});
         done(Object.fromEntries(['human', 'dwarf', 'mountain_dwarf', 'elf', 'wood_elf'].map(id => {
             const s = hc.species.get(id);
-            return [id, {height:s.heightRange, slots:s.slots, str:[s.ranges.str[0], s.base.str, s.ranges.str[1]],
+            return [id, {height:s.heightRange, str:[s.ranges.str[0], s.base.str, s.ranges.str[1]],
                 agl:[s.ranges.agl[0], s.base.agl, s.ranges.agl[1]], con:s.base.con}];
         })));
     })), real);
     expect(real.human.traits).toEqual(['creature_medium']);
     expect(r).toEqual({
         // (A medium creature's)
-        human:{height:[1.5, 2], slots:10, str:[3, 10, 18], agl:[3, 10, 18], con:10},
-        // (Stout: str 1 more, agl 1 less, a slot more; 0.4–0.5 m shorter; its own con)
-        dwarf:{height:[1.1, 1.5], slots:11, str:[3, 11, 18], agl:[3, 9, 18], con:11},
+        human:{height:[1.5, 2], str:[3, 10, 18], agl:[3, 10, 18], con:10},
+        // (Stout: str 1 more, agl 1 less; 0.4–0.5 m shorter; its own con)
+        dwarf:{height:[1.1, 1.5], str:[3, 11, 18], agl:[3, 9, 18], con:11},
         // (Extra stout, not stout; its own con)
-        mountain_dwarf:{height:[1.1, 1.5], slots:11, str:[3, 12, 18], agl:[3, 8, 18], con:12},
+        mountain_dwarf:{height:[1.1, 1.5], str:[3, 12, 18], agl:[3, 8, 18], con:12},
         // (Sleight; its own con; 0.1 m shorter)
-        elf:{height:[1.4, 1.9], slots:9, str:[3, 9, 18], agl:[3, 11, 18], con:9},
+        elf:{height:[1.4, 1.9], str:[3, 9, 18], agl:[3, 11, 18], con:9},
         // (Its own agl, adjusted as an elf's)
-        wood_elf:{height:[1.4, 1.9], slots:9, str:[3, 9, 18], agl:[3, 13, 18], con:9}
+        wood_elf:{height:[1.4, 1.9], str:[3, 9, 18], agl:[3, 13, 18], con:9}
     });
 });
 
 test('a creature\'s own traits, its backgrounds\' and its profile\'s give bases over its species\', and adjust them', async ({page}) => {
     const r = await page.evaluate(TRY => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            look = p => ({height:g.standingHeightOf(p), slots:g.slotsOf(p), str:g.statRange(p, 'str'), agl:g.statRange(p, 'agl')}),
+            look = p => ({height:g.standingHeightOf(p), str:g.statRange(p, 'str'), agl:g.statRange(p, 'agl')}),
             before = look(c);
         hc.traits.define(TRY);
         // (Your core: a human 1.7 m tall; its stats as they go, from its base ones)
@@ -168,15 +168,15 @@ test('a creature\'s own traits, its backgrounds\' and its profile\'s give bases 
         hc.enemies.get('goblin').traits = ['giant'];
         return {before, strong, giant, baseline, tallest:g.enemyHeight('goblin'), str, agl};
     }, TRY);
-    const slots = r.before.slots, [str] = r.str, [agl] = r.agl;
+    const [str] = r.str, [agl] = r.agl;
     // (Strong: 2 more str, 1 less agl; a giant: str from 15, not 10, so 5 more; strong
     // lost, 2 less; the giant lost, back where it was)
     expect(r.str).toEqual([str, str + 2, str + 7, str + 5, str]);
     expect(r.agl).toEqual([agl, agl - 1, agl]);
     expect(r).toEqual({...r,
-        before:{height:1.7, slots, str:[3, 18], agl:[3, 18]},
-        strong:{height:r.strong.height, slots:slots + 1, str:[3, 19], agl:[2, 17]},
-        giant:{height:r.giant.height, slots:21, str:[10, 26], agl:[2, 17]},
+        before:{height:1.7, str:[3, 18], agl:[3, 18]},
+        strong:{height:r.strong.height, str:[3, 19], agl:[2, 17]},
+        giant:{height:r.giant.height, str:[10, 26], agl:[2, 17]},
         baseline:15, tallest:4
     });
     expect(r.strong.height).toBeGreaterThanOrEqual(1.8);
@@ -296,15 +296,14 @@ test('a sub-species\' statsAdj replaces its parent\'s stat by stat, and adjusts 
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         hc.species.define({
             ...data.species,
-            stocky:{name:'Stocky', stats:{str:[3, 10, 18], agl:[3, 10, 18]}, statsAdj:{str:[0, 2, 0], agl:[0, 2, 0]},
-                slotsAdj:2},
+            stocky:{name:'Stocky', stats:{str:[3, 10, 18], agl:[3, 10, 18]}, statsAdj:{str:[0, 2, 0], agl:[0, 2, 0]}},
             runty:{extends:'stocky', name:'Runty', stats:{agl:[3, 5, 18]}, statsAdj:{str:0}}
         });
-        const of = id => (s => ({str:s.base.str, agl:s.base.agl, slots:s.slots}))(hc.species.get(id));
+        const of = id => (s => ({str:s.base.str, agl:s.base.agl}))(hc.species.get(id));
         done([of('stocky'), of('runty')]);
     })));
-    // (Runty: str not adjusted, its own; agl its own 5, the parent's +2 on it; slots inherited)
-    expect(r).toEqual([{str:12, agl:12, slots:10}, {str:10, agl:7, slots:10}]);
+    // (Runty: str not adjusted, its own; agl its own 5, the parent's +2 on it)
+    expect(r).toEqual([{str:12, agl:12}, {str:10, agl:7}]);
 });
 
 test('traits can give a natural attack, the skill it\'s made with and the corpse left; foods can be by trait (Maynard, 12-14)', async ({page}) => {
@@ -347,9 +346,11 @@ test('the data: a hobgoblin is goblin kin, not a goblin: a goblinoid\'s bite, it
 test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made, before an enemy\'s own, the best weapon equipped; what\'s innate in its body, with the trait', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), kinds = list => list.map(it => it.kind).sort();
+        // (What's innate in a body: not its blood sac, Maynard, 12-15)
+        const g = hc.app.game, c = g.getPlayerCore(), kinds = list => list.map(it => it.kind).sort(), innate = it => it.kind !== 'body_fluid';
         // (A kind that's part of a creature: claws)
-        hc.items.byId.set('claws_small', {...hc.items.get('dagger'), id:'claws_small', name:'small claws', innate:true});
+        hc.items.byId.set('claws_small', {...hc.items.get('dagger'), id:'claws_small', name:'small claws', innate:true,
+            equipsInto:[['hand.claws']], role:'hand', hands:0});
         hc.traits.define({
             clawed:{name:'Clawed', items:[{kind:'claws_small', count:2}]},
             armed:{name:'Armed', items:['long_sword', 'claws_small']},
@@ -362,15 +363,17 @@ test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made
             out = {
                 carried:['dagger', 'long_sword'].map(k => gob.inventory.items.some(it => it.kind === k)),
                 weapon:!!g.equippedIn(gob, 'weapon') && g.equippedIn(gob, 'weapon') === g.bestWeapon(gob),
-                body:gob.body.inventory.items.filter(it => !g.isLiquid(it)).map(it => [it.kind, it.count, it.fromTrait])
+                // (On its hands, while there's one free: see Dolls.js)
+                body:gob.body.inventory.items.filter(innate).map(it => [it.kind, it.count, it.fromTrait]),
+                on:gob.body.inventory.items.filter(innate).map(it => it.at?.[0] ?? null)
             };
         // (Gained later: what's innate, not its gear; lost, what's innate goes)
         const had = kinds(c.inventory.items);
         g.gainTrait(c, 'clawed');
         g.gainTrait(c, 'kit');
-        out.gained = [kinds(c.inventory.items).join() === had.join(), kinds(c.body.inventory.items.filter(it => !g.isLiquid(it)))];
+        out.gained = [kinds(c.inventory.items).join() === had.join(), kinds(c.body.inventory.items.filter(innate))];
         g.loseTrait(c, 'clawed');
-        out.lost = kinds(c.body.inventory.items.filter(it => !g.isLiquid(it)));
+        out.lost = kinds(c.body.inventory.items.filter(innate));
         // (A species' traits' gear, for a character too)
         hc.species.get('human').traits = ['kit'];
         const kid = g.addPiece('core', 'player', 1, 0, c.id);
@@ -386,11 +389,12 @@ test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made
         carried:[true, true], weapon:true,
         // (Each its own: a dagger's kind, so it wears, and doesn't stack)
         body:[['claws_small', 1, 'armed'], ['claws_small', 1, 'clawed'], ['claws_small', 1, 'clawed']],
+        on:['doll/chest/arm#0/hand|hand.*|0', 'doll/chest/arm#1/hand|hand.*|0', null],
         gained:[true, ['claws_small', 'claws_small']], lost:[], kit:true, corpse:[false, true]
     });
 });
 
-test('an innate item kind isn\'t a fluid, nor what holds things', async ({page}) => {
+test('an innate item kind isn\'t a fluid; it can hold things (a pocket: Maynard, 12-15)', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         hc.items.define({
             ...data.items,
@@ -400,5 +404,5 @@ test('an innate item kind isn\'t a fluid, nor what holds things', async ({page})
         });
         done(['fang', 'ooze', 'pouch_of_flesh'].map(id => hc.items.get(id)?.innate ?? null));
     })));
-    expect(r).toEqual([true, null, null]);
+    expect(r).toEqual([true, null, true]);
 });

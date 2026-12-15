@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -190,7 +190,7 @@ test('vitals are saved: needs, HP in hundredths, and what changes their max', as
     expect(r).toEqual([1234, 0.75, [{type:'wound', value:-50, description:'A cut.'}], 1.5]);
 });
 
-test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async ({page}) => {
+test('the Inventory eats, drinks and fills; the sheet shows needs', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await pinNeeds(page);
@@ -205,14 +205,16 @@ test('the Inventory dialog eats, drinks and fills; the sheet shows needs', async
         return {flask:flask.id, jerky:jerky.id};
     });
     await page.keyboard.press('i');
-    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`);
-    // (The stream, in its cell's section: see InventoryControl, sourceOf)
+    // (The stream, in its cell's section, on its hex: see InventoryControl, sourceOf)
+    await page.locator('[data-hex="1"]').click();
     await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')), {exact:true})).toBeVisible();
     await expect(page.getByText(T('inv-source-named', 'Stream', T('inv-source', 'water')), {exact:true})).toBeVisible();
-    await expect(btn(`data-item="${ids.jerky}"`, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
-    await btn(`data-item="${ids.flask}"`, 'fill').click();
-    await expect(page.getByText('0.25 L water')).toBeVisible();
-    await btn('data-holder="source:1,0"', 'drink').click();
+    await pick(page, ids.jerky);
+    await expect(invBtn(page, ids.jerky, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
+    await pick(page, ids.flask);
+    await invBtn(page, ids.flask, 'fill').click();
+    await expect(page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'})).toBeVisible();
+    await page.locator('[data-act="drinkFrom"][data-ref="source:1,0"]').click();
     await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
     await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
     // 20, less the ticks for the points spent (0.5 fill, 0.25 drink: 0.04), then +25 from the
@@ -353,7 +355,8 @@ test('the Inventory says a range, and what\'s critical: "HP +2–4 (critical)", 
         return a.id;
     });
     await page.keyboard.press('i');
-    await expect(page.locator(`[data-item="${id}"][data-action="eat"]`)).toHaveAttribute('title',
+    await pick(page, id);
+    await expect(invBtn(page, id, 'eat')).toHaveAttribute('title',
         'Eat crawler stalk (a bite: hunger +15.8, HP +2–4 (critical), burn 1–5, disease 1–5 (critical, 35% to avoid)), for 0.25 action points.');
 });
 

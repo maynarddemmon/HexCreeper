@@ -49,7 +49,7 @@
             }
         });
     
-    /*  A cell of a grid's row (a myt.Grid's: see InventoryDialog.js and CharacterSheet.js),
+    /*  A cell of a grid's row (a myt.Grid's: see CharacterSheet.js),
         ROW_HEIGHT high: a View with a text that fits it (addText: see Fitted). */
     pkg.GridCell = new JSClass('GridCell', View, {
         include: [Fitted],

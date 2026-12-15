@@ -42,7 +42,8 @@ test('the bombers: a kobold and a goblin with glass flasks of acid; kobolds in p
         const g = hc.app.game,
             out = ['kobold_bomber', 'goblin_bomber'].map(id => {
                 const e = enemy(id, 5, 0),
-                    bombs = e.inventory.items.filter(it => g.isBomb(it)),
+                    // (To hand: in a bandolier, a kobold's, Maynard, 12-15)
+                    bombs = g.throwables(e).filter(it => g.isBomb(it)),
                     kit = g.enemyKits(e).find(k => k.item && g.isBomb(k.item));
                 g.removePiece(e);
                 return {
@@ -138,11 +139,11 @@ test('what a flask would splash where it lands: the cell and the ring round it, 
 test('a bomber throws a flask of acid at your piece from out of reach: it breaks, splashing it, and leaves the acid round it', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), e = enemy('kobold_bomber', 4, 0),
-            before = e.inventory.items.filter(it => g.isBomb(it)).length,
+            before = g.throwables(e).filter(it => g.isBomb(it)).length,
             hp = g.hpOf(c);
         g.playerWait();
         return {
-            at:[e.x, e.y], thrown:before - e.inventory.items.filter(it => g.isBomb(it)).length,
+            at:[e.x, e.y], thrown:before - g.throwables(e).filter(it => g.isBomb(it)).length,
             burnt:g.combatLog.some(l => l.kind === 'gas' && l.d.core && l.gas === 'acid'), lost:hp - g.hpOf(c),
             acid:[[0, 0], [1, 0], [-1, 0]].map(([x, y]) => (g.liquidOn(x, y)?.fluids.acid_powder ?? 0) > 0)
         };

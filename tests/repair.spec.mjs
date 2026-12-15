@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, readData, T} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, readData, T, invBtn, pick} from './helpers.mjs';
 
 /*  Repairing what wears: Weaponsmithing, Armorsmithing and Tinkering, with a kit as far as
     good, at a forge from broken and up to perfect. See js/hc/model/Repair.js. With the
@@ -91,17 +91,18 @@ test('at a forge: no kit, from broken, and up to perfect', async ({page}) => {
     expect(r).toEqual(['Forge', true, 1, 'short sword (battered)', true, 100, undefined, true, 50]);
 });
 
-test('the Inventory dialog repairs, saying how likely and with what', async ({page}) => {
+test('the Inventory repairs, saying how likely and with what', async ({page}) => {
     const id = await page.evaluate(() => {
         window.carry('weaponsmith_kit', 100, 2);
         return window.carry('long_sword', 60).id;
     });
     await page.keyboard.press('i');
-    const btn = page.locator(`[data-item="${id}"][data-action="repair"]`);
+    await pick(page, id);
+    const btn = invBtn(page, id, 'repair');
     await expect(btn).toHaveAttribute('title', T('tip-repair', 'long sword (fair)', 'good', 100, 'Weaponsmithing',
         T('repair-using', "weaponsmith's kit"), 1));
     await btn.click();
     expect(await page.evaluate(id => hc.app.game.durabilityOf(hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item), id))
         .toBe(75);
-    await expect(page.locator(`[data-item="${id}"][data-action="repair"]`)).toHaveCount(1);
+    await expect(invBtn(page, id, 'repair')).toHaveCount(1);
 });

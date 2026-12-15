@@ -167,7 +167,7 @@ test('the character block: given ones whether they fit or not, picks from fewer 
     expect(r.bad).toEqual([null, null, null, null, null]);
 });
 
-test('a new character has what its block gives, the picked first; each one\'s items in turn, the first to equip a slot keeping it', async ({page}) => {
+test('a new character has what its block gives, the picked first; each one\'s items in turn, the first to equip a slot keeping it, what\'s left at its feet', async ({page}) => {
     const r = await withData(page, () => {
         hc.backgrounds.define({
             ...Object.fromEntries(hc.backgrounds.list().map(b => [b.id, {name:b.name, playable:b.playable}])),
@@ -184,12 +184,15 @@ test('a new character has what its block gives, the picked first; each one\'s it
         const c = g.getPlayerCore();
         return {
             problem, backgrounds:c.backgrounds,
-            items:c.inventory.items.map(it => it.kind + (it.equipped ? '*' : ''))
+            // (~: only held, to carry it, Maynard, 12-15: the kit has nothing else to carry it
+            // in; what there's no hand for left at its feet, !, Maynard, 12-16)
+            items:c.inventory.items.map(it => it.kind + (it.held ? '~' : it.equipped ? '*' : '')),
+            feet:g.groundAt(c.x, c.y)?.inventory.items.map(it => it.kind + (it.left ? '!' : ''))
         };
     });
     expect(r).toEqual({
         problem:'', backgrounds:[{id:'kit', picked:false}, {id:'fencer', picked:true}],
-        items:['club*', 'flask', 'long_sword']
+        items:['club*', 'flask~'], feet:['long_sword!']
     });
 });
 

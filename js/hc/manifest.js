@@ -11,7 +11,7 @@ JS.Packages(file => {
         CONTROL_ROOT = HC_ROOT + 'control/';
     
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
-        'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.EQUIP_SLOTS','hc.MAX_INCREMENT',
+        'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.MAX_INCREMENT',
         'hc.NEEDS','hc.VITAL_UNIT',
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.MODIFIER_WEARINESS',
@@ -63,7 +63,7 @@ JS.Packages(file => {
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.durability','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.dolls','hc.Slots','hc.durability','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -106,7 +106,7 @@ JS.Packages(file => {
         'hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING'
     );
     file(MODEL_ROOT + 'Traits.js').provides('hc.Traits','hc.traits','hc.isTraitList','hc.warnTraits','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange','hc.parseTrait','hc.traitById','hc.expandTraits','hc.checkTraitLoops').requires(
-        'hc.Subtypes','hc.check','hc.Damage','hc.STATS'
+        'hc.Subtypes','hc.check','hc.Damage','hc.STATS','hc.Slots'
     );
     file(MODEL_ROOT + 'Characters.js').provides('hc.Characters','hc.species','hc.backgrounds','hc.enemies').requires(
         'hc.Subtypes','hc.Damage','hc.Items','hc.isTraitList','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange','hc.parseTrait','hc.traitById','hc.expandTraits'
@@ -133,10 +133,11 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Schedule.js').provides('hc.Schedule');
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes','hc.Schedule');
+    file(MODEL_ROOT + 'Dolls.js').provides('hc.Dolls','hc.dolls','hc.Slots').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.EQUIP_SLOTS','hc.MAX_INCREMENT','hc.Decayable','hc.attrs','hc.STAT_VARS'
+        'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.MAX_INCREMENT','hc.Decayable','hc.Slots','hc.attrs','hc.STAT_VARS'
     );
-    file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items');
+    file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items','hc.Slots','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Reach.js').provides('hc.Reach').requires('hc.Items','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Eating.js').provides('hc.Eating').requires('hc.Items','hc.VITAL_UNIT','hc.STAT_VARS','hc.attrs');
     file(MODEL_ROOT + 'Flasks.js').provides('hc.Flasks').requires('hc.Items');
@@ -167,7 +168,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
     file(MODEL_ROOT + 'Spawners.js').provides('hc.Spawners').requires('hc.LocalizedSpawnGenerator');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Digging','hc.Prone','hc.Harms','hc.Risks','hc.Durability','hc.Repair','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Digging','hc.Prone','hc.Harms','hc.Risks','hc.Durability','hc.Repair','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.NEEDS','hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS'
     );
@@ -196,9 +197,10 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'QuantityDialog.js').provides('hc.QuantityDialog').requires(
         'hc.ModalDialog','hc.ThreeColFooter','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.Spacer'
     );
-    file(VIEW_ROOT + 'InventoryDialog.js').provides('hc.InventoryDialog').requires(
-        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.QuantityDialog','hc.GridCell','hc.GridHeading',
-        'hc.Bar'
+    // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
+    // the list it was)
+    file(VIEW_ROOT + 'RagdollDialog.js').provides('hc.RagdollDialog').requires(
+        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.QuantityDialog'
     );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
@@ -209,8 +211,9 @@ JS.Packages(file => {
     
     // The App's workings, split out of it (see App.js)
     file(CONTROL_ROOT + 'AutoPilot.js').provides('hc.AutoPilot').requires('hc.view');
+    file(CONTROL_ROOT + 'RagdollControl.js').provides('hc.ragdollOptions').requires('hc.view','hc.Slots');
     file(CONTROL_ROOT + 'InventoryControl.js').provides('hc.InventoryControl').requires(
-        'hc.view','hc.InventoryDialog','hc.ITEM_GOLD'
+        'hc.view','hc.RagdollDialog','hc.ragdollOptions','hc.ITEM_GOLD'
     );
     
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).
@@ -219,6 +222,6 @@ JS.Packages(file => {
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.InventoryDialog','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
     );
 });

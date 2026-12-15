@@ -10,8 +10,7 @@
     that goes down to 0 should say so). It has a base "damage", [min, max] ([1, 4] if
     not given), "attackSkill", the skill it attacks with without a weapon (Unarmed if not
     given: Bite, say; see Skills.js), "butchered" (what butchering its corpse gives: see
-    SkillUses.js), "slots", how many stacks it can carry (15 if not given: see
-    Items.inventoryLimits), is "playable" (true or false: false if not given) if you can choose it
+    SkillUses.js), is "playable" (true or false: false if not given) if you can choose it
     for a character, and may have "backgrounds", the ids of the backgrounds it can go
     with (any, if not given), and "corpse", the item kind it leaves when it dies ("corpse"
     if not given; "none" for nothing: see Items.js). Entries can extend others (a sub-species: see
@@ -24,7 +23,7 @@
     unless it says otherwise (null for none), its own id the name if it doesn't give one.
     
     A background (`backgrounds`) is where a creature comes from: a trait of type
-    "background" (Maynard, 12-14: see Traits.js; its statsAdj, slotsAdj, trained,
+    "background" (Maynard, 12-14: see Traits.js; its statsAdj, trained,
     favored, traits and the rest as any trait's), with what only a background has:
     "playable" (false if not given) if you can choose it for a character, and maybe
     "species", the ids of the species it can go with (any, if not given). Its "items"
@@ -105,7 +104,7 @@
             base:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
             and immunities (by damage type, or null: see Damage.js), traits (a list: see
             Traits.js), height (meters, typical: half way in its range) and heightRange
-            ([min, max]: Maynard, 12-14), slots, playable, backgrounds:[ids] or null,
+            ([min, max]: Maynard, 12-14), playable, backgrounds:[ids] or null,
             raw: the entry as the data has it, for creatures with more traits (see
             templateFor),
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
@@ -113,7 +112,7 @@
             made of, a material's id (flesh, if not given: an iron golem's, iron; its hardness
             is how hard it is to what's thrown at it, see Attacks.hardnessAt), images: the paths
             of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
-            saying why in at (a Problems: see Check.js). Its height, slots and stats are
+            saying why in at (a Problems: see Check.js). Its height and stats are
             what its own and its traits' bases and adjustments come to (Maynard, 12-14: see
             Traits.composeAttrs), with those of more (lists of traits: a creature's from
             elsewhere, see templateFor) too. */
@@ -129,7 +128,7 @@
                 }
             }
             if (!good) return null;
-            entry = pkg.composeAttrs(entry, more, {height:DEFAULT_HEIGHT, slots:DEFAULT_SLOTS, stat:DEFAULT_STAT});
+            entry = pkg.composeAttrs(entry, more, {height:DEFAULT_HEIGHT, stat:DEFAULT_STAT});
             const ranges = {},
                 base = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE,
@@ -151,7 +150,6 @@
                 ['resistance', isAmounts],
                 ['immunities', isImmunities],
                 ['butchered', butchered !== undefined, 'should be {difficulty, items}'],
-                ['slots', entry.slots === undefined || isNatNum(entry.slots), 'should be ' + nat.says],
                 ['height', heightRange.length === 2 && heightRange.every(pos) && heightRange[0] <= heightRange[1],
                     'should be ' + pos.says + ', or [min, max] of them'],
                 ['corpse', optText],
@@ -171,12 +169,14 @@
             }
             return ok ? {
                 ranges, base, damage:structuredClone(damage), resistance:structuredClone(entry.resistance ?? null),
-                immunities:structuredClone(entry.immunities ?? null), slots:entry.slots ?? DEFAULT_SLOTS,
+                immunities:structuredClone(entry.immunities ?? null),
                 playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
                 attackSkill:entry.attackSkill ?? null, butchered, body, images,
                 height:(heightRange[0] + heightRange[1]) / 2, heightRange:[...heightRange],
-                material:entry.material ?? 'flesh', traits:[...entry.traits ?? []], raw
+                material:entry.material ?? 'flesh', traits:[...entry.traits ?? []], raw,
+                // (Its body's parts and its size: see Dolls.js)
+                doll:entry.doll ?? pkg.Slots.DEFAULT_DOLL, size:entry.size ?? pkg.Slots.DEFAULT_SIZE
             } : null;
         },
         
@@ -212,7 +212,6 @@
         
         DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, base, max]
         DEFAULT_DAMAGE = {bludgeoning:[1, 4]}, // a species' base damage, if it doesn't give one
-        DEFAULT_SLOTS = 8,          // a species' slots, if it nor its traits give them
         DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
         FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({}, '')},
@@ -223,7 +222,7 @@
         
         /*  The species with this id (the fallback's, if there's none) as a creature with
             more traits than its own is (more: lists of them, its backgrounds', its
-            profile's, its own: see Traits.js): its height, slots and stats with theirs
+            profile's, its own: see Traits.js): its height and stats with theirs
             worked in (see parseSpecies); the species itself if none of them (named, or
             taken away) gives a base or adjustment, or it doesn't make sense. */
         templateFor = (speciesId, more) => {
@@ -341,14 +340,9 @@
             return {...templateFor(speciesId, [...backgroundIds.map(id => [id]), ...more]).base};
         },
         
-        /*  How many stacks piece p can carry, by its kind (the carryCapacity rule's slots:
-            see Items.inventoryLimits): its species' slots, with its traits' (its
-            backgrounds' slotsAdj too: see templateOf). */
-        slotsOf: function(p) {return this.templateOf(p).slots;},
-        
         /*  Piece p's species as it is for p, with the traits it has from elsewhere (its
-            backgrounds', its profile's, its own: Maynard, 12-14) worked into its height,
-            slots and stats (see templateFor, Traits.js). */
+            backgrounds', its profile's, its own: Maynard, 12-14) worked into its height
+            and stats (see templateFor, Traits.js). */
         templateOf: function(p) {
             return templateFor(p.species, [
                 ...(p.backgrounds ?? []).map(b => [b.id]),
@@ -527,6 +521,8 @@
             }
             this.rollItems(p, more, this.rngFor('items', p.id), worn);
             this.equipAll(p);
+            // (The rest where it carries things, in hand if there's nowhere else: Maynard, 12-15)
+            this.settleCarried(p);
         },
         
         /*  A piece of yours as character ch would be in block (characterBlock, if not

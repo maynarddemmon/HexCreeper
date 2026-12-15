@@ -194,6 +194,7 @@
                     game.addItem(hero, game.makeItem(kind, Number(count)), true);
                 }
                 game.equipAll(hero);
+                game.settleCarried(hero); // (the rest where it carries things: Maynard, 12-15)
             }
             // (Its weapon's skill, trained and favored, unless told otherwise: a bow's, not
             // what it would hit with next to it)

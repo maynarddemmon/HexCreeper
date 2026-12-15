@@ -1,8 +1,8 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, INVENTORY_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, INVENTORY_TITLE, invRow, invBtn} from './helpers.mjs';
 
 /*  Your pieces next to one another: what each carries, in reach of the other (see
-    Reach.reachHolders), and the Inventory dialog's Nearby Party. */
+    Reach.reachHolders), and in the Inventory, each on its hex. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -53,23 +53,26 @@ test('a transfer can\'t take the piece it goes to past the most it can carry (in
     expect(r).toEqual(['', 2, 'weight']);
 });
 
-test('the Inventory dialog shows your pieces next to it under Nearby Party, each with what it carries', async ({page}) => {
-    await page.evaluate(() => {
-        const g = hc.app.game, a = g.pieceAt(1, 0);
-        g.addItem(a, g.makeItem('dagger'), true);
-        g.addItem(g.getPlayerCore(), g.makeItem('club'), true);
+test('the Inventory shows your pieces next to it, each on its hex, with what it carries', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, a = g.pieceAt(1, 0), dagger = g.makeItem('dagger'), club = g.makeItem('club');
+        g.addItem(a, dagger, true);
+        g.addItem(g.getPlayerCore(), club, true);
+        return {dagger:dagger.id, club:club.id};
     });
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    await expect(page.getByText(T('inv-party'), {exact:true})).toBeVisible();
-    await expect(page.getByText(T('inv-party-member'), {exact:true})).toBeVisible();
+    // (East: the piece there, its name its section's title, what it carries under it, after
+    // the ground's)
+    await page.locator('[data-hex="1"]').click();
+    await expect(page.locator('.hc-rag-area.hex-items .hc-rag-sec h3')).toHaveText(['On the ground (east)', /\(east\)$/]);
+    await expect(page.locator('.hc-rag-area.hex-items .hc-rag-sec').last()).toContainText('dagger');
     // Names in your pieces' color: what the piece and its party carry
-    const colors = await page.locator('.myt-ItemRow [data-label]').evaluateAll(els => els.map(e => e.style.color));
-    expect(colors.length).toBe(4);   // (its club and gold, the piece next to it and its dagger)
-    expect(colors.every(c => c === 'var(--core)')).toBe(true);
+    await expect(invRow(page, ids.club).locator('.label')).toHaveClass(/\bgold\b/);
+    await expect(invRow(page, ids.dagger).locator('.label')).toHaveClass(/\bgold\b/);
     // The dagger can be taken from it
-    const dagger = await page.evaluate(() => hc.app.game.pieceAt(1, 0).inventory.items[0].id);
-    await page.locator(`[data-item="${dagger}"][data-action="take"]`).click();
-    expect(await page.evaluate(id => hc.app.game.getPlayerCore().inventory.items.some(i => i.id === id), dagger))
+    await invRow(page, ids.dagger).click();
+    await invBtn(page, ids.dagger, 'take').click();
+    expect(await page.evaluate(id => hc.app.game.getPlayerCore().inventory.items.some(i => i.id === id), ids.dagger))
         .toBe(true);
 });

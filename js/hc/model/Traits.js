@@ -8,19 +8,19 @@
     What a trait can give:
       - Bases for a creature's attributes, as a species gives them (see Characters.js):
             height       meters, or [min, max] (each creature's somewhere in it)
-            slots        the stacks it can carry
             stats        {stat:[min, base, max] (or [min, max])}, stat by stat
             damage       its natural attack, dice by damage type (Maynard, 12-14: a
                          goblinoid's bite, {"piercing":[1, 4]}), whole
             attackSkill  the skill it attacks with, unarmed (bite, claws)
             corpse       the item it leaves when it dies (small_corpse)
+            doll         its body's parts, a doll's id (Maynard, 12-15: see Dolls.js)
+            size         how big it is (small, medium, large: what fits it, see Dolls.js)
         A species' own are over its traits' (a later trait's over an earlier one's), and
         the traits a creature has from elsewhere (its backgrounds', its profile's, its
         own) over its species' (see composeAttrs).
       - Adjustments to those, added to whatever the bases come to (a species can have
         them too: a dwarf's heightAdj):
             heightAdj    meters, or [to min, to max]
-            slotsAdj     a whole number
             statsAdj     {stat:n (to each of min, base and max), or [to min, to
                          base, to max]}: build_stout's {"str":[0, 1, 0]}
         A creature's base stats are where it starts (its creation points and stat
@@ -74,8 +74,8 @@
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
         // The attributes a trait (or a species) can give a base for, and adjust
-        BASES = ['height', 'slots', 'stats', 'damage', 'attackSkill', 'corpse'],
-        ADJS = ['heightAdj', 'slotsAdj', 'statsAdj'],
+        BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],
+        ADJS = ['heightAdj', 'statsAdj'],
         
         // Whether v is a range of numbers ok says are good ([min, max], in order)
         isRange = (v, ok) => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && ok(n)) && v[0] <= v[1],
@@ -98,14 +98,18 @@
                 'should be a skill\'s id'],
             ['corpse', entry.corpse === undefined || (typeof entry.corpse === 'string' && !!entry.corpse),
                 'should be an item\'s id (or "none")'],
+            ['doll', entry.doll === undefined || pkg.Slots.isId(entry.doll), 'should be a doll\'s id (or "none")'],
+            ['size', entry.size === undefined || pkg.Slots.SIZES.includes(entry.size),
+                'should be one of ' + pkg.Slots.SIZES.join(', ')],
             ['height', entry.height === undefined || isValue(entry.height, pos), 'should be ' + pos.says + ', or [min, max]'],
-            ['slots', entry.slots === undefined || nat(entry.slots), 'should be ' + nat.says],
+            // (What a creature carries is in what it wears or holds: Maynard, 12-15)
+            ['slots', entry.slots === undefined, 'is gone: what a creature carries is in what it wears or holds'],
             ['stats', !stats || entry.stats === undefined || isStatMap(entry.stats, pkg.isStatRange),
                 'should be {stat:[min, max] or [min, base, max]}: whole numbers, at least 0, in order'],
             ['heightAdj', entry.heightAdj === undefined || Number.isFinite(entry.heightAdj) ||
                 (Array.isArray(entry.heightAdj) && entry.heightAdj.length === 2 && entry.heightAdj.every(Number.isFinite)),
             'should be a number (meters), or [to min, to max]'],
-            ['slotsAdj', entry.slotsAdj === undefined || Number.isInteger(entry.slotsAdj), 'should be a whole number'],
+            ['slotsAdj', entry.slotsAdj === undefined, 'is gone: what a creature carries is in what it wears or holds'],
             ['statsAdj', entry.statsAdj === undefined || isStatMap(entry.statsAdj, v => Number.isInteger(v) ||
                 (Array.isArray(v) && v.length === 3 && v.every(Number.isInteger))),
             'should be {stat:a whole number, or [to min, to base, to max]}']
@@ -145,7 +149,7 @@
                     ['traits', pkg.isTraitList],
                     // (Their old names: Maynard, 12-14)
                     ['statAdj', entry.statAdj === undefined, 'is "statsAdj" now'],
-                    ['slotAdj', entry.slotAdj === undefined, 'is "slotsAdj" now'],
+                    ['slotAdj', entry.slotAdj === undefined, 'is gone: what a creature carries is in what it wears or holds'],
                     ['resistance', isTypeMap(resistance, Number.isFinite), 'should be {damage type:n, or [min, max]}'],
                     ['armor', isTypeMap(armor, Number.isFinite), 'should be {damage type:n, or [min, max]}'],
                     ['immunities', isTypeMap(immunities, n => n >= 0 && n <= 100),
@@ -256,7 +260,7 @@
         (lists of traits a creature of it has from elsewhere: its backgrounds', its
         profile's, its own) worked in (see above): the bases its traits give under its
         own (a later trait's over an earlier one's), more's over them; then every
-        adjustment (its own too) added, to defaults' ({height, slots, stat}) where
+        adjustment (its own too) added, to defaults' ({height, stat}) where
         nothing gives a base. Its adjustments are gone from what it gives. */
     pkg.composeAttrs = (entry, more = [], defaults) => {
         const own = countTraits(new Map(), entry.traits), all = new Map(own);
@@ -266,22 +270,19 @@
             // (Under its own: its species' traits; over them: the rest)
             layers = [...ids.filter(id => own.has(id)).map(attrs), entry, ...ids.filter(id => !own.has(id)).map(attrs)],
             adjs = [entry, ...ids.map(attrs)],
-            {heightAdj:_h, slotsAdj:_s, statsAdj:_st, ...out} = entry;
-        for (const f of ['height', 'slots', 'damage', 'attackSkill', 'corpse']) {
+            {heightAdj:_h, statsAdj:_st, ...out} = entry;
+        for (const f of ['height', 'damage', 'attackSkill', 'corpse', 'doll', 'size']) {
             const from = layers.findLast(a => a[f] !== undefined);
             if (from) out[f] = from[f];
         }
         const stats = Object.assign({}, ...layers.map(a => a.stats ?? {}));
         if (Object.keys(stats).length) out.stats = stats;
-        // (Adjustments: meters, to each end; stacks; to each of a stat's three)
+        // (Adjustments: meters, to each end; to each of a stat's three)
         if (adjs.some(a => a.heightAdj !== undefined)) {
             const h = out.height ?? defaults.height, [short, tall] = Array.isArray(h) ? h : [h, h],
                 [toShort, toTall] = adjs.reduce(([a, b], x) => (v => [a + v[0], b + v[1]])(
                     Array.isArray(x.heightAdj) ? x.heightAdj : [x.heightAdj ?? 0, x.heightAdj ?? 0]), [0, 0]);
             out.height = [meters(short + toShort), meters(tall + toTall)].sort((a, b) => a - b);
-        }
-        if (adjs.some(a => a.slotsAdj !== undefined)) {
-            out.slots = Math.max(0, (out.slots ?? defaults.slots) + adjs.reduce((n, a) => n + (a.slotsAdj ?? 0), 0));
         }
         for (const s of STATS) {
             const by = adjs.map(a => a.statsAdj?.[s]).filter(v => v !== undefined).map(adjTriple);
@@ -389,12 +390,16 @@
                 const gone = new Set(had.filter(id => !has.includes(id)));
                 p.body.inventory.items = p.body.inventory.items.filter(it => !gone.has(it.fromTrait));
                 for (const id of has.filter(id => !had.includes(id))) this.bodyItems(p, id);
+                // (What was equipped on what's gone, or on a doll it no longer has, isn't)
+                this.tidySlots(p);
             }
         },
         
         /*  Piece p's body (see Bodies.js) gets what's innate (see Items.js) of what the
             trait with this id gives (see above), each marked as its (fromTrait), that it
-            goes with. Of every trait it has, without an id. */
+            goes with, and equipped where there's a slot free for it (see Dolls.js: claws
+            in a hand's "hand.*"; nowhere, if there's none). Of every trait it has, without
+            an id. */
         bodyItems: function(p, id = null) {
             for (const t of id ? [id] : this.traitIds(p)) {
                 const items = pkg.traitById(t)?.items ?? [];
@@ -405,6 +410,8 @@
                     if (!this.itemKind(it).innate) continue;
                     it.fromTrait = t;
                     p.body.inventory.items.push(it);
+                    const place = this.placeFor(p, it);
+                    if (place) it.at = place.slots.map(s => s.ref);
                 }
             }
         },

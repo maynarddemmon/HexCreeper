@@ -68,7 +68,7 @@
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks,
-            pkg.Traits
+            pkg.Traits, pkg.Dolls
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////
@@ -353,6 +353,9 @@
             this.giveProfile(piece, profileId);
             this.pieces.set(piece.id, piece);
             this.gameMap.board.set(this.key(x, y), piece.id);
+            // (What one of yours couldn't put anywhere, given its kit, it drops, now there's
+            // ground under it: Maynard, 12-16, see Equipment.settleCarried)
+            if (owner === 'player') this.settleCarried(piece);
             return piece;
         },
         

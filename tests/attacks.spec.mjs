@@ -144,7 +144,8 @@ test('throwing (T): what it carries, as far as its increment times throwIncremen
         out.after = [darts.count, g.groundAt(3, 0)?.inventory.items.map(it => [it.kind, it.count]), c.ap < ap];
         return out;
     });
-    expect(r.slot).toEqual([null, 'unequippable']);
+    // (Darts can only be held: Maynard, 12-15)
+    expect(r.slot).toEqual([null, '']);
     expect(r.incs).toBe(2);          // str 11: floor(11 / 4)
     // Increment 2, twice: -2 for each past the first; next to it, its close (-2)
     expect(r.range).toEqual([['thrown', -2], ['thrown', 0], ['thrown', -2], ['thrown', -2], null, null]);
@@ -217,13 +218,16 @@ test('two-handed weapons: equipping one takes off what\'s in the offhand, and th
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            shield = give('wooden_shield', 1, 'offhand'), bow = give('short_bow');
+            shield = give('wooden_shield', 1, 'offhand'), bow = give('short_bow'), pack = give('backpack');
+        // (Somewhere to put what comes off: Maynard, 12-15)
+        g._equipIn(c, pack);
+        const kinds = () => g.equipment(c).map(it => it.kind).filter(k => k !== 'backpack');
         g.playerEquip(c, bow.id);
-        const one = g.equipment(c).map(it => it.kind);
+        const one = [kinds(), g.findItem(c, shield.id).holder === pack];
         g.playerEquip(c, shield.id);
-        return [one, g.equipment(c).map(it => it.kind)];
+        return [one, kinds(), g.findItem(c, bow.id).holder === pack];
     });
-    expect(r).toEqual([['short_bow'], ['wooden_shield']]);
+    expect(r).toEqual([[['short_bow'], true], ['wooden_shield'], true]);
 });
 
 test('T: a menu of what it can throw (none for one thing), then a click throws', async ({page}) => {

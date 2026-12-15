@@ -200,10 +200,13 @@
         // (What taking an item, dropping one, transferring one and equipping one cost a
         // piece: takeCost, dropCost, transferCost and equipCost, see ACTION_COSTS.)
         // What equipping (or unequipping) item it costs piece p: its kind's equip cost, if
-        // it has one (at least MIN_COST), else the equipCost rule's.
-        equipCostOf: function(p, it) {
-            const cost = this.itemKind(it).equip?.cost;
-            return cost == null ? this.equipCost(p) : this.costing(cost * AP_UNIT);
+        // it has one (at least MIN_COST), else the equipCost rule's; drawn from a sheath,
+        // or put back in one (Maynard, 12-16: a scabbard; see Equipment.sheathFor, unless
+        // sheath is given, or null for none), times its equipFactor.
+        equipCostOf: function(p, it, sheath = this.sheathFor(p, it)) {
+            const cost = this.itemKind(it).equip?.cost,
+                factor = sheath ? this.inventoryLimits(sheath).equipFactor : 1;
+            return this.costing((cost == null ? this.equipCost(p) : cost * AP_UNIT) * factor);
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
         // one (at least MIN_COST), else the consumeCost rule's. (What filling a flask costs,

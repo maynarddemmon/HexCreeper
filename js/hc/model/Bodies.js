@@ -1,8 +1,10 @@
 /*  Bodies: blood, and what's drunk into it (a module included in Game).
     
     A piece has a body (p.body, a holder: {inventory:{items}}), apart from what it carries,
-    which nothing else sees: what its species' "body" gives it, its blood (a liquid of
-    blood, so many milliliters for its size). What it drinks that's absorbed (alcohol: see
+    which nothing else sees: what its species' "body" gives it, its blood sac (Maynard,
+    12-15: an innate container, in its doll's "body_fluid" slot if it has one) holding its
+    blood (a liquid of blood, or ichor, so many milliliters for its size), and what its
+    traits give that's innate (see Traits.bodyItems). What it drinks that's absorbed (alcohol: see
     Items.parseItem) goes into its blood. Its blood alcohol (the bloodAlcohol rule, of the
     alcohol and the blood there) says how drunk it is: it has the drink effect (see
     Effects.js: bloodAlcohol) with the highest blood alcohol it's reached (tipsy, drunk,
@@ -23,21 +25,32 @@
         TRACE = Parts.TRACE;   // less of a fluid than this (in milliliters) is none (see Parts.js)
     
     pkg.Bodies = new JS.Module('Bodies', {
-        /*  Gives piece p its body: what its species' "body" gives it, and what its blood
-            is when it's whole (full: {fluid:ml}, what healing makes it back to: see
+        /*  Gives piece p its body: what its species' "body" gives it, each in a slot of its
+            doll if there's one for it (its blood sac in "body_fluid"), and what its blood is
+            when it's whole (on its sac, full: {fluid:ml}, what healing makes it back to: see
             restoreBlood). */
         giveBody: function(p) {
             p.body = {inventory:{items:[]}};
             this.rollItems(p.body, pkg.species.get(p.species)?.body ?? [], this.rngFor('body', p.id));
-            const blood = this.bloodOf(p);
-            if (blood) p.body.full = {...blood.parts};
+            for (const it of p.body.inventory.items) {
+                const place = this.placeFor(p, it);
+                if (place) it.at = place.slots.map(s => s.ref);
+            }
+            const sac = this.bloodSacOf(p), blood = this.bloodOf(p);
+            if (blood) sac.full = {...blood.parts};
+        },
+        
+        /*  Piece p's blood sac: what in its body holds fluids (Maynard, 12-15: see
+            items.json5, "body_fluid"), whether or not it has a slot for it; or null. */
+        bloodSacOf: function(p) {
+            return (p.body?.inventory?.items ?? []).find(it => this.itemKind(it).inventory?.fluids) ?? null;
         },
         
         /*  How many milliliters of its blood piece p loses for a wound of hp HP (the
             bloodLoss rule's, of its whole blood: see giveBody), or makes back for as many
             healed. */
         bloodLoss: function(p, hp) {
-            const whole = Parts.total(p.body?.full);
+            const whole = Parts.total(this.bloodSacOf(p)?.full);
             return whole > 0 && hp > 0 ? Math.max(0, this.rule('bloodLoss', {hp, maxHp:this.maxHpOf(p), blood:whole}) || 0) : 0;
         },
         
@@ -59,7 +72,7 @@
             for them (see bloodLoss): of each fluid of its whole blood, its share, up to what
             it has of it when whole. */
         restoreBlood: function(p, hp) {
-            const blood = this.bloodOf(p), full = p.body?.full ?? {},
+            const blood = this.bloodOf(p), full = this.bloodSacOf(p)?.full ?? {},
                 whole = Parts.total(full),
                 ml = blood && whole > 0 ? this.bloodLoss(p, hp) : 0;
             if (ml > 0) {
@@ -71,9 +84,12 @@
             }
         },
         
-        /*  Piece p's blood: the liquid in its body (with what it's absorbed in it), or null
-            if it has none. */
-        bloodOf: function(p) {return (p.body?.inventory?.items ?? []).find(it => this.isLiquid(it)) ?? null;},
+        /*  Piece p's blood: the liquid in its blood sac (with what it's absorbed in it), or
+            null if it has none. */
+        bloodOf: function(p) {
+            const sac = this.bloodSacOf(p);
+            return sac ? this.liquidIn(sac) : null;
+        },
         
         /*  What of ml milliliters of liquid it (being drunk) piece p absorbs into its blood
             (the absorbed fluids: alcohol). */

@@ -359,17 +359,11 @@
             rexpr('rallyTurns', STAT_VARS),
             rexpr('rallyAmount', STAT_VARS),
             rexpr('rallyRefresh', STAT_VARS),
-            // What a piece can carry (see Items.js): the most stacks (each its kind's
-            // capacity), grams and cubic centimeters, of its level and stats (and the
-            // stacks of its slots too: its species', with its traits' and backgrounds'
-            // slotsAdj: see Characters.slotsOf).
-            rexpr('carryCapacity', [...STAT_VARS, 'slots']),
+            // What a piece can carry (see Items.js): the most grams and cubic centimeters,
+            // of its level and stats (no stacks: Maynard, 12-15, what it carries is in what
+            // it wears or holds)
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),
-            // What's equipped counts for this much of its weight and volume (see
-            // Items.inventoryTotals)
-            rnum('equippedWeight', 0, 1, 0.05),
-            rnum('equippedVolume', 0, 1, 0.05),
             // What's worn past its hardMin or hardMax counts for this many times its weight
             // (see Items.carriedWeight)
             rnum('misfitWeight', 1, 10, 0.25),

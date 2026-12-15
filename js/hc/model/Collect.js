@@ -126,7 +126,7 @@
                     taken = this.takeOut(from.holder, from.item, count);
                 if (stack.start) {
                     taken.autocollect = true;
-                    this.addItem(p, taken, true);
+                    this.putItem(p, taken); // (where it carries things: see Equipment.stow)
                 } else {
                     this.moveSoaked(taken, stack.item, count); // (see Absorbents.js)
                     stack.item.count += count;

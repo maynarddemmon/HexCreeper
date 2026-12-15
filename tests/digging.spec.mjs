@@ -37,11 +37,12 @@ test('the data: three digging tools, weapons too; organic materials; cave rock 1
         {materials, solids, fixtures} = readData('environs.json5', {real:true}),
         {backgrounds} = readData('entities.json5', {real:true}),
         kindsOf = list => (list ?? []).map(e => typeof e === 'string' ? e : e.kind);
-    expect(['pickaxe', 'sledgehammer', 'shovel'].map(id => [items[id].subcategory, items[id].equip.slot, items[id].tool]))
+    expect(['pickaxe', 'sledgehammer', 'shovel'].map(id => [items[id].subcategory, items[id].equipsInto.join(), items[id].tool]))
         .toEqual([
-            ['axe', 'weapon', {solids:{penetration:2}, fixtures:{penetration:1.5}, debris:{large:2, small:0.5}}],
-            ['club', 'weapon', {fixtures:{penetration:2}, solids:{penetration:1.5}, debris:{large:0.5, small:2}}],
-            ['staff', 'weapon', {organic:{damage:2}, shovel:9000}]
+            // (Held, in two hands or one: Maynard, 12-15)
+            ['axe', 'hold,hold', {solids:{penetration:2}, fixtures:{penetration:1.5}, debris:{large:2, small:0.5}}],
+            ['club', 'hold,hold', {fixtures:{penetration:2}, solids:{penetration:1.5}, debris:{large:0.5, small:2}}],
+            ['staff', 'hold,hold', {organic:{damage:2}, shovel:9000}]
         ]);
     expect(Object.keys(materials).filter(id => materials[id].organic)).toEqual(['flesh', 'fungus', 'dust', 'vegetable', 'dirt']);
     expect([solids.cave_rock.hp, solids.cave_rock.digHp]).toEqual([40, undefined]);

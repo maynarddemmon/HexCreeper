@@ -215,6 +215,18 @@ export const SHEET_TITLE = (() => {
 })();
 export const INVENTORY_TITLE = T('dlg-inventory-title', TEST_CHARACTER.name);
 
+/*  The Inventory (I; Maynard, 12-16: the Ragdoll, see RagdollDialog.js): the thing id's row
+    in its lists; its card's button for action, shown once it's selected (see pick); and
+    pick(page, id) selects it, wherever it is (see RagdollDialog's select: yours, what it's
+    in opened; or on a hex round the piece, that hex selected), the Inventory open. */
+export const invRow = (page, id) => page.locator(`.hc-rag-lrow[data-item="${id}"]`);
+export const invBtn = (page, id, action) => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="${action}"]`);
+export const pick = (page, id) => page.evaluate(id => {
+    let v = document.querySelector('.hc-rag')?.model;
+    while (v && !v.isA?.(hc.RagdollDialog)) v = v.parent;
+    if (!v?.select(id)) throw new Error('Nothing to select in the Inventory: ' + id);
+}, id);
+
 /*  The name the data gives an entry of one of its tables: readName('items.json5', 'items',
     'dagger'). */
 export const readName = (file, table, id) => readData(file)[table][id].name;

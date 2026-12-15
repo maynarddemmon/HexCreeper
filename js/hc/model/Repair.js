@@ -22,7 +22,7 @@
             wear. */
         repairSkillOf: function(it) {
             const kind = this.isDurable(it) ? this.itemKind(it) : null;
-            return !kind ? null : kind.tool ? SKILL_TINKERING : kind.equip?.slot === 'weapon' ? SKILL_WEAPONSMITHING :
+            return !kind ? null : kind.tool ? SKILL_TINKERING : kind.role === 'weapon' ? SKILL_WEAPONSMITHING :
                 SKILL_ARMORSMITHING;
         },
         
