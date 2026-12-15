@@ -619,8 +619,9 @@ test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the
         Object.assign(map.rules, {apPool:'10', pourCost:'0.5', wringCost:'0.5'});
         c.ap = g.apMax(c);
         // A vial of blood, 30 mL, poured over it: it takes it all in
+        // (Given it as it is: its hands are full, Maynard, 12-15)
         const vial = g.makeItem('vial'), rag = g.makeItem('rag');
-        g.addItem(c, vial);
+        g.addItem(c, vial, true);
         g.addItem(vial, g.makeLiquid('blood', 30));
         g.evaluateObjectives();
         out.before = state();
@@ -629,7 +630,7 @@ test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the
         out.part = state();
         // A rag of blood and water wrung out over it: the blood it takes in, the water lies there
         rag.soaked = {blood:50, water:50};
-        g.addItem(c, rag);
+        g.addItem(c, rag, true);
         out.wring = [g.playerWring(c, rag.id, {x:altar.x, y:altar.y}), round(f.offered.blood), blood(), round(g.mixAt(altar.x, altar.y).water ?? 0)];
         g.evaluateObjectives();
         out.after = state();

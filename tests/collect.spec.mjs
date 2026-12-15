@@ -1,6 +1,6 @@
 /* global give, ground, corpseAt, stacks */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick} from './helpers.mjs';
 
 /*  Auto-collect (see Collect.js). The core is at (0, 0), alone, with plenty of points and
     none of the gold it starts with. */
@@ -167,7 +167,7 @@ test('Explore heads for a corpse it hasn\'t looked in, while it auto-collects an
     expect(r[2]).not.toEqual([-3, 0]);
 });
 
-test('the Inventory dialog\'s Auto-collect toggles it, bright while on', async ({page}) => {
+test('the Inventory\'s Auto-collect toggles it, lit while on', async ({page}) => {
     await setUp(page);
     const id = await page.evaluate(() => {
         const g = hc.app.game;
@@ -175,11 +175,13 @@ test('the Inventory dialog\'s Auto-collect toggles it, bright while on', async (
         return give('arrow', 5).id;
     });
     await page.keyboard.press('i');
-    const btn = () => page.locator(`[data-item="${id}"][data-action="collect"]`);
-    await expect(btn()).toHaveClass(/not-collecting/);
+    await pick(page, id);
+    const btn = () => invBtn(page, id, 'collect');
+    await expect(btn()).not.toHaveClass(/\blit\b/);
     await expect(btn()).toHaveAttribute('title', T('tip-collect-off', 'arrows'));
     await btn().click();
-    await expect(btn()).toHaveClass(/(^| )collecting/);
+    await expect(btn()).toHaveClass(/\blit\b/);
+    await expect(btn()).toHaveText(T('btn-rag-collect-on'));
     expect(await page.evaluate(id => {
         const g = hc.app.game;
         return !!g.findItem(g.getPlayerCore(), id).item.autocollect;

@@ -591,7 +591,9 @@
 				{"kind":"bandage", "count":[0, 2]},
 				{"kind":"lock_pick", "count":[0, 2]},
 				{"kind":"leather_armor", "count":[0, 1]},
-				{"kind":"iron_helm", "count":[0, 1]}
+				{"kind":"iron_helm", "count":[0, 1]},
+				// (Maynard, 12-16: found, never sold)
+				{"kind":"gold_ring", "chance":15}
 			],
 			"fillColor":"#8a5a2b",
 			"borderColor":"#c9a46b"
@@ -702,6 +704,15 @@
 				{"kind":"lock_pick", "count":[2, 4]},
 				{"kind":"rag", "count":[3, 6]},
 				{"kind":"belt_pouch", "count":[1, 2]},
+				// (What's worn to carry things in: Maynard, 12-15)
+				{"kind":"leather_belt", "count":[1, 2]},
+				{"kind":"breeches", "count":[1, 2]},
+				{"kind":"robe", "chance":50},
+				{"kind":"backpack"},
+				{"kind":"small_backpack"},
+				{"kind":"small_sack", "count":[1, 2]},
+				{"kind":"large_sack", "chance":50},
+				{"kind":"bandolier", "chance":50},
 				{"kind":"quiver"},
 				{"kind":"sling_stone", "count":[10, 20]},
 				{"kind":"arrow", "count":[10, 20]},
@@ -718,13 +729,20 @@
 				{"kind":"leather_armor"},
 				{"kind":"leather_gloves"},
 				{"kind":"leather_boots"},
+				// (Maynard, 12-16: sheaths, and a little jewelry)
+				{"kind":"small_scabbard", "count":[1, 2]},
+				{"kind":"large_scabbard"},
+				{"kind":"huge_scabbard", "chance":50},
+				{"kind":"crossbow_holster", "chance":50},
+				{"kind":"silver_ring", "chance":50},
+				{"kind":"brooch", "chance":30},
 				{"kind":"weaponsmith_kit"},
 				{"kind":"armorsmith_kit"},
 				{"kind":"tinker_kit"}
 			],
 			"shop":{
 				"restock":500,
-				"buys":["food", "drink", "weapon", "armor", "ammo", "tool", "medical", "material", "container"]
+				"buys":["food", "drink", "weapon", "armor", "ammo", "tool", "medical", "material", "container", "jewelry"]
 			},
 			"fillColor":"#8a6a44",
 			"borderColor":"#4a3420"

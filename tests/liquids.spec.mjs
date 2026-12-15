@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData, cellOnPage, T} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, cellOnPage, T, invBtn, pick} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -35,9 +35,10 @@ test('the data: fluids, mixes, names, traits, the drink effects, blood and salt'
     expect([effects.passed_out.wakesAt, effects.passed_out.rousableAt, effects.alcohol_poisoning.hurts])
         .toEqual(['tipsy', 'drunk', {poison:1}]);
     expect([rules.bloodAlcohol, rules.alcoholBurn]).toEqual(['alcohol / blood * 8', 'blood * con / 400000']);
-    expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([
-        [{kind:'blood', count:5000}], [{kind:'blood', count:15000}], [{kind:'ichor', count:2000}]
-    ]);
+    // (In a blood sac, Maynard, 12-15: in the doll's "body_fluid", holding only blood or ichor)
+    const sac = (kind, count) => [{kind:'body_fluid', contents:[{kind, count}]}];
+    expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([sac('blood', 5000), sac('blood', 15000), sac('ichor', 2000)]);
+    expect(items.body_fluid.inventory).toEqual({capacity:1, volume:100000, volumeFactor:0, fluids:true, only:['blood', 'ichor']});
 });
 
 test('acid and vinegar are powders dissolved in water, named by how much; acid burns as it did, weak acid less (Maynard, 12-13)', async ({page}) => {
@@ -376,7 +377,7 @@ test('a creeper\'s ichor makes a puddle, once there\'s enough of it', async ({pa
     expect(r).toEqual([false, {ichor:800}, 'ichor_puddle', 'stone_floor', 'ichor_puddle', 'ichor_puddle']);
 });
 
-test('the Inventory dialog asks where a flask is to fill from, if there\'s a choice, and pours it', async ({page}) => {
+test('the Inventory asks where a flask is to fill from, if there\'s a choice, and pours it', async ({page}) => {
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask');
         g.gameMap.rules.apPool = '10';
@@ -391,30 +392,31 @@ test('the Inventory dialog asks where a flask is to fill from, if there\'s a cho
         return flask.id;
     });
     await page.keyboard.press('i');
-    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`),
-        asking = page.getByText(T('inv-filling', 'flask'));
-    // Fill asks which (Esc doesn't fill it); each source has a Fill, in place of its Drink.
-    await btn(`data-item="${id}"`, 'fill').click();
+    await pick(page, id);
+    const flask = action => invBtn(page, id, action),
+        choice = (action, ref) => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="${action}"][data-ref="${ref}"]`),
+        asking = page.getByText(T('rag-choose-fill')), water = page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'});
+    // Fill asks which, each a button of its card's (Esc doesn't fill it)
+    await flask('choose:fill').click();
     await expect(asking).toBeVisible();
-    await expect(btn('data-holder="source:-1,0"', 'fill'))
-        .toHaveAttribute('title', T('tip-fill-from', 'flask', 'Stream (west)', 0.5));
-    await expect(btn('data-holder="source:1,0"', 'drink')).toHaveCount(0);
+    await expect(choice('fill', 'source:-1,0')).toHaveAttribute('title', T('tip-fill-from', 'flask', 'Stream (west)', 0.5));
     await page.keyboard.press('Escape');
     await expect(asking).toHaveCount(0);
-    await btn(`data-item="${id}"`, 'fill').click();
-    await btn('data-holder="source:1,0"', 'fill').click();
-    await expect(page.getByText('0.25 L water')).toBeVisible();
-    // Pour asks where; Onto the ground, where on the board: the dialog goes; Esc leaves it.
-    const pouring = page.getByText(T('status-pour', 'flask')), ground = page.locator('[data-action="pourGround"]');
-    await expect(btn(`data-item="${id}"`, 'pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
-    await btn(`data-item="${id}"`, 'pour').click();
+    await flask('choose:fill').click();
+    await choice('fill', 'source:1,0').click();
+    await expect(water).toBeVisible();
+    // Pour asks where; Somewhere on the board: the dialog goes; Esc leaves it.
+    const pouring = page.getByText(T('status-pour', 'flask')), ground = choice('pour', '');
+    await expect(flask('choose:pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
+    await flask('choose:pour').click();
     await ground.click();
     await expect(pouring).toBeVisible();
-    await expect(page.getByText('0.25 L water')).toBeHidden();
+    await expect(water).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(pouring).toHaveCount(0);
     await page.keyboard.press('i');
-    await btn(`data-item="${id}"`, 'pour').click();
+    await pick(page, id);
+    await flask('choose:pour').click();
     await ground.click();
     await page.evaluate(() => hc.app.centerOn(false));
     await page.mouse.click(...await cellOnPage(page, 0, 1));
@@ -447,52 +449,54 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     }, ids);
     expect(r).toEqual(['', 'there', 'fluid', 'empty', [true]]);
     await page.keyboard.press('i');
-    const btn = (attrs, action) => page.locator(`[${attrs}][data-action="${action}"]`),
-        asking = page.getByText(T('inv-pouring', 'canteen'));
-    // Pour asks: into the flask (its Here), Here on the ground, or Onto the ground; Esc doesn't
-    // pour it
-    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    await pick(page, ids.canteen);
+    const pour = invBtn(page, ids.canteen, 'choose:pour'),
+        choice = (action, ref) => page.locator(`.hc-rag-card[data-card="${ids.canteen}"] [data-act="${action}"][data-ref="${ref}"]`),
+        asking = page.getByText(T('rag-choose-pour'));
+    // Pour asks: into the flask, onto the ground of a hex, or somewhere on the board (each a
+    // button of its card's); Esc doesn't pour it
+    await pour.click();
     await expect(asking).toBeVisible();
-    await expect(btn(`data-item="${ids.flask}"`, 'here')).toHaveAttribute('title', T('tip-pour-into', 'canteen', 'flask', 0.25));
-    await expect(btn(`data-item="${ids.canteen}"`, 'pour')).toHaveCount(0);
-    await expect(btn(`data-item="${ids.canteen}"`, 'here')).toHaveCount(0);
-    await expect(btn(`data-item="${ids.pouch}"`, 'here')).toHaveCount(0);
-    await expect(page.locator('[data-action="pourGround"]')).toHaveAttribute('title', T('tip-pour-ground', 'canteen', 0.5));
+    await expect(choice('pourInto', ids.flask)).toHaveAttribute('title', T('tip-pour-into', 'canteen', 'flask', 0.25));
+    await expect(choice('pourInto', ids.canteen)).toHaveCount(0);
+    await expect(choice('pourInto', ids.pouch)).toHaveCount(0);
+    await expect(choice('pour', '')).toHaveAttribute('title', T('tip-pour-ground', 'canteen', 0.5));
     await page.keyboard.press('Escape');
     await expect(asking).toHaveCount(0);
-    await btn(`data-item="${ids.canteen}"`, 'pour').click();
-    await btn(`data-item="${ids.flask}"`, 'here').click();
+    await pour.click();
+    await choice('pourInto', ids.flask).click();
     await expect(asking).toHaveCount(0);
     expect(await page.evaluate(({canteen, flask}) => {
         const g = hc.app.game, c = g.getPlayerCore(), of = id => g.liquidIn(g.findItem(c, id).item)?.count;
         return [of(canteen), of(flask), c.ap];
     }, ids)).toEqual([650, 250, 975]);
-    // Here, on the ground under the piece or next to it, empty too (the flask full: nowhere
-    // to pour into, but still asking where): poured out there at once
-    await btn(`data-item="${ids.canteen}"`, 'pour').click();
+    // The ground under the piece or next to it, empty too (the flask full: it says so, but
+    // still asks where): poured out there at once
+    await pour.click();
     await expect(asking).toBeVisible();
-    await expect(btn(`data-item="${ids.flask}"`, 'here')).toHaveAttribute('title', T('inv-why-volume'));
-    await expect(btn('data-holder="ground"', 'here')).toHaveAttribute('title', T('tip-pour-here', 'canteen', 0.5));
-    await expect(page.locator('[data-holder^="near:"][data-action="here"]')).toHaveCount(6);
-    await btn('data-holder="near:1,0"', 'here').click();
+    await expect(choice('pourInto', ids.flask)).toHaveAttribute('title', T('inv-why-volume'));
+    await expect(choice('pourHere', 'ground')).toHaveAttribute('title', T('tip-pour-here', 'canteen', 0.5));
+    await expect(page.locator('[data-act="pourHere"][data-ref^="near:"]')).toHaveCount(6);
+    await choice('pourHere', 'near:1,0').click();
     await expect(asking).toHaveCount(0);
     expect(await page.evaluate(({canteen}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.liquidIn(g.findItem(c, canteen).item)?.count ?? 0, g.mixAt(1, 0), c.ap];
     }, ids)).toEqual([0, {water:650}, 925]);
-    // Onto the ground: where, on the board, as before
+    // Somewhere on the board: where, as before
     await page.evaluate(({canteen}) => {
         const g = hc.app.game;
         g.addItem(g.findItem(g.getPlayerCore(), canteen).item, g.makeItem('water', 100), true);
     }, ids);
     await page.keyboard.press('i');
     await page.keyboard.press('i');
-    await btn(`data-item="${ids.canteen}"`, 'pour').click();
-    await page.locator('[data-action="pourGround"]').click();
+    await pick(page, ids.canteen);
+    await pour.click();
+    await choice('pour', '').click();
     await expect(page.getByText(T('status-pour', 'canteen'))).toBeVisible();
 });
 
-test('Pour from a flask in a chest: Here on any cell it could pour on, the chest\'s too', async ({page}) => {
+test('Pour from a flask in a chest: onto the ground of any cell it could pour on, the chest\'s too', async ({page}) => {
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), canteen = g.makeItem('canteen'),
             chest = g.makeFixture(1, 0, 'chest', () => 0, 'feature');
@@ -506,19 +510,20 @@ test('Pour from a flask in a chest: Here on any cell it could pour on, the chest
         return canteen.id;
     });
     await page.keyboard.press('i');
-    await page.locator(`[data-item="${id}"][data-action="pour"]`).click();
+    await pick(page, id);
+    await invBtn(page, id, 'choose:pour').click();
     // (The ground under the piece, then round it in order: the chest's, east, where nothing
     // can be put, too)
-    expect(await page.locator('[data-action="here"]').evaluateAll(es => es.map(e => e.dataset.holder)))
+    expect(await page.locator('[data-act="pourHere"]').evaluateAll(es => es.map(e => e.dataset.ref)))
         .toEqual(['ground', 'near:1,-1', 'near:1,0', 'near:0,1', 'near:-1,1', 'near:-1,0', 'near:0,-1']);
-    await page.locator('[data-holder="near:1,0"][data-action="here"]').click();
+    await page.locator('[data-act="pourHere"][data-ref="near:1,0"]').click();
     expect(await page.evaluate(id => {
         const g = hc.app.game;
         return [g.mixAt(1, 0), g.liquidIn(g.findItem(g.fixtureAt(1, 0), id).item) ?? null];
     }, id)).toEqual([{water:500}, null]);
 });
 
-test('what\'s spilled on a cell is in its section of the Inventory, under its title, before what lies there: one section a cell', async ({page}) => {
+test('what\'s spilled on a cell is in its hex\'s section of the Inventory, under its title, before what lies there: one section a cell', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         c.inventory.items.length = 0;
@@ -530,19 +535,26 @@ test('what\'s spilled on a cell is in its section of the Inventory, under its ti
     });
     await page.keyboard.press('i');
     const title = dir => page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-' + dir)), {exact:true}),
-        film = T('inv-source-named', 'Bloodstain', T('inv-source-shallow', 'blood'));
-    // Each cell once; what's spilled under its title, then the grid (its headings), then
-    // what lies there
-    for (const dir of [1, 2, 4]) await expect(title(dir)).toHaveCount(1);
-    await expect(page.getByText(film, {exact:true})).toHaveCount(2);
-    const east = await title(1).boundingBox(),
-        note = await page.getByText(film, {exact:true}).first().boundingBox(),
-        dagger = await page.getByText('dagger', {exact:true}).boundingBox();
+        film = page.getByText(T('inv-source-named', 'Bloodstain', T('inv-source-shallow', 'blood')), {exact:true}),
+        hex = dir => page.locator(`[data-hex="${dir}"]`).click();
+    // Each cell's, once, on its hex: what's spilled under its title, then the grid (its
+    // headings), then what lies there
+    await hex(1);
+    await expect(title(1)).toHaveCount(1);
+    await expect(film).toHaveCount(1);
+    const east = await title(1).boundingBox(), note = await film.boundingBox(),
+        dagger = await page.locator('.hc-rag-area.hex-items .hc-rag-lrow', {hasText:'dagger'}).boundingBox();
     expect(note.y).toBeGreaterThan(east.y);
     expect(dagger.y).toBeGreaterThan(note.y);
-    // (Its Drink or Soak in its heading, as before)
-    await expect(page.locator('[data-holder="source:-1,0"][data-action="drink"]')).toHaveCount(1);
-    await expect(page.getByText(T('inv-nothing'), {exact:true})).toHaveCount(1); // (only under the piece)
+    // (Nothing lies there: no rows, nor "Nothing", only what's spilled)
+    await hex(2);
+    await expect(title(2)).toHaveCount(1);
+    await expect(film).toHaveCount(1);
+    await expect(page.getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
+    // (Its Drink by its title, as before)
+    await hex(4);
+    await expect(title(4)).toHaveCount(1);
+    await expect(page.locator('[data-act="drinkFrom"][data-ref="source:-1,0"]')).toHaveCount(1);
 });
 
 test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {
@@ -562,7 +574,7 @@ test('a wound bleeds onto the cell (its alcohol too); healing makes the blood ba
         g.setHp(c, 1.5);
         g.damage(c, 1000, null);
         const corpse = g.groundAt(0, 0)?.inventory.items.find(it => it.body);
-        out.push(g.pieces.has(c.id), round(corpse.body.inventory.items[0].parts), round(g.mixAt(0, 0)));
+        out.push(g.pieces.has(c.id), round(g.liquidIn(corpse.body.inventory.items.find(it => it.kind === 'body_fluid')).parts), round(g.mixAt(0, 0)));
         return out;
     });
     // 200 mL of the 5050, in their shares (0.2 mm of blood: a stain); healing the HP back
@@ -575,17 +587,22 @@ test('a wound bleeds onto the cell (its alcohol too); healing makes the blood ba
     ]);
 });
 
-test('a piece\'s body is its own: its blood, saved with it, and left in its remains', async ({page}) => {
+test('a piece\'s body is its own: its blood, in its blood sac (Maynard, 12-15), saved with it, and left in its remains', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = [{...g.bloodOf(c).parts}, g.countOf(c, 'blood')];
+        const g = hc.app.game, c = g.getPlayerCore(), sac = g.bloodSacOf(c),
+            out = [{...g.bloodOf(c).parts}, g.countOf(c, 'blood'), sac.kind, sac.at, sac.full,
+                // (Only blood, or ichor, goes in it: a liquid by its main fluid; blood with a
+                // little alcohol in it is blood)
+                ['blood', 'ichor', 'water'].map(f => g.addProblem({...sac, inventory:{items:[]}}, g.makeLiquid(f, 10))),
+                g.addProblem({...sac, inventory:{items:[]}}, {...g.makeLiquid('blood', 10), parts:{blood:9, alcohol:1}})];
         g.bloodOf(c).parts.alcohol = 10;
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
         const again = g.getPlayerCore();
         out.push(g.bloodOf(again).parts);
         g.changeHp(again, -1000);
         const corpse = g.groundAt(again.x, again.y)?.inventory.items.find(it => it.body);
-        out.push(corpse?.body.inventory.items[0].parts.blood);
+        out.push(g.liquidIn(corpse?.body.inventory.items.find(it => it.kind === 'body_fluid')).parts.blood);
         return out;
     });
-    expect(r).toEqual([{blood:5000}, 0, {blood:5000, alcohol:10}, 5000]);
+    expect(r).toEqual([{blood:5000}, 0, 'body_fluid', ['doll|body_fluid|0'], {blood:5000}, ['', '', 'kind'], '', {blood:5000, alcohol:10}, 5000]);
 });

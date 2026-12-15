@@ -1,6 +1,6 @@
 /* global shop, stock, carry, easyPrices */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, readData, T, INVENTORY_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, readData, T, INVENTORY_TITLE, invRow, invBtn, pick} from './helpers.mjs';
 
 /*  Buying and selling at a shop: what things are worth, the price rules, a store
     counter's stock, and Buy and Sell in the Inventory. See js/hc/model/Trade.js. On a
@@ -119,6 +119,9 @@ test('buying: paid from the piece\'s own coins (not another\'s), into what it ca
         const g = hc.app.game, c = g.getPlayerCore(),
             [dagger, arrows] = stock(['dagger'], ['arrow', 20]);
         easyPrices();
+        // (Something to carry what it buys in: Maynard, 12-15)
+        g.addItem(c, g.makeItem('backpack'), true);
+        g.equipAll(c);
         // (Another piece of yours, next to it, with plenty)
         g.setGold(100);
         const {x, y} = g.placeCells(c).find(q => q.x !== 1 || q.y !== 0);
@@ -221,16 +224,33 @@ test('the Inventory: a shop\'s stock with Buy and its price, Sell on what the pi
     await page.keyboard.press('i');
     await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
     const east = await page.evaluate(() => hc.hex.dirs.findIndex(([dx, dy]) => dx === 1 && dy === 0));
+    await page.locator(`[data-hex="${east}"]`).click();
     await expect(page.getByText(T('inv-fixture-near', 'General store', T('dir-' + east)), {exact:true})).toBeVisible();
-    const buy = page.locator(`[data-action="buy"][data-item="${ids.dagger}"]`),
-        sell = page.locator(`[data-action="sell"][data-item="${ids.own}"]`);
+    await pick(page, ids.dagger);
+    await pick(page, ids.own);
+    const buy = invBtn(page, ids.dagger, 'buy'), sell = invBtn(page, ids.own, 'sell');
     await expect(buy).toHaveText(T('btn-buy-price', 8));
     await expect(sell).toHaveText(T('btn-sell-price', 2));
     // (Nothing else offered for what's in the shop)
-    await expect(page.locator(`[data-item="${ids.dagger}"]:not([data-action="buy"])`)).toHaveCount(0);
+    await expect(page.locator(`.hc-rag-card[data-card="${ids.dagger}"] [data-act]:not([data-act="buy"])`)).toHaveCount(0);
     await buy.click();
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.countOf(c, 'dagger'), g.countOf(c, 'gold_coin'), g.countOf(shop, 'dagger')];
     })).toEqual([1, 2, 0]);
+});
+
+test('a shop\'s stock is named with what\'s in it, not its parts (Maynard, 12-16: not "breeches (pocket, pocket, pocket, pocket)")', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, items = stock(['breeches'], ['robe'], ['backpack']);
+        g.addItem(items[2], g.makeItem('dagger'), true);
+        hc.view.draw();
+        return items.map(it => it.id);
+    });
+    await page.keyboard.press('i');
+    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    await page.locator('[data-hex="1"]').click();
+    const names = [];
+    for (const id of ids) names.push(await invRow(page, id).locator('.label').textContent());
+    expect(names).toEqual(['breeches', 'robe', 'backpack (dagger)']);
 });

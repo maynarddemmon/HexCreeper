@@ -111,16 +111,47 @@
             return retval;
         },
         
+        /*  What item it goes into, put in holder (Maynard, 12-15): holder, or for an item
+            that holds things only in its parts (breeches, in their pockets: see Items.js,
+            parts), the first of them it fits in (at least one of it), else the first of
+            them (to say why it doesn't fit). */
+        partFor: function(holder, it) {
+            const parts = this.holdingParts(holder);
+            if (!parts.length || this.itemKind(holder).inventory) return holder;
+            // (None will do: the emptiest says why, not a full one)
+            const room = part => this.inventoryLimits(part).capacity - this.inventoryTotals(part).capacity;
+            return parts.find(part => !this.addProblem(part, it, 1)) ?? parts.reduce((a, b) => room(b) > room(a) ? b : a);
+        },
+        
+        /*  What holder holds, and the most it can: {totals, limits} (see
+            Items.inventoryTotals, inventoryLimits); of an item that holds things only in
+            its parts (breeches), theirs, all told (Maynard, 12-15). */
+        holdingLimits: function(holder) {
+            const parts = holder.kind !== undefined && !this.itemKind(holder).inventory ? this.holdingParts(holder) : [];
+            if (!parts.length) return {totals:this.inventoryTotals(holder), limits:this.inventoryLimits(holder)};
+            const sum = f => ['capacity', 'weight', 'volume'].reduce((o, k) => ({...o, [k]:parts.reduce((n, x) => n + f(x)[k], 0)}), {});
+            return {totals:sum(x => this.inventoryTotals(x)), limits:sum(x => this.inventoryLimits(x))};
+        },
+        
+        /*  The parts of item it that hold things (see Items.js, parts: pockets), in order:
+            [items]. */
+        holdingParts: function(it) {
+            return it?.kind === undefined ? [] :
+                this.attachedTo(it).filter(x => this.itemKind(x).innate && this.itemKind(x).inventory);
+        },
+        
         /*  Why piece p can't move item id (as much of it as fits: at least one) into the
             holder ref names (see reachHolder), for cost action points: '' if it can, else
             'over', 'player' (not yours), 'missing' (p can't get at it), 'worn' (it's
             equipped on a corpse, or on another piece of yours: see _equipItem), 'nowhere'
-            (or at that), 'there' (that's where it is), 'ap' (not the points), or why it doesn't fit (see addProblem:
+            (or at that), 'there' (that's where it is; to p, something p carries already),
+            'ap' (not the points), or why it doesn't fit (see addProblem:
             'loop' for into itself; 'weight' too, if it would take the piece of yours that
-            would carry it past the most it can: see carrierRoom). */
-        moveProblem: function(p, id, ref, cost) {
+            would carry it past the most it can: see carrierRoom). With worn, what p wears
+            itself can go (it comes off: see takeOffProblem), not only what's in a hand. */
+        moveProblem: function(p, id, ref, cost, worn = false) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
-                to = found ? this.reachHolder(p, ref) : null;
+                to = found ? this.partFor(this.reachHolder(p, ref), found.item) : null;
             let retval;
             if (this.over) {
                 retval = 'over';
@@ -128,11 +159,12 @@
                 retval = 'player';
             } else if (!found) {
                 retval = 'missing';
-            } else if (found.item.equipped && found.holder !== p) {
+            } else if (found.item.equipped && found.holder !== p && !(worn && found.top.ref === 'piece')) {
                 retval = 'worn';
             } else if (!to) {
                 retval = 'nowhere';
-            } else if (to === found.holder) {
+            } else if (to === found.holder || (found.holder.kind !== undefined && this.reachHolder(p, ref) === this.whoseParts(found)) ||
+                (to === p && found.top.ref === 'piece')) {
                 retval = 'there';
             } else if (!this.canAfford(p, cost)) {
                 retval = 'ap';
@@ -177,7 +209,7 @@
             it can't get at it. */
         moveCount: function(p, id, ref) {
             const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
-                to = !found ? null : ref === 'ground' ? this.reachHolder(p, 'ground') : this.reachHolder(p, ref);
+                to = !found ? null : this.partFor(ref === 'ground' ? this.reachHolder(p, 'ground') : this.reachHolder(p, ref), found.item);
             return found && to ? {
                 count:found.item.count,
                 fits:Math.min(found.item.count, this.fitCount(to, found.item), this.carrierRoom(p, found, ref))
@@ -196,11 +228,11 @@
                 finds = !yours && !item.left && !!this._carrierOf(p, ref),
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
-                to = at ? this.groundAt(at.x, at.y, true) : this.reachHolder(p, ref),
+                to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), found.item),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this.carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n);
-            this.unequip(item); // (it's no longer carried as it was)
             const moved = this.takeOut(holder, item, n);
+            this.unequip(moved); // (it's no longer carried as it was; the rest of a stack held, still held)
             if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
             // one, it can be again: see Collect.js)
@@ -210,7 +242,7 @@
                 moved.left = true;
                 for (const i of to.inventory?.items ?? []) if (this.stacksWith(i, moved)) i.left = true;
             }
-            this.addItem(to, moved, true);
+            this.putItem(to, moved); // (into a piece, where it carries things: see Equipment.stow)
             this.tidyAround(p);
             return label;
         },
@@ -244,13 +276,49 @@
             return this._playerMove(p, id, ref, this.transferCost(p), 'fx-transfer', count);
         },
         
+        /*  Taking off what's worn and putting it somewhere, at once (Maynard, 12-16: the
+            Ragdoll, dragged from its box): piece p takes off item id, which it wears (on
+            its doll, or on what's on that: not what's in a hand, which moves as it is, nor
+            what's only held), with what's on it, and puts it in the holder ref names (see
+            reachHolder: 'ground' for the ground under it), for its equip cost (see
+            Combat.equipCostOf) and the dropCost rule's points ('ground') or the
+            transferCost rule's. takeOffProblem says why it can't ('' if it can): as
+            Equipment.equipProblem's to unequip it ('unequipped' if it isn't worn so;
+            'covered'; not 'room', as it isn't put away), else as moveProblem's;
+            playerTakeOff does it, if it can, and returns whether it did. */
+        takeOffCost: function(p, id, ref) {
+            const it = this.findItem(p, id)?.item;
+            // (Not put away: no sheath, see Combat.equipCostOf)
+            return (it ? this.equipCostOf(p, it, null) : 0) + (ref === 'ground' ? this.dropCost(p) : this.transferCost(p));
+        },
+        takeOffProblem: function(p, id, ref) {
+            const it = p?.owner === 'player' ? this.findItem(p, id)?.item : null;
+            let retval = this.equipProblem(p, id, true);
+            // (The points for both, below)
+            if (retval === 'room' || retval === 'ap') retval = '';
+            // (Worn on a corpse, it's unequipped there first)
+            if (!retval && !it) {
+                retval = 'worn';
+            } else if (!retval && (it.held || this.inHand(it))) {
+                retval = 'unequipped';
+            }
+            return retval || this.moveProblem(p, id, ref, this.takeOffCost(p, id, ref), true);
+        },
+        playerTakeOff: function(p, id, ref) {
+            // (What it costs, as it is now: once it's moved, it isn't worn)
+            const cost = this.takeOffCost(p, id, ref);
+            return this.doAction(p, !this.takeOffProblem(p, id, ref), () => cost, () => {
+                this.fx(p.x, p.y, i18n('fx-take-off', this._move(p, id, ref)), '--place-ink', {});
+            });
+        },
+        
         /*  Why piece p can't take all that's in the holder ref names (see reachHolder; not
             itself): '' if it can take something of it, else 'over', 'player', 'nowhere',
             'empty', 'worn' (all there is in it is: see moveProblem), 'ap', or why the first
             thing in it doesn't fit (see addProblem). What's worn it leaves. */
         takeAllProblem: function(p, ref) {
             const from = p?.owner === 'player' && ref !== 'piece' ? this.reachHolder(p, ref, true) : null,
-                all = from?.inventory?.items ?? [],
+                all = from ? this.takeAllFrom(from) : [],
                 items = all.filter(it => !it.equipped);
             let retval;
             if (this.over) {
@@ -271,6 +339,22 @@
             return retval;
         },
         
+        /*  What's in holder, to take all of: what's in it (what's worn on a corpse too,
+            which is left), and in its parts that hold things (Maynard, 12-15: breeches'
+            pockets), not its parts themselves. */
+        takeAllFrom: function(holder) {
+            return [...(holder.inventory?.items ?? []).filter(it => it.kind === undefined || !this.itemKind(it).innate),
+                ...this.holdingParts(holder).flatMap(part => part.inventory.items)];
+        },
+        
+        /*  What found (see reachItem) is in, as one would see it: the item whose part
+            holds it (breeches, for what's in a pocket), or what holds it. */
+        whoseParts: function(found) {
+            const holder = found.holder;
+            return holder.kind !== undefined && holder.at && this.itemKind(holder).innate ?
+                this.whereItem(holder)?.holder ?? holder : holder;
+        },
+        
         /*  Piece p takes all that's in the holder ref names (not what's in what's in it),
             in order, each as a take (as much as fits, for the takeCost rule's action
             points), for as long as it has the points: what doesn't fit, it leaves. Returns
@@ -281,7 +365,7 @@
                 const from = this.reachHolder(p, ref),
                     cost = this.takeCost(p),
                     took = [];
-                for (const it of from.inventory.items.filter(i => !i.equipped)) {
+                for (const it of this.takeAllFrom(from).filter(i => !i.equipped)) {
                     if (this.canAfford(p, cost) && !this.addProblem(p, it, 1)) {
                         took.push(this._move(p, it.id, 'piece'));
                         this.spend(p, cost);

@@ -63,11 +63,14 @@
         },
         
         /*  What piece p has to throw: what it carries itself (not in something it
-            carries) that can be thrown (see Equipment.isThrowable; its weapon too, a spear),
-            and, for your piece, that its stats aren't past the hard limits of (see
-            Equipment.statMisfit). */
+            carries), and what's in what it wears that keeps things to hand (Maynard,
+            12-15: a bandolier's flasks; see Items.js, quick), that can be thrown (see
+            Equipment.isThrowable; its weapon too, a spear), and, for your piece, that its
+            stats aren't past the hard limits of (see Equipment.statMisfit). */
         throwables: function(p) {
-            return (p.inventory?.items ?? []).filter(it => this.isThrowable(it) &&
+            const quick = this.wornItems(p).filter(it => this.itemKind(it).inventory?.quick)
+                .flatMap(it => it.inventory.items.filter(x => !x.at));
+            return [...(p.inventory?.items ?? []), ...quick].filter(it => this.isThrowable(it) &&
                 (p.owner !== 'player' || !this.statMisfit(p, it, true).length));
         },
         
@@ -358,7 +361,8 @@
             attackOption). Returns whether it did. */
         enemyAttack: function(p, x, y, itemId = null) {
             const d = this.pieceAt(x, y),
-                throwing = itemId != null ? (p.inventory?.items ?? []).find(it => it.id === itemId) ?? null : null,
+                // (What it carries, or has to hand: a bandolier's flask, Maynard, 12-15)
+                throwing = itemId != null ? this.throwables(p).find(it => it.id === itemId) ?? null : null,
                 can = d && (itemId == null || throwing) && this.canAfford(p),
                 attack = can ? this.attackOption(p, d, throwing) : null,
                 done = !!attack && attack.dist > 1;
@@ -402,27 +406,18 @@
         },
         
         /*  Enemy p picks up the missiles it uses on its cell and next to it (see
-            missilesNear), as many as it has room for (in what it carries first: a quiver),
+            missilesNear), as many as it has room for (where it carries things: see stow),
             for a take's points (the takeCost rule's), if it has them; a weapon, with none,
             it equips. Returns how many it took. */
         enemyPickUp: function(p) {
             let took = 0;
             const cost = this.takeCost(p);
             if (p.owner === 'enemy' && this.canAfford(p, cost)) {
-                const into = [...(p.inventory?.items ?? []).filter(it => it.inventory), p];
                 for (const {holder, item} of this.missilesNear(p)) {
-                    // (A part of the stack taken leaves the rest there, item: so its count is
-                    // what's left)
-                    const all = item.count;
-                    let left = all;
-                    for (const h of into) {
-                        const n = left ? this.fitCount(h, item) : 0;
-                        if (n > 0) {
-                            this.addItem(h, this.takeOut(holder, item, n), true);
-                            left -= n;
-                        }
-                    }
-                    const got = all - left;
+                    // (Where it carries things, its quiver first: Maynard, 12-15, see
+                    // Equipment.stow)
+                    const got = this.fitCount(p, item);
+                    if (got > 0) this.putItem(p, this.takeOut(holder, item, got));
                     if (got) {
                         const label = this.itemLabel(item, got);
                         this.fx(p.x, p.y, '+' + label, '--place-ink', {});
@@ -729,7 +724,8 @@
         spendMissile: function(p, attack, x, y, broken = false, struck = null) {
             let one = null;
             if (attack.kind === 'thrown') {
-                one = this.takeOut(p, attack.item, 1);
+                // (From what it carries, or what it's in: a bandolier)
+                one = this.takeOut(this.findItem(p, attack.item.id)?.holder ?? p, attack.item, 1);
                 this.unequip(one);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,

@@ -225,7 +225,7 @@
                     one = item.count > 1 ? this.takeOut(holder, item, 1) : item,
                     taken = this._soakInto(one, source),
                     label = this.itemLabel(one);
-                if (one !== item) this.addItem(holder, one, true);
+                if (one !== item) this.putItem(holder, one);
                 this.fx(p.x, p.y, i18n('fx-soak', label, this.itemLabel(this.liquidOfShares(
                     this.liquidShares({parts:taken}), Parts.total(taken)
                 ))), '--heal', {});

@@ -90,7 +90,6 @@
         ITEM_BANDAGE:'bandage', // what First Aid uses (see SkillUses.js)
         ITEM_LOCK_PICK:'lock_pick', // what Lockpicking uses
         // Where a piece can equip things (an item kind's equip.slot: see Items.js)
-        EQUIP_SLOTS:['weapon', 'offhand', 'body', 'head', 'hands', 'feet'],
         MAX_INCREMENT:6, // the most a weapon's range increment can be, in hexes (see Attacks.js)
         
         // What your pieces need (see Needs.js)

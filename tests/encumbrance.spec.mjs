@@ -14,7 +14,7 @@ test.beforeEach(async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         Object.assign(g.gameMap.rules, {
-            carryWeight:'1000', carryVolume:'1000', carryCapacity:'10', equippedWeight:0.75, equippedVolume:0.5,
+            carryWeight:'1000', carryVolume:'1000',
             lowerEncumbrance:25, upperEncumbrance:75,
             unencumberedAPRecovery:1.25, encumberedAPRecovery:0.5, encumbranceAPRecoveryCurve:2,
             unencumberedStats:{agl:'1', dex:'1'}, encumberedStats:{agl:'-1', dex:'-1'},
@@ -38,16 +38,27 @@ const give = (page, kind, equipped = false) => page.evaluate(([kind, equipped]) 
     return it.id;
 }, [kind, equipped]);
 
-test('what\'s equipped weighs 3/4 and takes 1/2 the room, on a piece (not on a corpse)', async ({page}) => {
+test('what\'s equipped weighs and takes as much room as anything (Maynard, 12-15); what\'s in a container, its volumeFactor of its own', async ({page}) => {
     await give(page, 'dagger', true);
     await give(page, 'dagger');
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), corpse = g.makeItem('corpse');
+        const g = hc.app.game, c = g.getPlayerCore(), corpse = g.makeItem('corpse'),
+            sack = g.makeItem('small_sack'), pouch = g.makeItem('belt_pouch'), flask = g.makeItem('flask'),
+            water = g.makeItem('water', 250);
         corpse.inventory = {items:c.inventory.items.map(it => ({...it}))};
-        return [g.inventoryTotals(c), g.inventoryTotals(corpse)];
+        // (A sack's things count for half their room, a pouch's 0.35, a flask's none: it's as
+        // big full as empty; empty, its own)
+        const empty = [sack, pouch, flask].map(it => g.itemVolume(it));
+        g.addItem(sack, g.makeItem('dagger'), true);
+        g.addItem(pouch, g.makeItem('dagger'), true);
+        g.addItem(flask, water, true);
+        return [g.inventoryTotals(c), g.inventoryTotals(corpse), empty, [sack, pouch, flask].map(it => g.itemVolume(it)),
+            ['small_sack', 'belt_pouch', 'flask'].map(id => hc.items.get(id).volume)];
     });
-    expect(r[0]).toMatchObject({weight:300 + 400, volume:100 + 200});
+    expect(r[0]).toMatchObject({weight:800, volume:400});
     expect(r[1]).toMatchObject({weight:800, volume:400});
+    expect(r[2]).toEqual(r[4]);
+    expect(r[3]).toEqual([r[4][0] + 100, r[4][1] + 70, r[4][2]]);
 });
 
 test('encumbrance is by weight only: low adds to stats and gets more back each turn, high takes from them and gets less, along a curve', async ({page}) => {
@@ -89,13 +100,13 @@ test('encumbrance is by weight only: low adds to stats and gets more back each t
 
 test('what the load does to stats goes by its stats without it: a misfit it makes doesn\'t weigh more', async ({page}) => {
     // A helm worn that needs 10 dex at the least (its hardMin; worn past it, it weighs
-    // double): the core has 10, so it fits, weighing 3/4 of 1.1 kg, 82.5% of what it can
-    // carry: encumbered, dex 1 down to 9. Weighed with that, it'd be a misfit, weighing
-    // twice that, and overloaded; it's weighed with dex as it is without its load.
+    // double): the core has 10, so it fits, weighing 825 g, 82.5% of what it can carry:
+    // encumbered, dex 1 down to 9. Weighed with that, it'd be a misfit, weighing twice
+    // that, and overloaded; it's weighed with dex as it is without its load.
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), kind = hc.items.get('iron_helm');
         c.stats.dex = 10;
-        Object.assign(kind, {weight:1100, equip:{...kind.equip, requires:{dex:{min:10, max:null, hardMin:10, hardMax:null}}}});
+        Object.assign(kind, {weight:825, equip:{...kind.equip, requires:{dex:{min:10, max:null, hardMin:10, hardMax:null}}}});
         const it = g.makeItem('iron_helm');
         it.equipped = true;
         g.addItem(c, it, true);
@@ -192,7 +203,7 @@ test('Go to stops when a piece of the swarm is left behind, and an overloaded pi
     await expect(status(T('nav-overloaded'))).toBeVisible({timeout:10000});
 });
 
-test('the load shows: a bar in the info panel and the Inventory dialog, a line in the sheet, a word in the status', async ({page}) => {
+test('the load shows: a bar in the info panel and the Inventory, a line in the sheet, a word in the status', async ({page}) => {
     await give(page, 'iron_helm');
     await give(page, 'dagger');
     await page.evaluate(() => hc.view.draw());

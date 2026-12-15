@@ -1,0 +1,9 @@
+<!-- HexCreeper's own item icon, drawn in Lucide's style -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3" />
+  <path d="M5.5 5 8 15" />
+  <path d="M19 3.5h.01" />
+  <path d="M19 4l-3 11" />
+  <path d="M7 15q5 7 10 0" />
+  <path d="M12 17.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4" />
+</svg>

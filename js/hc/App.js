@@ -353,8 +353,10 @@
             });
         },
         
-        // Your piece p's Inventory dialog (see InventoryControl.js)
-        openInventory = p => inventory.open(p),
+        // Your piece p's Inventory (see InventoryControl.js: Maynard, 12-16, the Ragdoll, its
+        // doll to drag things onto, the list it replaced gone; at.hex, the hex to select at
+        // first, if not its own)
+        openInventory = (p, at) => inventory.open(p, at),
         
         // The selected piece starts doing something by itself (see AutoPilot.js: start), or
         // stops (stop).
@@ -722,11 +724,12 @@
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
         
         /*  Your piece p steps (or attacks) into (x, y), in mode (see Game.playerAct); or, into
-            a container in the way (a chest), opens it, if it's shut, and its inventory (see
-            Fixtures.containerStep). Returns whether it did anything. */
+            a container in the way (a chest), opens it, if it's shut, and the Inventory, at
+            its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep).
+            Returns whether it did anything. */
         stepInto = (p, x, y, mode) => {
             const box = game.containerStep(p, x, y);
-            if (box) openInventory(p);
+            if (box) openInventory(p, {hex:game.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y)});
             return box ?? game.playerAct(p, x, y, mode);
         },
         

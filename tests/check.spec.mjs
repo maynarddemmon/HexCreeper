@@ -99,7 +99,7 @@ test('a bad item, fixture or condition is refused with what\'s wrong with it: ea
     expect(r.items).toEqual(['fine']);
     expect(r.fixtures).toBe(0);
     expect(problems.errors.filter(e => e.startsWith('Bad '))).toEqual([
-        'Bad item pick: equip.slot: should be one of weapon, offhand, body, head, hands, feet (it\'s "hand"); ' +
+        'Bad item pick: equip.slot: is the kind\'s "equipsInto" now (["hold"]) (it\'s "hand"); ' +
             'equip.damage: should be dice by damage type ({"slashing":[1, 8]}) (it\'s {"piercing":[3,1]}); ' +
             'volume: should be a number, at least 0 (it\'s -1); stack: should be a whole number, at least 1 (it\'s 0)',
         'Bad fixture chest: shape: should be one of hex, circle, square, triangle, rect, door, crack (it\'s "blob"); ' +

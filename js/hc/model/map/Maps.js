@@ -340,6 +340,20 @@
                             }
                         }
                         pkg.species.define(data.species);
+                        // (Their bodies' parts: see Dolls.js)
+                        pkg.dolls.define(data.dolls);
+                        for (const problem of pkg.Slots.dollProblems()) console.warn(problem);
+                        // (An item's parts: innate, each with a slot of it to go in: Maynard, 12-15)
+                        for (const k of pkg.items.list()) {
+                            for (const {kind} of pkg.Items.listEntries(k.parts ?? [])) {
+                                if (!pkg.items.get(kind)?.innate) console.warn('Item', k.id, 'has part', kind, 'which isn\'t innate');
+                            }
+                        }
+                        for (const s of pkg.species.list()) {
+                            if (s.doll !== pkg.Slots.NO_DOLL && !pkg.dolls.get(s.doll)) {
+                                console.warn('Species', s.id, 'has doll', s.doll, 'which there is none of');
+                            }
+                        }
                         pkg.backgrounds.define(data.backgrounds);
                         // (Backgrounds are traits too, one set of ids: none giving itself)
                         pkg.checkTraitLoops();

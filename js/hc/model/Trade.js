@@ -82,25 +82,69 @@
             for one), 'ap' (not the points), or why it doesn't fit (see addProblem; 'weight'
             too, see carrierRoom). */
         buyProblem: function(p, id) {
-            const found = p?.owner === 'player' ? this._stockItem(p, id) : null,
-                price = found ? this.tradePrice(p, found.item, 1, 'buy') : null;
-            let retval;
-            if (this.over) {
-                retval = 'over';
-            } else if (p?.owner !== 'player') {
-                retval = 'player';
-            } else if (!found) {
-                retval = 'missing';
-            } else if (price == null) {
-                retval = 'worthless';
-            } else if (this.countOf(p, ITEM_GOLD) < price) {
-                retval = 'gold';
-            } else if (!this.canAfford(p, this.takeCost(p))) {
-                retval = 'ap';
-            } else {
-                retval = this.addProblem(p, found.item, 1) || (this.carrierRoom(p, found, 'piece') < 1 ? 'weight' : '');
-            }
-            return retval;
+            const found = p?.owner === 'player' ? this._stockItem(p, id) : null;
+            return this._buyBasics(p, found) || (!this.canAfford(p, this.takeCost(p)) ? 'ap' :
+                this.addProblem(p, found.item, 1) || (this.carrierRoom(p, found, 'piece') < 1 ? 'weight' : ''));
+        },
+        
+        /** @private Why piece p can't buy one of what's found in a shop (see _stockItem),
+            whatever it costs and wherever it goes: 'over', 'player', 'missing',
+            'worthless' or 'gold', as buyProblem's; '' if it can. */
+        _buyBasics: function(p, found) {
+            const price = found ? this.tradePrice(p, found.item, 1, 'buy') : null;
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !found ? 'missing' :
+                price == null ? 'worthless' : this.countOf(p, ITEM_GOLD) < price ? 'gold' : '';
+        },
+        
+        /*  Buying and equipping at once (Maynard, 12-16: the Inventory, a shop's thing
+            dropped on a box of the doll's): why piece p can't buy item id from a shop it
+            can trade with and equip it into the slot at (see Equipment.equipPlan), for
+            buyEquipCost, the takeCost rule's points and its equip cost: '' if it can, else
+            as buyProblem's but for room to put it away (it's worn, or held, instead),
+            then as Equipment.equipAtProblem's ('weight' or 'volume': the most p can
+            carry). buyEquipCount says how many of a stack it could (all the slot takes
+            of what it can carry and has the coins for); playerBuyEquip does it, if it
+            can (no more than count of a stack), and returns whether it did. */
+        buyEquipProblem: function(p, id, at) {
+            const found = p?.owner === 'player' ? this._stockItem(p, id) : null;
+            return this._buyBasics(p, found) || this._equipItemProblem(p, found.item, at, true, 1) ||
+                (!this.canAfford(p, this.buyEquipCost(p, id)) ? 'ap' : '');
+        },
+        buyEquipCost: function(p, id) {
+            const found = p?.owner === 'player' ? this._stockItem(p, id) : null;
+            return found ? this.takeCost(p) + this.equipCostOf(p, found.item) : 0;
+        },
+        buyEquipCount: function(p, id) {
+            const found = p?.owner === 'player' ? this._stockItem(p, id) : null;
+            if (!found) return null;
+            const {item} = found, limits = this.fitsByLimit(p, item), coins = this.countOf(p, ITEM_GOLD);
+            let fits = Math.min(item.count, limits.weight, limits.volume);
+            while (fits > 0 && this.tradePrice(p, item, fits, 'buy') > coins) fits--;
+            return {count:item.count, fits};
+        },
+        playerBuyEquip: function(p, id, at, count = Infinity) {
+            return this.doAction(p, !this.buyEquipProblem(p, id, at), () => this.buyEquipCost(p, id), () => {
+                const {item, holder} = this._stockItem(p, id),
+                    n = Math.max(1, Math.min(count, this.buyEquipCount(p, id).fits)),
+                    price = this.tradePrice(p, item, n, 'buy'),
+                    label = this.itemLabel(item, n);
+                this.removeKind(p, ITEM_GOLD, price);
+                // (Carried as it is for now, then equipped: as what's taken to equip, see
+                // Equipment._takeToEquip)
+                const bought = this.takeOut(holder, item, n);
+                (p.inventory ??= {items:[]}).items.push(bought);
+                this._haggled(p, holder, item.kind, price);
+                const plan = this.equipPlan(p, bought, at);
+                if (typeof plan === 'object') {
+                    this._equipInto(p, bought, plan);
+                } else {
+                    // (The coins it paid with were where it was going: put away instead)
+                    p.inventory.items.splice(p.inventory.items.indexOf(bought), 1);
+                    this.putItem(p, bought);
+                }
+                this.tidyAround(p);
+                this.fx(p.x, p.y, i18n('fx-buy', label, price), '--place-ink', {});
+            });
         },
         
         /*  How many of item id, in a shop piece p can trade with, it could buy: {count, how
@@ -127,7 +171,7 @@
                     price = this.tradePrice(p, item, n, 'buy'),
                     label = this.itemLabel(item, n);
                 this.removeKind(p, ITEM_GOLD, price);
-                this.addItem(p, this.takeOut(holder, item, n), true);
+                this.putItem(p, this.takeOut(holder, item, n)); // (where it carries things: see Equipment.stow)
                 this._haggled(p, holder, item.kind, price);
                 this.fx(p.x, p.y, i18n('fx-buy', label, price), '--place-ink', {});
             });
@@ -136,7 +180,8 @@
         /*  Why piece p can't sell item id (one of it, at least: all of a stack, the
             least that fetches something), something it carries (anywhere in what it
             carries), to a shop it can trade with: '' if it can, else 'over', 'player',
-            'missing' (it doesn't carry it), 'worn' (it has it equipped), 'shop' (no shop it
+            'missing' (it doesn't carry it), 'worn' (it has it equipped: not held, only to
+            carry it), 'shop' (no shop it
             can trade with buys it), 'holding' (it holds something, but a liquid: take it out
             first), 'worthless' (it fetches nothing), or 'ap'. */
         sellProblem: function(p, id) {
@@ -149,7 +194,7 @@
                 retval = 'player';
             } else if (!found) {
                 retval = 'missing';
-            } else if (it.equipped) {
+            } else if (it.equipped && !it.held) {
                 retval = 'worn';
             } else if (!this.shopFor(p, it)) {
                 retval = 'shop';

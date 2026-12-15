@@ -18,7 +18,7 @@
         INPUT_WIDTH = 80,
         STEP_BIG = 10; // (Shift with an arrow key: see _inputKeyDown)
 
-    /*  How many of a stack to take, drop or transfer (see InventoryDialog): a number from 1
+    /*  How many of a stack to take, drop or transfer (see RagdollDialog): a number from 1
         to the most that can go, which it starts at (selected, to type over), with ▼ and ▲
         (the arrow keys too; with Shift, by 10), and 1, Half and All. Enter (or Confirm)
         does it; Esc (or Cancel) doesn't. It opens over the Inventory dialog: a ModalDialog,
@@ -92,8 +92,8 @@
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows it: title; text, what it's for; max, the most it can be (at least 1);
             onConfirm(count), called with the number chosen; and returnFocus, what gets the
-            focus back when it hides (the Inventory dialog: what had it, a row's button, is
-            likely gone by then, its rows made again). */
+            focus back when it hides (the Inventory: what had it, a card's button, is likely
+            gone by then, its cards made again). */
         show: function({title, text, max, onConfirm, returnFocus}) {
             const self = this;
             self._returnFocus = returnFocus;

@@ -1,0 +1,1596 @@
+(pkg => {
+    'use strict';
+    
+    const JSClass = JS.Class,
+        M = myt,
+        {I18N:{get:i18n}} = M,
+        
+        {
+            UnderlineBtn, ICON_CANCEL, ICON_SEPARATOR:SEP,
+            theme:{padding, fontSizeLarge},
+            cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
+        } = pkg,
+        
+        INDENT = 16, // a list's rows, each level deeper in what holds them
+        
+        // The doll's boxes, in px before it's scaled to fit (see _fit): each B across (what's
+        // in it GLYPH_IN in from its edge), GAP apart, a region's PAD in from its sides,
+        // NAME_H down from its top (its name's there), each box's name under it, TAG_H;
+        // regions REGION_GAP apart, in a row and between rows (Maynard, 12-16: solid and
+        // square, what's in one a px in from its edge, 2 px apart; parts twice that apart;
+        // each part solid, with room round its boxes for its name; Maynard, 12-16, the doll
+        // 100 px narrower, the boxes 36 px, so the Inventory fits a smaller window), EDGE
+        // in from the canvas's sides
+        GLYPH_IN = 1,
+        B = 34 + 2 * GLYPH_IN,
+        GAP = 2,
+        PAD = 6,
+        NAME_H = 20,
+        TAG_H = 14,
+        REGION_H = NAME_H + B + TAG_H + 4,
+        REGION_GAP = 2 * GAP,
+        ROW_PITCH = REGION_H + REGION_GAP,
+        DOLL_TOP = 6,
+        EDGE = 4,
+        // The canvas, at least: a humanoid's widest row, a hand's four boxes (Maynard, 12-16:
+        // one ring) either side of a belt's three (so it's as wide whether there's a belt or not)
+        MIN_W = 2 * (2 * PAD + 4 * B + 3 * GAP) + (2 * PAD + 3 * B + 2 * GAP) + 2 * REGION_GAP + 2 * EDGE,
+        HEX_R = 33,      // a hex's radius, the seven below the doll (Maynard, 12-16: a tenth bigger, side by side)
+        HEX_GAP = 16,    // between the doll and them
+        MIN_SCALE = 0.55,
+        // The dialog, at most, and its areas, at least, before the doll's scaled down
+        // (Maynard, 12-16: 350 px narrower, for smaller windows; to be narrower yet)
+        MAX_WIDTH = 1050,
+        RIGHT_MIN = 340,
+        DRAG_START = 6,   // px the pointer moves before a press is a drag
+        
+        // Each action's icon, for those that have one (Maynard, 12-16: as the Inventory
+        // dialog's were, before its name on its card)
+        ICONS = {
+            take:'hand-grab', equip:'shield-plus', unequip:'shield-minus', hold:'hand-fist', stow:'pack',
+            drop:'arrow-down-to-line', dropTo:'arrow-down-to-line', move:'arrow-right-left', collect:'magnet'
+        },
+        
+        /*  How two rows (siblings: in the same holder) sort by column id, ascending. */
+        BY = {
+            name:(a, b) => a.name.localeCompare(b.name),
+            weight:(a, b) => a.weight - b.weight,
+            volume:(a, b) => a.volume - b.volume
+        },
+        
+        /*  rows (infos) sorted by sort ({id, ascending}: a column's) or, if it's null, as
+            they are (see Items.inventoryOrder), what's equipped first either way, then as
+            they were. */
+        sortRows = (rows, sort) => {
+            if (!BY[sort?.id]) return rows;
+            const dir = sort.ascending ? 1 : -1, by = BY[sort.id];
+            return rows.map((row, index) => ({row, index}))
+                .sort((a, b) => (b.row.equipped - a.row.equipped) || dir * by(a.row, b.row) || a.index - b.index)
+                .map(({row}) => row);
+        },
+        
+        // The areas on the right, top to bottom (Maynard, 12-16): what of yours is selected,
+        // all you carry, what's selected on the hex selected, and what's on it
+        AREAS = ['item', 'items', 'hex-item', 'hex-items'],
+        // A box lit up (selected, or what's selected is in what's in it: Maynard, 12-16),
+        // its fill round what's in it FRAME_IN wide (so it shows; else GLYPH_IN); what it's
+        // in, UP of the accent (fainter, as the character sheet's skills are, and its row)
+        FRAME_IN = 3,
+        UP = 0.6,
+        
+        // The hexes round the piece's own, by direction (as Grid.js's: 0 north-east, then
+        // clockwise), as [dx, dy] in radii: pointy-topped
+        HEX_AT = [[0, 0], ...[[0.5, -1.5], [1, 0], [0.5, 1.5], [-0.5, 1.5], [-1, 0], [-0.5, -1.5]]
+            .map(([dx, dy]) => [dx * Math.sqrt(3), dy])],
+        
+        stillMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'),
+        
+        esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])),
+        cap = text => String(text ?? '').replace(/^./, c => c.toUpperCase()),
+        
+        /*  An item's icon (Maynard, 12-16: name, an SVG in ICON_DIR, see
+            Items.inventoryIcon), in HTML, in the text's color, before its name in a list
+            (title, its type, as its tooltip). */
+        itemIcon = (name, title) => `<i class="hc-item-icon" style="--icon:url('${pkg.ICON_DIR}${name}.svg')" title="${esc(title)}"></i>`,
+        
+        /*  An icon (a Lucide SVG's name: see Btn.js, IconBtn), in HTML: drawn in the text's
+            color. */
+        icon = name => `<i class="hc-rag-icon" style="--icon:url('${pkg.ICON_DIR}${name}.svg')"></i>`,
+        
+        /*  Buttons (each HTML), in a row, as the list's were (Maynard, 12-16): between
+            separators. */
+        buttonRow = buttons => `<div class="hc-rag-acts">${buttons.join(`<span class="sep">${SEP}</span>`)}</div>`,
+        
+        /*  A note (an I18N key, or [key, ...its values]) in HTML, things dragged onto it
+            going into what key names, if anything (see RagdollControl's planFor). */
+        note = (text, key = null) => `<p class="hc-rag-note"${key ? ` data-drop="${esc(key)}"` : ''}>` +
+            `${esc(Array.isArray(text) ? i18n(...text) : i18n(text))}</p>`,
+        
+        mono = text => `<span class="hc-rag-mono">${esc(text)}</span>`,
+        
+        /*  A color (#rgb or #rrggbb) as [r, g, b], or null. */
+        rgbOf = color => {
+            const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color ?? '')?.[1];
+            return !hex ? null : hex.length === 3 ? [...hex].map(c => parseInt(c + c, 16)) :
+                [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+        },
+        
+        /*  Whether text drawn over color (#rgb or #rrggbb) should be dark. */
+        isLight = color => {
+            const n = rgbOf(color);
+            return !!n && 0.299 * n[0] + 0.587 * n[1] + 0.114 * n[2] > 150;
+        },
+        
+        /*  share of color a over color b (each #rgb or #rrggbb), as an rgb() color; or a,
+            if either isn't one. */
+        mixOf = (a, b, share) => {
+            const x = rgbOf(a), y = rgbOf(b);
+            return x && y ? `rgb(${x.map((v, i) => Math.round(v * share + y[i] * (1 - share))).join(', ')})` : a;
+        },
+        
+        // Icons' pictures, by name, and drawn in a color at a size (see iconPicture)
+        ICON_PICTURES = new Map(),
+        ICON_TINTS = new Map(),
+        
+        /*  Icon name's picture (Maynard, 12-16: an SVG in ICON_DIR, see
+            Items.inventoryIcon), in color, px across (the canvas's own pixels): drawn
+            from its SVG once at that, then kept; null till it's loaded (when then is
+            called), or if it can't be. */
+        iconPicture = (name, color, px, then) => {
+            let img = ICON_PICTURES.get(name);
+            if (!img) {
+                img = new Image();
+                img.src = pkg.ICON_DIR + name + '.svg';
+                ICON_PICTURES.set(name, img);
+            }
+            if (!img.complete) {
+                img.addEventListener('load', then, {once:true});
+                return null;
+            }
+            if (!img.naturalWidth) return null;
+            const key = name + '|' + color + '|' + px;
+            let pic = ICON_TINTS.get(key);
+            if (!pic) {
+                pic = Object.assign(document.createElement('canvas'), {width:px, height:px});
+                const c = pic.getContext('2d');
+                c.drawImage(img, 0, 0, px, px);
+                c.globalCompositeOperation = 'source-in';
+                c.fillStyle = color;
+                c.fillRect(0, 0, px, px);
+                ICON_TINTS.set(key, pic);
+            }
+            return pic;
+        },
+        
+        /*  An item's glyph (glyph: {color, icon, count}: see RagdollControl), in HTML: its
+            color, its icon on it (Maynard, 12-16: see Items.inventoryIcon), and how many,
+            if more than one; the thing id's, to drag, if given. */
+        glyphHtml = (glyph, big = false, id = null) => `<span class="hc-rag-glyph${big ? ' big' : ''}` +
+            `${isLight(glyph.color) ? ' light' : ''}${id != null ? ' drag' : ''}"${id != null ? ` data-item="${id}"` : ''}` +
+            ` style="--c:${esc(glyph.color ?? 'var(--item)')}"><i style="--icon:url('${pkg.ICON_DIR}${esc(glyph.icon)}.svg')"></i>` +
+            `${glyph.count ? `<b>${glyph.count}</b>` : ''}</span>`,
+        
+        // For a part's name's width, in the font it's drawn in (see _paint)
+        MEASURE = document.createElement('canvas').getContext('2d'),
+        
+        /*  How wide a part's name is, drawn on it (see _paint). */
+        nameWidth = text => {
+            MEASURE.font = `700 10px ${getComputedStyle(document.body).fontFamily}`;
+            return MEASURE.measureText(String(text).toUpperCase()).width;
+        },
+        
+        /*  Where everything on the doll goes (doll: see RagdollControl's dollOf): {regions
+            (each with x, y, w, h, inset (its boxes', from its left), and list: its boxes,
+            with what's added to them, in order), rects (a box's ref → {x, y, w, h, ...the
+            box}), w (the canvas's width), h (its height), hexX, hexY (where the middle hex
+            goes)}. A box what's worn adds goes just after the box its item is in (Maynard,
+            12-15: a belt's two to hang things from, a robe's brooch); the regions beside it
+            make room. A region is as wide as its name, at least (Maynard, 12-16), its
+            boxes in the middle. Each row's regions are centered: the middle one, or the gap
+            in the middle; but the doll's own (what floats by it) is at the left edge
+            (Maynard, 12-16). */
+        layoutDoll = doll => {
+            const regions = doll.regions.map(r => ({...r, list:[...r.boxes]})),
+                home = new Map();
+            for (const r of regions) for (const b of r.list) home.set(b.ref, r);
+            for (const b of doll.added) {
+                const r = home.get(b.anchor);
+                if (!r) continue;
+                let i = r.list.findIndex(x => x.ref === b.anchor) + 1;
+                while (i < r.list.length && r.list[i].anchor === b.anchor) i++;
+                r.list.splice(i, 0, {...b, added:true});
+                home.set(b.ref, r);
+            }
+            const rows = new Map();
+            // (Each as wide as its name, at least: Maynard, 12-16, never squeezed; its boxes
+            // in the middle)
+            for (const r of regions) {
+                if (!rows.has(r.row)) rows.set(r.row, []);
+                rows.get(r.row).push(r);
+                const boxes = r.list.length * B + (r.list.length - 1) * GAP;
+                r.w = Math.max(2 * PAD + boxes, Math.ceil(nameWidth(r.label)) + 2 * PAD);
+                r.inset = (r.w - boxes) / 2;
+                r.h = REGION_H;
+            }
+            // (Each row's places, an empty one none wide: see Dolls.js, layout)
+            const places = new Map([...rows].map(([row, list]) => [row, Array.from({length:Math.max(...list.map(r => r.cols))},
+                (_, i) => list.find(r => r.col === i) ?? {w:0})]));
+            const widest = Math.max(0, ...[...places.values()].map(list =>
+                list.reduce((n, r) => n + r.w, 0) + (list.length - 1) * REGION_GAP));
+            const w = Math.max(MIN_W, widest + 2 * EDGE), cx = w / 2, rects = new Map();
+            let last = 0;
+            for (const [row, list] of places) {
+                const k = list.length, y = DOLL_TOP + row * ROW_PITCH;
+                last = Math.max(last, row);
+                // (The middle place centered, or the gap between the middle two)
+                const mid = Math.floor(k / 2);
+                if (k % 2) {
+                    list[mid].x = cx - list[mid].w / 2;
+                } else {
+                    list[mid].x = cx + REGION_GAP / 2;
+                }
+                for (let i = mid - 1; i >= 0; i--) list[i].x = list[i + 1].x - REGION_GAP - list[i].w;
+                for (let i = mid + 1; i < k; i++) list[i].x = list[i - 1].x + list[i - 1].w + REGION_GAP;
+                for (const r of rows.get(row)) {
+                    // (The doll's own, what floats by it, at its left edge: Maynard, 12-16)
+                    if (!r.path.includes('/')) r.x = EDGE;
+                    r.y = y;
+                    r.list.forEach((b, i) => rects.set(b.ref, {
+                        ...b, x:r.x + r.inset + i * (B + GAP), y:y + NAME_H, w:B, h:B, region:r
+                    }));
+                }
+            }
+            // The seven hexes, under it (Maynard, 12-16: scrolled to, if the window's too short)
+            const dollH = DOLL_TOP + (last + 1) * ROW_PITCH - (ROW_PITCH - REGION_H) + 8;
+            return {regions, rects, w, h:dollH + HEX_GAP + 5 * HEX_R + 14, hexX:w / 2, hexY:dollH + HEX_GAP + 2.5 * HEX_R + 6};
+        };
+    
+    /*  The Inventory (Maynard, 12-16: the Ragdoll, which took the place of the list it
+        was): what one of your pieces wears and holds, as a figure (its doll: each part a
+        solid region, named, with a box for each of its slots, what's in it drawn there, and
+        what's worn adds boxes beside its own, a belt's to hang things from: see Dolls.js),
+        and the seven hexes under it (its own cell, and the six next to it, each with how
+        many things are there). On the right, four areas, each scrolled on its own (Maynard,
+        12-16; a sixth, a third, a sixth and a third of its height): what of yours is
+        selected (its card: what it is, and what can be done with it), all the piece carries
+        (as a list), what's selected on the hex that's selected (its card), and what's on
+        that hex (its ground, a chest, a piece of yours there: each a list). A box and the
+        row of what's in it are the same selection (Maynard, 12-16): clicking either selects
+        both, and what it's in is lit up too, fainter, its row and its box (and what's in it,
+        open, a little); clicked on the doll, what it's in is opened (and it, if it holds
+        things), and scrolled to. The lists are grids (Maynard, 12-16: see _list), with no
+        buttons: those are the cards'. Anything can be
+        dragged anywhere, from its box or its row (or Move, then where it goes): every
+        target says, as it's dragged over, what it would do and for how many action points,
+        in green (or amber, if something comes off for it, saying where that goes), or why
+        it can't, dimmed. On a box, it's equipped there (taking it first, if it's on the
+        ground), or into what's there, if that holds things (a container fills by default);
+        on a hex, dropped there; on a container's row, put in it. A stack asks how many
+        (Shift: all of it). (No words to say what it did: Maynard, 12-16, what's moved shows
+        that.)
+        Each thing has its actions (see InventoryControl): equip, eat, fill, pour, repair,
+        sell and the rest. The doll and hexes are drawn on a canvas, and the rest is
+        ordinary HTML (see index.html's hc-rag classes). It stays open when the turn ends. */
+    pkg.RagdollDialog = new JSClass('RagdollDialog', pkg.AckDialog, {
+        // Life Cycle //////////////////////////////////////////////////////////
+        initNode: function(parent, attrs) {
+            const self = this,
+                footerBtn = (name, text, tooltip, onClick) => ({klass:UnderlineBtn, attrs:{
+                    name, text, tooltip, fontSize:fontSizeLarge, valign:'middle'
+                }, mixins:[{doActivated:onClick}]});
+            attrs.sizingStrategy = 'fit';
+            attrs.tallWidth = MAX_WIDTH;
+            attrs.cancelable = true;
+            attrs.leftItemCfgs = [
+                footerBtn('sheetBtn', i18n('btn-sheet'), i18n('tip-to-sheet'), () => self._opts?.onSheet?.())
+            ];
+            
+            self.callSuper(parent, attrs);
+            
+            self.getFooterView().ackBtn.setText(ICON_CANCEL + ' ' + i18n('btn-close'));
+            
+            // (Plain HTML in one view, the canvas in it: see index.html's hc-rag classes)
+            const host = self._host = new pkg.WideView(self.getContentView(), {height:100}),
+                root = self._root = host.getIDE();
+            root.classList.add('hc-rag');
+            // (On the right, four areas, a quarter of it each: Maynard, 12-16, no containers'
+            // row over the doll)
+            const area = name => `<section class="hc-rag-area ${name}" aria-label="${esc(i18n('rag-area-' + name))}"></section>`;
+            root.innerHTML = '<div class="hc-rag-left"><div class="hc-rag-top"></div>' +
+                '<div class="hc-rag-stage"><canvas class="hc-rag-canvas" aria-hidden="true"></canvas>' +
+                `<div class="hc-rag-hits" role="group" aria-label="${esc(i18n('rag-canvas'))}"></div></div></div>` +
+                `<div class="hc-rag-right">${AREAS.map(area).join('')}</div>`;
+            const $ = sel => root.querySelector(sel);
+            self._els = {
+                left:$('.hc-rag-left'), top:$('.hc-rag-top'),
+                stage:$('.hc-rag-stage'), canvas:$('.hc-rag-canvas'), hits:$('.hc-rag-hits'),
+                right:$('.hc-rag-right'), areas:Object.fromEntries(AREAS.map(name => [name, $('.hc-rag-area.' + name)]))
+            };
+            self._ctx = self._els.canvas.getContext('2d');
+            // (What's dragged, and the tooltip by the pointer: over everything)
+            self._ghost = Object.assign(document.createElement('div'), {className:'hc-rag-ghost'});
+            self._tip = Object.assign(document.createElement('div'), {className:'hc-rag-tip'});
+            
+            // What's drawn where, just now (Maynard, 12-15: boxes slide to where they
+            // belong, new ones fade in, old ones out): key → {x, y, w, h, a (alpha), to, live}
+            self._disp = new Map();
+            self._raf = 0;
+            // (Drawn again once an icon's picture is loaded: see iconPicture)
+            self._iconLoaded = () => {
+                if (self.visible) self._draw();
+            };
+            // How the lists are sorted: {id, ascending}, a column's, or null, as they come
+            // (it stays so till the page is reloaded)
+            self._sort = null;
+            
+            root.addEventListener('click', e => self._click(e));
+            // (A row, focused, selected with Enter, as a button is: Space ends the turn)
+            root.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && e.target.matches?.('.hc-rag-lrow[data-pick]')) {
+                    e.preventDefault();
+                    e.target.click();
+                }
+            });
+            root.addEventListener('pointerdown', e => self._pointerDown(e));
+            self._onMove = e => self._pointerMove(e);
+            self._onUp = e => self._pointerUp(e);
+            self._els.stage.addEventListener('pointerleave', () => {
+                if (!self._drag) self._hideTip();
+            });
+        },
+        
+        
+        // Methods /////////////////////////////////////////////////////////////
+        /*  Shows it. opts (see InventoryControl's optionsFor, and RagdollControl):
+                title
+                hex          the hex to select at first (its dir: see RagdollControl's
+                    hexesOf), if not the piece's own (Maynard, 12-16: a chest stepped into)
+                load()       what the piece carries, for the load bar at the top
+                    (see App.encumbranceShown), or null for none
+                gold()       the gold the piece carries and all your pieces do, {held,
+                    total}, at the top right
+                describe()   what there is to show: {doll, hexes, items, holders, sources}
+                    (see RagdollControl)
+                tips         each action's tooltip, by action (see InventoryControl)
+                onAction(action, id, ref, count)  does an action to the thing id (see
+                    InventoryControl)
+                quantity(action, id)  for take, drop, buy or sell: {count, fits, label,
+                    text}, to ask how many of the stack id, or null
+                onToggle(ref)  shows or hides what's in the holder ref names (see
+                    Items.toggleExpanded)
+                onSheet()    switches to the piece's character sheet (Character, H)
+                onEndTurn()  ends the turn (Space), it staying open
+                targets(id)  where the thing id can go: key → {ok, warn, text}
+                target(id, key)  what it would do there: {ok, warn, text}, or null
+                drop(id, key, count)  drops it there: {done, text}
+                quantityTo(id, key)  {count, fits, label, action}, to ask how many of the
+                    stack id go there, or null
+                fits(ref)    what could go in the empty box for the slot ref: [ids]
+                choices(action, id)  where to fill, soak, pour or wring it: [{label,
+                    problem, tip, action, ref}] */
+        show: function(opts) {
+            const self = this;
+            self.callSuper();
+            self._opts = opts;
+            // What of yours is selected (Maynard, 12-16: a box, or what's in it, or its row,
+            // the same): {item:id, box (the box it's in, if it's in one)}, or an empty box,
+            // {box:ref}
+            self._selA = null;
+            self._hexSel = opts.hex ?? -1; // the hex selected (its dir: -1, the piece's own)
+            self._selB = null;   // what's selected on it: {item:id}, or null if nothing's there
+            self._reveal = null; // what to scroll to in your list, once it's drawn (see _revealIn)
+            self._moving = null; // what's being moved (Move), its id
+            self._choosing = null; // {action, id}: where to fill, soak, pour or wring it
+            self._fb = null;     // the targets' feedback, while dragging or moving (see targets)
+            self._hover = null;
+            self._disp.clear();
+            document.body.append(self._ghost, self._tip);
+            globalThis.addEventListener('pointermove', self._onMove, true);
+            globalThis.addEventListener('pointerup', self._onUp, true);
+            self.setTitle(opts.title);
+            self.refresh();
+        },
+        
+        hide: function(ignoreRestoreFocus) {
+            this._endDrag();
+            cancelAnimationFrame(this._raf);
+            globalThis.removeEventListener('pointermove', this._onMove, true);
+            globalThis.removeEventListener('pointerup', this._onUp, true);
+            this._ghost.remove();
+            this._tip.remove();
+            this.callSuper(ignoreRestoreFocus);
+        },
+        
+        /*  Brings it up to date (after an action, say), what's selected still selected if
+            it's still there, and focus where it was. */
+        refresh: function() {
+            const self = this,
+                snap = self._snap = self._opts.describe(),
+                has = id => snap.items.has(id);
+            const rects = (self._lay = layoutDoll(snap.doll)).rects,
+                // (A box is what's in it, if anything's there but a part of the doll's)
+                inBox = ref => {
+                    const id = snap.doll.use.get(ref);
+                    return id != null && snap.items.get(id) && !snap.items.get(id).innate ? {item:id, box:ref} : {box:ref};
+                };
+            // What of yours is selected stays so, wherever it's moved to, as long as it's
+            // yours (the box it's in, if it's in one, kept: its own, once it's gone); else,
+            // as at first, the box of what the main hand holds, or the first there is
+            let a = self._selA;
+            if (a?.item != null) {
+                const info = snap.items.get(a.item);
+                a = info?.mine ? {item:a.item, box:info.at.find(ref => rects.has(ref)) ?? null} :
+                    a.box && rects.has(a.box) ? inBox(a.box) : null;
+            } else if (a?.box) {
+                a = rects.has(a.box) ? inBox(a.box) : null;
+            }
+            if (!a) {
+                const boxes = [...rects.values()], first = boxes.find(b => b.id === pkg.Slots.HOLD) ?? boxes[0];
+                if (first) a = inBox(first.ref);
+            }
+            self._selA = a;
+            // What's selected on the hex selected, if it's still there: else the first
+            // thing there, if anything is (Maynard, 12-16: what can be done with it, at once)
+            const there = self._hexRows();
+            if (!there.some(info => info.id === self._selB?.item)) self._selB = there.length ? {item:there[0].id} : null;
+            if (self._moving != null && !has(self._moving)) self._moving = null;
+            if (self._choosing && !has(self._choosing.id)) self._choosing = null;
+            self._fb = self._moving != null ? self._opts.targets(self._moving) : null;
+            // (Focus, kept: on what's there again, else the dialog, so its keys still work)
+            const focused = self._root.contains(document.activeElement) ? document.activeElement.dataset : null,
+                focusKey = focused ? JSON.stringify({...focused}) : null;
+            self._renderTop();
+            self._renderAreas();
+            self._fit();
+            self._renderHits();
+            self._draw();
+            if (self._reveal != null) {
+                self._revealIn(self._reveal);
+                self._reveal = null;
+            }
+            if (focusKey !== null) {
+                const again = [...self._root.querySelectorAll('button, .hc-rag-lrow')]
+                    .find(b => JSON.stringify({...b.dataset}) === focusKey);
+                if (again) {
+                    // (Not scrolled to: Maynard, 12-16, the lists move only as they're scrolled,
+                    // and to show what's clicked on the doll)
+                    again.focus({preventScroll:true});
+                } else {
+                    self.focus();
+                }
+            }
+        },
+        
+        /** @private The top row: the load bar (see App.encumbranceShown), and the gold, "held
+            / total" (see Items.goldHeld). */
+        _renderTop: function() {
+            const {load, gold} = this._opts, l = load?.(), g = gold?.();
+            let html = '';
+            if (l) {
+                const share = l.max > 0 ? Math.min(1, l.value / l.max) : 1;
+                html += `<span class="hc-rag-label">${esc(i18n('inv-load'))}</span>` +
+                    `<span class="hc-rag-load"><i style="width:${(share * 100).toFixed(1)}%"></i>` +
+                    (l.marks ?? []).map(f => `<s style="left:${(f * 100).toFixed(1)}%"></s>`).join('') + '</span>' +
+                    `<span class="hc-rag-mono" data-load style="${l.textColor ? 'color:' + esc(l.textColor) : ''}">${esc(l.text)}</span>`;
+            }
+            if (g) {
+                html += `<span class="hc-rag-gold" title="${esc(i18n('tip-gold'))}"><span class="hc-rag-label">${esc(i18n('lbl-gold'))}</span>` +
+                    `<span class="hc-rag-mono" data-gold>${esc(i18n('inv-gold-value', g.held, g.total))}</span></span>`;
+            }
+            this._els.top.innerHTML = html;
+        },
+        
+        /** @private The feedback class for the target key names, while dragging or
+            moving: ' fb-ok', ' fb-warn', ' fb-bad', or ''. */
+        _fbClass: function(key) {
+            const r = this._fb?.get(key);
+            return !r ? '' : r.ok ? (r.warn ? ' fb-warn' : ' fb-ok') : ' fb-bad';
+        },
+        
+        // ---- The areas ----
+        
+        /** @private The four areas, on the right (see AREAS), each scrolled as it was. */
+        _renderAreas: function() {
+            const self = this, areas = self._els.areas,
+                html = {
+                    item:self._areaItem(), items:self._areaItems(),
+                    'hex-item':self._areaHexItem(), 'hex-items':self._areaHexItems()
+                };
+            for (const name of AREAS) {
+                const el = areas[name], scrollTop = el.scrollTop;
+                el.innerHTML = html[name];
+                el.scrollTop = scrollTop;
+            }
+            // (Where what's dragged could go, outlined: see _fbClass; not where it can't,
+            // dimmed, which would dim what's in it that can)
+            for (const el of self._els.right.querySelectorAll('[data-drop]')) {
+                const c = self._fbClass(el.dataset.drop).trim();
+                if (c && c !== 'fb-bad') el.classList.add(c);
+            }
+        },
+        
+        /** @private What of yours is selected: its card (see _card); or an empty box, that
+            it's empty, and what could go there. (No heading: Maynard, 12-16, what's selected
+            shows that.) */
+        _areaItem: function() {
+            const {_snap:snap, _selA:sel} = this,
+                info = sel?.item != null ? snap.items.get(sel.item) : null,
+                box = sel?.box ? this._lay.rects.get(sel.box) : null;
+            let html = '';
+            if (info) {
+                html += this._card(info);
+            } else if (box) {
+                // (Empty: what could go there, to click)
+                const fits = this._opts.fits(box.ref);
+                html += note(['rag-box-empty', cap(box.title)]);
+                if (fits.length) {
+                    html += `<div class="hc-rag-fits"><span>${esc(i18n('rag-fits'))}</span>` + fits.map(id => {
+                        const x = snap.items.get(id);
+                        return `<button type="button" class="hc-rag-chip" data-fit="${id}" data-box="${esc(box.ref)}"` +
+                            ` title="${esc(cap(x.label) + ' · ' + x.where)}">${glyphHtml(x.glyph)}<span>${esc(x.name)}</span></button>`;
+                    }).join('') + '</div>';
+                }
+            }
+            return html;
+        },
+        
+        /** @private All the piece carries (Maynard, 12-16: as the list the Inventory was,
+            what's equipped first, under Carrying), what's selected of it lit up (see
+            _list); what's dropped on it taken, or bought from a shop (see RagdollControl's
+            carryPlan). */
+        _areaItems: function() {
+            const snap = this._snap, piece = snap.holders.get('piece');
+            return piece ? `<div class="hc-rag-sec"><div class="hc-rag-sech"><h3>${esc(i18n('inv-carried'))}</h3></div>` +
+                this._list(piece.items.map(id => snap.items.get(id)), {
+                    key:'holder:piece', totals:piece.totals, gold:true, pick:'a', chosen:this._selA?.item
+                }) + '</div>' : '';
+        },
+        
+        /** @private What's selected on the hex that's selected (Maynard, 12-16): its card
+            (see _card), or that nothing's there. */
+        _areaHexItem: function() {
+            const info = this._selB ? this._snap.items.get(this._selB.item) : null;
+            return info ? this._card(info) : note('rag-hex-none');
+        },
+        
+        /** @private What's on the hex that's selected, each as a list, as the Inventory
+            dialog's sections (Maynard, 12-16): its ground (and what's to drink there, Drink
+            by its name), a chest or a shop, a piece of yours; what's selected of it lit up
+            (see _list). (No heading: what's selected shows that.) */
+        _areaHexItems: function() {
+            const {_snap:snap} = this, {tips} = this._opts,
+                hex = snap.hexes.find(h => h.dir === this._hexSel);
+            let html = '';
+            if (!hex.sections.length) {
+                return note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out');
+            }
+            for (const ref of hex.sections) {
+                const h = snap.holders.get(ref), src = h.source,
+                    key = h.shop || !h.place ? null : ref.startsWith('fixture:') || h.party ? 'holder:' + ref : 'hex:' + hex.dir;
+                html += `<div class="hc-rag-sec"><div class="hc-rag-sech"><h3>${esc(h.title)}</h3>` +
+                    (src ? this._btn('drinkFrom', null, tips.drinkFrom(src.title, src.ref), src.drink, {ref:src.ref}, i18n('btn-drink')) : '') +
+                    '</div>' + (src ? note(src.note) : '');
+                if (!h.open) {
+                    html += note(h.note ?? 'inv-shut');
+                } else if (h.note) {
+                    html += note(h.note, key);
+                } else if (h.place !== false || h.items.length) {
+                    // (Not under what's to drink where nothing can be put: a font's)
+                    html += this._list(h.items.map(id => snap.items.get(id)), {
+                        key, totals:h.totals, gold:!!h.gold, empty:!src || h.items.length ? 'inv-nothing' : null,
+                        pick:'b', chosen:this._selB?.item
+                    });
+                }
+                html += '</div>';
+            }
+            return html;
+        },
+        
+        /** @private What's on the hex that's selected that can be selected: each thing's
+            info, as its lists show them (see _areaHexItems), the first first. */
+        _hexRows: function() {
+            const snap = this._snap, hex = snap.hexes.find(h => h.dir === this._hexSel), out = [],
+                add = list => {
+                    for (const info of sortRows(list, this._sort)) {
+                        out.push(info);
+                        add(this._within(info));
+                    }
+                };
+            for (const ref of hex?.sections ?? []) {
+                const h = snap.holders.get(ref);
+                if (h.open && !h.note) add(h.items.map(id => snap.items.get(id)).filter(Boolean));
+            }
+            return out;
+        },
+        
+        /** @private What's in the thing info is (see RagdollControl's infoOf), each's
+            info, in its order. */
+        _within: function(info) {
+            return (info.rows ?? []).map(r => this._snap.items.get(r.id)).filter(Boolean);
+        },
+        
+        /** @private The ids of what the thing id is in (Maynard, 12-16: lit up, it
+            selected), nearest first. */
+        _ancestors: function(id) {
+            const out = [];
+            for (let x = this._snap.items.get(id); typeof x?.parent === 'number'; x = this._snap.items.get(x.parent)) {
+                out.push(x.parent);
+            }
+            return out;
+        },
+        
+        /** @private A list of things (infos, as InventoryControl's rows: see RagdollControl's
+            infoOf), a grid, as the list the Inventory was (Maynard, 12-16): its headings,
+            which sort it (Item, Weight, Volume: see sortRows; with totals {count, weight,
+            volume}, what's in it, in words), then a row for each thing (see _row), and
+            what's in each expanded one under it, indented; or if
+            there's nothing, empty (an I18N key), saying so. Things dragged onto it go into
+            what key names, if anything (see RagdollControl's planFor); gold: whether the
+            names are in your pieces' color. Clicking a row selects it, as pick ('a', yours,
+            see _selA; 'b', the hex's, see _selB) says; the thing chosen (its id) is lit up
+            (Maynard, 12-16: as what's selected is on the doll), what it's in fainter, and
+            what's in it, if it's open, a little. */
+        _list: function(infos, {key = null, totals = null, gold = false, empty = 'inv-nothing', pick = null, chosen = null} = {}) {
+            const sort = this._sort,
+                up = new Set(chosen != null ? this._ancestors(chosen) : []),
+                heading = (id, html, numeric) => {
+                    const way = sort?.id === id ? (sort.ascending ? 'up' : 'down') : '';
+                    return `<button type="button" class="hc-rag-hd${numeric ? ' num' : ''}" data-sort="${id}"` +
+                        ` title="${esc(i18n('tip-inv-sort', i18n('inv-col-' + id)))}"><span>${html}</span>` +
+                        (way ? icon('chevron-' + way) : '') + '</button>';
+                };
+            let html = `<div class="hc-rag-list"${key ? ` data-drop="${esc(key)}"` : ''}><div class="hc-rag-lhead">` +
+                heading('name', esc(i18n('inv-col-name')) + (totals?.count ? SEP + mono(totals.count) : '')) +
+                heading('weight', esc(totals?.weight ?? ''), true) + heading('volume', esc(totals?.volume ?? ''), true) + '</div>';
+            const n = {i:0},
+                add = (list, depth, inside) => {
+                    for (const info of sortRows(list, sort)) {
+                        const lit = info.id === chosen ? 'sel' : up.has(info.id) ? 'up' : inside ? 'in' : '';
+                        html += this._row(info, depth, n.i++, gold, pick, lit);
+                        if (info.container && info.expanded) add(this._within(info), depth + 1, inside || info.id === chosen);
+                    }
+                };
+            add(infos, 0, false);
+            if (!infos.length && empty) html += `<div class="hc-rag-lnote">${esc(i18n(empty))}</div>`;
+            return html + '</div>';
+        },
+        
+        /** @private A list's row for the thing info is, depth deep, the nth (for its shade),
+            as the list the Inventory was: its name (▸ / ▾ to show or hide what's in it, if it
+            holds things; its icon, its type: Maynard, 12-16, there's no Type column; the
+            count of what's in it, of the most; in your pieces' color with gold, else red
+            if it's short of what it requires), its weight and volume. (Its buttons are its
+            card's: Maynard, 12-16.) Clicked, it's selected, as pick says (see _list), lit
+            ('sel', 'up' or 'in'), if it's that or in it. Dragged, it moves (see
+            _pointerMove); if it's a container, things dragged onto it go in it. */
+        _row: function(info, depth, n, gold, pick, lit) {
+            const {id} = info,
+                tip = [info.misfit ?? (info.durability != null && info.durability < pkg.durability.WHOLE ?
+                    i18n('tip-durability', info.label, info.durability, pkg.durability.WHOLE) : cap(info.label)),
+                info.description].filter(Boolean).join(' — '),
+                toggle = info.container ? `<button type="button" class="hc-Btn underline hc-rag-tog" data-toggle="${id}"` +
+                    ` aria-expanded="${!!info.expanded}" title="${esc(i18n(info.expanded ? 'tip-collapse' : 'tip-expand', info.label))}">` +
+                    icon(info.expanded ? 'chevron-down' : 'chevron-right') + '</button>' : '<span class="hc-rag-nog"></span>';
+            return `<div class="hc-rag-lrow${n % 2 ? ' alt' : ''}${lit ? ' ' + lit : ''}" data-item="${id}"` +
+                `${pick ? ` data-pick="${pick}" tabindex="0"${lit === 'sel' ? ' aria-current="true"' : ''}` : ''}` +
+                `${info.stores ? ` data-drop="item:${id}"` : ''}>` +
+                `<span class="name" style="padding-left:${4 + depth * INDENT}px">${toggle}` +
+                `<span class="label${gold ? ' gold' : info.misfit ? ' bad' : ''}" title="${esc(tip)}">` +
+                `${itemIcon(info.icon, info.type)}${esc(info.label)}</span>` +
+                (info.count != null ? `<span class="count">${SEP}${esc(info.count)}</span>` : '') + '</span>' +
+                `<span class="num"${info.weightTip ? ` title="${esc(info.weightTip)}"` : ''}>${esc(info.weightText)}</span>` +
+                `<span class="num"${info.volumeTip ? ` title="${esc(info.volumeTip)}"` : ''}>${esc(info.volumeText)}</span></div>`;
+        },
+        
+        /** @private Scrolls your list (the items area) to the thing id's row, and what's in
+            it, if it's open (Maynard, 12-16: clicked on the doll, see _click), if they
+            aren't in view, as little as it can, its row first. */
+        _revealIn: function(id) {
+            const area = this._els.areas.items,
+                row = area.querySelector(`.hc-rag-lrow[data-item="${id}"]`);
+            if (!row) return;
+            // (Under the list's heading, which stays at the top: see index.html)
+            const inside = [...area.querySelectorAll('.hc-rag-lrow.in')],
+                head = area.querySelector('.hc-rag-lhead')?.offsetHeight ?? 0,
+                a = area.getBoundingClientRect(), r = row.getBoundingClientRect(),
+                bottom = (inside.at(-1) ?? row).getBoundingClientRect().bottom,
+                top = a.top + head, end = a.top + area.clientHeight;
+            if (r.top < top) {
+                area.scrollTop -= top - r.top;
+            } else if (bottom > end) {
+                area.scrollTop += Math.min(bottom - end, r.top - top);
+            }
+        },
+        
+        /** @private The thing info's actions (see InventoryControl's rows): {take (Equip or
+            Unequip, or Hold or Put away: Maynard, 12-15; with nowhere to put it away, the
+            pack and the hands full, Drop in its place, if it has no Drop of its own; else
+            Take), uses ([Buy, Sell, Eat or Drink, Fill, Pour, Repair, Drink
+            from (a rag), Soak, Wring]: Fill and Soak with more than one place, and Pour and
+            Wring, choose where, see _choices), drop, move (Maynard, 12-15: then where it
+            goes, as dragging it there), collect}, each {action, tip, problem, data, text}, or
+            null. */
+        _actionsOf: function(info) {
+            const {tips} = this._opts, {id, label, stack, actions:a} = info,
+                one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),
+                out = {take:null, uses:[], drop:null, move:null, collect:null};
+            if (a.equip != null) {
+                const action = info.holdOnly ? (info.equipped ? 'stow' : 'hold') : info.equipped ? 'unequip' : 'equip';
+                if ((action === 'unequip' || action === 'stow') && a.equip === i18n('inv-why-room') && info.mine) {
+                    if (a.drop == null) {
+                        const r = this._opts.target(id, 'hex:-1');
+                        out.take = one('dropTo', r?.text ?? '', r?.ok ? '' : r?.text ?? a.equip, {to:'hex:-1'}, i18n('btn-drop'));
+                    }
+                } else {
+                    out.take = one(action, tips[action](label, id), a.equip);
+                }
+            } else if (a.take != null) {
+                out.take = one('take', tips.take(label, stack), a.take);
+            }
+            for (const [action, problem] of [['buy', a.buy], ['sell', a.sell]]) {
+                if (problem != null) {
+                    out.uses.push(one(action, tips[action](label, info.price, stack), problem, {},
+                        i18n('btn-' + action + '-price', info.price)));
+                }
+            }
+            if (a.consume != null) {
+                const action = info.fluid ? 'drink' : 'eat';
+                out.uses.push(one(action, tips[action](label, id), a.consume));
+            }
+            if (a.fill != null) {
+                out.uses.push(one(info.fillFrom.length > 1 ? 'choose:fill' : 'fill', tips.fill(label), a.fill, {}, i18n('btn-fill')));
+            }
+            if (a.pour != null) out.uses.push(one('choose:pour', tips.pour(label), a.pour, {}, i18n('btn-pour')));
+            if (a.repair != null) out.uses.push(one('repair', tips.repair(label, id), a.repair));
+            if (a.suck != null) out.uses.push(one('suck', tips.suck(label, id), a.suck));
+            if (a.soak != null) {
+                out.uses.push(one(info.soakFrom.length > 1 ? 'choose:soak' : 'soak', tips.soak(label), a.soak, {}, i18n('btn-soak')));
+            }
+            if (a.wring != null) out.uses.push(one('choose:wring', tips.wring(label), a.wring, {}, i18n('btn-wring')));
+            if (a.drop != null) out.drop = one('drop', tips.drop(label, stack), a.drop);
+            if (!info.innate && a.buy == null && !info.isLiquid) {
+                out.move = one('move', i18n('tip-rag-move', label), '', {},
+                    i18n(this._moving === id ? 'btn-rag-unmove' : 'btn-rag-move'));
+            }
+            if (a.collect != null) {
+                out.collect = one('collect', tips.collect(id, info.autocollect), a.collect, {},
+                    i18n(info.autocollect ? 'btn-rag-collect-on' : 'btn-rag-collect'));
+            }
+            return out;
+        },
+        
+        /** @private A thing's card (info: see RagdollControl's infoOf), for what's selected,
+            yours or on the hex: what it is and where; its actions (see _actionsOf: Maynard,
+            12-16, all of them, the lists having none; as the list's were, underlined,
+            between separators, those that had icons with them, Auto-collect and Move lit
+            while they're on), and where to choose, if it's choosing (Maynard, 12-16: under
+            its name, so they show in a short area); then what it's like. */
+        _card: function(info) {
+            const {id, label} = info, acts = this._actionsOf(info),
+                meta = [info.where, info.weightText, info.volumeText, info.type].filter(Boolean).map(esc).join(' · '),
+                on = x => x.action === 'collect' ? !!info.autocollect : x.action === 'move' && this._moving === id;
+            // (Its glyph dragged as its row is: Maynard, 12-16; what's in a shop, to buy it)
+            return `<div class="hc-rag-card" data-card="${id}">${glyphHtml(info.glyph, true, info.innate ? null : id)}` +
+                '<div class="hc-rag-head">' +
+                `<h3${info.misfit ? ' class="bad"' : ''}>${esc(cap(info.name))}</h3><div class="hc-rag-meta">${meta}</div></div>` +
+                buttonRow([acts.take, ...acts.uses, acts.drop, acts.collect, acts.move].filter(Boolean)
+                    .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, on(x)))) +
+                (this._choosing?.id === id ? this._choices(info) : '') +
+                (info.description ? `<p>${esc(info.description)}</p>` : '') +
+                (info.liquidText ? `<p class="hc-rag-note">${esc(i18n('rag-holds', info.liquidText))}</p>` : '') +
+                (info.misfit ? `<p class="bad">${esc(info.misfit)}</p>` : '') +
+                (info.durability != null && info.durability < pkg.durability.WHOLE ?
+                    `<p class="hc-rag-note">${esc(i18n('tip-durability', label, info.durability, pkg.durability.WHOLE))}</p>` : '') +
+                '</div>';
+        },
+        
+        /** @private Where to fill the thing info is from, soak it in, pour it into or wring
+            it out into (see RagdollControl's choices), a button each, and Cancel. */
+        _choices: function(info) {
+            const {action} = this._choosing;
+            return `<span class="hc-rag-choose">${esc(i18n('rag-choose-' + action))}</span>` + buttonRow([
+                ...this._opts.choices(action, info.id).map(c => this._btn(c.action, info.id, c.tip, c.problem, {ref:c.ref ?? ''}, c.label)),
+                this._btn('unchoose', null, '', '', {}, i18n('btn-cancel'))
+            ]);
+        },
+        
+        /** @private An action's button (action: as onAction's; 'choose:<action>' to choose
+            where; 'dropTo', to drop it on a target, data.to; 'move', Move), for the thing
+            id, with tip, or problem if it can't be done (then it's disabled), and text (else
+            the action's label): underlined, as the list's were (Maynard, 12-16), its icon
+            first, if it has one (see ICONS), and lit if on. */
+        _btn: function(action, id, tip, problem, data = {}, text = i18n('btn-' + action), on = false) {
+            const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+            return `<button type="button" class="hc-Btn underline hc-rag-ubtn${problem ? ' disabled' : ''}${on ? ' lit' : ''}"` +
+                ` data-act="${esc(action)}"${id != null ? ` data-id="${id}"` : ''}${attrs} title="${esc(problem || tip)}"` +
+                `${problem ? ' aria-disabled="true"' : ''}${on ? ' aria-pressed="true"' : ''}>` +
+                `${ICONS[action] ? icon(ICONS[action]) : ''}${esc(text)}</button>`;
+        },
+        
+        // ---- The canvas ----
+        
+        /** @private Sizes it all to fit the window: the canvas scaled down to leave the
+            areas room beside it, if it has to be (Maynard, 12-16: by the width alone, the
+            doll as big as it can be; too high for the window, it scrolls), and the dialog as
+            wide as it can be, to MAX_WIDTH, and as high (Maynard, 12-16: the areas a sixth, a
+            third, a sixth and a third of that). Nothing done changes the doll's size, only
+            the window (Maynard, 12-16: its width changing as it was used was disorienting;
+            so what's over it, the top row, is as high whatever's in it). */
+        _fit: function() {
+            const lay = this._lay,
+                h = lay.h,
+                width = Math.min(MAX_WIDTH, globalThis.innerWidth - 2 * padding),
+                {left, stage, canvas:cv, hits} = this._els,
+                chrome = 2 * (HEADER_HEIGHT + 2) + DIALOG_HEADER_HEIGHT + DIALOG_FOOTER_HEIGHT + 2 * padding + 12,
+                room = Math.max(160, globalThis.innerHeight - chrome),
+                scale = Math.max(MIN_SCALE, Math.min(1, (width - RIGHT_MIN - 3 * padding) / lay.w)),
+                cw = Math.round(lay.w * scale), ch = Math.round(h * scale),
+                above = left.offsetHeight - stage.offsetHeight;
+            this._size = {w:lay.w, h, hexX:lay.hexX, hexY:lay.hexY, scale};
+            cv.style.width = cw + 'px';
+            cv.style.height = ch + 'px';
+            hits.style.height = ch + 'px';
+            // (Scrolling, its scrollbar beside the canvas, not over it)
+            stage.style.maxHeight = Math.max(160, room - above) + 'px';
+            left.style.width = cw + 'px';
+            left.style.width = cw + stage.offsetWidth - stage.clientWidth + 'px';
+            this.getPanelView().setWidth(width);
+            // (The areas, beside the rest, each scrolling on its own: see index.html)
+            const inner = Math.max(left.offsetHeight, room);
+            this._els.right.style.height = inner + 'px';
+            const height = inner + 2 * padding;
+            this._host.setHeight(height);
+            this.setContentHeightToFit(height);
+        },
+        
+        /** @private Draws the doll and the hexes, and again each frame while anything's
+            moving (see _disp). */
+        _draw: function() {
+            const self = this;
+            cancelAnimationFrame(self._raf);
+            const busy = self._paint();
+            if (busy) self._raf = requestAnimationFrame(() => self._draw());
+        },
+        
+        /** @private Paints a frame; returns whether anything's still on its way. */
+        _paint: function() {
+            const self = this,
+                {_snap:snap, _lay:lay, _size:size, _ctx:ctx, _fb:fb, _hover:hover, _disp:disp} = self,
+                cv = self._els.canvas,
+                style = getComputedStyle(self._root),
+                css = name => style.getPropertyValue(name).trim(),
+                ink = css('--ink'), muted = css('--muted'), line = css('--rag-line'), boxBg = css('--rag-box'),
+                // (The doll's parts, solid, and what's written on them: Maynard, 12-16)
+                part = css('--rag-part'), partInk = css('--rag-part-ink'),
+                // (What's selected, on the doll and of the hexes, in the accent: Maynard, 12-16;
+                // what it's in, fainter)
+                panel = css('--dlg-bg'), selColor = css('--rag-sel'), upColor = mixOf(selColor, boxBg, UP),
+                ok = css('--rag-ok'), warn = css('--rag-warn'), bad = css('--rag-bad'),
+                font = getComputedStyle(document.body).fontFamily,
+                dpr = globalThis.devicePixelRatio || 1,
+                {w:W, h:H, scale} = size,
+                pw = Math.round(W * scale * dpr), ph = Math.round(H * scale * dpr);
+            if (cv.width !== pw || cv.height !== ph) {
+                cv.width = pw;
+                cv.height = ph;
+            }
+            ctx.setTransform(pw / W, 0, 0, ph / H, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+            
+            // Towards where everything belongs
+            const want = new Map([...lay.regions.map(r => ['part:' + r.path, r]), ...lay.rects]),
+                now = performance.now(), first = !disp.size,
+                k = first || stillMotion?.matches ? 1 : 1 - Math.exp(-Math.min(64, now - (self._lastT ?? now) || 16) / 70);
+            self._lastT = now;
+            let busy = false;
+            for (const [key, to] of want) {
+                let d = disp.get(key);
+                if (!d) disp.set(key, d = {x:to.x, y:to.y, w:to.w, h:to.h, a:first ? 1 : 0});
+                d.to = to;
+                d.live = true;
+                for (const f of ['x', 'y', 'w', 'h']) {
+                    d[f] += (to[f] - d[f]) * k;
+                    if (Math.abs(to[f] - d[f]) < 0.4) {
+                        d[f] = to[f];
+                    } else {
+                        busy = true;
+                    }
+                }
+                d.a += (1 - d.a) * k;
+                if (d.a > 0.97) {
+                    d.a = 1;
+                } else {
+                    busy = true;
+                }
+            }
+            for (const [key, d] of disp) {
+                if (want.has(key)) continue;
+                d.live = false;
+                d.a -= d.a * k;
+                if (d.a < 0.04) {
+                    disp.delete(key);
+                } else {
+                    busy = true;
+                }
+            }
+            
+            const use = snap.doll.use,
+                sel = self._selA,
+                selRefs = new Set(sel?.item != null ? snap.items.get(sel.item)?.at ?? [] : sel?.box ? [sel.box] : []),
+                // (What it's in, lit up too, fainter: Maynard, 12-16, as its row is)
+                upRefs = new Set(sel?.item != null ? self._ancestors(sel.item).flatMap(id => snap.items.get(id)?.at ?? []) : []),
+                roundRect = (x, y, w, h, r) => {
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, w, h, r);
+                },
+                // (Square, as its box is, GLYPH_IN in from its edge, its icon on it: Maynard,
+                // 12-16; its letters till that's drawn. Its box lit up, the box's fill, frame,
+                // round it, FRAME_IN wide, so it shows: Maynard, 12-16)
+                glyph = (info, x, y, w, faint, frame = null) => {
+                    const g = info.glyph, p = GLYPH_IN, q = frame ? FRAME_IN : p, alpha = ctx.globalAlpha;
+                    ctx.save();
+                    ctx.globalAlpha *= faint ? 0.5 : 1;
+                    ctx.fillStyle = g.color ?? css('--item');
+                    ctx.fillRect(x + p, y + p, w - 2 * p, w - 2 * p);
+                    if (frame) {
+                        ctx.globalAlpha = alpha;
+                        ctx.strokeStyle = frame;
+                        ctx.lineWidth = q - p;
+                        ctx.strokeRect(x + (p + q) / 2, y + (p + q) / 2, w - p - q, w - p - q);
+                        ctx.globalAlpha *= faint ? 0.5 : 1;
+                    }
+                    if (info.misfit) {
+                        ctx.strokeStyle = bad;
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x + q, y + q, w - 2 * q, w - 2 * q);
+                    }
+                    const fg = isLight(g.color ?? css('--item')) ? '#1b1c20' : '#f4f2ee',
+                        s = Math.round((w - 2 * p) * 0.65),
+                        pic = g.icon ? iconPicture(g.icon, fg, Math.round(s * scale * dpr), self._iconLoaded) : null;
+                    if (pic) {
+                        ctx.drawImage(pic, x + (w - s) / 2, y + (w - s) / 2, s, s);
+                    } else {
+                        ctx.fillStyle = fg;
+                        ctx.font = `600 15px ${font}`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(g.text, x + w / 2, y + w / 2 + 1);
+                    }
+                    if (g.count) {
+                        ctx.font = `600 10px ${font}`;
+                        ctx.textAlign = 'right';
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = panel;
+                        ctx.strokeText(g.count, x + w - 2, y + w - 6);
+                        ctx.fillStyle = ink;
+                        ctx.fillText(g.count, x + w - 2, y + w - 6);
+                    }
+                    ctx.restore();
+                },
+                // (Inside the box, over what's in it, where it shows: the part round it is solid)
+                mark = (r, color, width) => {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = width;
+                    ctx.strokeRect(r.x + width / 2, r.y + width / 2, r.w - width, r.h - width);
+                };
+            
+            // The doll: its parts, each solid (Maynard, 12-16), named on it, joined to the
+            // part it's on by a thick line of the same (the back's too; no outline round it
+            // all, "YOU"); a part it's lost faded, its name struck through
+            // (Straight across the gap between them, where both their edges are straight,
+            // clear of their rounded corners, as near the part's middle as that is:
+            // Maynard, 12-16, no gap where it meets either; else from nearest to nearest)
+            const LINE = 6, RADIUS = 8, CLEAR = RADIUS + LINE / 2,
+                clamp = (pt, r) => [Math.max(r.x, Math.min(r.x + r.w, pt[0])), Math.max(r.y, Math.min(r.y + r.h, pt[1]))],
+                across = (lo1, hi1, lo2, hi2, mid) => {
+                    const lo = Math.max(lo1, lo2), hi = Math.min(hi1, hi2);
+                    return lo + CLEAR <= hi - CLEAR ? Math.max(lo + CLEAR, Math.min(hi - CLEAR, mid)) : lo <= hi ? (lo + hi) / 2 : null;
+                },
+                join = (d, up) => {
+                    const x = across(d.x, d.x + d.w, up.x, up.x + up.w, d.x + d.w / 2),
+                        y = across(d.y, d.y + d.h, up.y, up.y + up.h, d.y + d.h / 2);
+                    if (x !== null && y === null) {
+                        const [top, bottom] = d.y < up.y ? [d, up] : [up, d];
+                        return [[x, top.y + top.h - 2], [x, bottom.y + 2]];
+                    }
+                    if (y !== null && x === null) {
+                        const [l, r] = d.x < up.x ? [d, up] : [up, d];
+                        return [[l.x + l.w - 2, y], [r.x + 2, y]];
+                    }
+                    const a = clamp([d.x + d.w / 2, d.y + d.h / 2], up);
+                    return [a, clamp(a, d)];
+                };
+            ctx.strokeStyle = part;
+            ctx.lineWidth = LINE;
+            for (const r of lay.regions) {
+                const d = disp.get('part:' + r.path), up = r.parent ? disp.get('part:' + r.parent) : null;
+                if (!d || !up) continue;
+                const [a, b] = join(d, up);
+                ctx.globalAlpha = r.lost ? 0.35 : 1;
+                ctx.beginPath();
+                ctx.moveTo(...a);
+                ctx.lineTo(...b);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            for (const r of lay.regions) {
+                const d = disp.get('part:' + r.path), label = r.label.toUpperCase();
+                ctx.save();
+                ctx.globalAlpha = d.a * (r.lost ? 0.35 : 1);
+                ctx.fillStyle = part;
+                roundRect(d.x, d.y, d.w, d.h, RADIUS);
+                ctx.fill();
+                // (Its name in the middle, as wide as it is: Maynard, 12-16)
+                ctx.fillStyle = partInk;
+                ctx.font = `700 10px ${font}`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, d.x + d.w / 2, d.y + NAME_H / 2 + 1);
+                if (r.lost) {
+                    const lw = ctx.measureText(label).width;
+                    ctx.fillRect(d.x + (d.w - lw) / 2 - 1, d.y + NAME_H / 2 + 1, lw + 2, 1);
+                }
+                ctx.restore();
+            }
+            
+            // A box: solid and square (Maynard, 12-16), its name under it, what's in it; filled
+            // in the accent if it's selected (Maynard, 12-16: not outlined), fainter if
+            // what's selected is in what's in it, and marked if it would take what's dragged
+            const drawBox = (d, b, key, info, {faint = false, alpha = 1} = {}) => {
+                const res = fb?.get(key), lost = b.region?.lost;
+                ctx.save();
+                ctx.globalAlpha = alpha * ((fb && res && !res.ok) || lost ? 0.35 : 1);
+                const lit = selRefs.has(b.ref) ? selColor : upRefs.has(b.ref) ? upColor : null;
+                ctx.fillStyle = lit ?? boxBg;
+                ctx.fillRect(d.x, d.y, d.w, d.h);
+                if (lost) {
+                    ctx.strokeStyle = muted;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(d.x + 8, d.y + 8);
+                    ctx.lineTo(d.x + d.w - 8, d.y + d.h - 8);
+                    ctx.moveTo(d.x + d.w - 8, d.y + 8);
+                    ctx.lineTo(d.x + 8, d.y + d.h - 8);
+                    ctx.stroke();
+                }
+                if (info) {
+                    glyph(info, d.x, d.y, d.w, faint, lit);
+                    // (Only held, to carry it: it does nothing there, outlined dashed)
+                    if (info.held) {
+                        ctx.strokeStyle = ink;
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([2, 2]);
+                        ctx.strokeRect(d.x + 3.5, d.y + 3.5, d.w - 7, d.h - 7);
+                        ctx.setLineDash([]);
+                    }
+                }
+                ctx.globalAlpha = alpha;
+                if (res?.ok) mark(d, res.warn ? warn : ok, hover === key ? 3.5 : 2.5);
+                if (b.tag) {
+                    ctx.fillStyle = partInk;
+                    ctx.font = `600 9px ${font}`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    // (A little wider than its box, if it must be, Maynard, 12-16: "necklace",
+                    // not squeezed; its neighbours' are short)
+                    ctx.fillText(b.tag, d.x + d.w / 2, d.y + d.h + TAG_H / 2, B + 8);
+                }
+                ctx.restore();
+            };
+            for (const [key, d] of disp) {
+                if (key.startsWith('part:')) continue;
+                if (!d.live) {
+                    drawBox(d, d.to, '', null, {alpha:d.a});
+                    continue;
+                }
+                const b = d.to, id = use.get(b.ref), info = id != null ? snap.items.get(id) : null,
+                    slotKey = 'slot:' + b.ref;
+                drawBox(d, b, slotKey, info, {faint:!!info && info.at[0] !== b.ref, alpha:d.a});
+            }
+            
+            // The seven hexes, side by side, their outlines one (Maynard, 12-16), each with
+            // which way it is (not the piece's own) and how many things are there, at the
+            // top (see RagdollControl's hexesOf); what's marked, over its neighbours' lines
+            const cy = size.hexY, cx = size.hexX, marked = [],
+                hexPath = (x, y) => {
+                    ctx.beginPath();
+                    for (let i = 0; i < 6; i++) {
+                        const t = Math.PI / 180 * (60 * i - 30);
+                        ctx[i ? 'lineTo' : 'moveTo'](x + HEX_R * Math.cos(t), y + HEX_R * Math.sin(t));
+                    }
+                    ctx.closePath();
+                };
+            for (const h of snap.hexes) {
+                const [dx, dy] = HEX_AT[h.dir + 1], x = cx + dx * HEX_R, y = cy + dy * HEX_R,
+                    key = 'hex:' + h.dir, res = fb?.get(key), chosen = h.dir === self._hexSel,
+                    // (What's in the way, a door that's shut, as a wall is, named for it:
+                    // Maynard, 12-16)
+                    alpha = (fb && res && !res.ok) || (!h.reach && !h.wall && !h.blocked) ? 0.4 : 1,
+                    label = h.wall ? i18n('rag-hex-wall-short') : h.blocked ? h.blocked.toLowerCase() : h.short;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                hexPath(x, y);
+                ctx.fillStyle = h.wall || h.blocked ? line : boxBg;
+                ctx.fill();
+                if (h.source) {
+                    ctx.fillStyle = css('--rag-water');
+                    ctx.fill();
+                }
+                ctx.strokeStyle = line;
+                ctx.lineWidth = 1;
+                if (h.down) ctx.setLineDash([4, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                // (Its label clear of the outline, marked or not: Maynard, 12-16)
+                if (label) {
+                    ctx.fillStyle = muted;
+                    ctx.font = `10px ${font}`;
+                    ctx.fillText(label, x, y - 18, 1.5 * HEX_R);
+                }
+                if (h.count) {
+                    ctx.fillStyle = ink;
+                    ctx.font = `600 15px ${font}`;
+                    ctx.fillText(String(h.count), x, y + 3);
+                }
+                ctx.restore();
+                if (chosen || res?.ok) marked.push({x, y, alpha, chosen, hover:hover === key});
+            }
+            for (const m of marked) {
+                ctx.save();
+                ctx.globalAlpha = m.alpha;
+                hexPath(m.x, m.y);
+                ctx.strokeStyle = m.chosen ? selColor : ok;
+                ctx.lineWidth = m.chosen ? 3 : m.hover ? 3.5 : 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+            return busy;
+        },
+        
+        /** @private A button over each box and hex, where it is (not as it slides there),
+            what's selected, clicked, pressed and dropped on: the canvas only shows them (a
+            box's 'sel' if it's selected, 'up' if what's selected is in what's in it: see
+            _paint). */
+        _renderHits: function() {
+            const {_snap:snap, _lay:lay, _size:size, _selA:sel} = this,
+                {scale} = size,
+                use = snap.doll.use,
+                up = new Set(sel?.item != null ? this._ancestors(sel.item) : []),
+                px = v => (v * scale).toFixed(1) + 'px',
+                place = (x, y, w, h) => `left:${px(x)}; top:${px(y)}; width:${px(w)}; height:${px(h)}`;
+            let html = '';
+            for (const b of lay.rects.values()) {
+                if (b.region.lost) continue;
+                const id = use.get(b.ref), info = id != null ? this._snap.items.get(id) : null,
+                    lit = sel?.item != null ? (id === sel.item ? ' sel' : up.has(id) ? ' up' : '') : sel?.box === b.ref ? ' sel' : '';
+                html += `<button type="button" class="hc-rag-hit${lit}" style="${place(b.x, b.y, b.w, b.h)}" data-box="${esc(b.ref)}"` +
+                    ` data-drop="slot:${esc(b.ref)}"${info && !info.innate ? ` data-item="${id}"` : ''}` +
+                    ` aria-pressed="${lit === ' sel'}" aria-label="${esc(this._boxText(b, info))}"></button>`;
+            }
+            for (const h of snap.hexes) {
+                const [dx, dy] = HEX_AT[h.dir + 1], x = size.hexX + dx * HEX_R, y = size.hexY + dy * HEX_R;
+                html += `<button type="button" class="hc-rag-hit hex" style="${place(x - HEX_R, y - HEX_R, 2 * HEX_R, 2 * HEX_R)}"` +
+                    ` data-hex="${h.dir}"${h.ground ? ` data-drop="hex:${h.dir}"` : ''} aria-label="${esc(this._hexText(h))}"></button>`;
+            }
+            this._els.hits.innerHTML = html;
+        },
+        
+        /** @private The target at the page point (x, y), its key (see RagdollControl's
+            planFor), or null: what's there, or, if that's no target for what's moving,
+            what it's in (Maynard, 12-16: a container's row that can't take it, Carrying
+            round it, where a shop's things are bought). */
+        _targetAt: function(x, y) {
+            const el = document.elementFromPoint(x, y);
+            let at = el && this._root.contains(el) ? el.closest('[data-drop]') : null;
+            while (at && this._fb && !this._fb.has(at.dataset.drop)) at = at.parentElement.closest('[data-drop]');
+            return at?.dataset.drop ?? null;
+        },
+        
+        // ---- Moving things ----
+        
+        /** @private Moves the thing id to the target key names: a stack, as many as you
+            choose (see QuantityDialog), or with all (Shift), all that fit. */
+        _moveTo: function(id, key, all) {
+            const self = this, {quantityTo, drop} = self._opts,
+                q = all ? null : quantityTo(id, key),
+                done = count => {
+                    const r = drop(id, key, count);
+                    if (self.visible && !r.done) self.refresh();
+                };
+            self._moving = null;
+            self._fb = null;
+            self._hover = null;
+            self._hideTip();
+            if (!q || q.fits <= 1) {
+                done();
+            } else {
+                self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
+                self._quantityDialog.show({
+                    title:i18n('dlg-qty-' + q.action),
+                    text:q.text ?? i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
+                    max:q.fits,
+                    onConfirm:count => done(count),
+                    returnFocus:self
+                });
+                self.refresh();
+            }
+        },
+        
+        /** @private Starts moving the thing id (Move): its targets lit, till one's clicked
+            (or Esc). */
+        _startMove: function(id) {
+            this._moving = id;
+            this._choosing = null;
+            this.refresh();
+        },
+        
+        /** @private Stops dragging (or moving). */
+        _endDrag: function() {
+            this._press = null;
+            this._scrollBy = 0;
+            if (this._drag) {
+                this._drag = null;
+                this._ghost.style.display = 'none';
+            }
+            this._hideTip();
+        },
+        
+        /** @private With something dragged near the top or bottom of the canvas, as it
+            scrolls (Maynard, 12-16: the window too short for it all), scrolls it that way,
+            faster nearer its edge, till it's dragged away or let go: the hexes got at so. */
+        _edgeScroll: function(x, y) {
+            const self = this, stage = self._els.stage, r = stage.getBoundingClientRect(), EDGE = 40,
+                over = x >= r.left && x <= r.right && stage.scrollHeight > stage.clientHeight;
+            self._scrollBy = !over ? 0 : y > r.bottom - EDGE && y < r.bottom + EDGE ? Math.ceil((y - r.bottom + EDGE) / 5) :
+                y < r.top + EDGE && y > r.top - EDGE ? -Math.ceil((r.top + EDGE - y) / 5) : 0;
+            if (self._scrollBy && !self._scrolling) {
+                const step = () => {
+                    if (!self._drag || !self._scrollBy) {
+                        self._scrolling = 0;
+                        return;
+                    }
+                    stage.scrollTop += self._scrollBy;
+                    self._scrolling = requestAnimationFrame(step);
+                };
+                self._scrolling = requestAnimationFrame(step);
+            }
+        },
+        
+        _showTip: function(x, y, text, kind = '') {
+            const tip = this._tip;
+            if (!text) return this._hideTip();
+            tip.textContent = text;
+            tip.className = 'hc-rag-tip' + (kind ? ' ' + kind : '');
+            tip.style.display = 'block';
+            tip.style.left = Math.min(x + 14, globalThis.innerWidth - 300) + 'px';
+            tip.style.top = (y + 18) + 'px';
+        },
+        
+        _hideTip: function() {
+            this._tip.style.display = 'none';
+        },
+        
+        /** @private The feedback for the target key names, as a tip by (x, y). */
+        _feedbackTip: function(key, x, y) {
+            const r = this._fb?.get(key);
+            if (r) {
+                this._showTip(x, y, r.text, r.ok ? (r.warn ? 'warn' : 'ok') : 'bad');
+            } else {
+                this._hideTip();
+            }
+        },
+        
+        /** @private A box (b: see layoutDoll), and what's in it (info, if anything), in
+            words. */
+        _boxText: function(b, info) {
+            return cap(b.title) + ': ' + (info ? info.name + (info.held ? ' (' + i18n('rag-held') + ')' : '') : i18n('rag-empty'));
+        },
+        
+        /** @private A hex (h: see RagdollControl's hexesOf), and what's there, in words. */
+        _hexText: function(h) {
+            const snap = this._snap,
+                names = h.sections.flatMap(ref => snap.holders.get(ref).note ? [] :
+                    snap.holders.get(ref).items.map(id => snap.items.get(id).name));
+            return cap(h.label) + ': ' + (h.wall ? i18n('rag-hex-wall') : h.blocked ? i18n('rag-hex-blocked', h.blocked) :
+                !h.reach ? i18n('rag-hex-out') :
+                [...h.fixture ? [h.fixture] : [], ...h.party ? [h.party] : [], ...names].join(', ') || i18n('rag-nothing'));
+        },
+        
+        /** @private What the hit button el is over (see _renderHits), in words. */
+        _hoverText: function(el) {
+            const d = el.dataset, snap = this._snap;
+            if (d.box) {
+                const b = this._lay.rects.get(d.box), id = snap.doll.use.get(d.box);
+                return b ? this._boxText(b, id != null ? snap.items.get(id) : null) : '';
+            }
+            const h = snap.hexes.find(x => x.dir === +d.hex);
+            return h ? this._hexText(h) : '';
+        },
+        
+        // ---- Pointer and clicks ----
+        
+        /** @private A press on something that can be dragged: a box with something in it,
+            a row, a card's glyph (Maynard, 12-16); what's in a shop too, to buy it (see
+            RagdollControl's carryPlan). */
+        _pointerDown: function(e) {
+            if (e.button) return;
+            const el = e.target.closest('[data-item]'),
+                id = el ? +el.dataset.item : null,
+                info = id !== null ? this._snap.items.get(id) : null;
+            if (info && !info.innate && this._moving == null) {
+                this._press = {id, x:e.clientX, y:e.clientY};
+            }
+        },
+        
+        /** @private Dragging: once it's moved far enough, what's pressed follows the
+            pointer, every target lit, the one under it saying what it would do. Else,
+            over the canvas, what's under the pointer, in words. */
+        _pointerMove: function(e) {
+            const self = this, press = self._press;
+            if (press && !self._drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_START) {
+                const info = self._snap.items.get(press.id);
+                self._drag = {id:press.id};
+                self._moving = null;
+                self._fb = self._opts.targets(press.id);
+                // (What's dragged, as its box shows it: Maynard, 12-16)
+                self._ghost.innerHTML = `<span class="hc-rag-gbox">${glyphHtml(info.glyph)}</span>`;
+                self._ghost.style.display = 'block';
+                self._renderAreas();
+                self._draw();
+            }
+            if (self._drag) {
+                e.preventDefault();
+                self._ghost.style.left = e.clientX + 'px';
+                self._ghost.style.top = e.clientY + 'px';
+                self._edgeScroll(e.clientX, e.clientY);
+                const key = self._targetAt(e.clientX, e.clientY);
+                if (key !== self._hover) {
+                    self._hover = key;
+                    self._draw();
+                }
+                if (key) {
+                    self._feedbackTip(key, e.clientX, e.clientY);
+                } else {
+                    self._hideTip();
+                }
+                return;
+            }
+            const hit = self._els.stage.contains(e.target) ? e.target.closest('.hc-rag-hit') : null;
+            if (self._els.stage.contains(e.target)) {
+                if (self._moving != null) {
+                    const key = hit?.dataset.drop ?? null;
+                    if (key !== self._hover) {
+                        self._hover = key;
+                        self._draw();
+                    }
+                    if (key) {
+                        self._feedbackTip(key, e.clientX, e.clientY);
+                    } else {
+                        self._hideTip();
+                    }
+                } else if (hit) {
+                    self._showTip(e.clientX, e.clientY, self._hoverText(hit));
+                } else {
+                    self._hideTip();
+                }
+            } else if (self._moving != null && self._root.contains(e.target)) {
+                const key = self._targetAt(e.clientX, e.clientY);
+                if (key) {
+                    self._feedbackTip(key, e.clientX, e.clientY);
+                } else {
+                    self._hideTip();
+                }
+            }
+        },
+        
+        /** @private A drag ends: it goes where it's dropped, if that's a target (with
+            Shift, all of a stack). */
+        _pointerUp: function(e) {
+            const self = this, drag = self._drag;
+            self._press = null;
+            if (!drag) return;
+            const key = self._targetAt(e.clientX, e.clientY);
+            self._endDrag();
+            // (No click after a drag)
+            self._swallow = true;
+            setTimeout(() => {self._swallow = false;}, 0);
+            if (key) {
+                self._moveTo(drag.id, key, e.shiftKey);
+            } else {
+                self._fb = null;
+                self._hover = null;
+                self.refresh();
+            }
+        },
+        
+        /** @private Clicks: selecting (a box, a hex, a row: Maynard, 12-16, a box and the
+            row of what's in it the same), the lists' headings (sorting) and ▸ / ▾, the
+            buttons, and while moving, where it goes. */
+        _click: function(e) {
+            const self = this;
+            if (self._swallow) return;
+            const el = e.target.closest('button, [data-drop], [data-pick]');
+            if (!el || !self._root.contains(el)) return;
+            const d = el.dataset;
+            // (Moving: what's clicked, if it's a target, is where it goes; a row that isn't,
+            // nothing)
+            if (self._moving != null && d.act !== 'move') {
+                const target = e.target.closest('[data-drop]');
+                if (target) {
+                    self._moveTo(self._moving, target.dataset.drop, e.shiftKey);
+                    return;
+                }
+                if (d.pick) return;
+            }
+            if (el.classList.contains('disabled')) return;
+            // (What could go in an empty box, first: it has the box's ref too)
+            if (d.fit) {
+                self._moveTo(+d.fit, 'slot:' + d.box, e.shiftKey);
+            } else if (d.box) {
+                // (What's in it, if anything is, its row shown: Maynard, 12-16)
+                const id = self._snap.doll.use.get(d.box), info = id != null ? self._snap.items.get(id) : null;
+                if (info && !info.innate) {
+                    self._selA = {item:id, box:d.box};
+                    self._show(id);
+                } else {
+                    self._selA = {box:d.box};
+                }
+                self._choosing = null;
+                self.refresh();
+            } else if (d.pick) {
+                if (d.pick === 'a') {
+                    self._selA = {item:+d.item};
+                } else {
+                    self._selB = {item:+d.item};
+                }
+                self._choosing = null;
+                self.refresh();
+            } else if (d.hex != null) {
+                self._hexSel = +d.hex;
+                self._choosing = null;
+                self.refresh();
+            } else if (d.act) {
+                self._act(d.act, d.id != null ? +d.id : null, d, e.shiftKey);
+            } else if (d.toggle) {
+                // (What's in it, shown or hidden, and kept so: see Items.toggleExpanded)
+                self._opts.onToggle(+d.toggle);
+                self.refresh();
+            } else if (d.sort) {
+                const sort = self._sort;
+                self._sort = {id:d.sort, ascending:sort?.id === d.sort ? !sort.ascending : true};
+                self.refresh();
+            }
+        },
+        
+        /** @private Shows the thing id of yours in your list (Maynard, 12-16: selected on
+            the doll): what it's in opened, and it too, if it holds things (as ▸ does: see
+            Items.toggleExpanded), and scrolled to, once it's drawn (see _revealIn). */
+        _show: function(id) {
+            const self = this, info = self._snap.items.get(id);
+            for (const x of [...self._ancestors(id), ...info.container ? [id] : []]) {
+                if (!self._snap.items.get(x).expanded) self._opts.onToggle(x);
+            }
+            self._reveal = id;
+        },
+        
+        /** @private Scrolls the area what to choose is in (see _choices) as little as it
+            can to show it (Maynard, 12-16: a card's area is short), its words first. */
+        _revealChoices: function() {
+            const words = this._root.querySelector('.hc-rag-choose'), area = words?.closest('.hc-rag-area');
+            if (!area) return;
+            const a = area.getBoundingClientRect(), top = words.getBoundingClientRect().top,
+                bottom = (words.nextElementSibling ?? words).getBoundingClientRect().bottom,
+                end = a.top + area.clientHeight;
+            if (bottom > end) area.scrollTop += Math.min(bottom - end, top - a.top);
+        },
+        
+        /*  Selects the thing id, wherever it is: yours (as clicking its row does, what it's
+            in opened, and scrolled to), or on a hex round the piece (that hex selected, what
+            it's in opened). Returns whether it's there to select. */
+        select: function(id) {
+            const self = this, snap = self._snap, info = snap?.items.get(id),
+                dir = info ? snap.holders.get(info.top)?.dir : null;
+            if (!info || (!info.mine && dir == null)) return false;
+            for (const x of self._ancestors(id)) {
+                if (!snap.items.get(x).expanded) self._opts.onToggle(x);
+            }
+            if (info.mine) {
+                self._selA = {item:id};
+                self._reveal = id;
+            } else {
+                self._hexSel = dir;
+                self._selB = {item:id};
+            }
+            self._choosing = null;
+            self.refresh();
+            return true;
+        },
+        
+        /** @private A card's button: action on the thing id (data: the button's, with ref,
+            to, on), with Shift for all of a stack. */
+        _act: function(action, id, data, all) {
+            const self = this, opts = self._opts;
+            if (action === 'move') {
+                if (self._moving === id) {
+                    self._moving = null;
+                    self.refresh();
+                } else {
+                    self._startMove(id);
+                }
+            } else if (action === 'unchoose') {
+                self._choosing = null;
+                self.refresh();
+            } else if (action.startsWith('choose:')) {
+                self._choosing = {action:action.slice(7), id};
+                self.refresh();
+                self._revealChoices();
+            } else if (action === 'dropTo') {
+                self._moveTo(id, data.to, all);
+            } else if (['take', 'drop', 'buy', 'sell'].includes(action)) {
+                // (Of a stack, how many, asked: see QuantityDialog)
+                const q = all ? null : opts.quantity(action, id);
+                if (!q || q.fits <= 1) {
+                    opts.onAction(action, id);
+                } else {
+                    self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
+                    self._quantityDialog.show({
+                        title:i18n('dlg-qty-' + action),
+                        text:q.text ?? i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
+                        max:q.fits,
+                        onConfirm:count => opts.onAction(action, id, null, count),
+                        returnFocus:self
+                    });
+                }
+            } else {
+                const ref = data.ref === '' || data.ref == null ? null : /^\d+$/.test(data.ref) ? +data.ref : data.ref;
+                self._choosing = null;
+                opts.onAction(action, id, ref);
+            }
+        },
+        
+        /*  Esc while moving (or choosing where) stops that; else it closes. */
+        doClose: function() {
+            if (this._drag || this._moving != null || this._choosing) {
+                this._endDrag();
+                this._moving = null;
+                this._choosing = null;
+                this._fb = null;
+                this.refresh();
+            } else {
+                this.callSuper();
+            }
+        },
+        
+        /*  I, which opens it, closes it (a Move and all: Maynard, 12-16, Shift+I is free);
+            H switches to the character sheet (Character); Space ends the turn. */
+        _keyDownCapture: function(event) {
+            const code = M.KeyObservable.getCodeFromEvent(event), e = event.value;
+            let retval;
+            if (code === 'KeyI' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                this._endDrag();
+                this._moving = null;
+                this._choosing = null;
+                this.doClose();
+                retval = false;
+            } else if (code === 'KeyH' && this._opts?.onSheet) {
+                this._endDrag();
+                this._opts.onSheet();
+                retval = false;
+            } else if (code === M.global.keys.CODE_SPACE) {
+                e.preventDefault();
+                this._opts?.onEndTurn?.();
+                retval = false;
+            } else {
+                retval = this.callSuper(event);
+            }
+            return retval;
+        },
+        
+        /*  Enter on one of its own buttons is that button's (see ModalDialog's _keyDown). */
+        _keyDown: function(event) {
+            if (!this._root.contains(event.value.target)) this.callSuper(event);
+        }
+    });
+})(hc);

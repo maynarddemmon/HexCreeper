@@ -10,10 +10,18 @@
         capacity   the room it takes in an inventory (1 if not given; 0 takes none)
         stack      the most that make one stack (1 if not given: it doesn't stack)
         inventory  if things can be put in it: {capacity, weight, volume}, the most it can
-                   hold (each without limit if not given). One that holds things doesn't
-                   stack.
-        equip      if a piece can equip it: {slot, damage, penetration, armor}. slot: one
-                   of EQUIP_SLOTS (weapon, offhand, body, head, hands, feet); damage: a
+                   hold (each without limit if not given); only (Maynard, 12-15): what
+                   alone goes in it, ids of categories, subcategories or kinds (a
+                   bandolier's ["flask"]; a liquid by its main fluid), or null for anything; quick: what's in it is to
+                   hand, worn (thrown from it, as from what's carried: a bandolier). One
+                   that holds things doesn't stack.
+        parts      what it's made with, that's innate to it (Maynard, 12-15: the pockets
+                   of breeches), as an enemy's items: each is in it, equipped into its
+                   slots (see Dolls.js), and goes where it goes. What's put in it goes into
+                   the first of them that holds things that it fits in (see
+                   Reach.partFor); shown together, as if it held it itself
+        equip      what it does equipped (where: see equipsInto): {damage, penetration,
+                   armor}. damage: a
                    weapon's [min, max], which replaces the piece's own (its species' or
                    profile's: unarmed) while it's equipped as its weapon; penetration: a
                    weapon's (it replaces the piece's own too; 0 if not given); armor: what
@@ -60,6 +68,9 @@
         splash     broken, how what it held spreads: the % of it on the cell it lands on,
                    then on each ring of cells round it (a flask's [40, 30, 30]; [100] if not
                    given: see Attacks.splash)
+        inventoryIcon its icon in an inventory and the Ragdoll (Maynard, 12-16; see
+                   inventoryIcon): an icon's name (an SVG in ICON_DIR, its .svg left out),
+                   usually its category's or subcategory's (see defineCategories), or null
         groundIcon how it's drawn lying on the ground (Maynard, 12-13; see groundIcons and
                    RenderCells.drawGround), usually its category's (see defineCategories):
                    {shape (one of GROUND_ICONS: coins, a cylinder; skull and bone, in a row;
@@ -90,10 +101,23 @@
                    (3% and [1, 3]) if it doesn't say; null, it doesn't
         repairKit  a repair kit's: the id of the skill it's for (Weaponsmithing...), a try
                    at a repair using one up (see Repair.js)
-        innate     whether it's part of a creature, not carried (Maynard, 12-14: claws,
-                   teeth, a tail): a trait's (see Traits.js) goes in the creature's body
-                   (see Bodies.js) while it has the trait, and is gone when it loses it;
-                   never a fluid, nor what holds things (false if not given)
+        innate     whether it's part of what it's equipped into, not carried (Maynard,
+                   12-14, 12-15: a doll's parts; claws, teeth, a tail): it isn't equipped
+                   or unequipped as other things are, and goes with what it's in. A
+                   trait's (see Traits.js) goes in the creature's body (see Bodies.js)
+                   while it has the trait, in a slot if there's one for it, and is gone
+                   when it loses it; never a fluid (false if not given)
+        equipsInto the slots it's equipped into, all at once (Maynard, 12-15: see
+                   Dolls.js): ["hold"], ["hold", "hold"] (two hands), ["chest.armor",
+                   "back.armor"]; each can give alternatives, "[chest|back].[clothing|
+                   belt]". Parsed: [[the ids it could be]...]; [] if it can't be equipped
+        slots      the slots it exposes, for other things to equip into: {id:how many}
+                   ({"hold":1}, {"chest.*":1}: see Dolls.js), or null
+        sizes      the sizes of creature it fits (["small", "medium"], or ["-tiny"]: see
+                   Dolls.js), or null for any
+        role       (worked out) what it is, equipped: 'weapon' (it's held, and attacks or
+                   digs), 'offhand' (held: a shield), else the part its first slot is of
+                   ('chest'); null if it can't be equipped
         tool       a digging tool's (a pickaxe, sledgehammer or shovel), what it does
                    better than a weapon, swung (see Digging.js): {solids, fixtures,
                    organic: each {penetration, damage}, what its penetration and damage are
@@ -127,7 +151,7 @@
                    "itemCategories", which an inventory lists in that order, after what's
                    equipped (see inventoryOrder); last, if not given. What its category
                    gives every kind in it, it has under its own (see defineCategories)
-        subcategory  what sort of weapon or armor it is (short_blade, bow, shield...):
+        subcategory  what sort of weapon, armor or ammo it is (short_blade, bow, shield, arrow...):
                    one of its category's subcategories (see defineCategories), whose
                    defaults it has too. The skill using it uses is the one with it (see
                    Skills.js). Everything with equip needs one a skill has.
@@ -151,13 +175,14 @@
     a holder holds can't come to more than its limits:
         capacity  each stack takes its kind's capacity
         weight    each item's weight, with what's in it
-        volume    each item's own volume (what's in it is inside it)
-    A piece's limits are the carryCapacity (of its slots too: see Characters.slotsOf),
-    carryWeight and carryVolume rules', of its stats, and what it has equipped takes up
-    no capacity; a cell's, the groundCapacity, groundWeight and groundVolume rules'; an item's,
-    its kind's. Some things are put in whatever the limits (force): what a piece had when
-    it died goes into its corpse, and the corpse onto the ground, and an enemy starts with
-    what its profile gives it.
+        volume    each item's volume: its kind's, and what's in it times its kind's
+                  volumeFactor (1 if not given: a pack's is less, a flask's 0)
+    A piece's limits are the carryWeight and carryVolume rules', of its stats, all it
+    carries counting in full; it has no capacity of its own: what it carries it wears
+    or holds, or carries in what it wears or holds (Maynard, 12-15: see
+    Equipment.stow). A cell's are the groundCapacity, groundWeight and groundVolume rules';
+    an item's, its kind's. Some things are put in whatever the limits (force): what a
+    piece had when it died goes into its corpse, and the corpse onto the ground.
     
     When a piece dies it leaves its remains on its cell: its species' corpse (an item kind:
     "corpse" if it doesn't say), holding all it had, named for it (see leaveRemains). A
@@ -184,7 +209,7 @@
     const {I18N:{get:i18n}} = myt,
         {
             Subtypes, isObj, Decayable:{parseDecay}, approach,
-            STATS, ITEM_GOLD, EQUIP_SLOTS, MAX_INCREMENT,
+            STATS, ITEM_GOLD, MAX_INCREMENT,
             formatVolume,
             isNatNum, isIntOfAtLeast, rollBetween,
             check
@@ -196,6 +221,9 @@
         
         // The shapes an item kind can be drawn as on the ground (see groundIcon, above)
         GROUND_ICONS = ['coins', 'skull', 'bone', 'pyramid'],
+        
+        // The icon in an inventory of what has none of its own (see inventoryIcon, above)
+        NO_INVENTORY_ICON = 'package',
         
         // The most icons of a shape a cell draws (see groundIconCount), and the most a
         // groundIcon's position can be (its corners: see groundIcon, above)
@@ -230,8 +258,11 @@
         isIdList = v => Array.isArray(v) && v.every(id => optString(id) && id),
         
         // An inventory's limits as the data has them, made usable ({capacity, weight,
-        // volume}, Infinity for none; fluids: whether it holds fluids, and only them; and
-        // withstands: the fluid traits it can hold, ids), or null.
+        // volume}, Infinity for none; fluids: whether it holds fluids, and only them;
+        // withstands: the fluid traits it can hold, ids; only, quick; volumeFactor, how
+        // much of what's in it counts towards its volume, 1 if not given; and equipFactor,
+        // what equipping what's in it, or putting it back, costs, times its equip cost: a
+        // scabbard's, Maynard, 12-16, see Combat.equipCostOf; 1 if not given), or null.
         parseLimits = v => {
             const limits = {
                 capacity:v?.capacity ?? Infinity,
@@ -239,8 +270,11 @@
                 volume:v?.volume ?? Infinity
             };
             return isObj(v) && Object.values(limits).every(n => n === Infinity || nonNeg(n)) &&
-                (v.fluids === undefined || typeof v.fluids === 'boolean') && isIdList(v.withstands ?? []) ?
-                {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []]} : null;
+                (v.fluids === undefined || typeof v.fluids === 'boolean') && isIdList(v.withstands ?? []) &&
+                (v.only === undefined || isIdList(v.only)) && (v.quick === undefined || typeof v.quick === 'boolean') &&
+                (v.volumeFactor === undefined || nonNeg(v.volumeFactor)) && (v.equipFactor === undefined || nonNeg(v.equipFactor)) ?
+                {...limits, fluids:v.fluids === true, withstands:[...v.withstands ?? []], only:v.only ? [...v.only] : null,
+                    quick:v.quick === true, volumeFactor:v.volumeFactor ?? 1, equipFactor:v.equipFactor ?? 1} : null;
         },
         
         /*  A fluid's spill as the data has it (see items.json5), {color (#rgb or #rrggbb),
@@ -274,8 +308,18 @@
                 tool = entry.tool === undefined ? null : parseTool(entry.tool),
                 repairKit = entry.repairKit ?? null,
                 innate = entry.innate ?? false,
+                parts = entry.parts === undefined ? [] : parseItemList(entry.parts),
+                // (Where it's equipped: see Dolls.js)
+                equipsInto = (Array.isArray(entry.equipsInto) ? entry.equipsInto : []).map(pkg.Slots.expand),
+                slots = entry.slots ?? null,
+                sizes = entry.sizes ?? null,
+                held = equipsInto.length > 0 && equipsInto.every(alts => alts?.every(t => t === pkg.Slots.HOLD)),
+                role = !equipsInto.length || equipsInto.includes(null) ? null :
+                    !held ? equipsInto[0][0].split('.')[0] :
+                    equip && (equip.damage || entry.equip?.attacks) || tool ? 'weapon' : 'offhand',
                 durability = entry.durability === undefined ?
-                    (equip?.slot && stack === 1 ? {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
+                    (equip && entry.equipsInto?.length && stack === 1 ?
+                        {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
                     entry.durability === null ? null : parseDurability(entry.durability),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
@@ -301,6 +345,7 @@
                 splash = entry.splash ?? [100],
                 splashHit = entry.splashHit ?? [100],
                 groundIcon = parseGroundIcon(entry.groundIcon),
+                inventoryIcon = entry.inventoryIcon ?? null,
                 drowning = entry.drowning ?? (entry.fluid === true ? DROWNING : null),
                 // (Each that's wrong, why: see Check.js)
                 ok = at.all(entry, [
@@ -311,7 +356,7 @@
                     ['capacity', isNatNum(capacity), 'should be ' + check.nat.says],
                     ['stack', isIntOfAtLeast(stack, 1), 'should be a whole number, at least 1'],
                     ['inventory', inventory !== undefined,
-                        'should be its limits: {capacity, weight, volume, fluids, withstands}'],
+                        'should be its limits: {capacity, weight, volume, fluids, withstands, only, quick, volumeFactor, equipFactor}'],
                     ['stack', !(inventory && stack > 1), 'should be 1 for something with an inventory'],
                     ['ammo', ammo !== undefined, 'should be {type, damage (dice by damage type), penetration}'],
                     ['missile', missile !== undefined,
@@ -341,6 +386,8 @@
                     ['groundIcon', groundIcon !== undefined,
                         'should be {shape (' + GROUND_ICONS.join(', ') + '), sprite (a path, or {"<n>":path...}), ' +
                         'at least one of them, position (0 to ' + GROUND_POSITIONS + '), size (more than 0), color}'],
+                    ['inventoryIcon', inventoryIcon === null || (isText(inventoryIcon) && /^[a-z0-9-]+$/.test(inventoryIcon)),
+                        'should be an icon\'s name: an SVG in img/icons, its .svg left out (lower case letters, digits, -)'],
                     ['splashHit', Array.isArray(splashHit) && splashHit.length > 0 && splashHit.every(nonNeg),
                         'should be a list of %s of a roll: on the cell, then each ring round it'],
                     ['drowning', drowning === null || (fluid === true && pkg.Damage.isHarm(drowning)),
@@ -358,8 +405,16 @@
                         'should be a fluid\'s id, on something that isn\'t a fluid'],
                     ['adjective', adjective === null || (optString(adjective) && !!adjective), 'should be text'],
                     ['loose', !loose || fluid, 'should be on a fluid'],
-                    ['innate', typeof innate === 'boolean' && (!innate || (!fluid && !inventory)),
-                        'should be true or false: not on a fluid, nor what holds things'],
+                    ['innate', typeof innate === 'boolean' && (!innate || !fluid), 'should be true or false: not on a fluid'],
+                    ['parts', !!parts && (!parts.length || (stack === 1 && !!entry.slots)),
+                        'should be ' + parseItemList.says + ', on what doesn\'t stack, and has slots for them'],
+                    ['equipsInto', entry.equipsInto === undefined || (Array.isArray(entry.equipsInto) && !equipsInto.includes(null)),
+                        'should be a list of slots: "a", "a.b", or with alternatives "[a|b].[c|d]" (letters, digits, _)'],
+                    ['slots', slots === null || pkg.Slots.isSlots(slots),
+                        'should be {slot id:how many}: an id "a", "a.b" or "a.*" (letters, digits, _)'],
+                    ['sizes', sizes === null || pkg.Slots.isSizes(sizes),
+                        'should be a list of ' + pkg.Slots.SIZES.join(', ') + ' ("-small" for not that)'],
+                    ['stack', !(equipsInto.length && innate && stack > 1), 'should be 1 for what\'s innate'],
                     ['solubility', solubility === null ? crust === null : nonNeg(solubility) && solubility > 0 && !loose,
                         'should be a number above 0, with a crust, on what isn\'t loose'],
                     ['crust', crust === null ? solubility === null : optString(crust) && !!crust,
@@ -384,11 +439,13 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable, shatters, splash:[...splash],
-                splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon),
+                splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
                 flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth, solubility, crust,
-                residue:residue && {kind:residue.kind, share:residue.share}, innate
+                residue:residue && {kind:residue.kind, share:residue.share}, innate,
+                equipsInto, slots:slots && {...slots}, sizes:sizes && [...sizes], role, parts:parts ?? [],
+                hands:equipsInto.filter(alts => alts.includes(pkg.Slots.HOLD)).length
             } : null;
         },
         
@@ -479,22 +536,23 @@
         isDice = v => pkg.Damage.isMap(v, natRange, {types:true}),
         isAmounts = v => pkg.Damage.isMap(v, Number.isFinite, {number:true}),
         
-        /*  An item kind's equip as the data has it, made usable ({slot, hands, damage (or
-            null), penetration, armor, cost (or null), attacks}), or undefined if it isn't,
-            saying why in at (a Problems: see Check.js). hands: 2 for a two-handed weapon
-            (equipping it takes the offhand's off: see playerEquip). */
+        /*  An item kind's equip as the data has it, made usable ({damage (or null),
+            penetration, armor, cost (or null), attacks}), or undefined if it isn't,
+            saying why in at (a Problems: see Check.js). Where it's equipped is its kind's
+            equipsInto (Maynard, 12-15: its old slot and hands are errors). */
         parseEquip = (v, at = check.problems()) => {
             const equip = isObj(v) ? {
-                    slot:v.slot, hands:v.hands ?? 1, damage:v.damage ?? null, penetration:v.penetration ?? 0,
+                    damage:v.damage ?? null, penetration:v.penetration ?? 0,
                     armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
                     requires:parseRequires(v.requires)
                 } : null;
-            if (!equip) return at.bad('should be an object ({slot, damage, armor, ...})', v), undefined;
-            // (No slot: it can't be equipped, but it has what it does: darts, thrown)
+            if (!equip) return at.bad('should be an object ({damage, armor, ...})', v), undefined;
+            // (Without its kind's equipsInto, it can't be equipped, but it has what it does:
+            // darts, thrown)
             return at.all(v, [
-                ['slot', equip.slot === undefined || EQUIP_SLOTS.includes(equip.slot), 'should be one of ' + EQUIP_SLOTS.join(', ')],
+                ['slot', v.slot === undefined, 'is the kind\'s "equipsInto" now (["hold"])'],
+                ['hands', v.hands === undefined, 'is the kind\'s "equipsInto" now (["hold", "hold"])'],
                 ['damage', equip.damage === null || isDice(equip.damage), 'should be dice by damage type ({"slashing":[1, 8]})'],
-                ['hands', equip.hands === 1 || equip.hands === 2, 'should be 1 or 2'],
                 ['attacks', equip.attacks !== undefined, 'should be {melee, thrown, ranged}, each as items.json5 says'],
                 ['requires', equip.requires !== undefined, 'should be {stat:{min, max, hardMin, hardMax}}'],
                 ['penetration', isAmounts(equip.penetration), 'should be a number, or {damage type:number}'],
@@ -596,7 +654,7 @@
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
             quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
-            groundIcon:null,
+            groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
             adjective:null,
@@ -607,14 +665,15 @@
         howMany = (room, each) => each > 0 ? Math.floor(room / each + 1e-9) : Infinity,
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, expanded?, equipped?, slot?, autocollect?, left?, searched?,
+        // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
         // butchered?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
         // the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
-            [it.equipped, it.autocollect, it.left, it.searched, it.butchered].every(optBool) &&
+            [it.equipped, it.held, it.autocollect, it.left, it.searched, it.butchered].every(optBool) &&
+            (it.at === undefined || (Array.isArray(it.at) && it.at.every(s => typeof s === 'string'))) &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
@@ -731,6 +790,11 @@
                 .sort((a, b) => rank(a.group) - rank(b.group));
         },
         
+        /*  The name of item it's icon in an inventory and the Ragdoll (Maynard, 12-16: an
+            SVG in ICON_DIR): its kind's, its category's or subcategory's if it hasn't its
+            own (see defineCategories), or a box, for none. */
+        inventoryIcon: function(it) {return this.itemKind(it).inventoryIcon ?? NO_INVENTORY_ICON;},
+        
         // ---- Items ----
         /*  Item it's kind (FALLBACK's properties, named for its kind, if that isn't known). */
         itemKind: function(it) {
@@ -746,6 +810,7 @@
             if (kind !== pkg.liquids.LIQUID && pkg.liquids.isLiquidId(kind)) return this.makeLiquid(kind, count);
             const it = {id:this.nextItemId++, kind, count};
             if (this.itemKind(it).inventory) it.inventory = {items:[]};
+            this.makeParts(it);
             if (this.itemKind(it).autocollect) it.autocollect = true; // (see Collect.js)
             if (like) {
                 this.keepDecay(like, it);
@@ -792,8 +857,14 @@
             return (this.isLiquid(it) ? this.liquidWeight(it) : this.itemKind(it).weight * it.count) + inside;
         },
         
-        /*  Item it's volume, in cubic centimeters (not counting what's in it). */
-        itemVolume: function(it) {return this.itemKind(it).volume * it.count;},
+        /*  Item it's volume, in cubic centimeters: its kind's, times how many, and what's
+            in it (or on it) times its kind's volumeFactor (Maynard, 12-15: what's in a
+            pack counts for less, packed; a flask's doesn't change). */
+        itemVolume: function(it) {
+            const kind = this.itemKind(it),
+                inside = (it.inventory?.items ?? []).reduce((n, i) => n + this.itemVolume(i), 0);
+            return kind.volume * it.count + (inside && (kind.inventory?.volumeFactor ?? 1) * inside);
+        },
         
         /*  Whether item b can go in item a's stack (decaying near enough together: see
             Decayable.decayStacks; soaked so they're called the same, their liquid pooled:
@@ -810,7 +881,7 @@
         
         // ---- Inventories ----
         /*  The most holder (a piece, a cell's ground, a fixture or an item) can hold:
-            {capacity, weight, volume}. */
+            {capacity, weight, volume}; a piece no capacity of its own (see stow). */
         inventoryLimits: function(holder) {
             let limits;
             if (holder.kind !== undefined) {
@@ -821,7 +892,7 @@
                 const vars = this.statVars(holder),
                     limit = (id, v = vars) => Math.max(0, this.rule(id, v)) || 0;
                 limits = {
-                    capacity:Math.floor(limit('carryCapacity', {...vars, slots:this.slotsOf(holder)})),
+                    capacity:Infinity,
                     weight:limit('carryWeight'),
                     volume:limit('carryVolume')
                 };
@@ -832,32 +903,29 @@
             return limits;
         },
         
-        /*  What holder holds comes to: {capacity, weight, volume} (see above). What a piece
-            has equipped counts for the equippedWeight and equippedVolume rules' of its
-            weight and volume (3/4 and 1/2): worn, it's easier to carry (but see
-            carriedWeight); and none of its capacity. */
+        /*  What holder holds comes to: {capacity, weight, volume} (see above): all of it
+            in full (Maynard, 12-15: what a piece wears too); a piece's capacity, what it
+            holds in its hands (see stow). */
         inventoryTotals: function(holder) {
             const totals = {capacity:0, weight:0, volume:0},
                 worn = holder.owner !== undefined;
             for (const it of holder.inventory?.items ?? []) {
-                // (What a piece has equipped takes up none of its capacity)
-                if (!(worn && it.equipped)) totals.capacity += this.itemKind(it).capacity;
+                // (What's on an item isn't in it: Maynard, 12-15, see Dolls.attachedTo)
+                if (holder.kind !== undefined && it.at) continue;
+                totals.capacity += this.itemKind(it).capacity;
                 totals.weight += worn ? this.carriedWeight(holder, it) : this.itemWeight(it);
-                totals.volume += this.itemVolume(it) * (worn && it.equipped ? this.gameMap.rules.equippedVolume : 1);
+                totals.volume += this.itemVolume(it);
             }
             return totals;
         },
         
-        /*  What item it, carried by piece p itself, weighs on it: its weight, or if it's
-            equipped, the equippedWeight rule's of it, and if it's worn (all but a weapon
-            and what's to throw: armor, a shield) and p's stats are outside its hardMin or
-            hardMax (see statMisfit: it's too weak for it now, say), the misfitWeight
-            rule's times that (twice). */
+        /*  What item it, carried by piece p itself, weighs on it: its weight, and if it's
+            worn (all but a weapon and what's to throw: armor, a shield) and p's stats are
+            outside its hardMin or hardMax (see statMisfit: it's too weak for it now, say),
+            the misfitWeight rule's times that. */
         carriedWeight: function(p, it) {
             const weight = this.itemWeight(it);
-            return !it.equipped ? weight :
-                weight * this.gameMap.rules.equippedWeight *
-                    (this.isWornMisfit(p, it) ? this.gameMap.rules.misfitWeight : 1);
+            return it.equipped && this.isWornMisfit(p, it) ? weight * this.gameMap.rules.misfitWeight : weight;
         },
         
         /*  The entry of pick (see parseItemList: [{when, entry}]) that's for a piece whose
@@ -875,7 +943,7 @@
             return p.owner === 'player' && !!it?.equipped && this.statMisfit(p, it, true).length > 0;
         },
         isWornMisfit: function(p, it) {
-            return !!it && this.slotOf(it) !== 'weapon' && this.isHardMisfit(p, it);
+            return !!it && !it.held && this.slotOf(it) !== 'weapon' && this.isHardMisfit(p, it);
         },
         isUnusable: function(p, it) {
             return !!it && this.slotOf(it) === 'weapon' && this.isHardMisfit(p, it);
@@ -996,7 +1064,27 @@
             return !!this.liquidIn(holder) && (this.isLiquid(it) || !!this.itemKind(it).dissolves);
         },
         
-        /** @private Why item it can't go in holder whatever its limits: 'fluid' (it's a
+        /*  Item it gets its kind's parts (Maynard, 12-15: see parts, above), each in it,
+            equipped into the first of its slots free for it (see Dolls.js); none, if
+            there's no slot for it. */
+        makeParts: function(it) {
+            const kind = this.itemKind(it);
+            if (!kind.parts?.length) return;
+            const made = {inventory:{items:[]}};
+            this.rollItems(made, kind.parts, this.rngFor('parts', it.id));
+            const slots = pkg.Slots.itemSlots(kind, 'item:' + it.id), taken = new Set();
+            for (const part of made.inventory.items) {
+                const into = pkg.Slots.fit(this.itemKind(part).equipsInto ?? [], slots.filter(s => !taken.has(s.ref)));
+                if (!into) continue;
+                for (const s of into) taken.add(s.ref);
+                part.equipped = true;
+                part.at = into.map(s => s.ref);
+                (it.inventory ??= {items:[]}).items.push(part);
+            }
+        },
+        
+        /** @private Why item it can't go in holder whatever its limits: 'kind' (holder
+            takes only some things, and it isn't one: see only, above), 'fluid' (it's a
             liquid, and holder doesn't hold fluids), 'solid' (holder holds only fluids, and
             it isn't a liquid, nor something that dissolves in the one there), or why it
             can't be in or join the liquid there (see Liquids.mixProblem: 'unmixable', or a
@@ -1006,7 +1094,12 @@
                 limits = this.inventoryLimits(holder),
                 there = this.liquidIn(holder);
             let retval = '';
-            if (k.fluid && !limits.fluids) {
+            // (A liquid's by its main fluid, Maynard, 12-15: blood with a little alcohol in it is blood)
+            const main = this.isLiquid(it) ? Object.entries(it.parts).sort((a, b) => b[1] - a[1])[0]?.[0] : null,
+                of = main ? pkg.items.get(main) ?? {id:main} : k;
+            if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory)) {
+                retval = 'kind';
+            } else if (k.fluid && !limits.fluids) {
                 retval = 'fluid';
             } else if (!k.fluid && limits.fluids) {
                 retval = k.dissolves && there ? this.mixProblem(there, it, limits.withstands ?? []) : 'solid';
@@ -1018,20 +1111,25 @@
         
         /*  How many of item it fit in holder, by each limit: {capacity, weight, volume}.
             None, if it would go in itself, or can't (see _misfit). What joins the liquid
-            there (see _joins) takes no more capacity. (See fitCount, for how many fit.) */
+            there (see _joins) takes no more capacity. In a piece, by capacity, as many as
+            it has room for in what it wears or holds, or hands for (Maynard, 12-15: see
+            stowCount). (See fitCount, for how many fit.) */
         fitsByLimit: function(holder, it) {
             const k = this.itemKind(it),
                 limits = this.inventoryLimits(holder),
                 totals = this.inventoryTotals(holder),
                 each = this.itemWeight(it) / it.count,
+                bulk = this.itemVolume(it) / it.count,
+                piece = holder.owner !== undefined && holder.kind === undefined,
                 joins = this._joins(holder, it),
                 room = (holder.inventory?.items ?? []).filter(i => this.stacksWith(i, it))
                     .reduce((n, i) => n + k.stack - i.count, 0),
                 loop = holder.kind !== undefined && this.holdsItem(it, holder);
             return loop || this._misfit(holder, it) ? {capacity:0, weight:0, volume:0} : {
-                capacity:joins ? Infinity : room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
+                capacity:piece ? this.stowCount(holder, it) :
+                    joins ? Infinity : room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
                 weight:howMany(limits.weight - totals.weight, each),
-                volume:howMany(limits.volume - totals.volume, k.volume)
+                volume:howMany(limits.volume - totals.volume, bulk)
             };
         },
         
@@ -1049,7 +1147,8 @@
             force: but never in itself). Stacks of its kind there take what they have room
             for, the rest making new stacks (it, and more if it's more than a stack). A
             liquid, or something that dissolves, joins the liquid there (see _joins), used
-            up. Returns why it couldn't (see addProblem), or '' if it did. */
+            up. (Into a piece, as it is: see putItem, for where it carries things.) Returns
+            why it couldn't (see addProblem), or '' if it did. */
         addItem: function(holder, it, force = false) {
             this.rememberGround(holder);
             const loop = holder.kind !== undefined && this.holdsItem(it, holder),
@@ -1295,16 +1394,24 @@
             if (!this.groundAt(x, y)?.inventory.items.length) this.gameMap.ground.delete(this.key(x, y));
         },
         
-        /*  Puts item it in piece p's inventory, as much of it as fits: the rest falls on the
-            ground under it. Returns how many p took. */
+        /*  Puts item it in piece p's inventory, as much of it as fits (where it carries
+            things: see stow): the rest falls on the ground under it. Returns how many p
+            took. */
         giveItem: function(p, it) {
             const n = this.fitCount(p, it);
             if (n < it.count) {
                 const rest = this.takeOut({inventory:{items:[it]}}, it, it.count - n);
                 this.addItem(this.groundAt(p.x, p.y, true), rest, true);
             }
-            if (n > 0) this.addItem(p, it, true);
+            if (n > 0) this.putItem(p, it);
             return n;
+        },
+        
+        /*  Puts item it in holder whatever its limits (see addItem): in a piece, where it
+            carries things (Maynard, 12-15: see stow), anything left over carried as it is. */
+        putItem: function(holder, it) {
+            return holder.owner !== undefined && holder.kind === undefined ? (this.stow(holder, it, {force:true}), '') :
+                this.addItem(holder, it, true);
         },
         
         /*  Piece p has died: its remains are left on the ground where it was, its corpse
@@ -1336,6 +1443,8 @@
                 if (p.name || species) c.remainsOf = p.name ? {name:p.name} : {species:species.name.toLowerCase()};
                 c.name = this.remainsName(c) ?? this.itemKind(c).name;
                 if (p.body) c.body = p.body; // (see Bodies.js)
+                // (What it only held, to carry it, it let go of: Maynard, 12-15)
+                for (const it of had) if (it.held) this.unequip(it);
                 for (const it of had) this.addItem(into, it, true);
                 this.addItem(ground, c, true);
             }
@@ -1404,7 +1513,9 @@
                 }
                 put(into);
             }
-            for (const thing of decay.contentsPreserved ? it.inventory?.items ?? [] : []) {
+            // (Not its innate parts, which go with it: what's in them; Maynard, 12-15)
+            const contents = (it.inventory?.items ?? []).flatMap(x => this.itemKind(x).innate ? x.inventory?.items ?? [] : [x]);
+            for (const thing of decay.contentsPreserved ? contents : []) {
                 this.unequip(thing);
                 put(thing);
             }
@@ -1441,7 +1552,7 @@
         setGold: function(n) {
             const core = this.getPlayerCore();
             for (const p of this.piecesOf('player')) this.removeKind(p, ITEM_GOLD, Infinity);
-            if (core && n > 0) this.addItem(core, this.makeItem(ITEM_GOLD, n), true);
+            if (core && n > 0) this.putItem(core, this.makeItem(ITEM_GOLD, n));
         },
         
         /*  Shows or hides, in the Inventory dialog, what's in the holder ref names, that

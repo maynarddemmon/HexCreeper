@@ -5,14 +5,15 @@
 	// match (see js/hc/model/Traits.js): a species, a background, an enemy's profile or a
 	// piece itself has a list of them, "traits":["mold_eater"]. Each has a "name" and a
 	// "description" (to describe the creature with), and can give:
-	//   - bases for a creature's "height", "slots", "stats", "damage" (its natural attack),
-	//     "attackSkill" and "corpse", as a species' (below): a
+	//   - bases for a creature's "height", "stats", "damage" (its natural attack),
+	//     "attackSkill", "corpse", "doll" (its body's parts: see "dolls") and "size" (tiny,
+	//     small, medium, large or huge: "medium" if not given; what an item's "sizes" go
+	//     by, see items.json5), as a species' (below): a
 	//     species' own over its traits' (a later trait's over an earlier one's), stat by
 	//     stat; traits it has from elsewhere (its backgrounds', its profile's, its own)
 	//     over those;
 	//   - adjustments to them, added to what the bases come to (a species can have them
-	//     too): "heightAdj" (meters, or [to min, to max]), "slotsAdj" (a whole number) and
-	//     "statsAdj" ({stat:n to each of its min, base and max, or [to min, to base,
+	//     too): "heightAdj" (meters, or [to min, to max]) and "statsAdj" ({stat:n to each of its min, base and max, or [to min, to base,
 	//     to max]}: a stout build's {"str":[0, 1, 0]}). A stat's base is where a creature
 	//     starts (its creation points and stat points on top); a trait it gains or loses
 	//     later moves the stat as far as it moves the base (a Ring of Strength's
@@ -38,8 +39,8 @@
 		"creature_medium":{
 			"name":"Medium Creature",
 			"description":"A creature of medium height.",
+			"size":"medium",
 			"height":[1.5, 2.0],
-			"slots":10,
 			"stats":{
 				"str":[3, 10, 18],
 				"agl":[3, 10, 18],
@@ -50,9 +51,9 @@
 		"creature_small":{
 			"name":"Small Creature",
 			"description":"A creature of smallish height.",
+			"size":"small",
 			"corpse":"small_corpse",
 			"height":[0.9, 1.1],
-			"slots":7,
 			"stats":{
 				"str":[3, 7, 16],
 				"agl":[3, 12, 18],
@@ -63,7 +64,6 @@
 		"build_stout":{
 			"name":"Stout",
 			"description":"A creature of stout build.",
-			"slotsAdj":1,
 			"statsAdj":{
 				"str":[0, 1, 0],
 				"agl":[0, -1, 0]
@@ -72,7 +72,6 @@
 		"build_extra_stout":{
 			"name":"Extra Stout",
 			"description":"A creature of very stout build.",
-			"slotsAdj":1,
 			"statsAdj":{
 				"str":[0, 2, 0],
 				"agl":[0, -2, 0]
@@ -81,7 +80,6 @@
 		"build_sleight":{
 			"name":"Sleight",
 			"description":"A creature of sleight build.",
-			"slotsAdj":-1,
 			"statsAdj":{
 				"str":[0, -1, 0],
 				"agl":[0, 1, 0]
@@ -106,6 +104,46 @@
 		}
 	},
 	
+	// Dolls (Maynard, 12-15: see js/hc/model/Dolls.js): the parts a creature's body is, for
+	// what it can have equipped where. "root": a node, a part's item kind (see items.json5:
+	// the "doll" category) or {"<kind>":[the nodes equipped into it]}; each part goes into
+	// a slot of the one it's under (an arm into one of the chest's two "arm"s). Of two of
+	// a kind under a part, the first is the right and the second the left. A species (or a
+	// trait) names its doll: "doll" ("humanoid" if not given; "none" for none, which can
+	// equip nothing). A creature's slots are worked out from its doll: only what it's
+	// lost, and what it has equipped where, is kept with it. "layout" (Maynard, 12-16):
+	// where the Ragdoll (Shift+I) draws the parts, rows of part kinds, each left to right
+	// as you see it: the doll faces you, so of a pair the right one (the first) is on your
+	// left; the nth of a kind here is the nth in the doll. Each row's middle place is
+	// centered (or the gap between the middle two, with an even number of places); null
+	// is an empty place, to keep another in the middle. A part's slots are drawn in its
+	// kind's order, from the outside in. Parts it leaves out go in a row of their own,
+	// under the rest.
+	"dolls":{
+		"humanoid":{
+			"name":"Humanoid",
+			"description":"A head, two arms and two legs.",
+			"root":{"doll":[
+				{"chest":[
+					{"neck":["head"]},
+					"back",
+					{"arm":["hand"]}, {"arm":["hand"]},
+					{"waist":[
+						{"leg":["foot"]}, {"leg":["foot"]}
+					]}
+				]}
+			]},
+			"layout":[
+				["doll", "head", null],
+				["neck", "back"],
+				["arm", "chest", "arm"],
+				["hand", "waist", "hand"],
+				["leg", "leg"],
+				["foot", "foot"]
+			]
+		}
+	},
+	
 	// Species: what a creature is, a template for it (see js/hc/model/Combat.js). "stats":
 	// for each stat, the range it can be in and its base value (a profile's if it
 	// doesn't say): [min, base, max], or [min, max] for a base value half way
@@ -118,21 +156,22 @@
 	// a type, a subtype, or a category; less than 0, it takes more), "immunities": the %
 	// chance it ignores damage, by damage type ({"cold":100}), a profile's and its traits'
 	// on top (combined as chances). "traits": its traits (see above), which can give its
-	// "height", "slots" and "stats" under its own, and adjust them, as can its own
-	// "heightAdj", "slotsAdj" and "statsAdj" (see above). A sub-species' "statsAdj" replaces
+	// "height" and "stats" under its own, and adjust them, as can its own
+	// "heightAdj" and "statsAdj" (see above). A sub-species' "statsAdj" replaces
 	// its parent's stat by stat (each stat's whole three; {"str":0} to undo one), and its
-	// "heightAdj" and "slotsAdj" its parent's; adjustments go on top of a species' own
+	// "heightAdj" its parent's; adjustments go on top of a species' own
 	// "stats" too, so a sub-species that sets its stats still has its parent's adjustments
 	// (Maynard, 12-14: what kindred species share is better a trait, which can be taken
-	// away). "slots": how many stacks it can carry (8 if
-	// neither it nor its traits give them; see the carryCapacity rule), which a background's "slotsAdj" changes. "playable": whether you can choose it for a character (false if not
+	// away). (No "slots": Maynard, 12-15, what a creature carries is in what it wears or
+	// holds.) "playable": whether you can choose it for a character (false if not
 	// given). "backgrounds": the backgrounds it can go with (any, if not given). "corpse":
 	// the item it leaves when it dies, holding all it had (see items.json5: "corpse" if not
 	// given; "none" leaves nothing but what it had). "butchered": {"difficulty":n,
 	// "items":[...]}: what butchering its corpse gives on a success (a Butchering check
 	// against difficulty: see js/hc/model/SkillUses.js), as an enemy's "items"; one without it
 	// can't be butchered. "body": what's in its body, as an enemy's "items" (see
-	// js/hc/model/Liquids.js, Bodies): its blood, milliliters of it (5000 for a human), which
+	// js/hc/model/Bodies.js): its blood sac ("body_fluid", in its doll's slot of that name:
+	// Maynard, 12-15) with its blood in it, milliliters of it (5000 for a human), which
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
 	// "height": how tall it stands, in meters (1.7 if not given), or [min, max], each
 	// creature's rolled in it (Maynard, 12-14; to the cm, and its traits' heightAdj on top): its eyes are near the top
@@ -147,7 +186,7 @@
 	// each piece by its id. A sub-species has its parent's unless it says (null for none).
 	"species":{
 		"human":{
-			"body":[{"kind":"blood", "count":5000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
 			"name":"Human",
 			"description":"Adaptable, curious and stubborn.",
 			"traits":["creature_medium"],
@@ -161,7 +200,7 @@
 			}
 		},
 		"dwarf":{
-			"body":[{"kind":"blood", "count":5000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
 			"traits":["creature_medium","build_stout"],
@@ -187,7 +226,7 @@
 			}
 		},
 		"elf":{
-			"body":[{"kind":"blood", "count":4500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4500}]}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
 			"traits":["creature_medium","build_sleight"],
@@ -226,7 +265,7 @@
 			}
 		},
 		"halfling":{
-			"body":[{"kind":"blood", "count":2500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2500}]}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
 			"traits":["creature_small"],
@@ -240,7 +279,7 @@
 			}
 		},
 		"gnome":{
-			"body":[{"kind":"blood", "count":2000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2000}]}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
 			"traits":["creature_small"],
@@ -253,10 +292,9 @@
 				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
 			},
-			"slotsAdj":1
 		},
 		"half_elf":{
-			"body":[{"kind":"blood", "count":4800}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4800}]}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
 			"traits":["creature_medium"],
@@ -272,7 +310,7 @@
 			}
 		},
 		"half_orc":{
-			"body":[{"kind":"blood", "count":5500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5500}]}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
 			"traits":["creature_medium","mold_eater"],
@@ -290,7 +328,7 @@
 			}
 		},
 		"goblin":{
-			"body":[{"kind":"blood", "count":2500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2500}]}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
 			"traits":["creature_small", "goblinoid"],
@@ -311,7 +349,7 @@
 			}
 		},
 		"hobgoblin":{
-			"body":[{"kind":"blood", "count":5500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5500}]}],
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
 			"traits":["creature_medium", "goblinoid"],
@@ -330,9 +368,10 @@
 			}
 		},
 		"kobold":{
-			"body":[{"kind":"blood", "count":2000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2000}]}],
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
+			"size":"small",
 			"image":{"count":4},
 			"height":[0.7, 0.9],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
@@ -349,10 +388,9 @@
 				"wil":[3, 7,  13],
 				"cha":[3, 6,  12]
 			},
-			"slots":5
 		},
 		"orc":{
-			"body":[{"kind":"blood", "count":6500}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":6500}]}],
 			"name":"Orc",
 			"description":"Big, fierce and brutal raiders.",
 			"traits":["creature_medium","mold_eater"],
@@ -372,9 +410,10 @@
 			}
 		},
 		"ogre":{
-			"body":[{"kind":"blood", "count":15000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":15000}]}],
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
+			"size":"large",
 			"traits":["mold_eater", "carrion_eater"],
 			"image":{"count":5},
 			"height":[2.7, 3.1],
@@ -391,12 +430,12 @@
 				"wil":[3, 8,  14],
 				"cha":[3, 5,  10]
 			},
-			"slots":12
 		},
 		"creeper":{
-			"body":[{"kind":"ichor", "count":2000}],
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":2000}]}],
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
+			"size":"small",
 			"image":{"count":2},
 			"height":[0.5, 1.0],
 			"corpse":"husk",
@@ -408,14 +447,13 @@
 				"agl":[3, 8, 18],
 				"con":[3, 8, 18]
 			},
-			"slots":3
 		}
 	},
 	
 	// Backgrounds: where a creature comes from (see js/hc/model/Combat.js). Each is a trait
 	// (Maynard, 12-14: of type "background"; see "traits", above): a name and a description,
 	// "statsAdj" (as a trait's: {"str":[0, 2, 0]} 2 more base str, the range as it was, the
-	// baseline a creature of the two starts from), "slotsAdj", "trained" and "favored" (the
+	// baseline a creature of the two starts from), "trained" and "favored" (the
 	// skills it trains, and favors: see skills.json5), "traits" (the traits it gives, or
 	// takes away), "items" (what it gives a creature, its gear: your character starts with
 	// it, and an enemy has it as well as its own), and the rest a trait can have; its id
@@ -442,6 +480,7 @@
 			"description":"Set out to see what's down there, with what that takes.",
 			"trained":["dodge", "first_aid"],
 			"items":[
+				"small_backpack",
 				{"kind":"canteen", "contents":[{"kind":"water", "count":[500, 1000]}]},
 				{"kind":"mushroom_jerky", "count":3},
 				"belt_pouch",
@@ -464,10 +503,9 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"slotsAdj":1,
 			"trained":["throwing"],
 			"favored":["short_blades", "stealth"],
-			"items":["dagger", {"kind":"dart", "count":3}, {"kind":"rag", "count":[1, 3]}]
+			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"quiver", "contents":[{"kind":"dart", "count":3}]}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"reaver":{
 			"name":"Reaver",
@@ -481,6 +519,7 @@
 			"trained":["axes"],
 			"favored":["long_blades", "unarmed"],
 			"items":[
+				"breeches",
 				{"pick":[["str >= 14", "greatsword"], ["str >= 12", "long_sword"], ["*", "short_sword"]]},
 				{"kind":"rag", "count":[1, 3]}
 			]
@@ -497,7 +536,7 @@
 			},
 			"trained":["heavy_armor"],
 			"favored":["polearms", "shields", "armorsmithing"],
-			"items":["spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "armorsmith_kit"]
+			"items":["breeches", "spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "armorsmith_kit"]
 		},
 		"acolyte":{
 			"name":"Acolyte",
@@ -511,7 +550,7 @@
 			},
 			"trained":["cooking"],
 			"favored":["staves", "first_aid"],
-			"items":["quarterstaff", {"kind":"gold_coin", "count":3}, {"kind":"rag", "count":[1, 3]}]
+			"items":["robe", "quarterstaff", {"kind":"gold_coin", "count":3}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"scholar":{
 			"name":"Scholar",
@@ -524,7 +563,7 @@
 			},
 			"trained":["cooking"],
 			"favored":["first_aid", "haggle"],
-			"items":["quarterstaff", "belt_pouch", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}]
+			"items":["robe", "quarterstaff", "belt_pouch", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"noble":{
 			"name":"Noble",
@@ -537,7 +576,7 @@
 			},
 			"trained":["shields"],
 			"favored":["long_blades", "haggle"],
-			"items":["long_sword", {"kind":"gold_coin", "count":20}]
+			"items":["breeches", "long_sword", {"kind":"gold_coin", "count":20}]
 		},
 		"hunter":{
 			"name":"Hunter",
@@ -552,6 +591,7 @@
 			"trained":["harvesting"],
 			"favored":["bows", "butchering"],
 			"items":[
+				"breeches",
 				"short_bow", {"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]}, "leather_boots",
 				{"kind":"centipede_jerky", "count":3},
 				{"kind":"rag", "count":[1, 3]}
@@ -567,11 +607,11 @@
 				"wis":[0, -1, 0],
 				"wil":[0, -1, 0]
 			},
-			"slotsAdj":1,
 			"trained":["short_blades", "throwing"],
 			"favored":["lockpicking", "stealth"],
 			"items":[
-				"dagger", {"kind":"dart", "count":8}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]},
+				"breeches",
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"quiver", "contents":[{"kind":"dart", "count":8}]}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]},
 				{"kind":"lock_pick", "count":5},
 				{"kind":"rag", "count":[1, 3]}
 			]
@@ -589,6 +629,7 @@
 			"trained":["haggle", "tinkering"],
 			"favored":["clubs", "fletching"],
 			"items":[
+				"breeches",
 				"club", "leather_gloves", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}, "sponge",
 				{"kind":"tinker_kit", "count":2}
 			]
@@ -601,10 +642,9 @@
 				"wis":[0, 2, 0],
 				"cha":[0, -2, 0]
 			},
-			"slotsAdj":-1,
 			"trained":["clubs"],
 			"favored":["harvesting", "camping"],
-			"items":["club", {"kind":"mushroom_jerky", "count":6}, {"kind":"rag", "count":[1, 3]}]
+			"items":["robe", "club", {"kind":"mushroom_jerky", "count":6}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"sailor":{
 			"name":"Sailor",
@@ -618,7 +658,7 @@
 			},
 			"trained":["short_blades"],
 			"favored":["swimming", "climbing"],
-			"items":["dagger", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sponge"]
+			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sponge"]
 		},
 		"entertainer":{
 			"name":"Entertainer",
@@ -632,7 +672,7 @@
 			},
 			"trained":["haggle"],
 			"favored":["throwing", "dodge"],
-			"items":[{"kind":"dagger", "count":3}, {"kind":"gold_coin", "count":[5, 15]}, {"kind":"rag", "count":[1, 3]}]
+			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"dagger", "count":2}, {"kind":"gold_coin", "count":[5, 15]}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"merchant":{
 			"name":"Merchant",
@@ -646,7 +686,7 @@
 			},
 			"trained":["short_blades"],
 			"favored":["haggle", "cooking"],
-			"items":["short_sword", "belt_pouch", {"kind":"gold_coin", "count":15}, {"kind":"rag", "count":[1, 3]}]
+			"items":["breeches", "short_sword", "belt_pouch", {"kind":"gold_coin", "count":15}, {"kind":"rag", "count":[1, 3]}]
 		},
 		"farmhand":{
 			"name":"Farmhand",
@@ -658,10 +698,9 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"slotsAdj":-1,
 			"trained":["butchering"],
 			"favored":["slings", "harvesting"],
-			"items":["sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}, {"kind":"rag", "count":[1, 3]}, "shovel"]
+			"items":["breeches", "sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}, {"kind":"rag", "count":[1, 3]}, "shovel"]
 		},
 		"clan_smith":{
 			"name":"Clan Smith",
@@ -677,6 +716,7 @@
 			"trained":["axes", "weaponsmithing"],
 			"favored":["clubs", "heavy_armor", "armorsmithing"],
 			"items":[
+				"breeches",
 				"iron_helm", "club", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sledgehammer",
 				{"kind":"weaponsmith_kit", "count":2}, "armorsmith_kit"
 			]
@@ -693,7 +733,7 @@
 			},
 			"trained":["axes"],
 			"favored":["climbing", "tinkering"],
-			"items":["pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}, "tinker_kit"]
+			"items":["breeches", "pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}, "tinker_kit"]
 		},
 		"forest_warden":{
 			"name":"Forest Warden",
@@ -708,7 +748,7 @@
 			},
 			"trained":["short_blades", "harvesting"],
 			"favored":["bows", "stealth"],
-			"items":["dagger", "leather_boots", {"kind":"rag", "count":[1, 3]}]
+			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, "leather_boots", {"kind":"rag", "count":[1, 3]}]
 		},
 		"pit_fighter":{
 			"name":"Pit Fighter",
@@ -722,7 +762,7 @@
 			},
 			"trained":["dodge"],
 			"favored":["unarmed", "clubs"],
-			"items":["club", "leather_gloves", {"kind":"rag", "count":[1, 3]}]
+			"items":["breeches", "club", "leather_gloves", {"kind":"rag", "count":[1, 3]}]
 		}
 	},
 	
@@ -774,6 +814,7 @@
 			"trained":["short_blades", "bite"],
 			"favored":["dodge"],
 			"items":[
+				"small_sack",
 				{"kind":"dagger", "count":[0, 1]},
 				{"kind":"mold_cake", "count":[0, 2]},
 				{"kind":"mushroom_jerky", "count":[0, 1]},
@@ -806,6 +847,7 @@
 			"trained":["dodge"],
 			"favored":["clubs"],
 			"items":[
+				"small_sack",
 				"club",
 				{"kind":"mold_cake", "count":[0, 3]},
 				{"kind":"mushroom_jerky", "count":[0, 1]}
@@ -823,7 +865,7 @@
 			"trained":["dodge"],
 			"items":[
 				"long_sword",
-				"belt_pouch",
+				"small_backpack",
 				{"kind":"mushroom_jerky", "count":1},
 				{"kind":"centipede_jerky", "count":[0, 1]},
 				{"kind":"water_skin", "contents":[{"kind":"water", "count":[0, 500]}]}
@@ -846,7 +888,15 @@
 			"backgrounds":[[1, "hunter"]],
 			"stats":{"dex":12},
 			"hp":5,
-			"xp":8
+			"xp":8,
+			// (Its bow takes both hands: a pouch, not a sack, Maynard, 12-15)
+			"items":[
+				"belt_pouch",
+				{"kind":"dagger", "count":[0, 1]},
+				{"kind":"mold_cake", "count":[0, 2]},
+				{"kind":"gold_coin", "count":[0, 5]},
+				{"kind":"flask", "contents":[{"kind":"water", "count":[0, 100]}]}
+			]
 		},
 		// Bombers (Maynard, 12-13): glass flasks of acid that break where they land, and
 		// splash what's round it (see items.json5: glass_flask; js/hc/model/Attacks.js:
@@ -862,8 +912,10 @@
 			"trained":["short_blades", "bite", "dodge"],
 			"favored":["throwing"],
 			"items":[
+				"small_sack",
 				"dagger",
-				{"kind":"glass_flask", "count":[1, 2], "contents":[{"kind":"acid", "count":250}]},
+				// (Its flasks to hand, in a bandolier: Maynard, 12-15)
+				{"kind":"bandolier", "contents":[{"kind":"glass_flask", "count":[1, 2], "contents":[{"kind":"acid", "count":250}]}]},
 				{"kind":"mold_cake", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 5]}
 			]
@@ -874,7 +926,8 @@
 			"description":"A drilled hobgoblin with a spear and a few darts.",
 			"backgrounds":[[1, "soldier"]],
 			"items":[
-				{"kind":"dart", "count":[2, 4]},
+				// (Its darts to hand, in a quiver: its spear takes both hands)
+				{"kind":"quiver", "contents":[{"kind":"dart", "count":[2, 4]}]},
 				{"kind":"mold_cake", "count":[0, 2]}
 			]
 		},
@@ -886,6 +939,7 @@
 			"stats":{"str":13},
 			"favored":["polearms"],
 			"items":[
+				"belt_pouch",
 				"pike",
 				{"kind":"mold_cake", "count":[0, 2]}
 			]
@@ -902,6 +956,7 @@
 			"trained":["short_blades", "bite"],
 			"favored":["dodge"],
 			"items":[
+				"small_sack",
 				"dagger",
 				{"kind":"mushroom_jerky", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 3]}
@@ -916,8 +971,11 @@
 			"trained":["short_blades", "dodge"],
 			"favored":["throwing"],
 			"items":[
+				"small_sack",
 				"dagger",
-				{"kind":"glass_flask", "count":[2, 3], "contents":[{"kind":"acid", "count":250}]},
+				{"kind":"bandolier", "contents":[
+					{"kind":"glass_flask", "count":[2, 3], "contents":[{"kind":"acid", "count":250}]}
+				]},
 				{"kind":"gold_coin", "count":[0, 3]}
 			]
 		},
@@ -933,6 +991,7 @@
 			"trained":["light_armor", "dodge"],
 			"favored":["short_blades"],
 			"items":[
+				"small_sack",
 				"short_sword",
 				"leather_armor",
 				{"kind":"centipede_jerky", "count":[0, 2]},
@@ -974,7 +1033,7 @@
 			"hp":15,
 			"xp":20,
 			"items":[
-				{"kind":"dart", "count":[3, 6]},
+				{"kind":"quiver", "contents":[{"kind":"dart", "count":[3, 6]}]},
 				{"kind":"gold_coin", "count":[0, 10]}
 			]
 		},
@@ -989,6 +1048,7 @@
 			"trained":["dodge", "unarmed"],
 			"favored":["clubs"],
 			"items":[
+				"small_backpack",
 				"great_club",
 				{"kind":"centipede_jerky", "count":[1, 3]},
 				{"kind":"gold_coin", "count":[0, 25]}

@@ -108,10 +108,22 @@
 		--dlg-bg:#333;
 		--dlg-header:#444;
 		--dlg-footer:#444;
-		--inv-head:#555;        /* the Inventory dialog's grids (and the sheet's skills): their headings */
+		--inv-head:#555;        /* the Inventory's lists (and the sheet's skills): their headings */
 		--inv-row:#3a3a3a;      /* and their rows, alternately */
 		--inv-row-alt:#424242;
-		--inv-row-hover:#4e4e4e; /* a row with the pointer over it */
+		--rag-box:#2b2b2b;       /* the Ragdoll's boxes, hexes and cells (see RagdollDialog.js) */
+		--rag-part:#7d7d7d;      /* its doll's parts, solid, and the lines joining them */
+		--rag-part-ink:#1c1c1c;  /* what's written on them: their names, and their boxes' */
+		--rag-line:#5a5a5a;      /* its outlines, and the lines joining the doll's parts */
+		--rag-sel:var(--core);   /* what's selected, on the doll and of the hexes (the accent, colorAccent), */
+		--rag-up:color-mix(in srgb, var(--rag-sel) 25%, var(--inv-row));     /* what it's in, fainter (Maynard, 12-16), */
+		--rag-up-alt:color-mix(in srgb, var(--rag-sel) 25%, var(--inv-row-alt));
+		--rag-in:color-mix(in srgb, var(--rag-sel) 8%, var(--inv-row));      /* and what's in it, open, a little */
+		--rag-in-alt:color-mix(in srgb, var(--rag-sel) 8%, var(--inv-row-alt));
+		--rag-ok:#5fc27a;        /* where what's dragged can go */
+		--rag-warn:#e0a53c;      /* where it can, something coming off for it */
+		--rag-bad:#ec7a72;       /* why it can't */
+		--rag-water:#4a78b044;   /* a hex with something to drink on it */
 		--skill-trained:color-mix(in srgb, var(--core) 10%, var(--inv-row)); /* the sheet's skills: one trained, */
 		--skill-favored:color-mix(in srgb, var(--core) 30%, var(--inv-row)); /* and one favored */
 		
@@ -195,11 +207,99 @@
 	}
 	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:100%;}
 	.hc-Btn.underline.disabled:hover::after, .hc-Btn.underline.disabled:focus-visible::after {width:0%;}
-	.hc-inv-row:hover {background-color:var(--inv-row-hover) !important;} /* see InventoryDialog.js */
 	/* The sheet's skills (see CharacterSheet.js): lighter under the pointer, over whatever they're lit up with */
 	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
-	.hc-Btn.underline.collecting {color:var(--core);} /* auto-collect on (see InventoryDialog.js) */
-	.hc-Btn.underline.not-collecting {opacity:0.4;}
+
+	/* The Ragdoll (see view/RagdollDialog.js; Maynard, 12-16): the doll and hexes are drawn on its canvas */
+	.hc-rag {display:flex; gap:12px; padding:8px; box-sizing:border-box; align-items:flex-start; user-select:none;}
+	.hc-rag-left {display:flex; flex-direction:column; gap:6px; flex:none;}
+	/* Its four areas, each scrolling on its own (Maynard, 12-16): what of yours is selected, all you carry, what's selected on the hex, what's on it; the lists twice as high as the cards */
+	.hc-rag-right {display:grid; grid-template-rows:minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap:12px; flex:1; min-width:0;}
+	.hc-rag-area {display:flex; flex-direction:column; gap:8px; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
+	.hc-rag-top {display:flex; align-items:center; gap:8px; min-height:22px;}
+	.hc-rag-label {color:var(--muted);}
+	.hc-rag-mono {font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
+	.hc-rag-load {position:relative; width:180px; height:11px; border-radius:2px; background:var(--grid); overflow:hidden;}
+	.hc-rag-load i {position:absolute; left:0; top:0; bottom:0; background:var(--encumbrance-bar);}
+	.hc-rag-load s {position:absolute; top:0; bottom:0; width:1px; background:var(--bg);}
+	.hc-rag-gold {margin-left:auto; display:flex; gap:6px; align-items:center;}
+	.hc-rag-gold .hc-rag-mono {color:var(--core);}
+	.hc-rag-chip {display:flex; align-items:center; gap:6px; padding:2px 8px 2px 3px; border:1.5px solid var(--rag-line); border-radius:6px; background:var(--rag-box); color:var(--ink); font:inherit; font-size:12.5px; cursor:pointer; touch-action:none;}
+	.hc-rag-chip small {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:11px;}
+	.hc-rag-stage {position:relative; overflow-x:hidden; overflow-y:auto;}
+	.hc-rag-canvas {display:block;}
+	.hc-rag-hits {position:absolute; left:0; top:0; width:100%;}
+	.hc-rag-hit {position:absolute; padding:0; border:0; border-radius:0; background:transparent; cursor:pointer; touch-action:none;}
+	.hc-rag-hit:focus-visible {outline:2px solid var(--rag-sel); outline-offset:1px;}
+	.hc-rag-hit.hex {border-radius:0; clip-path:polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);}
+	.hc-rag-hit.hex:focus-visible {outline:none; background:#fff2;}
+	.hc-rag-sec {display:flex; flex-direction:column; gap:4px;}
+	.hc-rag-sech {display:flex; align-items:center; gap:10px;}
+	.hc-rag-sec h3 {margin:0; font-size:14px; font-weight:bold;}
+	.hc-rag-note {margin:0; color:var(--muted); font-size:13px;}
+	/* Its lists, grids as the list the Inventory was (Maynard, 12-16): its columns, each row's by subgrid (no buttons: the cards have them); the headings staying at the top */
+	.hc-rag-list {display:grid; grid-template-columns:minmax(120px, 1fr) 98px 90px; font-size:14px; touch-action:none;}
+	.hc-rag-lhead, .hc-rag-lrow {grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; height:22px;}
+	.hc-rag-lhead {position:sticky; top:0; z-index:1; background:var(--inv-head);}
+	.hc-rag-lrow {background:var(--inv-row); cursor:grab;}
+	.hc-rag-lrow.alt {background:var(--inv-row-alt);}
+	/* What's selected in the accent, as on the doll; what it's in fainter, and what's in it, open, a little (Maynard, 12-16) */
+	.hc-rag-lrow.sel {background:var(--rag-sel);}
+	.hc-rag-lrow.sel, .hc-rag-lrow.sel .label.label, .hc-rag-lrow.sel .count, .hc-rag-lrow.sel .num {color:var(--rag-part-ink);}
+	.hc-rag-lrow.up {background:var(--rag-up);}
+	.hc-rag-lrow.up.alt {background:var(--rag-up-alt);}
+	.hc-rag-lrow.in {background:var(--rag-in);}
+	.hc-rag-lrow.in.alt {background:var(--rag-in-alt);}
+	.hc-rag-lrow:hover {background-image:linear-gradient(#ffffff1a, #ffffff1a);}
+	.hc-rag-lrow:focus-visible {outline:2px solid var(--ink); outline-offset:-2px;}
+	.hc-rag-lrow > span {min-width:0; padding:0 4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+	.hc-rag-lrow .name {display:flex; align-items:center;}
+	.hc-rag-lrow .label {overflow:hidden; text-overflow:ellipsis;}
+	.hc-rag-lrow .label.gold {color:var(--core);}
+	.hc-rag-lrow .label.bad {color:var(--dmg);}
+	.hc-rag-lrow .count, .hc-rag-lrow .num, .hc-rag-hd.num, .hc-rag-mono {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
+	.hc-rag-lrow .num {text-align:right;}
+	.hc-rag-hd {display:flex; align-items:center; gap:2px; min-width:0; height:22px; padding:0 4px; border:0; background:none; color:var(--muted); font:inherit; white-space:nowrap; cursor:pointer;}
+	.hc-rag-hd > span {overflow:hidden; text-overflow:ellipsis;}
+	.hc-rag-hd.num {justify-content:flex-end;}
+	.hc-rag-hd:hover, .hc-rag-hd:focus-visible {outline:none; background-color:#fff1; color:var(--ink);}
+	/* An item's icon, before its name in a list (Maynard, 12-16: see Items.inventoryIcon), in its name's color */
+	.hc-item-icon {display:inline-block; flex:none; width:16px; height:16px; margin-right:6px; vertical-align:-3px; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
+	.hc-rag-icon {display:block; flex:none; width:14px; height:14px; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
+	.hc-rag-tog {position:relative; flex:none; width:18px; height:18px; padding:0;}
+	.hc-rag-tog .hc-rag-icon {width:16px; height:16px; margin:auto;}
+	.hc-rag-nog {flex:none; width:18px;}
+	.hc-rag-lnote {grid-column:1 / -1; padding:2px 8px; background:var(--inv-row); color:var(--muted);}
+	.hc-rag-glyph {--c:var(--item); position:relative; flex:none; display:inline-grid; place-items:center; width:28px; height:28px; border-radius:5px; background:var(--c); color:#f4f2ee; font-size:11px; font-weight:600;}
+	.hc-rag-glyph > i {width:65%; height:65%; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
+	.hc-rag-glyph.light {color:#1b1c20;}
+	.hc-rag-glyph.big {width:40px; height:40px; font-size:13px;}
+	.hc-rag-glyph.drag {cursor:grab; touch-action:none;} /* a card's, dragged as its row is (Maynard, 12-16) */
+	.hc-rag-glyph b {position:absolute; right:-4px; bottom:-5px; padding:0 4px; border-radius:7px; background:var(--ink); color:var(--dlg-bg); font:500 9.5px SpaceMono, ui-monospace, monospace;}
+	.hc-rag-card {display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:start;}
+	.hc-rag-card > .hc-rag-glyph {grid-row:span 2;}
+	.hc-rag-card h3 {margin:0; font-size:14px; font-weight:600;}
+	.hc-rag-card .bad {color:var(--dmg);}
+	.hc-rag-card p {grid-column:1/-1; margin:0; font-size:12.5px;}
+	.hc-rag-meta {color:var(--muted); font-size:12px;}
+	/* A card's buttons, underlined, between separators (Maynard, 12-16: as the list's were), an icon before some */
+	.hc-rag-acts {grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; row-gap:2px;}
+	.hc-rag-acts .sep {color:var(--muted); font-size:14px;}
+	.hc-rag-ubtn {position:relative; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0; font-size:14px;}
+	.hc-rag-ubtn.lit {color:var(--core);} /* Auto-collect on, or Move till it's put somewhere */
+	.hc-rag-choose {grid-column:1/-1; color:var(--muted); font-size:12px;}
+	.hc-rag-fits {display:flex; flex-wrap:wrap; gap:5px; align-items:center; font-size:12.5px;}
+	.hc-rag-ghost {position:fixed; z-index:10000; display:none; opacity:.9; transform:translate(-50%, -50%); pointer-events:none;}
+	.hc-rag-gbox {display:grid; place-items:center; width:42px; height:42px; background:var(--rag-box); box-shadow:0 2px 8px #0009;}
+	.hc-rag-gbox .hc-rag-glyph {width:40px; height:40px; border-radius:0; font-size:13px;}
+	.hc-rag-tip {position:fixed; z-index:10001; display:none; max-width:300px; padding:5px 8px; border-radius:5px; background:var(--ink); color:var(--dlg-bg); font-size:12px; line-height:1.35; pointer-events:none;}
+	.hc-rag-tip.ok {box-shadow:inset 3px 0 0 var(--rag-ok);}
+	.hc-rag-tip.warn {box-shadow:inset 3px 0 0 var(--rag-warn);}
+	.hc-rag-tip.bad {box-shadow:inset 3px 0 0 var(--rag-bad);}
+	.hc-rag .fb-ok {outline:2px solid var(--rag-ok); outline-offset:1px;}
+	.hc-rag .fb-warn {outline:2px solid var(--rag-warn); outline-offset:1px;}
+	.hc-rag .hc-rag-list:is(.fb-ok, .fb-warn) {outline-offset:-2px;} /* a list, inside its area's edges */
+	.hc-rag .fb-bad {opacity:.4;}
 </style>
 <script>
 const writeScript = src => document.write('<script src="./'+src+'.js">\x3C/script>');

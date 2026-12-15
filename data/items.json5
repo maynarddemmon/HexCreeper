@@ -18,16 +18,45 @@
 	//              picks up more of it on or next to its cell
 	//   inventory: if things can be put in it: {"capacity", "weight", "volume"}, the most
 	//              it can hold (each without limit if not given). One that holds things
-	//              doesn't stack. Its own volume should allow for what it holds.
+	//              doesn't stack. "volumeFactor": how much of what's in it counts towards
+	//              its volume (Maynard, 12-15; 1 if not given): its own volume is its
+	//              volume empty, what's in it adding that much of its own; 0 for what
+	//              doesn't change (a flask, its own volume allowing for what it holds),
+	//              less than 1 for what's easier to carry packed (a backpack's 0.25).
 	//              "fluids":true: it holds a liquid (a flask), and only that (any mix of
 	//              fluids: see "liquidMixes"); "withstands":[traits]: the liquid traits it
 	//              can hold (none if not given: what's "hot" goes only in what withstands
-	//              it; see "liquidTraits").
-	//   equip:     if a piece can equip it, or use it as a weapon: {"slot", "damage",
-	//              "penetration", "armor"}. slot: "weapon", "offhand", "body", "head",
-	//              "hands" or "feet", or none (it can't be equipped, but it can be thrown:
-	//              darts); hands: 2 for a two-handed weapon (it can't be equipped with
-	//              something in the offhand); attacks: how it attacks (see
+	//              it; see "liquidTraits"). "only":[ids]: the categories, subcategories
+	//              or kinds it holds (a bandolier: ["flask"]; of a liquid, its main fluid's:
+	//              a blood sac's ["blood", "ichor"]); "quick":true: what's in it,
+	//              while it's worn, can be thrown straight from it (Maynard, 12-15);
+	//              "equipFactor": what equipping what's in it, or putting it back, costs,
+	//              times its equip cost (Maynard, 12-16: a scabbard's 0.4; 1 if not given).
+	//              What's equipped from one goes back in it when it's put away, if it can
+	//   parts:     innate items made with it and equipped into its own slots (an item list,
+	//              as a trait's "items"): breeches' four pockets, which hold what's put in
+	//              the breeches, each thing in the first it fits (Maynard, 12-15)
+	//   equipsInto: the slots it's equipped into, all of them at once (Maynard, 12-15: see
+	//              js/hc/model/Dolls.js): ["hold"] for what's held in a hand, ["hold",
+	//              "hold"] in two; ["chest.armor", "arm.armor", "arm.armor"]; each can give
+	//              alternatives, "[hang|back].quiver" (any one of those).
+	//              A slot takes what equips into its id, or for "chest.*" into "chest."
+	//              and anything. Without it, it can't be equipped (darts: thrown), only
+	//              held, to carry it, as anything can be (Maynard, 12-15: of no use there,
+	//              a helm in a hand). What's held and attacks (or digs) is a weapon, one at
+	//              a time; else it's in the off hand (a shield, a sack)
+	//   slots:     the slots it exposes for other things to equip into, while it's equipped
+	//              (or a doll's part): {"<id>":how many}. An id is a part's ("arm": no
+	//              dot), "chest.strap" (only that), or "chest.*" (one slot for anything
+	//              that equips into "chest.<something>"). Few things have them (Maynard,
+	//              12-16: clothing and armor share the body's slots, so a robe or a chain
+	//              shirt, not both): a belt's "hang.*" for what hangs from it, a robe's
+	//              "brooch", the "pocket"s its pockets go in. Ids are letters, digits and _
+	//   sizes:     the sizes of creature it fits: ["small", "medium"], or ["-tiny"] for all
+	//              but (tiny, small, medium, large, huge: a species' or a trait's "size");
+	//              any, if not given
+	//   equip:     what it does, equipped or used as a weapon: {"damage",
+	//              "penetration", "armor"}. attacks: how it attacks (see
 	//              js/hc/model/Attacks.js), each it has of
 	//                "melee":{"range":[min, max], "close":n}: how far it reaches ([1, 1]
 	//                  if not given), and what's added to accuracy inside min (null: it
@@ -74,11 +103,13 @@
 	//              or under it and it takes none of that (blood's [1, 5, "crit", "25 +
 	//              con"]: "<name> shrugs off the disease"). A liquid's fluids each roll
 	//              their own.
-	//   innate:    true for what's part of a creature, not carried (Maynard, 12-14: claws,
-	//              teeth, a tail): a trait that gives it puts it in the creature's body
-	//              (hidden, with its blood) while the creature has the trait, and it's
-	//              gone when the trait is (see js/hc/model/Traits.js). Not on a fluid, nor
-	//              on what holds things
+	//   innate:    true for what's part of what it's equipped into, not carried (Maynard,
+	//              12-14, 12-15: a doll's parts; claws, teeth, a tail): it isn't equipped
+	//              or unequipped as other things are. A trait that gives it puts it in the
+	//              creature's body (hidden, with its blood sac), in a slot if there's one
+	//              free for it, while the creature has the trait, and it's gone when the
+	//              trait is (see js/hc/model/Traits.js). Not on a fluid. What holds things
+	//              can be (a pocket; the blood sac a species' "body" gives)
 	//   ammo:      {"type", "damage", "penetration"}: what it's shot from (a ranged
 	//              weapon whose ammo has type), and the damage it does (by damage type, as
 	//              a weapon's)
@@ -163,10 +194,14 @@
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory
 	//              lists what's equipped first, then the rest by category, in that order,
 	//              a faint line between each (those without one last)
-	//   subcategory: what sort of weapon or armor it is (short_blade, polearm, bow,
-	//              light_armor, shield...): one of its category's (below). The skill it's
+	//   subcategory: what sort of weapon, armor or ammo it is (short_blade, polearm, bow,
+	//              light_armor, shield, arrow...): one of its category's (below). The skill it's
 	//              used with is the one with it in its "subcategories" (see skills.json5).
 	//              Every item a piece can equip needs one that a skill has.
+	//   inventoryIcon: its icon in an inventory, before its name, and in the Ragdoll
+	//              (Maynard, 12-16): the name of an SVG in img/icons ("sword": its .svg
+	//              left out). Most kinds get theirs from their category or subcategory
+	//              (below); a kind has its own where one fits it better ("boot").
 	//   groundIcon: how it's drawn lying on the ground (most kinds get theirs from their
 	//              category, below): {"shape", "sprite", "position", "size", "color"}:
 	//              shape, one of coins (a cylinder, as high as how many), skull or bone (in
@@ -211,22 +246,52 @@
 	// has under its own, as though it extended it (all but extends, category and
 	// subcategory), and its subcategories, each an id or {"id", ...} in turn, what's in it
 	// over its category's (see js/hc/model/Items.js: defineCategories)
+	// (Each with its icon in an inventory, and its subcategories theirs: Maynard, 12-16,
+	// see inventoryIcon, above)
 	"itemCategories":[
-		{"id":"weapon", "subcategories":["short_blade", "long_blade", "axe", "club", "staff", "polearm", "dart", "sling",
-			"bow", "crossbow"]},
-		"ammo",
-		{"id":"armor", "subcategories":["light_armor", "heavy_armor", "shield"]},
-		"food",
-		{"id":"drink", "subcategories":["flask"]},
-		"medical",
-		"tool",
+		{
+			"id":"weapon", "inventoryIcon":"dagger",
+			"subcategories":[
+				{"id":"short_blade", "inventoryIcon":"dagger"}, {"id":"long_blade", "inventoryIcon":"sword"},
+				{"id":"axe", "inventoryIcon":"axe"}, {"id":"club", "inventoryIcon":"club"},
+				{"id":"staff", "inventoryIcon":"staff"}, {"id":"polearm", "inventoryIcon":"spear"},
+				{"id":"dart", "inventoryIcon":"dart"}, {"id":"sling", "inventoryIcon":"sling"},
+				{"id":"bow", "inventoryIcon":"bow-arrow"}, {"id":"crossbow", "inventoryIcon":"crossbow"}
+			]
+		},
+		{
+			"id":"ammo", "inventoryIcon":"arrow",
+			"subcategories":[
+				{"id":"stone", "inventoryIcon":"stone"}, {"id":"arrow", "inventoryIcon":"arrow"},
+				{"id":"bolt", "inventoryIcon":"bolt"}
+			]
+		},
+		{
+			"id":"armor", "inventoryIcon":"breastplate",
+			"subcategories":[
+				{"id":"light_armor", "inventoryIcon":"padded-coat"}, {"id":"heavy_armor", "inventoryIcon":"breastplate"},
+				{"id":"shield", "inventoryIcon":"shield"}
+			]
+		},
+		{"id":"food", "inventoryIcon":"muffin"},
+		{"id":"drink", "inventoryIcon":"droplet", "subcategories":[{"id":"flask", "inventoryIcon":"flask-round"}]},
+		{"id":"medical", "inventoryIcon":"cross"},
+		{"id":"tool", "inventoryIcon":"wrench"},
 		// (A pyramid of each material in a cell's middle, as big as how much of it there is)
-		{"id":"material", "subcategories":["rock"], "groundIcon":{"shape":"pyramid"}},
-		"container",
+		{
+			"id":"material", "inventoryIcon":"granules", "subcategories":[{"id":"rock", "inventoryIcon":"stone"}],
+			"groundIcon":{"shape":"pyramid"}
+		},
+		{"id":"container", "inventoryIcon":"backpack"},
+		{"id":"clothing", "inventoryIcon":"shirt"},
+		// (Rings and brooches: worn, to nothing but their worth, Maynard, 12-16)
+		{"id":"jewelry", "inventoryIcon":"ring", "durability":null},
 		// (A stack of coins in a cell's top right)
-		{"id":"money", "groundIcon":{"shape":"coins", "position":2}},
+		{"id":"money", "inventoryIcon":"coins", "groundIcon":{"shape":"coins", "position":2}},
 		// (Skulls, by size, and bones in its bottom left: see the kinds)
-		{"id":"remains", "groundIcon":{"shape":"skull", "position":5}}
+		{"id":"remains", "inventoryIcon":"skull", "groundIcon":{"shape":"skull", "position":5}},
+		// (A body's parts: see the kinds, and entities.json5's "dolls"; never in a list)
+		"doll"
 	],
 	
 	// Durability (see js/hc/model/Durability.js): what can be equipped that doesn't stack
@@ -347,6 +412,7 @@
 		"bones":{
 			"category":"remains",
 			"name":"bones",
+			"inventoryIcon":"bone",
 			"plural":"bones",
 			"description":"Picked clean.",
 			"groundIcon":{"shape":"bone"},
@@ -365,8 +431,9 @@
 			"material":"steel",
 			"volume":65,
 			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
+			"equipsInto":["hold"],
 			"equip":{
-				"slot":"weapon", "damage":{"piercing":[1, 4]}, "penetration":{"PHYSICAL":1}, "cost":0.25,
+				"damage":{"piercing":[1, 4]}, "penetration":{"PHYSICAL":1}, "cost":0.25,
 				"attacks":{
 					"thrown":{"increment":2, "close":-2}
 				}
@@ -380,7 +447,8 @@
 			"value":12,
 			"material":"bronze",
 			"volume":150,
-			"equip":{"slot":"weapon", "damage":{"piercing":[2, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.25}
+			"equipsInto":["hold"],
+			"equip":{"damage":{"piercing":[2, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.25}
 		},
 		"long_sword":{
 			"category":"weapon",
@@ -390,7 +458,8 @@
 			"value":25,
 			"material":"steel",
 			"volume":300,
-			"equip":{"slot":"weapon", "damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
+			"equipsInto":["hold"],
+			"equip":{"damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
 		},
 		"club":{
 			"category":"weapon",
@@ -400,7 +469,8 @@
 			"value":2,
 			"material":"ironwood",
 			"volume":500,
-			"equip":{"slot":"weapon", "damage":{"bludgeoning":[1, 6]}, "cost":0.25}
+			"equipsInto":["hold"],
+			"equip":{"damage":{"bludgeoning":[1, 6]}, "cost":0.25}
 		},
 		"quarterstaff":{
 			"category":"weapon",
@@ -410,7 +480,8 @@
 			"value":3,
 			"material":"oakwood",
 			"volume":1800,
-			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 6]}, "cost":0.25}
+			"equipsInto":["hold", "hold"],
+			"equip":{"damage":{"bludgeoning":[2, 6]}, "cost":0.25}
 		},
 		"great_club":{
 			"category":"weapon",
@@ -420,7 +491,8 @@
 			"value":6,
 			"material":"ironwood",
 			"volume":2000,
-			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 10]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
+			"equipsInto":["hold", "hold"],
+			"equip":{"damage":{"bludgeoning":[2, 10]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
 		},
 		
 		// Reach: two-handed, past the piece next to it
@@ -434,8 +506,9 @@
 			"volume":1500,
 			"weight":1600,
 			"missile":{"shape":"line", "length":0.9, "width":0.07},
+			"equipsInto":["hold", "hold"],
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":11}},
+				"damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":11}},
 				"attacks":{
 					"melee":{"range":[1, 2]},
 					"thrown":{"increment":2, "close":null}
@@ -451,8 +524,9 @@
 			"material":"oakwood",
 			"volume":3500,
 			"weight":3000,
+			"equipsInto":["hold", "hold"],
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":{"piercing":[1, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}},
+				"damage":{"piercing":[1, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}},
 				"attacks":{"melee":{"range":[2, 3], "close":-6}}
 			}
 		},
@@ -465,8 +539,9 @@
 			"value":40,
 			"material":"steel",
 			"volume":400,
+			"equipsInto":["hold", "hold"],
 			"equip":{
-				"slot":"weapon", "hands":2, "damage":{"slashing":[2, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
+				"damage":{"slashing":[2, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
 				"attacks":{"melee":{"range":[1, 2],  "close":-2}}
 			}
 		},
@@ -495,8 +570,9 @@
 			"value":2,
 			"material":"leather",
 			"volume":60,
+			"equipsInto":["hold"],
 			"equip":{
-				"slot":"weapon", "cost":0.25, "requires":{"dex":{"min":11}},
+				"cost":0.25, "requires":{"dex":{"min":11}},
 				"attacks":{"ranged":{"increment":3, "ammo":["stone"]}}
 			}
 		},
@@ -509,8 +585,9 @@
 			"material":"oakwood",
 			"volume":700,
 			"weight":500,
+			"equipsInto":["hold", "hold"],
 			"equip":{
-				"slot":"weapon", "hands":2, "cost":0.25, "requires":{"dex":{"min":12}},
+				"cost":0.25, "requires":{"dex":{"min":12}},
 				"attacks":{"ranged":{"increment":6, "ammo":["arrow"]}}
 			}
 		},
@@ -525,13 +602,15 @@
 			"material":"oakwood",
 			"volume":2500,
 			"weight":3000,
+			"equipsInto":["hold", "hold"],
 			"equip":{
-				"slot":"weapon", "hands":2, "cost":0.5, "requires":{"dex":{"min":9}, "str":{"min":10}},
+				"cost":0.5, "requires":{"dex":{"min":9}, "str":{"min":10}},
 				"attacks":{"ranged":{"increment":5, "ammo":["bolt"], "prone":true}}
 			}
 		},
 		"sling_stone":{
 			"category":"ammo",
+			"subcategory":"stone",
 			"name":"sling stone",
 			"description":"A smooth, round stone, just right for a sling.",
 			"value":0.1,
@@ -544,6 +623,7 @@
 		},
 		"bolt":{
 			"category":"ammo",
+			"subcategory":"bolt",
 			"name":"bolt",
 			"description":"A short, thick crossbow bolt with an iron head.",
 			"value":0.5,
@@ -557,6 +637,7 @@
 		},
 		"arrow":{
 			"category":"ammo",
+			"subcategory":"arrow",
 			"name":"arrow",
 			"description":"A fletched arrow with an iron head.",
 			"value":0.5,
@@ -578,7 +659,8 @@
 			"value":6,
 			"material":"oakwood",
 			"volume":4000,
-			"equip":{"slot":"offhand", "armor":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
+			"equipsInto":["hold"],
+			"equip":{"armor":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
 		},
 		"leather_armor":{
 			"category":"armor",
@@ -589,7 +671,8 @@
 			"value":15,
 			"material":"leather",
 			"volume":3000,
-			"equip":{"slot":"body", "armor":{"PHYSICAL":2}, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
+			"equipsInto":["chest.armor"],
+			"equip":{"armor":{"PHYSICAL":2}, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
 		},
 		"chain_shirt":{
 			"category":"armor",
@@ -599,39 +682,47 @@
 			"value":60,
 			"material":"steel",
 			"volume":1200,
-			"equip":{"slot":"body", "armor":{"PHYSICAL":4}, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
+			// (Over the chest, the back and both arms; and something can go over it: Maynard, 12-15)
+			"equipsInto":["chest.armor", "arm.armor", "arm.armor"],
+			"equip":{"armor":{"PHYSICAL":4}, "cost":1, "requires":{"str":{"min":12, "hardMin":9}}}
 		},
 		"iron_helm":{
 			"category":"armor",
 			"subcategory":"heavy_armor",
 			"name":"iron helm",
+			"inventoryIcon":"helm",
 			"description":"A plain iron cap.",
 			"value":15,
 			"material":"iron",
 			"volume":250,
-			"equip":{"slot":"head", "armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
+			"equipsInto":["head.armor"],
+			"equip":{"armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
 		},
 		"leather_gloves":{
 			"category":"armor",
 			"subcategory":"light_armor",
 			"name":"leather gloves",
+			"inventoryIcon":"hand",
 			"plural":"pairs of leather gloves",
 			"description":"Worn but supple. No protection to speak of, yet.",
 			"value":4,
 			"material":"leather",
 			"volume":300,
-			"equip":{"slot":"hands", "armor":{"PHYSICAL":1}, "cost":0.25}
+			"equipsInto":["hand.armor", "hand.armor"],
+			"equip":{"armor":{"PHYSICAL":1}, "cost":0.25}
 		},
 		"leather_boots":{
 			"category":"armor",
 			"subcategory":"light_armor",
 			"name":"leather boots",
+			"inventoryIcon":"boot",
 			"plural":"pairs of leather boots",
 			"description":"Sturdy boots. No protection to speak of, yet.",
 			"value":6,
 			"material":"leather",
 			"volume":1200,
-			"equip":{"slot":"feet", "armor":{"PHYSICAL":1}, "cost":0.5}
+			"equipsInto":["foot.armor", "foot.armor"],
+			"equip":{"armor":{"PHYSICAL":1}, "cost":0.5}
 		},
 		
 		// Food and drink (see js/hc/model/Needs.js)
@@ -1191,6 +1282,7 @@
 		"bandage":{
 			"category":"medical",
 			"name":"bandage",
+			"inventoryIcon":"bandage",
 			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats cuts, punctures, crushes, burns and frostbite, once each.",
 			"value":1,
 			"material":"cloth",
@@ -1384,12 +1476,14 @@
 			"category":"weapon",
 			"subcategory":"axe",
 			"name":"pickaxe",
+			"inventoryIcon":"pickaxe",
 			"description":"An iron pick on an ash haft, for breaking rock: it digs walls and floors (Dig, D) better than any weapon, into large chunks, and does well against fixtures.",
 			"value":10,
 			"material":"iron",
 			"volume":1800,
 			"weight":2700,
-			"equip":{"slot":"weapon", "hands":2, "damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":12, "hardMin":9}}},
+			"equipsInto":["hold", "hold"],
+			"equip":{"damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":12, "hardMin":9}}},
 			"tool":{"solids":{"penetration":2}, "fixtures":{"penetration":1.5}, "debris":{"large":2, "small":0.5}},
 			"durability":{"chance":1, "loss":[1, 1]}
 		},
@@ -1397,12 +1491,14 @@
 			"category":"weapon",
 			"subcategory":"club",
 			"name":"sledgehammer",
+			"inventoryIcon":"hammer",
 			"description":"A heavy iron head on a long haft: it smashes fixtures (doors, barricades, furniture) better than any weapon, into small pieces, and does well against walls and floors (Dig, D).",
 			"value":12,
 			"material":"iron",
 			"volume":2200,
 			"weight":4500,
-			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[2, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}}},
+			"equipsInto":["hold", "hold"],
+			"equip":{"damage":{"bludgeoning":[2, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}}},
 			"tool":{"fixtures":{"penetration":2}, "solids":{"penetration":1.5}, "debris":{"large":0.5, "small":2}},
 			"durability":{"chance":1, "loss":[1, 1]}
 		},
@@ -1410,12 +1506,14 @@
 			"category":"weapon",
 			"subcategory":"staff",
 			"name":"shovel",
+			"inventoryIcon":"shovel",
 			"description":"An iron spade on a wooden haft: it digs earth and the like (Dig, D) twice as fast as anything else, and Shovels (M) what lies on one cell onto another, up to 9 kg at once.",
 			"value":6,
 			"material":"iron",
 			"volume":3000,
 			"weight":2000,
-			"equip":{"slot":"weapon", "hands":2, "damage":{"bludgeoning":[1, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":10, "hardMin":8}}},
+			"equipsInto":["hold", "hold"],
+			"equip":{"damage":{"bludgeoning":[1, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":10, "hardMin":8}}},
 			"tool":{"organic":{"damage":2}, "shovel":9000},
 			"durability":{"chance":1, "loss":[1, 1]}
 		},
@@ -1534,7 +1632,7 @@
 			"material":"glass",
 			"volume":60,
 			"weight":40,
-			"inventory":{"capacity":1, "volume":50, "fluids":true},
+			"inventory":{"capacity":1, "volume":50, "fluids":true, "volumeFactor":0},
 			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
 			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
 			"splash":[100],
@@ -1548,7 +1646,7 @@
 			"material":"ceramic",
 			"volume":1300,
 			"weight":900,
-			"inventory":{"capacity":1, "volume":1000, "fluids":true, "withstands":["hot"]}
+			"inventory":{"capacity":1, "volume":1000, "fluids":true, "withstands":["hot"], "volumeFactor":0}
 		},
 		"flask":{
 			"category":"drink",
@@ -1559,7 +1657,7 @@
 			"material":"tin",
 			"volume":300,
 			"weight":150,
-			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"inventory":{"capacity":1, "volume":250, "fluids":true, "volumeFactor":0},
 			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}}
 		},
 		"ceramic_flask":{
@@ -1571,7 +1669,7 @@
 			"material":"ceramic",
 			"volume":300,
 			"weight":250,
-			"inventory":{"capacity":1, "volume":250, "fluids":true, "withstands":["hot"]},
+			"inventory":{"capacity":1, "volume":250, "fluids":true, "withstands":["hot"], "volumeFactor":0},
 			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
 			"shatters":"targetHardness >= projectileHardness / 2 ? 100 : 0",
 			"splash":[50, 50],
@@ -1586,7 +1684,7 @@
 			"material":"glass",
 			"volume":300,
 			"weight":200,
-			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"inventory":{"capacity":1, "volume":250, "fluids":true, "volumeFactor":0},
 			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
 			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
 			"splash":[50, 50],
@@ -1601,7 +1699,7 @@
 			"material":"crystal",
 			"volume":300,
 			"weight":220,
-			"inventory":{"capacity":1, "volume":250, "fluids":true},
+			"inventory":{"capacity":1, "volume":250, "fluids":true, "volumeFactor":0},
 			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
 			"shatters":"100 - 10 * (projectileHardness - targetHardness)",
 			"splash":[50, 50],
@@ -1615,7 +1713,7 @@
 			"material":"tin",
 			"volume":1100,
 			"weight":300,
-			"inventory":{"capacity":1, "volume":1000, "fluids":true}
+			"inventory":{"capacity":1, "volume":1000, "fluids":true, "volumeFactor":0}
 		},
 		"water_skin":{
 			"category":"drink",
@@ -1623,29 +1721,334 @@
 			"description":"A leather skin: two liters.",
 			"value":2,
 			"material":"leather",
-			"volume":2100,
+			"volume":150,
 			"weight":250,
+			// (A skin: as big as what's in it, Maynard, 12-15)
 			"inventory":{"capacity":1, "volume":2000, "fluids":true}
 		},
 		"quiver":{
 			"category":"container",
 			"name":"quiver",
-			"description":"A leather case for arrows: what it holds can be shot from it.",
+			"inventoryIcon":"quiver",
+			"description":"A leather case for arrows or darts, worn on the back or a belt: what it holds can be shot or thrown from it.",
 			"value":3,
 			"material":"leather",
 			"volume":1500,
 			"weight":300,
-			"inventory":{"capacity":2, "volume":1200}
+			"equipsInto":["[hang|back].quiver"],
+			// (Stiff leather: as big full as empty)
+			"inventory":{"capacity":2, "volume":1200, "only":["ammo", "dart"], "quick":true, "volumeFactor":0}
 		},
 		"belt_pouch":{
 			"category":"container",
 			"name":"belt pouch",
+			"inventoryIcon":"sack",
 			"description":"A small leather pouch.",
 			"value":2,
 			"material":"leather",
-			"volume":600,
+			"volume":100,
 			"weight":150,
-			"inventory":{"capacity":5, "volume":500}
+			"equipsInto":["waist.belt"],
+			"inventory":{"capacity":5, "volume":500, "volumeFactor":0.35}
+		},
+		
+		// What's worn to carry things in (Maynard, 12-15: see js/hc/model/Dolls.js). A belt goes
+		// round the waist, and two things hang from it (a quiver: "hang.*"); a pouch belt
+		// goes there instead; breeches have four pockets, on the legs, and a robe eight, on
+		// the chest and arms, with a brooch; a backpack goes on the back, a bandolier
+		// across the chest, with flasks to hand in it (thrown straight from it: "quick"); a
+		// sack is held, in the off hand. What's carried packed counts for less of its volume
+		// ("volumeFactor")
+		"leather_belt":{
+			"category":"clothing",
+			"name":"leather belt",
+			"inventoryIcon":"belt",
+			"description":"A plain leather belt, with room to hang a thing or two from it.",
+			"value":2,
+			"material":"leather",
+			"volume":150,
+			"weight":200,
+			"equipsInto":["waist.belt"],
+			"slots":{"hang.*":2}
+		},
+		"breeches":{
+			"category":"clothing",
+			"name":"breeches",
+			"inventoryIcon":"trousers",
+			"plural":"breeches",
+			"description":"Sturdy cloth breeches, with four pockets.",
+			"value":3,
+			"material":"cloth",
+			"volume":800,
+			"weight":500,
+			"equipsInto":["leg.clothing", "leg.clothing"],
+			"slots":{"pocket":4},
+			"parts":[{"kind":"pocket", "count":4}]
+		},
+		"robe":{
+			"category":"clothing",
+			"name":"robe",
+			"description":"A long, loose robe of plain cloth, with eight deep pockets and a place for a brooch.",
+			"value":4,
+			"material":"cloth",
+			"volume":1500,
+			"weight":1200,
+			"equipsInto":["chest.clothing", "arm.clothing", "arm.clothing"],
+			"slots":{"pocket":8, "brooch":1},
+			"parts":[{"kind":"pocket", "count":8}]
+		},
+		// (A part of breeches or a robe: each holds a little, shown with the others as what it's part of)
+		"pocket":{
+			"category":"container",
+			"name":"pocket",
+			"innate":true,
+			"material":"cloth",
+			"volume":0,
+			"weight":0,
+			"equipsInto":["pocket"],
+			"inventory":{"capacity":2, "volume":200, "weight":2000, "volumeFactor":0.5}
+		},
+		// (A body's: its blood, or ichor, hidden; a species' "body" gives it, with what's in it
+		// (Maynard, 12-15: see js/hc/model/Bodies.js))
+		"body_fluid":{
+			"category":"container",
+			"name":"blood sac",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["body_fluid"],
+			"inventory":{"capacity":1, "volume":100000, "volumeFactor":0, "fluids":true, "only":["blood", "ichor"]}
+		},
+		"backpack":{
+			"category":"container",
+			"name":"backpack",
+			"description":"A leather pack on two straps, worn on the back.",
+			"value":8,
+			"material":"leather",
+			"volume":2000,
+			"weight":1200,
+			"equipsInto":["back.pack"],
+			"inventory":{"capacity":25, "volume":25000, "weight":25000, "volumeFactor":0.25}
+		},
+		"small_backpack":{
+			"category":"container",
+			"name":"small backpack",
+			"description":"A small leather pack on two straps, worn on the back.",
+			"value":5,
+			"material":"leather",
+			"volume":1200,
+			"weight":700,
+			"equipsInto":["back.pack"],
+			"inventory":{"capacity":12, "volume":12500, "weight":12500, "volumeFactor":0.25}
+		},
+		"small_sack":{
+			"category":"container",
+			"name":"small sack",
+			"inventoryIcon":"sack",
+			"description":"A small burlap sack, carried in hand.",
+			"value":1,
+			"material":"cloth",
+			"volume":200,
+			"weight":150,
+			"equipsInto":["hold"],
+			"inventory":{"capacity":8, "volume":8000, "weight":8000, "volumeFactor":0.5}
+		},
+		"large_sack":{
+			"category":"container",
+			"name":"large sack",
+			"inventoryIcon":"sack",
+			"description":"A big burlap sack, carried in hand.",
+			"value":2,
+			"material":"cloth",
+			"volume":400,
+			"weight":300,
+			"equipsInto":["hold"],
+			"inventory":{"capacity":20, "volume":20000, "weight":20000, "volumeFactor":0.5}
+		},
+		"bandolier":{
+			"category":"container",
+			"name":"bandolier",
+			"description":"A strap across the chest with loops for flasks, each to hand.",
+			"value":5,
+			"material":"leather",
+			"volume":400,
+			"weight":300,
+			"equipsInto":["chest.strap"],
+			"inventory":{"capacity":6, "only":["flask"], "quick":true, "volumeFactor":0.35}
+		},
+		
+		// Sheaths (Maynard, 12-16): a weapon carried in one, drawn and put back in it for
+		// less than its equip cost ("equipFactor"). A small scabbard hangs from a belt, is
+		// strapped to an ankle, or worn on the back; a large one hangs from a belt or goes
+		// on the back; a huge one, and a crossbow's holster, only on the back (the back's
+		// slot, else the pack's: "back.[scabbard|pack]"). Each holds one, of what it's
+		// made for ("only"); stiff leather, as big full as empty. A dagger can be thrown
+		// straight from a small one ("quick")
+		"small_scabbard":{
+			"category":"container",
+			"name":"small scabbard",
+			"inventoryIcon":"scabbard",
+			"description":"A leather sheath for a dagger or a short sword, hung from a belt, strapped to an ankle, or worn on the back.",
+			"value":2,
+			"material":"leather",
+			"volume":250,
+			"weight":150,
+			"equipsInto":["[hang|ankle|back].scabbard"],
+			"inventory":{"capacity":1, "volume":200, "only":["short_blade"], "quick":true, "volumeFactor":0, "equipFactor":0.4}
+		},
+		"large_scabbard":{
+			"category":"container",
+			"name":"large scabbard",
+			"inventoryIcon":"scabbard",
+			"description":"A leather sheath for a long sword, hung from a belt or worn on the back.",
+			"value":4,
+			"material":"leather",
+			"volume":450,
+			"weight":300,
+			"equipsInto":["[hang|back].scabbard"],
+			"inventory":{"capacity":1, "volume":350, "only":["long_sword"], "volumeFactor":0, "equipFactor":0.4}
+		},
+		"huge_scabbard":{
+			"category":"container",
+			"name":"huge scabbard",
+			"inventoryIcon":"scabbard",
+			"description":"A long leather sheath for a greatsword, worn across the back.",
+			"value":6,
+			"material":"leather",
+			"volume":600,
+			"weight":500,
+			"equipsInto":["back.[scabbard|pack]"],
+			"inventory":{"capacity":1, "volume":450, "only":["greatsword"], "volumeFactor":0, "equipFactor":0.4}
+		},
+		"crossbow_holster":{
+			"category":"container",
+			"name":"crossbow holster",
+			"inventoryIcon":"holster",
+			"description":"A stiff leather case for a crossbow, worn on the back.",
+			"value":5,
+			"material":"leather",
+			"volume":2800,
+			"weight":600,
+			"equipsInto":["back.[holster|pack]"],
+			"inventory":{"capacity":1, "volume":2600, "only":["crossbow"], "volumeFactor":0, "equipFactor":0.4}
+		},
+		
+		// Jewelry (Maynard, 12-16): a ring on a hand's ring slot, a brooch on a robe's
+		"silver_ring":{
+			"category":"jewelry",
+			"name":"silver ring",
+			"description":"A plain silver band.",
+			"value":10,
+			"material":"silver",
+			"volume":1,
+			"equipsInto":["finger.ring"]
+		},
+		"gold_ring":{
+			"category":"jewelry",
+			"name":"gold ring",
+			"description":"A heavy gold band.",
+			"value":30,
+			"material":"gold",
+			"volume":1,
+			"equipsInto":["finger.ring"]
+		},
+		"brooch":{
+			"category":"jewelry",
+			"name":"brooch",
+			"inventoryIcon":"brooch",
+			"description":"A silver brooch, to pin a robe or a cloak.",
+			"value":8,
+			"material":"silver",
+			"volume":2,
+			"equipsInto":["brooch"]
+		},
+		
+		// A body's parts (Maynard, 12-15: see js/hc/model/Dolls.js, and entities.json5's
+		// "dolls", which says how they go together): each innate, equipped into a slot of
+		// the part it's on, and exposing the slots for what's worn or held there. By
+		// convention a part's slot has no dot ("arm"), and what's worn goes into
+		// "<part>.<what>" ("arm.armor", "arm.clothing"), which a part's "arm.*" takes one
+		// of (Maynard, 12-16: clothing and armor share it, nothing worn over anything; one
+		// ring a hand, and no eyes, the head's face enough). The doll's "body_fluid" is for
+		// the blood sac. They aren't items a creature carries: its slots are worked out from
+		// its doll
+		"doll":{
+			"category":"doll",
+			"name":"doll",
+			"innate":true,
+			"volume":0,
+			"slots":{"torso":1, "floating":1, "body_fluid":1}
+		},
+		"chest":{
+			"category":"doll",
+			"name":"chest",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["torso"],
+			"slots":{"neck":1, "back":1, "waist":1, "arm":2, "chest.*":1, "chest.strap":1}
+		},
+		"neck":{
+			"category":"doll",
+			"name":"neck",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["neck"],
+			"slots":{"head":1, "neck.*":1, "neck.necklace":1}
+		},
+		"head":{
+			"category":"doll",
+			"name":"head",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["head"],
+			"slots":{"head.*":1, "face.*":1}
+		},
+		"back":{
+			"category":"doll",
+			"name":"back",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["back"],
+			"slots":{"back.*":1, "back.pack":1}
+		},
+		"waist":{
+			"category":"doll",
+			"name":"waist",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["waist"],
+			"slots":{"leg":2, "waist.*":1}
+		},
+		"leg":{
+			"category":"doll",
+			"name":"leg",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["leg"],
+			"slots":{"foot":1, "leg.*":1}
+		},
+		"foot":{
+			"category":"doll",
+			"name":"foot",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["foot"],
+			"slots":{"foot.*":1, "ankle.*":1}
+		},
+		"arm":{
+			"category":"doll",
+			"name":"arm",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["arm"],
+			"slots":{"hand":1, "arm.*":1}
+		},
+		"hand":{
+			"category":"doll",
+			"name":"hand",
+			"innate":true,
+			"volume":0,
+			"equipsInto":["hand"],
+			"slots":{"hold":1, "hand.*":1, "wrist.*":1, "finger.*":1}
 		}
 	}
 }
