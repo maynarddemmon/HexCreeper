@@ -67,7 +67,8 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks
+            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks,
+            pkg.Traits
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////

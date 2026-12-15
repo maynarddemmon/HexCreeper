@@ -31,10 +31,16 @@ const seen = (page, cells) => page.evaluate(cells => cells.map(([x, y]) => hc.ap
 const ridge = (page, top) => putTops(page, [-3, -2, -1, 0, 1, 2].map(y => [2, y, top]));
 
 test('species have heights, and a piece\'s eyes are the eyeHeight rule\'s of its height above its ground', async ({page}) => {
-    const data = readData('entities.json5', {real:true}).species;
-    const ids = ['human', 'dwarf', 'elf', 'halfling', 'gnome', 'half_elf', 'half_orc', 'goblin', 'hobgoblin', 'kobold',
-        'orc', 'ogre', 'creeper'];
-    expect(ids.map(id => data[id].height)).toEqual([1.7, 1.3, 1.8, 1, 1, 1.75, 1.8, 1.1, 1.8, 0.9, 1.9, 3, 0.6]);
+    // (The data's species, each with a range of heights, from its own or its traits':
+    // Maynard, 12-14; each creature's somewhere in it)
+    const real = readData('entities.json5', {real:true}).species,
+        ranges = await page.evaluate(real => new Promise(done => hc.maps.loadIndex(data => {
+            hc.species.define({...data.species, ...real});
+            done(Object.keys(real).map(id => [id, hc.species.get(id)?.heightRange]));
+        })), real);
+    expect(ranges.filter(([, r]) => !(r && r[0] > 0 && r[0] <= r[1] && r[1] <= 4))).toEqual([]);
+    expect(ranges.length).toBeGreaterThan(10);
+    await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => done(hc.species.define(data.species)))));
     expect(readData('rules.json5', {real:true}).rules.eyeHeight).toBe('height * 0.9');
     await putTops(page, [[0, 0, 20]]);
     expect(await page.evaluate(() => {
@@ -46,7 +52,8 @@ test('species have heights, and a piece\'s eyes are the eyeHeight rule\'s of its
             hc.species.get('mountain_dwarf').height, g.heightOf({species:'ogre'}), g.enemyHeight('goblin_archer'),
             g.enemyHeight(), g.heightOf({species:'no such'})
         ];
-    })).toEqual([1.7, 1.53, 3.53, 1.3, 3, 1.1, 0.6, 1.7]);
+    // (A piece without a height share: half way)
+    })).toEqual([1.7, 1.53, 3.53, 1.3, 2.9, 1.1, 1, 1.7]);
 });
 
 test('a rise hides what\'s behind it, and what stands there; the rise itself is seen', async ({page}) => {
@@ -89,8 +96,8 @@ test('high ground sees over a lower rise, and a taller piece over a rise a short
     const cells = [[5, 0], [6, -1], [4, 1]];
     await ridge(page, 15);
     expect(await seen(page, cells)).toEqual([false, false, false]);
-    // An ogre's eyes, 2.7 m up
-    await page.evaluate(() => {hc.app.game.getPlayerCore().species = 'ogre';});
+    // An ogre's eyes, 2.7 m up (3 m tall: half way in its range is 2.9)
+    await page.evaluate(() => Object.assign(hc.app.game.getPlayerCore(), {species:'ogre', heightShare:0.75}));
     expect(await seen(page, cells)).toEqual([true, true, false]);
     // A human again, on a 3 m rise of its own
     await page.evaluate(() => {hc.app.game.getPlayerCore().species = 'human';});

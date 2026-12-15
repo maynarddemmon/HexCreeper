@@ -93,6 +93,7 @@
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
                     skills:structuredClone(p.skills ?? {}), wounds:structuredClone(p.wounds ?? []),
+                    traits:[...p.traits ?? []], traitRolls:structuredClone(p.traitRolls ?? {}),
                     vitals:this.vitalsToData(p)
                 })),
                 lastSaveTurn:this.lastSaveTurn,

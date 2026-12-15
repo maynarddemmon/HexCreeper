@@ -128,14 +128,14 @@
             /*  Shows label, and the value was, or if it would change, now beside it. With
                 actual (what the piece's needs make a stat: see Needs.statVars), if that
                 isn't now, it first, in red (green if it's more), and the rest after it in
-                brackets, tip saying why. */
-            set: function(label, was, now = was, actual = now, tip = '', labelTip = '') {
+                brackets, tip saying why; else valueTip the value's tooltip. */
+            set: function(label, was, now = was, actual = now, tip = '', labelTip = '', valueTip = '') {
                 this._label.setText(label);
                 this._label.setTooltip(labelTip);
                 const color = actual < now ? colorError : colorSuccess;
                 this._value.setText(actual === now ? changed(was, now) :
                     wrapInStyledSpan(actual, color) + ' (' + changed(was, now) + ')');
-                this._value.setTooltip(actual === now ? '' : tip);
+                this._value.setTooltip(actual === now ? valueTip : tip);
             }
         }),
         
@@ -368,7 +368,7 @@
         unchecking it leaves none, which Confirm needs; whenever the species, a background
         or the skill trained changes, what still can be is kept, favoring the one trained
         if what was favored can't be), and the stats, from the species'
-        typical ones with its backgrounds' adjustments (again whenever the species or a
+        base ones with its backgrounds' adjustments (again whenever the species or a
         background changes), + and − on each (lowering one
         gives a point back), within what creation allows (see Characters.characterProblem).
         Confirm, once it has a name and every point is in, makes it; Cancel doesn't.
@@ -424,9 +424,9 @@
             }));
             self._rowSlots = self._pickRows.map(() => null);
             
-            // Level, XP, status, wounds, thirst, hunger, fatigue, equipment, encumbrance and
-            // backgrounds
-            self._infoRows = Array.from({length:10}, () => row(container));
+            // Level, XP, status, wounds, thirst, hunger, fatigue, equipment, encumbrance,
+            // backgrounds and traits
+            self._infoRows = Array.from({length:11}, () => row(container));
             
             // Stats on the left, combat on the right
             const columns = self._columns = new WideView(container),
@@ -483,7 +483,8 @@
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
             start from, or null for none), creates a character (see _create).
             describe(q) gives the lines for a piece q, as it is or would be:
-            {info:[[label, value], ...], combat:[[label, value], ...]} (ten and nine), and
+            {info:[[label, value, its tooltip, if any], ...], combat:[[label, value], ...]}
+            (eleven and nine), and
             skills:[{id, name, tip (its description), group (its group's name), level,
             value, xp (towards the next level, in words), share (how far it is towards the
             next level, from 0 to 1: 1 at the most), trained, favored, innate, usable
@@ -766,7 +767,8 @@
                 // (What its needs do to its stats, and why: see Needs.needsStats)
                 actual = opts.actual?.(), why = opts.actualWhy?.() ?? '',
                 left = opts.points() - self.getAdded(),
-                fill = (rows, key) => rows.forEach((r, i) => r.set(was[key][i][0], was[key][i][1], now[key][i][1]));
+                fill = (rows, key) => rows.forEach((r, i) =>
+                    r.set(was[key][i][0], was[key][i][1], now[key][i][1], undefined, '', '', now[key][i][2] ?? ''));
             fill(self._infoRows, 'info');
             fill(self._combatRows, 'combat');
             self._fillSkills(was.skills ?? [], now.skills ?? []);

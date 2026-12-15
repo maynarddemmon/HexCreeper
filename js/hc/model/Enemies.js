@@ -39,6 +39,7 @@
         pkg.enemies.define(enemies);
         for (const e of pkg.enemies.list()) {
             pkg.warnBackgrounds(e.backgrounds, 'Enemy ' + e.id);
+            pkg.warnTraits(e.traits, 'Enemy ' + e.id);
         }
         pkg.enemyGroups.define(groups);
         for (const g of pkg.enemyGroups.list()) {

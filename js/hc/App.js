@@ -215,7 +215,10 @@
                             i18n('sheet-encumbrance-value', shown.text, formatWeight(shown.value), formatWeight(shown.max));
                     return !shown ? '—' : word ? i18n('sheet-need-level', text, word) : text;
                 })()],
-                [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')]
+                [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')],
+                // (Its traits, what each is in its tooltip: see Traits.js; Maynard, 12-14)
+                [i18n('sheet-traits'), game.traitsOf(q).map(t => t.name).join(', ') || i18n('sheet-traits-none'),
+                    game.traitsOf(q).map(t => i18n('sheet-trait-tip', t.name, t.description)).join('\n')]
             ],
             combat:[
                 [i18n('sheet-hp'), game.hpShown(q) + '/' + game.maxHpShown(q)],

@@ -20,7 +20,9 @@ test('the data: corpses rot to bones, bones and mold cake to dust on the ground;
             to('raw_meat'), to('rotten_meat'), to('cave_mushroom'), to('rotten_mushroom'), to('giblets'),
             to('rotten_giblets'),
             ['rotten_meat', 'rotten_mushroom'].map(id => hc.items.get(id).hurts),
-            ['goblin', 'hobgoblin', 'ogre', 'human'].map(id => hc.species.get(id).resistance?.['poison.rotten'] ?? 0)
+            // (Their carrion_eater trait's: see Traits.js)
+            ['goblin', 'hobgoblin', 'ogre', 'human'].map(id =>
+                hc.app.game.speciesTraits(id).reduce((n, t) => n + (t.resistance?.['poison.rotten'] ?? 0), 0))
         ];
     });
     // (The countdowns as items.json5 has them)

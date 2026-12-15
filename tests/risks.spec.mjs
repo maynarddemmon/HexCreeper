@@ -130,6 +130,7 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
         out.through = [fc.get(g.key(5, 0)), fg.get(g.key(5, 0)), fg.get(g.key(3, 0)) ?? null];
         out.squad = [g.riskStepCost([creeper, goblin])(3, 0), g.riskStepCost([creeper])(3, 0)];
         out.key = g.gameMap.enemyAI.riskKey([creeper, goblin, g.addPiece('core', 'enemy', 9, 7, null, 'goblin')]);
+        out.tall = g.heightOf(creeper);
         return out;
     });
     // (Through it, 5 steps; round its end, more; on it, never)
@@ -137,7 +138,8 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
     expect(r.through[1]).toBeGreaterThan(5);
     expect(r.through[2]).toBe(null);
     expect(r.squad).toEqual([Infinity, 0]);
-    expect(r.key).toBe('creeper|0.6,goblin|1.1');
+    // (A creeper's height somewhere in its species' range: Maynard, 12-14)
+    expect(r.key).toBe(`creeper|${r.tall},goblin|1.1`);
 });
 
 test('squads weigh hazards: a cost by HP on their way, out only where lethal; in plans, round a puddle, through it to strike, never into what could kill', async ({page}) => {

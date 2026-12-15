@@ -1,9 +1,83 @@
 {
 	// Who's in them: species, backgrounds, enemies and enemy groups. Included by init.json5.
 	
+	// Traits (Maynard, 12-14): what a creature is like, apart from its species, to mix and
+	// match (see js/hc/model/Traits.js): a species, a background, an enemy's profile or a
+	// piece itself has a list of them, "traits":["mold_eater"]. Each has a "name" and a
+	// "description" (to describe the creature with), and can give:
+	//   - bases for a creature's "height", "slots" and "stats", as a species' (below): a
+	//     species' own over its traits' (a later trait's over an earlier one's), stat by
+	//     stat; traits it has from elsewhere (its backgrounds', its profile's, its own)
+	//     over those;
+	//   - adjustments to them, added to what the bases come to (a species can have them
+	//     too): "heightAdj" (meters, or [to min, to max]), "slotsAdj" (a whole number) and
+	//     "statsAdj" ({stat:n to each of its min, base and max, or [to min, to base,
+	//     to max]}: a stout build's {"str":[0, 1, 0]}). A stat's base is where a creature
+	//     starts (its creation points and stat points on top); a trait it gains or loses
+	//     later moves the stat as far as it moves the base (a Ring of Strength's
+	//     {"str":[0, 2, 2]}: 2 more str, and 2 more at most, while it has it);
+	//   - what adds to what the creature has otherwise: "resistance" and "armor" (by damage
+	//     type, as a species' and a profile's) and "immunities" (by damage type, % chances:
+	//     these combine as chances, 50% and 90% coming to 95%). Any number in these can be
+	//     [min, max], rolled for each creature once.
+	// A creature has each trait once, however many of its lists name it; "-id" in a list
+	// takes away one that the lists before it gave ("--id", two): its species', then its
+	// backgrounds', its profile's, its own. A sub-species' list follows its parent's.
+	"traits":{
+		"creature_medium":{
+			"name":"Medium Creature",
+			"description":"A creature of medium height.",
+			"height":[1.5, 2.0],
+			"slots":10,
+			"stats":{
+				"str":[3, 10, 18],
+				"agl":[3, 10, 18],
+				"con":[3, 10, 18],
+				"dex":[3, 10, 18]
+			}
+		},
+		"build_stout":{
+			"name":"Stout",
+			"description":"A creature of stout build.",
+			"slotsAdj":1,
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"agl":[0, -1, 0]
+			}
+		},
+		"build_extra_stout":{
+			"name":"Extra Stout",
+			"description":"A creature of very stout build.",
+			"slotsAdj":1,
+			"statsAdj":{
+				"str":[0, 2, 0],
+				"agl":[0, -2, 0]
+			}
+		},
+		"build_sleight":{
+			"name":"Sleight",
+			"description":"A creature of sleight build.",
+			"slotsAdj":-1,
+			"statsAdj":{
+				"str":[0, -1, 0],
+				"agl":[0, 1, 0]
+			}
+		},
+		"mold_eater":{
+			"name":"Mold Eater",
+			"description":"Mold that would be toxic to most other beings is a nutritious meal for this creature.",
+			"resistance":{"poison.mold":1}
+		},
+		"carrion_eater":{
+			"name":"Carrion Eater",
+			"description":"Meat gone rotten doesn't trouble this creature's stomach.",
+			"resistance":{"poison.rotten":2}
+		}
+	},
+	
 	// Species: what a creature is, a template for it (see js/hc/model/Combat.js). "stats":
-	// for each stat, the range it can be in and its typical value (a profile's if it
-	// doesn't say): [min, typical, max], or [min, max] for a typical value half way
+	// for each stat, the range it can be in and its base value (a profile's if it
+	// doesn't say): [min, base, max], or [min, max] for a base value half way
 	// (rounded); [3, 10, 18] if not given (a species going down to 0 should say so). An
 	// entry can extend another (a sub-species), a stat's whole entry replacing the other's.
 	// "damage": its base damage, dice by damage type ({"slashing":[1, 3]} for claws,
@@ -11,8 +85,11 @@
 	// "damageTypes"; {"bludgeoning":[1, 4]} if not given), a profile's if it doesn't say.
 	// "resistance": damage reduction by damage type, nothing gets through ({"poison.mold":1}:
 	// a type, a subtype, or a category; less than 0, it takes more), "immunities": the %
-	// chance it ignores damage, by damage type ({"cold":100}), a profile's on top. "slots": how many stacks it can carry (15 if not given; see the
-	// carryCapacity rule), which a background's "slotAdj" changes. "playable": whether you can choose it for a character (false if not
+	// chance it ignores damage, by damage type ({"cold":100}), a profile's and its traits'
+	// on top (combined as chances). "traits": its traits (see above), which can give its
+	// "height", "slots" and "stats" under its own, and adjust them, as can its own
+	// "heightAdj", "slotsAdj" and "statsAdj" (see above). "slots": how many stacks it can carry (8 if
+	// neither it nor its traits give them; see the carryCapacity rule), which a background's "slotAdj" changes. "playable": whether you can choose it for a character (false if not
 	// given). "backgrounds": the backgrounds it can go with (any, if not given). "corpse":
 	// the item it leaves when it dies, holding all it had (see items.json5: "corpse" if not
 	// given; "none" leaves nothing but what it had). "butchered": {"difficulty":n,
@@ -21,7 +98,8 @@
 	// can't be butchered. "body": what's in its body, as an enemy's "items" (see
 	// js/hc/model/Liquids.js, Bodies): its blood, milliliters of it (5000 for a human), which
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
-	// "height": how tall it stands, in meters (1.7 if not given): its eyes are near the top
+	// "height": how tall it stands, in meters (1.7 if not given), or [min, max], each
+	// creature's rolled in it (Maynard, 12-14; to the cm, and its traits' heightAdj on top): its eyes are near the top
 	// (see the eyeHeight rule), so it sees over what's lower, and it can't stand where the
 	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights). "material":
 	// what it's made of (a material in environs.json5: "flesh" if not given; an iron
@@ -36,70 +114,58 @@
 			"body":[{"kind":"blood", "count":5000}],
 			"name":"Human",
 			"description":"Adaptable, curious and stubborn.",
-			"height":1.7,
+			"traits":["creature_medium"],
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"str":[3, 10, 18], 
-				"agl":[3, 10, 18], 
-				"con":[3, 10, 18], 
-				"dex":[3, 10, 18], 
 				"int":[3, 10, 18], 
 				"wis":[3, 10, 18], 
 				"wil":[3, 10, 18], 
 				"cha":[3, 10, 18]
-			},
-			"slots":10
+			}
 		},
 		"dwarf":{
 			"body":[{"kind":"blood", "count":5000}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
-			"height":1.3,
+			"traits":["creature_medium","build_stout"],
+			"heightAdj":[-0.4, -0.5],
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"str":[3, 11, 18], 
-				"agl":[3, 9,  18], 
 				"con":[3, 11, 18], 
-				"dex":[3, 10, 18], 
 				"int":[3, 9,  18], 
 				"wis":[3, 10, 18], 
 				"wil":[3, 11, 18], 
 				"cha":[3, 9,  18]
-			},
-			"slots":10
+			}
 		},
 		"mountain_dwarf":{
 			"extends":"dwarf",
 			"name":"Mountain Dwarf",
 			"description":"Dwarves of the high halls: broad, hard and slow to trust.",
+			"traits":["-build_stout","build_extra_stout"],
 			"stats":{
-				"str":[3, 12, 18],
-				"agl":[3, 8,  18],
 				"con":[3, 12, 18],
 				"cha":[3, 8,  18]
-			},
-			"slots":10
+			}
 		},
 		"elf":{
 			"body":[{"kind":"blood", "count":4500}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
-			"height":1.8,
+			"traits":["creature_medium","build_sleight"],
+			"heightAdj":[-0.1, -0.1],
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"str":[3, 8,  18], 
-				"agl":[3, 11, 18], 
 				"con":[3, 9,  18], 
 				"dex":[3, 11, 18], 
 				"int":[3, 11, 18], 
 				"wis":[3, 10, 18], 
 				"wil":[3, 10, 18], 
 				"cha":[3, 10, 18]
-			},
-			"slots":9
+			}
 		},
 		"high_elf":{
 			"extends":"elf",
@@ -110,8 +176,7 @@
 				"con":[3, 8,  18],
 				"int":[3, 12, 18],
 				"wil":[3, 11, 18]
-			},
-			"slots":9
+			}
 		},
 		"wood_elf":{
 			"extends":"elf",
@@ -122,14 +187,13 @@
 				"int":[3, 10, 18],
 				"wis":[3, 11, 18],
 				"cha":[3, 9,  18]
-			},
-			"slots":9
+			}
 		},
 		"halfling":{
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
-			"height":1.0,
+			"height":[0.9, 1.1],
 			"corpse":"small_corpse",
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
@@ -149,7 +213,7 @@
 			"body":[{"kind":"blood", "count":2000}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
-			"height":1.0,
+			"height":[0.9, 1.1],
 			"corpse":"small_corpse",
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
@@ -169,52 +233,47 @@
 			"body":[{"kind":"blood", "count":4800}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
-			"height":1.75,
+			"traits":["creature_medium"],
+			"heightAdj":[0, -0.1],
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
 				"str":[3, 9,  18],
-				"agl":[3, 10, 18],
-				"con":[3, 10, 18],
-				"dex":[3, 10, 18],
 				"int":[3, 10, 18],
 				"wis":[3, 10, 18],
 				"wil":[3, 10, 18],
 				"cha":[3, 11, 18]
-			},
-			"slots":10
+			}
 		},
 		"half_orc":{
 			"body":[{"kind":"blood", "count":5500}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
-			"height":1.8,
+			"traits":["creature_medium","mold_eater"],
+			"heightAdj":[0.2, 0],
 			"damage":{"bludgeoning":[1, 2]},
-			"resistance":{"poison.mold":1},
 			"playable":true,
 			"stats":{
 				"str":[3, 12, 18],
-				"agl":[3, 10, 18],
 				"con":[3, 11, 18],
 				"dex":[3, 9,  18],
 				"int":[3, 8,  18],
 				"wis":[3, 10, 18],
 				"wil":[3, 11, 18],
 				"cha":[3, 9,  18]
-			},
-			"slots":10
+			}
 		},
 		"goblin":{
 			"body":[{"kind":"blood", "count":2500}],
 			"name":"Goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
 			"image":{"count":4},
-			"height":1.1,
+			"height":[1.0, 1.3],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":{"piercing":[1, 4]},
 			// (Mold cake and rotten food don't hurt them: Maynard, 12-13)
-			"resistance":{"poison.mold":1, "poison.rotten":2},
+			"traits":["mold_eater", "carrion_eater"],
 			"attackSkill":"bite",
 			"stats":{
 				"str":[4, 8, 14],
@@ -234,7 +293,7 @@
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
 			"image":{"count":4},
-			"height":1.8,
+			"height":[1.5, 1.8],
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"corpse",
 			"stats":{
@@ -252,7 +311,7 @@
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
 			"image":{"count":4},
-			"height":0.9,
+			"height":[0.7, 0.9],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
 			"corpse":"small_corpse",
 			"damage":{"piercing":[1, 3]},
@@ -273,11 +332,11 @@
 			"body":[{"kind":"blood", "count":6500}],
 			"name":"Orc",
 			"description":"Big, fierce and brutal raiders.",
+			"traits":["creature_medium","mold_eater"],
 			"image":{"count":4},
-			"height":1.9,
+			"heightAdj":[0.2, 0],
 			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":[2, 4]}]},
 			"damage":{"bludgeoning":[1, 3]},
-			"resistance":{"poison.mold":1},
 			"stats":{
 				"str":[5, 12, 19],
 				"agl":[3, 9,  16],
@@ -287,19 +346,18 @@
 				"wis":[3, 9,  15],
 				"wil":[3, 10, 16],
 				"cha":[3, 7,  14]
-			},
-			"slots":10
+			}
 		},
 		"ogre":{
 			"body":[{"kind":"blood", "count":15000}],
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
 			"image":{"count":5},
-			"height":3.0,
+			"height":[2.7, 3.1],
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
 			"corpse":"large_corpse",
 			"damage":{"bludgeoning":[2, 6]},
-			"resistance":{"poison.mold":1, "poison.rotten":2},
+			"traits":["mold_eater", "carrion_eater"],
 			"stats":{
 				"str":[10, 16, 22],
 				"agl":[3, 7,  14],
@@ -317,7 +375,7 @@
 			"name":"Creeper",
 			"description":"Things that crawl out of the dark: nobody knows quite what.",
 			"image":{"count":2},
-			"height":0.6,
+			"height":[0.5, 1.0],
 			"corpse":"husk",
 			"damage":{"slashing":[1, 4]},
 			"immunities":{"necrotic":100},
@@ -334,9 +392,10 @@
 	// Backgrounds: where a creature comes from (see js/hc/model/Combat.js). A name and
 	// description; later abilities. "trained" and "favored": the skills it trains, and
 	// favors (and trains: see skills.json5). "statAdj": what it adds to its species'
-	// typical stats ({stat:n}, n below 0 to lower one), the baseline a creature of the two
+	// base stats ({stat:n}, n below 0 to lower one), the baseline a creature of the two
 	// starts from (each kept in the species' range). "slotAdj": what it adds to its
-	// species' "slots" (how many stacks it can carry), below 0 to lower them. "playable": whether you can choose it
+	// species' "slots" (how many stacks it can carry), below 0 to lower them. "traits":
+	// traits it gives, or takes away ("-id": see above). "playable": whether you can choose it
 	// for a character (false if not given). "species": the species it can go with (any, if
 	// not given; a species can limit its backgrounds too: a pair fits if each allows the
 	// other). Your pieces are the first playable species with the first playable background
@@ -560,12 +619,13 @@
 	// of the species it's for, or a list of them, a piece being the first unless it's
 	// chosen; it must have one), "backgrounds" (its background block, picked at random
 	// for each piece: [[1, "denizen"]] if not given), "stats" (str, agl,
-	// con, dex, int, wis, wil, cha, its own: its species' typical values for any not given,
+	// con, dex, int, wis, wil, cha, its own: its species' base values for any not given,
 	// and within all its species' ranges), "level" (1), "damage" (its natural attack, as a
 	// species', before its str bonus: its species' if not given), "penetration" (how much
 	// armor it goes through, by damage type: {"PHYSICAL":1}), "armor" (its damage reduction,
 	// by damage type: {"PHYSICAL":1}, penetration goes through it), "resistance" and
-	// "immunities" (as a species', on top of its species'), "hp" (its max HP, if fixed: else the
+	// "immunities" (as a species', on top of its species'), "traits" (as a species', after
+	// its species' and backgrounds': see above), "hp" (its max HP, if fixed: else the
 	// maxHp rule's), for enemies, "xp" (what it's worth: else the xpValue rule's),
 	// "items", what it carries (see items.json5): item ids, or {"kind":id, "count":n}
 	// for more than one, count also [min, max] (rolled for each piece, so it may have none),

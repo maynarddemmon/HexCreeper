@@ -331,9 +331,18 @@
                             }
                         }
                         
-                        // Entities
+                        // Entities (their traits first: see Traits.js)
+                        pkg.traits.define(data.traits);
+                        for (const tr of pkg.traits.list()) {
+                            for (const field of ['resistance', 'armor', 'immunities']) {
+                                const bad = pkg.Damage.badKeys(tr[field]);
+                                if (bad.length) console.warn('Trait', tr.id, 'has', field, 'for', bad.join(', '), 'which are no damage types');
+                            }
+                        }
                         pkg.species.define(data.species);
                         pkg.backgrounds.define(data.backgrounds);
+                        for (const s of pkg.species.list()) pkg.warnTraits(s.traits, 'Species ' + s.id);
+                        for (const b of pkg.backgrounds.list()) pkg.warnTraits(b.traits, 'Background ' + b.id);
                         for (const sp of pkg.species.list()) {
                             for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {
                                 if (!pkg.items.get(kind)) {

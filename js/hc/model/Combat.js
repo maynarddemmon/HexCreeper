@@ -355,8 +355,8 @@
         },
         
         // ---- What stops damage (see Damage.js) ----
-        /*  Piece p's armor against damage type type: its own (its profile's), what it has
-            equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
+        /*  Piece p's armor against damage type type: its own (its profile's), its
+            traits' (see Traits.js), what it has equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
             skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
             more. */
         armorFor: function(p, type) {
@@ -364,7 +364,8 @@
             const {valueOf} = pkg.Damage,
                 worn = Math.round(this.equipment(p).reduce((n, it) =>
                     n + valueOf(this.itemKind(it).equip?.armor, type) * (this.conditionOf(it)?.armor ?? 1), 0));
-            return valueOf(p.armor, type) + worn + (worn > 0 ? this.wornBonus(p, 'armor') : 0);
+            return pkg.Damage.sumOf([p.armor, ...this.traitMaps(p, 'armor')], type) + worn +
+                (worn > 0 ? this.wornBonus(p, 'armor') : 0);
         },
         
         /*  Piece p's armor, by damage type, for each it has any against: {type:n} (see
@@ -374,16 +375,21 @@
         },
         
         /*  Piece p's resistance to damage type type (damage reduction no penetration gets
-            through: less than 0, it takes more): its species' and its own (its profile's). */
+            through: less than 0, it takes more): its species', its own (its profile's) and
+            its traits' (see Traits.js), added up. */
         resistanceFor: function(p, type) {
-            return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance], type);
+            return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance, ...this.traitMaps(p, 'resistance')],
+                type);
         },
         
-        /*  The % chance piece p ignores damage of type type: its species' or its own (its
-            profile's), the more, from 0 to 100. */
+        /*  The % chance piece p ignores damage of type type, from 0 to 100: its species',
+            its own (its profile's) and its traits' (see Traits.js), combined as chances
+            (Maynard, 12-14: 50% and 90%, 95%, 1 − 0.5 × 0.1). */
         immunityFor: function(p, type) {
-            const {valueOf} = pkg.Damage;
-            return clamp(Math.max(valueOf(pkg.species.get(p.species)?.immunities, type), valueOf(p.immunities, type)), 0, 100);
+            const {valueOf} = pkg.Damage,
+                through = [pkg.species.get(p.species)?.immunities, p.immunities, ...this.traitMaps(p, 'immunities')]
+                    .reduce((n, m) => n * (1 - clamp(valueOf(m, type), 0, 100) / 100), 1);
+            return clamp(Math.round(100 * (1 - through) * 1e6) / 1e6, 0, 100);
         },
         
         /*  Attacker a's penetration (with attack, if given: see Attacks.attackPenetration)

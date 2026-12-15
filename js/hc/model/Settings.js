@@ -116,7 +116,7 @@
             rnum('linkRange', 1, 20),       // the farthest a linked piece can get from the one it's linked to
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Skills.awardXp)
             // Character creation (see Characters.characterProblem): the stat points to spend, and
-            // how far a stat can go below and above its species' typical value.
+            // how far a stat can go below and above its species' base value.
             rnum('creationPoints', 0, 30),
             rnum('creationNegAdj', 0, 15),
             rnum('creationPosAdj', 0, 15),

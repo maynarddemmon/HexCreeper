@@ -9,8 +9,9 @@
     
     An entry may extend another of the same set: "extends":"<id>" makes it that entry,
     with its own properties over it. Objects (like a profile's stats) merge a property at
-    a time, all the way down; anything else (text, numbers, arrays like damage) replaces
-    the parent's. Parents can extend others in turn. It's all worked out once, as the set
+    a time, all the way down; a list of traits ("traits": see Traits.js) follows the
+    parent's (so "-id" takes one of its away: Maynard, 12-14); anything else (text,
+    numbers, arrays like damage) replaces the parent's. Parents can extend others in turn. It's all worked out once, as the set
     is defined, so lookups cost nothing more; an entry whose parent isn't there, or is
     bad, or that's in a loop (a extends b extends a), is left out with an error. Sets made
     with extendable false (enemy groups) don't do this.
@@ -23,11 +24,13 @@
     
     const {isObj, check} = pkg,
         
-        // over on top of base: objects merged a property at a time, all the way down
+        // over on top of base: objects merged a property at a time, all the way down;
+        // lists of traits one after the other (see above)
         merge = (base, over) => {
             const out = {...base};
             for (const [k, v] of Object.entries(over)) {
-                out[k] = isObj(v) && isObj(base[k]) ? merge(base[k], v) : v;
+                out[k] = isObj(v) && isObj(base[k]) ? merge(base[k], v) :
+                    k === 'traits' && Array.isArray(v) && Array.isArray(base[k]) ? [...base[k], ...v] : v;
             }
             return out;
         },

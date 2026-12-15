@@ -5,8 +5,8 @@
     data/entities.json5.
     
     A species (`species`) is what a creature is, a template for it: in "stats", for each
-    stat, the range it can be in and its typical value, [min, typical, max], or [min,
-    max] for a typical value half way (rounded); [3, 10, 18] if not given (a species
+    stat, the range it can be in and its base value, [min, base, max], or [min,
+    max] for a base value half way (rounded); [3, 10, 18] if not given (a species
     that goes down to 0 should say so). It has a base "damage", [min, max] ([1, 4] if
     not given), "attackSkill", the skill it attacks with without a weapon (Unarmed if not
     given: Bite, say; see Skills.js), "butchered" (what butchering its corpse gives: see
@@ -54,7 +54,7 @@
         backgrounds  its background block (see above: [[1, "denizen"]] if not given),
                      picked at random for each piece
         stats        str, agl, con, dex, int, wis, wil, cha, its own: its species'
-                     typical values for any it doesn't give (and it must be within every
+                     base values for any it doesn't give (and it must be within every
                      one of its species' ranges)
         level        1 if not given
         damage       [min, max], what it does unarmed (before its str bonus): its
@@ -102,23 +102,45 @@
         isSkillIds = says(v => v === undefined || listOf(text)(v), 'a list of skill ids, if given'),
         
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
-            typical:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
-            and immunities (by damage type, or null: see Damage.js), slots, playable, backgrounds:[ids] or null,
+            base:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
+            and immunities (by damage type, or null: see Damage.js), traits (a list: see
+            Traits.js), height (meters, typical: half way in its range) and heightRange
+            ([min, max]: Maynard, 12-14), slots, playable, backgrounds:[ids] or null,
+            raw: the entry as the data has it, for creatures with more traits (see
+            templateFor),
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
             null, body: an item list, what's in its body: see Bodies.js}, material: what it's
             made of, a material's id (flesh, if not given: an iron golem's, iron; its hardness
             is how hard it is to what's thrown at it, see Attacks.hardnessAt), images: the paths
             of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
-            saying why in at (a Problems: see Check.js). */
-        parseSpecies = (entry, id, at = check.problems()) => {
+            saying why in at (a Problems: see Check.js). Its height, slots and stats are
+            what its own and its traits' bases and adjustments come to (Maynard, 12-14: see
+            Traits.composeAttrs), with those of more (lists of traits: a creature's from
+            elsewhere, see templateFor) too. */
+        parseSpecies = (entry, id, at = check.problems(), more = []) => {
+            const raw = entry;
+            // (Its bases and adjustments, and each stat it gives, as the data has them)
+            let good = at.all(entry, [...pkg.traitAttrChecks(entry, {stats:false}), ['traits', pkg.isTraitList],
+                ['stats', entry.stats === undefined || isObj(entry.stats), 'should be {stat:[min, max] or [min, base, max]}']]);
+            for (const [s, v] of isObj(entry.stats) ? Object.entries(entry.stats) : []) {
+                if (!STATS.includes(s) || !pkg.isStatRange(v)) {
+                    good = at.at('stats').at(s).bad('should be [min, max] or [min, base, max]: whole numbers, ' +
+                        'at least 0, in order', v);
+                }
+            }
+            if (!good) return null;
+            entry = pkg.composeAttrs(entry, more, {height:DEFAULT_HEIGHT, slots:DEFAULT_SLOTS, stat:DEFAULT_STAT});
             const ranges = {},
-                typical = {},
+                base = {},
                 damage = entry.damage ?? DEFAULT_DAMAGE,
                 butchered = entry.butchered === undefined ? null : isObj(entry.butchered) &&
                     isNatNum(entry.butchered.difficulty ?? 0) && parseItemList(entry.butchered.items) ?
                     {difficulty:entry.butchered.difficulty ?? 0, items:parseItemList(entry.butchered.items)} : undefined,
                 body = parseItemList(entry.body),
-                images = pkg.imagePaths(entry.image, 'creature/', id);
+                images = pkg.imagePaths(entry.image, 'creature/', id),
+                // (Its height: a number, or a range each creature's is rolled in: see giveProfile)
+                height = entry.height ?? DEFAULT_HEIGHT,
+                heightRange = Array.isArray(height) ? height : [height, height];
             // (Each that's wrong, why: see Check.js)
             let ok = at.all(entry, [
                 ['body', !!body, 'should be ' + parseItemList.says],
@@ -130,7 +152,8 @@
                 ['immunities', isImmunities],
                 ['butchered', butchered !== undefined, 'should be {difficulty, items}'],
                 ['slots', entry.slots === undefined || isNatNum(entry.slots), 'should be ' + nat.says],
-                ['height', entry.height === undefined || pos(entry.height), 'should be ' + pos.says],
+                ['height', heightRange.length === 2 && heightRange.every(pos) && heightRange[0] <= heightRange[1],
+                    'should be ' + pos.says + ', or [min, max] of them'],
                 ['corpse', optText],
                 ['attackSkill', optText],
                 ['material', optText]
@@ -140,19 +163,20 @@
                     [min, mid, max] = Array.isArray(v) && v.length === 2 ? [v[0], Math.round((v[0] + v[1]) / 2), v[1]] : Array.isArray(v) ? v : [];
                 if (Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(isNatNum) && min <= mid && mid <= max) {
                     ranges[s] = [min, max];
-                    typical[s] = mid;
+                    base[s] = mid;
                 } else {
-                    ok = at.at('stats').at(s).bad('should be [min, max] or [min, typical, max]: whole numbers, ' +
+                    ok = at.at('stats').at(s).bad('should be [min, max] or [min, base, max]: whole numbers, ' +
                         'at least 0, in order', v);
                 }
             }
             return ok ? {
-                ranges, typical, damage:structuredClone(damage), resistance:structuredClone(entry.resistance ?? null),
+                ranges, base, damage:structuredClone(damage), resistance:structuredClone(entry.resistance ?? null),
                 immunities:structuredClone(entry.immunities ?? null), slots:entry.slots ?? DEFAULT_SLOTS,
                 playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body, height:entry.height ?? DEFAULT_HEIGHT, images,
-                material:entry.material ?? 'flesh'
+                attackSkill:entry.attackSkill ?? null, butchered, body, images,
+                height:(heightRange[0] + heightRange[1]) / 2, heightRange:[...heightRange],
+                material:entry.material ?? 'flesh', traits:[...entry.traits ?? []], raw
             } : null;
         },
         
@@ -169,7 +193,8 @@
             })) : null,
         
         /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, slotAdj, items, trained, favored}), or null if it isn't,
+            null, statAdj:{stat:n}, slotAdj, items, trained, favored, traits (a list: see
+            Traits.js)}), or null if it isn't,
             saying why in at (a Problems: see Check.js). */
         parseBackground = (entry, id, at = check.problems()) => {
             const adj = entry.statAdj ?? {},
@@ -183,20 +208,49 @@
                     ['items', !!items, 'should be ' + parseItemList.says],
                     ['slotAdj', entry.slotAdj === undefined || Number.isInteger(entry.slotAdj), 'should be a whole number'],
                     ['trained', isSkillIds],
-                    ['favored', isSkillIds]
+                    ['favored', isSkillIds],
+                    ['traits', pkg.isTraitList]
                 ]);
             return ok ? {
                 playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
-                slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []]
+                slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
+                traits:[...entry.traits ?? []]
             } : null;
         },
         
-        DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, typical, max]
+        DEFAULT_STAT = [3, 10, 18], // a species' stat it doesn't give: [min, base, max]
         DEFAULT_DAMAGE = {bludgeoning:[1, 4]}, // a species' base damage, if it doesn't give one
-        DEFAULT_SLOTS = 8,          // a species' slots, if it doesn't give them
+        DEFAULT_SLOTS = 8,          // a species' slots, if it nor its traits give them
         DEFAULT_HEIGHT = 1.7,       // how tall a species stands (meters), if it doesn't say
         // A species for a profile with none (only the fallback profile below)
         FALLBACK_SPECIES = {id:'', name:'', description:'', ...parseSpecies({}, '')},
+        
+        // What templateFor has made: traits' table (the Map: a new one when they're
+        // defined) → species → its lists of more traits (as JSON) → the template
+        templates = new WeakMap(),
+        
+        /*  The species with this id (the fallback's, if there's none) as a creature with
+            more traits than its own is (more: lists of them, its backgrounds', its
+            profile's, its own: see Traits.js): its height, slots and stats with theirs
+            worked in (see parseSpecies); the species itself if none of them (named, or
+            taken away) gives a base or adjustment, or it doesn't make sense. */
+        templateFor = (speciesId, more) => {
+            const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
+                lists = more.filter(l => l?.length);
+            if (!lists.some(l => l.some(s => Object.keys(pkg.traits.get(s.replace(/^-*/, ''))?.attrs ?? {}).length))) {
+                return species;
+            }
+            let bySpecies = templates.get(pkg.traits.byId);
+            if (!bySpecies) templates.set(pkg.traits.byId, bySpecies = new WeakMap());
+            let byLists = bySpecies.get(species);
+            if (!byLists) bySpecies.set(species, byLists = new Map());
+            const k = JSON.stringify(lists);
+            if (!byLists.has(k)) {
+                const made = parseSpecies(species.raw ?? {}, species.id, undefined, lists);
+                byLists.set(k, made ? {...species, ...made} : species);
+            }
+            return byLists.get(k);
+        },
         
         /*  The species a profile's "species" names (an id, or a list of them), or null if
             it names none, or any that isn't there. */
@@ -238,7 +292,7 @@
                 ['hp', entry.hp === undefined || isIntOfAtLeast(entry.hp, 1), 'should be a whole number, at least 1'],
                 ['xp', isNatNum(entry.xp ?? 0), 'should be ' + nat.says],
                 ['items', !!items, 'should be ' + parseItemList.says],
-                ['trained', isSkillIds], ['favored', isSkillIds],
+                ['trained', isSkillIds], ['favored', isSkillIds], ['traits', pkg.isTraitList],
                 ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
                     'should be {skill id:level (a whole number, at least 0)}'],
                 ['morale', entry.morale === undefined || (Number.isFinite(entry.morale) && entry.morale >= 0 && entry.morale <= 100),
@@ -252,7 +306,7 @@
                 resistance:structuredClone(entry.resistance ?? null), immunities:structuredClone(entry.immunities ?? null),
                 hp:entry.hp, xp:entry.xp, items,
                 trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills},
-                morale:entry.morale ?? null};
+                morale:entry.morale ?? null, traits:[...entry.traits ?? []]};
         },
         
         // What a profile is if the data doesn't say (or has no such one), and yours
@@ -286,25 +340,36 @@
     
     pkg.Characters = new JS.Module('Characters', {
         /*  The stats a creature of the species with this id and the backgrounds with these
-            ids starts from: the species' typical ones, with the backgrounds' statAdjs
-            added, each kept in the species' range. */
-        baselineStats: function(speciesId, backgroundIds) {
-            const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
+            ids starts from: the species' base ones (with its backgrounds' traits, and
+            more's, lists of traits: an enemy's profile's, see templateFor), with the
+            backgrounds' statAdjs added, each kept in the species' range. */
+        baselineStats: function(speciesId, backgroundIds, more = []) {
+            const species = templateFor(speciesId, [...backgroundIds.map(id => pkg.backgrounds.get(id)?.traits), ...more]),
                 adjs = backgroundIds.map(id => pkg.backgrounds.get(id)?.statAdj ?? {});
             return Object.fromEntries(STATS.map(s => {
                 const [min, max] = species.ranges[s],
                     adj = adjs.reduce((n, a) => n + (a[s] ?? 0), 0);
-                return [s, Math.min(max, Math.max(min, species.typical[s] + adj))];
+                return [s, Math.min(max, Math.max(min, species.base[s] + adj))];
             }));
         },
         
         /*  How many stacks piece p can carry, by its kind (the carryCapacity rule's slots:
-            see Items.inventoryLimits): its species' slots, with its backgrounds' slotAdj
-            added (not below 0). */
+            see Items.inventoryLimits): its species' slots (with its traits': see
+            templateOf), with its backgrounds' slotAdj added (not below 0). */
         slotsOf: function(p) {
-            const species = pkg.species.get(p.species) ?? FALLBACK_SPECIES,
-                adj = (p.backgrounds ?? []).reduce((n, b) => n + (pkg.backgrounds.get(b.id)?.slotAdj ?? 0), 0);
-            return Math.max(0, species.slots + adj);
+            const adj = (p.backgrounds ?? []).reduce((n, b) => n + (pkg.backgrounds.get(b.id)?.slotAdj ?? 0), 0);
+            return Math.max(0, this.templateOf(p).slots + adj);
+        },
+        
+        /*  Piece p's species as it is for p, with the traits it has from elsewhere (its
+            backgrounds', its profile's, its own: Maynard, 12-14) worked into its height,
+            slots and stats (see templateFor, Traits.js). */
+        templateOf: function(p) {
+            return templateFor(p.species, [
+                ...(p.backgrounds ?? []).map(b => pkg.backgrounds.get(b.id)?.traits),
+                p.owner === 'enemy' ? pkg.enemies.get(p.enemyId ?? DEFAULT_ENEMTY)?.traits : null,
+                p.traits
+            ]);
         },
         
         /*  Whether the species and background with these ids fit: each is there, and
@@ -377,7 +442,7 @@
         // Your core is created at the start of a game (see Game.reset, and the character
         // sheet): a name (1 to NAME_MAX letters, not all space), a description (up to
         // DESCRIPTION_MAX), a playable species, a pick for each of its block's picks (see
-        // characterBlock), and its stats: from its baseline (its species' typical ones
+        // characterBlock), and its stats: from its baseline (its species' base ones
         // with all its backgrounds' adjustments: see baselineStats), each at most
         // creationNegAdj below and
         // creationPosAdj above (and in its species' range), and creationPoints more in all
@@ -435,7 +500,7 @@
             can have stat in: [min, max], its baseline value less creationNegAdj to it plus
             creationPosAdj, within the species' range. */
         creationRange: function(speciesId, backgroundIds, stat) {
-            const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
+            const species = templateFor(speciesId, backgroundIds.map(id => pkg.backgrounds.get(id)?.traits)),
                 base = this.baselineStats(speciesId, backgroundIds)[stat],
                 [min, max] = species.ranges[stat];
             const {creationNegAdj, creationPosAdj} = this.gameMap.rules;
@@ -498,12 +563,20 @@
                     pkg.species.get(speciesId) ?? pkg.species.list().find(s => s.playable)) ?? FALLBACK_SPECIES;
             delete p.vitals; // (what its needs would do to its stats isn't its profile's)
             delete p.background;
+            // (An enemy's profile, for its traits: see Traits.traitLists)
+            if (enemy && id) p.enemyId = id;
             p.species = species.id;
             backgrounds ??= enemy ?
                 this.fillSlots(this.backgroundSlots(profile.backgrounds, species.id, false), [], this.rngFor('background', p.id)) :
                 this.characterBackgrounds({species:species.id});
             p.backgrounds = backgrounds.map(b => ({id:b.id, picked:b.picked}));
-            p.stats = {...this.baselineStats(species.id, this.backgroundIds(p)), ...profile.stats};
+            // (Where its height is in its species' range, and its traits' values: see
+            // Traits.js; none of its own yet. Maynard, 12-14)
+            p.heightShare = Math.round(100 * this.rngFor('height', p.id)()) / 100;
+            p.traits = [];
+            p.traitRolls = {};
+            this.rollTraits(p);
+            p.stats = {...this.baselineStats(species.id, this.backgroundIds(p), enemy ? [profile.traits] : []), ...profile.stats};
             p.level = profile.level;
             p.xp = 0;
             delete p.xpPaid;
@@ -535,24 +608,28 @@
             }
         },
         
-        /*  The range piece p's stat can be in: [min, max], from its species. */
-        statRange: function(p, stat) {
-            return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).ranges[stat];
-        },
+        /*  The range piece p's stat can be in: [min, max], from its species (with its
+            traits: see templateOf). */
+        statRange: function(p, stat) {return this.templateOf(p).ranges[stat];},
         
-        /*  How tall piece p is (anything with a species: an id), in meters: its species'
-            height (see Terrain.js, Heights), standing (standingHeightOf); lying prone, the
-            proneHeight rule's share of that (see Prone.js). And an enemy of profile id's
-            (the default's, without one), as it would be made: its first species' (see
-            giveProfile). */
+        /*  How tall piece p is (anything with a species: an id), in meters: as far into
+            its species' range (with its traits: see templateOf) as its heightShare
+            (rolled, 0 to 1, saved: half way if it has none), to the cm (see Terrain.js,
+            Heights), standing (standingHeightOf); lying prone, the proneHeight rule's
+            share of that (see Prone.js). And the tallest an enemy of profile id's (the
+            default's, without one) could be, as it would be made: its first species',
+            with its profile's traits (see giveProfile). */
         heightOf: function(p) {
             const height = this.standingHeightOf(p);
             return this.isProne(p) ? height * this.proneShare() : height;
         },
-        standingHeightOf: function(p) {return (pkg.species.get(p.species) ?? FALLBACK_SPECIES).height;},
+        standingHeightOf: function(p) {
+            const [short, tall] = this.templateOf(p).heightRange;
+            return Math.round(100 * (short + (p.heightShare ?? 0.5) * (tall - short))) / 100;
+        },
         enemyHeight: function(id) {
             const profile = pkg.enemies.get(id ?? DEFAULT_ENEMTY) ?? FALLBACK;
-            return (pkg.species.get(profile.species[0]) ?? FALLBACK_SPECIES).height;
+            return templateFor(profile.species[0], [profile.traits]).heightRange[1];
         }
     });
 })(hc);

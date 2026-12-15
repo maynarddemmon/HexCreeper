@@ -1,0 +1,226 @@
+/*  Traits (see Traits.js; Maynard, 12-14): what a creature is like, apart from its
+    species, named by its species, backgrounds, profile and itself; each had once, their
+    values added (immunities combined as chances), ranges rolled once for each creature. */
+import {test, expect} from '@playwright/test';
+import {startGame, readData, SHEET_TITLE, T} from './helpers.mjs';
+
+test.beforeEach(async ({page}) => {
+    await startGame(page);
+});
+
+// Some traits to try things with, as the data would have them (in place of the data's
+// own, but for mold_eater and carrion_eater)
+const TRY = {
+    fire_born:{name:'Fire Born', description:'Born of fire.', resistance:{fire:[3, 5]}},
+    tough:{name:'Tough', description:'Hard to hurt.', resistance:{fire:1, PHYSICAL:1}, armor:{PHYSICAL:2}},
+    warded:{name:'Warded', description:'Half the cold passes it by.', immunities:{cold:50}},
+    frost_born:{name:'Frost Born', description:'Born of ice.', immunities:{cold:90}},
+    strong:{name:'Strong', description:'Strong.', statsAdj:{str:[0, 2, 1], agl:-1}, slotsAdj:1, heightAdj:[0.1, 0.3]},
+    giant:{name:'Giant', description:'Huge.', height:[3, 4], slots:20, stats:{str:[10, 15, 25]}}
+};
+
+test('the data: mold and rotten food don\'t hurt goblins, ogres and their like, by their traits; a hobgoblin has a goblin\'s', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'), c = g.getPlayerCore(),
+            // (Of these two: the data gives them more)
+            ids = id => g.speciesTraits(id).map(t => t.id).filter(t => t === 'mold_eater' || t === 'carrion_eater');
+        return {
+            species:['goblin', 'hobgoblin', 'orc', 'half_orc', 'ogre', 'human'].map(ids),
+            piece:[g.traitIds(gob), g.hasTrait(gob, 'mold_eater'), g.hasTrait(c, 'mold_eater')],
+            resistance:[gob, c].map(p => ['poison.mold', 'poison.rotten'].map(t => g.resistanceFor(p, t))),
+            named:g.traitsOf(gob).map(t => [t.name, !!t.description])
+        };
+    });
+    expect(r).toEqual({
+        species:[['mold_eater', 'carrion_eater'], ['mold_eater', 'carrion_eater'], ['mold_eater'], ['mold_eater'],
+            ['mold_eater', 'carrion_eater'], []],
+        piece:[['mold_eater', 'carrion_eater'], true, false],
+        resistance:[[1, 2], [0, 0]],
+        named:[['Mold Eater', true], ['Carrion Eater', true]]
+    });
+});
+
+test('a creature has its species\', backgrounds\', profile\'s and own traits, each once; "-id" takes one away, "--id" two', async ({page}) => {
+    const r = await page.evaluate(TRY => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            human = hc.species.get('human'), urchin = hc.backgrounds.get(c.backgrounds[0].id);
+        hc.traits.define({...TRY, mold_eater:{name:'Mold Eater', resistance:{'poison.mold':1}}});
+        const out = [];
+        // (Named twice, had once)
+        human.traits = ['tough', 'warded'];
+        urchin.traits = ['tough', '-warded'];
+        out.push(g.traitIds(c));
+        c.traits = ['warded', 'fire_born'];
+        out.push(g.traitIds(c));
+        // (Two taken away: the species' and the background's)
+        c.traits = ['--tough'];
+        out.push(g.traitIds(c));
+        // (Never below none: taken away, then given, it has it)
+        human.traits = [];
+        urchin.traits = ['-strong'];
+        c.traits = ['strong'];
+        out.push(g.traitIds(c));
+        // (An enemy's profile's, after its species')
+        hc.enemies.get('goblin').traits = ['-carrion_eater', 'tough'];
+        out.push(g.traitIds(g.addPiece('core', 'enemy', 3, 0, null, 'goblin')));
+        return out;
+    }, TRY);
+    expect(r).toEqual([
+        ['tough'], ['tough', 'warded', 'fire_born'], [], ['strong'], ['mold_eater', 'tough']
+    ]);
+});
+
+test('traits add: resistance, armor; immunities combine as chances; a range is rolled once for each', async ({page}) => {
+    const r = await page.evaluate(TRY => {
+        const g = hc.app.game, c = g.getPlayerCore(), before = {armor:g.armorFor(c, 'slashing')};
+        hc.traits.define(TRY);
+        g.gainTrait(c, 'fire_born');
+        g.gainTrait(c, 'tough');
+        g.gainTrait(c, 'strong');
+        const fire = g.resistanceFor(c, 'fire'), rolled = structuredClone(c.traitRolls);
+        g.gainTrait(c, 'warded');
+        const half = g.immunityFor(c, 'cold');
+        g.gainTrait(c, 'frost_born');
+        // (Another piece rolls its own; one that loses a trait and gains it again has it as it was)
+        const kid = g.addPiece('core', 'player', 1, 0, c.id);
+        kid.traits = ['fire_born'];
+        g.loseTrait(c, 'fire_born');
+        const lost = g.resistanceFor(c, 'fire');
+        g.gainTrait(c, 'fire_born');
+        // (Saved and loaded, the same)
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        const again = copy.getPlayerCore();
+        return {
+            fire, rolled, lost, half, immunity:g.immunityFor(c, 'cold'), resistance:g.resistanceFor(c, 'slashing'),
+            armor:g.armorFor(c, 'slashing') - before.armor,
+            kid:g.resistanceFor(kid, 'fire'), back:g.resistanceFor(c, 'fire'),
+            loaded:[copy.traitIds(again), copy.resistanceFor(again, 'fire'), copy.immunityFor(again, 'cold')]
+        };
+    }, TRY);
+    const fire = r.rolled.fire_born.resistance.fire;
+    expect(fire).toBeGreaterThanOrEqual(3);
+    expect(fire).toBeLessThanOrEqual(5);
+    expect(r.kid).toBeGreaterThanOrEqual(3);
+    expect(r.kid).toBeLessThanOrEqual(5);
+    expect(r).toEqual({
+        ...r, fire:fire + 1, lost:1, half:50, immunity:95, resistance:1, armor:2, back:fire + 1,
+        // (Taken away and given again, it comes last)
+        loaded:[['tough', 'strong', 'warded', 'frost_born', 'fire_born'], fire + 1, 95]
+    });
+});
+
+test('traits give bases for height, slots and stats, under a species\' own; and adjust them, as a species can (Maynard, 12-14)', async ({page}) => {
+    // (The data's species, not the tests')
+    const real = readData('entities.json5', {real:true}).species;
+    const r = await page.evaluate(real => new Promise(done => hc.maps.loadIndex(data => {
+        hc.species.define({...data.species, ...real});
+        done(Object.fromEntries(['human', 'dwarf', 'mountain_dwarf', 'elf', 'wood_elf'].map(id => {
+            const s = hc.species.get(id);
+            return [id, {height:s.heightRange, slots:s.slots, str:[s.ranges.str[0], s.base.str, s.ranges.str[1]],
+                agl:[s.ranges.agl[0], s.base.agl, s.ranges.agl[1]], con:s.base.con}];
+        })));
+    })), real);
+    expect(real.human.traits).toEqual(['creature_medium']);
+    expect(r).toEqual({
+        // (A medium creature's)
+        human:{height:[1.5, 2], slots:10, str:[3, 10, 18], agl:[3, 10, 18], con:10},
+        // (Stout: str 1 more, agl 1 less, a slot more; 0.4–0.5 m shorter; its own con)
+        dwarf:{height:[1.1, 1.5], slots:11, str:[3, 11, 18], agl:[3, 9, 18], con:11},
+        // (Extra stout, not stout; its own con)
+        mountain_dwarf:{height:[1.1, 1.5], slots:11, str:[3, 12, 18], agl:[3, 8, 18], con:12},
+        // (Sleight; its own con; 0.1 m shorter)
+        elf:{height:[1.4, 1.9], slots:9, str:[3, 9, 18], agl:[3, 11, 18], con:9},
+        // (Its own agl, adjusted as an elf's)
+        wood_elf:{height:[1.4, 1.9], slots:9, str:[3, 9, 18], agl:[3, 13, 18], con:9}
+    });
+});
+
+test('a creature\'s own traits, its backgrounds\' and its profile\'s give bases over its species\', and adjust them', async ({page}) => {
+    const r = await page.evaluate(TRY => {
+        const g = hc.app.game, c = g.getPlayerCore(),
+            look = p => ({height:g.standingHeightOf(p), slots:g.slotsOf(p), str:g.statRange(p, 'str'), agl:g.statRange(p, 'agl')}),
+            before = look(c);
+        hc.traits.define(TRY);
+        // (Your core: a human 1.7 m tall; its stats as they go, from its base ones)
+        const str = [c.stats.str], agl = [c.stats.agl];
+        g.gainTrait(c, 'strong');
+        const strong = look(c);
+        str.push(c.stats.str);
+        agl.push(c.stats.agl);
+        g.gainTrait(c, 'giant');
+        const giant = look(c);
+        str.push(c.stats.str);
+        g.loseTrait(c, 'strong');
+        str.push(c.stats.str);
+        agl.push(c.stats.agl);
+        g.loseTrait(c, 'giant');
+        str.push(c.stats.str);
+        g.gainTrait(c, 'strong');
+        g.gainTrait(c, 'giant');
+        // (A background's: a creature of it starts from its base stats)
+        hc.backgrounds.get(c.backgrounds[0].id).traits = ['giant'];
+        const baseline = g.baselineStats('human', [c.backgrounds[0].id]).str;
+        // (An enemy profile's, the tallest it could be)
+        hc.enemies.get('goblin').traits = ['giant'];
+        return {before, strong, giant, baseline, tallest:g.enemyHeight('goblin'), str, agl};
+    }, TRY);
+    const slots = r.before.slots, [str] = r.str, [agl] = r.agl;
+    // (Strong: 2 more str, 1 less agl; a giant: str from 15, not 10, so 5 more; strong
+    // lost, 2 less; the giant lost, back where it was)
+    expect(r.str).toEqual([str, str + 2, str + 7, str + 5, str]);
+    expect(r.agl).toEqual([agl, agl - 1, agl]);
+    expect(r).toEqual({...r,
+        before:{height:1.7, slots, str:[3, 18], agl:[3, 18]},
+        strong:{height:r.strong.height, slots:slots + 1, str:[3, 19], agl:[2, 17]},
+        giant:{height:r.giant.height, slots:21, str:[10, 26], agl:[2, 17]},
+        baseline:15, tallest:4
+    });
+    expect(r.strong.height).toBeGreaterThanOrEqual(1.8);
+    expect(r.strong.height).toBeLessThanOrEqual(2.0);
+    expect(r.giant.height).toBeGreaterThanOrEqual(3.1);
+    expect(r.giant.height).toBeLessThanOrEqual(4.3);
+});
+
+test('a sub-species has its parent\'s traits, less those it takes away', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
+        hc.species.define({...data.species, runt:{extends:'goblin', name:'Runt', traits:['-carrion_eater']}});
+        done([hc.species.get('runt').traits, hc.app.game.speciesTraits('runt').map(t => t.id)]);
+    })));
+    expect(r).toEqual([['mold_eater', 'carrion_eater', '-carrion_eater'], ['mold_eater']]);
+});
+
+test('a species\' height can be a range, each creature\'s rolled in it, to the cm (Maynard, 12-14)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, hob = hc.species.get('hobgoblin'),
+            heights = Array.from({length:20}, (_, i) => g.standingHeightOf(g.addPiece('core', 'enemy', 3 + i, 0, null, 'hobgoblin')));
+        return {range:hob.heightRange, typical:hob.height, heights, tallest:g.enemyHeight('hobgoblin')};
+    });
+    expect(r.range).toEqual([1.5, 1.8]);
+    expect(r.typical).toBeCloseTo(1.65, 6);
+    expect(r.heights.every(h => h >= 1.5 && h <= 1.8 && Math.abs(h * 100 - Math.round(h * 100)) < 1e-6)).toBe(true);
+    expect(new Set(r.heights).size).toBeGreaterThan(1);
+    expect(r.tallest).toBe(1.8);
+});
+
+test('the character sheet lists its traits, what each is in a tooltip; an enemy pointed at names its own', async ({page}) => {
+    const desc = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gainTrait(c, 'mold_eater');
+        g.selectedId = c.id;
+        return hc.traits.get('mold_eater').description;
+    });
+    await page.keyboard.press('h');
+    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    const line = page.getByText(T('sheet-traits'), {exact:true}).locator('xpath=..');
+    await expect(line).toContainText('Mold Eater');
+    await expect(line.getByText('Mold Eater', {exact:true})).toHaveAttribute('title', T('sheet-trait-tip', 'Mold Eater', desc));
+    await page.keyboard.press('Escape');
+    // (A goblin pointed at: its traits, by name)
+    const status = await page.evaluate(() => {
+        hc.app.game.addPiece('core', 'enemy', 2, 0, null, 'goblin');
+        hc.view.hover = {x:2, y:0};
+        return hc.statusText.statusText('');
+    });
+    expect(status).toContain(T('status-traits', 'Mold Eater, Carrion Eater'));
+});

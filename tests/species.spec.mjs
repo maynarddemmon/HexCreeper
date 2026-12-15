@@ -16,17 +16,17 @@ const withData = (page, fn) => page.evaluate(fn => new Promise(done => hc.maps.l
     done(out);
 })), fn.toString());
 
-test('a species has a range and a typical value for each stat: [3, 18] and 10 if it doesn\'t say', async ({page}) => {
+test('a species has a range and a base value for each stat: [3, 18] and 10 if it doesn\'t say', async ({page}) => {
     const r = await page.evaluate(() => {
         const human = hc.species.get('human'), goblin = hc.species.get('goblin');
-        return {human:[human.name, human.ranges.str, human.ranges.cha, human.typical.str, human.typical.cha], goblin:[goblin.ranges.agl, goblin.typical.agl]};
+        return {human:[human.name, human.ranges.str, human.ranges.cha, human.base.str, human.base.cha], goblin:[goblin.ranges.agl, goblin.base.agl]};
     });
     expect(r.human).toEqual(['Human', [3, 18], [3, 18], 10, 10]);
     expect(r.goblin[1]).toBeGreaterThanOrEqual(r.goblin[0][0]);
     expect(r.goblin[1]).toBeLessThanOrEqual(r.goblin[0][1]);
 });
 
-test('a piece gets its species\' typical stats and base damage, but for what its profile says', async ({page}) => {
+test('a piece gets its species\' base stats and base damage, but for what its profile says', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({
             elf:{name:'Elf', stats:{agl:[3, 14, 18]}, damage:{bludgeoning:[1, 8]}},
@@ -79,24 +79,24 @@ test('a profile can be for any of a list of species: the first, unless it\'s giv
     expect(r).toEqual({out:[['human', 10], ['elf', 14], ['human', 10]], playable:['human', 'elf'], wanderer:['human', 'elf'], sage:false});
 });
 
-test('a sub-species extends a species, its own ranges and typical values over the other\'s', async ({page}) => {
+test('a sub-species extends a species, its own ranges and base values over the other\'s', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({
             goblin:{name:'Goblin', stats:{str:[4, 8, 14], agl:[6, 12, 18]}},
             hobgoblin:{extends:'goblin', name:'Hobgoblin', stats:{str:[8, 18]}}
         });
         const h = hc.species.get('hobgoblin');
-        return [h.name, h.ranges.str, h.ranges.agl, h.typical.str, h.typical.agl];
+        return [h.name, h.ranges.str, h.ranges.agl, h.base.str, h.base.agl];
     });
-    // Its str, [8, 18], replaces the goblin's whole: its typical str is half way, 13.
+    // Its str, [8, 18], replaces the goblin's whole: its base str is half way, 13.
     expect(r).toEqual(['Hobgoblin', [8, 18], [6, 18], 13, 12]);
 });
 
-test('[min, max] has a typical value half way, rounded', async ({page}) => {
+test('[min, max] has a base value half way, rounded', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({odd:{name:'Odd', stats:{str:[3, 18], agl:[4, 14], con:[0, 5]}}});
         const o = hc.species.get('odd');
-        return [o.typical.str, o.typical.agl, o.typical.con, o.ranges.con];
+        return [o.base.str, o.base.agl, o.base.con, o.ranges.con];
     });
     expect(r).toEqual([11, 9, 3, [0, 5]]);
 });
@@ -121,7 +121,7 @@ test('bad species and profiles are left out, with an error: no species, stats ou
         return [hc.species.list().map(s => s.id), hc.enemies.list().map(c => c.id)];
     });
     expect(r).toEqual([['ok'], ['fine']]);
-    expect(errors).toContain('Bad species odd: stats.str: should be [min, max] or [min, typical, max]: ' +
+    expect(errors).toContain('Bad species odd: stats.str: should be [min, max] or [min, base, max]: ' +
         'whole numbers, at least 0, in order (it\'s [3,20,18])');
     expect(errors).toContain('Bad enemy unknown: species: should be a species id, or a list of them, that there is (it\'s "dwarf")');
     expect(errors).toContain('Bad enemy strong: stats.str: should be from 0 to 5 (ok\'s range) (it\'s 6)');
