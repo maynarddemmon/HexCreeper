@@ -40,6 +40,11 @@
         and kept (p.traitRolls, {id:the trait's values rolled}, saved): one fire-born
         kobold 3 against fire, another 5.
     
+      - Items ("items", as an enemy's: Maynard, 12-14): a creature made with it is
+        given what isn't innate (its gear, carried, equipped if it can be: see
+        Characters.giveTraitItems), once, and never loses it; what's innate (claws,
+        teeth: see Items.js) goes in its body while it has the trait, at once if it
+        gains it later, and is gone when it loses it (see bodyItems).
       - Skills it trains and favors ("trained", "favored": as a background's did; see
         Skills.giveSkills): a creature made with it is trained in them (favored ones
         too), and one that gains it later is then (see gainTrait); one that loses it
@@ -130,7 +135,9 @@
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
+                items = pkg.Items.parseItemList(entry.items),
                 ok = at.all(entry, [
+                    ['items', !!items, 'should be ' + pkg.Items.parseItemList.says],
                     ['type', entry.type === undefined || entry.type === null || typeof entry.type === 'string',
                         'should be text, if given'],
                     ['trained', isSkillIds, 'should be a list of skill ids, if given'],
@@ -146,7 +153,7 @@
                     ...attrChecks(entry)
                 ]);
             return ok ? {
-                type:entry.type || null, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
+                type:entry.type || null, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], items,
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
@@ -373,10 +380,33 @@
             2 less), so it's as if it had started with them (see Characters.templateOf;
             its creation points and stat points stay on top). */
         changeTraits: function(p, change) {
-            const was = this.templateOf(p).base;
+            const was = this.templateOf(p).base, had = this.traitIds(p);
             change();
-            const now = this.templateOf(p).base;
+            const now = this.templateOf(p).base, has = this.traitIds(p);
             if (p.stats) for (const s of STATS) p.stats[s] += (now[s] ?? 0) - (was[s] ?? 0);
+            // (What's innate comes and goes with its trait: see bodyItems)
+            if (p.body) {
+                const gone = new Set(had.filter(id => !has.includes(id)));
+                p.body.inventory.items = p.body.inventory.items.filter(it => !gone.has(it.fromTrait));
+                for (const id of has.filter(id => !had.includes(id))) this.bodyItems(p, id);
+            }
+        },
+        
+        /*  Piece p's body (see Bodies.js) gets what's innate (see Items.js) of what the
+            trait with this id gives (see above), each marked as its (fromTrait), that it
+            goes with. Of every trait it has, without an id. */
+        bodyItems: function(p, id = null) {
+            for (const t of id ? [id] : this.traitIds(p)) {
+                const items = pkg.traitById(t)?.items ?? [];
+                if (!items.length) continue;
+                const held = {inventory:{items:[]}};
+                this.rollItems(held, items, this.rngFor('innate', p.id, t));
+                for (const it of held.inventory.items) {
+                    if (!this.itemKind(it).innate) continue;
+                    it.fromTrait = t;
+                    p.body.inventory.items.push(it);
+                }
+            }
         },
         
         /*  The traits a creature of the species with this id has from it (see above), as

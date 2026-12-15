@@ -17,6 +17,11 @@
 	//     starts (its creation points and stat points on top); a trait it gains or loses
 	//     later moves the stat as far as it moves the base (a Ring of Strength's
 	//     {"str":[0, 2, 2]}: 2 more str, and 2 more at most, while it has it);
+	//   - "items" (as an enemy's, below: Maynard, 12-14): a creature made with it is given
+	//     what isn't innate, its gear, once (equipped, what can be), and never loses it; a
+	//     trait gained later gives none. What's innate (an item kind with "innate":true:
+	//     claws, teeth, a tail) goes in its body, hidden, while it has the trait: at once if
+	//     it gains it later, and gone when it loses it;
 	//   - "trained" and "favored": skills it trains and favors (a creature that gains it
 	//     later is trained then; one that loses it keeps what it learned);
 	//   - "traits": other traits it gives (an "orcish" trait of all that makes an orc),
@@ -82,8 +87,6 @@
 				"agl":[0, 1, 0]
 			}
 		},
-		// What goblins and hobgoblins share (Maynard, 12-14): a bite, and a stomach for mold
-		// and carrion
 		"goblinoid":{
 			"name":"Goblinoid",
 			"description":"Kin of the goblins: a mouthful of sharp teeth, and a stomach for mold and carrion.",
@@ -151,9 +154,9 @@
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"int":[3, 10, 18], 
-				"wis":[3, 10, 18], 
-				"wil":[3, 10, 18], 
+				"int":[3, 10, 18],
+				"wis":[3, 10, 18],
+				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
 			}
 		},
@@ -166,10 +169,10 @@
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"con":[3, 11, 18], 
-				"int":[3, 9,  18], 
-				"wis":[3, 10, 18], 
-				"wil":[3, 11, 18], 
+				"con":[3, 11, 18],
+				"int":[3, 9,  18],
+				"wis":[3, 10, 18],
+				"wil":[3, 11, 18],
 				"cha":[3, 9,  18]
 			}
 		},
@@ -192,11 +195,11 @@
 			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
 			"stats":{
-				"con":[3, 9,  18], 
-				"dex":[3, 11, 18], 
-				"int":[3, 11, 18], 
-				"wis":[3, 10, 18], 
-				"wil":[3, 10, 18], 
+				"con":[3, 9,  18],
+				"dex":[3, 11, 18],
+				"int":[3, 11, 18],
+				"wis":[3, 10, 18],
+				"wil":[3, 10, 18],
 				"cha":[3, 10, 18]
 			}
 		},
@@ -311,12 +314,10 @@
 			"body":[{"kind":"blood", "count":5500}],
 			"name":"Hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
-			// (Goblin kin, not a goblin: see goblinoid. Maynard, 12-14)
 			"traits":["creature_medium", "goblinoid"],
 			"image":{"count":4},
 			"heightAdj":[0, -0.2],
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
-			"corpse":"corpse",
 			"stats":{
 				"str":[6, 11, 17],
 				"agl":[4, 10, 16],
@@ -374,12 +375,12 @@
 			"body":[{"kind":"blood", "count":15000}],
 			"name":"Ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
+			"traits":["mold_eater", "carrion_eater"],
 			"image":{"count":5},
 			"height":[2.7, 3.1],
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
 			"corpse":"large_corpse",
 			"damage":{"bludgeoning":[2, 6]},
-			"traits":["mold_eater", "carrion_eater"],
 			"stats":{
 				"str":[10, 16, 22],
 				"agl":[3, 7,  14],
@@ -416,20 +417,20 @@
 	// "statsAdj" (as a trait's: {"str":[0, 2, 0]} 2 more base str, the range as it was, the
 	// baseline a creature of the two starts from), "slotsAdj", "trained" and "favored" (the
 	// skills it trains, and favors: see skills.json5), "traits" (the traits it gives, or
-	// takes away), and the rest a trait can have; its id isn't a trait's too. And what only
-	// a background has: "playable": whether you can choose it
+	// takes away), "items" (what it gives a creature, its gear: your character starts with
+	// it, and an enemy has it as well as its own), and the rest a trait can have; its id
+	// isn't a trait's too. And what only a background has: "playable": whether you can choose it
 	// for a character (false if not given). "species": the species it can go with (any, if
 	// not given; a species can limit its backgrounds too: a pair fits if each allows the
 	// other). Your pieces are the first playable species with the first playable background
-	// that fits it, until character creation. "items": what it gives a creature, as an
-	// enemy's "items" (below): your character starts with them, and an enemy has them as
-	// well as its own; what can be is equipped.
+	// that fits it, until character creation.
 	//
 	// A creature has backgrounds as a background block says: a list of [count, what], what
 	// being a background's id (given, whether it fits the species or not), a list of ids
 	// (count of them picked) or "*" (count picked from every background that fits the
 	// species, and for a character is playable, that the block doesn't name). Their
-	// adjustments add up, and each one's items are given (and equipped) in the block's order.
+	// adjustments add up, and each one's items are given in the block's order (after the
+	// species' traits', before an enemy's own; what can be equipped is, at the end).
 	// A character's is "character"'s "backgrounds" (a map can have its own "character"),
 	// picked in character creation; an enemy's, its profile's, picked at random.
 	"character":{
@@ -446,7 +447,6 @@
 				"belt_pouch",
 				{"kind":"bandage", "count":3},
 				{"kind":"rag", "count":[1, 3]},
-				// (Something to spend at the store, in the town where you start)
 				{"kind":"gold_coin", "count":[30, 50]}
 			]
 		},
@@ -458,7 +458,12 @@
 			"name":"Urchin",
 			"description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.",
 			"playable":true,
-			"statsAdj":{"dex":[0, 1, 0], "wil":[0, 1, 0], "int":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"dex":[0, 1, 0],
+				"wil":[0, 1, 0],
+				"int":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"slotsAdj":1,
 			"trained":["throwing"],
 			"favored":["short_blades", "stealth"],
@@ -468,7 +473,11 @@
 			"name":"Reaver",
 			"description":"You've taken what you want by force.",
 			"playable":true,
-			"statsAdj":{"str":[0, 2, 0], "wis":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 2, 0],
+				"wis":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["axes"],
 			"favored":["long_blades", "unarmed"],
 			"items":[
@@ -480,7 +489,12 @@
 			"name":"Soldier",
 			"description":"Drilled and hardened in a lord's army.",
 			"playable":true,
-			"statsAdj":{"str":[0, 1, 0], "con":[0, 1, 0], "int":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"con":[0, 1, 0],
+				"int":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["heavy_armor"],
 			"favored":["polearms", "shields", "armorsmithing"],
 			"items":["spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "armorsmith_kit"]
@@ -489,7 +503,12 @@
 			"name":"Acolyte",
 			"description":"Raised in a temple, among prayers and old books.",
 			"playable":true,
-			"statsAdj":{"wis":[0, 1, 0], "wil":[0, 1, 0], "str":[0, -1, 0], "agl":[0, -1, 0]},
+			"statsAdj":{
+				"wis":[0, 1, 0],
+				"wil":[0, 1, 0],
+				"str":[0, -1, 0],
+				"agl":[0, -1, 0]
+			},
 			"trained":["cooking"],
 			"favored":["staves", "first_aid"],
 			"items":["quarterstaff", {"kind":"gold_coin", "count":3}, {"kind":"rag", "count":[1, 3]}]
@@ -498,7 +517,11 @@
 			"name":"Scholar",
 			"description":"Years in libraries have sharpened the mind, if not the body.",
 			"playable":true,
-			"statsAdj":{"int":[0, 2, 0], "str":[0, -1, 0], "con":[0, -1, 0]},
+			"statsAdj":{
+				"int":[0, 2, 0],
+				"str":[0, -1, 0],
+				"con":[0, -1, 0]
+			},
 			"trained":["cooking"],
 			"favored":["first_aid", "haggle"],
 			"items":["quarterstaff", "belt_pouch", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}]
@@ -507,7 +530,11 @@
 			"name":"Noble",
 			"description":"Born to privilege, trained in manners and command.",
 			"playable":true,
-			"statsAdj":{"cha":[0, 2, 0], "con":[0, -1, 0], "wil":[0, -1, 0]},
+			"statsAdj":{
+				"cha":[0, 2, 0],
+				"con":[0, -1, 0],
+				"wil":[0, -1, 0]
+			},
 			"trained":["shields"],
 			"favored":["long_blades", "haggle"],
 			"items":["long_sword", {"kind":"gold_coin", "count":20}]
@@ -516,7 +543,12 @@
 			"name":"Hunter",
 			"description":"Lived off the land, tracking game through the wild.",
 			"playable":true,
-			"statsAdj":{"wis":[0, 1, 0], "dex":[0, 1, 0], "int":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"wis":[0, 1, 0],
+				"dex":[0, 1, 0],
+				"int":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["harvesting"],
 			"favored":["bows", "butchering"],
 			"items":[
@@ -529,7 +561,12 @@
 			"name":"Thief",
 			"description":"Made a living from locks, pockets and shadows.",
 			"playable":true,
-			"statsAdj":{"agl":[0, 1, 0], "dex":[0, 1, 0], "wis":[0, -1, 0], "wil":[0, -1, 0]},
+			"statsAdj":{
+				"agl":[0, 1, 0],
+				"dex":[0, 1, 0],
+				"wis":[0, -1, 0],
+				"wil":[0, -1, 0]
+			},
 			"slotsAdj":1,
 			"trained":["short_blades", "throwing"],
 			"favored":["lockpicking", "stealth"],
@@ -543,7 +580,12 @@
 			"name":"Artisan",
 			"description":"Apprenticed to a craft: patient, precise and practical.",
 			"playable":true,
-			"statsAdj":{"dex":[0, 1, 0], "int":[0, 1, 0], "agl":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"dex":[0, 1, 0],
+				"int":[0, 1, 0],
+				"agl":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["haggle", "tinkering"],
 			"favored":["clubs", "fletching"],
 			"items":[
@@ -555,7 +597,10 @@
 			"name":"Hermit",
 			"description":"Lived apart for years, alone with your thoughts.",
 			"playable":true,
-			"statsAdj":{"wis":[0, 2, 0], "cha":[0, -2, 0]},
+			"statsAdj":{
+				"wis":[0, 2, 0],
+				"cha":[0, -2, 0]
+			},
 			"slotsAdj":-1,
 			"trained":["clubs"],
 			"favored":["harvesting", "camping"],
@@ -565,7 +610,12 @@
 			"name":"Sailor",
 			"description":"Hauled ropes and rode out storms on the open sea.",
 			"playable":true,
-			"statsAdj":{"agl":[0, 1, 0], "con":[0, 1, 0], "int":[0, -1, 0], "wis":[0, -1, 0]},
+			"statsAdj":{
+				"agl":[0, 1, 0],
+				"con":[0, 1, 0],
+				"int":[0, -1, 0],
+				"wis":[0, -1, 0]
+			},
 			"trained":["short_blades"],
 			"favored":["swimming", "climbing"],
 			"items":["dagger", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sponge"]
@@ -574,7 +624,12 @@
 			"name":"Entertainer",
 			"description":"Sang, juggled and tumbled for coins in a traveling troupe.",
 			"playable":true,
-			"statsAdj":{"cha":[0, 1, 0], "agl":[0, 1, 0], "wil":[0, -1, 0], "wis":[0, -1, 0]},
+			"statsAdj":{
+				"cha":[0, 1, 0],
+				"agl":[0, 1, 0],
+				"wil":[0, -1, 0],
+				"wis":[0, -1, 0]
+			},
 			"trained":["haggle"],
 			"favored":["throwing", "dodge"],
 			"items":[{"kind":"dagger", "count":3}, {"kind":"gold_coin", "count":[5, 15]}, {"kind":"rag", "count":[1, 3]}]
@@ -583,7 +638,12 @@
 			"name":"Merchant",
 			"description":"Grew up haggling over goods in the market.",
 			"playable":true,
-			"statsAdj":{"cha":[0, 1, 0], "int":[0, 1, 0], "str":[0, -1, 0], "con":[0, -1, 0]},
+			"statsAdj":{
+				"cha":[0, 1, 0],
+				"int":[0, 1, 0],
+				"str":[0, -1, 0],
+				"con":[0, -1, 0]
+			},
 			"trained":["short_blades"],
 			"favored":["haggle", "cooking"],
 			"items":["short_sword", "belt_pouch", {"kind":"gold_coin", "count":15}, {"kind":"rag", "count":[1, 3]}]
@@ -592,7 +652,12 @@
 			"name":"Farmhand",
 			"description":"Worked the fields from dawn to dusk.",
 			"playable":true,
-			"statsAdj":{"str":[0, 1, 0], "con":[0, 1, 0], "int":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"con":[0, 1, 0],
+				"int":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"slotsAdj":-1,
 			"trained":["butchering"],
 			"favored":["slings", "harvesting"],
@@ -603,7 +668,12 @@
 			"description":"Learned the forge in the halls of your clan.",
 			"playable":true,
 			"species":["dwarf", "mountain_dwarf", "gnome"],
-			"statsAdj":{"str":[0, 1, 0], "dex":[0, 1, 0], "agl":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"dex":[0, 1, 0],
+				"agl":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["axes", "weaponsmithing"],
 			"favored":["clubs", "heavy_armor", "armorsmithing"],
 			"items":[
@@ -615,7 +685,12 @@
 			"name":"Miner",
 			"description":"Followed the seams down into the dark, by lamplight, with a pick.",
 			"playable":true,
-			"statsAdj":{"str":[0, 1, 0], "con":[0, 1, 0], "int":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"con":[0, 1, 0],
+				"int":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["axes"],
 			"favored":["climbing", "tinkering"],
 			"items":["pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}, "tinker_kit"]
@@ -625,7 +700,12 @@
 			"description":"Kept watch over the old woods and the paths through them.",
 			"playable":true,
 			"species":["elf", "wood_elf", "high_elf", "half_elf"],
-			"statsAdj":{"agl":[0, 1, 0], "wis":[0, 1, 0], "str":[0, -1, 0], "cha":[0, -1, 0]},
+			"statsAdj":{
+				"agl":[0, 1, 0],
+				"wis":[0, 1, 0],
+				"str":[0, -1, 0],
+				"cha":[0, -1, 0]
+			},
 			"trained":["short_blades", "harvesting"],
 			"favored":["bows", "stealth"],
 			"items":["dagger", "leather_boots", {"kind":"rag", "count":[1, 3]}]
@@ -634,7 +714,12 @@
 			"name":"Pit Fighter",
 			"description":"Fought for coin and crowds in the fighting pits.",
 			"playable":true,
-			"statsAdj":{"str":[0, 1, 0], "con":[0, 1, 0], "wis":[0, -1, 0], "int":[0, -1, 0]},
+			"statsAdj":{
+				"str":[0, 1, 0],
+				"con":[0, 1, 0],
+				"wis":[0, -1, 0],
+				"int":[0, -1, 0]
+			},
 			"trained":["dodge"],
 			"favored":["unarmed", "clubs"],
 			"items":["club", "leather_gloves", {"kind":"rag", "count":[1, 3]}]

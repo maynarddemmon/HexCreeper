@@ -98,7 +98,8 @@ test('a piece that dies leaves its corpse, named for it, holding what it had; a 
             husk, bare:g.groundAt(0, 1).inventory.items.map(it => it.kind)
         };
     });
-    expect(r.had[0]).toBe('short_sword');
+    // (Its traits' gear first, its background's, then its profile's own: Maynard, 12-14)
+    expect(r.had).toContain('short_sword');
     expect(r).toMatchObject({
         ground:1, kind:'small_corpse', name:'goblin corpse', inside:r.had, expanded:true, husk:['creeper husk'], bare:['dagger']
     });
@@ -124,9 +125,10 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
             reaver = g.addPiece('core', 'enemy', 0, 9, null, 'hobgoblin_reaver');
         return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind)];
     });
-    // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background; not its food, which the data tunes.)
+    // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background, before its
+    // own (Maynard, 12-14: a background's a trait); not its food, which the data tunes.)
     expect(r.slice(0, 2)).toEqual([0, 2]);
-    expect(r[2]).toEqual(['long_sword', 'belt_pouch', 'canteen', 'dagger']);
+    expect(r[2]).toEqual(['canteen', 'dagger', 'long_sword', 'belt_pouch']);
 });
 
 test('placing a piece spends gold from what its parent carries first, then the others\'', async ({page}) => {

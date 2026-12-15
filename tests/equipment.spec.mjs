@@ -108,7 +108,8 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
         return out;
     });
     expect(r).toEqual([
-        ['long_sword'], 8, ['long_sword*', 'belt_pouch', 'canteen', 'dagger'],
+        // (Its background's gear before its own: Maynard, 12-14; the best weapon equipped)
+        ['long_sword'], 8, ['canteen', 'dagger', 'long_sword*', 'belt_pouch'],
         'worn', 'worn', 'missing', ['long_sword'], 'worn',
         true, 25, '', true, false,
         undefined

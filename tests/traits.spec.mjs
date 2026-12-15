@@ -343,3 +343,62 @@ test('the data: a hobgoblin is goblin kin, not a goblin: a goblinoid\'s bite, it
     expect(r).toEqual({damage:{piercing:[1, 4]}, skill:'bite', traits:['creature_medium', 'goblinoid', 'mold_eater', 'carrion_eater'],
         str:real.hobgoblin.stats.str, agl:real.hobgoblin.stats.agl});
 });
+
+test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made, before an enemy\'s own, the best weapon equipped; what\'s innate in its body, with the trait', async ({page}) => {
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kinds = list => list.map(it => it.kind).sort();
+        // (A kind that's part of a creature: claws)
+        hc.items.byId.set('claws_small', {...hc.items.get('dagger'), id:'claws_small', name:'small claws', innate:true});
+        hc.traits.define({
+            clawed:{name:'Clawed', items:[{kind:'claws_small', count:2}]},
+            armed:{name:'Armed', items:['long_sword', 'claws_small']},
+            kit:{name:'Kit', items:['rag']}
+        });
+        // (An enemy's profile's traits: its gear before its own dagger; the best of them all
+        // equipped, as Equipment.bestWeapon has it)
+        Object.assign(hc.enemies.get('goblin'), {traits:['armed', 'clawed'], items:[{kind:'dagger', count:[1, 1], contents:[]}]});
+        const gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
+            out = {
+                carried:['dagger', 'long_sword'].map(k => gob.inventory.items.some(it => it.kind === k)),
+                weapon:!!g.equippedIn(gob, 'weapon') && g.equippedIn(gob, 'weapon') === g.bestWeapon(gob),
+                body:gob.body.inventory.items.filter(it => !g.isLiquid(it)).map(it => [it.kind, it.count, it.fromTrait])
+            };
+        // (Gained later: what's innate, not its gear; lost, what's innate goes)
+        const had = kinds(c.inventory.items);
+        g.gainTrait(c, 'clawed');
+        g.gainTrait(c, 'kit');
+        out.gained = [kinds(c.inventory.items).join() === had.join(), kinds(c.body.inventory.items.filter(it => !g.isLiquid(it)))];
+        g.loseTrait(c, 'clawed');
+        out.lost = kinds(c.body.inventory.items.filter(it => !g.isLiquid(it)));
+        // (A species' traits' gear, for a character too)
+        hc.species.get('human').traits = ['kit'];
+        const kid = g.addPiece('core', 'player', 1, 0, c.id);
+        g.giveTraitItems(kid);
+        out.kit = kid.inventory.items.some(it => it.kind === 'rag');
+        // (Dead, what's innate stays in its body, not what can be taken)
+        g.leaveRemains(gob);
+        const corpse = g.groundAt(3, 0).inventory.items.find(it => it.inventory);
+        out.corpse = [kinds(corpse.inventory.items).includes('claws_small'), kinds(corpse.body.inventory.items).includes('claws_small')];
+        return out;
+    });
+    expect(r).toEqual({
+        carried:[true, true], weapon:true,
+        // (Each its own: a dagger's kind, so it wears, and doesn't stack)
+        body:[['claws_small', 1, 'armed'], ['claws_small', 1, 'clawed'], ['claws_small', 1, 'clawed']],
+        gained:[true, ['claws_small', 'claws_small']], lost:[], kit:true, corpse:[false, true]
+    });
+});
+
+test('an innate item kind isn\'t a fluid, nor what holds things', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
+        hc.items.define({
+            ...data.items,
+            fang:{name:'fang', category:'weapon', volume:5, innate:true},
+            ooze:{name:'ooze', category:'material', volume:1, fluid:true, innate:true},
+            pouch_of_flesh:{name:'pouch of flesh', category:'container', volume:5, inventory:{capacity:2}, innate:true}
+        });
+        done(['fang', 'ooze', 'pouch_of_flesh'].map(id => hc.items.get(id)?.innate ?? null));
+    })));
+    expect(r).toEqual([true, null, null]);
+});

@@ -138,7 +138,7 @@
             if (this.character && !this.characterProblem(this.character)) {
                 this.makeCharacter(core, this.character);
             } else {
-                this.giveBackgroundItems(core); // (as a character of its background would)
+                this.giveTraitItems(core); // (as a character of its background would)
             }
             this.recomputeRanks();
             this.setHp(core, Infinity);

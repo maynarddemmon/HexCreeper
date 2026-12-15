@@ -74,6 +74,11 @@
 	//              or under it and it takes none of that (blood's [1, 5, "crit", "25 +
 	//              con"]: "<name> shrugs off the disease"). A liquid's fluids each roll
 	//              their own.
+	//   innate:    true for what's part of a creature, not carried (Maynard, 12-14: claws,
+	//              teeth, a tail): a trait that gives it puts it in the creature's body
+	//              (hidden, with its blood) while the creature has the trait, and it's
+	//              gone when the trait is (see js/hc/model/Traits.js). Not on a fluid, nor
+	//              on what holds things
 	//   ammo:      {"type", "damage", "penetration"}: what it's shot from (a ranged
 	//              weapon whose ammo has type), and the damage it does (by damage type, as
 	//              a weapon's)

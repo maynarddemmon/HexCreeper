@@ -90,6 +90,10 @@
                    (3% and [1, 3]) if it doesn't say; null, it doesn't
         repairKit  a repair kit's: the id of the skill it's for (Weaponsmithing...), a try
                    at a repair using one up (see Repair.js)
+        innate     whether it's part of a creature, not carried (Maynard, 12-14: claws,
+                   teeth, a tail): a trait's (see Traits.js) goes in the creature's body
+                   (see Bodies.js) while it has the trait, and is gone when it loses it;
+                   never a fluid, nor what holds things (false if not given)
         tool       a digging tool's (a pickaxe, sledgehammer or shovel), what it does
                    better than a weapon, swung (see Digging.js): {solids, fixtures,
                    organic: each {penetration, damage}, what its penetration and damage are
@@ -269,6 +273,7 @@
                 absorbs = entry.absorbs === undefined ? null : parseAbsorbs(entry.absorbs),
                 tool = entry.tool === undefined ? null : parseTool(entry.tool),
                 repairKit = entry.repairKit ?? null,
+                innate = entry.innate ?? false,
                 durability = entry.durability === undefined ?
                     (equip?.slot && stack === 1 ? {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
                     entry.durability === null ? null : parseDurability(entry.durability),
@@ -353,6 +358,8 @@
                         'should be a fluid\'s id, on something that isn\'t a fluid'],
                     ['adjective', adjective === null || (optString(adjective) && !!adjective), 'should be text'],
                     ['loose', !loose || fluid, 'should be on a fluid'],
+                    ['innate', typeof innate === 'boolean' && (!innate || (!fluid && !inventory)),
+                        'should be true or false: not on a fluid, nor what holds things'],
                     ['solubility', solubility === null ? crust === null : nonNeg(solubility) && solubility > 0 && !loose,
                         'should be a number above 0, with a crust, on what isn\'t loose'],
                     ['crust', crust === null ? solubility === null : optString(crust) && !!crust,
@@ -381,7 +388,7 @@
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
                 flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth, solubility, crust,
-                residue:residue && {kind:residue.kind, share:residue.share}
+                residue:residue && {kind:residue.kind, share:residue.share}, innate
             } : null;
         },
         

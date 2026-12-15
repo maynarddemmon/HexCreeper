@@ -26,8 +26,9 @@
     A background (`backgrounds`) is where a creature comes from: a trait of type
     "background" (Maynard, 12-14: see Traits.js; its statsAdj, slotsAdj, trained,
     favored, traits and the rest as any trait's), with what only a background has:
-    "playable" (false if not given) if you can choose it for a character, maybe
-    "species", the ids of the species it can go with (any, if not given), and "items".
+    "playable" (false if not given) if you can choose it for a character, and maybe
+    "species", the ids of the species it can go with (any, if not given). Its "items"
+    are a trait's (Maynard, 12-14: see giveTraitItems).
     A species and a background fit if each allows the other (see backgroundFits).
     
     A creature has backgrounds (piece.backgrounds: [{id, picked}], in order), as a
@@ -40,7 +41,7 @@
     "character", which replaces it: see characterBlock); you pick, in character
     creation. For an enemy, its profile's; picked at random. A pick from fewer than its
     count gets as many as there are. They're among its traits (see Traits.js), and what each gives is rolled
-    and equipped in turn (see giveBackgroundItems). Only picked ones show in a
+    and equipped in turn (see giveTraitItems). Only picked ones show in a
     character sheet's title.
     
     Your pieces are, until character creation, the first playable species (a human)
@@ -192,21 +193,20 @@
             })) : null,
         
         /*  A background as the data has it, made usable: a trait of type "background"
-            (see Traits.parseTrait: Maynard, 12-14), and {playable, species:[ids] or null,
-            items}; or null if it isn't, saying why in at (a Problems: see Check.js). */
+            (see Traits.parseTrait: Maynard, 12-14; its items too), and {playable,
+            species:[ids] or null}; or null if it isn't, saying why in at (a Problems: see
+            Check.js). */
         parseBackground = (entry, id, at = check.problems()) => {
             const trait = pkg.parseTrait(entry, id, at),
-                items = parseItemList(entry.items),
                 // (Each that's wrong, why: see Check.js)
                 ok = at.all(entry, [
                     ['type', entry.type === undefined || entry.type === 'background', 'should be "background", if given'],
                     ['playable', optBool],
-                    ['species', isIds],
-                    ['items', !!items, 'should be ' + parseItemList.says]
+                    ['species', isIds]
                 ]);
             return trait && ok ? {
                 ...trait, type:'background',
-                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, items
+                playable:entry.playable === true, species:entry.species ? [...entry.species] : null
             } : null;
         },
         
@@ -497,13 +497,13 @@
         /*  Makes piece p (yours) character ch (see characterProblem) in block
             (characterBlock, if not given): its species, backgrounds, the skill it trains and
             the one it favors, stats, name and description, at full HP, carrying what its
-            backgrounds give it, with what it can equipped. */
+            traits give it (its backgrounds' too), with what it can equipped. */
         makeCharacter: function(p, ch, block = this.characterBlock()) {
             this.giveProfile(p, undefined, ch.species, this.characterBackgrounds(ch, block));
             if (ch.train) this.trainSkill(p, ch.train);
             if (ch.favor) this.favorSkill(p, ch.favor);
             this.noteFavorBase(p);
-            this.giveBackgroundItems(p);
+            this.giveTraitItems(p);
             p.stats = {...ch.stats};
             p.name = ch.name.trim();
             p.description = ch.description;
@@ -511,16 +511,22 @@
             this.giveNeeds(p);
         },
         
-        /*  Piece p gets what its backgrounds give it (see items), each in turn, equipping
-            what it can of each before the next (as your character does, and enemies, after
-            their own: see giveProfile). */
-        giveBackgroundItems: function(p) {
+        /*  Piece p gets what its traits give it that isn't innate (Maynard, 12-14: its
+            gear; what's innate is in its body, see Traits.bodyItems), each trait in turn
+            (its species', its backgrounds, its profile's, its own: see Traits.js), then
+            more (a list of items: an enemy's profile's own), equipping what it can (its
+            best weapon: see Equipment.js) of all of them at the end (as your character
+            does, and enemies: see giveProfile). */
+        giveTraitItems: function(p, more = []) {
             // (What wears starts worn: an enemy's more than yours, see Durability.js)
-            const worn = p.owner === 'player' ? WORN.background : WORN.enemy;
-            for (const id of this.backgroundIds(p)) {
-                this.rollItems(p, pkg.backgrounds.get(id)?.items ?? [], this.rngFor('items', p.id, 'background', id), worn);
-                this.equipAll(p);
+            const worn = p.owner === 'player' ? WORN.background : WORN.enemy,
+                gear = list => list.filter(e => e.pick || !pkg.items.get(e.kind)?.innate);
+            for (const id of this.traitIds(p)) {
+                const items = gear(pkg.traitById(id)?.items ?? []);
+                if (items.length) this.rollItems(p, items, this.rngFor('items', p.id, 'background', id), worn);
             }
+            this.rollItems(p, more, this.rngFor('items', p.id), worn);
+            this.equipAll(p);
         },
         
         /*  A piece of yours as character ch would be in block (characterBlock, if not
@@ -586,10 +592,9 @@
             p.effects = [];
             p.inventory = {items:[]};
             this.giveBody(p); // (its blood: see Bodies.js)
+            this.bodyItems(p); // (what its traits give that's innate: see Traits.js)
             if (enemy) {
-                this.rollItems(p, profile.items, this.rngFor('items', p.id), WORN.enemy);
-                this.equipAll(p);
-                this.giveBackgroundItems(p);
+                this.giveTraitItems(p, profile.items);
                 this.noteMissiles(p); // (see Attacks.js)
             } else {
                 this.giveNeeds(p);
