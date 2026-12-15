@@ -63,7 +63,7 @@ JS.Packages(file => {
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.traits','hc.warnTraits','hc.durability','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.durability','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -105,11 +105,11 @@ JS.Packages(file => {
         'hc.liquids','hc.Parts','hc.effects','hc.species',
         'hc.EFFECT_SETTLING','hc.EFFECT_RESTING','hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING'
     );
-    file(MODEL_ROOT + 'Traits.js').provides('hc.Traits','hc.traits','hc.isTraitList','hc.warnTraits','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange').requires(
+    file(MODEL_ROOT + 'Traits.js').provides('hc.Traits','hc.traits','hc.isTraitList','hc.warnTraits','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange','hc.parseTrait','hc.traitById','hc.expandTraits','hc.checkTraitLoops').requires(
         'hc.Subtypes','hc.check','hc.Damage','hc.STATS'
     );
     file(MODEL_ROOT + 'Characters.js').provides('hc.Characters','hc.species','hc.backgrounds','hc.enemies').requires(
-        'hc.Subtypes','hc.Damage','hc.Items','hc.isTraitList','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange'
+        'hc.Subtypes','hc.Damage','hc.Items','hc.isTraitList','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange','hc.parseTrait','hc.traitById','hc.expandTraits'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat').requires(
         'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.SKILL_LUCK','hc.SKILL_DODGE'

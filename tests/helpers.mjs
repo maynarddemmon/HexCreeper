@@ -163,7 +163,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
 
 /*  The character tests play: a human urchin (its one background, as the tests' character
     block has it: see test-data.json5), its stats the pair's baseline (the human's
-    typical ones with the urchin's statAdj: see Characters.baselineStats), with its creation
+    base ones with the urchin's statsAdj: see Characters.baselineStats), with its creation
     points (the creationPoints rule, as the tests have it) in int and cha, which no rule uses yet, and
     Polearms trained and favored. All from the
     data, so it can always be created. Tests that depend on its stats read them from the
@@ -177,7 +177,9 @@ export const TEST_CHARACTER = (() => {
             return parent ? {...parent, ...e, stats:{...parent.stats, ...e.stats}} : e;
         },
         species = lineage(entities.species, 'human'),
-        adj = lineage(entities.backgrounds, 'urchin').statAdj ?? {},
+        // (What it adds to each stat's base: the middle of a statsAdj's three, or a number)
+        adj = Object.fromEntries(Object.entries(lineage(entities.backgrounds, 'urchin').statsAdj ?? {})
+            .map(([s, v]) => [s, Array.isArray(v) ? v[1] : v])),
         range = s => {
             const r = species.stats?.[s] ?? [3, 10, 18];
             return {min:r[0], typical:r.length === 3 ? r[1] : Math.round((r[0] + r[1]) / 2), max:r.at(-1)};

@@ -128,7 +128,7 @@
                     // With one of your pieces selected, then how it and the enemy
                     // would do against each other.
                     // (Its traits, by name: see Traits.js; Maynard, 12-14)
-                    const traits = game.traitsOf(at).map(t => t.name).join(', ');
+                    const traits = game.traitsOf(at).filter(t => !t.type).map(t => t.name).join(', ');
                     status = statusLines(enemy.name, enemy.description, traits && i18n('status-traits', traits), formatEffects(at));
                     if (sel?.owner === 'player') {
                         status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),

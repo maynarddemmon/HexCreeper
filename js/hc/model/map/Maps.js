@@ -341,8 +341,12 @@
                         }
                         pkg.species.define(data.species);
                         pkg.backgrounds.define(data.backgrounds);
+                        // (Backgrounds are traits too, one set of ids: none giving itself)
+                        pkg.checkTraitLoops();
                         for (const s of pkg.species.list()) pkg.warnTraits(s.traits, 'Species ' + s.id);
-                        for (const b of pkg.backgrounds.list()) pkg.warnTraits(b.traits, 'Background ' + b.id);
+                        for (const t of [...pkg.traits.list(), ...pkg.backgrounds.list()]) {
+                            pkg.warnTraits(t.traits, (t.type === 'background' ? 'Background ' : 'Trait ') + t.id);
+                        }
                         for (const sp of pkg.species.list()) {
                             for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {
                                 if (!pkg.items.get(kind)) {
@@ -426,6 +430,7 @@
                             }
                             pkg.warnSkills([...b.trained, ...b.favored], 'Background ' + b.id, b.playable);
                         }
+                        for (const t of pkg.traits.list()) pkg.warnSkills([...t.trained, ...t.favored], 'Trait ' + t.id);
                         for (const e of pkg.enemies.list()) {
                             for (const {kind} of pkg.Items.listEntries(e.items)) {
                                 if (!pkg.items.get(kind)) {

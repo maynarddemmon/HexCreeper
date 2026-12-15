@@ -20,7 +20,7 @@
         prone       lying on the ground, slipped or lain down (see Prone.js), till it
                     stands up.
     And by its data:
-        statAdj     {stat:n}: added to the piece's stats while it lasts (see
+        statsAdj    {stat:n}: added to the piece's stats while it lasts (see
                     Needs.statVars).
         defenseAdj  added to the piece's defense while it lasts (see
                     Attacks.defenseOf): off balance, after a fumble (see Combat.fumble).
@@ -48,10 +48,11 @@
         {optString, optBool} = pkg.check;
     
     pkg.effects = new Subtypes('effect', (e, id, at = pkg.check.problems()) => {
-        const statAdj = e.statAdj ?? {};
+        const statsAdj = e.statsAdj ?? {};
         return at.all(e, [
-            ['statAdj', typeof statAdj === 'object' && !Array.isArray(statAdj) &&
-                Object.entries(statAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)), 'should be {stat:number}'],
+            ['statAdj', e.statAdj === undefined, 'is "statsAdj" now'],
+            ['statsAdj', typeof statsAdj === 'object' && !Array.isArray(statsAdj) &&
+                Object.entries(statsAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)), 'should be {stat:number}'],
             ['muted', optBool], ['hidden', optBool], ['sleeps', optBool], ['lasts', optBool],
             ['wakesAt', optString], ['rousableAt', optString],
             ['bloodAlcohol', e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0),
@@ -61,7 +62,7 @@
         ]) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
                 lasts:e.lasts === true,
-                statAdj:{...statAdj}, defenseAdj:e.defenseAdj ?? 0,
+                statsAdj:{...statsAdj}, defenseAdj:e.defenseAdj ?? 0,
                 hurts:e.hurts ?? null, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
                 wakesAt:e.wakesAt || null, rousableAt:e.rousableAt || null
             } : null;
@@ -91,12 +92,12 @@
             if (this.effectOn(p, id)) p.effects = p.effects.filter(e => e.id !== id);
         },
         
-        /*  What piece p's effects add to its stats (see statAdj, above): {stat:n}, for those
+        /*  What piece p's effects add to its stats (see statsAdj, above): {stat:n}, for those
             they change. */
         effectStats: function(p) {
             const out = {};
             for (const e of p.effects ?? []) {
-                for (const [s, n] of Object.entries(pkg.effects.get(e.id)?.statAdj ?? {})) out[s] = (out[s] ?? 0) + n;
+                for (const [s, n] of Object.entries(pkg.effects.get(e.id)?.statsAdj ?? {})) out[s] = (out[s] ?? 0) + n;
             }
             return out;
         },

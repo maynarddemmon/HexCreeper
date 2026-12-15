@@ -23,13 +23,12 @@
     4), or if not given, one with no number ("goblin.webp"). A sub-species has its parent's
     unless it says otherwise (null for none), its own id the name if it doesn't give one.
     
-    A background (`backgrounds`) is where a creature comes from: for now a name and a
-    description, "playable" (false if not given) if you can choose it for a character,
-    and maybe "species", the ids of the species it can go with (any, if not given),
-    "statAdj", "slotAdj" (what it adds to its species' slots, up or down), "items", and
-    "trained" and "favored", the skills it trains and favors (see Skills.js). Later it
-    will give abilities. A species and a
-    background fit if each allows the other (see backgroundFits).
+    A background (`backgrounds`) is where a creature comes from: a trait of type
+    "background" (Maynard, 12-14: see Traits.js; its statsAdj, slotsAdj, trained,
+    favored, traits and the rest as any trait's), with what only a background has:
+    "playable" (false if not given) if you can choose it for a character, maybe
+    "species", the ids of the species it can go with (any, if not given), and "items".
+    A species and a background fit if each allows the other (see backgroundFits).
     
     A creature has backgrounds (piece.backgrounds: [{id, picked}], in order), as a
     background block says: a list of [count, what], what being
@@ -40,7 +39,7 @@
     For a character, `character`'s "backgrounds" (in entities.json5, or a map's own
     "character", which replaces it: see characterBlock); you pick, in character
     creation. For an enemy, its profile's; picked at random. A pick from fewer than its
-    count gets as many as there are. Their statAdjs add up, and what each gives is rolled
+    count gets as many as there are. They're among its traits (see Traits.js), and what each gives is rolled
     and equipped in turn (see giveBackgroundItems). Only picked ones show in a
     character sheet's title.
     
@@ -192,29 +191,22 @@
                 fixed:typeof what === 'string' && what !== '*'
             })) : null,
         
-        /*  A background as the data has it, made usable ({playable, species:[ids] or
-            null, statAdj:{stat:n}, slotAdj, items, trained, favored, traits (a list: see
-            Traits.js)}), or null if it isn't,
-            saying why in at (a Problems: see Check.js). */
+        /*  A background as the data has it, made usable: a trait of type "background"
+            (see Traits.parseTrait: Maynard, 12-14), and {playable, species:[ids] or null,
+            items}; or null if it isn't, saying why in at (a Problems: see Check.js). */
         parseBackground = (entry, id, at = check.problems()) => {
-            const adj = entry.statAdj ?? {},
+            const trait = pkg.parseTrait(entry, id, at),
                 items = parseItemList(entry.items),
                 // (Each that's wrong, why: see Check.js)
                 ok = at.all(entry, [
+                    ['type', entry.type === undefined || entry.type === 'background', 'should be "background", if given'],
                     ['playable', optBool],
                     ['species', isIds],
-                    ['statAdj', isObj(adj) && Object.entries(adj).every(([s, v]) => STATS.includes(s) && Number.isInteger(v)),
-                        'should be {stat:a whole number (below 0 too)}, of the stats: ' + STATS.join(', ')],
-                    ['items', !!items, 'should be ' + parseItemList.says],
-                    ['slotAdj', entry.slotAdj === undefined || Number.isInteger(entry.slotAdj), 'should be a whole number'],
-                    ['trained', isSkillIds],
-                    ['favored', isSkillIds],
-                    ['traits', pkg.isTraitList]
+                    ['items', !!items, 'should be ' + parseItemList.says]
                 ]);
-            return ok ? {
-                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, statAdj:{...adj},
-                slotAdj:entry.slotAdj ?? 0, items, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
-                traits:[...entry.traits ?? []]
+            return trait && ok ? {
+                ...trait, type:'background',
+                playable:entry.playable === true, species:entry.species ? [...entry.species] : null, items
             } : null;
         },
         
@@ -236,15 +228,17 @@
             taken away) gives a base or adjustment, or it doesn't make sense. */
         templateFor = (speciesId, more) => {
             const species = pkg.species.get(speciesId) ?? FALLBACK_SPECIES,
-                lists = more.filter(l => l?.length);
-            if (!lists.some(l => l.some(s => Object.keys(pkg.traits.get(s.replace(/^-*/, ''))?.attrs ?? {}).length))) {
+                lists = more.filter(l => l?.length),
+                // (Each a step at a time, the traits each gives worked in: see Traits.js)
+                steps = lists.map(pkg.expandTraits);
+            if (!steps.some(l => l.some(s => Object.keys(pkg.traitById(s.replace(/^-/, ''))?.attrs ?? {}).length))) {
                 return species;
             }
             let bySpecies = templates.get(pkg.traits.byId);
             if (!bySpecies) templates.set(pkg.traits.byId, bySpecies = new WeakMap());
             let byLists = bySpecies.get(species);
             if (!byLists) bySpecies.set(species, byLists = new Map());
-            const k = JSON.stringify(lists);
+            const k = JSON.stringify(steps);
             if (!byLists.has(k)) {
                 const made = parseSpecies(species.raw ?? {}, species.id, undefined, lists);
                 byLists.set(k, made ? {...species, ...made} : species);
@@ -340,33 +334,24 @@
     
     pkg.Characters = new JS.Module('Characters', {
         /*  The stats a creature of the species with this id and the backgrounds with these
-            ids starts from: the species' base ones (with its backgrounds' traits, and
-            more's, lists of traits: an enemy's profile's, see templateFor), with the
-            backgrounds' statAdjs added, each kept in the species' range. */
+            ids starts from: the species' base ones, with its backgrounds (traits: their
+            statsAdj, Maynard, 12-14) and more's (lists of traits: an enemy's profile's)
+            worked in (see templateFor), each in its range. */
         baselineStats: function(speciesId, backgroundIds, more = []) {
-            const species = templateFor(speciesId, [...backgroundIds.map(id => pkg.backgrounds.get(id)?.traits), ...more]),
-                adjs = backgroundIds.map(id => pkg.backgrounds.get(id)?.statAdj ?? {});
-            return Object.fromEntries(STATS.map(s => {
-                const [min, max] = species.ranges[s],
-                    adj = adjs.reduce((n, a) => n + (a[s] ?? 0), 0);
-                return [s, Math.min(max, Math.max(min, species.base[s] + adj))];
-            }));
+            return {...templateFor(speciesId, [...backgroundIds.map(id => [id]), ...more]).base};
         },
         
         /*  How many stacks piece p can carry, by its kind (the carryCapacity rule's slots:
-            see Items.inventoryLimits): its species' slots (with its traits': see
-            templateOf), with its backgrounds' slotAdj added (not below 0). */
-        slotsOf: function(p) {
-            const adj = (p.backgrounds ?? []).reduce((n, b) => n + (pkg.backgrounds.get(b.id)?.slotAdj ?? 0), 0);
-            return Math.max(0, this.templateOf(p).slots + adj);
-        },
+            see Items.inventoryLimits): its species' slots, with its traits' (its
+            backgrounds' slotsAdj too: see templateOf). */
+        slotsOf: function(p) {return this.templateOf(p).slots;},
         
         /*  Piece p's species as it is for p, with the traits it has from elsewhere (its
             backgrounds', its profile's, its own: Maynard, 12-14) worked into its height,
             slots and stats (see templateFor, Traits.js). */
         templateOf: function(p) {
             return templateFor(p.species, [
-                ...(p.backgrounds ?? []).map(b => pkg.backgrounds.get(b.id)?.traits),
+                ...(p.backgrounds ?? []).map(b => [b.id]),
                 p.owner === 'enemy' ? pkg.enemies.get(p.enemyId ?? DEFAULT_ENEMTY)?.traits : null,
                 p.traits
             ]);
@@ -475,7 +460,7 @@
                 this.creationPoints())) {
                 retval = 'stats';
             } else {
-                const can = this.creationSkills(ids, ch.train);
+                const can = this.creationSkills(ids, ch.train, species.id);
                 if (!pickFits(can.train, ch.train) || !pickFits(can.favor, ch.favor)) retval = 'skills';
             }
             return retval;
@@ -484,9 +469,11 @@
         /*  The skills a character with the backgrounds with these ids can pick in creation
             (see Skills.js), ids in the data's order: {train, favor}. It trains one it isn't
             (not npcOnly, nor innate), then favors one it's trained in, that one (train) or
-            one its backgrounds train, that they don't favor. */
-        creationSkills: function(backgroundIds, train = null) {
-            const {trained, favored} = this.backgroundSkills(backgroundIds),
+            one its traits train (its species' with speciesId, and its backgrounds': see
+            Traits.traitSkills), that they don't favor. */
+        creationSkills: function(backgroundIds, train = null, speciesId = null) {
+            const {trained, favored} = this.traitSkills(this.traitIdsIn([pkg.species.get(speciesId)?.traits,
+                    ...backgroundIds.map(id => [id])])),
                 pickable = pkg.skills.list().filter(s => !s.npcOnly && !s.innate),
                 can = pickable.filter(s => !trained.has(s.id)).map(s => s.id),
                 trains = id => trained.has(id) || (id === train && can.includes(train));
@@ -500,7 +487,7 @@
             can have stat in: [min, max], its baseline value less creationNegAdj to it plus
             creationPosAdj, within the species' range. */
         creationRange: function(speciesId, backgroundIds, stat) {
-            const species = templateFor(speciesId, backgroundIds.map(id => pkg.backgrounds.get(id)?.traits)),
+            const species = templateFor(speciesId, backgroundIds.map(id => [id])),
                 base = this.baselineStats(speciesId, backgroundIds)[stat],
                 [min, max] = species.ranges[stat];
             const {creationNegAdj, creationPosAdj} = this.gameMap.rules;

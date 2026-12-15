@@ -240,25 +240,11 @@
             }
         },
         
-        /*  What the backgrounds with these ids train and favor: {trained:Set, favored:Set}
-            of skill ids (favored ones are trained too). */
-        backgroundSkills: function(ids) {
-            const trained = new Set(), favored = new Set();
-            for (const id of ids) {
-                const b = pkg.backgrounds.get(id);
-                for (const s of b?.trained ?? []) trained.add(s);
-                for (const s of b?.favored ?? []) {
-                    trained.add(s);
-                    favored.add(s);
-                }
-            }
-            return {trained, favored};
-        },
-        
-        /*  Piece p gets the skills its backgrounds train and favor, and profile's ({trained,
-            favored, skills:{id:levels}}: an enemy's), and nothing else. */
+        /*  Piece p gets the skills its traits (its backgrounds too: Maynard, 12-14, see
+            Traits.traitSkills) train and favor, and profile's ({trained, favored,
+            skills:{id:levels}}: an enemy's), and nothing else. */
         giveSkills: function(p, profile) {
-            const {trained, favored} = this.backgroundSkills(this.backgroundIds(p));
+            const {trained, favored} = this.traitSkills(this.traitIds(p));
             p.skills = {};
             for (const id of [...trained, ...profile?.trained ?? []]) this.trainSkill(p, id);
             for (const id of [...favored, ...profile?.favored ?? []]) this.favorSkill(p, id);

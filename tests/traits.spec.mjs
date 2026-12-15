@@ -26,9 +26,10 @@ test('the data: mold and rotten food don\'t hurt goblins, ogres and their like, 
             ids = id => g.speciesTraits(id).map(t => t.id).filter(t => t === 'mold_eater' || t === 'carrion_eater');
         return {
             species:['goblin', 'hobgoblin', 'orc', 'half_orc', 'ogre', 'human'].map(ids),
-            piece:[g.traitIds(gob), g.hasTrait(gob, 'mold_eater'), g.hasTrait(c, 'mold_eater')],
+            piece:[g.traitIds(gob).filter(id => !hc.backgrounds.get(id)), g.hasTrait(gob, 'mold_eater'), g.hasTrait(c, 'mold_eater')],
             resistance:[gob, c].map(p => ['poison.mold', 'poison.rotten'].map(t => g.resistanceFor(p, t))),
-            named:g.traitsOf(gob).map(t => [t.name, !!t.description])
+            // (Not its background, a trait of its own type)
+            named:g.traitsOf(gob).filter(t => !t.type).map(t => [t.name, !!t.description])
         };
     });
     expect(r).toEqual({
@@ -43,26 +44,28 @@ test('the data: mold and rotten food don\'t hurt goblins, ogres and their like, 
 test('a creature has its species\', backgrounds\', profile\'s and own traits, each once; "-id" takes one away, "--id" two', async ({page}) => {
     const r = await page.evaluate(TRY => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            human = hc.species.get('human'), urchin = hc.backgrounds.get(c.backgrounds[0].id);
+            human = hc.species.get('human'), urchin = hc.backgrounds.get(c.backgrounds[0].id),
+            // (Not its backgrounds, traits too: see the test after)
+            traitIds = p => g.traitIds(p).filter(id => !hc.backgrounds.get(id));
         hc.traits.define({...TRY, mold_eater:{name:'Mold Eater', resistance:{'poison.mold':1}}});
         const out = [];
         // (Named twice, had once)
         human.traits = ['tough', 'warded'];
         urchin.traits = ['tough', '-warded'];
-        out.push(g.traitIds(c));
+        out.push(traitIds(c));
         c.traits = ['warded', 'fire_born'];
-        out.push(g.traitIds(c));
+        out.push(traitIds(c));
         // (Two taken away: the species' and the background's)
         c.traits = ['--tough'];
-        out.push(g.traitIds(c));
+        out.push(traitIds(c));
         // (Never below none: taken away, then given, it has it)
         human.traits = [];
         urchin.traits = ['-strong'];
         c.traits = ['strong'];
-        out.push(g.traitIds(c));
+        out.push(traitIds(c));
         // (An enemy's profile's, after its species')
         hc.enemies.get('goblin').traits = ['-carrion_eater', 'tough'];
-        out.push(g.traitIds(g.addPiece('core', 'enemy', 3, 0, null, 'goblin')));
+        out.push(traitIds(g.addPiece('core', 'enemy', 3, 0, null, 'goblin')));
         return out;
     }, TRY);
     expect(r).toEqual([
@@ -95,7 +98,7 @@ test('traits add: resistance, armor; immunities combine as chances; a range is r
             fire, rolled, lost, half, immunity:g.immunityFor(c, 'cold'), resistance:g.resistanceFor(c, 'slashing'),
             armor:g.armorFor(c, 'slashing') - before.armor,
             kid:g.resistanceFor(kid, 'fire'), back:g.resistanceFor(c, 'fire'),
-            loaded:[copy.traitIds(again), copy.resistanceFor(again, 'fire'), copy.immunityFor(again, 'cold')]
+            loaded:[copy.traitIds(again).filter(id => !hc.backgrounds.get(id)), copy.resistanceFor(again, 'fire'), copy.immunityFor(again, 'cold')]
         };
     }, TRY);
     const fire = r.rolled.fire_born.resistance.fire;
@@ -223,4 +226,68 @@ test('the character sheet lists its traits, what each is in a tooltip; an enemy 
         return hc.statusText.statusText('');
     });
     expect(status).toContain(T('status-traits', 'Mold Eater, Carrion Eater'));
+});
+
+test('a background is a trait (Maynard, 12-14): had, looked up and counted as any other, of its own type', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), urchin = c.backgrounds[0].id;
+        return {
+            id:urchin, has:g.hasTrait(c, urchin), type:g.traitsOf(c).find(t => t.id === urchin)?.type,
+            byId:hc.traitById(urchin) === hc.backgrounds.get(urchin),
+            // (Taken away as its own, it's gone)
+            gone:(c.traits = ['-' + urchin], g.hasTrait(c, urchin))
+        };
+    });
+    expect(r).toEqual({id:r.id, has:true, type:'background', byId:true, gone:false});
+});
+
+test('a trait can give others, taken away with it; one that gives itself, by way of others, is an error; a trait\'s id can\'t be a background\'s', async ({page}) => {
+    const errors = [];
+    page.on('console', m => {if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text());});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), urchin = c.backgrounds[0].id;
+        hc.traits.define({
+            mold_eater:{name:'Mold Eater', resistance:{'poison.mold':1}},
+            tough:{name:'Tough', armor:{PHYSICAL:1}},
+            orcish:{name:'Orcish', traits:['mold_eater', 'tough']},
+            half:{name:'Half', traits:['orcish', '-tough']},
+            a:{name:'A', traits:['b']}, b:{name:'B', traits:['a']}, after:{name:'After', traits:['a']},
+            [urchin]:{name:'Not a background'}
+        });
+        hc.checkTraitLoops();
+        const ids = list => (c.traits = list, g.traitIds(c).filter(id => id !== urchin));
+        return {
+            orcish:ids(['orcish']), half:ids(['half']), away:ids(['orcish', '-orcish']), kept:ids(['tough', 'orcish', '-orcish']),
+            armor:(c.traits = ['orcish'], g.armorFor(c, 'slashing')),
+            left:['a', 'b', 'after'].map(id => !!hc.traits.get(id))
+        };
+    });
+    expect(r).toEqual({
+        orcish:['orcish', 'mold_eater', 'tough'], half:['half', 'orcish', 'mold_eater'], away:[], kept:['tough'],
+        armor:1, left:[false, false, true]
+    });
+    expect(errors).toContain('Bad trait a: it gives itself, by way of a > b > a');
+    expect(errors).toContain('Bad trait b: it gives itself, by way of b > a > b');
+    expect(errors.some(e => e.includes('is a background\'s id too'))).toBe(true);
+});
+
+test('traits train and favor skills: a species\', as it\'s made; one gained later, then; lost, what it learned stays', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, human = hc.species.get('human');
+        hc.traits.define({
+            swimmer:{name:'Swimmer', trained:['swimming']}, climber:{name:'Climber', favored:['climbing']},
+            old:{name:'Old', slotAdj:1}
+        });
+        human.traits = ['swimmer'];
+        const p = g.addPiece('core', 'player', 3, 0), urchin = p.backgrounds[0].id,
+            out = {made:[g.isTrained(p, 'swimming'), g.isTrained(p, 'climbing')],
+                creation:g.creationSkills([urchin], null, 'human').train.includes('swimming')};
+        g.gainTrait(p, 'climber');
+        out.gained = [g.isTrained(p, 'climbing'), g.isFavored(p, 'climbing')];
+        g.loseTrait(p, 'climber');
+        out.lost = [g.hasTrait(p, 'climber'), g.isTrained(p, 'climbing'), g.isFavored(p, 'climbing')];
+        out.old = !!hc.traits.get('old');
+        return out;
+    });
+    expect(r).toEqual({made:[true, false], creation:false, gained:[true, true], lost:[false, true, true], old:false});
 });

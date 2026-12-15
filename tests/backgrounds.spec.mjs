@@ -137,9 +137,9 @@ test('the character block: given ones whether they fit or not, picks from fewer 
     const r = await withData(page, () => {
         hc.species.define({human:{name:'Human', playable:true}});
         hc.backgrounds.define({
-            adventurer:{name:'Adventurer', statAdj:{con:1}},
-            urchin:{name:'Urchin', playable:true, statAdj:{dex:1}},
-            soldier:{name:'Soldier', playable:true, statAdj:{str:1, dex:1}},
+            adventurer:{name:'Adventurer', statsAdj:{con:[0, 1, 0]}},
+            urchin:{name:'Urchin', playable:true, statsAdj:{dex:[0, 1, 0]}},
+            soldier:{name:'Soldier', playable:true, statsAdj:{str:[0, 1, 0], dex:[0, 1, 0]}},
             hermit:{name:'Hermit'}
         });
         const g = hc.app.game,
@@ -230,26 +230,27 @@ test('the character sheet names the species and the picked backgrounds; its deta
     await expect(page.getByText(T('dlg-sheet-title-plain', ...title), {exact:true})).toBeVisible();
 });
 
-test('a background adjusts its species\' typical stats: the baseline, kept in the species\' range', async ({page}) => {
+test('a background adjusts its species\' base stats: the baseline, kept in the species\' range; its old statAdj is an error', async ({page}) => {
     const r = await withData(page, () => {
         hc.species.define({
             human:{name:'Human', playable:true},
             gnome:{name:'Gnome', playable:true, stats:{str:[3, 7, 8]}}
         });
         hc.backgrounds.define({
-            smith:{name:'Smith', playable:true, statAdj:{str:2, cha:-2}},
-            bad:{name:'Bad', statAdj:{luck:1}},
-            worse:{name:'Worse', statAdj:{str:1.5}}
+            smith:{name:'Smith', playable:true, statsAdj:{str:[0, 2, 0], cha:[0, -2, 0]}},
+            bad:{name:'Bad', statsAdj:{luck:[0, 1, 0]}},
+            worse:{name:'Worse', statsAdj:{str:[0, 1.5, 0]}},
+            old:{name:'Old', statAdj:{str:1}}
         });
         const g = hc.app.game, p = g.addPiece('core', 'player', 9, 9),
             human = g.baselineStats('human', ['smith']), gnome = g.baselineStats('gnome', ['smith']);
         g.giveProfile(p, undefined, 'human', [{id:'smith', picked:true}]);
         const out = {human:[human.str, human.cha, human.agl], gnome:gnome.str, piece:[p.stats.str, p.stats.cha],
             range:g.creationRange('human', ['smith'], 'str'),
-            bad:[!!hc.backgrounds.get('bad'), !!hc.backgrounds.get('worse')]};
+            bad:[!!hc.backgrounds.get('bad'), !!hc.backgrounds.get('worse'), !!hc.backgrounds.get('old')]};
         g.removePiece(p);
         return out;
     });
     // A gnome's str is at most 8. The range is 2 below and 3 above the baseline (12).
-    expect(r).toEqual({human:[12, 8, 10], gnome:8, piece:[12, 8], range:[10, 15], bad:[false, false]});
+    expect(r).toEqual({human:[12, 8, 10], gnome:8, piece:[12, 8], range:[10, 15], bad:[false, false, false]});
 });

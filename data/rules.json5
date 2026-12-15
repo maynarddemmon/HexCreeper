@@ -745,7 +745,7 @@
 	// no icon, but it shows in the character sheet; "hidden":true: it shows nowhere;
 	// "lasts":true: it doesn't count down, but lasts till the game ends it (prone). What
 	// each does is the game's, by its id (see js/hc/model/Effects.js), and its data's:
-	// "statAdj" ({stat:n}: added to its stats while it lasts) and "hurts" (HP it loses each
+	// "statsAdj" ({stat:n}: added to its stats while it lasts) and "hurts" (HP it loses each
 	// turn, by damage type: {"poison":1}, less its resistance; a harm, as a gas's: see
 	// js/hc/model/Harms.js). Drink (by blood alcohol: see js/hc/model/Liquids.js, Bodies): "bloodAlcohol",
 	// the blood alcohol (%) it starts at (a piece has the highest it's reached); "sleeps"
@@ -803,35 +803,35 @@
 			"name":"Tipsy",
 			"description":"Had a drink: a little clumsy, a little bolder.",
 			"icon":"wine",
-			"statAdj":{"dex":-1, "agl":-1, "wil":-1, "cha":1},
+			"statsAdj":{"dex":-1, "agl":-1, "wil":-1, "cha":1},
 			"bloodAlcohol":0.02
 		},
 		"drunk":{
 			"name":"Drunk",
 			"description":"Had a few: clumsy, slow and foolish.",
 			"icon":"wine",
-			"statAdj":{"dex":-2, "agl":-2, "wil":-2, "int":-1, "wis":-1},
+			"statsAdj":{"dex":-2, "agl":-2, "wil":-2, "int":-1, "wis":-1},
 			"bloodAlcohol":0.08
 		},
 		"smashed":{
 			"name":"Smashed",
 			"description":"Had far too many: can barely stand.",
 			"icon":"wine",
-			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
+			"statsAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
 			"bloodAlcohol":0.11
 		},
 		"passed_out":{
 			"name":"Passed out",
 			"description":"Dead drunk: asleep, and nothing wakes it till it's only tipsy (or drunk, roused).",
 			"icon":"zzz",
-			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
+			"statsAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
 			"bloodAlcohol":0.16, "sleeps":true, "wakesAt":"tipsy", "rousableAt":"drunk"
 		},
 		"alcohol_poisoning":{
 			"name":"Alcohol poisoning",
 			"description":"Drunk past passing out: it loses HP each turn, and can die of it.",
 			"icon":"skull",
-			"statAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
+			"statsAdj":{"dex":-4, "agl":-4, "wil":-4, "int":-4, "wis":-4, "cha":-2},
 			"bloodAlcohol":0.3, "sleeps":true, "wakesAt":"tipsy", "rousableAt":"drunk", "hurts":{"poison":1}
 		},
 		"sleeping":{

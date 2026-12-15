@@ -195,6 +195,9 @@
                 });
         },
         
+        // Piece q's traits that have no type (not its backgrounds: see Traits.js)
+        plainTraits = q => game.traitsOf(q).filter(t => !t.type),
+        
         describePiece = q => ({
             info:[
                 [i18n('sheet-level'), q.level],
@@ -216,9 +219,10 @@
                     return !shown ? '—' : word ? i18n('sheet-need-level', text, word) : text;
                 })()],
                 [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')],
-                // (Its traits, what each is in its tooltip: see Traits.js; Maynard, 12-14)
-                [i18n('sheet-traits'), game.traitsOf(q).map(t => t.name).join(', ') || i18n('sheet-traits-none'),
-                    game.traitsOf(q).map(t => i18n('sheet-trait-tip', t.name, t.description)).join('\n')]
+                // (Its traits, what each is in its tooltip: see Traits.js; Maynard, 12-14. Not
+                // its backgrounds, which are traits of their own type, above)
+                [i18n('sheet-traits'), plainTraits(q).map(t => t.name).join(', ') || i18n('sheet-traits-none'),
+                    plainTraits(q).map(t => i18n('sheet-trait-tip', t.name, t.description)).join('\n')]
             ],
             combat:[
                 [i18n('sheet-hp'), game.hpShown(q) + '/' + game.maxHpShown(q)],
@@ -331,7 +335,7 @@
                     count, choices:choices.map(id => ({id, name:pkg.backgrounds.get(id).name}))
                 })),
                 // (What it can train and favor: see Characters.creationSkills)
-                skills:(species, picked, train) => game.creationSkills(all(species, picked), train),
+                skills:(species, picked, train) => game.creationSkills(all(species, picked), train, species),
                 baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
                 range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
                 points:inRules(() => game.creationPoints()),

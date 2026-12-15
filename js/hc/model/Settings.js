@@ -361,8 +361,8 @@
             rexpr('rallyRefresh', STAT_VARS),
             // What a piece can carry (see Items.js): the most stacks (each its kind's
             // capacity), grams and cubic centimeters, of its level and stats (and the
-            // stacks of its slots too: its species', with its backgrounds' slotAdj: see
-            // Characters.slotsOf).
+            // stacks of its slots too: its species', with its traits' and backgrounds'
+            // slotsAdj: see Characters.slotsOf).
             rexpr('carryCapacity', [...STAT_VARS, 'slots']),
             rexpr('carryWeight', STAT_VARS),
             rexpr('carryVolume', STAT_VARS),

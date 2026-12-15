@@ -18,9 +18,9 @@
 		"goblin":{"name":"Goblin","description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.","height":1.1,"stats":{"str":[4,8,14],"agl":[6,12,18],"con":[4,8,14],"dex":[4,10,16],"int":[3,6,12],"wis":[3,8,14],"wil":[3,6,12],"cha":[3,6,12]},"damage":{"piercing":[1,4]},"traits":["mold_eater","carrion_eater"],"corpse":"small_corpse"}
 	},
 	"backgrounds":{
-		"urchin":{"name":"Urchin","description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.","playable":true,"statAdj":{"dex":1,"wil":1,"int":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]},
-		"reaver":{"name":"Reaver","description":"You've taken what you want by force.","playable":true,"statAdj":{"str":2,"wis":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]},
-		"soldier":{"name":"Soldier","description":"Drilled and hardened in a lord's army.","playable":true,"statAdj":{"str":1,"con":1,"int":-1,"cha":-1},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"short_sword","leather_armor",{"kind":"gold_coin","count":5}]}
+		"urchin":{"name":"Urchin","description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.","playable":true,"statsAdj":{"dex":[0, 1, 0],"wil":[0, 1, 0],"int":[0, -1, 0],"cha":[0, -1, 0]},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]},
+		"reaver":{"name":"Reaver","description":"You've taken what you want by force.","playable":true,"statsAdj":{"str":[0, 2, 0],"wis":[0, -1, 0],"cha":[0, -1, 0]},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"dagger"]},
+		"soldier":{"name":"Soldier","description":"Drilled and hardened in a lord's army.","playable":true,"statsAdj":{"str":[0, 1, 0],"con":[0, 1, 0],"int":[0, -1, 0],"cha":[0, -1, 0]},"items":[{"kind":"canteen","contents":[{"kind":"water","count":[100,1000]}]},"short_sword","leather_armor",{"kind":"gold_coin","count":5}]}
 	},
 	"enemies":{
 		"creeper":{"name":"Creeper","description":"Something that crawls out of the dark.","species":"creeper","hp":4,"xp":4,"morale":0},

@@ -36,13 +36,27 @@
         and kept (p.traitRolls, {id:the trait's values rolled}, saved): one fire-born
         kobold 3 against fire, another 5.
     
-    A list of traits (a species', a background's, a profile's, a piece's own) names each
-    it adds by its id; "-id" takes one away, "--id" two (as many as the dashes). A
-    piece's are those of its species, then its backgrounds' (in order), then its
-    profile's (an enemy's), then its own, counted as they go (never below 0): a trait
-    counted at least once it has, once, however many times it's named (in the order it
-    came to have them: one taken away and given again, last). A sub-species'
-    list follows its parent's (see Subtypes.js). */
+      - Skills it trains and favors ("trained", "favored": as a background's did; see
+        Skills.giveSkills): a creature made with it is trained in them (favored ones
+        too), and one that gains it later is then (see gainTrait); one that loses it
+        keeps what it learned.
+      - Other traits ("traits": a list, see below), that having it gives (Maynard,
+        12-14: an "orcish" trait of what makes an orc); taking it away takes them away
+        too. A loop of them (a trait that gives itself, by way of others) is an error,
+        and those in it are left out (see checkTraitLoops).
+    A trait can have a "type": a background is a trait of type "background" (Maynard,
+    12-14), written in its own table ("backgrounds": see Characters.js, with what only
+    a background has, playable, species and items), but had, looked up and counted as
+    any other: traits and backgrounds are one set of ids (see traitById).
+    
+    A list of traits (a species', a profile's, a trait's, a piece's own) names each it
+    adds by its id; "-id" takes one away, "--id" two (as many as the dashes); each
+    named, with the traits it gives worked in after it (see expand). A piece's are those
+    of its species, then its backgrounds (in order), then its profile's (an enemy's),
+    then its own, counted as they go (never below 0): a trait counted at least once it
+    has, once, however many times it's named (in the order it came to have them: one
+    taken away and given again, last). A sub-species' list follows its parent's (see
+    Subtypes.js). */
 (pkg => {
     'use strict';
     
@@ -96,13 +110,25 @@
                 Math.round((v[0] + rng() * (v[1] - v[0])) * 100) / 100 :
             isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, roll(x, rng)])) : v,
         
-        /*  A trait as the data has it, made usable ({resistance, armor, immunities (by
-            damage type), each or null; ranged: whether any has a range; attrs: the bases
-            and adjustments it gives, as the data has them (see above), {} for none}), or
+        // Whether v is a list of skill ids, if given
+        isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
+        
+        /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
+            immunities (by damage type), each or null; ranged: whether any has a range;
+            attrs: the bases and adjustments it gives, as the data has them (see above),
+            {} for none; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
                 ok = at.all(entry, [
+                    ['type', entry.type === undefined || entry.type === null || typeof entry.type === 'string',
+                        'should be text, if given'],
+                    ['trained', isSkillIds, 'should be a list of skill ids, if given'],
+                    ['favored', isSkillIds, 'should be a list of skill ids, if given'],
+                    ['traits', pkg.isTraitList],
+                    // (Their old names: Maynard, 12-14)
+                    ['statAdj', entry.statAdj === undefined, 'is "statsAdj" now'],
+                    ['slotAdj', entry.slotAdj === undefined, 'is "slotsAdj" now'],
                     ['resistance', isTypeMap(resistance, Number.isFinite), 'should be {damage type:n, or [min, max]}'],
                     ['armor', isTypeMap(armor, Number.isFinite), 'should be {damage type:n, or [min, max]}'],
                     ['immunities', isTypeMap(immunities, n => n >= 0 && n <= 100),
@@ -110,6 +136,8 @@
                     ...attrChecks(entry)
                 ]);
             return ok ? {
+                type:entry.type || null, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
+                traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
@@ -117,13 +145,33 @@
             } : null;
         },
         
+        /*  List (a list of traits: see above) as one step at a time, "id" or "-id": each
+            named, and after it the traits it gives (theirs too, but not round a loop:
+            see checkTraitLoops); one taken away, those it gives taken away, last first,
+            then it, as many times as its dashes. */
+        expand = (list, through = []) => {
+            const out = [];
+            for (const s of list ?? []) {
+                const dashes = /^-*/.exec(s)[0].length, id = s.slice(dashes),
+                    gives = pkg.traitById(id)?.traits,
+                    inner = gives?.length && !through.includes(id) ? expand(gives, [...through, id]) : [];
+                if (!dashes) {
+                    out.push(id, ...inner);
+                } else {
+                    const undo = [...inner].reverse().map(x => x.startsWith('-') ? x.slice(1) : '-' + x);
+                    for (let i = 0; i < dashes; i++) out.push(...undo, '-' + id);
+                }
+            }
+            return out;
+        },
+        
         /*  Counts (a Map, id → n, in the order they came to be had) with list (a list of
             traits: see above) worked in, in order (never below 0: one taken away
             altogether is left out, and given again, comes last); returns counts. */
         countTraits = (counts, list) => {
-            for (const s of list ?? []) {
-                const dashes = /^-*/.exec(s)[0].length, id = s.slice(dashes),
-                    n = Math.max(0, (counts.get(id) ?? 0) + (dashes ? -dashes : 1));
+            for (const s of expand(list)) {
+                const minus = s.startsWith('-'), id = minus ? s.slice(1) : s,
+                    n = Math.max(0, (counts.get(id) ?? 0) + (minus ? -1 : 1));
                 if (n) {
                     counts.set(id, n);
                 } else {
@@ -134,9 +182,48 @@
         },
         
         // The ids of the traits there are with a count in counts, in its order
-        idsOf = counts => [...counts].filter(([id, n]) => n > 0 && pkg.traits.get(id)).map(([id]) => id);
+        idsOf = counts => [...counts].filter(([id, n]) => n > 0 && pkg.traitById(id)).map(([id]) => id);
     
     pkg.traits = new Subtypes('trait', parseTrait);
+    
+    /*  A trait as the data has it, made usable (see parseTrait): for backgrounds,
+        traits of their own type (see Characters.js). */
+    pkg.parseTrait = parseTrait;
+    
+    /*  A list of traits (see above) as one step at a time (see expand): "id" or "-id". */
+    pkg.expandTraits = list => expand(list);
+    
+    /*  The trait with this id, of any type: a trait's, or a background's (one set of
+        ids: see above), or undefined. */
+    pkg.traitById = id => pkg.traits.get(id) ?? pkg.backgrounds?.get(id);
+    
+    /*  Leaves out (with an error) the traits and backgrounds that give themselves, by
+        way of the traits they give (see above), and warns of ids that are both a trait
+        and a background (the trait's wins). */
+    pkg.checkTraitLoops = () => {
+        const sets = [pkg.traits, pkg.backgrounds],
+            bad = new Map(),    // id → why
+            visit = (id, path) => {
+                if (path.includes(id)) {
+                    // (Each in the loop, said from it round)
+                    const loop = path.slice(path.indexOf(id));
+                    loop.forEach((l, i) => {
+                        if (!bad.has(l)) bad.set(l, 'it gives itself, by way of ' + [...loop.slice(i), ...loop.slice(0, i), l].join(' > '));
+                    });
+                    return;
+                }
+                for (const s of pkg.traitById(id)?.traits ?? []) visit(s.replace(/^-*/, ''), [...path, id]);
+            };
+        for (const t of pkg.traits.list()) {
+            if (pkg.backgrounds.get(t.id)) console.warn('Trait', t.id, 'is a background\'s id too: a trait and a background can\'t share one');
+        }
+        for (const set of sets) for (const t of set.list()) visit(t.id, []);
+        for (const [id, why] of bad) {
+            const set = sets.find(s => s.get(id));
+            console.error('Bad ' + set.kind, id + ':', why);
+            set.byId.delete(id);
+        }
+    };
     
     /*  What's wrong with the bases and adjustments (see above) entry gives (a trait or a
         species), as the entries for a Problems' all (see Check.js). */
@@ -158,7 +245,7 @@
         const own = countTraits(new Map(), entry.traits), all = new Map(own);
         for (const l of more) countTraits(all, l);
         const ids = idsOf(all),
-            attrs = id => pkg.traits.get(id).attrs,
+            attrs = id => pkg.traitById(id).attrs,
             // (Under its own: its species' traits; over them: the rest)
             layers = [...ids.filter(id => own.has(id)).map(attrs), entry, ...ids.filter(id => !own.has(id)).map(attrs)],
             adjs = [entry, ...ids.map(attrs)],
@@ -200,17 +287,17 @@
     pkg.warnTraits = (list, whose) => {
         for (const s of list ?? []) {
             const id = s.replace(/^-*/, '');
-            if (!pkg.traits.get(id)) console.warn(whose, 'names trait', id, 'which there is none of');
+            if (!pkg.traitById(id)) console.warn(whose, 'names trait', id, 'which there is none of');
         }
     };
     
     pkg.Traits = new JS.Module('Traits', {
         /*  The lists of traits piece p's come from (see above), in order: its species',
-            its backgrounds', its profile's (an enemy's), its own. */
+            its backgrounds (each a trait), its profile's (an enemy's), its own. */
         traitLists: function(p) {
             return [
                 pkg.species.get(p.species)?.traits,
-                ...(p.backgrounds ?? []).map(b => pkg.backgrounds.get(b.id)?.traits),
+                ...(p.backgrounds ?? []).map(b => [b.id]),
                 p.owner === 'enemy' ? pkg.enemies.get(p.enemyId ?? 'creeper')?.traits : null,
                 p.traits
             ].filter(l => l?.length);
@@ -237,7 +324,7 @@
         /*  The trait with this id, its values (see above) as they were rolled for piece p
             (rolled now, and kept, if they weren't). */
         rolledTrait: function(p, id) {
-            const t = pkg.traits.get(id);
+            const t = pkg.traitById(id);
             if (!t?.ranged) return t;
             let rolled = p.traitRolls?.[id];
             if (!rolled) {
@@ -255,10 +342,18 @@
         
         /*  Piece p gains the trait with this id, as its own (if it has it already, it
             has it as it was); or loses one (see above: "-id" in its own list). Its stats
-            go up or down as far as its base ones do (Maynard, 12-14: see changeTraits). */
+            go up or down as far as its base ones do (Maynard, 12-14: see changeTraits);
+            gaining, it's trained in (and favors) what the traits it didn't have train
+            (and favor: see traitSkills); losing, it keeps what it learned. */
         gainTrait: function(p, id) {
+            const had = new Set(this.traitIds(p));
             this.changeTraits(p, () => {p.traits = [...p.traits ?? [], id];});
-            this.rolledTrait(p, id);
+            const now = this.traitIds(p).filter(t => !had.has(t)), {trained, favored} = this.traitSkills(now);
+            for (const t of now) this.rolledTrait(p, t);
+            if (p.skills) {
+                for (const s of trained) this.trainSkill(p, s);
+                for (const s of favored) this.favorSkill(p, s);
+            }
         },
         loseTrait: function(p, id) {this.changeTraits(p, () => {p.traits = [...p.traits ?? [], '-' + id];});},
         
@@ -278,7 +373,29 @@
             the data has them (ranges and all): [{id, name, description, ...}]. For
             describing the species. */
         speciesTraits: function(speciesId) {
-            return idsOf(countTraits(new Map(), pkg.species.get(speciesId)?.traits)).map(id => pkg.traits.get(id));
+            return this.traitIdsIn([pkg.species.get(speciesId)?.traits]).map(pkg.traitById);
+        },
+        
+        /*  The ids of the traits these lists (see above) come to, in order, each once. */
+        traitIdsIn: function(lists) {
+            const counts = new Map();
+            for (const l of lists) countTraits(counts, l);
+            return idsOf(counts);
+        },
+        
+        /*  What the traits with these ids train and favor: {trained:Set, favored:Set} of
+            skill ids (favored ones are trained too). */
+        traitSkills: function(ids) {
+            const trained = new Set(), favored = new Set();
+            for (const id of ids) {
+                const t = pkg.traitById(id);
+                for (const s of t?.trained ?? []) trained.add(s);
+                for (const s of t?.favored ?? []) {
+                    trained.add(s);
+                    favored.add(s);
+                }
+            }
+            return {trained, favored};
         },
         
         /*  What piece p's traits give, by damage type, for field (resistance, armor,
