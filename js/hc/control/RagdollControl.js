@@ -366,12 +366,18 @@
                 moveTo's): into what's there, if that holds things and it fits (Maynard,
                 12-15: a container fills by default), else equipped there, in its place;
                 if neither, why it doesn't fit in it. */
-            slotPlan = (info, ref) => {
+            slotPlan = (info, ref, replace = false) => {
                 const there = snap.items.get(snap.doll.use.get(ref));
-                // (What's in a shop is only equipped there: bought, see equipTo)
-                if (there && there.id !== info.id && there.stores && info.actions.buy == null) {
+                // (What's in a shop is only equipped there: bought, see equipTo. With replace,
+                // one thing, not a stack, is equipped there in place of what's there: Maynard,
+                // 12-16, Shift as it's dropped)
+                if (there && there.id !== info.id && there.stores && info.actions.buy == null && !(replace && !info.stack)) {
                     const into = moveTo(info, there.id);
-                    if (!into.problem) return into;
+                    if (!into.problem) {
+                        // (Saying Shift would equip it there instead, if it would)
+                        if (!info.stack && !equipTo(info, ref).problem) into.hint = i18n('rag-shift-replace', there.name);
+                        return into;
+                    }
                     const equip = equipTo(info, ref);
                     return equip.problem ? into : equip;
                 }
@@ -403,7 +409,7 @@
                 p carries, see carryPlan), as moveTo's; or null if there's nothing there. What's
                 in a shop goes only to what p carries, bought, or onto a box, bought and
                 equipped (Maynard, 12-16: see equipTo). */
-            planFor = (info, key) => {
+            planFor = (info, key, replace = false) => {
                 const i = key.indexOf(':'), type = i < 0 ? key : key.slice(0, i), v = key.slice(i + 1);
                 let plan = null;
                 if (key === 'holder:piece') {
@@ -411,7 +417,7 @@
                 } else if (info.actions.buy != null && type !== 'slot') {
                     plan = null;
                 } else if (type === 'slot') {
-                    plan = slotPlan(info, v);
+                    plan = slotPlan(info, v, replace);
                 } else if (type === 'hex') {
                     const ground = snap.hexes.find(h => h.dir === +v)?.ground;
                     plan = ground ? moveTo(info, ground) : null;
@@ -424,10 +430,11 @@
             },
             
             /*  A plan's feedback, for the thing info is: {ok, warn (something comes off for
-                it), text (what it would do, and for how many points: its tooltip)}. */
+                it), text (what it would do, and for how many points: its tooltip; what Shift
+                would do instead, if it says)}. */
             feedback = (info, plan) => plan.problem ? {ok:false, warn:false, text:why(plan.problem, info.item)} : {
                 ok:true, warn:plan.notes.length > 0,
-                text:[i18n('rag-tip', plan.text(info.name), cost(plan.cost)), ...plan.notes].join(' ')
+                text:[i18n('rag-tip', plan.text(info.name), cost(plan.cost)), ...plan.notes, plan.hint ?? ''].join(' ').trim()
             };
         
         return {
@@ -460,16 +467,16 @@
             
             /*  What dropping the thing id on the target key names would do: its feedback
                 (see feedback), or null. */
-            target:(id, key) => {
-                const info = snap?.items.get(id), plan = info ? planFor(info, key) : null;
+            target:(id, key, replace = false) => {
+                const info = snap?.items.get(id), plan = info ? planFor(info, key, replace) : null;
                 return plan ? feedback(info, plan) : null;
             },
             
             /*  Drops the thing id on the target key names (see planFor), no more than count
                 of a stack, if given: {done (whether it did), text (what it did, or why it
                 couldn't, in words)}. */
-            drop:(id, key, count) => {
-                const info = snap?.items.get(id), plan = info ? planFor(info, key) : null;
+            drop:(id, key, count, replace = false) => {
+                const info = snap?.items.get(id), plan = info ? planFor(info, key, replace) : null;
                 if (!plan) return {done:false, text:''};
                 if (plan.problem) return {done:false, text:why(plan.problem, info.item)};
                 // (Of a stack, how many go: no more than count, nor than fit)

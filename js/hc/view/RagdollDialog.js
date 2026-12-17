@@ -334,6 +334,15 @@
             root.addEventListener('pointerdown', e => self._pointerDown(e));
             self._onMove = e => self._pointerMove(e);
             self._onUp = e => self._pointerUp(e);
+            // (Shift, pressed or let go while something's dragged or moved, changes what its
+            // tip says: Maynard, 12-16, one thing on a box equipped in place of a container)
+            self._onShift = e => {
+                const down = e.type === 'keydown';
+                if (e.key !== 'Shift' || self._shift === down) return;
+                self._shift = down;
+                const at = self._tipAt;
+                if (at && (self._drag || self._moving != null)) self._feedbackTip(at.key, at.x, at.y);
+            };
             self._els.stage.addEventListener('pointerleave', () => {
                 if (!self._drag) self._hideTip();
             });
@@ -387,6 +396,8 @@
             document.body.append(self._ghost, self._tip);
             globalThis.addEventListener('pointermove', self._onMove, true);
             globalThis.addEventListener('pointerup', self._onUp, true);
+            globalThis.addEventListener('keydown', self._onShift, true);
+            globalThis.addEventListener('keyup', self._onShift, true);
             self.setTitle(opts.title);
             self.refresh();
         },
@@ -396,6 +407,8 @@
             cancelAnimationFrame(this._raf);
             globalThis.removeEventListener('pointermove', this._onMove, true);
             globalThis.removeEventListener('pointerup', this._onUp, true);
+            globalThis.removeEventListener('keydown', this._onShift, true);
+            globalThis.removeEventListener('keyup', this._onShift, true);
             this._ghost.remove();
             this._tip.remove();
             this.callSuper(ignoreRestoreFocus);
@@ -1193,10 +1206,13 @@
         /** @private Moves the thing id to the target key names: a stack, as many as you
             choose (see QuantityDialog), or with all (Shift), all that fit. */
         _moveTo: function(id, key, all) {
+            // (Shift: all of a stack; one thing, on a box, in place of what's there, Maynard,
+            // 12-16, not into it)
             const self = this, {quantityTo, drop} = self._opts,
                 q = all ? null : quantityTo(id, key),
+                replace = all && !self._snap.items.get(id)?.stack,
                 done = count => {
-                    const r = drop(id, key, count);
+                    const r = drop(id, key, count, replace);
                     if (self.visible && !r.done) self.refresh();
                 };
             self._moving = null;
@@ -1270,13 +1286,18 @@
         
         _hideTip: function() {
             this._tip.style.display = 'none';
+            this._tipAt = null;
         },
         
         /** @private The feedback for the target key names, as a tip by (x, y). */
         _feedbackTip: function(key, x, y) {
-            const r = this._fb?.get(key);
+            // (With Shift, one thing on a box: what it would do in place of what's there)
+            const id = this._drag?.id ?? this._moving,
+                r = this._shift && id != null && key.startsWith('slot:') && !this._snap.items.get(id)?.stack ?
+                    this._opts.target(id, key, true) : this._fb?.get(key);
             if (r) {
                 this._showTip(x, y, r.text, r.ok ? (r.warn ? 'warn' : 'ok') : 'bad');
+                this._tipAt = {key, x, y};
             } else {
                 this._hideTip();
             }
@@ -1329,6 +1350,7 @@
             over the canvas, what's under the pointer, in words. */
         _pointerMove: function(e) {
             const self = this, press = self._press;
+            self._shift = e.shiftKey;
             if (press && !self._drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_START) {
                 const info = self._snap.items.get(press.id);
                 self._drag = {id:press.id};

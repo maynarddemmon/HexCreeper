@@ -736,3 +736,34 @@ test('a shop\'s thing dropped on a box is bought and equipped there (Maynard, 12
     expect(keys).not.toContain('holder:piece');
     await page.mouse.up();
 });
+
+test('Shift, as one thing is dropped on a box with a container, equips it there in its place (Maynard, 12-16), the tip saying so as Shift is pressed; without it, it goes in; a stack with Shift goes in, all of it', async ({page}) => {
+    await setUp(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), small = give('small_backpack'), quiver = give('quiver');
+        g.equipAll(c);
+        return {small:small.id, quiver:quiver.id, quiverAt:[...quiver.at][0], big:lay('backpack').id, arrows:lay('arrow', 12).id};
+    });
+    await page.keyboard.press('i');
+    const PACK = 'doll/chest/back|back.pack|0', row = id => page.locator(`.hc-rag-area.hex-items .hc-rag-lrow[data-item="${id}"]`),
+        tip = page.locator('.hc-rag-tip');
+    // Over the small backpack's box: into it, Shift saying it'd go there in its place; pressed, the tip says so
+    await dragTo(page, row(ids.big), box(page, PACK), {hold:true});
+    await expect(tip).toContainText(T('rag-shift-replace', 'small backpack'));
+    await page.keyboard.down('Shift');
+    await expect(tip).toContainText(T('rag-to-equip', 'backpack', 'back'));
+    await expect(tip).not.toContainText(T('rag-shift-replace', 'small backpack'));
+    await page.keyboard.up('Shift');
+    await expect(tip).toContainText(T('rag-shift-replace', 'small backpack'));
+    // Dropped with Shift: worn there, the small one off it
+    await page.keyboard.down('Shift');
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await expect.poll(() => whereIs(page, ids.big)).toEqual(['piece', [PACK]]);
+    expect((await whereIs(page, ids.small))[1]).not.toContain(PACK);
+    // A stack with Shift, onto the quiver's box: all of it into the quiver, which stays worn
+    await dragTo(page, row(ids.arrows), box(page, ids.quiverAt), {shift:true});
+    await expect.poll(() => whereIs(page, ids.arrows).then(w => w?.[0])).toBe(ids.quiver);
+    expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item.count, ids.arrows)).toBe(12);
+    expect((await whereIs(page, ids.quiver))[1]).toEqual([ids.quiverAt]);
+});

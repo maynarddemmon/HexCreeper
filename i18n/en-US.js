@@ -599,6 +599,7 @@ myt.I18N.setDictionary({
 "rag-to-drop":"Drop $0 here",
 "rag-to-put":"Put $0 $1",
 "rag-to-take":"Take $0",
+"rag-shift-replace":"(Shift: here, in place of the $0.)",
 "rag-to-stow":"Put $0 away",
 "rag-to-unequip":"Unequip $0, and put it away",
 "rag-to-buy":"Buy $0 ($1 gold)",
