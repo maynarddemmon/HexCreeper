@@ -271,6 +271,8 @@
                     draw();
                 },
                 statMax:stat => game.statRange(p, stat)[1],
+                // (What a point up costs climbs: Maynard, 12-18, see Combat.statPointCost)
+                statCost:adds => game.statAddsCost(p, adds),
                 describe:describePiece,
                 // (What its needs and its load do to its stats: see Needs.statVars)
                 needsStats:q => {
@@ -339,6 +341,7 @@
                 baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
                 range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
                 points:inRules(() => game.creationPoints()),
+                cost:(species, picked, stats) => inRules(() => game.creationCost(species, all(species, picked), stats)),
                 preview:ch => inRules(() => {
                     const q = game.characterPiece(ch, block);
                     q.ap = game.apMax(q);
@@ -416,9 +419,10 @@
                 {
                     id:'sheet',
                     label:() => i18n('btn-sheet'),
-                    tip:() => i18n(game.hasChoices(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
+                    // (Lit while it has points to spend, skill points too: Maynard, 12-18)
+                    tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
                     enabled:() => !!sel(),
-                    attention:() => game.hasChoices(sel()),
+                    attention:() => game.hasPointsToSpend(sel()),
                     run:() => openSheet(sel())
                 },{
                     id:'inventory',

@@ -2,6 +2,9 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-18
+- **Stat points cost more the higher a stat goes** (Maynard): a new `statCost` rule, of `newValue` and `base`: a point up costs 1 up to 2 above the stat's base, then 1 more for every 2 (1, 1, 2, 2, 3, 3...); at creation too, where lowering a stat gives back what raising it again would. A character starts with 4 stat points (`creationPoints`, was 2) and needn't spend them to be created, nor all of them when levelling: what's left is kept, to spend any time. `creationNegAdj` and `creationPosAdj` limit a stat's value, as before. The Character menu item pulses for skill points as well as stat points.
+
 ## 2026-12-16
 - **Shift to replace** (Maynard): one thing (not a stack) dropped with Shift on a box holding a container is worn or held there in the container's place instead of going into it (a backpack onto a small backpack's box). Its tip says so, and changes as Shift is pressed. Shift with a stack still moves all of it.
 - **Scabbards, a holster, rings and a brooch** (Maynard): a small scabbard (a dagger or a short sword, a dagger thrown straight from it) hangs from a belt, or goes on an ankle or the back; a large one (a long sword) on a belt or the back; a huge scabbard (a greatsword) and a crossbow holster only on the back, in its slot or the pack's. Drawing from a sheath, and putting back in it, costs 0.4 of the equip cost (`equipFactor`), and what was drawn from one goes back in it when it's put away. Every background's dagger now comes in a small scabbard. A new jewelry category, which doesn't wear: silver and gold rings for a hand's ring slot, and a brooch for a robe's. The general store stocks scabbards (sometimes a huge one), sometimes a holster, a silver ring or a brooch, and buys jewelry; a gold ring turns up in chests. Each has its own icon.

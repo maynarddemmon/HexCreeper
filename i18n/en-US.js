@@ -91,7 +91,7 @@ myt.I18N.setDictionary({
 "tip-log":"Show or hide the combat log. (K)",
 "btn-sheet":"Character",
 "tip-sheet":"The selected piece's character sheet: its stats, and what they make it.",
-"tip-sheet-points":"The selected piece has stat points to spend, or a skill to favor: open its character sheet.",
+"tip-sheet-points":"The selected piece has stat or skill points to spend, or a skill to favor: open its character sheet.",
 "btn-inventory":"Inventory",
 "tip-to-inventory":"What this piece carries (its Inventory).",
 "tip-to-sheet":"This piece's character sheet.",

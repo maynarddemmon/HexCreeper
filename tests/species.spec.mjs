@@ -132,10 +132,11 @@ test('stat points can\'t take a stat over its species\' max, and the sheet\'s + 
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         c.stats.str = 17;
-        c.statPoints.available = 2;
+        // (18, 8 above its base of 10, costs 4: Maynard, 12-18, the statCost rule)
+        c.statPoints.available = 6;
         return [g.statRange(c, 'str'), g.spendStatPoints(c, {str:2}), g.spendStatPoints(c, {str:1}), c.stats.str, c.statPoints.available];
     });
-    expect(r).toEqual([[3, 18], false, true, 18, 1]);
+    expect(r).toEqual([[3, 18], false, true, 18, 2]);
     await page.evaluate(() => {
         hc.app.game.selectedId = hc.app.game.playerCoreId;
     });

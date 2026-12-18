@@ -35,8 +35,11 @@
     
     Stat points: each level up gives a piece the statPointsPerLevel rule's points to
     spend on its stats (and skill points: see Skills.js) (piece.statPoints: {available, spent}, spent being all it has
-    spent in all). The character sheet spends them (see spendStatPoints); a stat can only
-    go up by them, never down.
+    spent in all); your character starts with the creationPoints rule's (Maynard, 12-18:
+    see Characters.makeCharacter). The character sheet spends them when you like (see
+    spendStatPoints), each point up a stat costing the statCost rule's (see
+    statPointCost: more the further above its base it goes); a stat can only go up by
+    them, never down (but at creation: see Characters.creationCost).
     
     What happens is kept in the combat log (Game.combatLog, the last LOG_MAX entries, not
     saved), as plain data for the view to put into words: {turn, kind, ...}, kind one of
@@ -762,16 +765,40 @@
             this.updateMaxHp(p);
         },
         
-        /*  Your piece p spends stat points: adds, {stat:n}, says how many on each stat (none
-            below 0, none taking a stat over its species' max, and in all no more than it
-            has available). Its max HP, its needs and the rest follow its stats. Returns
-            whether it did. */
+        /*  What raising a stat to value costs in stat points, its base (its species' with
+            its traits': see Characters.templateOf) being base: the statCost rule's, of
+            newValue and base (Maynard, 12-18), rounded down, at least 1. */
+        statPointCost: function(value, base) {
+            return Math.max(1, Math.floor(this.rule('statCost', {newValue:value, base})) || 0);
+        },
+        
+        /*  What taking a stat whose base is base from the value from to to costs: each point
+            up, what raising it to that costs (see statPointCost); each point down (at
+            creation only: see Characters.creationCost), what raising it back would,
+            given back (less than 0). */
+        statChangeCost: function(base, from, to) {
+            let n = 0;
+            for (let v = from + 1; v <= to; v++) n += this.statPointCost(v, base);
+            for (let v = from; v > to; v--) n -= this.statPointCost(v, base);
+            return n;
+        },
+        
+        /*  What putting adds ({stat:n}) into piece p's stats would cost, in stat points. */
+        statAddsCost: function(p, adds) {
+            const base = this.templateOf(p).base;
+            return Object.entries(adds).reduce((n, [s, v]) => n + this.statChangeCost(base[s], p.stats[s], p.stats[s] + v), 0);
+        },
+        
+        /*  Your piece p spends stat points: adds, {stat:n}, says how many points up each
+            stat goes (none below 0, none taking a stat over its species' max, and costing
+            in all no more than it has available: see statAddsCost). Its max HP, its needs
+            and the rest follow its stats. Returns whether it did. */
         spendStatPoints: function(p, adds) {
-            const entries = Object.entries(adds),
-                total = entries.reduce((n, [, v]) => n + v, 0);
+            const fine = p?.owner === 'player' && this.pieces.has(p.id) && Object.entries(adds)
+                    .every(([s, v]) => STATS.includes(s) && isNatNum(v) && p.stats[s] + v <= this.statRange(p, s)[1]),
+                total = fine ? this.statAddsCost(p, adds) : Infinity;
             let retval = false;
-            if (p?.owner === 'player' && this.pieces.has(p.id) && total <= p.statPoints.available &&
-                entries.every(([s, v]) => STATS.includes(s) && isNatNum(v) && p.stats[s] + v <= this.statRange(p, s)[1])) {
+            if (total <= p.statPoints.available) {
                 this.changeStats(p, adds);
                 p.statPoints.available -= total;
                 p.statPoints.spent += total;
