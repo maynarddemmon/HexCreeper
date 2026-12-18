@@ -55,15 +55,24 @@
 		
 		// Character Creation //////////////////////////////////////////////////////////////////////
 		
-		// The number of points provided at creation for spending on stats.
-		"creationPoints":2,
+		// The number of stat points a character starts with, to spend on its stats when it
+		// likes: at creation, or later (Maynard, 12-18: it needn't spend them to be created).
+		"creationPoints":4,
 		
 		// The most a stat can be reduced from its base during creation to obtain stat points to 
-		// be spent on other stats.
+		// be spent on other stats (a stat's value, not the points: each point down gives back
+		// what raising it there again would cost).
 		"creationNegAdj":2,
 		
-		// The most a stat can be raised from its base during creation by spending stat points on it.
+		// The most a stat can be raised from its base during creation by spending stat points on
+		// it (a stat's value, not the points spent on it).
 		"creationPosAdj":3,
+		
+		// What raising a stat to newValue costs in stat points, its base being base (its
+		// species' with its traits'): 1 a point up to 2 above its base, then 1 more for every
+		// 2 (Maynard, 12-18: 1, 1, 2, 2, 3, 3...); at least 1, below its base too. At creation
+		// and after.
+		"statCost":"Math.max(1, Math.ceil((newValue - base) / 2))",
 		
 		
 		// XP and Leveling /////////////////////////////////////////////////////////////////////////

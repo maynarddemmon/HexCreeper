@@ -315,6 +315,13 @@
             return p?.owner === 'player' && (p.statPoints?.available > 0 || this.favorSlots(p) > 0);
         },
         
+        /*  Whether piece p (yours) has anything to spend on its character sheet (Maynard,
+            12-18: the piece menu's Character lit while it has): stat points, skill points,
+            or a skill to favor (see hasChoices). */
+        hasPointsToSpend: function(p) {
+            return this.hasChoices(p) || (p?.owner === 'player' && p.skillPoints?.available > 0);
+        },
+        
         /*  The ids of the skills piece p could train with points: not trained (nor innate),
             and for yours, not npcOnly; in the data's order. */
         trainableSkills: function(p) {

@@ -423,9 +423,10 @@
         // DESCRIPTION_MAX), a playable species, a pick for each of its block's picks (see
         // characterBlock), and its stats: from its baseline (its species' base ones
         // with all its backgrounds' adjustments: see baselineStats), each at most
-        // creationNegAdj below and
-        // creationPosAdj above (and in its species' range), and creationPoints more in all
-        // (lowering one gives a point to raise another).
+        // creationNegAdj below and creationPosAdj above (its value, not the points: and in
+        // its species' range), costing no more than the creationPoints it starts with (see
+        // creationCost: lowering one gives points to raise another). What it doesn't
+        // spend it keeps, to spend when it likes (Maynard, 12-18: see makeCharacter).
         
         /*  What's wrong with character ch ({name, description, species, backgrounds (the
             ids picked), stats, train, favor}) in block (characterBlock, if not given): ''
@@ -450,8 +451,7 @@
             } else if (!(ch.stats && STATS.every(s => {
                 const [min, max] = this.creationRange(species.id, ids, s);
                 return isIntBetween(ch.stats[s], min, max);
-            }) && STATS.reduce((n, s) => n + ch.stats[s] - this.baselineStats(species.id, ids)[s], 0) ===
-                this.creationPoints())) {
+            }) && this.creationCost(species.id, ids, ch.stats) <= this.creationPoints())) {
                 retval = 'stats';
             } else {
                 const can = this.creationSkills(ids, ch.train, species.id);
@@ -474,8 +474,18 @@
             return {train:can, favor:pickable.filter(s => trains(s.id) && !favored.has(s.id)).map(s => s.id)};
         },
         
-        /*  The stat points to spend creating a character. */
+        /*  The stat points a character starts with, to spend creating it or later. */
         creationPoints: function() {return Math.max(0, Math.round(this.gameMap.rules.creationPoints)) || 0;},
+        
+        /*  What a created character of the species and backgrounds with these ids having
+            stats costs, in stat points: each stat's change from its baseline (see
+            baselineStats, Combat.statChangeCost: a point up costing the statCost rule's,
+            a point down giving back what raising it back would), less than 0 if more are
+            lowered than raised. */
+        creationCost: function(speciesId, backgroundIds, stats) {
+            const base = this.baselineStats(speciesId, backgroundIds);
+            return STATS.reduce((n, s) => n + this.statChangeCost(base[s], base[s], stats[s]), 0);
+        },
         
         /*  The range a created character of the species and backgrounds with these ids
             can have stat in: [min, max], its baseline value less creationNegAdj to it plus
@@ -499,6 +509,9 @@
             this.noteFavorBase(p);
             this.giveTraitItems(p);
             p.stats = {...ch.stats};
+            // (The points it didn't spend, to spend later: Maynard, 12-18)
+            const spent = this.creationCost(p.species, this.backgroundIds(p), p.stats);
+            p.statPoints = {available:Math.max(0, this.creationPoints() - spent), spent:Math.max(0, spent)};
             p.name = ch.name.trim();
             p.description = ch.description;
             this.giveVitals(p);

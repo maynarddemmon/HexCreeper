@@ -349,14 +349,16 @@
         Close: no checkboxes.
         
         Levelling (show, with stat points to spend: see Combat.js): the points left, and +
-        and − on each stat to put a point in or take one back (never below what it was
-        when the sheet opened, nor above its species' max). With skill points (see
+        and − on each stat to raise it a point or lower it back (never below what it was
+        when the sheet opened, nor above its species' max), a point up costing what the
+        statCost rule says (Maynard, 12-18: more the further above its base; + disabled
+        when there aren't enough left). With skill points (see
         Skills.js), what's left of them, + and − on each skill it's trained in (a level
         bought, or back), and Trained on one it isn't, to train it (unchecked again, its
         training, levels and favoring go back); with a skill to favor, Favored on one it's
         trained in. Each only as far as the game allows (see Skills.skillPlanProblem).
-        Confirm, once every stat point is in (skill points can be kept), spends them;
-        Cancel puts them all back.
+        Confirm spends what's put in (Maynard, 12-18: the rest are kept, stat points as
+        skill points are); Cancel puts them all back.
         
         Creating (create): your character for a new game: a name, a description, a
         species (from the playable ones: one with a pick it has nothing to pick from is
@@ -370,8 +372,9 @@
         if what was favored can't be), and the stats, from the species'
         base ones with its backgrounds' adjustments (again whenever the species or a
         background changes), + and − on each (lowering one
-        gives a point back), within what creation allows (see Characters.characterProblem).
-        Confirm, once it has a name and every point is in, makes it; Cancel doesn't.
+        gives points back), within what creation allows (see Characters.characterProblem),
+        costing as levelling does. Confirm, once it has a name, makes it, keeping the
+        points not spent (Maynard, 12-18: to spend later); Cancel doesn't.
         
         Levelling or creating, what would change shows beside what it is now, in green.
         
@@ -490,7 +493,8 @@
             next level, from 0 to 1: 1 at the most), trained, favored, innate, usable
             (whether q can use it: see Skills.canUseSkill)}], every skill a character can
             have, by group (those it can't use go to the bottom).
-            statMax(stat) is the most a stat can be (its species'). preview(adds) is
+            statMax(stat) is the most a stat can be (its species'), and statCost(adds)
+            what putting adds ({stat:n}) in costs, in stat points. preview(adds) is
             p with the points of adds ({stat:n}) put in, and the skill points of plan (see
             Skills.planCost) spent, and onConfirm(adds, plan) spends them. skills says what
             p can do with its skill points: {points() (how many it has), cost(plan) (what plan
@@ -513,8 +517,8 @@
         /** @private */
         _show: function(p, opts) {
             const {
-                title, describe, statMax, preview, onConfirm, onName, onDescription, onInventory, needsStats, needsWhy,
-                skills
+                title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, onInventory, needsStats,
+                needsWhy, skills
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
@@ -525,6 +529,7 @@
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
                 points: () => p.statPoints.available,
+                cost: adds => statCost(adds),
                 piece: (adds, plan) => Object.keys(adds).length || skills.cost(plan) || plan.favor.length ?
                     preview(adds, plan) : p
             });
@@ -539,14 +544,16 @@
             name}), and picks(speciesId) what a character of one picks: [{count,
             choices:[{id, name}]}]. baseline(speciesId, picked) is the stats it starts
             from with the backgrounds picked (ids, in order), range(speciesId, picked,
-            stat) the range a stat can be in ([min, max]), points the points to spend,
+            stat) the range a stat can be in ([min, max]), points the points it starts
+            with, cost(speciesId, picked, stats) what having stats costs of them (less
+            than 0 if more are lowered than raised),
             preview(ch) a piece as ch would be, and describe as for show. skills(speciesId,
             picked, train) is what it can train and favor, training train: {train:[ids],
             favor:[ids]}. onConfirm(ch)
             makes it; onCancel is called if it's not made. */
         _create: function(opts) {
             const {
-                create:ch, title, species, picks, skills, baseline, range, points, preview, describe, onConfirm,
+                create:ch, title, species, picks, skills, baseline, range, points, cost, preview, describe, onConfirm,
                 onCancel
             } = opts;
             const self = this,
@@ -567,6 +574,7 @@
                     return [min - base, max - base];
                 },
                 points: () => points,
+                cost: adds => cost(speciesSelect.getIDE().value, self._picked(), self._character(adds).stats),
                 piece: adds => preview(self._character(adds))
             });
             speciesSelect.setOptions(species.map(o => ({value:o.id, label:o.name})));
@@ -583,7 +591,7 @@
                 fine = STATS.every(s => {
                     const [lo, hi] = self._modeOpts.limits(s);
                     return isIntBetween(adds[s], lo, hi);
-                }) && STATS.reduce((n, s) => n + adds[s], 0) <= points;
+                }) && self._modeOpts.cost(adds) <= points;
             self._adds = fine ? adds : {};
             self.refresh();
             self._nameInput.input.getIDE().focus();
@@ -741,15 +749,17 @@
             }
         },
         
-        /*  The points put in and not spent yet (in all: those taken out count against). */
-        getAdded: function() {return Object.values(this._adds).reduce((n, v) => n + v, 0);},
+        /*  What the points put in and not spent yet cost, in stat points (Maynard, 12-18:
+            see the statCost rule; creating, those taken out count against). */
+        getAdded: function() {return this._modeOpts.cost(this._adds);},
         
-        /*  Puts a point into stat (delta 1) or takes one back (-1), if there's one to. */
+        /*  Raises stat a point (delta 1) or lowers it one (-1), if it can go there and
+            there are the points for it. */
         step: function(stat, delta) {
             const self = this,
                 n = (self._adds[stat] ?? 0) + delta,
                 [lo, hi] = self._modeOpts.limits(stat);
-            if (n >= lo && n <= hi && self.getAdded() + delta <= self._modeOpts.points()) {
+            if (n >= lo && n <= hi && (delta < 0 || self._modeOpts.cost({...self._adds, [stat]:n}) <= self._modeOpts.points())) {
                 self._adds[stat] = n;
                 self.refresh();
             }
@@ -781,9 +791,10 @@
                 const now = base[stat] + added;
                 r.set(i18n('stat-' + stat), base[stat], now, Math.max(0, Math.round(now + add)), why);
                 r.minusBtn.setDisabled(added <= lo);
-                r.plusBtn.setDisabled(left <= 0 || added >= hi);
+                r.plusBtn.setDisabled(added >= hi || opts.cost({...self._adds, [stat]:added + 1}) > opts.points());
             });
-            let ready = !editing || left === 0;
+            // (Points can be left: Maynard, 12-18, to spend when it likes)
+            let ready = !editing || left >= 0;
             if (self._mode === 'create') {
                 // (A skill to train and one to favor, where there's one to pick: see
                 // Characters.characterProblem)

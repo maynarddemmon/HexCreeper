@@ -13,7 +13,7 @@ test.beforeEach(async ({page}) => {
     await pinRules(page);
 });
 
-test('a character must have a name, a playable species, a pick for each of its block\'s picks, and its points spent within limits', async ({page}) => {
+test('a character must have a name, a playable species, a pick for each of its block\'s picks, and its stats within limits, costing no more than its points (Maynard, 12-18: they needn\'t all be spent)', async ({page}) => {
     const r = await page.evaluate(ch => {
         const g = hc.app.game,
             problem = changes => g.characterProblem({...ch, ...changes}),
@@ -28,12 +28,15 @@ test('a character must have a name, a playable species, a pick for each of its b
                 problem({backgrounds:'urchin'})
             ],
             stats:[
-                // (From the urchin's baseline: int and cha 9.)
-                problem({stats:stats({int:9})}),                     // a point not spent
+                // (From the urchin's baseline: int and cha 9, str 10; the tests' 2 points,
+                // a point up costing 1 up to 2 above the base, then 2 for the next two)
+                problem({stats:stats({int:9})}),                     // a point not spent: fine
                 problem({stats:stats({int:11, cha:9})}),             // spent another way
                 problem({stats:stats({str:7, int:13, cha:10})}),     // 3 below: too far
                 problem({stats:stats({str:8, int:13, cha:9})}),      // 2 below, 4 above: too far
-                problem({stats:stats({str:8, int:12, cha:10})})      // 2 below, 3 above (and 1)
+                problem({stats:stats({str:8, int:12, cha:10})}),     // 2 back, 4 (1, 1, 2) and 1: 3, too many
+                problem({stats:stats({str:8, int:12, cha:9})}),      // 2 back, 4: 2
+                problem({stats:stats({int:12, cha:9})})              // 4: too many
             ],
             range:g.creationRange('human', ['urchin'], 'str')
         };
@@ -44,7 +47,7 @@ test('a character must have a name, a playable species, a pick for each of its b
         description:['description', ''],
         species:['species', 'species'],
         background:['background', 'background', 'background', 'background'],
-        stats:['stats', '', 'stats', 'stats', ''],
+        stats:['', '', 'stats', 'stats', 'stats', '', 'stats'],
         range:[8, 13]
     });
 });
@@ -89,7 +92,7 @@ const openCreation = async page => {
     await expect(page.getByText(T('dlg-create-title'))).toBeVisible();
 };
 
-test('creating a character: from the last made, + and − within the limits, Confirm once named and spent', async ({page}) => {
+test('creating a character: from the last made, + and − within the limits, each point up costing the statCost rule\'s, Confirm once named, the points not spent kept (Maynard, 12-18)', async ({page}) => {
     await openCreation(page);
     const name = page.getByRole('textbox', {name:T('sheet-name'), exact:true}),
         raise = stat => page.getByRole('button', {name:T('sheet-raise', stat)}),
@@ -104,27 +107,36 @@ test('creating a character: from the last made, + and − within the limits, Con
     await expect(confirm).toHaveClass(/disabled/);
     await name.fill('Wren');
     await expect(confirm).not.toHaveClass(/disabled/);
-    // Lowering gives points back, two at most below the typical value.
+    // Lowering gives points back, two at most below the typical value; with points left,
+    // it can still be made
     await lower('Agility').click();
     await lower('Agility').click();
     await expect(lower('Agility')).toHaveClass(/disabled/);
     await expect(points).toContainText('2');
-    await expect(confirm).toHaveClass(/disabled/);
-    // Raising, three at most above.
+    await expect(confirm).not.toHaveClass(/disabled/);
+    // Raising: 1 a point up to 2 above, then 2 for the third
     await raise('Strength').click();
     await raise('Strength').click();
     await expect(raise('Strength')).toHaveClass(/disabled/);   // none left
     await lower('Intelligence').click();
+    await expect(points).toContainText('1');
+    await expect(raise('Strength')).toHaveClass(/disabled/);   // the third costs 2
+    await lower('Charisma').click();
+    await expect(raise('Strength')).not.toHaveClass(/disabled/);
     await raise('Strength').click();
+    await expect(points).toContainText('0');
+    await lower('Intelligence').click();
+    await expect(points).toContainText('1');
     await expect(raise('Strength')).toHaveClass(/disabled/);   // three above
     await page.getByRole('textbox', {name:T('sheet-description'), exact:true}).fill('Quick to anger.');
     await confirm.click();
     const r = await page.evaluate(() => {
-        const c = hc.app.game.getPlayerCore();
-        return [c.name, c.description, c.stats.str, c.stats.agl, c.stats.int, c.stats.cha, JSON.parse(localStorage.getItem('hc.character')).name];
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [c.name, c.description, c.stats.str, c.stats.agl, c.stats.int, c.stats.cha, c.statPoints.available,
+            g.hasPointsToSpend(c), JSON.parse(localStorage.getItem('hc.character')).name];
     });
-    // (An urchin's int and cha are 9 to start with.)
-    expect(r).toEqual(['Wren', 'Quick to anger.', 13, 8, 9, 10, 'Wren']);
+    // (An urchin's int and cha are 9 to start with; the point left is its to spend)
+    expect(r).toEqual(['Wren', 'Quick to anger.', 13, 8, 8, 9, 1, true, 'Wren']);
 });
 
 test('a species with a pick it has nothing to pick from is disabled; a pick shows what fits the species', async ({page}) => {

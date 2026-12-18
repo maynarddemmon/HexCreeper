@@ -11,6 +11,7 @@
 	"creationPoints":2,
 	"creationNegAdj":2,
 	"creationPosAdj":3,
+	"statCost":"Math.max(1, Math.ceil((newValue - base) / 2))",
 	"maxHp":"10 + con / 2 + (level - 1) * (2 + con / 5)",
 	"minHp":"0",
 	"lowerHp":"0.25",
