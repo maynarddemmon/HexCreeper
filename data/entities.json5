@@ -46,7 +46,8 @@
 				"agl":[3, 10, 18],
 				"con":[3, 10, 18],
 				"dex":[3, 10, 18]
-			}
+			},
+			"damage":{"bludgeoning":[1, 2]}
 		},
 		"creature_small":{
 			"name":"Small Creature",
@@ -65,24 +66,51 @@
 			"name":"Stout",
 			"description":"A creature of stout build.",
 			"statsAdj":{
-				"str":[0, 1, 0],
-				"agl":[0, -1, 0]
-			}
-		},
-		"build_extra_stout":{
-			"name":"Extra Stout",
-			"description":"A creature of very stout build.",
-			"statsAdj":{
-				"str":[0, 2, 0],
-				"agl":[0, -2, 0]
+				"str":[0, 1, 1],
+				"agl":[0, -1, -1]
 			}
 		},
 		"build_sleight":{
 			"name":"Sleight",
 			"description":"A creature of sleight build.",
 			"statsAdj":{
-				"str":[0, -1, 0],
-				"agl":[0, 1, 0]
+				"str":[0, -1, -1],
+				"agl":[0, 1, 1]
+			}
+		},
+		"build_hearty":{
+			"name":"Hearty",
+			"description":"A creature of hearty build.",
+			"statsAdj":{
+				"con":[0, 1, 1],
+				"dex":[0, -1, -1]
+			}
+		},
+		"build_extra_stout":{
+			"name":"Extra Stout",
+			"description":"A creature of very stout build.",
+			"traits":["-build_stout"],
+			"statsAdj":{
+				"str":[0, 2, 2],
+				"agl":[0, -2, -2]
+			}
+		},
+		"creature_intelligent":{
+			"name":"Intelligent Creature",
+			"description":"A creature of ordinary “human” intelligence.",
+			"stats":{
+				"int":[3, 10, 18],
+				"wis":[3, 10, 18],
+				"wil":[3, 10, 18],
+				"cha":[3, 10, 18]
+			}
+		},
+		"persona_willful":{
+			"name":"Wilful",
+			"description":"A being in posession of a willful nature.",
+			"statsAdj":{
+				"wil":[0, 1, 0],
+				"cha":[0, -1, 0]
 			}
 		},
 		"goblinoid":{
@@ -189,142 +217,106 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
 			"name":"Human",
 			"description":"Adaptable, curious and stubborn.",
-			"traits":["creature_medium"],
-			"damage":{"bludgeoning":[1, 2]},
-			"playable":true,
-			"stats":{
-				"int":[3, 10, 18],
-				"wis":[3, 10, 18],
-				"wil":[3, 10, 18],
-				"cha":[3, 10, 18]
-			}
+			"traits":["creature_medium","creature_intelligent"],
+			"playable":true
 		},
 		"dwarf":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
-			"traits":["creature_medium","build_stout"],
+			"traits":["creature_medium","build_stout","build_hearty","creature_intelligent","persona_willful"],
 			"heightAdj":[-0.4, -0.5],
-			"damage":{"bludgeoning":[1, 2]},
-			"playable":true,
-			"stats":{
-				"con":[3, 11, 18],
-				"int":[3, 9,  18],
-				"wis":[3, 10, 18],
-				"wil":[3, 11, 18],
-				"cha":[3, 9,  18]
-			}
+			"playable":true
 		},
 		"mountain_dwarf":{
 			"extends":"dwarf",
 			"name":"Mountain Dwarf",
 			"description":"Dwarves of the high halls: broad, hard and slow to trust.",
-			"traits":["-build_stout","build_extra_stout"],
-			"stats":{
-				"con":[3, 12, 18],
-				"cha":[3, 8,  18]
+			"traits":["build_extra_stout"],
+			"statsAdj":{
+				"con":[0, 1, 1],
+				"cha":[0, -1, -1]
 			}
 		},
 		"elf":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4500}]}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
-			"traits":["creature_medium","build_sleight"],
+			"traits":["creature_medium","build_sleight","creature_intelligent"],
 			"heightAdj":[-0.1, -0.1],
-			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
-			"stats":{
-				"con":[3, 9,  18],
-				"dex":[3, 11, 18],
-				"int":[3, 11, 18],
-				"wis":[3, 10, 18],
-				"wil":[3, 10, 18],
-				"cha":[3, 10, 18]
+			"statsAdj":{
+				"con":[0, -1,  -1],
+				"int":[0, 1, 1]
 			}
 		},
 		"high_elf":{
 			"extends":"elf",
 			"name":"High Elf",
 			"description":"Elves of the old cities: learned, proud and strong-willed.",
-			"stats":{
-				"agl":[3, 10, 18],
-				"con":[3, 8,  18],
-				"int":[3, 12, 18],
-				"wil":[3, 11, 18]
+			"statsAdj":{
+				"agl":[0, 1, 1],
+				"con":[0, -1, -1],
+				"int":[0, 1, 1],
+				"wil":[0, -1, -1]
 			}
 		},
 		"wood_elf":{
 			"extends":"elf",
 			"name":"Wood Elf",
 			"description":"Elves of the deep forests: quick, watchful and wary of strangers.",
-			"stats":{
-				"agl":[3, 12, 18],
-				"int":[3, 10, 18],
-				"wis":[3, 11, 18],
-				"cha":[3, 9,  18]
+			"statsAdj":{
+				"agl":[0, 2, 2],
+				"wis":[0, -1, -1],
+				"cha":[0, -1, -1]
 			}
 		},
 		"halfling":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2500}]}],
 			"name":"Halfling",
 			"description":"Small, nimble folk with steady nerves and a knack for luck.",
-			"traits":["creature_small"],
+			"traits":["creature_small","creature_intelligent"],
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
-			"stats":{
-				"int":[3, 10, 18],
-				"wis":[3, 10, 18],
-				"wil":[3, 10, 18],
-				"cha":[3, 10, 18]
+			"statsAdj":{
+				"wis":[0, -1, -1],
+				"wil":[0, 1, 1]
 			}
 		},
 		"gnome":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2000}]}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
-			"traits":["creature_small"],
+			"traits":["creature_small","creature_intelligent"],
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
-			"stats":{
-				"agl":[3, 10, 18],
-				"int":[3, 12, 18],
-				"wis":[3, 10, 18],
-				"wil":[3, 10, 18],
-				"cha":[3, 10, 18]
+			"statsAdj":{
+				"agl":[0, -2, -2],
+				"int":[0, 2, 2],
 			},
 		},
 		"half_elf":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4800}]}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
-			"traits":["creature_medium"],
+			"traits":["creature_medium","creature_intelligent"],
 			"heightAdj":[0, -0.1],
-			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
-			"stats":{
-				"str":[3, 9,  18],
-				"int":[3, 10, 18],
-				"wis":[3, 10, 18],
-				"wil":[3, 10, 18],
-				"cha":[3, 11, 18]
+			"statsAdj":{
+				"str":[0, -1, -1],
+				"cha":[0, 1, 1]
 			}
 		},
 		"half_orc":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5500}]}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
-			"traits":["creature_medium","mold_eater"],
+			"traits":["creature_medium","build_hearty","creature_intelligent","persona_willful","mold_eater"],
 			"heightAdj":[0.2, 0],
-			"damage":{"bludgeoning":[1, 2]},
 			"playable":true,
-			"stats":{
-				"str":[3, 12, 18],
-				"con":[3, 11, 18],
-				"dex":[3, 9,  18],
-				"int":[3, 8,  18],
-				"wis":[3, 10, 18],
-				"wil":[3, 11, 18],
-				"cha":[3, 9,  18]
+			"statsAdj":{
+				"str":[0, 1, 1],
+				"int":[0, -1, -1]
 			}
 		},
 		"goblin":{
