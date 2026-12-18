@@ -124,18 +124,19 @@ test('traits give bases for height and stats, under a species\' own; and adjust 
                 agl:[s.ranges.agl[0], s.base.agl, s.ranges.agl[1]], con:s.base.con}];
         })));
     })), real);
-    expect(real.human.traits).toEqual(['creature_medium']);
+    expect(real.human.traits).toEqual(['creature_medium','creature_intelligent']);
     expect(r).toEqual({
         // (A medium creature's)
         human:{height:[1.5, 2], str:[3, 10, 18], agl:[3, 10, 18], con:10},
-        // (Stout: str 1 more, agl 1 less; 0.4–0.5 m shorter; its own con)
-        dwarf:{height:[1.1, 1.5], str:[3, 11, 18], agl:[3, 9, 18], con:11},
-        // (Extra stout, not stout; its own con)
-        mountain_dwarf:{height:[1.1, 1.5], str:[3, 12, 18], agl:[3, 8, 18], con:12},
+        // (Stout: str 1 more, agl 1 less, at the base and the top (Maynard, 12-18: the
+        // top moves too); 0.4–0.5 m shorter; its own con)
+        dwarf:{height:[1.1, 1.5], str:[3, 11, 19], agl:[3, 9, 17], con:11},
+        // (Extra stout, not stout: 2 each way; its own con)
+        mountain_dwarf:{height:[1.1, 1.5], str:[3, 12, 20], agl:[3, 8, 16], con:12},
         // (Sleight; its own con; 0.1 m shorter)
-        elf:{height:[1.4, 1.9], str:[3, 9, 18], agl:[3, 11, 18], con:9},
-        // (Its own agl, adjusted as an elf's)
-        wood_elf:{height:[1.4, 1.9], str:[3, 9, 18], agl:[3, 13, 18], con:9}
+        elf:{height:[1.4, 1.9], str:[3, 9, 17], agl:[3, 11, 19], con:9},
+        // (Its own agl adjustment, 2 more, on an elf's)
+        wood_elf:{height:[1.4, 1.9], str:[3, 9, 17], agl:[3, 13, 21], con:9}
     });
 });
 
