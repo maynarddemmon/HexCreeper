@@ -31,8 +31,9 @@
         ROW_PITCH = REGION_H + REGION_GAP,
         DOLL_TOP = 6,
         EDGE = 4,
-        // The canvas, at least: a humanoid's widest row, a hand's four boxes (Maynard, 12-16:
-        // one ring) either side of a belt's three (so it's as wide whether there's a belt or not)
+        // The canvas, at least (Maynard, 12-18: 376 px, as wide as a humanoid's hands' row
+        // with no belt, their four boxes either side of the waist's one; a belt's two to hang
+        // things from make it wider, 452)
         MIN_W = 2 * (2 * PAD + 3 * B + 2 * GAP) + (2 * PAD + 3 * B + 2 * GAP) + 2 * REGION_GAP + 2 * EDGE,
         HEX_R = 33,      // a hex's radius, the seven below the doll (Maynard, 12-16: a tenth bigger, side by side)
         HEX_GAP = 16,    // between the doll and them

@@ -465,7 +465,8 @@ test('the doll\'s parts are tight round their boxes, not named (Maynard, 12-18):
         };
     });
     expect(r).toEqual({
-        loose:[], inset:true, unnamed:[], floating:4, width:452,
+        // (Maynard, 12-18: no belt, the hands' row as wide as the canvas is at least)
+        loose:[], inset:true, unnamed:[], floating:4, width:376,
         singles:['floating', 'waist', ...['arm', 'leg'].flatMap(part => [0, 1].map(side => T('rag-part-' + side, part)))].sort()
     });
 });
