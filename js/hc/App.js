@@ -208,12 +208,7 @@
                 // (Its wounds, newest first: see Vitals.js, Wounds)
                 [i18n('sheet-wounds'), [...q.wounds ?? []].reverse().map(woundText).join(', ') || i18n('sheet-wounds-none')],
                 ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
-                // (What it lacks the stats for, saying so: see Equipment.statMisfit)
-                [i18n('sheet-equipment'), game.equipment(q).map(it => {
-                    const label = game.itemLabel(it), short = game.misfitText(q, it);
-                    return short ? i18n('sheet-equipment-misfit', label, short) : label;
-                }).join(', ') ||
-                    i18n('sheet-equipment-none')],
+                // (No Equipped line: Maynard, 12-18, the Inventory shows that)
                 [i18n('sheet-encumbrance'), (() => {
                     const shown = encumbranceShown(q), word = encumbranceWord(q),
                         text = shown &&

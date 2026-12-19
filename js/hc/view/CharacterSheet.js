@@ -349,8 +349,8 @@
         are points to spend (levelling), Character and Skills pulse.
         
         Character: on the left, its name and its description (both can always be edited: a
-        placed piece can be named), species, level, XP, status effects, needs, equipment,
-        encumbrance and backgrounds; on the right, side by side, its stats, and what they
+        placed piece can be named), species, level, XP, status effects, needs, encumbrance
+        and backgrounds (Maynard, 12-18: not what it has equipped, its Inventory's); on the right, side by side, its stats, and what they
         make it in combat: HP, action points (its pool, recovery and initiative),
         accuracy and so on. Skills: its skills, a grid of
         every skill a character can have, a row each (by group, or sorted by a heading;
@@ -486,8 +486,9 @@
             self._rowSlots = self._pickRows.map(() => null);
             
             // Species (Maynard, 12-18: on the page, its name the title), level, XP, status,
-            // wounds, thirst, hunger, fatigue, equipment, encumbrance, backgrounds and traits
-            self._infoRows = Array.from({length:12}, () => row(who));
+            // wounds, thirst, hunger, fatigue, encumbrance, backgrounds and traits (Maynard,
+            // 12-18: not what it has equipped, which its Inventory shows)
+            self._infoRows = Array.from({length:11}, () => row(who));
             new SpacedLayout(who, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             
             // Stats on the left, combat on the right
