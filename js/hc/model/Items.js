@@ -1295,16 +1295,24 @@
             are, the biggest first, each its own kind's size, color and sprite (a path, or
             null): what's drawn without the picture, or till it's loaded. piles: what
             there's of each material among them, [{material (a material, or null for
-            none), volume (mL)}], the most first (the pyramids: Maynard, 12-13). plain:
-            whether anything there has no groundIcon (and is drawn as the diamond). */
+            none), volume (mL)}], the most first (the pyramids: Maynard, 12-13). flat: what
+            has no groundIcon, by its inventory icon (Maynard, 12-18: drawn lying flat, a
+            stack of them, see RenderCells.planGround), [{icon (its name), count (how many
+            there are all told), marks (how many the stack draws: groundIconCount of
+            count)}], the most first (by count, then as they come). plain: whether
+            anything there has neither (a fluid, what's innate) and is drawn as the
+            diamond. */
         groundIcons: function(items) {
-            const groups = new Map();
+            const groups = new Map(), flats = new Map();
             let plain = false;
             for (const it of items) {
                 const kind = this.itemKind(it), icon = kind.groundIcon;
                 if (icon) {
                     const key = icon.shape ?? JSON.stringify(icon.sprite);
                     groups.set(key, [...groups.get(key) ?? [], {icon, kind, count:it.count}]);
+                } else if (!kind.fluid && !kind.innate) {
+                    const name = this.inventoryIcon(it);
+                    flats.set(name, (flats.get(name) ?? 0) + it.count);
                 } else {
                     plain = true;
                 }
@@ -1337,7 +1345,9 @@
                     piles:[...piles.values()].sort((a, b) => b.volume - a.volume)
                 };
             });
-            return {icons, plain};
+            const flat = [...flats].map(([icon, count]) => ({icon, count, marks:pkg.groundIconCount(count)}))
+                .sort((a, b) => b.count - a.count);
+            return {icons, flat, plain};
         },
         
         /*  What lies on the ground at (x, y) as your pieces last saw it (Maynard, 12-13: a

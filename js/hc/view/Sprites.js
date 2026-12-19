@@ -52,7 +52,9 @@
             img.src = SPRITE_DIR + path + SPRITE_EXT;
         };
     
-    const tinted = new Map(), // path + ' ' + size + ' ' + color -> a canvas, the picture colored
+    const icons = new Map(),    // an icon's name and look (see icon) -> its SVG as drawn (an Image), once it's in; null if it can't be
+        iconPics = new Map(), // the icon as it's drawn, and its size -> a canvas, the icon drawn so
+        tinted = new Map(), // path + ' ' + size + ' ' + color -> a canvas, the picture colored
         bases = new Map(),    // path -> its body's grey (see tint)
         
         /*  Picture src (path's, at its size) colored color ([r, g, b]): its grey is its
@@ -121,6 +123,44 @@
         },
         
         /*  Whether the picture at path is loaded (false while it loads, or if it can't be). */
-        isLoaded: path => !!loaded.get(path)
+        isLoaded: path => !!loaded.get(path),
+        
+        /*  Icon name's picture (an SVG in ICON_DIR: an inventory icon, see
+            Items.inventoryIcon), about px device pixels square (in SIZE_STEP steps), as
+            look has it: {fill (its shapes, a CSS color), stroke (its lines), width (how
+            thick they are, of its 24 across)} (Maynard, 12-18: what lies on the ground, see
+            RenderCells.drawHeap); drawn from the SVG at that size once and kept; or null
+            while it's loading (the board's drawn again once it's in) or if it can't be. */
+        icon: (name, px, {fill, stroke, width}) => {
+            const which = [name, fill, stroke, width].join(' ');
+            if (!icons.has(which)) {
+                icons.set(which, undefined);
+                // (The SVG's own fill="none", stroke="currentColor" and stroke-width swapped)
+                fetch(pkg.ICON_DIR + name + '.svg').then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+                    const img = new Image();
+                    img.onload = () => {
+                        icons.set(which, img);
+                        pkg.view?.draw?.();
+                    };
+                    img.onerror = () => icons.set(which, null);
+                    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text.replaceAll('fill="none"', `fill="${fill}"`)
+                        .replaceAll('currentColor', stroke).replace(/stroke-width="[\d.]+"/, `stroke-width="${width}"`));
+                }).catch(() => {
+                    icons.set(which, null);
+                    console.error('Missing icon', pkg.ICON_DIR + name + '.svg');
+                });
+            }
+            const img = icons.get(which);
+            if (!img) return null;
+            const size = max(SIZE_STEP, ceil(px / SIZE_STEP) * SIZE_STEP),
+                key = which + ' ' + size;
+            if (!iconPics.has(key)) {
+                const c = document.createElement('canvas');
+                c.width = c.height = size;
+                c.getContext('2d').drawImage(img, 0, 0, size, size);
+                iconPics.set(key, c);
+            }
+            return iconPics.get(key);
+        }
     };
 })(hc);
