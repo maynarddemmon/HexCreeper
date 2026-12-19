@@ -6,7 +6,7 @@
         {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
         
         {
-            WideView, TabBtn, GridCell, GridHeading, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
+            WideView, TabBtn, Grid, GridCell, GridRowView, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
             CHARACTER_DESCRIPTION_MAX, isIntBetween, pickFits, wrapInStyledSpan,
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
@@ -196,9 +196,7 @@
             it isn't highlighted: see show): a cell for each column (see SKILL_COLUMNS),
             calling the sheet's toggleTrained, toggleFavored and stepSkill. Its element has
             data-skill (its id), and each cell's data-col (its column's). */
-        SkillRow = new JSClass('SkillRow', View, {
-            include: [M.GridRow],
-            
+        SkillRow = new JSClass('SkillRow', GridRowView, {
             initNode: function(parent, attrs) {
                 const self = this,
                     {sheet, skillId:id, name, stripe} = attrs;
@@ -206,7 +204,6 @@
                 delete attrs.skillId;
                 delete attrs.name;
                 delete attrs.stripe;
-                attrs.height = ROW_HEIGHT;
                 attrs.bgColor = stripe;
                 
                 self.callSuper(parent, attrs);
@@ -216,12 +213,8 @@
                 self.skillId = id;
                 self._stripe = stripe;
                 self.getIDE().dataset.skill = id;
-                const cells = Object.fromEntries(SKILL_COLUMNS.map(({id:col}) => {
-                    const cell = new GridCell(self, {height:ROW_HEIGHT});
-                    cell.getIDE().dataset.col = col;
-                    self.addRef(col, cell);
-                    return [col, cell];
-                }));
+                const cells = Object.fromEntries(SKILL_COLUMNS.map(({id:col}) =>
+                    [col, self.cell(col, new GridCell(self, {height:ROW_HEIGHT}))]));
                 self._cells = cells; // (see show and showBuy)
                 // (Numbers lined up under their headings, clear of a sorted one's chevron)
                 self._texts = {
@@ -513,25 +506,18 @@
             new SpacedLayout(skills, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             // (Its label as wide as the stats', to line up under them)
             self._skillPointsRow = row(skills, {labelWidth:LABEL_WIDTH});
-            const grid = self._skillGrid = new M.Grid(skills, {
+            // (Each heading sorts by its column, but buy's, which has none: see sortSkillsBy)
+            const grid = self._skillGrid = new Grid(skills, {
                 x:padding, width:GRID_WIDTH, sizeHeightToRows:true, overflow:'hidden',
-                bgColor:'transparent', rowSpacing:0, columnSpacing:0
+                columns:SKILL_COLUMNS.map(col => {
+                    const label = col.id === 'buy' ? null : i18n('sheet-skill-col-' + col.id);
+                    return {...col, label, tip:label && i18n('tip-inv-sort', label)};
+                }),
+                onSort:id => self.sortSkillsBy(id)
             });
-            grid.header.setBgColor('var(--inv-head)');
             // (Never scrolled, as focusing a box at its foot would otherwise do.)
             grid.content.getIDS().overflow = 'clip';
-            // (Each heading sorts by its column, but buy's, which has none: see sortSkillsBy)
-            self._skillHdrs = Object.fromEntries(SKILL_COLUMNS.map(({id, width, flex = 0, align}) => {
-                const sortable = id !== 'buy',
-                    label = i18n('sheet-skill-col-' + id),
-                    hdr = new GridHeading(grid, {
-                        columnId:id, minValue:width, maxValue:flex ? GRID_WIDTH : width, value:width, flex, sortable,
-                        ...sortable ? {onSort:() => self.sortSkillsBy(id), sortTip:i18n('tip-inv-sort', label)} : {}
-                    });
-                if (sortable) hdr.addText(CELL_PAD, label, {textColor:colorTextMuted, textAlign:align}, ICON_SIZE);
-                return [id, hdr];
-            }));
-            grid.setLocked(false);
+            self._skillHdrs = grid.headings;
             self._skillRows = new Map(); // by skill id, in the order shown (_skillOrder)
             self._skillOrder = null;
             // How they're sorted: {id, ascending}, a column's, or null (as describe has them)
@@ -1047,11 +1033,9 @@
             that way already (kept till it's sorted another way: see skillOrder). */
         sortSkillsBy: function(id) {
             const self = this,
-                sort = self._skillSort,
-                next = self._skillSort = {id, ascending:sort?.id === id ? !sort.ascending : true};
-            for (const [col, hdr] of Object.entries(self._skillHdrs)) {
-                hdr.setSortState(col !== id ? 'none' : next.ascending ? 'ascending' : 'descending');
-            }
+                sort = self._skillSort;
+            self._skillSort = {id, ascending:sort?.id === id ? !sort.ascending : true};
+            self._skillGrid.showSort(self._skillSort);
             self._skillOrder = null;
             self.refresh();
         },

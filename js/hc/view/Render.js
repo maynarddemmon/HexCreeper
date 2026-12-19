@@ -1,10 +1,14 @@
 (pkg => {
     'use strict';
     
+    // What's drawn on: the board's canvas's, or another's (Maynard, 12-19: see View.drawInto)
+    let ctx = pkg.view.ctx;
+    pkg.view.retarget.add(c => {ctx = c;});
+    
     const {I18N:{get:i18n}} = myt,
         V = pkg.view,
         {
-            ctx, game, cam, css, worldToScreen, screenToWorld, scaleAt, cellZ, heightOf, cutZ, focusZ,
+            game, cam, css, worldToScreen, screenToWorld, scaleAt, cellZ, heightOf, cutZ, focusZ,
             cellCenter, cellCorners, inView, addCellPath, strokeRegion, sameCell, draw, fillCell
         } = V,
         
@@ -410,6 +414,9 @@
             }, turning.on ? TELEPORTER.FRAME_MS : pkg.cfg.BUBBLES.FRAME_MS);
         }
         
+        // (What's copied from it, again: see View.rendered)
+        for (const f of V.rendered) f(now);
+        
         // Update HUD
         pkg.app?.update();
     };
@@ -434,6 +441,39 @@
         if it's in front of it (see drawRange). This side's terrain isn't drawn where the
         other side of a bridge is, so neither side's shows where the other's is drawn (a
         wall leaning in or out of it, from behind or beside a row). */
+    /*  Draws the cells (cells, [{x, y}]) round world cell (x, y) on canvas context c, as
+        the board draws them (Maynard, 12-19: the Inventory's seven hexes, see Ragdoll.js):
+        their terrain, what's on them and the pieces there, with none of the board's marks
+        (the selected piece's moves, the range) nor anything else of its, the camera over
+        (x, y)'s top at size px a hex, as high as it'd be over the board at that zoom (see
+        View.drawInto), dpr device px a px; (x, y)'s top drawn at the middle of the board's
+        view (V.W / 2, V.H / 2), for c's transform to put where it goes. Only cells you know
+        of; enemies in sight. */
+    V.renderCells = (c, {x, y, cells, size, dpr, now = performance.now()}) => {
+        const sight = game.cellsInSight(),
+            inSight = (cx, cy) => !sight || sight.has(game.key(cx, cy)),
+            isKnown = (cx, cy) => !sight || game.gameMap.seenCells.has(game.key(cx, cy)),
+            there = new Set(cells.map(q => game.key(q.x, q.y))),
+            [wx, wy] = pkg.hex.center(x, y);
+        V.drawInto(c, {x:wx, y:wy, size, z:cellZ(x, y), dpr}, () => {
+            const marks = V.marks;
+            V.marks = new Map();
+            try {
+                drawTerrain(cells.filter(q => isKnown(q.x, q.y)), isKnown, inSight, game.gameMap,
+                    SHADOW.on && size >= SHADOW.minSize, false, now);
+                for (const p of game.nearPieces()) {
+                    if (!there.has(game.key(p.x, p.y)) || (p.owner !== 'player' && !game.over && !inSight(p.x, p.y))) continue;
+                    const [sx, sy] = cellCenter(p.x, p.y);
+                    PIECE_TYPES[p.type].draw(c, sx, sy, size * V.pointScale(p.x, p.y), p, {
+                        root:p.id === game.playerCoreId, spent:p.owner === 'player' && !game.canMove(p)
+                    });
+                }
+            } finally {
+                V.marks = marks;
+            }
+        });
+    };
+    
     const drawBoard = (now, win = null) => {
         const through = win?.b ?? null,
             shift = through?.move ?? [0, 0],

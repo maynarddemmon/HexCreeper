@@ -376,7 +376,8 @@ test.describe('on a cleared board', () => {
         await page.locator('[data-sort="level"]').click();
         expect((await order())[0]).toBe('clubs');
         expect((await order()).slice(-2)).toEqual(['fletching', 'lockpicking']);
-        await page.locator('[data-sort="name"]').click();
+        // (The skills' own: Maynard, 12-20, the Inventory's lists, under their tab, sort by name too)
+        await page.locator('[data-sort="name"]').filter({visible:true}).click();
         expect((await order()).slice(0, 3)).toEqual(['armorsmithing', 'axes', 'bows']);
     });
     

@@ -107,6 +107,30 @@ test('Go to: G, then a cell; the piece goes there a step a turn, its swarm follo
     await expect(status(page, 'Arrived.')).toHaveCount(0);
 });
 
+test('a double click on a cell is Go to there (Maynard, 12-20), the camera following on if it was; not on a cell of your own piece, nor with a menu open', async ({page}) => {
+    const at = () => page.evaluate(() => [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]);
+    await page.evaluate(() => hc.view.follow(true));
+    await page.mouse.dblclick(...await cellOnPage(page, 3, 0));
+    await expect(status(page, 'Arrived.')).toBeVisible({timeout:10000});
+    expect(await at()).toEqual([3, 0]);
+    expect(await page.evaluate(() => hc.view.following())).toBe(true);
+    // (Not following before: not after)
+    await page.evaluate(() => hc.view.follow(false));
+    await page.mouse.dblclick(...await cellOnPage(page, 3, 2));
+    await expect.poll(at, {timeout:10000}).toEqual([3, 2]);
+    expect(await page.evaluate(() => hc.view.following())).toBe(false);
+    // (On your own piece: its menu; then, its menu open, the first click closes it, and
+    // that's all)
+    await page.mouse.dblclick(...await cellOnPage(page, 3, 2));
+    await page.waitForTimeout(300);
+    expect(await at()).toEqual([3, 2]);
+    expect(await page.evaluate(() => hc.view.menuOpen)).toBe(true);
+    await page.mouse.dblclick(...await cellOnPage(page, 3, -3));
+    await page.waitForTimeout(300);
+    expect(await at()).toEqual([3, 2]);
+    expect(await page.evaluate(() => hc.view.menuOpen)).toBe(false);
+});
+
 test('Go to: a piece that slips and falls gets up and goes on (Maynard, 12-12); one that can\'t stand, stops', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;

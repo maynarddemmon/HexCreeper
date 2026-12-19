@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, sheetTab, invRow, invBtn} from './helpers.mjs';
+import {startGame, clearBoard, sheetTab, invRow, invBtn, T} from './helpers.mjs';
 
 /*  Your pieces next to one another: what each carries, in reach of the other (see
     Reach.reachHolders), and in the Inventory, each on its hex. */
@@ -63,15 +63,18 @@ test('the Inventory shows your pieces next to it, each on its hex, with what it 
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (East: the piece there, its name its section's title, what it carries under it, after
-    // the ground's)
+    // the ground's, whose row is its title: Maynard, 12-20, "Ground (east)")
     await page.locator('[data-hex="1"]').click();
-    await expect(page.locator('.hc-rag-area.hex-items .hc-rag-sec h3')).toHaveText(['On the ground (east)', /\(east\)$/]);
-    await expect(page.locator('.hc-rag-area.hex-items .hc-rag-sec').last()).toContainText('dagger');
+    await expect(page.locator('.hc-rag-lrow.cell[data-side="b"] .label')).toHaveText(T('inv-fixture-near', T('inv-ground-name'), T('dir-1')));
+    await expect(page.locator('[data-side="b"] .hc-rag-sech h3')).toHaveText([/\(east\)$/]);
+    // (Its rows after its title: Maynard, 12-20, one list, its parts one after another)
+    expect(await page.locator('.hc-rag-scroll > *').evaluateAll(els =>
+        els.slice(els.findLastIndex(el => el.querySelector('.hc-rag-sech')) + 1).map(el => el.textContent).join(' '))).toContain('dagger');
     // Names in your pieces' color: what the piece and its party carry
     await expect(invRow(page, ids.club).locator('.label')).toHaveClass(/\bgold\b/);
     await expect(invRow(page, ids.dagger).locator('.label')).toHaveClass(/\bgold\b/);
-    // The dagger can be taken from it
-    await invRow(page, ids.dagger).click();
+    // The dagger can be taken from it (the first thing there: selected, opened, at first)
+    await expect(invRow(page, ids.dagger)).toHaveClass(/\bsel\b/);
     await invBtn(page, ids.dagger, 'take').click();
     expect(await page.evaluate(id => hc.app.game.getPlayerCore().inventory.items.some(i => i.id === id), ids.dagger))
         .toBe(true);

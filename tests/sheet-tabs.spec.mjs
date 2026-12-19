@@ -117,12 +117,14 @@ test('creating a character, its Inventory shows what its backgrounds give it, on
     await tabBtn(page, 'inventory').click();
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (The urchin's dagger, held)
-    const dagger = page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'dagger'});
+    const dagger = page.locator('.hc-rag-lrow[data-side="a"]', {hasText:'dagger'});
     await expect(dagger).toBeVisible();
-    await expect(page.locator('.hc-rag-area.hex-items')).toBeHidden();
+    // (Nothing of the hex's in the list: Maynard, 12-20, one list, yours and then the hex's)
+    await expect(page.locator('.hc-rag-area [data-side="b"]')).toHaveCount(0);
     await expect(page.locator('.hc-rag-hit.hex')).toHaveCount(0);
-    await dagger.click();
-    await expect(page.locator('.hc-rag-area.item .hc-rag-card h3')).toHaveText(/dagger/i);
+    // (Held, selected at first, opened under its row: Maynard, 12-19; nothing to do there)
+    await expect(dagger).toHaveClass(/\bsel\b/);
+    await expect(page.locator('.hc-rag-lrow.sel[data-side="a"] + .hc-rag-card')).toHaveCount(1);
     await expect(page.locator('.hc-rag-card [data-act]')).toHaveCount(0);
     // (A background changed, what it gives changes)
     await tabBtn(page, 'character').click();

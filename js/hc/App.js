@@ -48,7 +48,7 @@
             },
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
             formatAp, formatXp, formatWeight, formatDepth, formatRange, clamp,
-            NEEDS, VITAL_UNIT, AP_UNIT, SKILL_LOCKPICKING, SKILL_HARVESTING, SKILL_BUTCHERING,
+            NEEDS, VITAL_UNIT, AP_UNIT,
             statusText:{statusText, formatEffects, encumbranceWord}, logText:{logEntry, logKind, logName}
         } = pkg,
         
@@ -142,13 +142,9 @@
             };
         },
         
-        /*  Wound w (see Vitals.js, Wounds), to show: "cut, 4.5 HP", "critical cut, 6 HP",
-            and if First Aid has treated it, saying so. */
-        woundText = w => {
-            const text = i18n(w.isCrit ? 'wound-crit' : 'wound', pkg.Damage.namesOf(w.type).wound,
-                Math.round(10 * w.amount) / 10);
-            return w.treated ? i18n('wound-treated', text) : text;
-        },
+        /*  Wound w, to show (see RagdollControl's woundText: Maynard, 12-19, shared with the
+            Inventory's Treat). */
+        woundText = w => pkg.woundText(w),
         
         /*  Piece p's need, for the character sheet: "62/100", and what it's like, if it isn't
             in the middle ("62/100 · Parched"); or a dash, without needs. */
@@ -657,47 +653,11 @@
             there, or the actions it can do to the fixture there, each doing it (see
             Fixtures.useActions and playerUse). */
         makeActionMenu = (p, {x, y}) => {
-            const f = game.fixtureAt(x, y),
-                kind = f ? game.fixtureType(f) : null,
-                {SkillUses} = pkg,
-                // (On a piece: see Fixtures.useActions)
-                rouse = name => name === 'rouse',
-                // (The wound, and what with: see SkillUses.treatActions)
-                treat = name => {
-                    const t = game.treatOf(name),
-                        w = t && (game.pieceAt(x, y)?.wounds ?? []).find(w => w.id === t.woundId);
-                    return w ? {...t, wound:w, item:pkg.items.get(t.kind)?.name ?? t.kind} : null;
-                },
-                treatTip = ({kind, wound, item}) => {
-                    const {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, kind, wound.type);
-                    return i18n('tip-treat', who(), woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
-                },
-                // (Skills' uses: see SkillUses.js)
-                skilled = name => name === 'pick-lock' || name === 'harvest',
-                corpse = name => name.startsWith(SkillUses.BUTCHER) ?
-                    game.groundAt(x, y)?.inventory.items
-                        .find(it => it.id === Number(name.slice(SkillUses.BUTCHER.length))) : null,
-                // (A switchable teleporter's: see Fixtures.useActions)
-                switching = name => name.startsWith('teleporter-'),
-                who = () => logName(game.whoOf(game.pieceAt(x, y) ?? p), false),
-                skillTip = name => name === 'pick-lock' ?
-                    i18n('tip-pick-lock', kind.name, game.checkChance(p, SKILL_LOCKPICKING, f.lockDifficulty ?? 0),
-                        Math.round(game.lockPickBreak(p))) :
-                    i18n('tip-harvest', kind.name, game.checkChance(p, SKILL_HARVESTING, kind.harvest.difficulty)),
-                butcherTip = it => i18n('tip-butcher', game.itemName(it), game.checkChance(p, SKILL_BUTCHERING,
-                    pkg.species.get(it.remainsOf.species).butchered.difficulty));
+            // (Each's words as the Inventory's: Maynard, 12-19, see RagdollControl's useWords)
             return new pkg.PieceMenu(gameView, {
                 items:game.useActions(p, x, y).map(name => ({
-                    label:() => rouse(name) ? i18n('btn-rouse') :
-                        treat(name) ? i18n('btn-treat', treat(name).item.charAt(0).toUpperCase() + treat(name).item.slice(1),
-                            woundText(treat(name).wound)) :
-                        skilled(name) ? i18n('btn-' + name) : corpse(name) ? i18n('btn-butcher', game.itemName(corpse(name))) :
-                        switching(name) ? i18n('btn-' + name) : kind.actions[name].label,
-                    tip:() => rouse(name) ? i18n('tip-rouse', game.pieceAt(x, y)?.name ?? '') :
-                        treat(name) ? treatTip(treat(name)) :
-                        skilled(name) ? skillTip(name) : corpse(name) ? butcherTip(corpse(name)) :
-                        switching(name) ? i18n('tip-' + name) :
-                        i18n('tip-use-action', kind.actions[name].label, kind.name),
+                    label:() => pkg.useWords(p, x, y, name).label,
+                    tip:() => pkg.useWords(p, x, y, name).tip,
                     enabled:() => game.useActions(p, x, y).includes(name),
                     run:() => {
                         if (game.playerUse(p, x, y, name)) gameView.afterTurn();

@@ -1,10 +1,14 @@
 (pkg => {
     'use strict';
     
+    // What's drawn on: the board's canvas's, or another's (Maynard, 12-19: see View.drawInto)
+    let ctx = pkg.view.ctx;
+    pkg.view.retarget.add(c => {ctx = c;});
+    
     /*  The terrain, drawn (see Render.js: drawBoard): each cell far to near, its sides, top,
         shadows, what's spilled on it and what stands on it. */
     const V = pkg.view,
-        {ctx, game, cam, css, scaleAt, cellZ, heightOf, cutZ, focusZ} = V,
+        {game, cam, css, scaleAt, cellZ, heightOf, cutZ, focusZ} = V,
         
         {
             cfg:{SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES}, 

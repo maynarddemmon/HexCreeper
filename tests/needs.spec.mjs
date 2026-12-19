@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, invBtn, pick, tabBtn, verbBtn, endBtn} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick, tabBtn, verbBtn} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -205,18 +205,19 @@ test('the Inventory eats, drinks and fills; the sheet shows needs', async ({page
         return {flask:flask.id, jerky:jerky.id};
     });
     await page.keyboard.press('i');
-    // (The stream, in its cell's section, on its hex: see InventoryControl, sourceOf)
+    // (The stream, in its cell's section, on its hex: see InventoryControl, sourceOf; its
+    // cell's row named for it, Maynard, 12-20, in place of the ground's title)
     await page.locator('[data-hex="1"]').click();
-    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-near', 'Stream', T('dir-1')), {exact:true})).toBeVisible();
     await expect(page.getByText(T('inv-source-named', 'Stream', T('inv-source', 'water')), {exact:true})).toBeVisible();
     await pick(page, ids.jerky);
     await expect(invBtn(page, ids.jerky, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
-    // (Fill, begun from the flask: the stream's cell, east, to choose; then Drink, from the
-    // stream itself, its cell selected, nothing else being there: Maynard, 12-19, see Verbs.js)
+    // (Fill, begun from the flask: the stream's cell, east, the only thing it could be filled
+    // from, so done at once, Maynard, 12-19; then Drink, from the stream itself, its cell
+    // selected, nothing else being there: see Verbs.js)
     await pick(page, ids.flask);
     await verbBtn(page, 'fill').click();
-    await endBtn(page, 'cell:1,0').click();
-    await expect(page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'})).toBeVisible();
+    await expect(page.locator('.hc-rag-lrow[data-side="a"]', {hasText:'0.25 L water'})).toBeVisible();
     await expect(verbBtn(page, 'drink', 'hex-item')).toHaveAttribute('title', /^Drink from the stream east of you \(thirst \+/);
     await verbBtn(page, 'drink', 'hex-item').click();
     await tabBtn(page, 'character').click();

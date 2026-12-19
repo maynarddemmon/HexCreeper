@@ -1,10 +1,14 @@
 (pkg => {
     'use strict';
     
+    // What's drawn on: the board's canvas's, or another's (Maynard, 12-19: see View.drawInto)
+    let ctx = pkg.view.ctx;
+    pkg.view.retarget.add(c => {ctx = c;});
+    
     /*  What the board's drawing shares (see Render.js, RenderCells.js and RenderTerrain.js):
         colors, hex geometry and shading, kept in pkg.renderKit. */
     const V = pkg.view,
-        {ctx, cam, css, scaleAt, cellZ, cellCenter, draw} = V,
+        {cam, css, scaleAt, cellZ, cellCenter, draw} = V,
         
         {cfg:{SHADOW}, ICON_DIR} = pkg,
         

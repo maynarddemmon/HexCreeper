@@ -276,6 +276,108 @@
             return this._playerMove(p, id, ref, this.transferCost(p), 'fx-transfer', count);
         },
         
+        /*  Stacking (Maynard, 12-20: a stack dragged onto another of its kind, or Put with
+            it, the two combined): piece p moves item id onto the stack onto (another, of a
+            kind with it: see Items.stacksWith; not one that's equipped), wherever p can get
+            at each, as many as that stack has room for (and what holds it, by weight and
+            volume, if it's somewhere else: see fitsByLimit), or no more than count, for
+            what moving it there would cost: the dropCost rule's onto one on the ground
+            under p of what p carries, the takeCost rule's onto one p carries of what it
+            doesn't, else the transferCost rule's (see stackCost). stackProblem says why it
+            can't ('' if it can): as moveProblem's (see it: 'over', 'player', 'missing',
+            'worn', 'ap', 'weight', 'volume'), or 'there' (that's the stack it is),
+            'unlike' (they don't stack: one's soaked, or going off sooner), 'stacked' (that
+            stack's full). stackCount: {count, fits}, as moveCount's, or null. playerStack
+            does it, if it can, and returns whether it did. */
+        stackProblem: function(p, id, onto) {
+            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+                place = found ? this._stackPlace(p, onto) : null,
+                it = found?.item, there = place?.at.item;
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!found || !place) {
+                retval = 'missing';
+            } else if (it === there) {
+                retval = 'there';
+            } else if (it.equipped && !(found.top.ref === 'piece' && (it.held || this.inHand(it)))) {
+                retval = 'worn';
+            } else if (there.equipped || !this.stacksWith(there, {...it, equipped:undefined})) {
+                retval = 'unlike';
+            } else if (this.itemKind(there).stack - there.count < 1) {
+                retval = 'stacked';
+            } else if (!this.canAfford(p, this.stackCost(p, id, onto))) {
+                retval = 'ap';
+            } else {
+                const fits = found.holder === place.at.holder ? null : this.fitsByLimit(place.at.holder, it);
+                retval = fits?.weight < 1 || this.carrierRoom(p, found, place.ref) < 1 ? 'weight' : fits?.volume < 1 ? 'volume' : '';
+            }
+            return retval;
+        },
+        
+        stackCost: function(p, id, onto) {
+            const found = this.reachItem(p, id), place = this._stackPlace(p, onto),
+                mine = found?.top.ref === 'piece';
+            return place?.ref === 'ground' && mine ? this.dropCost(p) :
+                found && place && !mine && this._carrierOf(p, place.ref) === p ? this.takeCost(p) : this.transferCost(p);
+        },
+        
+        stackCount: function(p, id, onto) {
+            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+                place = found ? this._stackPlace(p, onto) : null;
+            if (!place) return null;
+            const it = found.item, there = place.at.item,
+                fits = found.holder === place.at.holder ? null : this.fitsByLimit(place.at.holder, it);
+            return {
+                count:it.count,
+                fits:Math.max(0, Math.min(it.count, this.itemKind(there).stack - there.count, fits?.weight ?? Infinity,
+                    fits?.volume ?? Infinity, this.carrierRoom(p, found, place.ref)))
+            };
+        },
+        
+        playerStack: function(p, id, onto, count) {
+            const cost = this.stackCost(p, id, onto);
+            return this.doAction(p, !this.stackProblem(p, id, onto), () => cost, () => {
+                this.fx(p.x, p.y, i18n('fx-transfer', this._stack(p, id, onto, count)), '--place-ink', {});
+            });
+        },
+        
+        /** @private The stack onto, wherever piece p can get at it (see reachItem): {at
+            (as reachItem's), ref (what holds it, as reachHolder has it: the top of where
+            it is, or the item it's in)}, or null. */
+        _stackPlace: function(p, onto) {
+            const at = this.reachItem(p, onto);
+            return at ? {at, ref:at.holder === at.top.holder ? at.top.ref : at.holder.id} : null;
+        },
+        
+        /** @private Piece p moves item id onto the stack onto, as many as it can (see
+            stackCount), no more than count (stackProblem has said it can; what it costs is
+            spent by its caller), the two one stack (what they're soaked with pooled; going
+            off when the sooner would: see addItem). Returns what it moved, in words. Gold,
+            found, as _move finds it. */
+        _stack: function(p, id, onto, count = Infinity) {
+            const found = this.reachItem(p, id), place = this._stackPlace(p, onto),
+                {item, holder} = found, there = place.at.item,
+                yours = found.top.ref === 'piece' || found.top.ref.startsWith('party:'),
+                carried = !!this._carrierOf(p, place.ref),
+                finds = !yours && !item.left && carried,
+                n = Math.max(1, Math.min(this.stackCount(p, id, onto).fits, count)),
+                label = this.itemLabel(item, n),
+                moved = this.takeOut(holder, item, n);
+            this.unequip(moved); // (the rest of a stack held, still held)
+            if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
+            this.decayIn(moved, place.at.holder);
+            this.moveSoaked(moved, there, n, n);
+            there.count += n;
+            this.soonerDecay(there, moved);
+            // (Left where none of your pieces carries it: see _move)
+            if (!carried) there.left = true;
+            this.tidyAround(p);
+            return label;
+        },
+        
         /*  Taking off what's worn and putting it somewhere, at once (Maynard, 12-16: the
             Ragdoll, dragged from its box): piece p takes off item id, which it wears (on
             its doll, or on what's on that: not what's in a hand, which moves as it is, nor

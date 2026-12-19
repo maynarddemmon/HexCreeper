@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, readData, T, invRow, pick, verbBtn, endBtn, said, hexBtn} from './helpers.mjs';
+import {startGame, clearBoard, readData, T, invRow, pick, verbBtn, endBtn, said, sayClosed, hexBtn} from './helpers.mjs';
 
 /*  Rags and sponges: soaking them in a liquid, wringing them out, drinking from them, and
     what they're soaked with drying. See js/hc/model/Absorbents.js. */
@@ -173,13 +173,10 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
     await expect(rag('wring')).toHaveClass(/disabled/);
     await expect(rag('wring')).toHaveAttribute('title', T('inv-why-wrung'));
     await expect(rag('drink')).toHaveClass(/disabled/);
+    // (The puddle's the only thing to soak it in, the canteen being empty: Maynard, 12-19,
+    // so one click does it)
     await rag('soak').click();
-    await expect(said(page)).toContainText('Soak your rag in [something].');
-    // (Not the canteen, empty: its button's off)
-    await expect(endBtn(page, ids.canteen)).toHaveClass(/disabled/);
-    await endBtn(page, 'cell:1,0').hover();
-    await expect(said(page)).toContainText('Soak your rag in the wet floor east of you, taking up 0.1 L of water.');
-    await endBtn(page, 'cell:1,0').click();
+    await sayClosed(page);
     await expect(invRow(page, ids.rag)).toContainText('rag (wet)');
     // Wring out: where to, the canteen, or a hex's ground
     await rag('wring').click();
@@ -194,11 +191,10 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
     await rag('soak').click();
     await expect(endBtn(page, ids.canteen)).not.toHaveClass(/disabled/);
     await page.keyboard.press('Escape');
-    await page.locator('.hc-rag-area.hex-items .hc-rag-lrow.cell').click();
+    // (The cell, nothing else there, selected, opened, at first: Maynard, 12-19)
+    await expect(page.locator('.hc-rag-lrow.cell[data-side="b"]')).toHaveClass(/\bsel\b/);
     await verbBtn(page, 'soak', 'hex-item').click();
-    await expect(said(page)).toContainText('Soak [something] in the wet floor east of you.');
-    await expect(endBtn(page, ids.rag)).toHaveText(T('btn-end-soak-tgt'));
-    await endBtn(page, ids.rag).click();
+    await sayClosed(page);
     await expect(invRow(page, ids.rag)).toContainText('rag (wet)');
     // Drink, from the rag
     await rag('drink').click();

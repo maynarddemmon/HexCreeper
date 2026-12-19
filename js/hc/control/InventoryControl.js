@@ -89,10 +89,8 @@
                         if (carried && !party && !viewOnly && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
                             actions.repair = why(game.repairProblem(p, it.id));
                         }
-                        // Food, or a drink (the liquid itself; a flask's Drink is a verb)
-                        if (!viewOnly && game.isConsumable(game.consumedAs(it))) {
-                            actions.consume = why(game.consumeProblem(p, it.id));
-                        }
+                        // (Eating and drinking aren't here either: Maynard, 12-19, they're verbs,
+                        // done to the piece itself, at once)
                         // What it carries can be equipped (or unequipped), wherever it is (in a
                         // pack, held), and what's worn on a corpse, unequipped.
                         if (slot && !party && !viewOnly && (carried || onCorpse)) {
@@ -240,8 +238,8 @@
                     cost = n => formatAp(n),
                     qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '',
                     // How many of item id p could buy (in a shop's stock) or sell (what it
-                    // carries), for the dialog that asks: {count, fits, label, text: what it
-                    // says, with what each costs or fetches, about}; or null.
+                    // carries), to say how many (Maynard, 12-19: in the Inventory's sentence):
+                    // {count, fits, label}; or null.
                     // (buyEquip: bought to be equipped at once, Maynard, 12-16, as many as it
                     // can carry: see Trade's buyEquipCount)
                     tradeCount = (action, id) => {
@@ -250,10 +248,7 @@
                                 .find(i => i) : game.findItem(p, id)?.item,
                             q = !it ? null : action === 'buyEquip' ? game.buyEquipCount(p, id) :
                                 buying ? game.buyCount(p, id) : {count:it.count, fits:it.count};
-                        if (!q) return null;
-                        const label = game.itemName(it),
-                            each = Number((game.tradePrice(p, it, it.count, buying ? 'buy' : action) / it.count).toFixed(1));
-                        return {...q, label, text:i18n('qty-text-' + action, label, q.count, each, q.fits)};
+                        return q ? {...q, label:game.itemName(it)} : null;
                     };
                 return {
                     viewOnly,
@@ -363,8 +358,10 @@
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
                         if (action === 'buy' || action === 'buyEquip' || action === 'sell') return tradeCount(action, id);
+                        // (Onto a stack of its kind, ref, as many as it has room for: Maynard,
+                        // 12-20, see Reach.playerStack)
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
-                            q = game.moveCount(p, id, to);
+                            q = action === 'stack' ? game.stackCount(p, id, ref) : game.moveCount(p, id, to);
                         return q ? {...q, label:game.itemName(game.reachItem(p, id).item)} : null;
                     },
                     onToggle:ref => game.toggleExpanded(p, ref),

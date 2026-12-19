@@ -100,6 +100,145 @@
             return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
         })),
         
+        /*  What's at cell (x, y), as the status says it with the pointer over it (see
+            statusText; Maynard, 12-19: the Inventory's hexes' tooltips too, see
+            Ragdoll.js), or ''. */
+        statusAt = (x, y) => {
+            let status = '';
+            // A named enemy you can see under the pointer: what it is, and its status
+            // effects. A wall, or a fixture you know of that can be broken: what
+            // it is and how tough. A hole, or another fixture you know of: what it
+            // is. Open ground's surface: what it is, and its cost.
+            const at = game.pieceAt(x, y),
+                enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
+                sel = game.getSelected(),
+                // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
+                tile = game.seenTerrainAt(x, y),
+                solid = game.solidOf(tile) ?? null,
+                fixture = game.fixtureAt(x, y),
+                other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
+                known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(x, y));
+            if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
+                // With one of your pieces selected, then how it and the enemy
+                // would do against each other.
+                // (Its traits, by name: see Traits.js; Maynard, 12-14)
+                const traits = game.traitsOf(at).filter(t => !t.type).map(t => t.name).join(', ');
+                status = statusLines(enemy.name, enemy.description, traits && i18n('status-traits', traits), formatEffects(at));
+                if (sel?.owner === 'player') {
+                    status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
+                        formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),
+                        formatRange(game.damageAgainst(at, sel))));
+                    // Who's flanked (see Combat.flanking), as the odds have it
+                    for (const [who, q] of [['it', at], ['you', sel]]) {
+                        const f = game.flanking(q);
+                        if (f.adj) {
+                            status = statusLines(status,
+                                i18n('status-flanked-' + who, f.count, signed(f.adj)));
+                        }
+                    }
+                    // In its weapon's reach but too far up or down for it (see
+                    // Attacks.meleeReaches): how far
+                    const range = game.weaponAttacks(sel).melee?.range[1] ?? 1;
+                    if (game.cellDist(sel, at) <= range && !game.meleeReaches(sel, sel.x, sel.y, at)) {
+                        const rise = game.riseOf(sel.x, sel.y, at.x, at.y),
+                            key = rise > 0 ? 'status-too-high' : 'status-too-low';
+                        status = statusLines(status, i18n(key, formatHeight(Math.abs(rise))));
+                    }
+                }
+            } else if (known) {
+                if (solid) {
+                    status = i18n('status-solid', solid.name, solid.material.name, tile.hp, solid.hp, solid.dr);
+                    if (solid.opacity < 100) {
+                        status += i18n('status-opacity', Math.round(solid.opacity));
+                    }
+                } else if (fixture?.hp != null && other.material) {
+                    // A fixture that can be broken: as a solid, and how much it
+                    // blocks sight if it does.
+                    const opacity = game.fixtureOpacity(fixture);
+                    status = i18n('status-solid', other.name, other.material.name, fixture.hp, other.hp, other.material.hardness);
+                    if (opacity > 0 && opacity < 100) {
+                        status += i18n('status-opacity', Math.round(opacity));
+                    }
+                } else if (other) {
+                    // (A hole's, with what lies in it)
+                    const lying = fixture ? '' : lyingText(x, y),
+                        named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
+                    status = statusLines(named, other.description);
+                } else if (game.teleporterAt(x, y)) {
+                    // (Not where it goes: see Teleporters.js; whether it's on, and
+                    // can be turned on and off)
+                    const t = game.teleporterAt(x, y),
+                        name = t.on ? i18n('status-teleporter') :
+                            i18n('status-tile', i18n('status-teleporter'), i18n('status-teleporter-off'));
+                    status = statusLines(name, i18n('status-teleporter-about'),
+                        t.switchable && i18n('status-teleporter-switchable'));
+                }
+                // A fixture's state, in words (a door's "shut, barred": see
+                // Fixtures.fixtureDescription).
+                const words = fixture ? game.fixtureDescription(fixture) : [];
+                if (words.length) {
+                    status = statusLines(status, words.join(', '));
+                }
+                // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
+                if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
+                // What's been offered on it (an altar's blood: see Fixtures.offerAt)
+                if (fixture?.offered) status = statusLines(status, offeredText(fixture));
+                // Open ground's surface (its own, or its map's base surface; a
+                // column's solid, or a named one's, by name: see Terrain.namedOf): what
+                // it is and, if it isn't 1, what a step onto it costs (after any
+                // fixture on it; from the selected piece, next to it, with the
+                // climb: see Terrain.stepCost, and for a climb, the chance of
+                // making it: SkillUses.climbChance), how high it is (and the room
+                // above it, if that's low: Terrain.headroomAt), and what lies on
+                // it.
+                const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
+                    tile ? game.surfaceOf(tile) : game.surfaceAt(x, y);
+                if (floor) {
+                    // (Times a fixture's you know of, if it isn't in the way.)
+                    const [hx, hy] = [x, y],
+                        // (Its climb, in a liquid: see Swimming.climbRiseOf)
+                        rise = sel && game.adjacent(sel, {x, y}) ? game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)) : 0,
+                        onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
+                        cost = game.climbFactor(rise) * (onIt ?
+                            floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
+                        top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
+                        high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
+                            formatHeight(Math.abs(top))) : '',
+                        room = game.headroomAt(hx, hy),
+                        low = room < HEADROOM_SHOWN ? i18n('status-headroom', formatHeight(room)) : '',
+                        // (And what standing on it does: see Solids.js, surfaces.)
+                        footing = [
+                            floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
+                            floor.defenseAdj ? i18n('status-floor-defense', signed(floor.defenseAdj)) : '',
+                            floor.noJump ? i18n('status-floor-no-jump') : ''
+                        ].filter(Boolean).join(', '),
+                        rounded = Math.round(cost * 100) / 100,
+                        column = game.namedOf(tile),
+                        name = column?.name ?? floor.name,
+                        about = column ? column.description || column.material.description :
+                            floor.description,
+                        named = game.isClimb(rise, sel) ?
+                            i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
+                            cost === 1 ? name : i18n('status-floor', name, rounded),
+                        // (What it is and how high on a line, then what lies on
+                        // it, then what standing on it does)
+                        what = statusLines([named, high, low].filter(Boolean).join(STATUS_SEPARATOR),
+                            lyingText(hx, hy), footing);
+                    status = status ? statusLines(status, what) : statusLines(what, about);
+                }
+                // What's on the ground there (see Items.js): out of sight, as it was last
+                // seen (see Items.seenGroundAt)
+                const onGround = game.seenGroundAt(x, y)?.inventory.items ?? [];
+                if (onGround.length) {
+                    status = statusLines(status,
+                        i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
+                }
+                // The clouds in the air over it, while it's in sight (see Gases.js)
+                if (game.inSight(x, y)) status = statusLines(status, gasText(x, y));
+            }
+            return status;
+        },
+        
         /*  The status's text (see above), '' for none; auto, what your pieces doing things
             by themselves have to say (see AutoPilot.status), or ''. */
         statusText = auto => {
@@ -111,140 +250,10 @@
             } else if (auto) {
                 status = auto;
             } else if (V.hover) {
-                // A named enemy you can see under the pointer: what it is, and its status
-                // effects. A wall, or a fixture you know of that can be broken: what
-                // it is and how tough. A hole, or another fixture you know of: what it
-                // is. Open ground's surface: what it is, and its cost.
-                const at = game.pieceAt(V.hover.x, V.hover.y),
-                    enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
-                    sel = game.getSelected(),
-                    // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
-                    tile = game.seenTerrainAt(V.hover.x, V.hover.y),
-                    solid = game.solidOf(tile) ?? null,
-                    fixture = game.fixtureAt(V.hover.x, V.hover.y),
-                    other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
-                    known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(V.hover.x, V.hover.y));
-                if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(V.hover.x, V.hover.y)))) {
-                    // With one of your pieces selected, then how it and the enemy
-                    // would do against each other.
-                    // (Its traits, by name: see Traits.js; Maynard, 12-14)
-                    const traits = game.traitsOf(at).filter(t => !t.type).map(t => t.name).join(', ');
-                    status = statusLines(enemy.name, enemy.description, traits && i18n('status-traits', traits), formatEffects(at));
-                    if (sel?.owner === 'player') {
-                        status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
-                            formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),
-                            formatRange(game.damageAgainst(at, sel))));
-                        // Who's flanked (see Combat.flanking), as the odds have it
-                        for (const [who, q] of [['it', at], ['you', sel]]) {
-                            const f = game.flanking(q);
-                            if (f.adj) {
-                                status = statusLines(status,
-                                    i18n('status-flanked-' + who, f.count, signed(f.adj)));
-                            }
-                        }
-                        // In its weapon's reach but too far up or down for it (see
-                        // Attacks.meleeReaches): how far
-                        const range = game.weaponAttacks(sel).melee?.range[1] ?? 1;
-                        if (game.cellDist(sel, at) <= range && !game.meleeReaches(sel, sel.x, sel.y, at)) {
-                            const rise = game.riseOf(sel.x, sel.y, at.x, at.y),
-                                key = rise > 0 ? 'status-too-high' : 'status-too-low';
-                            status = statusLines(status, i18n(key, formatHeight(Math.abs(rise))));
-                        }
-                    }
-                } else if (known) {
-                    if (solid) {
-                        status = i18n('status-solid', solid.name, solid.material.name, tile.hp, solid.hp, solid.dr);
-                        if (solid.opacity < 100) {
-                            status += i18n('status-opacity', Math.round(solid.opacity));
-                        }
-                    } else if (fixture?.hp != null && other.material) {
-                        // A fixture that can be broken: as a solid, and how much it
-                        // blocks sight if it does.
-                        const opacity = game.fixtureOpacity(fixture);
-                        status = i18n('status-solid', other.name, other.material.name, fixture.hp, other.hp, other.material.hardness);
-                        if (opacity > 0 && opacity < 100) {
-                            status += i18n('status-opacity', Math.round(opacity));
-                        }
-                    } else if (other) {
-                        // (A hole's, with what lies in it)
-                        const lying = fixture ? '' : lyingText(V.hover.x, V.hover.y),
-                            named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
-                        status = statusLines(named, other.description);
-                    } else if (game.teleporterAt(V.hover.x, V.hover.y)) {
-                        // (Not where it goes: see Teleporters.js; whether it's on, and
-                        // can be turned on and off)
-                        const t = game.teleporterAt(V.hover.x, V.hover.y),
-                            name = t.on ? i18n('status-teleporter') :
-                                i18n('status-tile', i18n('status-teleporter'), i18n('status-teleporter-off'));
-                        status = statusLines(name, i18n('status-teleporter-about'),
-                            t.switchable && i18n('status-teleporter-switchable'));
-                    }
-                    // A fixture's state, in words (a door's "shut, barred": see
-                    // Fixtures.fixtureDescription).
-                    const words = fixture ? game.fixtureDescription(fixture) : [];
-                    if (words.length) {
-                        status = statusLines(status, words.join(', '));
-                    }
-                    // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
-                    if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
-                    // What's been offered on it (an altar's blood: see Fixtures.offerAt)
-                    if (fixture?.offered) status = statusLines(status, offeredText(fixture));
-                    // Open ground's surface (its own, or its map's base surface; a
-                    // column's solid, or a named one's, by name: see Terrain.namedOf): what
-                    // it is and, if it isn't 1, what a step onto it costs (after any
-                    // fixture on it; from the selected piece, next to it, with the
-                    // climb: see Terrain.stepCost, and for a climb, the chance of
-                    // making it: SkillUses.climbChance), how high it is (and the room
-                    // above it, if that's low: Terrain.headroomAt), and what lies on
-                    // it.
-                    const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
-                        tile ? game.surfaceOf(tile) : game.surfaceAt(V.hover.x, V.hover.y);
-                    if (floor) {
-                        // (Times a fixture's you know of, if it isn't in the way.)
-                        const {x:hx, y:hy} = V.hover,
-                            // (Its climb, in a liquid: see Swimming.climbRiseOf)
-                            rise = sel && game.adjacent(sel, V.hover) ? game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)) : 0,
-                            onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
-                            cost = game.climbFactor(rise) * (onIt ?
-                                floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
-                            top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
-                            high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
-                                formatHeight(Math.abs(top))) : '',
-                            room = game.headroomAt(hx, hy),
-                            low = room < HEADROOM_SHOWN ? i18n('status-headroom', formatHeight(room)) : '',
-                            // (And what standing on it does: see Solids.js, surfaces.)
-                            footing = [
-                                floor.offenseAdj ? i18n('status-floor-offense', signed(floor.offenseAdj)) : '',
-                                floor.defenseAdj ? i18n('status-floor-defense', signed(floor.defenseAdj)) : '',
-                                floor.noJump ? i18n('status-floor-no-jump') : ''
-                            ].filter(Boolean).join(', '),
-                            rounded = Math.round(cost * 100) / 100,
-                            column = game.namedOf(tile),
-                            name = column?.name ?? floor.name,
-                            about = column ? column.description || column.material.description :
-                                floor.description,
-                            named = game.isClimb(rise, sel) ?
-                                i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
-                                cost === 1 ? name : i18n('status-floor', name, rounded),
-                            // (What it is and how high on a line, then what lies on
-                            // it, then what standing on it does)
-                            what = statusLines([named, high, low].filter(Boolean).join(STATUS_SEPARATOR),
-                                lyingText(hx, hy), footing);
-                        status = status ? statusLines(status, what) : statusLines(what, about);
-                    }
-                    // What's on the ground there (see Items.js): out of sight, as it was last
-                    // seen (see Items.seenGroundAt)
-                    const onGround = game.seenGroundAt(V.hover.x, V.hover.y)?.inventory.items ?? [];
-                    if (onGround.length) {
-                        status = statusLines(status,
-                            i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
-                    }
-                    // The clouds in the air over it, while it's in sight (see Gases.js)
-                    if (game.inSight(V.hover.x, V.hover.y)) status = statusLines(status, gasText(V.hover.x, V.hover.y));
-                }
+                status = statusAt(V.hover.x, V.hover.y);
             }
             return status;
         };
     
-    pkg.statusText = {statusText, chanceText, formatEffects, encumbranceWord};
+    pkg.statusText = {statusText, statusAt, chanceText, formatEffects, encumbranceWord};
 })(hc);

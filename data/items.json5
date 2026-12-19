@@ -204,9 +204,9 @@
 	//              (below); a kind has its own where one fits it better ("boot").
 	//   groundIcon: how it's drawn lying on the ground (most kinds get theirs from their
 	//              category, below): {"shape", "sprite", "position", "size", "color"}:
-	//              shape, one of coins (a cylinder, as high as how many), skull or bone (in
-	//              a row), pyramid (one for each material, its color, as big as how much of
-	//              it there is: see environs.json5, materials);
+	//              shape, one of coins (a cylinder, as high as how many), pyramid (one
+	//              for each material, its color, as big as how much of it there is: see
+	//              environs.json5, materials);
 	//              sprite, a picture in place of the shape (drawn till it's loaded, or if
 	//              there's none): a path under img/sprites, a picture for each icon the
 	//              shape would draw, or {"<n>":"<path>"...}, one for them all, the one with
@@ -288,8 +288,9 @@
 		{"id":"jewelry", "inventoryIcon":"ring", "durability":null},
 		// (A stack of coins in a cell's top right)
 		{"id":"money", "inventoryIcon":"coins", "groundIcon":{"shape":"coins", "position":2}},
-		// (Skulls, by size, and bones in its bottom left: see the kinds)
-		{"id":"remains", "inventoryIcon":"skull", "groundIcon":{"shape":"skull", "position":5}},
+		// (Corpses and bones lie as their icons, in the heap, Maynard, 12-20: no skull or bone
+		// drawn)
+		{"id":"remains", "inventoryIcon":"skull"},
 		// (A body's parts: see the kinds, and entities.json5's "dolls"; never in a list)
 		"doll"
 	],
@@ -383,7 +384,6 @@
 			"category":"remains",
 			"name":"corpse",
 			"description":"What's left of something that died, and everything it had.",
-			"groundIcon":{"size":1.5},
 			"material":"flesh",
 			"volume":70000,
 			"inventory":{},
@@ -391,19 +391,16 @@
 		},
 		"small_corpse":{
 			"extends":"corpse",
-			"groundIcon":{"size":1},
 			"volume":30000
 		},
 		"large_corpse":{
 			"extends":"corpse",
-			"groundIcon":{"size":2},
 			"volume":250000
 		},
 		"husk":{
 			"extends":"corpse",
 			"name":"husk",
 			"description":"The dry shell a creeper leaves.",
-			"groundIcon":{"size":1, "color":"#4b3f8a"},
 			"material":"fungus",
 			"volume":20000,
 			"weight":3000,
@@ -415,7 +412,6 @@
 			"inventoryIcon":"bone",
 			"plural":"bones",
 			"description":"Picked clean.",
-			"groundIcon":{"shape":"bone"},
 			"material":"bone",
 			"volume":5000,
 			"decay":{"byCountdown":[300, 500], "into":"dust", "share":0.1}

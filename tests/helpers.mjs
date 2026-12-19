@@ -226,7 +226,9 @@ export const sheetTitle = page => page.evaluate(() => {
     Ragdoll's select: yours, what it's in opened; or on a hex round the piece, that hex
     selected), the Inventory open. */
 export const invRow = (page, id) => page.locator(`.hc-rag-lrow[data-item="${id}"]`);
-export const invBtn = (page, id, action) => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="${action}"]`);
+// (A verb's too, by its name: Eat, Drink, Pour…; Maynard, 12-19)
+export const invBtn = (page, id, action) =>
+    page.locator(`.hc-rag-card[data-card="${id}"] :is([data-act="${action}"], [data-act="verb"][data-verb="${action}"])`);
 export const pick = (page, id) => page.evaluate(id => {
     const v = document.querySelector('.hc-rag')?.model;
     if (!v?.select(id)) throw new Error('Nothing to select in the Inventory: ' + id);
@@ -234,13 +236,31 @@ export const pick = (page, id) => page.evaluate(id => {
 
 /*  The Inventory's verbs (Maynard, 12-19: what's done with one thing to another, see
     Ragdoll.js, _renderSay, and Verbs.js): a card's button to begin verb (the card of
-    what's selected of yours, area 'item', or on the hex, 'hex-item'); the Action column's
+    what's selected of yours, area 'item', or on the hex, 'hex-item': Maynard, 12-19,
+    opened under its row, in its list's area); the Action column's
     button on the thing key names (an item's id, or 'cell:x,y'), to choose it as the end
     that's lacking; the sentence over it all; and a hex of the doll's (dir: -1, the piece's
     own). */
-export const verbBtn = (page, verb, area = 'item') => page.locator(`.hc-rag-area.${area} [data-act="verb"][data-verb="${verb}"]`);
+export const verbBtn = (page, verb, area = 'item', role = null) =>
+    page.locator(`.hc-rag-card[data-side="${{item:'a', 'hex-item':'b'}[area]}"]` +
+        ` [data-act="verb"][data-verb="${verb}"]${role ? `[data-role="${role}"]` : ''}`);
+// (Put…, Maynard, 12-19, on the card of the thing id: what Move… was)
+export const putBtn = (page, id) => page.locator(`.hc-rag-card[data-card="${id}"] [data-verb="put"][data-role="src"]`);
 export const endBtn = (page, key) => page.locator(`.hc-rag-abtn[data-end="${typeof key === 'number' ? 'item:' + key : key}"]`);
 export const said = page => page.locator('.hc-rag-sent');
+// (Its words, with how much as typed in its field, Maynard, 12-20, in its place: to poll)
+export const saidText = page => said(page).evaluate(el => {
+    const copy = el.querySelector('.hc-rag-words').cloneNode(true);
+    for (const input of copy.querySelectorAll('input')) input.replaceWith(el.querySelector(`[data-say="${input.dataset.say}"]`).value);
+    return copy.textContent;
+});
+// (Nothing being done: the sentence hidden, Maynard, 12-19; and At once, a preference)
+// (Closed, and done sliding shut, so what's under it is where it stays: see Ragdoll's _showSay)
+export const sayClosed = async page => {
+    await expect(page.locator('.hc-rag-say.on')).toHaveCount(0);
+    await expect(page.locator('.hc-rag.sliding')).toHaveCount(0);
+};
+export const atOnce = (page, on) => page.evaluate(on => hc.settings.set('actAtOnce', on), on);
 export const hexBtn = (page, dir) => page.locator(`[data-hex="${dir}"]`);
 
 /*  The name the data gives an entry of one of its tables: readName('items.json5', 'items',

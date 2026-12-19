@@ -474,6 +474,11 @@
             roughly(g / GRAMS_PER_POUND) + ' lb' : roughly(g / 1000) + ' kg',
         formatVolume: cm3 => pkg.hc.cfg.UNITS === 'imperial' ?
             roughly(cm3 / CM3_PER_GALLON) + ' gal' : roughly(cm3 / 1000) + ' L',
+        // How a volume's typed (Maynard, 12-20: the Inventory's sentence, how much), in the
+        // Units preference's units: {unit, cm3 (in one of it), step (the arrow keys')}: mL,
+        // ten at a time, or US fluid ounces, one
+        fineVolume: () => pkg.hc.cfg.UNITS === 'imperial' ? {unit:'fl oz', cm3:CM3_PER_GALLON / 128, step:1} :
+            {unit:'mL', cm3:1, step:10},
         // A depth (millimeters), likewise: "8 mm", "40 cm", "1.6 in"; and a height (meters):
         // "1.2 m", "3.94 ft"
         formatDepth: mm => pkg.hc.cfg.UNITS === 'imperial' ? roughly(mm / MM_PER_INCH) + ' in' :

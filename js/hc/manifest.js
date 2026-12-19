@@ -34,7 +34,8 @@ JS.Packages(file => {
     file(COMPONENT_ROOT + 'Btn.js').provides(
         'hc.Btn','hc.UnderlineBtn','hc.TabBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn','hc.ToggleIconBtn'
     ).requires('hc.theme');
-    file(COMPONENT_ROOT + 'Grid.js').provides('hc.GridCell','hc.GridHeading').requires('hc.Btn','hc.theme');
+    file(COMPONENT_ROOT + 'Grid.js').provides('hc.Grid','hc.GridCell','hc.GridHeading','hc.GridRowView','hc.GridWideRow')
+        .requires('hc.Btn','hc.theme');
     file(COMPONENT_ROOT + 'Dialogs.js').provides(
         'hc.dialogUtil','hc.ModalDialog','hc.AckDialog','hc.ConfirmDialog','hc.ThreeColFooter'
     ).requires('hc.IconBtn','hc.UnderlineBtn','hc.Spacer','hc.WideView','hc.Panel');
@@ -195,19 +196,14 @@ JS.Packages(file => {
         'hc.AckDialog','hc.maps','hc.UnderlineBtn','hc.WideView'
     );
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
-    file(VIEW_ROOT + 'QuantityDialog.js').provides('hc.QuantityDialog').requires(
-        'hc.ModalDialog','hc.ThreeColFooter','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.Spacer'
-    );
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
     // the list it was; 12-18, a page of the character sheet's)
-    file(VIEW_ROOT + 'Ragdoll.js').provides('hc.Ragdoll').requires(
-        'hc.WideView','hc.QuantityDialog'
-    );
+    file(VIEW_ROOT + 'Ragdoll.js').provides('hc.Ragdoll').requires('hc.WideView','hc.Grid','hc.GridRowView','hc.GridWideRow');
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
     );
     file(VIEW_ROOT + 'CharacterSheet.js').provides('hc.CharacterSheet').requires(
-        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.TabBtn','hc.STATS','hc.GridCell','hc.GridHeading','hc.Bar','hc.Ragdoll'
+        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.TabBtn','hc.STATS','hc.Grid','hc.GridCell','hc.GridRowView','hc.Bar','hc.Ragdoll'
     );
     
     // The App's workings, split out of it (see App.js)

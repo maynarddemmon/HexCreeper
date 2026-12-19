@@ -1,12 +1,16 @@
 (pkg => {
     'use strict';
     
+    // What's drawn on: the board's canvas's, or another's (Maynard, 12-19: see View.drawInto)
+    let ctx = pkg.view.ctx;
+    pkg.view.retarget.add(c => {ctx = c;});
+    
     /*  What stands on a cell, drawn (see RenderTerrain.js: drawTerrain draws each with its cell):
         features as prisms, doors, heal and harm tiles, teleporters and ground markers. */
     let shadeCanvas = null; // (Where fillShades merges shadows of more than one strength)
     
     const V = pkg.view,
-        {ctx, game, cam, css, worldToScreen, scaleAt, cellZ, cutZ, cellCenter, addCellPath} = V,
+        {game, cam, css, worldToScreen, scaleAt, cellZ, cutZ, cellCenter, addCellPath} = V,
         
         {cfg:{ANIM, TELEPORTER, SHADOW}, FIXTURE_HEAL, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
@@ -39,8 +43,7 @@
         // each other a cluster of them is kept, foot and shadow, and how far from the
         // cell's middle they may reach, of a cell, how many ways round each is tried, and
         // how much smaller they're all drawn at a time when they can't be (see
-        // pyramidLayout); a skull's radius at size 1 (a
-        // bone's is half as long again, 4 of it), and a picture's width, of a cell
+        // pyramidLayout); and a picture's width, of a cell
         GROUND_REACH = 0.5,
         ROW_STEP = 0.11,
         GROUND_SHADOW = 1,
@@ -53,7 +56,6 @@
         PYRAMID_REACH = 0.45,
         PYRAMID_TRIES = 12,
         PYRAMID_SHRINK = 0.85,
-        SKULL_RADIUS = 0.07,
         SPRITE_ACROSS = 0.2,
         
         // What lies on a cell with no groundIcon, a heap of its icons lying flat (Maynard,
@@ -499,9 +501,8 @@
             each icon its own picture once that's loaded. Coins are one cylinder there, as
             high as there are icons (see drawCoins), and debris pyramids (see drawPyramids),
             each with its shadow; the rest a row from
-            there toward the cell's middle (ROW_STEP apart, the first on top: skulls, then
-            bones a little closer, each lying a different way, the same way every time, by
-            its cell). If anything there has none, a diamond in its top left. */
+            there toward the cell's middle (ROW_STEP apart, the first on top: what has
+            only a picture). If anything there has none, a diamond in its top left. */
         planGround = g => {
             const s = sizeAt(g.x, g.y),
                 [wx, wy] = pkg.hex.center(g.x, g.y),
@@ -556,18 +557,11 @@
                     (heap ? stacks : row.draws).push(() => drawSprite(pic, x, y));
                     continue;
                 }
-                // (Bones each lying a different way: round by a golden turn from the last, give
-                // or take; closer together than skulls)
-                const turn = rng();
-                marks.forEach((m, i) => {
-                    const [x, y] = along(shape === 'bone' ? 0.7 : 1),
-                        r = s * SKULL_RADIUS * m.size,
-                        mine = m.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color),
-                        angle = Math.PI * (turn + i * 0.618 + (rng() - 0.5) * 0.15);
-                    row.draws.push(mine ? () => drawSprite(mine, x, y) :
-                        shape === 'skull' ? () => drawSkull(x, y, r, m.color) :
-                            shape === 'bone' ? () => drawBone(x, y, r, m.color, angle) : () => {});
-                });
+                // (No shape, only pictures: each its own, once it's loaded, in a row)
+                for (const m of marks) {
+                    const [x, y] = along(1), mine = m.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
+                    if (mine) row.draws.push(() => drawSprite(mine, x, y));
+                }
             }
             // (The heap: each icon there, the fewest first, so what there's most of is on top)
             const small = s < HEAP_MIN_SIZE,
@@ -1000,84 +994,6 @@
             const [r, g, b] = rgbaOf(c), to = k > 0 ? 255 : 0, f = Math.abs(k),
                 v = n => Math.round(n + (to - n) * f);
             return `rgb(${v(r)},${v(g)},${v(b)})`;
-        },
-        
-        /*  A skull, its middle at (x, y), its cranium of radius r, in color (the --bone color
-            if not given): a ball lit from above and to the left, a jaw under it, two dark
-            eyes and a nose. */
-        drawSkull = (x, y, r, color) => {
-            const fill = dataColor(color, '--bone'),
-                ink = css('--bone-ink'),
-                cy = y - r * 0.15;
-            ctx.strokeStyle = ink;
-            // (The jaw, under the ball)
-            ctx.beginPath();
-            ctx.moveTo(x - r * 0.62, y + r * 0.4);
-            ctx.lineTo(x + r * 0.62, y + r * 0.4);
-            ctx.lineTo(x + r * 0.5, y + r * 1.0);
-            ctx.lineTo(x - r * 0.5, y + r * 1.0);
-            ctx.closePath();
-            ctx.fillStyle = toward(fill, -0.25);
-            ctx.fill();
-            ctx.stroke();
-            const ball = ctx.createRadialGradient(x - r * 0.35, cy - r * 0.4, r * 0.1, x, cy, r * 1.05);
-            ball.addColorStop(0, toward(fill, 0.5));
-            ball.addColorStop(0.55, fill);
-            ball.addColorStop(1, toward(fill, -0.4));
-            ctx.beginPath();
-            ctx.arc(x, cy, r, 0, Math.PI * 2);
-            ctx.fillStyle = ball;
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = ink;
-            for (const side of [-1, 1]) {
-                ctx.beginPath();
-                ctx.ellipse(x + side * r * 0.38, y + r * 0.05, r * 0.22, r * 0.26, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.beginPath();
-            ctx.moveTo(x, y + r * 0.38);
-            ctx.lineTo(x + r * 0.11, y + r * 0.6);
-            ctx.lineTo(x - r * 0.11, y + r * 0.6);
-            ctx.closePath();
-            ctx.fill();
-        },
-        
-        /*  A long bone, its middle at (x, y), 4r long, lying at angle a (radians): a shaft
-            with two knobs at each end; in color (the --bone color if not given), outlined as
-            thick as the line's set to. */
-        drawBone = (x, y, r, color, a) => {
-            const dx = Math.cos(a) * r * 1.7, dy = Math.sin(a) * r * 1.7,
-                nx = -Math.sin(a) * r * 0.32, ny = Math.cos(a) * r * 0.32,
-                fill = dataColor(color, '--bone'),
-                ink = css('--bone-ink'),
-                path = () => {
-                    ctx.beginPath();
-                    ctx.moveTo(x - dx, y - dy);
-                    ctx.lineTo(x + dx, y + dy);
-                },
-                width = ctx.lineWidth;
-            ctx.lineCap = 'round';
-            path();
-            ctx.lineWidth = r * 0.38 + 2 * width;
-            ctx.strokeStyle = ink;
-            ctx.stroke();
-            ctx.fillStyle = fill;
-            ctx.lineWidth = width;
-            for (const end of [-1, 1]) {
-                for (const side of [-1, 1]) {
-                    ctx.beginPath();
-                    ctx.arc(x + end * dx + side * nx, y + end * dy + side * ny, r * 0.3, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
-                }
-            }
-            path();
-            ctx.lineWidth = r * 0.38;
-            ctx.strokeStyle = fill;
-            ctx.stroke();
-            ctx.lineCap = 'butt';
-            ctx.lineWidth = width;
         },
         
         /*  A fixture's numbers, in its corners: its magnitude bottom right

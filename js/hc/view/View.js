@@ -11,12 +11,16 @@
 (pkg => {
     'use strict';
     
+    // What's drawn on: the board's canvas's, or another's while drawInto draws there
+    // (Maynard, 12-19: the Inventory's hexes, see Render.js, renderCells)
+    let ctx = null;
+    
     const {min:mathMin, max:mathMax, round:mathRound, hypot:mathHypot, floor:mathFloor, abs:mathAbs} = Math,
         {cfg, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         
         // The canvas is made here and placed into the page by GameView.
         canvas = document.createElement('canvas'),
-        ctx = canvas.getContext('2d'),
+        boardCtx = ctx = canvas.getContext('2d'),
         cam = {
             x:0.5,
             y:0.5, // world coords at screen center
@@ -312,8 +316,39 @@
         V = pkg.view = {
             game:new pkg.Game(),
             canvas,
-            ctx,
+            ctx:boardCtx,
             cam,
+            // What's told when the board's been drawn, each frame: f(now) (Maynard, 12-19:
+            // the Inventory, its hexes drawn again with it, see Ragdoll.js)
+            rendered:new Set(),
+            // How each of the board's drawing modules is told what to draw on, f(ctx) (see
+            // drawInto)
+            retarget:new Set(),
+            
+            /*  Runs fn drawing on the canvas context c, not the board's (Maynard, 12-19: the
+                Inventory's hexes, see Render.js, renderCells), with the camera over world
+                point (x, y), size px a hex, as if the focus were z (its height there), dpr
+                device px a px; then as it was. The view's size stays the board's, so the
+                camera's as high as it'd be over the board at that zoom: what's drawn is
+                at the middle of the board's view (V.W / 2, V.H / 2), for c's transform to put
+                where it goes. */
+            drawInto:(c, {x, y, size, z, dpr}, fn) => {
+                const was = {x:cam.x, y:cam.y, size:cam.size, z:focus.z, dpr:V.dpr};
+                Object.assign(cam, {x, y, size});
+                focus.z = z;
+                V.dpr = dpr;
+                for (const f of V.retarget) f(c);
+                ctx = c;
+                try {
+                    fn();
+                } finally {
+                    for (const f of V.retarget) f(boardCtx);
+                    ctx = boardCtx;
+                    Object.assign(cam, {x:was.x, y:was.y, size:was.size});
+                    focus.z = was.z;
+                    V.dpr = was.dpr;
+                }
+            },
             hover:null,
             dpr:1,
             W:1, // the canvas size in CSS pixels.

@@ -73,7 +73,7 @@
                    usually its category's or subcategory's (see defineCategories), or null
         groundIcon how it's drawn lying on the ground (Maynard, 12-13; see groundIcons and
                    RenderCells.drawGround), usually its category's (see defineCategories):
-                   {shape (one of GROUND_ICONS: coins, a cylinder; skull and bone, in a row;
+                   {shape (one of GROUND_ICONS: coins, a cylinder;
                    pyramid, one for each material, by how much of it there is: see piles in
                    groundIcons),
                    sprite (a picture, in place of the shape, which is drawn till it's
@@ -220,7 +220,9 @@
         NO_CORPSE = 'none',        // a species that leaves no corpse
         
         // The shapes an item kind can be drawn as on the ground (see groundIcon, above)
-        GROUND_ICONS = ['coins', 'skull', 'bone', 'pyramid'],
+        // (No skull or bone: Maynard, 12-20, corpses and bones lie as their inventory
+        // icons, in the heap)
+        GROUND_ICONS = ['coins', 'pyramid'],
         
         // The icon in an inventory of what has none of its own (see inventoryIcon, above)
         NO_INVENTORY_ICON = 'package',

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import {
     startGame, clearBoard, cellOnPage, button, T, sheetTab, tabBtn, readName, CLOSE, ROOT, invRow, invBtn, pick,
-    openMenu, menuItem
+    openMenu, menuItem, putBtn, said, saidText, sayClosed
 } from './helpers.mjs';
 
 /*  Items and inventories (see Items.js). Tests add their own item kinds to the data's:
@@ -272,8 +272,9 @@ test('the Inventory (I) shows what your piece carries and what\'s on the ground,
     // (The corpse keeps whether it's expanded.)
     expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.groundAt(0, 0), id).item.expanded, ids.corpse)).toBe(false);
     await toggle.click();
-    // The corpse is too heavy (66.5 kg); the dagger in it can be taken (each its card's Take).
-    await invRow(page, ids.corpse).click();
+    // The corpse is too heavy (66.5 kg); the dagger in it can be taken (each its card's Take,
+    // opened under its row: Maynard, 12-19; the corpse's, first there, open at first).
+    await expect(page.locator(`.hc-rag-card[data-card="${ids.corpse}"]`)).toBeVisible();
     await expect(invBtn(page, ids.corpse, 'take')).toHaveClass(/disabled/);
     await expect(invBtn(page, ids.corpse, 'take')).toHaveAttribute('title', T('inv-why-weight'));
     await invRow(page, ids.dagger).click();
@@ -419,7 +420,7 @@ test('containers and what\'s in them are saved', async ({page}) => {
     expect(r).toEqual([true, ['dagger', '5 gold coins']]);
 });
 
-test('the Inventory: the containers near, each on its hex, a shut one saying so; Move, then Esc, moves nothing; it stays open as turns end', async ({page}) => {
+test('the Inventory: the containers near, each on its hex, a shut one saying so; Put…, then Esc, moves nothing; it stays open as turns end', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const ids = await putContainers(page, true);
@@ -433,14 +434,18 @@ test('the Inventory: the containers near, each on its hex, a shut one saying so;
     await expect(page.getByText('Chest (east)', {exact:true})).toBeVisible();
     await expect(page.getByText(T('inv-shut'), {exact:true})).toBeVisible();
     await expect(invRow(page, ids.dagger)).toHaveCount(0);
-    // The pouch: Move, then Esc, which stops it, the dialog staying open
+    // The pouch: Put… (Maynard, 12-19: Move… as was), lit, then Esc, which stops it, the
+    // dialog staying open
     await page.locator('[data-hex="-1"]').click();
     await invRow(page, ids.pouch).click();
-    const move = invBtn(page, ids.pouch, 'move');
+    const move = putBtn(page, ids.pouch);
     await move.click();
-    await expect(move).toHaveText(T('btn-rag-unmove'));
+    await expect(move).toHaveClass(/lit/);
+    await expect(said(page)).toContainText('belt pouch');
+    await expect(said(page)).toContainText('[somewhere].');
     await page.keyboard.press('Escape');
-    await expect(move).toHaveText(T('btn-rag-move'));
+    await expect(move).not.toHaveClass(/lit/);
+    await sayClosed(page);
     await expect(table).toBeVisible();
     // Taken: that used the core's last points, so the turn ended: still open, a turn on.
     await invBtn(page, ids.pouch, 'take').click();
@@ -477,7 +482,7 @@ test('what\'s on the ground next to a piece can be got at, all of it, and things
     expect(r).toEqual([['near:1,0@1'], true, true, false, '', '', true, true, 'weight']);
 });
 
-test('the open ground next to the piece, with nothing on it too, is somewhere to put things: a hex to Move something to', async ({page}) => {
+test('the open ground next to the piece, with nothing on it too, is somewhere to put things: a hex to Put something on', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -503,12 +508,12 @@ test('the open ground next to the piece, with nothing on it too, is somewhere to
     await expect(page.locator('[data-hex][data-drop^="hex:"]')).toHaveCount(6);
     await expect(page.locator('[data-hex="4"]')).not.toHaveAttribute('data-drop', /./);
     await pick(page, id);
-    await invBtn(page, id, 'move').click();
+    await putBtn(page, id).click();
     await page.locator('[data-hex="1"]').click();
     expect(await page.evaluate(() => hc.app.game.groundAt(1, 0)?.inventory.items.map(it => it.kind))).toEqual(['dagger']);
     // (East, selected: its ground, with the dagger on it)
     await page.locator('[data-hex="1"]').click();
-    await expect(page.getByText(T('inv-fixture-near', T('inv-ground'), T('dir-1')), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground-name'), T('dir-1')), {exact:true})).toBeVisible();
     await expect(invRow(page, id)).toBeVisible();
 });
 
@@ -607,7 +612,7 @@ test('an inventory lists what\'s equipped first, then by category', async ({page
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (Each row's name, in what it carries)
-    const rows = await page.locator('.hc-rag-area.items .hc-rag-lrow .label').allTextContents();
+    const rows = await page.locator('.hc-rag-lrow[data-side="a"] .label').allTextContents();
     expect(rows.map(t => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
 });
 
@@ -642,9 +647,9 @@ test('the Inventory\'s headings sort every list, what\'s equipped first and what
         const g = hc.app.game, c = g.getPlayerCore(),
             all = [...c.inventory.items, ...c.inventory.items.flatMap(it => it.inventory?.items ?? [])],
             byId = new Map(all.map(it => [String(it.id), it.kind]));
-        return [...document.querySelectorAll('.hc-rag-area.items .hc-rag-lrow')].map(r => byId.get(r.dataset.item));
+        return [...document.querySelectorAll('.hc-rag-lrow[data-side="a"]')].map(r => byId.get(r.dataset.item));
     });
-    const sortBy = id => page.locator(`.hc-rag-area.items [data-sort="${id}"]`).click();
+    const sortBy = id => page.locator(`.hc-rag-lhead [data-sort="${id}"]`).click();
     await sortBy('weight');
     await expect.poll(kinds).toEqual(expected.weight);
     await sortBy('name');
@@ -701,8 +706,8 @@ test('the Inventory\'s lists keep their scroll after an action', async ({page}) 
     });
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
-    // (What's on the hex: its own area, scrolled to its bottom)
-    const area = page.locator('.hc-rag-area.hex-items'),
+    // (What's on the hex: its own area, scrolled to its bottom; its list's rows, Maynard, 12-20)
+    const area = page.locator('.hc-rag-area .hc-rag-scroll'),
         scrollTop = () => area.evaluate(el => el.scrollTop);
     await area.evaluate(el => {
         el.scrollTop = el.scrollHeight;
@@ -710,9 +715,11 @@ test('the Inventory\'s lists keep their scroll after an action', async ({page}) 
     const top = await scrollTop();
     expect(top).toBeGreaterThan(50);
     await area.locator('.hc-rag-lrow').last().click();
-    await page.locator('.hc-rag-area.hex-item [data-act="take"]').click();
+    await page.locator('.hc-rag-card[data-side="b"] [data-act="take"]').click();
     await expect.poll(() => page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.length)).toBeGreaterThan(0);
-    expect(await scrollTop()).toBeGreaterThan(top - 60);
+    // (As far as it can be: Maynard, 12-20, one list, what's taken gone from its foot)
+    const most = await area.evaluate(el => el.scrollHeight - el.clientHeight);
+    expect(await scrollTop()).toBeGreaterThan(Math.min(top, most) - 60);
 });
 
 test('H and I switch between the Inventory and the character sheet\'s Character (Maynard, 12-18: its tabs); H, on it, closes the sheet', async ({page}) => {
@@ -749,11 +756,11 @@ test('the Inventory shows all that\'s on the ground next to the piece, not just 
     });
     await page.keyboard.press('i');
     await page.locator('[data-hex="1"]').click();
-    await expect(page.getByText('On the ground (east)', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('inv-fixture-near', T('inv-ground-name'), T('dir-1')), {exact:true})).toBeVisible();
     for (const id of ids) await expect(invRow(page, id)).toBeVisible();
 });
 
-test('taking, dropping or moving some of a stack: how many is asked (all, with Shift)', async ({page}) => {
+test('taking, dropping or putting some of a stack: how many is said in the sentence, Maynard, 12-19, not asked in a dialog (all, with Shift)', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -769,23 +776,26 @@ test('taking, dropping or moving some of a stack: how many is asked (all, with S
     });
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
-    // Drop (its card's): asked, starting at all of them; typed over
+    // Drop (its card's): said, how many open, at all of them, to change; Do it
     await pick(page, id);
     await invBtn(page, id, 'drop').click();
-    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
-    const input = page.locator('[data-qty=""]');
+    await expect.poll(() => saidText(page)).toMatch(/^Drop 100 of the gold coins in your (left|right) hand\./);
+    const input = page.locator('[data-say="ml"]');
     await expect(input).toHaveValue('100');
-    await page.keyboard.type('30');
-    await page.keyboard.press('Enter');
+    // (In the words, Maynard, 12-20: focused, to type over)
+    await expect(input).toHaveAttribute('aria-label', T('say-how-many'));
+    await expect(input).toBeFocused();
+    await input.fill('30');
+    await expect.poll(() => saidText(page)).toMatch(/^Drop 30 of the gold coins/);
+    expect(await counts()).toEqual([100, 0]);
+    await page.locator('[data-say="do"]').click();
     expect(await counts()).toEqual([70, 30]);
-    // ▲ and the arrow keys step it; Esc does nothing
+    await sayClosed(page);
+    // (Esc: nothing done)
     await invBtn(page, id, 'drop').click();
-    await page.locator('[data-qty="one"]').click();
-    await page.locator('[data-qty="more"]').click();
-    await input.press('Shift+ArrowUp');
-    await input.press('ArrowDown');
-    await expect(input).toHaveValue('11');
+    await expect.poll(() => saidText(page)).toMatch(/^Drop 70 of the gold coins/);
     await page.keyboard.press('Escape');
+    await sayClosed(page);
     expect(await counts()).toEqual([70, 30]);
     // Take, with Shift: all of them, unasked
     const ground = await page.evaluate(() => {
@@ -795,19 +805,20 @@ test('taking, dropping or moving some of a stack: how many is asked (all, with S
     await pick(page, ground);
     await invBtn(page, ground, 'take').click({modifiers:['Shift']});
     expect(await counts()).toEqual([100, 0]);
-    // Move, then where it goes: asked once there's somewhere (no more than fit there)
+    // Put…, then where it goes: how many said once there's somewhere (no more than fit
+    // there), At once or not
     expect(await page.evaluate(id => hc.app.game.moveCount(hc.app.game.getPlayerCore(), id, 'ground'), id))
         .toEqual({count:100, fits:100});
     await pick(page, id);
-    await invBtn(page, id, 'move').click();
+    await putBtn(page, id).click();
     await page.locator('[data-hex="-1"]').click();
-    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
-    await page.keyboard.type('5');
-    await page.keyboard.press('Enter');
+    await expect.poll(() => saidText(page)).toMatch(/^Drop 100 of the gold coins/);
+    await input.fill('5');
+    await page.locator('[data-say="do"]').click();
     expect(await counts()).toEqual([95, 5]);
 });
 
-test('the Inventory gets the focus back once the quantity dialog hides; a row lightens under the pointer', async ({page}) => {
+test('the Inventory keeps the focus once how many of a stack is chosen and it\'s done; a row lightens under the pointer', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -825,9 +836,9 @@ test('the Inventory gets the focus back once the quantity dialog hides; a row li
     expect(await lighter()).not.toBe('none');
     await row.click();
     await invBtn(page, id, 'drop').click();
-    await expect(page.getByText(T('dlg-qty-drop'))).toBeVisible();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(T('dlg-qty-drop'))).toBeHidden();
+    await expect(page.locator('[data-say="do"]')).toBeVisible();
+    await page.locator('[data-say="do"]').click();
+    await sayClosed(page);
     // (Esc now closes the Inventory: the focus is in it)
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     await page.keyboard.press('Escape');

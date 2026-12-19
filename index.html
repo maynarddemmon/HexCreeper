@@ -91,8 +91,7 @@
 		--item-ink:#542;
 		--coin:    #e8b93a; /* Coins on the ground (see RenderCells.drawGround) */
 		--coin-ink:#7a5810;
-		--bone:    #e8e2cf; /* Skulls and bones on the ground */
-		--bone-ink:#211b14;
+		--bone:    #e8e2cf; /* A greyscale picture on the ground, if it's given no color (Maynard, 12-20: skulls and bones aren't drawn any more) */
 		--heap:    #8a8a8a; /* What else lies there, its icons lying flat in a heap: filled (Maynard, 12-18) */
 		--heap-ink:#ffffff; /* and their lines */
 		
@@ -113,9 +112,9 @@
 		--inv-head:#555;        /* the Inventory's lists (and the sheet's skills): their headings */
 		--inv-row:#3a3a3a;      /* and their rows, alternately */
 		--inv-row-alt:#424242;
-		--rag-box:#2b2b2b;       /* the Ragdoll's boxes, hexes and cells (see Ragdoll.js) */
-		--rag-part:#7d7d7d;      /* its doll's parts, solid, and the lines joining them */
-		--rag-part-ink:#1c1c1c;  /* what's written on them: their names, and their boxes' */
+		--rag-box:#2b2b2b;       /* The Doll's boxes, hexes and cells (see Ragdoll.js) */
+		--rag-part:var(--inv-row-alt); /* The Doll's parts, solid, and the lines joining them */
+		--rag-part-ink:#1c1c1c;  /* dark ink on what's lit in the accent (a selected row, a menu item) */
 		--rag-line:#5a5a5a;      /* its outlines, and the lines joining the doll's parts */
 		--rag-sel:var(--core);   /* what's selected, on the doll and of the hexes (the accent, colorAccent), */
 		--rag-up:color-mix(in srgb, var(--rag-sel) 25%, var(--inv-row));     /* what it's in, fainter (Maynard, 12-16), */
@@ -125,7 +124,6 @@
 		--rag-ok:#5fc27a;        /* where what's dragged can go */
 		--rag-warn:#e0a53c;      /* where it can, something coming off for it */
 		--rag-bad:#ec7a72;       /* why it can't */
-		--rag-water:#4a78b044;   /* a hex with something to drink on it */
 		--skill-trained:color-mix(in srgb, var(--core) 10%, var(--inv-row)); /* the sheet's skills: one trained, */
 		--skill-favored:color-mix(in srgb, var(--core) 30%, var(--inv-row)); /* and one favored */
 		
@@ -237,37 +235,42 @@
 	.hc-log-row.gold .text {color:var(--coin);}
 	/* The sheet's skills (see CharacterSheet.js): lighter under the pointer, over whatever they're lit up with */
 	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
+	/* Markup in a grid's heading (Maynard, 12-20: see component/Grid.js, addHtml; the Inventory's, its totals and buttons), on its line, at its right if .right */
+	.hc-grid-html {display:flex; align-items:center; gap:2px; overflow:hidden; white-space:nowrap; font-size:14px;}
+	.hc-grid-html.right {justify-content:flex-end;}
 
 	/* The Ragdoll (see view/Ragdoll.js; Maynard, 12-16; 12-18, the character sheet's Inventory page): the doll and hexes are drawn on its canvas */
-	.hc-rag {display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 12px; padding:8px; box-sizing:border-box; align-items:start; user-select:none;}
-	/* What's being done, as a sentence, over it all (Maynard, 12-19: see Ragdoll.js, _renderSay), in the Inventory's own
-	   type and buttons, not a panel: as high whatever it says (two lines), so nothing under it moves; at its right how
-	   much, Do it and Cancel, and At once (a checkbox as Settings' are) */
-	.hc-rag-say {grid-column:1 / -1; display:flex; align-items:center; gap:12px; height:44px;}
+	.hc-rag {display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 12px; padding:8px; box-sizing:border-box; align-items:start; user-select:none;}
+	/* What's being done, as a sentence, over the areas (Maynard, 12-19: see Ragdoll.js, _renderSay), in the Inventory's
+	   own type and buttons, its Do it and Cancel in the same flow, as wide as the areas: as high as what it says, two lines at
+	   least, and while open only higher (set by _showSay, SAY_GAP the padding under it); hidden while nothing's being done, opening and closing, and growing or
+	   shrinking, over half a second (SLIDE), the areas under it in the same column giving it its room as it does
+	   (.hc-rag-right), the doll still */
+	.hc-rag-say {flex:none; height:0; overflow:hidden; display:flex; align-items:flex-start; box-sizing:border-box; transition:height .5s ease;}
+	.hc-rag-say.on {padding-bottom:12px;}
 	.hc-rag.view-only .hc-rag-say {display:none;}
-	.hc-rag-sent {flex:1; min-width:0; max-height:44px; overflow:hidden; font-size:14px; line-height:22px;}
-	.hc-rag-sent .hc-rag-ubtn {display:inline; height:auto;} /* an end chosen, wrapping with the words round it */
+	.hc-rag-sent {flex:1; min-width:0; font-size:14px; line-height:22px;}
+	.hc-rag-sent .hc-rag-words .hc-rag-ubtn {display:inline; height:auto;} /* an end chosen, wrapping with the words round it */
 	.hc-rag-sent .bad {color:var(--dmg);}
 	.hc-rag-hole {color:var(--muted);}
 	.hc-rag-hole.ask, .hc-rag-pre {color:var(--rag-ok);} /* the end to choose next; one pointed at in the Action column */
 	.hc-rag-pre {font-weight:600;}
-	.hc-rag-sayr {flex:none; display:flex; align-items:center; gap:16px;}
-	.hc-rag-ml {display:flex; align-items:center; gap:6px;}
-	.hc-rag-ml input {width:110px;}
-	.hc-rag-once {font-size:14px; color:var(--ink); white-space:nowrap; cursor:pointer;}
+	.hc-rag-sayacts {display:inline-flex; align-items:center; margin-left:8px; vertical-align:top;}
+	.hc-rag-sayacts .sep {color:var(--muted); font-size:14px;}
+	.hc-rag-ml {display:inline-flex; align-items:center; gap:6px; margin-left:8px; vertical-align:top; height:22px;}
+	/* How much, typed in the words (Maynard, 12-20: was a slider): as wide as the most it could be, three figures at least (set by _renderSay) */
+	.hc-rag-num {box-sizing:content-box; height:18px; padding:0 4px; margin:0 1px; border:none; border-radius:2px; background:var(--grid); color:var(--ink); font:inherit; text-align:right; vertical-align:baseline;}
+	.hc-rag-num:focus {outline:none;} /* (Maynard, 12-20: no ring; the caret says it) */
+	@media (prefers-reduced-motion:reduce) {.hc-rag-say {transition:none;}}
 	/* The Action column (Maynard, 12-19): the card's buttons, on what could be the end what's being done lacks */
-	.hc-rag-hd.act {cursor:default;}
-	.hc-rag-lrow .act {padding:0 4px;}
+	.hc-rag-lrow > .act {display:flex; align-items:center;}
 	.hc-rag-lrow.sel .hc-rag-abtn {color:var(--rag-part-ink);}
 	.hc-rag-lrow.sel .hc-rag-abtn::after {background-color:var(--rag-part-ink);}
 	.hc-rag-lrow.cell {cursor:pointer;}
 	.hc-rag-left {display:flex; flex-direction:column; gap:6px; flex:none;}
-	/* Its four areas, each scrolling on its own (Maynard, 12-16): what of yours is selected, all you carry, what's selected on the hex, what's on it; the lists twice as high as the cards */
-	.hc-rag-right {display:grid; grid-template-rows:minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap:12px; flex:1; min-width:0;}
-	/* (Viewing only, creating a character: Maynard, 12-18, no hexes, what's carried as high as they were) */
-	.hc-rag.view-only .hc-rag-right {grid-template-rows:minmax(0, 1fr) minmax(0, 2fr);}
-	.hc-rag.view-only .hc-rag-area.hex-item, .hc-rag.view-only .hc-rag-area.hex-items {display:none;}
-	.hc-rag-area {display:flex; flex-direction:column; gap:8px; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
+	/* Beside the doll, a column: the sentence (Maynard, 12-19), then what it doesn't take of it, the list (Maynard, 12-20: one, all you carry and then what's on the hex; were two areas, half each), a grid as big as it is (see Ragdoll.js, _fitGrid) */
+	.hc-rag-right {display:flex; flex-direction:column; min-width:0;}
+	.hc-rag-area {position:relative; flex:1; min-height:0; overflow:hidden;}
 	.hc-rag-top {display:flex; align-items:center; gap:8px; min-height:22px;}
 	.hc-rag-label {color:var(--muted);}
 	.hc-rag-mono {font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
@@ -276,25 +279,29 @@
 	.hc-rag-load s {position:absolute; top:0; bottom:0; width:1px; background:var(--bg);}
 	.hc-rag-gold {margin-left:auto; display:flex; gap:6px; align-items:center;}
 	.hc-rag-gold .hc-rag-mono {color:var(--core);}
-	.hc-rag-chip {display:flex; align-items:center; gap:6px; padding:2px 8px 2px 3px; border:1.5px solid var(--rag-line); border-radius:6px; background:var(--rag-box); color:var(--ink); font:inherit; font-size:12.5px; cursor:pointer; touch-action:none;}
-	.hc-rag-chip small {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:11px;}
-	.hc-rag-stage {position:relative; overflow-x:hidden; overflow-y:auto;}
+	.hc-rag-stage {flex:none;} /* (A myt View, sized by Ragdoll.js's _fit, in the column's flow: Maynard, 12-20) */
 	.hc-rag-canvas {display:block;}
 	.hc-rag-hits {position:absolute; left:0; top:0; width:100%;}
 	.hc-rag-hit {position:absolute; padding:0; border:0; border-radius:0; background:transparent; cursor:pointer; touch-action:none;}
 	.hc-rag-hit:focus-visible {outline:2px solid var(--rag-sel); outline-offset:1px;}
 	.hc-rag-hit.hex {border-radius:0; clip-path:polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);}
 	.hc-rag-hit.hex:focus-visible {outline:none; background:#fff2;}
-	.hc-rag-sec {display:flex; flex-direction:column; gap:4px;}
-	.hc-rag-sech {display:flex; align-items:center; gap:10px;}
-	.hc-rag-sec h3 {margin:0; font-size:14px; font-weight:bold;}
+	/* A part of the hex's list (Maynard, 12-20: a row across it, see Ragdoll.js, _areaHexItems), its title, and its buttons (Maynard, 12-19: Put into…, Sell…, Give…, and Put's Action there) at its right, over the Action column */
+	.hc-rag-sech {display:flex; align-items:center; gap:10px; padding:10px 4px 4px;}
+	.hc-rag-hacts {margin-left:auto; display:flex; align-items:center; gap:10px; font-size:14px;}
+	.hc-rag-hacts .hc-rag-acts {margin:0;}
+	.hc-rag-sech h3 {margin:0; font-size:14px; font-weight:bold;}
 	.hc-rag-note {margin:0; color:var(--muted); font-size:13px;}
-	/* Its lists, grids as the list the Inventory was (Maynard, 12-16): its columns, each row's by subgrid (no buttons: the cards have them); the headings staying at the top */
-	.hc-rag-list {display:grid; grid-template-columns:minmax(120px, 1fr) 98px 90px 92px; font-size:14px; touch-action:none;}
-	.hc-rag.view-only .hc-rag-list {grid-template-columns:minmax(120px, 1fr) 98px 90px;}
-	.hc-rag.view-only :is(.hc-rag-hd.act, .hc-rag-lrow .act) {display:none;}
-	.hc-rag-lhead, .hc-rag-lrow {grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; height:22px;}
-	.hc-rag-lhead {position:sticky; top:0; z-index:1; background:var(--inv-head);}
+	.hc-rag-wide > .hc-rag-note {padding:4px;}
+	/* Its lists, grids as the character sheet's skills are (Maynard, 12-20: myt's, see component/Grid.js, Ragdoll.js), as the list the Inventory was (Maynard, 12-16): their headings' row (.hc-rag-lhead) over what scrolls (.hc-rag-scroll), each row a cell under each heading */
+	.hc-rag-list {font-size:14px; touch-action:none;}
+	.hc-rag-scroll {overscroll-behavior:contain;}
+	.hc-rag-hd .hc-grid-html {color:var(--muted);}
+	.hc-rag-lrow > div, .hc-rag-ltot > div {box-sizing:border-box; height:22px; padding:0 4px; line-height:22px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+	.hc-rag-lrow > .name, .hc-rag-ltot > .name {display:flex; align-items:center;}
+	.hc-rag-ltot {background:var(--inv-head);} /* what's in a part of the hex's list, in all, under its title */
+	.hc-rag-ltot > .num {text-align:right;}
+	.hc-rag-indent {flex:none;}
 	.hc-rag-lrow {background:var(--inv-row); cursor:grab;}
 	.hc-rag-lrow.alt {background:var(--inv-row-alt);}
 	/* What's selected in the accent, as on the doll; what it's in fainter, and what's in it, open, a little (Maynard, 12-16) */
@@ -305,54 +312,46 @@
 	.hc-rag-lrow.in {background:var(--rag-in);}
 	.hc-rag-lrow.in.alt {background:var(--rag-in-alt);}
 	.hc-rag-lrow:hover {background-image:linear-gradient(#ffffff1a, #ffffff1a);}
-	.hc-rag-lrow:focus-visible {outline:2px solid var(--ink); outline-offset:-2px;}
-	.hc-rag-lrow > span {min-width:0; padding:0 4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
-	.hc-rag-lrow .name {display:flex; align-items:center;}
+	.hc-rag-lrow:focus {outline:none;} /* (Maynard, 12-20: no outline, the arrows having moved to it: it's lit, selected) */
 	.hc-rag-lrow .label {overflow:hidden; text-overflow:ellipsis;}
 	.hc-rag-lrow .label.gold {color:var(--core);}
 	.hc-rag-lrow .label.bad {color:var(--dmg);}
-	.hc-rag-lrow .count, .hc-rag-lrow .num, .hc-rag-hd.num, .hc-rag-mono {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
-	.hc-rag-lrow .num {text-align:right;}
-	.hc-rag-hd {display:flex; align-items:center; gap:2px; min-width:0; height:22px; padding:0 4px; border:0; background:none; color:var(--muted); font:inherit; white-space:nowrap; cursor:pointer;}
-	.hc-rag-hd > span {overflow:hidden; text-overflow:ellipsis;}
-	.hc-rag-hd.num {justify-content:flex-end;}
-	.hc-rag-hd:hover, .hc-rag-hd:focus-visible {outline:none; background-color:#fff1; color:var(--ink);}
+	.hc-rag-lrow .count, .hc-rag-lrow .num, .hc-rag-mono {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
+	.hc-rag-lrow > .num {text-align:right;}
 	/* An item's icon, before its name in a list (Maynard, 12-16: see Items.inventoryIcon), in its name's color */
 	.hc-item-icon {display:inline-block; flex:none; width:16px; height:16px; margin-right:6px; vertical-align:-3px; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
 	.hc-rag-icon {display:block; flex:none; width:14px; height:14px; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
 	.hc-rag-tog {position:relative; flex:none; width:18px; height:18px; padding:0;}
 	.hc-rag-tog .hc-rag-icon {width:16px; height:16px; margin:auto;}
 	.hc-rag-nog {flex:none; width:18px;}
-	.hc-rag-lnote {grid-column:1 / -1; padding:2px 8px; background:var(--inv-row); color:var(--muted);}
+	.hc-rag-lnote {padding:2px 8px; background:var(--inv-row); color:var(--muted);}
 	.hc-rag-glyph {--c:var(--item); position:relative; flex:none; display:inline-grid; place-items:center; width:28px; height:28px; border-radius:5px; background:var(--c); color:#f4f2ee; font-size:11px; font-weight:600;}
 	.hc-rag-glyph > i {width:65%; height:65%; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
 	.hc-rag-glyph.light {color:#1b1c20;}
-	.hc-rag-glyph.big {width:40px; height:40px; font-size:13px;}
-	.hc-rag-glyph.drag {cursor:grab; touch-action:none;} /* a card's, dragged as its row is (Maynard, 12-16) */
 	.hc-rag-glyph b {position:absolute; right:-4px; bottom:-5px; padding:0 4px; border-radius:7px; background:var(--ink); color:var(--dlg-bg); font:500 9.5px SpaceMono, ui-monospace, monospace;}
-	.hc-rag-card {display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:start;}
-	.hc-rag-card > .hc-rag-glyph {grid-row:span 2;}
-	.hc-rag-card h3 {margin:0; font-size:14px; font-weight:600;}
+	/* What's selected, opened under its row (Maynard, 12-19: see Ragdoll.js, _card), as far in as its name, framed as the row is lit, so the two are one: its buttons, then what it's like */
+	.hc-rag-card {background:var(--inv-row); box-shadow:inset 1px 0 var(--rag-sel), inset -1px 0 var(--rag-sel), inset 0 -1px var(--rag-sel); cursor:default;}
+	.hc-rag-cardin {display:flex; flex-direction:column; gap:3px; padding:2px 8px 6px;}
 	.hc-rag-card .bad {color:var(--dmg);}
-	.hc-rag-card p {grid-column:1/-1; margin:0; font-size:12.5px;}
-	.hc-rag-meta {color:var(--muted); font-size:12px;}
+	.hc-rag-card p {margin:0; font-size:12.5px;}
+	.hc-rag-card p.hc-rag-note {font-size:12px;}
 	/* A card's buttons, underlined, between separators (Maynard, 12-16: as the list's were), an icon before some */
-	.hc-rag-acts {grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; row-gap:2px;}
+	.hc-rag-acts {display:flex; flex-wrap:wrap; align-items:center; row-gap:2px;}
 	.hc-rag-acts .sep {color:var(--muted); font-size:14px;}
 	.hc-rag-ubtn {position:relative; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0; font-size:14px;}
 	.hc-rag-ubtn.lit {color:var(--core);} /* Auto-collect on, or Move till it's put somewhere */
-	.hc-rag-fits {display:flex; flex-wrap:wrap; gap:5px; align-items:center; font-size:12.5px;}
 	.hc-rag-ghost {position:fixed; z-index:10000; display:none; opacity:.9; transform:translate(-50%, -50%); pointer-events:none;}
-	.hc-rag-gbox {display:grid; place-items:center; width:42px; height:42px; background:var(--rag-box); box-shadow:0 2px 8px #0009;}
-	.hc-rag-gbox .hc-rag-glyph {width:40px; height:40px; border-radius:0; font-size:13px;}
-	.hc-rag-tip {position:fixed; z-index:10001; display:none; max-width:300px; padding:5px 8px; border-radius:5px; background:var(--ink); color:var(--dlg-bg); font-size:12px; line-height:1.35; pointer-events:none;}
-	.hc-rag-tip.ok {box-shadow:inset 3px 0 0 var(--rag-ok);}
-	.hc-rag-tip.warn {box-shadow:inset 3px 0 0 var(--rag-warn);}
-	.hc-rag-tip.bad {box-shadow:inset 3px 0 0 var(--rag-bad);}
-	.hc-rag .fb-ok {outline:2px solid var(--rag-ok); outline-offset:1px;}
-	.hc-rag .fb-warn {outline:2px solid var(--rag-warn); outline-offset:1px;}
-	.hc-rag .hc-rag-list:is(.fb-ok, .fb-warn) {outline-offset:-2px;} /* a list, inside its area's edges */
-	.hc-rag .fb-bad {opacity:.4;}
+	/* (As big as its box on the doll, as scaled: Maynard, 12-20, was 42 px; --rag-gb and --rag-gin set by Ragdoll.js) */
+	.hc-rag-gbox {display:grid; place-items:center; width:var(--rag-gb, 36px); height:var(--rag-gb, 36px); background:var(--rag-box); box-shadow:0 2px 8px #0009;}
+	.hc-rag-gbox .hc-rag-glyph {width:calc(var(--rag-gb, 36px) - 2 * var(--rag-gin, 1px)); height:calc(var(--rag-gb, 36px) - 2 * var(--rag-gin, 1px)); border-radius:0; font-size:13px;}
+	/* The sentence's menu (Maynard, 12-19): under its [something], what could be it, grouped, each a button */
+	.hc-rag-menu {position:fixed; z-index:10002; display:none; min-width:200px; max-width:360px; overflow-y:auto; padding:4px 0; border-radius:5px; background:var(--dlg-bg); box-shadow:0 4px 16px #000a, 0 0 0 1px var(--grid);}
+	.hc-rag-mgroup {padding:6px 10px 2px; color:var(--muted); font-size:12px;}
+	.hc-rag-mitem {display:block; width:100%; padding:3px 10px 3px 18px; border:0; background:none; color:var(--ink); font:inherit; font-size:13px; text-align:left; cursor:pointer;}
+	.hc-rag-mitem:hover, .hc-rag-mitem:focus-visible {outline:none; background:var(--rag-sel); color:var(--rag-part-ink);}
+	button.hc-rag-hole.ask {color:var(--rag-ok);}
+	button.hc-rag-hole.ask::after {background-color:var(--rag-ok);}
+	.hc-rag-tip {position:fixed; z-index:10001; display:none; max-width:300px; padding:5px 8px; border-radius:5px; background:var(--ink); color:var(--dlg-bg); font-size:12px; line-height:1.35; pointer-events:none; white-space:pre-line;}
 </style>
 <script>
 const writeScript = src => document.write('<script src="./'+src+'.js">\x3C/script>');

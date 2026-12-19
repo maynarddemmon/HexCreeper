@@ -4,11 +4,11 @@ import {startGame, clearBoard} from './helpers.mjs';
 
 /*  What lies on the ground, drawn (Maynard, 12-13; see Items.groundIcons, an item kind's
     groundIcon, Items.defineCategories, and RenderCells.drawGround): coins a stack in a
-    cell's top right, skulls (the corpses, by size; a husk the color of ichor) and bones in
-    its bottom left, each as many as 1 + log2 of how many there are (at most 10), or a
+    cell's top right, as many as 1 + log2 of how many there are (at most 10), or a
     picture; what has no groundIcon, its inventory icons lying flat in a heap (Maynard,
-    12-18); the diamond, top left, only for what has neither (a fluid, what's innate), or a
-    heap on a cell drawn small. Item categories give their kinds what they have (their
+    12-18; corpses and bones too, their skull and bone, Maynard, 12-20: they were drawn); the
+    diamond, top left, only for what has neither (a fluid, what's innate), or a heap on a
+    cell drawn small. Item categories give their kinds what they have (their
     groundIcons). */
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -36,13 +36,12 @@ test('how many icons: 1 + log2 of how many, rounded down, at most 10', async ({p
     expect(r).toEqual([0, 1, 2, 2, 3, 3, 4, 7, 10, 10]);
 });
 
-test('the data\'s icons, from the categories: coins in the top right; skulls in the bottom left, the corpses 1, 1.5 and 2, a husk\'s the color of ichor; bones; debris pyramids in the middle', async ({page}) => {
+test('the data\'s icons, from the categories: coins in the top right; corpses and bones none (Maynard, 12-20: they lie as their icons); debris pyramids in the middle', async ({page}) => {
     const r = await page.evaluate(() => Object.fromEntries(['gold_coin', 'small_corpse', 'corpse', 'large_corpse', 'husk', 'bones', 'rock', 'wood_scraps', 'dagger']
         .map(id => [id, hc.items.get(id).groundIcon])));
     const icon = (shape, position, size, color = null) => ({shape, sprite:null, position, size, color});
     expect(r).toEqual({
-        gold_coin:icon('coins', 2, 1), small_corpse:icon('skull', 5, 1), corpse:icon('skull', 5, 1.5),
-        large_corpse:icon('skull', 5, 2), husk:icon('skull', 5, 1, '#4b3f8a'), bones:icon('bone', 5, 1),
+        gold_coin:icon('coins', 2, 1), small_corpse:null, corpse:null, large_corpse:null, husk:null, bones:null,
         rock:icon('pyramid', 0, 1), wood_scraps:icon('pyramid', 0, 1), dagger:null
     });
 });
@@ -61,7 +60,7 @@ test('a groundIcon\'s sprite: a path, or a picture by count; position 0 to 6; a 
                 path:one({sprite:'skull'}),
                 byCount:one({shape:'coins', sprite:{'3':'pile', '1':'coin', '2':'coins'}, position:6}),
                 nulled:one(null),
-                bad:[{}, {shape:'coins', position:7}, {sprite:{'0':'a'}}, {sprite:{}}, {sprite:''}, {shape:'cube'}]
+                bad:[{}, {shape:'coins', position:7}, {sprite:{'0':'a'}}, {sprite:{}}, {sprite:''}, {shape:'skull'}]
                     .map(v => one(v)),
                 said:bad.length
             };
@@ -79,7 +78,7 @@ test('a groundIcon\'s sprite: a path, or a picture by count; position 0 to 6; a 
 test('categories: what a kind has under its own, its category\'s and its subcategory\'s over that; and their subcategories', async ({page}) => {
     const r = await page.evaluate(() => {
         const problems = hc.Items.defineCategories([
-            {id:'c', value:5, groundIcon:{shape:'skull', size:2}, subcategories:[{id:'s', value:7, groundIcon:{position:3}}, 't']},
+            {id:'c', value:5, groundIcon:{shape:'coins', size:2}, subcategories:[{id:'s', value:7, groundIcon:{position:3}}, 't']},
             'd',
             {id:'e', extends:'c', category:'d'},
             'd',
@@ -108,11 +107,11 @@ test('categories: what a kind has under its own, its category\'s and its subcate
     expect(r.problems).toBe(3);
     expect(r.categories).toEqual(['c', 'd', 'e']);
     expect(r.subs).toEqual([['s', 't'], [], 'c', null]);
-    const skull = (position, color = null) => ({shape:'skull', sprite:null, position, size:2, color});
+    const coins = (position, color = null) => ({shape:'coins', sprite:null, position, size:2, color});
     expect(r.kinds).toEqual({
-        a:{value:5, groundIcon:skull(0)},
-        b:{value:7, groundIcon:skull(3)},
-        k:{value:9, groundIcon:skull(3, '#123')},
+        a:{value:5, groundIcon:coins(0)},
+        b:{value:7, groundIcon:coins(3)},
+        k:{value:9, groundIcon:coins(3, '#123')},
         n:{value:5, groundIcon:null},
         // (s isn't d's: nothing of it)
         w:{value:null, groundIcon:null},
@@ -120,52 +119,59 @@ test('categories: what a kind has under its own, its category\'s and its subcate
     });
 });
 
-test('what a cell\'s ground is drawn as: each shape together, as many as its count says, the biggest skull first, where the kind there\'s most of says; what has no groundIcon, its inventory icon (Maynard, 12-18); and whether anything has neither', async ({page}) => {
+test('what a cell\'s ground is drawn as: each shape together, as many as its count says, the biggest first, where the kind there\'s most of says; what has no groundIcon, its inventory icon (Maynard, 12-18; corpses and bones, Maynard, 12-20); and whether anything has neither', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, at = (x, y) => g.groundIcons(g.groundAt(x, y).inventory.items),
             show = ({icons, flat, plain}) => ({icons:icons.map(i => [i.shape, i.position, i.marks.map(m => m.size)]), flat, plain});
-        hc.items.get('husk').groundIcon.position = 3;
+        // (Coins bigger, and others colored, put elsewhere: two corpses' kinds, here)
+        const coins = (position, size, color = null) => ({shape:'coins', sprite:null, position, size, color});
+        hc.items.get('large_corpse').groundIcon = coins(5, 2);
+        hc.items.get('small_corpse').groundIcon = coins(3, 1.5, '#4b3f8a');
         put(1, 0, 'gold_coin', 100);
-        put(2, 0, 'small_corpse');
-        put(2, 0, 'large_corpse');
         put(2, 0, 'corpse');
+        put(2, 0, 'large_corpse');
+        put(2, 0, 'husk');
         put(2, 0, 'bones');
         put(2, 0, 'bones');
         put(2, 0, 'gold_coin', 3);
+        put(3, 0, 'small_corpse');
         put(3, 0, 'husk');
         put(3, 0, 'dagger');
-        put(4, 0, 'husk', 1);
-        put(4, 0, 'corpse', 1);
-        put(4, 0, 'husk', 1);
+        put(4, 0, 'small_corpse', 1);
+        put(4, 0, 'bones', 1);
+        put(4, 0, 'small_corpse', 1);
         const raw = ({icons, flat, plain}) => ({
             icons:icons.map(({piles, ...i}) => ({...i, piles:piles.map(q => [q.material?.id ?? null, q.volume])})), flat, plain
         });
         return [show(at(1, 0)), show(at(2, 0)), raw(at(3, 0)), show(at(4, 0))];
     });
     expect(r[0]).toEqual({icons:[['coins', 2, [1, 1, 1, 1, 1, 1, 1]]], flat:[], plain:false});
-    // (Three corpses: 2 skulls, the biggest two; two bones: 2)
-    expect(r[1]).toEqual({icons:[['coins', 2, [1, 1]], ['skull', 5, [2, 1.5]], ['bone', 5, [1, 1]]], flat:[], plain:false});
-    // (The dagger, its inventory icon)
-    expect(r[2]).toEqual({icons:[{shape:'skull', position:3, picture:null, marks:[{size:1, color:'#4b3f8a', sprite:null}],
-        piles:[['fungus', 20000]]}], flat:[{icon:'dagger', count:1, marks:1}], plain:false});
-    // (A husk and a corpse are one skull group, where the husks, the most, say)
-    expect(r[3]).toEqual({icons:[['skull', 3, [1.5, 1]]], flat:[], plain:false});
+    // (Four coins, of two kinds: 3, the biggest first, where the gold, the most, says; a
+    // corpse and a husk, their skulls in the heap, 2; two bones, theirs, 2)
+    expect(r[1]).toEqual({icons:[['coins', 2, [2, 1, 1]]], flat:[{icon:'skull', count:2, marks:2}, {icon:'bone', count:2, marks:2}],
+        plain:false});
+    // (The husk and the dagger, their inventory icons)
+    expect(r[2]).toEqual({icons:[{shape:'coins', position:3, picture:null, marks:[{size:1.5, color:'#4b3f8a', sprite:null}],
+        piles:[['flesh', 30000]]}], flat:[{icon:'skull', count:1, marks:1}, {icon:'dagger', count:1, marks:1}], plain:false});
+    // (Two of a kind of coins, both drawn; the bones, their icon)
+    expect(r[3]).toEqual({icons:[['coins', 3, [1.5, 1.5]]], flat:[{icon:'bone', count:1, marks:1}], plain:false});
 });
 
 test('a picture by count: the one for the most no more than how many there are all told; none below the least', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game;
         hc.items.get('gold_coin').groundIcon.sprite = [[2, 'coins'], [3, 'pile'], [50, 'hoard']];
-        hc.items.get('corpse').groundIcon.sprite = 'skull';
+        hc.items.get('large_corpse').groundIcon = {shape:'coins', sprite:'bone', position:5, size:2, color:null};
+        hc.items.get('small_corpse').groundIcon = {shape:'coins', sprite:null, position:5, size:1, color:null};
         const picture = n => g.groundIcons([g.makeItem('gold_coin', n)]).icons[0].picture?.path ?? null;
         return {
             pictures:[1, 2, 3, 49, 50, 1000].map(picture),
-            marks:g.groundIcons([g.makeItem('corpse'), g.makeItem('small_corpse')]).icons[0].marks.map(m => m.sprite)
+            marks:g.groundIcons([g.makeItem('large_corpse'), g.makeItem('small_corpse')]).icons[0].marks.map(m => m.sprite)
         };
     });
     expect(r.pictures).toEqual([null, 'coins', 'pile', 'pile', 'hoard', 'hoard']);
     // (A path: each icon's own)
-    expect(r.marks).toEqual(['skull', null]);
+    expect(r.marks).toEqual(['bone', null]);
 });
 
 test('materials have colors, which their solids are drawn in unless they say; a material\'s debris is a pyramid of it, one for each material, by volume, the most first', async ({page}) => {
@@ -346,7 +352,7 @@ test('what lies on the ground as last seen is saved', async ({page}) => {
     expect(r).toEqual([true, ['corpse'], ['bones']]);
 });
 
-test('drawn: coins in a cell\'s top right, a skull in its bottom left, a heap of what has no groundIcon (Maynard, 12-18), and the diamond only beside what has neither, or a heap on a cell drawn small', async ({page}) => {
+test('drawn: coins in a cell\'s top right, a heap of what has no groundIcon (Maynard, 12-18; a corpse\'s, its skull, Maynard, 12-20), and the diamond only beside what has neither, or a heap on a cell drawn small', async ({page}) => {
     // (Out of your core's reach, so nothing's tinted over them; drawn once, so the dagger's
     // icon is loaded: see Sprites.icon)
     await page.evaluate(() => {
@@ -374,7 +380,7 @@ test('drawn: coins in a cell\'s top right, a skull in its bottom left, a heap of
     });
     await expect.poll(() => page.evaluate(() => {
         hc.view.render(performance.now());
-        return heapLines(6, 0);
+        return Math.min(heapLines(6, 0), heapLines(4, 2));
     })).toBeGreaterThan(5);
     const r = await page.evaluate(() => {
         const V = hc.view;
@@ -386,11 +392,11 @@ test('drawn: coins in a cell\'s top right, a skull in its bottom left, a heap of
             lines = (x, y) => heapLines(x, y);
         draw(120);
         // (The diamond's middle; the stack's foot, toward the top right corner (position
-        // 2), under its top coin, near the middle of the view; the skull's brow, a
-        // corpse's, toward the bottom left (5): size 1.5, shaded as a ball)
-        const diamond = [-0.3, -0.32], coins = [0.25, -0.144], skull = [-0.25, 0.074],
+        // 2), under its top coin, near the middle of the view; a corpse, its skull's white
+        // lines in a heap, with no diamond)
+        const diamond = [-0.3, -0.32], coins = [0.25, -0.144],
             out = {
-                coins:pixel(4, 0, coins), noDiamond:pixel(4, 0, diamond), skull:pixel(4, 2, skull),
+                coins:pixel(4, 0, coins), noDiamond:pixel(4, 0, diamond), corpse:lines(4, 2), corpseDiamond:pixel(4, 2, diamond),
                 heap:lines(6, 0), bare:pixel(5, 0, diamond), daggerDiamond:pixel(6, 0, diamond), noHeap:lines(4, 0),
                 water:pixel(6, 2, diamond)
             };
@@ -404,7 +410,8 @@ test('drawn: coins in a cell\'s top right, a skull in its bottom left, a heap of
         return a.every((v, i) => Math.abs(v - want[i]) <= by);
     };
     expect(near(r.coins, 'e8b93a')).toBe(true);
-    expect(near(r.skull, 'e8e2cf', 30)).toBe(true);
+    expect(r.corpse).toBeGreaterThan(5);
+    expect(near(r.corpseDiamond, 'ccaa77')).toBe(false);
     // (Without anything with no icon, no diamond: the ground there, as on a bare cell)
     expect(r.noDiamond).toEqual(r.bare);
     expect(near(r.daggerDiamond, 'ccaa77')).toBe(false);

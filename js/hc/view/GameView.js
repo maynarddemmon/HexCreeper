@@ -1,6 +1,7 @@
 /*  The game area: a myt view that holds the canvas (see View.js and Render.js), handles
     the mouse (select, move, attack, drag to pan, scroll to zoom, place, swap, attach, jump
-    and go to modes; clicking the selected piece again opens its menu) */
+    and go to modes; clicking the selected piece again opens its menu; a double click, Go
+    to there) */
 (pkg => {
     'use strict';
     
@@ -126,12 +127,36 @@
             return true;
         },
         
-        /*  Mouse handling on the canvas: click, drag to pan and scroll to zoom.
+        /*  A double click on cell c (Maynard, 12-20): the selected piece of yours goes
+            there, as the menu's Go to sends it (see AutoPilot.js), unless something else was
+            being chosen as its first click came, or is (busy: a menu, a mode, whose click
+            that was, see handleClick), it's already there, or a piece of yours is (a click
+            on that selects it, a second its menu); the camera following it if it was before
+            the clicks (follow, its own: they let go of it). Returns whether it went. */
+        handleDoubleClick: function(c, follow = false, busy = false) {
+            const sel = game.getSelected();
+            if (!c || busy || game.over || !sel || sel.owner !== 'player' || V.menuOpen || V.mode ||
+                (sel.x === c.x && sel.y === c.y) || game.pieceAt(c.x, c.y)?.owner === 'player') return false;
+            pkg.app.goTo(c);
+            if (follow) V.follow(true);
+            draw();
+            return true;
+        },
+        
+        /*  Mouse handling on the canvas: click, double click (Go to: see
+            handleDoubleClick), drag to pan and scroll to zoom.
             @private */
         _listen: function() {
             const self = this;
-            let drag = null;
+            let drag = null,
+                // (As a press came that wasn't the second of a double click, whether the
+                // camera was following the selected piece, and whether a menu was open or a
+                // mode on, whose click it was: see the dblclick)
+                before = {follow:false, busy:false};
             
+            canvas.addEventListener('mousedown', e => {
+                if (e.detail <= 1) Object.assign(before, {follow:V.following(), busy:!!(V.mode || V.menuOpen)});
+            });
             canvas.addEventListener('pointerdown', e => {
                 canvas.setPointerCapture(e.pointerId);
                 V.stopPan();
@@ -183,6 +208,10 @@
                 // stopped a pan on its way: see View.follow)
                 const letGo = wasDrag || self.handleClick(cellAt(...eventPos(e)), e.shiftKey, e.altKey);
                 if (V.following()) V.follow(!letGo);
+            });
+            
+            canvas.addEventListener('dblclick', e => {
+                if (e.button === 0 && !e.shiftKey && !e.altKey) self.handleDoubleClick(cellAt(...eventPos(e)), before.follow, before.busy);
             });
             
             // Shift or Alt down or up redraws what a click would do (see clickMoves and

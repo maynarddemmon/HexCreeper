@@ -7,13 +7,15 @@
     'cell:<x>,<y>' (its own cell or one next to it: its ground, to pour onto, and what lies
     there or a font there holds, to take from). What kind of thing it is (see verbThing)
     comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
-    piece carries), 'cell'.
+    piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
+    'cell'.
 
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
-    Drink has only a source. Each pair of kinds is a rule there already was, which this
-    only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
-    Absorbents.js's and Eating.js's. So far the liquids' (pour, fill, soak, wring, drink):
-    the rest (putting things, using fixtures) are to come.
+    Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
+    to, so they're done at once). Each pair of kinds is a rule there already was, which
+    this only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
+    Absorbents.js's and Eating.js's. So far the liquids' (pour, fill, soak, wring, drink)
+    and eat: the rest (putting things, using fixtures) are to come.
 
     Pour and Fill between two flasks are one rule, named for the end it's begun from. */
 (pkg => {
@@ -28,7 +30,8 @@
             fill:{src:['flask', 'cell'], tgt:['flask']},
             soak:{src:['flask', 'cell'], tgt:['absorbent']},
             wring:{src:['absorbent'], tgt:['flask', 'cell']},
-            drink:{src:['flask', 'cell', 'absorbent'], tgt:null}
+            drink:{src:['flask', 'cell', 'absorbent', 'liquid'], tgt:null},
+            eat:{src:['food'], tgt:null}
         },
         
         // Why it can't, when no other end would do: which of the reasons says most (the
@@ -39,17 +42,33 @@
     
     pkg.Verbs = new JS.Module('Verbs', {
         /*  The things piece p (a player's) could do a verb with or to: the flasks it can
-            get at (see Absorbents._flasksInReach), the rags and sponges it carries, and its
-            own cell and those next to it that its hands reach, or reach down to (see
-            Terrain.cellsAround): each {key, kind ('flask', 'absorbent', 'cell'), item (an
-            item's), x, y (a cell's)}. */
+            get at (see Absorbents._flasksInReach), the rags and sponges it carries, what it
+            can get at that can be eaten, and what's in each of those flasks, itself (Maynard,
+            12-19: to drink it from its own row), and its own cell and those next to it that
+            its hands reach, or reach down to (see Terrain.cellsAround): each {key, kind
+            ('flask', 'absorbent', 'food', 'liquid', 'cell'), item (an item's), x, y (a
+            cell's)}. */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
-            for (const item of this._flasksInReach(p)) out.push({key:ITEM + item.id, kind:'flask', item});
+            for (const item of this._flasksInReach(p)) {
+                out.push({key:ITEM + item.id, kind:'flask', item});
+                const liquid = this.liquidIn(item);
+                if (liquid) out.push({key:ITEM + liquid.id, kind:'liquid', item:liquid});
+            }
             this.eachItem(p, item => {
                 if (this.absorbsOf(item)) out.push({key:ITEM + item.id, kind:'absorbent', item});
             });
+            // (What can be eaten, wherever it can get at it, as Eat's always been: not a
+            // shop's stock, not your other pieces')
+            for (const top of this.reachHolders(p)) {
+                if (!top.open || top.down || top.shop || top.ref.startsWith('party:')) continue;
+                this.eachItem(top.holder, item => {
+                    if (!this.isLiquid(item) && !this.itemKind(item).inventory?.fluids && this.isConsumable(this.itemKind(item))) {
+                        out.push({key:ITEM + item.id, kind:'food', item});
+                    }
+                });
+            }
             for (const {x, y} of this.cellsAround(p, 'down')) out.push({key:CELL + x + ',' + y, kind:'cell', x, y});
             return out;
         },
@@ -131,19 +150,27 @@
                     run:ml => g.playerWring(p, s.item.id, to, ml)
                 };
             } else if (verb === 'drink' && !t) {
-                // (A dose of it: see Eating.js)
-                const dose = s.kind === 'flask' ? () => {
-                        const liquid = g.liquidIn(s.item);
+                // (A dose of it: see Eating.js; a flask's, or its liquid's itself, the same)
+                const own = s.kind === 'flask' || s.kind === 'liquid',
+                    liquidOf = () => s.kind === 'flask' ? g.liquidIn(s.item) : s.item,
+                    dose = own ? () => {
+                        const liquid = liquidOf();
                         return liquid ? g.liquidOfShares(g.liquidShares(liquid), Math.min(g.doseOf(liquid), liquid.count)) : null;
                     } : s.kind === 'cell' ? () => g.sourceDrink(p, from(s)) : () => g.suckDrink(p, s.item.id);
                 rule = {
-                    problem:s.kind === 'flask' ? () => g.consumeProblem(p, s.item.id) :
+                    problem:own ? () => g.consumeProblem(p, s.item.id) :
                         s.kind === 'cell' ? () => at(s)?.shallow ? 'shallow' : g.drinkProblem(p, from(s)) :
                         () => g.suckProblem(p, s.item.id),
                     cost:() => g.consumeCostOf(p, dose() ?? {kind:''}),
                     liquid:dose, most:() => dose()?.count ?? 0,
-                    run:s.kind === 'flask' ? () => g.playerConsume(p, s.item.id) :
+                    run:own ? () => g.playerConsume(p, s.item.id) :
                         s.kind === 'cell' ? () => g.playerDrink(p, from(s)) : () => g.playerSuck(p, s.item.id)
+                };
+            } else if (verb === 'eat' && !t) {
+                // (A bite of it: see Eating.js)
+                rule = {
+                    problem:() => g.consumeProblem(p, s.item.id), cost:() => g.consumeCostOf(p, s.item),
+                    liquid:() => null, most:() => 0, run:() => g.playerConsume(p, s.item.id)
                 };
             }
             return rule;
