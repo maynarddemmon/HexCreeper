@@ -337,6 +337,43 @@ test('your list has all the piece carries (Maynard, 12-16: as the Inventory\'s),
     expect((await rows()).length).toBe(r.ids.length + r.daggers[0]);
 });
 
+test('Shift with ▸ / ▾ opens or closes what\'s in it too, all the way down (Maynard, 12-19)', async ({page}) => {
+    await setUp(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), pack = give('small_backpack'),
+            into = (holder, kind) => {
+                const it = g.makeItem(kind);
+                g.addItem(holder, it, true);
+                return it;
+            };
+        g.equipAll(c);
+        // (A sack in the pack, a pouch in the sack, a flask in the pouch)
+        const sack = into(pack, 'small_sack'), pouch = into(sack, 'belt_pouch'), flask = into(pouch, 'flask');
+        return {pack:pack.id, sack:sack.id, pouch:pouch.id, flask:flask.id};
+    });
+    await page.keyboard.press('i');
+    const open = () => page.evaluate(ids => Object.fromEntries(['pack', 'sack', 'pouch', 'flask']
+            .map(k => [k, !!hc.app.game.findItem(hc.app.game.getPlayerCore(), ids[k])?.item.expanded])), ids),
+        toggle = id => page.locator(`[data-toggle="${id}"]`),
+        shown = id => page.locator(`.hc-rag-area.items .hc-rag-lrow[data-item="${id}"]`);
+    await expect(toggle(ids.pack)).toHaveAttribute('title', /Shift/);
+    // Shift opens it all; its rows shown
+    await toggle(ids.pack).click({modifiers:['Shift']});
+    expect(await open()).toEqual({pack:true, sack:true, pouch:true, flask:true});
+    await expect(shown(ids.flask)).toBeVisible();
+    // Shift on the sack closes it and what's in it; the pack stays open
+    await toggle(ids.sack).click({modifiers:['Shift']});
+    expect(await open()).toEqual({pack:true, sack:false, pouch:false, flask:false});
+    await expect(shown(ids.pouch)).toHaveCount(0);
+    // Without Shift, only the sack opens
+    await toggle(ids.sack).click();
+    expect(await open()).toEqual({pack:true, sack:true, pouch:false, flask:false});
+    // Shift on the pack, open, closes it all
+    await toggle(ids.pack).click({modifiers:['Shift']});
+    expect(await open()).toEqual({pack:false, sack:false, pouch:false, flask:false});
+    await expect(shown(ids.sack)).toHaveCount(0);
+});
+
 test('a hex says how many things are there, at the top (Maynard, 12-16): a corpse one, not what\'s on it; a chest one, not what\'s in it; the piece\'s own isn\'t named', async ({page}) => {
     await setUp(page);
     await page.evaluate(() => {
