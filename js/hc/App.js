@@ -1183,17 +1183,16 @@
             // bottom, its turn, a dot, and what happened, wrapping in its own column, colored
             // by what it's about (see LogText.logKind); LOG_LINES lines high at most, scrolled
             // back to see the rest (Maynard, 12-19: it takes the pointer, so the wheel
-            // scrolls it, not the board). Kept at the bottom as entries come, unless it's
-            // scrolled back. Shown unless the combatLog preference is off.
+            // scrolls it, not the board). Scrolled to the bottom as an entry comes, even if
+            // it was scrolled back (Maynard, 12-19: so the new one shows). Shown unless the
+            // combatLog preference is off.
             logTxt = new View(appView, {
                 x:padding, valign:'bottom', valignOffset:padding, width:LOG_WIDTH, visible:false
             }, [{
                 update: function() {
                     const log = game.combatLog,
                         shown = pkg.cfg.COMBAT_LOG && log.length > 0,
-                        el = this.getIDE(), rows = this._rows,
-                        // (At the bottom, or near it: it stays so)
-                        atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+                        el = this.getIDE(), rows = this._rows;
                     this.setVisible(shown);
                     if (!shown) return;
                     // Rows for what's new; gone for what's been trimmed (all of them, for a
@@ -1202,7 +1201,6 @@
                     if (from < 0) {
                         rows.textContent = '';
                         drawn.length = 0;
-                        this._fresh = true;
                     } else if (from > 0) {
                         for (let i = 0; i < from; i++) rows.firstElementChild?.remove();
                         drawn.splice(0, from);
@@ -1217,12 +1215,10 @@
                     rows.insertAdjacentHTML('beforeend', html);
                     // (Its rows' padding, 4 px top and bottom: see index.html's .hc-log-rows)
                     this.setHeight(Math.min(rows.offsetHeight, LOG_LINES * LOG_LINE_HEIGHT + 8));
-                    if (atEnd || this._fresh) el.scrollTop = el.scrollHeight;
-                    this._fresh = false;
+                    el.scrollTop = el.scrollHeight;
                 }
             }]);
             logTxt._entries = [];
-            logTxt._fresh = true;
             logTxt.getIDE().classList.add('hc-log');
             logTxt._rows = logTxt.getIDE().appendChild(Object.assign(document.createElement('div'), {className:'hc-log-rows'}));
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});

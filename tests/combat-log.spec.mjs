@@ -71,7 +71,7 @@ test('a row is its turn, a dot, then what happened, wrapping in its own column, 
     expect(r.rows[0].lines).toBe(1);
 });
 
-test('it scrolls back, under the wheel, not the board; staying where it is as entries come, unless at the bottom', async ({page}) => {
+test('it scrolls back, under the wheel, not the board; an entry coming scrolls it to the bottom, even scrolled back', async ({page}) => {
     await fill(page, 30);
     const log = page.locator('.hc-log'), at = () => log.evaluate(el => ({
         top:el.scrollTop, end:el.scrollHeight - el.clientHeight, height:el.clientHeight
@@ -88,12 +88,7 @@ test('it scrolls back, under the wheel, not the board; staying where it is as en
     await page.mouse.wheel(0, -200);
     await expect.poll(async () => (await at()).top).toBeLessThan(s.end);
     expect(await page.evaluate(() => hc.view.cam.size)).toBe(zoom);
-    // Scrolled back, it stays there as an entry comes
-    s = await at();
-    await fill(page, 1);
-    expect((await at()).top).toBe(s.top);
-    // At the bottom, it stays there
-    await log.evaluate(el => el.scrollTop = el.scrollHeight);
+    // Scrolled back, an entry coming scrolls it to the bottom, the entry showing
     await fill(page, 1);
     s = await at();
     expect(s.top).toBe(s.end);
