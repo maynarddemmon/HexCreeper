@@ -14,6 +14,10 @@
 		// a savvy player can edit their save file).
 		"saveLockout":250,
 		
+		// How many turns back the combat log goes (Maynard, 12-19: it scrolls back that far;
+		// older entries go).
+		"logTurns":1000,
+		
 		
 		// Misc ////////////////////////////////////////////////////////////////////////////////////
 		

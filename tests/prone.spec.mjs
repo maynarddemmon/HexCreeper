@@ -87,7 +87,7 @@ test('a step onto a slick cell may slip: prone, said and logged; prone, it crawl
         return out;
     });
     expect(r.blood[3]).toHaveLength(1);
-    expect(r.blood[3][0]).toMatch(/^\d+ │ Tess slips on the bloodstain and falls \(\d+ vs 100%\)\.$/);
+    expect(r.blood[3][0]).toMatch(/^\d+ · Tess slips on the bloodstain and falls \(\d+ vs 100%\)\.$/);
     expect(r).toEqual({
         water:false, blood:[true, 1, 0, r.blood[3]], jumps:0,
         crawl:[2, 0, true, 1, true], recovered:[1, false], after:2, still:[true, 1]

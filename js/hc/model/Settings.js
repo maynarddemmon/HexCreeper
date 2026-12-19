@@ -398,7 +398,9 @@
             // how far out of its way (steps) Explore goes for what it would pick up, and heals (see Navigation.js)
             rnum('exploreDetour', 0, 50),
             // turns till the game can be saved again (see Game.canSave; 0: no wait)
-            rnum('saveLockout', 0, 1000000)
+            rnum('saveLockout', 0, 1000000),
+            // how many turns back the combat log goes (see Combat.logCombat: Maynard, 12-19)
+            rnum('logTurns', 1, 1000000)
         ],
         
         PREFERENCES_BY_ID = new Map(PREFERENCES.map(def => [def.id, def])),

@@ -94,6 +94,9 @@ test('a bridge over a river broken: what was on it falls to the water\'s surface
     const r = await laid(page, {tops:[[3, -40, {water:1000}]], holes:[7],
         ramps:[[3, 'wooden_bridge', WEST, 0, 0], [7, 'wooden_bridge', WEST, 0, 0]]}, (g, at, put) => {
         const e = put(3);
+        // (All in sight, so its fall is in the log: 3 m down past the bank, it's out of your
+        // core's sight, and so out of the log: see Combat.logCombat)
+        g.cellsInSight = () => null;
         g.removeFixture(g.rampAt(...at(3)));
         return {fell:g.combatLog.findLast(l => l.kind === 'ramp-fell')?.hp, at:[e.x, e.y], stays:!!g.rampAt(...at(7))};
     });

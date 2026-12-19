@@ -136,7 +136,7 @@
                 this.tidyAround(p);
                 this.spend(p, this.takeCost(p));
                 this.fx(p.x, p.y, '+' + label, '--place-ink', {});
-                this.logCombat({kind:'collect', a:this.whoOf(p), what:label});
+                this.logCombat({kind:'collect', a:this.whoOf(p), what:label, ...taken.kind === ITEM_GOLD ? {gold:true} : {}});
             }
             return !!c;
         },

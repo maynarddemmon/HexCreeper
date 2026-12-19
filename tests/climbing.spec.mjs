@@ -235,6 +235,9 @@ test('the enemies climb as you do, weighing the chance of failing, and plan agai
             AI.climbRisk({moves:[[e.id, 3, 0]]}, from)
         ]);
         g.gameMap.rules.climbExhaustion = '0';
+        // (All in sight, so its fall is in the log: under the cliff, it's out of your
+        // core's sight, and so out of the log: see Combat.logCombat)
+        g.cellsInSight = () => null;
         // Its only way to your core is up onto (1, 0): every climb failing, it stays put,
         // its points spent on trying
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;

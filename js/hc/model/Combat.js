@@ -41,8 +41,9 @@
     statPointCost: more the further above its base it goes); a stat can only go up by
     them, never down (but at creation: see Characters.creationCost).
     
-    What happens is kept in the combat log (Game.combatLog, the last LOG_MAX entries, not
-    saved), as plain data for the view to put into words: {turn, kind, ...}, kind one of
+    What happens is kept in the combat log (Game.combatLog, the entries of the last
+    logTurns rule's turns, not saved: Maynard, 12-19; nothing of a piece you can't see,
+    see logCombat), as plain data for the view to put into words: {turn, kind, ...}, kind one of
     'hit' (a, d, roll, chance, dmg), 'soak' and 'miss' (a, d, roll, chance), 'harm' (d,
     dmg: from a harm tile), 'destroyed' (d, linked: how many linked below it went too),
     'xp' (a, xp: in hundredths, skills: [[id, xp]], what each skill got), 'skill' (a,
@@ -88,7 +89,6 @@
         rolled = (rules, min, max, roll, roll2) =>
             Math.max(0, Math.floor(pkg.settings.evaluateRule(rules, 'damageRoll', {min, max, roll, roll2})) || 0),
         
-        LOG_MAX = 200,         // combat log entries kept
         ROLL_ODDS = new Map(), // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
         ODDS_STEPS = 60,       // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
         
@@ -654,19 +654,29 @@
         },
         
         // ---- The combat log ----
-        /*  Who piece p is, for the log: {owner, core (whether it's your core), enemyId}. */
+        /*  Who piece p is, for the log: {owner, core (whether it's your core), enemyId,
+            hidden (Maynard, 12-19: not one of yours, and out of your sight: see Sight.js,
+            inSight)}. */
         whoOf: function(p) {
             const who = {owner:p.owner, core:p.id === this.playerCoreId};
             if (p.name) who.name = p.name;
             if (p.enemyId) who.enemyId = p.enemyId;
+            if (p.owner !== 'player' && !this.inSight(p.x, p.y)) who.hidden = true;
             return who;
         },
         
-        /*  Adds entry ({kind, ...}) to the combat log, for this turn. */
+        /*  Adds entry ({kind, ...}) to the combat log, for this turn; but not if every
+            piece it names (a, d) is hidden, out of your sight (Maynard, 12-19: what you
+            couldn't have seen isn't told you; one that hurts a piece of yours is, unnamed:
+            see LogText.logName). What's older than the logTurns rule's turns goes. */
         logCombat: function(entry) {
-            const log = this.combatLog;
+            const who = [entry.a, entry.d].filter(Boolean);
+            if (who.length && who.every(w => w.hidden)) return;
+            const log = this.combatLog, keep = this.gameMap.rules.logTurns ?? 1000;
             log.push({turn:this.turn, ...entry});
-            if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
+            // (The first still recent enough: there's always one, this)
+            const first = log.findIndex(e => e.turn > this.turn - keep);
+            if (first > 0) log.splice(0, first);
         },
         
         /*  The next roll for combat, from 0 up to (not including) 1, in turn from the seed
