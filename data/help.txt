@@ -87,7 +87,7 @@ The Inventory (I) shows a piece as a figure: a box for each place something can 
 - What you've selected, with everything you can do with it.
 - Carrying: everything the piece carries.
 - What's selected on the hex you've selected, and what's on that hex: its ground, a chest, a shop, another piece of yours.
-Click a box or a row to select what's in it; a box and its row are the same selection, and what it's in lights up too. Click a hex to see what's there. Click Item, Weight or Volume to sort the lists; ▸ shows what's inside something, ▾ hides it.
+Click a box or a row to select what's in it; a box and its row are the same selection, and what it's in lights up too. Click a hex to see what's there. Click Item, Weight or Volume to sort the lists; ▸ shows what's inside something, ▾ hides it; with Shift, what's inside that too, all the way down.
 - Moving things: drag anything where it goes, by its box, its row, or its icon. Onto a box to wear or hold it there, or into what's there (a pack, a quiver). Onto a hex to put it down. Onto Carrying to take it, buy it, or put away what you wear or hold. Onto a container's row to put it in. Every place it could go lights up as you drag, green (amber if something comes off for it), with what it would do and its cost by the pointer, or why not. Or select it, click Move…, then click where it goes.
 - A stack asks how many (Shift: all that fits). One thing dropped with Shift on a box with a pack or quiver in it is worn there instead.
 - What you've selected has its actions under its name: Take, Equip or Unequip (Hold or Put away), Eat, Drink, Fill, Pour, Repair, Drop, Auto-collect, Move…. Each costs a part of an action point.

@@ -646,6 +646,17 @@
             return out;
         },
         
+        /** @private The ids of what's in the thing id, at any depth (as its rows are: see
+            RagdollControl's infoOf, contents). */
+        _descendants: function(id) {
+            const items = this._snap.items, out = [];
+            for (const x of items.get(id)?.contents ?? []) {
+                if (!items.has(x)) continue;
+                out.push(x, ...this._descendants(x));
+            }
+            return out;
+        },
+        
         /** @private A list of things (infos, as InventoryControl's rows: see RagdollControl's
             infoOf), a grid, as the list the Inventory was (Maynard, 12-16): its headings,
             which sort it (Item, Weight, Volume: see sortRows; with totals {count, weight,
@@ -1482,8 +1493,17 @@
             } else if (d.act) {
                 self._act(d.act, d.id != null ? +d.id : null, d, e.shiftKey);
             } else if (d.toggle) {
-                // (What's in it, shown or hidden, and kept so: see Items.toggleExpanded)
-                self._opts.onToggle(+d.toggle);
+                // (What's in it, shown or hidden, and kept so: see Items.toggleExpanded;
+                // with Shift, what's in that too, all the way down, shown or hidden as it is:
+                // Maynard, 12-19, to open or close a whole tree at once)
+                const id = +d.toggle, items = self._snap.items, open = !items.get(id)?.expanded;
+                self._opts.onToggle(id);
+                if (e.shiftKey) {
+                    for (const x of self._descendants(id)) {
+                        const info = items.get(x);
+                        if (info.container && !!info.expanded !== open) self._opts.onToggle(x);
+                    }
+                }
                 self.refresh();
             } else if (d.sort) {
                 const sort = self._sort;

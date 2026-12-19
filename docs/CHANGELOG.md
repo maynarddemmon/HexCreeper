@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-19
+- **Shift+click ▸ / ▾ opens or closes a whole tree** (Maynard): in the Inventory's lists, what's in what's in it opens or closes too, all the way down; the toggle's tooltip says so.
 - **A fall you saw start is in the combat log** (Maynard): a piece in sight that falls out of it (a bridge broken under it, a failed climb, a jump down) or is swept out of it by a current is logged all the same; it used to be left out, being out of sight once it landed.
 - **A new combat log entry scrolls the log to the bottom** (Maynard), even when it's scrolled back, so the entry shows (it used to stay where it was).
 - **The combat log scrolls back, and tells only what you saw** (Maynard): the wheel over it scrolls it back (it takes the pointer now, so the board doesn't zoom under it), as far as the new `logTurns` rule (1000 turns; was the last 200 entries). Each row is its turn, a dot, then what happened, wrapping in its own column rather than under the turn (`log-line` is "turn · text", was "turn │ text"); fighting red, XP green, gold yellow, on a translucent ground. Nothing of a piece out of your sight is logged any more (it told you what you couldn't know); one doing something to yours is "something unseen". Tests: `combat-log.spec.mjs`; the climbing and ramp tests whose falls are out of sight keep all in sight.
