@@ -544,14 +544,17 @@
             let done = false;
             const cells = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, false, drops);
             if (cells.some(c => c.x === x && c.y === y)) {
-                const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
+                const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p)),
+                    // (In sight where it jumped from: its landing's told even out of sight, see
+                    // Combat.whoOf)
+                    seen = this.inSight(p.x, p.y);
                 this.applyMoves(p, [[p.id, x, y]], true);
                 this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
                 this.fx(x, y, 'jump', '--place-ink', {});
                 // (Landing, it may slip: see Prone.js)
                 this.slipStep(p);
                 if (hp > 0) {
-                    this.logCombat({kind:'jump-down', a:this.whoOf(p), height, hp});
+                    this.logCombat({kind:'jump-down', a:this.whoOf(p, seen), height, hp});
                     this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
                 }
                 done = true;

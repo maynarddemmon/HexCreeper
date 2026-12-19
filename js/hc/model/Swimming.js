@@ -280,10 +280,13 @@
                 const rise = this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));
                 if (!this.isOpen(x, y) || this.pieceAt(x, y) || !this.roomFor(p, x, y) ||
                     rise > 0 && this.isClimb(rise, p)) continue;
-                const hp = rise < 0 && this.isClimb(rise, p) ? this.fallDamage(-rise, x, y) : 0;
+                const hp = rise < 0 && this.isClimb(rise, p) ? this.fallDamage(-rise, x, y) : 0,
+                    // (In sight where it was: it's told even swept out of sight, see
+                    // Combat.whoOf)
+                    seen = this.inSight(p.x, p.y);
                 this.applyMoves(p, [[p.id, x, y]]);
                 this.fx(x, y, i18n('fx-swept'), '--miss', {});
-                this.logCombat({kind:'swept', a:this.whoOf(p), liquid:name, hp});
+                this.logCombat({kind:'swept', a:this.whoOf(p, seen), liquid:name, hp});
                 if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
                 if (this.pieces.has(p.id)) this.sweptApart(p);
                 return true;

@@ -470,7 +470,11 @@
                 // is exhausted, made or not (see Terrain.climbExhaustion).
                 const climbs = this.climbsOf(m.moves),
                     climb = this.hardestClimb(m.moves),
-                    check = climb && this.climbCheck(climb);
+                    check = climb && this.climbCheck(climb),
+                    // (Whether the climber was in sight where it started: its fall's told
+                    // even if it falls out of sight, see Combat.whoOf)
+                    climber = climb && this.pieces.get(climb.id),
+                    seen = !!climber && this.inSight(climber.x, climber.y);
                 if (!check || check.success || climb.rise < 0) {
                     this.applyMoves(piece, m.moves);
                     this.breakLinks(m.breaks);
@@ -481,7 +485,7 @@
                     if (q) this.addEffect(q, EFFECT_EXHAUSTED, this.climbExhaustion(c.rise));
                 }
                 if (check && !check.success && this.pieces.has(climb.id)) {
-                    this.fall(this.pieces.get(climb.id), this.fallHeight(climb, check), check);
+                    this.fall(this.pieces.get(climb.id), this.fallHeight(climb, check), check, seen);
                 }
             }
             return true;
