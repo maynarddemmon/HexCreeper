@@ -408,7 +408,8 @@ test('the doll\'s as big whatever\'s done, only the window changing it; the four
 
 test('the hexes are under the doll, scrolled to if the window\'s too short (Maynard, 12-16): dragged near the bottom, it scrolls, to drop on one', async ({page}) => {
     await setUp(page);
-    await page.setViewportSize({width:1280, height:720});
+    // (Maynard, 12-18: the doll shorter, it fits 720 high)
+    await page.setViewportSize({width:1280, height:600});
     const id = await page.evaluate(() => lay('dagger').id);
     await page.keyboard.press('i');
     const stage = page.locator('.hc-rag-stage'), east = page.locator('[data-hex="1"]');
@@ -448,23 +449,25 @@ test('the Ragdoll draws each thing\'s icon, on its glyph, and before its name in
     await expect(page.locator('.hc-rag-hd[data-sort="type"]')).toHaveCount(0);
 });
 
-test('the doll\'s parts are as wide as their names, at least, written across their middle; what floats by it is at its left edge (Maynard, 12-16)', async ({page}) => {
+test('the doll\'s parts are tight round their boxes, not named (Maynard, 12-18): 4 px each side and over them, their names under them; every box named, a part\'s only one for the part; what floats by it is at its left edge', async ({page}) => {
     await setUp(page);
     await page.keyboard.press('i');
     const r = await page.evaluate(() => {
-        const v = document.querySelector('.hc-rag').model;
-        const c = document.createElement('canvas').getContext('2d');
-        c.font = `700 10px ${getComputedStyle(document.body).fontFamily}`;
-        // (Its name and its padding either side, 6 px: see Ragdoll's PAD; boxes 36 px,
-        // 2 apart; the doll 4 px in from the canvas's edges, Maynard, 12-16: 100 px narrower)
+        const lay = document.querySelector('.hc-rag').model._lay, rects = [...lay.rects.values()];
+        // (Boxes 36 px, 2 apart; the doll 4 px in from the canvas's edges)
         return {
-            squeezed:v._lay.regions.filter(x => x.w < c.measureText(x.label.toUpperCase()).width + 12).map(x => x.label),
-            floating:v._lay.regions.find(x => x.path === 'doll').x,
-            centered:v._lay.regions.every(x => Math.abs(x.inset * 2 + x.list.length * 36 + (x.list.length - 1) * 2 - x.w) < 0.01),
-            width:v._lay.w
+            loose:lay.regions.filter(x => x.w !== 8 + x.list.length * 36 + (x.list.length - 1) * 2).map(x => x.label),
+            inset:lay.regions.every(x => x.inset === 4 && lay.rects.get(x.list[0].ref).y === x.y + 4),
+            unnamed:rects.filter(b => !b.tag).map(b => b.ref),
+            singles:lay.regions.filter(x => x.list.length === 1).map(x => lay.rects.get(x.list[0].ref).tag).sort(),
+            floating:lay.regions.find(x => x.path === 'doll').x,
+            width:lay.w
         };
     });
-    expect(r).toEqual({squeezed:[], floating:4, centered:true, width:464});
+    expect(r).toEqual({
+        loose:[], inset:true, unnamed:[], floating:4, width:452,
+        singles:['floating', 'waist', ...['arm', 'leg'].flatMap(part => [0, 1].map(side => T('rag-part-' + side, part)))].sort()
+    });
 });
 
 // The Inventory itself (see I's test)
