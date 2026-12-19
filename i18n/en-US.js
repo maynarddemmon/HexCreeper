@@ -288,7 +288,8 @@ myt.I18N.setDictionary({
 "save-problem-not-save":"it is not a HexCreeper save",
 
 // The combat log: $0 the attacker (or the piece it's about), $1 the defender
-"log-line":"$0 │ $1",
+"log-line":"$0 · $1",
+"log-unseen":"something unseen",
 "log-your-core":"your core",
 "log-your-piece":"your piece",
 "log-hit":"$0 hits $1 for $4 ($2 vs $3%).",

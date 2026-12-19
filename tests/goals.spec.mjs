@@ -330,7 +330,7 @@ test('one after another is hidden till that one locks so: not evaluated, listed 
     expect(kept).toEqual([true, false]);
     // First met and locked: Second shown, and evaluated at once, so the map's won
     await wait(page);
-    expect(await shown()).toMatchObject({over:true, outcome:'won', log:['2 │ New goal: Second.'],
+    expect(await shown()).toMatchObject({over:true, outcome:'won', log:['2 · New goal: Second.'],
         objectives:[{value:true, locked:true, shown:true}, {value:true, locked:false, shown:true}]});
 });
 
@@ -359,7 +359,7 @@ test('one after another map\'s is shown once that one locks so, that map in play
         ])}));
         return out;
     });
-    expect(r).toEqual([false, true, true, ['2 │ New goal in Elsewhere: There.'], false, [
+    expect(r).toEqual([false, true, true, ['2 · New goal in Elsewhere: There.'], false, [
         'Map b\'s y is after c.x.succeeded, but a game there can\'t get to map c',
         'Map b\'s y is after a.z.failed, but there\'s no other z there',
         'Map b\'s y is after a.x.succeeded, but it doesn\'t lock when it\'s succeeded'

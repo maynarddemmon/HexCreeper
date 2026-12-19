@@ -13,7 +13,7 @@ The Inventory tab shows what your character will start with. Confirm, and you're
 - Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on and its goals.
 - Top right: what's under the pointer (a piece, a wall, the floor and what lies on it), or what the mode you're in asks for.
 - The header: Center (S) keeps the view on the selected piece; the scroll shows or hides the combat log (K); then Save, Export, Import, Maps, New game, Settings, and this help.
-- The combat log, at the bottom left, tells what happened in the last few attacks, with each roll and what it needed.
+- The combat log, at the bottom left, tells what happened, each line after its turn, with each roll and what it needed: fighting in red, XP in green, gold in yellow. Scroll it with the wheel to look back. It only tells what you could see.
 - Drag to pan the board, scroll to zoom.
 
 <span style="font-size:16px;">TURNS AND ACTION POINTS</span>

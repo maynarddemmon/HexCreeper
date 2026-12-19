@@ -6,12 +6,13 @@
     const {I18N:{get:i18n}} = myt,
         {formatXp, formatHeight, VAR_XP, VAR_LEVEL} = pkg,
         
-        /*  The name of who (see Combat.whoOf) in the log: an enemy's, or your core or piece.
-            Capitalised if first in the line. */
+        /*  The name of who (see Combat.whoOf) in the log: an enemy's, or your core or piece;
+            one out of your sight, "something unseen" (Maynard, 12-19: see
+            Combat.logCombat). Capitalised if first in the line. */
         logName = (who, first=false) => {
             // (A name of yours, as you gave it.)
-            if (who.name) return who.name;
-            const name = who.owner === 'enemy'
+            if (who.name && !who.hidden) return who.name;
+            const name = who.hidden ? i18n('log-unseen') : who.owner === 'enemy'
                 ? pkg.enemies.get(who.enemyId ?? 'creeper')?.name ?? who.enemyId ?? '?'
                 : i18n(who.core ? 'log-your-core' : 'log-your-piece');
             return first ? name.charAt(0).toUpperCase() + name.slice(1) : name;
@@ -23,8 +24,21 @@
         // (A name in the middle of a line: "Creeper fissure" as "creeper fissure")
         lowerFirst = s => String(s ?? '').charAt(0).toLowerCase() + String(s ?? '').slice(1),
         
+        // What an entry is about, by its kind, for its color (Maynard, 12-19: fighting red,
+        // XP green, gold yellow; see logKind)
+        FIGHTING = new Set(['hit', 'soak', 'miss', 'fumble', 'destroyed', 'multikill', 'generator-broken']),
+        LEARNING = new Set([VAR_XP, 'skill', VAR_LEVEL]),
+        
+        /*  What an entry of the combat log is about: 'combat', 'xp', 'gold' (gold
+            collected), or null. */
+        logKind = e => FIGHTING.has(e.kind) ? 'combat' : LEARNING.has(e.kind) ? 'xp' :
+            e.kind === 'collect' && e.gold ? 'gold' : null,
+        
         /*  An entry of the combat log (see Combat.js) in words, after its turn. */
-        logLine = e => {
+        logLine = e => i18n('log-line', e.turn, logEntry(e)),
+        
+        /*  An entry of the combat log (see Combat.js) in words, without its turn. */
+        logEntry = e => {
             const a = e.a && logName(e.a, true),
                 d = e.d && logName(e.d, !e.a);
             let text;
@@ -107,8 +121,8 @@
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;
                 default: text = e.kind;
             }
-            return i18n('log-line', e.turn, text);
+            return text;
         };
     
-    pkg.logText = {logLine, logName};
+    pkg.logText = {logLine, logEntry, logKind, logName};
 })(hc);

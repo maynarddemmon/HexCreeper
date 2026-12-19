@@ -198,5 +198,6 @@
 	"corePathLength":250,
 	"bridgeMinSeparation":40,
 	"exploreDetour":8,
-	"saveLockout":250
+	"saveLockout":250,
+	"logTurns":1000
 }

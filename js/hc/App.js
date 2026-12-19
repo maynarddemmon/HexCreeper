@@ -49,7 +49,7 @@
             ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
             formatAp, formatXp, formatWeight, formatDepth, formatRange, clamp,
             NEEDS, VITAL_UNIT, AP_UNIT, SKILL_LOCKPICKING, SKILL_HARVESTING, SKILL_BUTCHERING,
-            statusText:{statusText, formatEffects, encumbranceWord}, logText:{logLine, logName}
+            statusText:{statusText, formatEffects, encumbranceWord}, logText:{logEntry, logKind, logName}
         } = pkg,
         
         {game, draw} = V,
@@ -164,7 +164,11 @@
         },
         
         // ---- The combat log (its lines, in words: see LogText.js) ----
-        LOG_LINES = 8,
+        // (Text as HTML: a name you gave it can have anything in it)
+        escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])),
+        
+        LOG_LINES = 8,          // the combat log's height, at most, in lines (scrolled back for more)
+        LOG_LINE_HEIGHT = 16,   // a line of it (see index.html's .hc-log)
         LOG_WIDTH = 360,
         
         /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
@@ -1175,27 +1179,52 @@
             const hudY = HEADER_HEIGHT + padding;
             infoPanel = new InfoPanel(appView, {x:padding, y:hudY});
             
-            // The combat log: its last lines, newest at the bottom, over the board's bottom
-            // left; clicks go through it. Shown unless the combatLog preference is off.
-            logTxt = new PaddedPlainText(appView, {
-                x:padding, valign:'bottom', valignOffset:padding, width:LOG_WIDTH,
-                padding:padding/2, visible:false,
-                textColor:colorText, fontSize:fontSizeSmall, fontFamily:fontFamilyMono, whiteSpace:'pre-wrap'
+            // The combat log, over the board's bottom left: a row an entry, newest at the
+            // bottom, its turn, a dot, and what happened, wrapping in its own column, colored
+            // by what it's about (see LogText.logKind); LOG_LINES lines high at most, scrolled
+            // back to see the rest (Maynard, 12-19: it takes the pointer, so the wheel
+            // scrolls it, not the board). Kept at the bottom as entries come, unless it's
+            // scrolled back. Shown unless the combatLog preference is off.
+            logTxt = new View(appView, {
+                x:padding, valign:'bottom', valignOffset:padding, width:LOG_WIDTH, visible:false
             }, [{
                 update: function() {
                     const log = game.combatLog,
-                        last = log[log.length - 1],
-                        shown = pkg.cfg.COMBAT_LOG && !!last;
-                    if (shown && (this._last !== last || this._count !== log.length)) {
-                        this._last = last;
-                        this._count = log.length;
-                        this.setText(log.slice(-LOG_LINES).map(logLine).join('\n'));
-                        this.sizeViewToDom();
-                    }
+                        shown = pkg.cfg.COMBAT_LOG && log.length > 0,
+                        el = this.getIDE(), rows = this._rows,
+                        // (At the bottom, or near it: it stays so)
+                        atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
                     this.setVisible(shown);
+                    if (!shown) return;
+                    // Rows for what's new; gone for what's been trimmed (all of them, for a
+                    // log started over)
+                    const drawn = this._entries, from = drawn.indexOf(log[0]);
+                    if (from < 0) {
+                        rows.textContent = '';
+                        drawn.length = 0;
+                        this._fresh = true;
+                    } else if (from > 0) {
+                        for (let i = 0; i < from; i++) rows.firstElementChild?.remove();
+                        drawn.splice(0, from);
+                    }
+                    if (drawn.length === log.length && drawn.at(-1) === log.at(-1)) return;
+                    const html = log.slice(drawn.length).map(e => {
+                        const kind = logKind(e);
+                        drawn.push(e);
+                        return `<div class="hc-log-row${kind ? ' ' + kind : ''}"><span class="turn">${e.turn}</span>` +
+                            `<span class="sep">·</span><span class="text">${escapeHtml(logEntry(e))}</span></div>`;
+                    }).join('');
+                    rows.insertAdjacentHTML('beforeend', html);
+                    // (Its rows' padding, 4 px top and bottom: see index.html's .hc-log-rows)
+                    this.setHeight(Math.min(rows.offsetHeight, LOG_LINES * LOG_LINE_HEIGHT + 8));
+                    if (atEnd || this._fresh) el.scrollTop = el.scrollHeight;
+                    this._fresh = false;
                 }
             }]);
-            logTxt.getIDS().pointerEvents = 'none';
+            logTxt._entries = [];
+            logTxt._fresh = true;
+            logTxt.getIDE().classList.add('hc-log');
+            logTxt._rows = logTxt.getIDE().appendChild(Object.assign(document.createElement('div'), {className:'hc-log-rows'}));
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
