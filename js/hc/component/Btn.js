@@ -22,7 +22,7 @@
                 attrs.focusIndicator ??= false;
                 attrs.height ??= btnHeight;
                 // Enter only: Space is the game's (End Turn), even in a dialog or menu (see
-                // RagdollDialog, the Inventory, and the piece menu).
+                // the character sheet's Inventory, and the piece menu).
                 attrs.activationKeys ??= [M.global.keys.CODE_ENTER];
                 
                 const buttonType = attrs.buttonType || '';
@@ -65,6 +65,37 @@
             attrs.buttonType ??= 'underline';
             attrs.textColor ??= colorBtn;
             this.callSuper(parent, attrs);
+        }
+    });
+    
+    /*  A tab (Maynard, 12-18: as timecorps' TabBtn): one of a row in a view with
+        myt.SelectionManager (maxSelected 1: its tabView, the parent by default), which
+        selects it when it's activated; selected, it's "at" (see index.html: .hc-Btn.tab),
+        and a mixin's setSelected shows its page. */
+    pkg.TabBtn = new JSClass('TabBtn', Btn, {
+        include: [M.Selectable],
+        
+        initNode: function(parent, attrs) {
+            attrs.buttonType ??= 'tab';
+            this.tabView = attrs.tabView ??= parent;
+            delete attrs.tabView;
+            
+            this.callSuper(parent, attrs);
+            
+            this.getIDE().setAttribute('role', 'tab');
+            this.getIDE().setAttribute('aria-selected', 'false');
+        },
+        
+        setSelected: function(v) {
+            this.callSuper(v);
+            if (this.inited) {
+                this[v ? 'addDomClass' : 'removeDomClass']('at');
+                this.getIDE().setAttribute('aria-selected', String(!!v));
+            }
+        },
+        
+        doActivated: function() {
+            if (!this.selected) this.tabView.select(this);
         }
     });
     

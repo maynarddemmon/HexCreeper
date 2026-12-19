@@ -81,7 +81,9 @@
                 valign:'middle',
                 text:title, tooltip:title, textColor:colorText, fontSize:fontSizeVeryLarge, layoutHint:1
             })).enableEllipsis();
-            new ResizeLayout(headerView, {inset:padding, spacing:spacing, outset:padding/2});
+            // (Its layout: what else goes in the bar goes in it too, a dialog's ✕, a
+            // sheet's tabs)
+            this._headerLayout = new ResizeLayout(headerView, {inset:padding, spacing:spacing, outset:padding/2});
             
             const y = headerView.y + headerView.height + layoutSpacing;
             this._contentView = new WideView(this, {
@@ -97,6 +99,7 @@
         },
         
         getHeaderView: function() {return this._headerView;},
+        getHeaderLayout: function() {return this._headerLayout;},
         getTitleView: function() {return this._titleView;},
         getContentView: function() {return this._contentView;}
     });

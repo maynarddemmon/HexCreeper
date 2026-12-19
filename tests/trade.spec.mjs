@@ -1,6 +1,6 @@
 /* global shop, stock, carry, easyPrices */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, readData, T, INVENTORY_TITLE, invRow, invBtn, pick} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, readData, T, sheetTab, invRow, invBtn, pick} from './helpers.mjs';
 
 /*  Buying and selling at a shop: what things are worth, the price rules, a store
     counter's stock, and Buy and Sell in the Inventory. See js/hc/model/Trade.js. On a
@@ -222,7 +222,7 @@ test('the Inventory: a shop\'s stock with Buy and its price, Sell on what the pi
         return {dagger:dagger.id, own:own.id};
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     const east = await page.evaluate(() => hc.hex.dirs.findIndex(([dx, dy]) => dx === 1 && dy === 0));
     await page.locator(`[data-hex="${east}"]`).click();
     await expect(page.getByText(T('inv-fixture-near', 'General store', T('dir-' + east)), {exact:true})).toBeVisible();
@@ -248,7 +248,7 @@ test('a shop\'s stock is named with what\'s in it, not its parts (Maynard, 12-16
         return items.map(it => it.id);
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     await page.locator('[data-hex="1"]').click();
     const names = [];
     for (const id of ids) names.push(await invRow(page, id).locator('.label').textContent());

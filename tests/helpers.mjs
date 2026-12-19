@@ -206,24 +206,29 @@ export const TEST_CHARACTER = (() => {
 /*  Waits until the App exists and its game has started. Without a save, the game starts
     from the map brief, so its Start button is clicked when it shows, and then your
     character is created: the last you made (TEST_CHARACTER, from startGame), confirmed. */
-/*  TEST_CHARACTER's character sheet's and Inventory dialog's titles, as the game words
-    them (its species' and background's names from the data). */
-export const SHEET_TITLE = (() => {
-    const entities = readData('entities.json5');
-    return T('dlg-sheet-title', TEST_CHARACTER.name, entities.species[TEST_CHARACTER.species].name,
-        entities.backgrounds[TEST_CHARACTER.backgrounds[0]].name);
-})();
-export const INVENTORY_TITLE = T('dlg-inventory-title', TEST_CHARACTER.name);
+/*  The character sheet (Maynard, 12-18: its Character, Skills and Inventory, a tab each)
+    at tab ('character', 'skills' or 'inventory'): its tab, selected, there while the sheet
+    shows it (toBeVisible), not otherwise (toBeHidden). */
+export const sheetTab = (page, tab) => page.locator(`.hc-Btn.tab.at[data-tab="${tab}"]`).filter({visible:true});
 
-/*  The Inventory (I; Maynard, 12-16: the Ragdoll, see RagdollDialog.js): the thing id's row
-    in its lists; its card's button for action, shown once it's selected (see pick); and
-    pick(page, id) selects it, wherever it is (see RagdollDialog's select: yours, what it's
-    in opened; or on a hex round the piece, that hex selected), the Inventory open. */
+/*  The character sheet's tab ('character', 'skills' or 'inventory'), to click, selected or
+    not; and its title (Maynard, 12-18: the piece's name). */
+export const tabBtn = (page, tab) => page.getByRole('tab', {name:T('tab-' + tab), exact:true}).filter({visible:true});
+export const sheetTitle = page => page.evaluate(() => {
+    let v = document.querySelector('.hc-rag')?.model;
+    while (v && !v.isA?.(hc.CharacterSheet)) v = v.parent;
+    return v?.getPanelView().getTitleView().getIDE().textContent ?? null;
+});
+
+/*  The Inventory (I; Maynard, 12-16: the Ragdoll, see Ragdoll.js; 12-18, the character
+    sheet's page): the thing id's row in its lists; its card's button for action, shown
+    once it's selected (see pick); and pick(page, id) selects it, wherever it is (see
+    Ragdoll's select: yours, what it's in opened; or on a hex round the piece, that hex
+    selected), the Inventory open. */
 export const invRow = (page, id) => page.locator(`.hc-rag-lrow[data-item="${id}"]`);
 export const invBtn = (page, id, action) => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="${action}"]`);
 export const pick = (page, id) => page.evaluate(id => {
-    let v = document.querySelector('.hc-rag')?.model;
-    while (v && !v.isA?.(hc.RagdollDialog)) v = v.parent;
+    const v = document.querySelector('.hc-rag')?.model;
     if (!v?.select(id)) throw new Error('Nothing to select in the Inventory: ' + id);
 }, id);
 

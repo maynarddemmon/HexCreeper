@@ -1,11 +1,12 @@
-/*  The Inventory (I; Maynard, 12-16: the Ragdoll, see RagdollDialog.js and
-    RagdollControl.js, which took the place of the list it was): your piece's inventory as
+/*  The Inventory (I; Maynard, 12-16: the Ragdoll, see Ragdoll.js and
+    RagdollControl.js, which took the place of the list it was; 12-18, the character
+    sheet's page): your piece's inventory as
     a figure, each part of its doll a region of boxes, one for each slot, over the seven
     hexes around it; anything dragged where it goes. And what it needs of the rules:
     equipping into a slot chosen (Equipment.equipAtProblem), and taking off what's worn
     into somewhere else at once (Reach.takeOffProblem). */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, pick, T, INVENTORY_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, pick, T, sheetTab, tabBtn} from './helpers.mjs';
 
 /* global give, lay */
 
@@ -174,15 +175,15 @@ test('I opens the Inventory (Maynard, 12-16: the Ragdoll, the list it was gone),
         hc.app.game.equipAll(hc.app.game.getPlayerCore());
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (What the right hand holds, selected first)
     await expect(page.locator('.hc-rag-area.item .hc-rag-card h3')).toHaveText('Long sword');
-    // (Character beside Close: no List)
-    const dialog = page.locator('.myt-RagdollDialog');
-    await expect(dialog.getByRole('button', {name:T('btn-sheet'), exact:true})).toBeVisible();
-    await expect(dialog.getByRole('button', {name:'List', exact:true})).toHaveCount(0);
+    // (Maynard, 12-18: the character sheet's page, its other tabs beside it; Close alone
+    // under it, no List)
+    await expect(tabBtn(page, 'character')).toBeVisible();
+    await expect(page.getByRole('button', {name:'List', exact:true})).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(sheetTab(page, 'inventory')).toBeHidden();
 });
 
 test('a row dragged from the ground to a box is equipped there, each target saying what it would do; a hex or a container row takes what\'s dropped', async ({page}) => {
@@ -352,8 +353,7 @@ test('a hex says how many things are there, at the top (Maynard, 12-16): a corps
     });
     await page.keyboard.press('i');
     const r = await page.evaluate(() => {
-        let v = document.querySelector('.hc-rag').model;
-        while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+        const v = document.querySelector('.hc-rag').model;
         return v._snap.hexes.map(h => [h.short, h.count]);
     });
     expect(r).toEqual([['', 2], ...[0, 1, 2, 3, 4, 5].map(dir => [T('rag-dir-' + dir), dir ? 0 : 1])]);
@@ -452,11 +452,10 @@ test('the doll\'s parts are as wide as their names, at least, written across the
     await setUp(page);
     await page.keyboard.press('i');
     const r = await page.evaluate(() => {
-        let v = document.querySelector('.hc-rag').model;
-        while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+        const v = document.querySelector('.hc-rag').model;
         const c = document.createElement('canvas').getContext('2d');
         c.font = `700 10px ${getComputedStyle(document.body).fontFamily}`;
-        // (Its name and its padding either side, 6 px: see RagdollDialog's PAD; boxes 36 px,
+        // (Its name and its padding either side, 6 px: see Ragdoll's PAD; boxes 36 px,
         // 2 apart; the doll 4 px in from the canvas's edges, Maynard, 12-16: 100 px narrower)
         return {
             squeezed:v._lay.regions.filter(x => x.w < c.measureText(x.label.toUpperCase()).width + 12).map(x => x.label),
@@ -468,10 +467,9 @@ test('the doll\'s parts are as wide as their names, at least, written across the
     expect(r).toEqual({squeezed:[], floating:4, centered:true, width:464});
 });
 
-// The Inventory dialog itself (see I's test)
+// The Inventory itself (see I's test)
 const dialog = page => page.evaluate(() => {
-    let v = document.querySelector('.hc-rag').model;
-    while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+    const v = document.querySelector('.hc-rag').model;
     return {selA:v._selA, selB:v._selB};
 });
 
@@ -603,8 +601,7 @@ test('each hex says what\'s there (Maynard, 12-16): a building\'s wall, too high
     await putFixture(page, ...dirs.nw, 'town_door');
     await page.keyboard.press('i');
     const hexes = await page.evaluate(() => {
-        let v = document.querySelector('.hc-rag').model;
-        while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+        const v = document.querySelector('.hc-rag').model;
         return Object.fromEntries(v._snap.hexes.map(h => [h.dir, {wall:h.wall, blocked:h.blocked, reach:h.reach, source:h.source}]));
     });
     expect(hexes[dirs.ne]).toEqual({wall:true, blocked:null, reach:false, source:false});
@@ -645,8 +642,7 @@ test('your list is under Carrying (Maynard, 12-16), what\'s dropped on it taken,
     const list = page.locator('.hc-rag-area.items .hc-rag-list'), head = list.locator('.hc-rag-lhead'),
         glyph = area => page.locator(`.hc-rag-area.${area} .hc-rag-glyph.drag`),
         targets = () => page.evaluate(() => {
-            let v = document.querySelector('.hc-rag').model;
-            while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+            const v = document.querySelector('.hc-rag').model;
             return [...v._fb?.keys() ?? []];
         });
     // The club, on the ground here (selected, its card's glyph): onto your list, taken
@@ -729,8 +725,7 @@ test('a shop\'s thing dropped on a box is bought and equipped there (Maynard, 12
     await pick(page, ids.sword);
     await dragTo(page, page.locator('.hc-rag-area.item .hc-rag-glyph.drag'), head, {hold:true});
     const keys = await page.evaluate(() => {
-        let v = document.querySelector('.hc-rag').model;
-        while (v && !v.isA(hc.RagdollDialog)) v = v.parent;
+        const v = document.querySelector('.hc-rag').model;
         return [...v._fb?.keys() ?? []];
     });
     expect(keys).not.toContain('holder:piece');

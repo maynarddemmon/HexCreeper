@@ -6,17 +6,25 @@
         {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
         
         {
-            WideView, UnderlineBtn, GridCell, GridHeading, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
+            WideView, TabBtn, GridCell, GridHeading, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
             CHARACTER_DESCRIPTION_MAX, isIntBetween, pickFits, wrapInStyledSpan,
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
-                colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel, colorAccent, colorBtn,
-                fontSizeMedium, fontSizeLarge, fontFamilyMono
-            }
+                colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel,
+                colorAccent, colorBtn, fontSizeMedium, fontFamilyMono
+            },
+            cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
         } = pkg,
         
-        PANEL_WIDTH = 640,
-        COLUMN_WIDTH = PANEL_WIDTH / 2,        // Stats on the left, Combat on the right
+        // (Maynard, 12-18: one dialog, the Inventory's size, its pages under tabs)
+        MAX_WIDTH = 1050,                      // the dialog, as wide as the window allows, to this
+        PAGE_WIDTH = 1000,                     // what the Character and Skills pages are laid out for
+        TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
+        TABS = ['character', 'skills', 'inventory'],
+        // (A tab's key: H, K or I, see _keyDownCapture)
+        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyI:'inventory'},
+        PANEL_WIDTH = PAGE_WIDTH / 2,          // the Character page's left half: who it is, and how
+        COLUMN_WIDTH = PANEL_WIDTH / 2,        // its right half: Stats on the left, Combat on the right
         LABEL_WIDTH = 110,                     // across the sheet
         STEP_SIZE = 24,                        // a + or − button
         VALUE_X = padding + LABEL_WIDTH,
@@ -24,7 +32,7 @@
         ROW_HEIGHT = lineHeight,
         DESCRIPTION_HEIGHT = 3*ROW_HEIGHT,
         PICK_ROWS = 4,                         // the most backgrounds creation can pick
-        GRID_WIDTH = PANEL_WIDTH - 2*padding,  // the skills' grid
+        GRID_WIDTH = PAGE_WIDTH - 2*padding,   // the skills' grid, its page's width
         {CELL_PAD, ICON_SIZE} = GridCell,      // a cell's text, from its edges; a sorted heading's chevron
         CHECK_SIZE = 14,                       // a Trained or Favored box
         XP_BAR_HEIGHT = 8,                     // a skill's XP towards its next level
@@ -332,11 +340,19 @@
             }
         });
     
-    /*  The character sheet for one of your pieces: across the top, its name and its
-        description (both can always be edited: a placed piece can be named), level, XP,
-        status effects, needs, equipment, encumbrance and backgrounds;
-        then, side by side, its stats, and what they make it in combat: HP, action points
-        (its pool, recovery and initiative), accuracy and so on; then its skills, a grid of
+    /*  The character sheet for one of your pieces (Maynard, 12-18): one dialog, as big as
+        the window allows (to MAX_WIDTH; the Inventory's size), titled with its name, with
+        three tabs, each a page: Character (H), Skills (K) and Inventory (I). Each key opens
+        its tab (see App), switches to it, or, on it, closes the sheet (as Cancel, or
+        Close, does: not creating). What's put into stats and skills and not confirmed
+        stays so whichever page shows; Space, on the Inventory, ends the turn. While there
+        are points to spend (levelling), Character and Skills pulse.
+        
+        Character: on the left, its name and its description (both can always be edited: a
+        placed piece can be named), species, level, XP, status effects, needs, equipment,
+        encumbrance and backgrounds; on the right, side by side, its stats, and what they
+        make it in combat: HP, action points (its pool, recovery and initiative),
+        accuracy and so on. Skills: its skills, a grid of
         every skill a character can have, a row each (by group, or sorted by a heading;
         those it can't use at the bottom, dimmed: the order is kept till the sheet opens
         again, it's sorted, or creating, the species or a background changes): its group,
@@ -378,21 +394,57 @@
         
         Levelling or creating, what would change shows beside what it is now, in green.
         
-        Showing or levelling, Inventory (on the left of the footer) switches to its
-        Inventory dialog, if show was given onInventory (see App). */
+        Inventory: the Ragdoll (see Ragdoll.js); creating, only to see what the
+        backgrounds picked give it (viewOnly). */
     pkg.CharacterSheet = new JSClass('CharacterSheet', pkg.ConfirmDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
             const self = this;
             attrs.sizingStrategy = 'fit';
-            attrs.tallWidth = PANEL_WIDTH;
-            attrs.leftItemCfgs = [{klass:UnderlineBtn, attrs:{
-                name:'inventoryBtn', text:i18n('btn-inventory'), tooltip:i18n('tip-to-inventory'), fontSize:fontSizeLarge, valign:'middle'
-            }, mixins:[{doActivated:() => self._onInventory?.()}]}];
+            attrs.tallWidth = MAX_WIDTH;
             
             self.callSuper(parent, attrs);
             
-            const container = self._container = new WideView(self.getContentView()),
+            // The tabs, each its page's (see selectTab): in the title bar (Maynard, 12-18),
+            // its layout theirs too, on the left, right after the name (as wide as it is: see
+            // _fitTitle), the room past them a spacer's, then ✕; one selected at a time
+            const content = self.getContentView(),
+                header = self.getHeaderView(),
+                headerLayout = self.getPanelView().getHeaderLayout(),
+                closeBtn = self.getCloseBtn(),
+                tabs = self._tabRow = new View(self, {ignorePlacement:true, visible:false, maxSelected:1, itemSelectionId:'tabId'},
+                    [M.SelectionManager]);
+            
+            self._tabs = Object.fromEntries(TABS.map(name => [name, new TabBtn(header, {
+                tabView:tabs, tabId:name, valign:'bottom', height:TAB_HEIGHT, text:i18n('tab-' + name)
+            }, [{
+                setSelected: function(v) {
+                    this.callSuper(v);
+                    if (v && this.inited) self._showPage(name);
+                }
+            }])]));
+            
+            headerLayout.moveSubviewBefore(new View(header, {width:2}), closeBtn);
+            for (const name of TABS) {
+                const tab = self._tabs[name];
+                tab.getIDE().dataset.tab = name;
+                headerLayout.moveSubviewBefore(tab, closeBtn);
+            }
+            self.getPanelView().getTitleView().setLayoutHint(0);
+            headerLayout.moveSubviewBefore(self._titleSpacer = new pkg.Spacer(header), closeBtn);
+            headerLayout.update();
+            const page = () => {
+                const v = new WideView(content, {visible:false});
+                v.getIDS().overflow = 'auto';
+                return v;
+            };
+            self._pages = Object.fromEntries(TABS.map(name => [name, page()]));
+            self._ragdoll = new pkg.Ragdoll(self._pages.inventory);
+            self._tab = null;
+            
+            // Character: who it is on the left, its stats and combat on the right
+            const container = self._container = new View(self._pages.character, {width:PAGE_WIDTH}),
+                who = self._who = new View(container, {width:PANEL_WIDTH}),
                 row = (parent, attrs) => new SheetRow(parent, {sheet:self, ...attrs}),
                 head = (parent, key) => new SheetHead(parent, {text:i18n(key)}),
                 select = method => (parent, attrs) => {
@@ -402,13 +454,13 @@
                 };
             
             // Its name (to type in: see _typed)
-            self._nameInput = new InputRow(container, {label:i18n('sheet-name'), make:(parent, attrs) => {
+            self._nameInput = new InputRow(who, {label:i18n('sheet-name'), make:(parent, attrs) => {
                 const input = new M.InputText(parent, {...attrs, maxLength:CHARACTER_NAME_MAX});
                 input.getIDS().padding = '0 ' + padding/2 + 'px';
                 self.attachToDom(input, '_typed', 'input');
                 return input;
             }});
-            self._descriptionInput = new InputRow(container, {label:i18n('sheet-description'), height:DESCRIPTION_HEIGHT, make:(parent, attrs) => {
+            self._descriptionInput = new InputRow(who, {label:i18n('sheet-description'), height:DESCRIPTION_HEIGHT, make:(parent, attrs) => {
                 const input = new M.InputTextArea(parent, attrs);
                 input.getIDE().maxLength = CHARACTER_DESCRIPTION_MAX;
                 input.getIDS().padding = padding/2 + 'px';
@@ -417,8 +469,8 @@
                 return input;
             }});
             // Creating: its species and the backgrounds it picks (see _setPicks)
-            self._speciesInput = new InputRow(container, {label:i18n('sheet-species'), make:select('_choseSpecies')});
-            self._pickRows = Array.from({length:PICK_ROWS}, (_, i) => new InputRow(container, {
+            self._speciesInput = new InputRow(who, {label:i18n('sheet-species'), make:select('_choseSpecies')});
+            self._pickRows = Array.from({length:PICK_ROWS}, (_, i) => new InputRow(who, {
                 label:i18n('sheet-background'), make:(parent, attrs) => {
                     const s = new M.InputSelect(parent, attrs);
                     s.getIDE().addEventListener('change', () => self._choseBackground(i));
@@ -427,12 +479,13 @@
             }));
             self._rowSlots = self._pickRows.map(() => null);
             
-            // Level, XP, status, wounds, thirst, hunger, fatigue, equipment, encumbrance,
-            // backgrounds and traits
-            self._infoRows = Array.from({length:11}, () => row(container));
+            // Species (Maynard, 12-18: on the page, its name the title), level, XP, status,
+            // wounds, thirst, hunger, fatigue, equipment, encumbrance, backgrounds and traits
+            self._infoRows = Array.from({length:12}, () => row(who));
+            new SpacedLayout(who, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             
             // Stats on the left, combat on the right
-            const columns = self._columns = new WideView(container),
+            const columns = self._columns = new View(container, {x:PANEL_WIDTH, y:padding, width:2*COLUMN_WIDTH}),
                 column = x => {
                     const v = new M.View(columns, {x, width:COLUMN_WIDTH});
                     new SpacedLayout(v, {axis:'y', spacing:2, collapseParent:true});
@@ -446,11 +499,11 @@
             head(right, 'sheet-combat');
             self._combatRows = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => row(right, {labelWidth:LABEL_WIDTH}));
             
-            // Its skills: levelling, its skill points (creating, what to pick); then a grid of
-            // every skill a character can have, a row each (see _fillSkills)
-            const skills = self._skillsView = new WideView(container);
-            new SpacedLayout(skills, {axis:'y', spacing:2, collapseParent:true});
-            head(skills, 'sheet-skills');
+            // Skills: levelling, its skill points (creating, what to pick); then a grid of
+            // every skill a character can have, a row each (see _fillSkills). (No heading:
+            // its tab's.)
+            const skills = self._skillsView = new View(self._pages.skills, {width:PAGE_WIDTH});
+            new SpacedLayout(skills, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             // (Its label as wide as the stats', to line up under them)
             self._skillPointsRow = row(skills, {labelWidth:LABEL_WIDTH});
             const grid = self._skillGrid = new M.Grid(skills, {
@@ -478,13 +531,15 @@
             self._skillSort = null;
             self._plan = {train:[], raise:{}, favor:[]};
             
-            new SpacedLayout(container, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
+            // (Sized to the window as it changes, while it's showing: see _layoutPages)
+            self._onResize = () => self._layoutPages();
         },
         
         
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
-            start from, or null for none), creates a character (see _create).
+            start from, or null for none), creates a character (see _create); at the tab
+            opts.tab names ('character', the default, 'skills' or 'inventory').
             describe(q) gives the lines for a piece q, as it is or would be:
             {info:[[label, value, its tooltip, if any], ...], combat:[[label, value], ...]}
             (eleven and nine), and
@@ -502,27 +557,117 @@
             skills it can favor), steppable(id, plan) (whether it's trained in the skill with
             this id, with plan: whether its row has + and −)}.
             onName(text) and onDescription(text) are called as its name and description are
-            edited, and onInventory() when Inventory is clicked. needsStats(q) is what q's
-            needs add to each of its stats ({stat:n}, or null), and needsWhy(q) why, in
-            words: a stat they change shows as it is now, in red (see SheetRow.set). */
+            edited. needsStats(q) is what q's needs add to each of its stats ({stat:n}, or
+            null), and needsWhy(q) why, in words: a stat they change shows as it is now, in
+            red (see SheetRow.set). inventory is what its Inventory shows (see Ragdoll's
+            open). */
         show: function(p, opts) {
-            this.callSuper();
+            const self = this;
+            self.callSuper();
+            globalThis.addEventListener('resize', self._onResize);
+            self._ragdoll.close();
+            self._layoutPages();
             if ('create' in opts) {
-                this._create(opts);
+                self._create(opts);
             } else {
-                this._show(p, opts);
+                self._show(p, opts);
             }
+            self.selectTab(opts.tab ?? 'character');
+        },
+        
+        hide: function(ignoreRestoreFocus) {
+            globalThis.removeEventListener('resize', this._onResize);
+            this._ragdoll.close();
+            this.callSuper(ignoreRestoreFocus);
+        },
+        
+        setTitle: function(v, tooltip) {
+            this.callSuper(v, tooltip);
+            this._fitTitle();
+        },
+        
+        /** @private The name in the title bar as wide as it is, but no wider than what the
+            tabs and ✕ leave it (then cut short with an ellipsis): the tabs right after it. */
+        _fitTitle: function() {
+            const self = this,
+                layout = self.getPanelView().getHeaderLayout(),
+                title = self.getPanelView().getTitleView(),
+                shown = layout.subviews.filter(sv => sv.visible),
+                others = shown.filter(sv => sv !== title && sv !== self._titleSpacer).reduce((w, sv) => w + sv.boundsWidth, 0),
+                // (As the bar's layout has it: padding before, half after, spacing between)
+                room = self.getHeaderView().width - padding - padding / 2 - (shown.length - 1) * spacing - others;
+            title.setWidth(Math.max(0, Math.min(Math.ceil(title.measureNoWrapWidth()), room)));
+            layout.update();
+        },
+        
+        /*  Shows the tab named ('character', 'skills' or 'inventory'), its page. */
+        selectTab: function(name) {
+            const tab = this._tabs[name];
+            if (!tab?.visible) return;
+            if (tab.selected) {
+                this._showPage(name);
+            } else {
+                this._tabRow.select(tab);
+            }
+        },
+        
+        /*  The tab showing ('character', 'skills' or 'inventory'). */
+        getTab: function() {return this._tab;},
+        
+        /*  The Inventory brought up to date, if it's showing (after something's done in it:
+            see InventoryControl). */
+        refreshInventory: function() {
+            if (this._tab === 'inventory' && this._ragdoll.isOpen()) this._ragdoll.refresh();
+        },
+        
+        /** @private Shows the page named (see selectTab): the Inventory's drawn as it
+            shows (creating, from the character as it is: what its backgrounds give it),
+            what was dragged or moved there stopped as it goes; the others, up to date. */
+        _showPage: function(name) {
+            const self = this, ragdoll = self._ragdoll,
+                // (Focus in the page going, its tab's instead, so the sheet's keys still work)
+                was = self._tab ? self._pages[self._tab] : null,
+                refocus = !!was && was.getIDE().contains(document.activeElement) && self._tab !== name;
+            if (self._tab === 'inventory' && name !== 'inventory' && ragdoll.isOpen()) ragdoll.escape();
+            self._tab = name;
+            for (const t of TABS) self._pages[t].setVisible(t === name);
+            if (refocus) self._tabs[name].focus();
+            if (name === 'inventory') {
+                if (self._mode === 'create' && self._invOptsOf) ragdoll.open(self._invOptsOf(self._modeOpts.piece(self._adds)));
+                if (ragdoll.isOpen()) ragdoll.refresh();
+            } else {
+                self.refresh();
+            }
+        },
+        
+        /** @private As big as the window allows (to MAX_WIDTH, as high as it can be), each
+            page the room under the tabs, the Inventory's doll scaled to it. */
+        _layoutPages: function() {
+            const self = this,
+                width = Math.min(MAX_WIDTH, globalThis.innerWidth - 2*padding),
+                // (Clear of the header, and as far from the bottom: see ModalDialog's _updateFitHeight)
+                room = Math.max(240, globalThis.innerHeight - 2*(HEADER_HEIGHT + 2) - DIALOG_HEADER_HEIGHT -
+                    DIALOG_FOOTER_HEIGHT - 12),
+                pageHeight = room;
+            self.getPanelView().setWidth(width);
+            self._fitTitle();
+            for (const t of TABS) self._pages[t].setHeight(pageHeight);
+            self._ragdoll.fitTo(width, pageHeight);
+            self.setContentHeightToFit(room);
+            self.refreshInventory();
         },
         
         /** @private */
         _show: function(p, opts) {
             const {
-                title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, onInventory, needsStats,
-                needsWhy, skills
+                title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills,
+                inventory
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
-            self._onInventory = onInventory;
+            self._invOptsOf = null;
+            self._invOpts = inventory ?? null;
+            if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
                 describe, onConfirm, onName, onDescription, skills,
                 base: () => p.stats,
@@ -554,7 +699,7 @@
         _create: function(opts) {
             const {
                 create:ch, title, species, picks, skills, baseline, range, points, cost, preview, describe, onConfirm,
-                onCancel
+                onCancel, inventory
             } = opts;
             const self = this,
                 speciesSelect = self._speciesInput.input,
@@ -562,6 +707,9 @@
                 possible = id => picks(id).every(s => s.count === 0 || s.choices.length > 0);
             self._picksOf = picks;
             self._skillsOf = skills;
+            // (Its Inventory: what its backgrounds give it, as it is when it's shown)
+            self._invOptsOf = inventory ?? null;
+            self._invOpts = null;
             self._baseline = () => baseline(speciesSelect.getIDE().value, self._picked());
             self._onCancel = onCancel;
             self._setMode('create', title, {
@@ -608,13 +756,14 @@
             self._adds = {};
             self._plan = {train:[], raise:{}, favor:[]};
             self.setTitle(title);
-            footer.inventoryBtn.setVisible(!creating && !!self._onInventory);
             footer.cancelBtn.setVisible(editing);
             footer.spacer.setVisible(editing);
             // (Close, just showing, in red, as other dialogs' Close and Cancel are.)
             footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
             footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
             for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
+            // (Its species, a line of its own but creating, when it's chosen above)
+            self._infoRows[0].setVisible(!creating);
             self._skillOrder = null;
             self._skillHdrs.buy.setVisible(mode === 'level');
             // (Levelling with only skill points, or a skill to favor, the stats as shown.)
@@ -805,7 +954,10 @@
             }
             self.getFooterView().confirmBtn.setDisabled(!ready);
             self._columns.setHeight(Math.max(self._left.height, self._right.height));
-            self.setContentHeightToFit(self._container.height);
+            self._container.setHeight(Math.max(self._who.height, self._columns.y + self._columns.height + padding));
+            // (Character and Skills pulse while there's anything left to spend: Maynard, 12-18)
+            const owed = self._mode === 'level' && (left > 0 || self._skillsLeft > 0);
+            for (const t of ['character', 'skills']) self._tabs[t][owed ? 'addDomClass' : 'removeDomClass']('attention');
         },
         
         /** @private The skills grid, from was's skills and now's (see show: describe), as
@@ -879,6 +1031,7 @@
                 },
                 parts = Object.entries(available).filter(([, n]) => n > 0)
                     .map(([key, n]) => i18n('sheet-available-' + key + (n === 1 ? '-1' : ''), n));
+            self._skillsLeft = levelling ? available.points + available.favored : 0;
             self._skillPointsRow.setVisible(levelling || creating);
             self._skillPointsRow.set(i18n('sheet-available'), parts.join(', ') || i18n('sheet-available-none'));
         },
@@ -975,26 +1128,47 @@
             if (self._mode === 'create') self._onCancel?.();
         },
         
-        /*  H, which opens it, closes it too (levelling, as Cancel does); I switches to the
-            Inventory dialog (as Inventory does). Not creating, nor while typing in a
-            field. */
+        /*  A tab's key (H, K, I: see TAB_KEYS) switches to its tab, or, on it, closes it
+            (levelling, as Cancel does: not creating); not while typing in a field. On the
+            Inventory, Space ends the turn, and Esc first stops what's dragged or moved (see
+            Ragdoll's escape). */
         _keyDownCapture: function(event) {
-            const code = M.KeyObservable.getCodeFromEvent(event),
+            const self = this,
+                code = M.KeyObservable.getCodeFromEvent(event),
+                e = event.value,
                 active = document.activeElement,
                 // (A Trained or Favored box isn't somewhere to type.)
                 typing = ['TEXTAREA', 'SELECT'].includes(active?.tagName) ||
-                    (active?.tagName === 'INPUT' && active.type !== 'checkbox');
+                    (active?.tagName === 'INPUT' && active.type !== 'checkbox'),
+                // (Shift+K too, Skills' on the board, K being the combat log's; Shift+H and
+                // Shift+I nothing, as there: Maynard, 12-16, they're free)
+                plain = !e.ctrlKey && !e.metaKey && !e.altKey && (!e.shiftKey || code === 'KeyK'),
+                tab = plain && !typing ? TAB_KEYS[code] : null,
+                onInventory = self._tab === 'inventory' && self._ragdoll.isOpen();
             let retval;
-            if (this._mode !== 'create' && !typing && code === 'KeyH') {
-                this.doCancel();
+            if (tab && self._tabs[tab].visible) {
+                if (tab !== self._tab) {
+                    self.selectTab(tab);
+                } else if (self._mode !== 'create') {
+                    self.doCancel();
+                }
                 retval = false;
-            } else if (this._mode !== 'create' && !typing && code === 'KeyI' && this._onInventory) {
-                this._onInventory();
+            } else if (onInventory && !typing && self._invOpts && code === M.global.keys.CODE_SPACE) {
+                e.preventDefault();
+                self._invOpts.onEndTurn?.();
+                retval = false;
+            } else if (onInventory && code === M.global.keys.CODE_ESC && self._ragdoll.escape()) {
                 retval = false;
             } else {
-                retval = this.callSuper(event);
+                retval = self.callSuper(event);
             }
             return retval;
+        },
+        
+        /*  Enter on one of the Inventory's own buttons is that button's (see ModalDialog's
+            _keyDown). */
+        _keyDown: function(event) {
+            if (!this._ragdoll.contains(event.value.target)) this.callSuper(event);
         }
     });
 })(hc);

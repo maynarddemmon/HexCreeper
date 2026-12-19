@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, T, readData, CANCEL, CONFIRM, ICONS, START} from './helpers.mjs';
+import {startGame, clearBoard, button, T, readData, CANCEL, CONFIRM, ICONS, START, tabBtn, sheetTab} from './helpers.mjs';
 
 // Skills (see js/hc/model/Skills.js). On a cleared board (see clearBoard: your core
 // unarmed, hitting for 1; every attack hits), your core alone, with no skills, the skill
@@ -327,11 +327,11 @@ test.describe('on a cleared board', () => {
             g.favorSkill(c, 'clubs');
             g.gainXp(c, new Map([['clubs', 2000], ['unarmed', 300]]));
         });
-        await page.keyboard.press('h');
+        await page.keyboard.press('Shift+K');   // (its Skills: Maynard, 12-18)
         const str = await page.evaluate(() => hc.app.game.getPlayerCore().stats.str),
             agl = await page.evaluate(() => hc.app.game.getPlayerCore().stats.agl),
             texts = (id, cols) => Promise.all(cols.map(col => skillCell(page, id, col).innerText()));
-        await expect(page.getByText(T('sheet-skills'), {exact:true})).toBeVisible();
+        await expect(sheetTab(page, 'skills')).toBeVisible();
         // Clubs: 21 xp, 2 levels from it, and trained and favored; Unarmed: 1.5 xp, untrained
         expect(await texts('clubs', ['group', 'name', 'level', 'value'])).toEqual(['Weapons', 'Clubs', '3', String(3 + str)]);
         expect(await texts('unarmed', ['level', 'value'])).toEqual(['0', String(Math.floor((str + agl) / 2))]);
@@ -383,6 +383,7 @@ test.describe('on a cleared board', () => {
     test('creating a character: Trained on a skill to train, then Favored on one to favor, the one trained if what was can\'t be', async ({page}) => {
         await button(page, T('lbl-new-game')).click();
         await button(page, START).click();
+        await tabBtn(page, 'skills').click();
         const confirm = button(page, CONFIRM);
         // The last made (TEST_CHARACTER): Polearms, and Polearms; Luck everyone has
         await expect(trainedBox(page, 'Polearms')).toBeChecked();
@@ -647,7 +648,7 @@ test.describe('skill points', () => {
                 return [c.skillPoints.available, Object.fromEntries(skills)];
             });
         // Cancel: nothing spent (one skill to favor, too)
-        await page.keyboard.press('h');
+        await page.keyboard.press('Shift+K');
         await expect(points).toContainText(available(4, 0, 1));
         await page.getByRole('button', {name:T('sheet-raise', 'Clubs')}).click();
         await expect(points).toContainText(available(3, 0, 1));
@@ -655,7 +656,7 @@ test.describe('skill points', () => {
         expect(await state()).toEqual([4, {clubs:[0, false]}]);
         // Axes trained (2), a level of Clubs and one of Axes (1 each); with none left, no more
         // can be bought, nor trained; Clubs, trained already, can't be untrained
-        await page.keyboard.press('h');
+        await page.keyboard.press('Shift+K');
         await expect(trainedBox(page, 'Clubs')).toHaveCount(0);
         await expect(skillCell(page, 'clubs', 'trained')).toHaveText(ICONS.ICON_CHECKED);
         await trainedBox(page, 'Axes').check();

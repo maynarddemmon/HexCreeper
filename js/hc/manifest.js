@@ -32,7 +32,7 @@ JS.Packages(file => {
         'hc.WideView','hc.Spacer','hc.Panel','hc.LabeledValue','hc.Bar'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Btn.js').provides(
-        'hc.Btn','hc.UnderlineBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn','hc.ToggleIconBtn'
+        'hc.Btn','hc.UnderlineBtn','hc.TabBtn','hc.SquareBtn','hc.IconBtn','hc.ToggleBtn','hc.ToggleIconBtn'
     ).requires('hc.theme');
     file(COMPONENT_ROOT + 'Grid.js').provides('hc.GridCell','hc.GridHeading').requires('hc.Btn','hc.theme');
     file(COMPONENT_ROOT + 'Dialogs.js').provides(
@@ -198,22 +198,22 @@ JS.Packages(file => {
         'hc.ModalDialog','hc.ThreeColFooter','hc.WideView','hc.UnderlineBtn','hc.IconBtn','hc.Spacer'
     );
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
-    // the list it was)
-    file(VIEW_ROOT + 'RagdollDialog.js').provides('hc.RagdollDialog').requires(
-        'hc.AckDialog','hc.WideView','hc.UnderlineBtn','hc.QuantityDialog'
+    // the list it was; 12-18, a page of the character sheet's)
+    file(VIEW_ROOT + 'Ragdoll.js').provides('hc.Ragdoll').requires(
+        'hc.WideView','hc.QuantityDialog'
     );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
     );
     file(VIEW_ROOT + 'CharacterSheet.js').provides('hc.CharacterSheet').requires(
-        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.STATS','hc.GridCell','hc.GridHeading','hc.Bar'
+        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.TabBtn','hc.STATS','hc.GridCell','hc.GridHeading','hc.Bar','hc.Ragdoll'
     );
     
     // The App's workings, split out of it (see App.js)
     file(CONTROL_ROOT + 'AutoPilot.js').provides('hc.AutoPilot').requires('hc.view');
     file(CONTROL_ROOT + 'RagdollControl.js').provides('hc.ragdollOptions').requires('hc.view','hc.Slots');
     file(CONTROL_ROOT + 'InventoryControl.js').provides('hc.InventoryControl').requires(
-        'hc.view','hc.RagdollDialog','hc.ragdollOptions','hc.ITEM_GOLD'
+        'hc.view','hc.ragdollOptions','hc.ITEM_GOLD'
     );
     
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).

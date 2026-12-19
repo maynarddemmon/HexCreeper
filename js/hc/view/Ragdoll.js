@@ -6,9 +6,8 @@
         {I18N:{get:i18n}} = M,
         
         {
-            UnderlineBtn, ICON_CANCEL, ICON_SEPARATOR:SEP,
-            theme:{padding, fontSizeLarge},
-            cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
+            ICON_SEPARATOR:SEP,
+            theme:{padding}
         } = pkg,
         
         INDENT = 16, // a list's rows, each level deeper in what holds them
@@ -242,7 +241,9 @@
             }
             // The seven hexes, under it (Maynard, 12-16: scrolled to, if the window's too short)
             const dollH = DOLL_TOP + (last + 1) * ROW_PITCH - (ROW_PITCH - REGION_H) + 8;
-            return {regions, rects, w, h:dollH + HEX_GAP + 5 * HEX_R + 14, hexX:w / 2, hexY:dollH + HEX_GAP + 2.5 * HEX_R + 6};
+            return {
+                regions, rects, w, h:dollH + HEX_GAP + 5 * HEX_R + 14, dollH, hexX:w / 2, hexY:dollH + HEX_GAP + 2.5 * HEX_R + 6
+            };
         };
     
     /*  The Inventory (Maynard, 12-16: the Ragdoll, which took the place of the list it
@@ -270,29 +271,30 @@
         that.)
         Each thing has its actions (see InventoryControl): equip, eat, fill, pour, repair,
         sell and the rest. The doll and hexes are drawn on a canvas, and the rest is
-        ordinary HTML (see index.html's hc-rag classes). It stays open when the turn ends. */
-    pkg.RagdollDialog = new JSClass('RagdollDialog', pkg.AckDialog, {
+        ordinary HTML (see index.html's hc-rag classes). It stays open when the turn ends.
+        It's a page (Maynard, 12-18) of the character sheet's (see CharacterSheet: its
+        Inventory tab), which sizes it (fitTo), opens it, closes it, and has its keys (I, H,
+        K, Space and Esc: see escape). With viewOnly (creating a character: what its
+        backgrounds give it), only the doll and what it carries, nothing done with them. */
+    pkg.Ragdoll = new JSClass('Ragdoll', pkg.WideView, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
-            const self = this,
-                footerBtn = (name, text, tooltip, onClick) => ({klass:UnderlineBtn, attrs:{
-                    name, text, tooltip, fontSize:fontSizeLarge, valign:'middle'
-                }, mixins:[{doActivated:onClick}]});
-            attrs.sizingStrategy = 'fit';
-            attrs.tallWidth = MAX_WIDTH;
-            attrs.cancelable = true;
-            attrs.leftItemCfgs = [
-                footerBtn('sheetBtn', i18n('btn-sheet'), i18n('tip-to-sheet'), () => self._opts?.onSheet?.())
-            ];
+            const self = this;
+            attrs.height ??= 100;
             
             self.callSuper(parent, attrs);
             
-            self.getFooterView().ackBtn.setText(ICON_CANCEL + ' ' + i18n('btn-close'));
-            
             // (Plain HTML in one view, the canvas in it: see index.html's hc-rag classes)
-            const host = self._host = new pkg.WideView(self.getContentView(), {height:100}),
+            const host = self._host = self,
                 root = self._root = host.getIDE();
             root.classList.add('hc-rag');
+            // (Focused when what was isn't there any more, so the sheet's keys still work)
+            root.tabIndex = -1;
+            self._isOpen = false;
+            // (What the quantity dialog gives the focus back to, as it hides: see _act)
+            self._focusBack = {focus:() => root.focus({preventScroll:true})};
+            // The room it has: {width, height} (see fitTo)
+            self._room = {width:MAX_WIDTH, height:400};
             // (On the right, four areas, a quarter of it each: Maynard, 12-16, no containers'
             // row over the doll)
             const area = name => `<section class="hc-rag-area ${name}" aria-label="${esc(i18n('rag-area-' + name))}"></section>`;
@@ -317,7 +319,7 @@
             self._raf = 0;
             // (Drawn again once an icon's picture is loaded: see iconPicture)
             self._iconLoaded = () => {
-                if (self.visible) self._draw();
+                if (self._isOpen && self._snap) self._draw();
             };
             // How the lists are sorted: {id, ascending}, a column's, or null, as they come
             // (it stays so till the page is reloaded)
@@ -350,8 +352,16 @@
         
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  Shows it. opts (see InventoryControl's optionsFor, and RagdollControl):
-                title
+        /*  The room it has (the sheet's page: see CharacterSheet), width and height px, the
+            doll scaled to fit it (see _fit). */
+        fitTo: function(width, height) {
+            this._room = {width, height};
+        },
+        
+        /*  Opens it (see CharacterSheet: drawn once its page is shown, by refresh). opts
+            (see InventoryControl's optionsFor, and RagdollControl):
+                viewOnly     only to see (Maynard, 12-18: creating a character), nothing
+                    done: no hexes, no drags, no actions
                 hex          the hex to select at first (its dir: see RagdollControl's
                     hexesOf), if not the piece's own (Maynard, 12-16: a chest stepped into)
                 load()       what the piece carries, for the load bar at the top
@@ -367,8 +377,8 @@
                     text}, to ask how many of the stack id, or null
                 onToggle(ref)  shows or hides what's in the holder ref names (see
                     Items.toggleExpanded)
-                onSheet()    switches to the piece's character sheet (Character, H)
-                onEndTurn()  ends the turn (Space), it staying open
+                onEndTurn()  ends the turn (Space, on its page: see CharacterSheet), it
+                    staying open
                 targets(id)  where the thing id can go: key → {ok, warn, text}
                 target(id, key)  what it would do there: {ok, warn, text}, or null
                 drop(id, key, count)  drops it there: {done, text}
@@ -377,10 +387,12 @@
                 fits(ref)    what could go in the empty box for the slot ref: [ids]
                 choices(action, id)  where to fill, soak, pour or wring it: [{label,
                     problem, tip, action, ref}] */
-        show: function(opts) {
+        open: function(opts) {
             const self = this;
-            self.callSuper();
+            if (self._isOpen) self.close();
+            self._isOpen = true;
             self._opts = opts;
+            self._snap = null;
             // What of yours is selected (Maynard, 12-16: a box, or what's in it, or its row,
             // the same): {item:id, box (the box it's in, if it's in one)}, or an empty box,
             // {box:ref}
@@ -393,16 +405,20 @@
             self._fb = null;     // the targets' feedback, while dragging or moving (see targets)
             self._hover = null;
             self._disp.clear();
+            // (Viewing only: the hexes' areas gone, and what's carried as high as they all
+            // were; see index.html)
+            self._root.classList.toggle('view-only', !!opts.viewOnly);
             document.body.append(self._ghost, self._tip);
             globalThis.addEventListener('pointermove', self._onMove, true);
             globalThis.addEventListener('pointerup', self._onUp, true);
             globalThis.addEventListener('keydown', self._onShift, true);
             globalThis.addEventListener('keyup', self._onShift, true);
-            self.setTitle(opts.title);
-            self.refresh();
         },
         
-        hide: function(ignoreRestoreFocus) {
+        /*  Closes it: what's dragged dropped, its listeners gone. */
+        close: function() {
+            if (!this._isOpen) return;
+            this._isOpen = false;
             this._endDrag();
             cancelAnimationFrame(this._raf);
             globalThis.removeEventListener('pointermove', this._onMove, true);
@@ -411,14 +427,17 @@
             globalThis.removeEventListener('keyup', this._onShift, true);
             this._ghost.remove();
             this._tip.remove();
-            this.callSuper(ignoreRestoreFocus);
         },
+        
+        /*  Whether it's open (see open). */
+        isOpen: function() {return this._isOpen;},
         
         /*  Brings it up to date (after an action, say), what's selected still selected if
             it's still there, and focus where it was. */
         refresh: function() {
-            const self = this,
-                snap = self._snap = self._opts.describe(),
+            const self = this;
+            if (!self._isOpen) return;
+            const snap = self._snap = self._opts.describe(),
                 has = id => snap.items.has(id);
             const rects = (self._lay = layoutDoll(snap.doll)).rects,
                 // (A box is what's in it, if anything's there but a part of the doll's)
@@ -469,7 +488,7 @@
                     // and to show what's clicked on the doll)
                     again.focus({preventScroll:true});
                 } else {
-                    self.focus();
+                    self._root.focus({preventScroll:true});
                 }
             }
         },
@@ -534,7 +553,7 @@
                 html += this._card(info);
             } else if (box) {
                 // (Empty: what could go there, to click)
-                const fits = this._opts.fits(box.ref);
+                const fits = this._opts.viewOnly ? [] : this._opts.fits(box.ref);
                 html += note(['rag-box-empty', cap(box.title)]);
                 if (fits.length) {
                     html += `<div class="hc-rag-fits"><span>${esc(i18n('rag-fits'))}</span>` + fits.map(id => {
@@ -562,6 +581,7 @@
         /** @private What's selected on the hex that's selected (Maynard, 12-16): its card
             (see _card), or that nothing's there. */
         _areaHexItem: function() {
+            if (this._opts.viewOnly) return '';
             const info = this._selB ? this._snap.items.get(this._selB.item) : null;
             return info ? this._card(info) : note('rag-hex-none');
         },
@@ -574,6 +594,7 @@
             const {_snap:snap} = this, {tips} = this._opts,
                 hex = snap.hexes.find(h => h.dir === this._hexSel);
             let html = '';
+            if (!hex) return html;
             if (!hex.sections.length) {
                 return note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out');
             }
@@ -779,7 +800,9 @@
             while they're on), and where to choose, if it's choosing (Maynard, 12-16: under
             its name, so they show in a short area); then what it's like. */
         _card: function(info) {
-            const {id, label} = info, acts = this._actionsOf(info),
+            const {id, label} = info,
+                // (Viewing only, nothing to do with it)
+                acts = this._opts.viewOnly ? {uses:[]} : this._actionsOf(info),
                 meta = [info.where, info.weightText, info.volumeText, info.type].filter(Boolean).map(esc).join(' · '),
                 on = x => x.action === 'collect' ? !!info.autocollect : x.action === 'move' && this._moving === id;
             // (Its glyph dragged as its row is: Maynard, 12-16; what's in a shop, to buy it)
@@ -831,11 +854,12 @@
             so what's over it, the top row, is as high whatever's in it). */
         _fit: function() {
             const lay = this._lay,
-                h = lay.h,
-                width = Math.min(MAX_WIDTH, globalThis.innerWidth - 2 * padding),
+                // (Viewing only, no hexes under the doll)
+                h = this._opts.viewOnly ? lay.dollH : lay.h,
+                // (The room the sheet's page gives it: see fitTo)
+                width = this._room.width,
                 {left, stage, canvas:cv, hits} = this._els,
-                chrome = 2 * (HEADER_HEIGHT + 2) + DIALOG_HEADER_HEIGHT + DIALOG_FOOTER_HEIGHT + 2 * padding + 12,
-                room = Math.max(160, globalThis.innerHeight - chrome),
+                room = Math.max(160, this._room.height - 2 * padding),
                 scale = Math.max(MIN_SCALE, Math.min(1, (width - RIGHT_MIN - 3 * padding) / lay.w)),
                 cw = Math.round(lay.w * scale), ch = Math.round(h * scale),
                 above = left.offsetHeight - stage.offsetHeight;
@@ -847,13 +871,10 @@
             stage.style.maxHeight = Math.max(160, room - above) + 'px';
             left.style.width = cw + 'px';
             left.style.width = cw + stage.offsetWidth - stage.clientWidth + 'px';
-            this.getPanelView().setWidth(width);
             // (The areas, beside the rest, each scrolling on its own: see index.html)
             const inner = Math.max(left.offsetHeight, room);
             this._els.right.style.height = inner + 'px';
-            const height = inner + 2 * padding;
-            this._host.setHeight(height);
-            this.setContentHeightToFit(height);
+            this._host.setHeight(inner + 2 * padding);
         },
         
         /** @private Draws the doll and the hexes, and again each frame while anything's
@@ -1213,7 +1234,7 @@
                 replace = all && !self._snap.items.get(id)?.stack,
                 done = count => {
                     const r = drop(id, key, count, replace);
-                    if (self.visible && !r.done) self.refresh();
+                    if (self._isOpen && !r.done) self.refresh();
                 };
             self._moving = null;
             self._fb = null;
@@ -1222,13 +1243,13 @@
             if (!q || q.fits <= 1) {
                 done();
             } else {
-                self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
+                self._quantityDialog ??= new pkg.QuantityDialog(self.getRoot());
                 self._quantityDialog.show({
                     title:i18n('dlg-qty-' + q.action),
                     text:q.text ?? i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
                     max:q.fits,
                     onConfirm:count => done(count),
-                    returnFocus:self
+                    returnFocus:self._focusBack
                 });
                 self.refresh();
             }
@@ -1336,7 +1357,7 @@
             a row, a card's glyph (Maynard, 12-16); what's in a shop too, to buy it (see
             RagdollControl's carryPlan). */
         _pointerDown: function(e) {
-            if (e.button) return;
+            if (e.button || this._opts?.viewOnly) return;
             const el = e.target.closest('[data-item]'),
                 id = el ? +el.dataset.item : null,
                 info = id !== null ? this._snap.items.get(id) : null;
@@ -1447,6 +1468,8 @@
                 if (d.pick) return;
             }
             if (el.classList.contains('disabled')) return;
+            // (Viewing only, it's only selected, opened and sorted)
+            if (self._opts.viewOnly && (d.fit || d.act || d.hex != null)) return;
             // (What could go in an empty box, first: it has the box's ref too)
             if (d.fit) {
                 self._moveTo(+d.fit, 'slot:' + d.box, e.shiftKey);
@@ -1556,13 +1579,13 @@
                 if (!q || q.fits <= 1) {
                     opts.onAction(action, id);
                 } else {
-                    self._quantityDialog ??= new pkg.QuantityDialog(self.parent);
+                    self._quantityDialog ??= new pkg.QuantityDialog(self.getRoot());
                     self._quantityDialog.show({
                         title:i18n('dlg-qty-' + action),
                         text:q.text ?? i18n(q.fits < q.count ? 'qty-text-fits' : 'qty-text', q.label, q.count, q.fits),
                         max:q.fits,
                         onConfirm:count => opts.onAction(action, id, null, count),
-                        returnFocus:self
+                        returnFocus:self._focusBack
                     });
                 }
             } else {
@@ -1572,47 +1595,22 @@
             }
         },
         
-        /*  Esc while moving (or choosing where) stops that; else it closes. */
-        doClose: function() {
-            if (this._drag || this._moving != null || this._choosing) {
+        /*  Esc (see CharacterSheet): while dragging, moving or choosing where, stops that
+            and returns true; else false (the sheet closes). */
+        escape: function() {
+            const busy = !!(this._drag || this._moving != null || this._choosing);
+            if (busy) {
                 this._endDrag();
                 this._moving = null;
                 this._choosing = null;
                 this._fb = null;
                 this.refresh();
-            } else {
-                this.callSuper();
             }
+            return busy;
         },
         
-        /*  I, which opens it, closes it (a Move and all: Maynard, 12-16, Shift+I is free);
-            H switches to the character sheet (Character); Space ends the turn. */
-        _keyDownCapture: function(event) {
-            const code = M.KeyObservable.getCodeFromEvent(event), e = event.value;
-            let retval;
-            if (code === 'KeyI' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                this._endDrag();
-                this._moving = null;
-                this._choosing = null;
-                this.doClose();
-                retval = false;
-            } else if (code === 'KeyH' && this._opts?.onSheet) {
-                this._endDrag();
-                this._opts.onSheet();
-                retval = false;
-            } else if (code === M.global.keys.CODE_SPACE) {
-                e.preventDefault();
-                this._opts?.onEndTurn?.();
-                retval = false;
-            } else {
-                retval = this.callSuper(event);
-            }
-            return retval;
-        },
-        
-        /*  Enter on one of its own buttons is that button's (see ModalDialog's _keyDown). */
-        _keyDown: function(event) {
-            if (!this._root.contains(event.value.target)) this.callSuper(event);
-        }
+        /*  Whether element el is in it (Enter on its own buttons is theirs: see
+            CharacterSheet's _keyDown). */
+        contains: function(el) {return this._root.contains(el);}
     });
 })(hc);

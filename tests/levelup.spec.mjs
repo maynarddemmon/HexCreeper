@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, openMenu, menuItem, T, SHEET_TITLE, CANCEL, CLOSE, CONFIRM} from './helpers.mjs';
+import {startGame, clearBoard, button, openMenu, menuItem, T, sheetTab, CANCEL, CLOSE, CONFIRM} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -194,7 +194,7 @@ test('the sheet: level, XP and status across it, then stats beside combat (HP an
         x = label => line(label).evaluate(row => row.parentNode.getBoundingClientRect().x),
         y = label => line(label).evaluate(row => row.getBoundingClientRect().y);
     // The level is a line of its own, above XP, not in the title.
-    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'character')).toBeVisible();
     await expect(line('Level')).toContainText('2');
     expect(await y('Level')).toBeLessThan(await y('XP'));
     // Action points in three lines: the pool (going up with con, beside in green), recovery

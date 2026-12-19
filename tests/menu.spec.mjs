@@ -5,7 +5,7 @@ import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from '
 // piece standing has it). (Maynard, 12-12: Place, Attach, Detach, Snake and Tree are out of
 // the menu for now; Dig is Shovel too, with a shovel.)
 const IDS = [
-    ['sheet', 'H'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
+    ['sheet', 'H'], ['skills', '⇧K'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
     ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'],
     ['prone', '⇧L']
 ], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
@@ -35,14 +35,14 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     await openMenu(page);
     await expect(items(page)).toHaveText(ITEMS);
     const disabled = await items(page).evaluateAll(els => els.map(e => e.classList.contains('disabled')));
-    // It always has a character sheet (first) and an inventory, and can always go to a cell or explore. a
+    // It always has a character sheet (first), its skills (Maynard, 12-18) and an inventory, and can always go to a cell or explore. a
     // can swap with the core and jump; there's nothing to use (Attack and Throw are there
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
     // shovel; it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
     // upper), and lie down.
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, true, true, true, false, false, false
+        false, false, false, false, false, false, false, false, false, true, true, true, false, false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
@@ -164,7 +164,7 @@ test('the menu\'s items are what a piece can do on the board, as the game has it
     // (The menu's own: looking at the piece, going by itself, throwing. Not Attach and
     // Detach, out of the menu for now, as Place, Snake and Tree are: Maynard, 12-12; and
     // Shovel's in Dig, with a shovel.)
-    const own = ['sheet', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'attach', 'detach', 'shovel'];
+    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'attach', 'detach', 'shovel'];
     expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 

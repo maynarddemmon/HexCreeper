@@ -183,7 +183,7 @@ test('sleeping, the piece menu has only Character and Inventory', async ({page})
     await expect(items.first()).toBeVisible();
     const enabled = await items.evaluateAll(els => els.filter(e => !e.classList.contains('disabled'))
         .map(e => e.textContent));
-    expect(enabled).toEqual([T('btn-sheet') + ' (H)', T('btn-inventory') + ' (I)']);
+    expect(enabled).toEqual([T('btn-sheet') + ' (H)', T('btn-skills') + ' (⇧K)', T('btn-inventory') + ' (I)']);
 });
 
 test('a piece of yours next to one asleep can rouse it with Use, for an action', async ({page}) => {

@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test';
 import {
-    startGame, clearBoard, cellOnPage, putFixture, SHEET_TITLE, T, readName, readData, TEST_CHARACTER
+    startGame, clearBoard, cellOnPage, putFixture, sheetTab, T, readName, readData, TEST_CHARACTER
 } from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
@@ -185,7 +185,7 @@ test('H opens the selected piece\'s character sheet', async ({page}) => {
         return '0/' + g.xpRule('xpToLevel', g.getPlayerCore()) / hc.XP_UNIT;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'character')).toBeVisible();
     for (const text of ['Strength', 'Charisma', 'Melee accuracy', xp, '1/1', '+1 a turn', 'Exhausted (1 more turn)']) {
         await expect(page.getByText(text, {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel shows XP too)
     }

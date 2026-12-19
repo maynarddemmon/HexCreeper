@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, INVENTORY_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, T, sheetTab} from './helpers.mjs';
 
 /*  An empty board, the core carrying nothing, able to carry 1 kg and 1 L (carryWeight and
     carryVolume pinned; placing free, so it has no gold to carry), encumbrance doing what
@@ -211,7 +211,7 @@ test('the load shows: a bar in the info panel and the Inventory, a line in the s
     const bar = page.getByText(T('info-bar-encumbrance'), {exact:true}).locator('xpath=..');
     await expect(bar).toContainText(T('encumbrance-value', 90));
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     await expect(page.locator('[data-load]')).toHaveText(T('encumbrance-value', 90));
     await page.keyboard.press('h');
     const line = page.getByText(T('sheet-encumbrance'), {exact:true}).locator('xpath=..');

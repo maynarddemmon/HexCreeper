@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, SHEET_TITLE, T} from './helpers.mjs';
+import {startGame, sheetTab, sheetTitle, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -211,26 +211,20 @@ test('a map\'s own character block takes the place of the data\'s', async ({page
     expect(r).toEqual([{backgrounds:[{count:1, ids:['soldier'], fixed:true}]}, ['soldier'], ['urchin']]);
 });
 
-test('the character sheet names the species and the picked backgrounds; its details all of them', async ({page}) => {
+test('the character sheet is titled with the piece\'s name (Maynard, 12-18), its species and all its backgrounds on its page', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.selectedId = c.id;
         c.backgrounds = [{id:'denizen', picked:false}, ...c.backgrounds];
     });
     await page.keyboard.press('h');
-    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'character')).toBeVisible();
     const names = await page.evaluate(() => ['denizen', 'urchin'].map(id => hc.backgrounds.get(id).name));
     const line = page.getByText(T('sheet-backgrounds'), {exact:true}).locator('xpath=..');
     await expect(line).toContainText(names.join(', '));
-    // With none picked, just the species
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => {hc.app.game.getPlayerCore().backgrounds = [{id:'denizen', picked:false}];});
-    await page.keyboard.press('h');
-    const title = await page.evaluate(() => {
-        const g = hc.app.game;
-        return [g.getPlayerCore().name, hc.species.get('human').name];
-    });
-    await expect(page.getByText(T('dlg-sheet-title-plain', ...title), {exact:true})).toBeVisible();
+    const [name, species] = await page.evaluate(() => [hc.app.game.getPlayerCore().name, hc.species.get('human').name]);
+    expect(await sheetTitle(page)).toBe(name);
+    await expect(page.getByText(T('sheet-species'), {exact:true}).filter({visible:true}).locator('xpath=..')).toContainText(species);
 });
 
 test('a background adjusts its species\' base stats: the baseline, kept in the species\' range; its old statAdj is an error', async ({page}) => {

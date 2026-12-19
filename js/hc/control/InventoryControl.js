@@ -2,29 +2,31 @@
     what it shows (what p carries, what's on the ground under it and next to it, what's
     in the containers it can get at, the shops it can trade with, and the streams and
     pools it can drink from: see Items.js, Trade.js), each thing's actions and why it
-    can't do one, their tooltips, and doing them (see RagdollDialog for how it's shown,
+    can't do one, their tooltips, and doing them (see Ragdoll.js for how it's shown,
     and RagdollControl for the rest of what it goes by: Maynard, 12-16, the Ragdoll is
-    the Inventory now, the list it took the place of gone).
+    the Inventory now, the list it took the place of gone; 12-18, a page of the
+    character sheet's, its Inventory tab).
 
-    pkg.InventoryControl(deps) makes one, for the App: deps are appView (what the dialog
-    goes in), logName(who, first) (a piece's name, as the log says it), openSheet(p) (its
-    character sheet: the dialog's Character), endTurn() (Space, in the dialog),
-    startPour(p, id, mode) (Pour, or wringing out a rag: where, on the board) and afterTurn() (after an action:
-    GameView.afterTurn). It gives open(p, at). */
+    pkg.InventoryControl(deps) makes one, for the App: deps are logName(who, first) (a
+    piece's name, as the log says it), endTurn() (Space, on the page), encumbranceShown(p)
+    (its load bar), startPour(p, id, mode) (Pour, or wringing out a rag: where, on the
+    board) and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host,
+    at), what the sheet's Inventory opens with (see Ragdoll's open), and viewOptions(q),
+    the same only to see, for a character being created. */
 (pkg => {
     'use strict';
 
     const {I18N:{get:i18n}} = myt,
         {view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD} = pkg,
-        {game, draw} = V;
+        {game} = V;
     
-    pkg.InventoryControl = ({appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn}) => {
-        let dialog; // (made the first time it's opened)
-        
+    pkg.InventoryControl = ({logName, endTurn, encumbranceShown, startPour, afterTurn}) => {
         const
-            /*  What the Inventory shows of your piece p, and does (see RagdollDialog's show,
-                opts), in dialog() (the dialog), and shared: what RagdollControl goes by. */
-            optionsFor = (p, dialog) => {
+            /*  What the Inventory shows of your piece p, and does (see Ragdoll's open, opts),
+                in host (the character sheet: {hide(), refresh()}, of its Inventory), and
+                shared: what RagdollControl goes by. viewOnly: only to see what p carries
+                (a character being created: no actions, none of what's round it). */
+            optionsFor = (p, host, viewOnly = false) => {
                 // (What item needs of p's stats that it hasn't, in words: see Equipment.statMisfit)
                 const misfit = it => game.misfitText(p, it),
                     why = (problem, it) => problem === 'stats' ? i18n('inv-why-stats', game.misfitText(p, it, true)) :
@@ -32,9 +34,9 @@
                     // After an action or a turn: it closes if the game's over or p is gone.
                     afterAction = () => {
                         if (game.over || !game.pieces.has(p.id)) {
-                            dialog().hide();
+                            host.hide();
                         } else {
-                            dialog().refresh();
+                            host.refresh();
                         }
                     },
                     // A category, in words (its id, if there are none), or '' for none
@@ -74,7 +76,8 @@
                             // (A fluid can't be taken or dropped: it's poured from one flask to another.)
                             // (Nor is what's worn dropped, or transferred, below: it's unequipped
                             // first; what's in a hand is let go of.)
-                            actions = kind.fluid ? {} :
+                            // (Viewing only, none)
+                            actions = kind.fluid || viewOnly ? {} :
                                 carried ? (worn && !game.inHand(it) ? {} : {drop:why(game.dropProblem(p, it.id))}) :
                                 {take:why(game.takeProblem(p, it.id))},
                             // (Anything can be held, Maynard, 12-15: what goes nowhere else only that)
@@ -82,45 +85,45 @@
                             holdOnly = !kind.role;
                         // Something that holds fluids is filled (from where, if there's a choice),
                         // and poured out, or into another (Maynard, 12-13: see Flasks.pourIntoTargets)
-                        if (kind.inventory?.fluids) {
+                        if (kind.inventory?.fluids && !viewOnly) {
                             const onto = game.pourProblem(p, it.id);
                             actions.fill = why(game.fillProblem(p, it.id));
                             actions.pour = why(onto && game.pourIntoTargets(p, it.id).length ? '' : onto);
                         }
                         // What wears that it carries, worn, can be repaired (see Repair.js).
-                        if (carried && !party && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
+                        if (carried && !party && !viewOnly && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
                             actions.repair = why(game.repairProblem(p, it.id));
                         }
                         // A rag or sponge it carries is soaked (from where, if there's a
                         // choice), and, soaked, wrung out (where to: a flask, or the ground)
                         // or drunk from (see Absorbents.js).
-                        const absorbs = carried && !party && !!kind.absorbs, soaked = absorbs && !!it.soaked;
+                        const absorbs = carried && !party && !viewOnly && !!kind.absorbs, soaked = absorbs && !!it.soaked;
                         if (absorbs) actions.soak = why(game.soakProblem(p, it.id));
                         if (soaked) {
                             actions.wring = why(game.wringProblem(p, it.id));
                             actions.suck = why(game.suckProblem(p, it.id));
                         }
                         // Food, a drink, or a flask (to drink what's in it)
-                        if (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids) {
+                        if (!viewOnly && (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids)) {
                             actions.consume = why(game.consumeProblem(p, it.id));
                         }
                         // What it carries can be equipped (or unequipped), wherever it is (in a
                         // pack, held), and what's worn on a corpse, unequipped.
-                        if (slot && !party && (carried || onCorpse)) {
+                        if (slot && !party && !viewOnly && (carried || onCorpse)) {
                             actions.equip = why(game.equipProblem(p, it.id, game.isOn(it)), it);
                         }
                         // A stack it carries can be flagged to auto-collect (see Collect.js).
-                        if (carried && !party && game.canAutocollect(it)) {
+                        if (carried && !party && !viewOnly && game.canAutocollect(it)) {
                             actions.collect = why(game.over ? 'over' : '');
                         }
-                        if (!worn) {
+                        if (!worn && !viewOnly) {
                             actions.transfer = why(
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
                             );
                         }
                         // What it carries that a shop it can trade with buys can be sold (see
                         // Trade.js), for what all of it fetches.
-                        const sells = carried && !party && !worn && !kind.fluid && !!game.shopFor(p, it);
+                        const sells = carried && !party && !worn && !kind.fluid && !viewOnly && !!game.shopFor(p, it);
                         if (sells) actions.sell = why(game.sellProblem(p, it.id));
                         return {
                             // (Its icon before its name: Maynard, 12-16, its type, which is its tooltip)
@@ -144,7 +147,7 @@
                                 game.attachedTo(it).some(x => !game.itemKind(x).innate),
                             expanded:!!it.expanded, equipped:game.isOn(it), holdOnly,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
-                            fillFrom:kind.inventory?.fluids ? game.fillSources(p, it.id).map(s => s.ref) : [],
+                            fillFrom:kind.inventory?.fluids && !viewOnly ? game.fillSources(p, it.id).map(s => s.ref) : [],
                             soakFrom:absorbs ? game.soakSources(p).map(s => s.ref) : [],
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
                             durability:game.durabilityOf(it),
@@ -271,10 +274,18 @@
                     // The cell the ground ref names is ('ground': p's; 'near:x,y'), [x, y]
                     groundCell = ref => ref === 'ground' ? [p.x, p.y] : ref.slice('near:'.length).split(',').map(Number);
                 return {
-                    title:i18n('dlg-inventory-title', logName(game.whoOf(p), true)),
+                    viewOnly,
                     load:() => encumbranceShown(p),
-                    gold:() => ({held:game.countOf(p, ITEM_GOLD), total:game.goldHeld()}),
+                    // (Viewing only, not one of your pieces yet: its own, of its own)
+                    gold:() => ({held:game.countOf(p, ITEM_GOLD), total:viewOnly ? game.countOf(p, ITEM_GOLD) : game.goldHeld()}),
                     describe:() => {
+                        // (Viewing only, only what p carries)
+                        if (viewOnly) {
+                            return [{
+                                ref:'piece', title:i18n('inv-carried'), totals:totals(p, true), open:true, expanded:null,
+                                gold:true, rows:rows(p, true)
+                            }];
+                        }
                         // (The open ground next to p with nothing on it, only somewhere to put
                         // things, isn't here: see RagdollControl's hexesOf)
                         const tops = game.reachHolders(p),
@@ -331,7 +342,7 @@
                         return sections;
                     },
                     tips:{
-                        // (Of a stack, how many is asked: see RagdollDialog's _act.)
+                        // (Of a stack, how many is asked: see Ragdoll's _act.)
                         take:(what, stack) => i18n('tip-take', what, cost(game.takeCost(p))) + qtyHint(stack),
                         drop:(what, stack) => i18n('tip-drop', what, cost(game.dropCost(p))) + qtyHint(stack),
                         equip:(what, id) => i18n(
@@ -396,19 +407,15 @@
                         return q ? {...q, label:game.itemName(game.reachItem(p, id).item)} : null;
                     },
                     onToggle:ref => game.toggleExpanded(p, ref),
-                    onSheet:() => {
-                        dialog().hide();
-                        openSheet(p);
-                    },
                     onEndTurn:() => {
                         endTurn();
                         afterAction();
                     },
                     onAction:(action, id, ref, count) => {
                         // Pour, and wringing out onto the ground, ask where, on the board (see App:
-                        // Pour), so the dialog goes.
+                        // Pour), so the sheet goes.
                         if (action === 'pour' || action === 'wringGround') {
-                            dialog().hide();
+                            host.hide();
                             startPour(p, id, action === 'pour' ? 'pour' : 'wring');
                             return;
                         }
@@ -437,19 +444,18 @@
                 };
             },
             
-            /*  The Inventory of your piece p (Maynard, 12-16: the Ragdoll, see
-                RagdollDialog.js and RagdollControl.js): its doll, the seven hexes around it,
-                what it carries and what's on the hex selected (at.hex, if given: its dir,
-                else its own), to drag where it goes; each thing can be taken, dropped, moved
-                and the rest, for action points. It stays open when the turn ends, and closes
-                if the game is over, or p is gone. */
-            openInventory = (p, at = {}) => {
-                V.menuOpen = false;
-                draw();
-                dialog ??= new pkg.RagdollDialog(appView);
-                dialog.show({...pkg.ragdollOptions(p, optionsFor(p, () => dialog)), hex:at.hex});
-            };
+            /*  The Inventory of your piece p (Maynard, 12-16: the Ragdoll, see Ragdoll.js
+                and RagdollControl.js; 12-18, the character sheet's page, host): its doll,
+                the seven hexes around it, what it carries and what's on the hex selected
+                (at.hex, if given: its dir, else its own), to drag where it goes; each thing
+                can be taken, dropped, moved and the rest, for action points. It stays open
+                when the turn ends, and the sheet closes if the game is over, or p is gone. */
+            options = (p, host, at = {}) => ({...pkg.ragdollOptions(p, optionsFor(p, host)), hex:at.hex}),
+            
+            /*  What character q, being created (not on the board), carries, only to see
+                (Maynard, 12-18: what its backgrounds give it): its doll and its list. */
+            viewOptions = q => ({...pkg.ragdollOptions(q, optionsFor(q, null, true)), viewOnly:true});
         
-        return {open:openInventory};
+        return {options, viewOptions};
     };
 })(hc);
