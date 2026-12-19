@@ -13,33 +13,34 @@
         INDENT = 16, // a list's rows, each level deeper in what holds them
         
         // The doll's boxes, in px before it's scaled to fit (see _fit): each B across (what's
-        // in it GLYPH_IN in from its edge), GAP apart, a region's PAD in from its sides,
-        // NAME_H down from its top (its name's there), each box's name under it, TAG_H;
+        // in it GLYPH_IN in from its edge), GAP apart, a region's PAD in from its sides and
+        // NAME_H down from its top, each box's name under it, TAG_H, the region's bottom
+        // just under that (Maynard, 12-18: the parts tight round their boxes, not named);
         // regions REGION_GAP apart, in a row and between rows (Maynard, 12-16: solid and
         // square, what's in one a px in from its edge, 2 px apart; parts twice that apart;
-        // each part solid, with room round its boxes for its name; Maynard, 12-16, the doll
-        // 100 px narrower, the boxes 36 px, so the Inventory fits a smaller window), EDGE
-        // in from the canvas's sides
+        // the boxes 36 px, so the Inventory fits a smaller window), EDGE in from the
+        // canvas's sides
         GLYPH_IN = 1,
         B = 34 + 2 * GLYPH_IN,
         GAP = 2,
-        PAD = 6,
-        NAME_H = 20,
+        PAD = 4,
+        NAME_H = 4,
         TAG_H = 14,
-        REGION_H = NAME_H + B + TAG_H + 4,
+        REGION_H = NAME_H + B + TAG_H,
         REGION_GAP = 2 * GAP,
         ROW_PITCH = REGION_H + REGION_GAP,
         DOLL_TOP = 6,
         EDGE = 4,
-        // The canvas, at least: a humanoid's widest row, a hand's four boxes (Maynard, 12-16:
-        // one ring) either side of a belt's three (so it's as wide whether there's a belt or not)
-        MIN_W = 2 * (2 * PAD + 4 * B + 3 * GAP) + (2 * PAD + 3 * B + 2 * GAP) + 2 * REGION_GAP + 2 * EDGE,
+        // The canvas, at least (Maynard, 12-18: 376 px, as wide as a humanoid's hands' row
+        // with no belt, their four boxes either side of the waist's one; a belt's two to hang
+        // things from make it wider, 452)
+        MIN_W = 2 * (2 * PAD + 3 * B + 2 * GAP) + (2 * PAD + 3 * B + 2 * GAP) + 2 * REGION_GAP + 2 * EDGE,
         HEX_R = 33,      // a hex's radius, the seven below the doll (Maynard, 12-16: a tenth bigger, side by side)
         HEX_GAP = 16,    // between the doll and them
         MIN_SCALE = 0.55,
         // The dialog, at most, and its areas, at least, before the doll's scaled down
         // (Maynard, 12-16: 350 px narrower, for smaller windows; to be narrower yet)
-        MAX_WIDTH = 1050,
+        MAX_WIDTH = 900,
         RIGHT_MIN = 340,
         DRAG_START = 6,   // px the pointer moves before a press is a drag
         
@@ -169,25 +170,17 @@
             ` style="--c:${esc(glyph.color ?? 'var(--item)')}"><i style="--icon:url('${pkg.ICON_DIR}${esc(glyph.icon)}.svg')"></i>` +
             `${glyph.count ? `<b>${glyph.count}</b>` : ''}</span>`,
         
-        // For a part's name's width, in the font it's drawn in (see _paint)
-        MEASURE = document.createElement('canvas').getContext('2d'),
-        
-        /*  How wide a part's name is, drawn on it (see _paint). */
-        nameWidth = text => {
-            MEASURE.font = `700 10px ${getComputedStyle(document.body).fontFamily}`;
-            return MEASURE.measureText(String(text).toUpperCase()).width;
-        },
-        
         /*  Where everything on the doll goes (doll: see RagdollControl's dollOf): {regions
             (each with x, y, w, h, inset (its boxes', from its left), and list: its boxes,
             with what's added to them, in order), rects (a box's ref → {x, y, w, h, ...the
-            box}), w (the canvas's width), h (its height), hexX, hexY (where the middle hex
-            goes)}. A box what's worn adds goes just after the box its item is in (Maynard,
-            12-15: a belt's two to hang things from, a robe's brooch); the regions beside it
-            make room. A region is as wide as its name, at least (Maynard, 12-16), its
-            boxes in the middle. Each row's regions are centered: the middle one, or the gap
-            in the middle; but the doll's own (what floats by it) is at the left edge
-            (Maynard, 12-16). */
+            box, tag: its name, under it}), w (the canvas's width), h (its height), hexX, hexY
+            (where the middle hex goes)}. A box what's worn adds goes just after the box its
+            item is in (Maynard, 12-15: a belt's two to hang things from, a robe's brooch);
+            the regions beside it make room. A region is just round its boxes (Maynard,
+            12-18: PAD each side, NAME_H over them, their names under them; the parts aren't
+            named). Each row's regions are centered: the middle one, or the gap in the
+            middle; but the doll's own (what floats by it) is at the left edge (Maynard,
+            12-16). */
         layoutDoll = doll => {
             const regions = doll.regions.map(r => ({...r, list:[...r.boxes]})),
                 home = new Map();
@@ -201,13 +194,11 @@
                 home.set(b.ref, r);
             }
             const rows = new Map();
-            // (Each as wide as its name, at least: Maynard, 12-16, never squeezed; its boxes
-            // in the middle)
             for (const r of regions) {
                 if (!rows.has(r.row)) rows.set(r.row, []);
                 rows.get(r.row).push(r);
                 const boxes = r.list.length * B + (r.list.length - 1) * GAP;
-                r.w = Math.max(2 * PAD + boxes, Math.ceil(nameWidth(r.label)) + 2 * PAD);
+                r.w = 2 * PAD + boxes;
                 r.inset = (r.w - boxes) / 2;
                 r.h = REGION_H;
             }
@@ -235,12 +226,14 @@
                     if (!r.path.includes('/')) r.x = EDGE;
                     r.y = y;
                     r.list.forEach((b, i) => rects.set(b.ref, {
-                        ...b, x:r.x + r.inset + i * (B + GAP), y:y + NAME_H, w:B, h:B, region:r
+                        // (Every box named: a part's only one for the part, "right arm",
+                        // "waist", Maynard, 12-18, the parts not named)
+                        ...b, tag:b.tag || r.label, x:r.x + r.inset + i * (B + GAP), y:y + NAME_H, w:B, h:B, region:r
                     }));
                 }
             }
             // The seven hexes, under it (Maynard, 12-16: scrolled to, if the window's too short)
-            const dollH = DOLL_TOP + (last + 1) * ROW_PITCH - (ROW_PITCH - REGION_H) + 8;
+            const dollH = DOLL_TOP + (last + 1) * ROW_PITCH - REGION_GAP + 8;
             return {
                 regions, rects, w, h:dollH + HEX_GAP + 5 * HEX_R + 14, dollH, hexX:w / 2, hexY:dollH + HEX_GAP + 2.5 * HEX_R + 6
             };
@@ -1008,13 +1001,13 @@
                     ctx.strokeRect(r.x + width / 2, r.y + width / 2, r.w - width, r.h - width);
                 };
             
-            // The doll: its parts, each solid (Maynard, 12-16), named on it, joined to the
-            // part it's on by a thick line of the same (the back's too; no outline round it
-            // all, "YOU"); a part it's lost faded, its name struck through
+            // The doll: its parts, each solid (Maynard, 12-16), tight round its boxes, not
+            // named (Maynard, 12-18), joined to the part it's on by a thick line of the same
+            // (the back's too; no outline round it all, "YOU"); a part it's lost faded
             // (Straight across the gap between them, where both their edges are straight,
             // clear of their rounded corners, as near the part's middle as that is:
             // Maynard, 12-16, no gap where it meets either; else from nearest to nearest)
-            const LINE = 6, RADIUS = 8, CLEAR = RADIUS + LINE / 2,
+            const LINE = 6, RADIUS = 6, CLEAR = RADIUS + LINE / 2,
                 clamp = (pt, r) => [Math.max(r.x, Math.min(r.x + r.w, pt[0])), Math.max(r.y, Math.min(r.y + r.h, pt[1]))],
                 across = (lo1, hi1, lo2, hi2, mid) => {
                     const lo = Math.max(lo1, lo2), hi = Math.min(hi1, hi2);
@@ -1048,22 +1041,12 @@
             }
             ctx.globalAlpha = 1;
             for (const r of lay.regions) {
-                const d = disp.get('part:' + r.path), label = r.label.toUpperCase();
+                const d = disp.get('part:' + r.path);
                 ctx.save();
                 ctx.globalAlpha = d.a * (r.lost ? 0.35 : 1);
                 ctx.fillStyle = part;
                 roundRect(d.x, d.y, d.w, d.h, RADIUS);
                 ctx.fill();
-                // (Its name in the middle, as wide as it is: Maynard, 12-16)
-                ctx.fillStyle = partInk;
-                ctx.font = `700 10px ${font}`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(label, d.x + d.w / 2, d.y + NAME_H / 2 + 1);
-                if (r.lost) {
-                    const lw = ctx.measureText(label).width;
-                    ctx.fillRect(d.x + (d.w - lw) / 2 - 1, d.y + NAME_H / 2 + 1, lw + 2, 1);
-                }
                 ctx.restore();
             }
             

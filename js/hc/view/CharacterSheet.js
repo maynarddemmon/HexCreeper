@@ -17,8 +17,8 @@
         } = pkg,
         
         // (Maynard, 12-18: one dialog, the Inventory's size, its pages under tabs)
-        MAX_WIDTH = 1050,                      // the dialog, as wide as the window allows, to this
-        PAGE_WIDTH = 1000,                     // what the Character and Skills pages are laid out for
+        MAX_WIDTH = 900,                      // the dialog, as wide as the window allows, to this
+        PAGE_WIDTH = 900,                     // what the Character and Skills pages are laid out for
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
         TABS = ['character', 'skills', 'inventory'],
         // (A tab's key: H, K or I, see _keyDownCapture)
