@@ -130,7 +130,7 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
     ]);
 });
 
-test('the Inventory equips and unequips; the character sheet shows what\'s equipped and its armor', async ({page}) => {
+test('the Inventory equips and unequips; the character sheet\'s armor counts what\'s equipped (Maynard, 12-18: no Equipped line)', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const id = await page.evaluate(() => {
@@ -148,7 +148,7 @@ test('the Inventory equips and unequips; the character sheet shows what\'s equip
     await expect(btn('unequip')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.keyboard.press('h');
-    await expect(page.getByText('chain shirt', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('sheet-armor'), {exact:true}).first()).toBeVisible();
     // (The sheet's line: the hidden Inventory has an Armor too, the chain shirt's type,
     // and the skills grid has the Armor group)
     const armor = page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-armor'), {exact:true})});
