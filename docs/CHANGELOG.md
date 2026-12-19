@@ -3,6 +3,7 @@
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
 ## 2026-12-18
+- **What lies on the ground, in a heap** (Maynard): anything without a ground icon of its own (weapons, armor, food, tools, packs, jewelry...) is drawn as its inventory icon lying flat on the ground, gray with white lines, in a heap in the middle of the cell (or the first spot free of coins and skulls): more of an icon the more there is (1 + log2, at most 10, as coins), the most numerous on top, each scattered and turned a little. Shadows, a coin stack's too, fall across the heap. The diamond is left for what has no icon at all (a fluid) and for cells drawn too small for a heap.
 - **Stat points cost more the higher a stat goes** (Maynard): a new `statCost` rule, of `newValue` and `base`: a point up costs 1 up to 2 above the stat's base, then 1 more for every 2 (1, 1, 2, 2, 3, 3...); at creation too, where lowering a stat gives back what raising it again would. A character starts with 4 stat points (`creationPoints`, was 2) and needn't spend them to be created, nor all of them when levelling: what's left is kept, to spend any time. `creationNegAdj` and `creationPosAdj` limit a stat's value, as before. The Character menu item pulses for skill points as well as stat points.
 
 ## 2026-12-16

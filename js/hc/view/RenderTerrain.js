@@ -1012,7 +1012,10 @@
                 const deck = fixture?.revealedAt != null && game.fixtureType(fixture).ramp,
                     groundShaded = shadows && !wall && !!lying && !deck,
                     // (How it's drawn, worked out once: see RenderCells.planGround)
-                    plan = groundShaded ? planGround(lying) : undefined;
+                    plan = lying && !wall && !deck ? planGround(lying) : undefined;
+                // (What lies flat on it, under the shadows that fall on it: Maynard, 12-18, a
+                // coin's too)
+                plan?.under();
                 if ((near.length || groundShaded) && !wall) {
                     let shades = null;
                     for (const f of tall) {

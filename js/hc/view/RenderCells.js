@@ -56,6 +56,21 @@
         SKULL_RADIUS = 0.07,
         SPRITE_ACROSS = 0.2,
         
+        // What lies on a cell with no groundIcon, a heap of its icons lying flat (Maynard,
+        // 12-18: see drawHeap): an icon's width, of a cell, and how thick its lines are (of
+        // its 24); how far apart they're scattered, of a cell, and turned, radians; how
+        // much higher each lies than the one under it (meters); the most in a heap; where
+        // it goes (positions, as a groundIcon's: the first free); and how big a cell's
+        // drawn, px across, for it to be (smaller: the diamond)
+        HEAP_ACROSS = 0.3,
+        HEAP_LINE = 1.5,
+        HEAP_SPREAD = 0.34,
+        HEAP_TURN = 1.2,
+        HEAP_THICK = 0.02,
+        HEAP_MAX = 12,
+        HEAP_SPOTS = [0, 1, 4, 6, 3, 2, 5],
+        HEAP_MIN_SIZE = 28,
+        
         // How thick what lies on a cell is outlined, of a cell (at least ITEM_LINE_MIN px):
         // thin, all of it, so it's told from a fixture at a glance, outlined thicker (see
         // drawPrism: Maynard, 12-13)
@@ -471,7 +486,13 @@
         
         /*  How what lies on a cell's ground (g: see Items.js) is drawn (Maynard, 12-13):
             {shadows ([{alpha, points}]: what casts them, see shadowShape, and how strong,
-            of 1), draw (draws it, but not its shadows: see drawGround)}. Each
+            of 1), under (draws what lies flat, the heap, once: the shadows fall on it,
+            Maynard, 12-18), draw (draws the rest, but not its shadows: see drawGround)}.
+            What has no groundIcon is a heap of its icons lying flat (see drawHeap) at the
+            first of HEAP_SPOTS nothing else is at: as many of each icon as
+            groundIconCount of how many have it (see Items.groundIcons' flat), the most
+            on top, each scattered and turned the same way every time, by its cell; on a
+            cell drawn smaller than HEAP_MIN_SIZE, the diamond. Each
             group of what's drawn the same way (see Items.groundIcons) at its position (0
             its middle, 1 to 6 GROUND_REACH of the way to each of its corners, from the
             top round to the right): its one picture, once it's loaded; else its shape,
@@ -486,7 +507,7 @@
                 [wx, wy] = pkg.hex.center(g.x, g.y),
                 shadows = [],
                 [cx, cy] = cellCenter(g.x, g.y),
-                {icons, plain} = game.groundIcons(g.inventory.items),
+                {icons, flat, plain} = game.groundIcons(g.inventory.items),
                 rng = pkg.makeRng((Math.imul(g.x, 73856093) ^ Math.imul(g.y, 19349663)) >>> 0),
                 rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
                 stacks = [];        // [() => {...}]
@@ -548,15 +569,27 @@
                             shape === 'bone' ? () => drawBone(x, y, r, m.color, angle) : () => {});
                 });
             }
-            const draw = () => {
-                ctx.lineWidth = itemLine(s);
-                for (const {draws} of rows.values()) {
-                    for (let i = draws.length - 1; i >= 0; i--) draws[i]();
-                }
-                for (const d of stacks) d();
-                if (plain) drawDiamond(cx, cy, s);
-            };
-            return {shadows, draw};
+            // (The heap: each icon there, the fewest first, so what there's most of is on top)
+            const small = s < HEAP_MIN_SIZE,
+                spot = groundSpot(HEAP_SPOTS.find(at => !icons.some(i => (i.position ?? 0) === at)) ?? 0),
+                heap = small ? [] : [...flat].reverse().flatMap(f => Array(f.marks).fill(f.icon)).slice(-HEAP_MAX)
+                    .map(icon => ({
+                        icon, dx:(rng() - 0.5) * HEAP_SPREAD, dy:(rng() - 0.5) * HEAP_SPREAD, turn:(rng() - 0.5) * HEAP_TURN
+                    }));
+            let heaped = false;
+            const under = () => {
+                    if (!heaped && heap.length) drawHeap(g.x, g.y, spot, heap);
+                    heaped = true;
+                },
+                draw = () => {
+                    ctx.lineWidth = itemLine(s);
+                    for (const {draws} of rows.values()) {
+                        for (let i = draws.length - 1; i >= 0; i--) draws[i]();
+                    }
+                    for (const d of stacks) d();
+                    if (plain || (small && flat.length)) drawDiamond(cx, cy, s);
+                };
+            return {shadows, under, draw};
         },
         
         /*  The diamond on a cell's ground, drawn s px across, its middle at (cx, cy), for
@@ -585,6 +618,8 @@
             already, with the cell's: see RenderTerrain.drawTerrain); none if shadows are
             off, or the cell's drawn smaller than SHADOW.minSize. */
         drawGround = (g, shaded = false, plan = planGround(g)) => {
+            // (What lies flat first, if it isn't yet: the shadows fall on it)
+            plan.under();
             if (!shaded) {
                 const shapes = groundShadows(g, plan);
                 if (shapes.size) {
@@ -612,6 +647,33 @@
         
         /*  How thick what lies on a cell drawn s px across is outlined, px (see ITEM_LINE). */
         itemLine = s => Math.max(ITEM_LINE_MIN, s * ITEM_LINE),
+        
+        /*  A heap (Maynard, 12-18: see planGround) on cell (x, y) at spot (from its middle,
+            in cells: see groundSpot), [{icon (its name), dx, dy (where it lies from spot, in
+            cells), turn (radians)}], the first at the bottom: each icon lying flat on the
+            ground (in perspective, as the ground is), HEAP_ACROSS of a cell across, a
+            little higher than the one under it, its shapes filled and its lines drawn as
+            the --heap colors are (see Sprites.icon). */
+        drawHeap = (x, y, spot, heap) => {
+            const [wx, wy] = pkg.hex.center(x, y),
+                z = V.pointZ(x, y),
+                a = HEAP_ACROSS / 2,
+                px = sizeAt(x, y) * HEAP_ACROSS * V.dpr,
+                look = {fill:css('--heap'), stroke:css('--heap-ink'), width:HEAP_LINE};
+            heap.forEach(({icon, dx, dy, turn}, k) => {
+                const pic = pkg.sprites.icon(icon, px, look);
+                if (!pic) return;
+                const cx = wx + spot[0] + dx, cy = wy + spot[1] + dy, zt = z + (k + 1) * HEAP_THICK,
+                    cos = Math.cos(turn), sin = Math.sin(turn),
+                    // (A corner of the icon's square, (u, v) from its middle, on the screen)
+                    at = (u, v) => worldToScreen(cx + u * cos - v * sin, cy + u * sin + v * cos, zt),
+                    [ox, oy] = at(-a, -a), [xx, xy] = at(a, -a), [yx, yy] = at(-a, a);
+                ctx.save();
+                ctx.transform(xx - ox, xy - oy, yx - ox, yy - oy, ox, oy);
+                ctx.drawImage(pic, 0, 0, 1, 1);
+                ctx.restore();
+            });
+        },
         
         /*  Where a groundIcon's position is in a cell, from its middle, in cells: [x, y]
             (see drawGround). */
