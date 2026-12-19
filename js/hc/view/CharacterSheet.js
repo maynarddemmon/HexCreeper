@@ -405,6 +405,12 @@
             
             self.callSuper(parent, attrs);
             
+            // (On the right, padding from the window's edge, not centered: Maynard, 12-18, so
+            // more of the HUD's bars show beside it)
+            const panel = self.getPanelView();
+            panel.setAlignOffset(padding);
+            panel.setAlign('right');
+            
             // The tabs, each its page's (see selectTab): in the title bar (Maynard, 12-18),
             // its layout theirs too, on the left, right after the name (as wide as it is: see
             // _fitTitle), the room past them a spacer's, then ✕; one selected at a time

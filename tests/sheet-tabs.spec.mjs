@@ -137,3 +137,18 @@ test('creating a character, its Inventory shows what its backgrounds give it, on
     await button(page, CANCEL).click();
     await expect(sheetTab(page, 'skills')).toBeHidden();
 });
+
+test('the sheet sits on the right, 8 px from the window\'s edge (Maynard, 12-18: more of the HUD\'s bars showing)', async ({page}) => {
+    const edges = () => page.evaluate(() => {
+        const r = document.querySelector('.myt-CharacterSheet .myt-Panel').getBoundingClientRect();
+        return [Math.round(r.left), Math.round(innerWidth - r.right)];
+    });
+    await page.setViewportSize({width:1600, height:900});
+    await page.keyboard.press('i');
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
+    // (1050 wide: the rest on the left)
+    await expect.poll(edges).toEqual([1600 - 1050 - 8, 8]);
+    // (Narrower than that, as wide as the window lets it be)
+    await page.setViewportSize({width:900, height:700});
+    await expect.poll(edges).toEqual([8, 8]);
+});
