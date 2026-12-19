@@ -2,6 +2,9 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-19
+- **The help, rewritten** (Maynard): `data/help.txt` covers the game as it is now, in sections: getting started (the brief, creating a character), the screen, turns and action points, the piece menu with a table of keys, fighting (odds, critical hits and fumbles, footing, high ground, flanking, reach, throwing, prone, wounds, durability), enemies, the character sheet's tabs, skills, the Inventory (the doll, dragging, load, auto-collect, shops), needs (rest, sleep, drink), the map (heights and climbing, water and swimming, liquids, puffballs, fonts, digging, teleporters), and maps, goals and saving. Gone: what no longer holds (heal and harm tiles where the maps have none, the old equipment slots, the old needs and rally numbers, placing pieces).
+
 ## 2026-12-18
 - **No Equipped line on the character sheet** (Maynard): what a piece has equipped is its Inventory's to show; the sheet's damage, penetration and armor still count it.
 - **The Inventory's doll is tighter** (Maynard): the body parts aren't named any more, and each sits 4 px round its boxes (with room for the boxes' names under them), so the doll is shorter and narrower (376 px, 452 with a belt's hangs, was 464; the dialog at most 900 px wide, was 1050); the hexes under it show without scrolling on most windows. Every box is named under it: a part's only box takes the part's name ("right arm", "waist", "floating").

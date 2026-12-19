@@ -63,7 +63,7 @@ test('help opens on a first visit only, loaded from data/help.txt', async ({page
     await startGame(page, {skipHelp:false});
     const title = page.getByText(T('dlg-help-title'), {exact:true}).filter({visible:true});
     await expect(title).toBeVisible();
-    await expect(page.getByText(/Grow it into a swarm of linked pieces/)).toBeVisible();
+    await expect(page.getByText(/You play an adventurer on an endless hex map/)).toBeVisible();
     await button(page, CLOSE).click();
     await expect(title).toHaveCount(0);
 
