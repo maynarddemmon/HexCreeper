@@ -737,11 +737,14 @@
             there. */
         removeFixture: function(f, into = this.fixtureType(f).destroyInto) {
             const kind = this.fixtureType(f),
-                k = this.key(f.x, f.y);
+                k = this.key(f.x, f.y),
+                // (Whether what's on a ramp was in sight before it went: its fall's told even
+                // if it falls out of sight, see Combat.whoOf)
+                seen = !!kind.ramp && this.inSight(f.x, f.y);
             this.gameMap.fixtures.delete(k);
             // (A ramp: what's on it falls, and what's left of its row without rests falls
             // too: see ramp)
-            if (kind.ramp) this.rampGone(f);
+            if (kind.ramp) this.rampGone(f, seen);
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
@@ -818,12 +821,12 @@
             return end(first, way) && end(last, (way + 3) % 6);
         },
         
-        /*  Ramp f is gone (see removeFixture): a piece on it falls (see rampFell); and each
-            row of ramps that ran on from it, either end, left without rests (see
-            rampSupported), is gone too. */
-        rampGone: function(f) {
+        /*  Ramp f is gone (see removeFixture): a piece on it falls (see rampFell; seen,
+            whether it was in sight on it); and each row of ramps that ran on from it, either
+            end, left without rests (see rampSupported), is gone too. */
+        rampGone: function(f, seen = false) {
             const p = this.pieceAt(f.x, f.y);
-            if (p) this.rampFell(p, this.rampTop(f));
+            if (p) this.rampFell(p, this.rampTop(f), seen);
             for (const dir of [f.facing, (f.facing + 3) % 6]) {
                 const [dx, dy] = pkg.hex.dirs[dir], next = this.rampAt(f.x + dx, f.y + dy);
                 if (!next || next.facing % 3 !== f.facing % 3) continue;
@@ -836,11 +839,12 @@
         
         /*  Piece p was on a ramp, its deck top steps up, that's gone: into a hole, it falls to
             its death; onto ground, it falls from the deck to it (to a liquid's surface,
-            cushioned: see Terrain.fallDamage), if that's more than a step. Logged. */
-        rampFell: function(p, top) {
+            cushioned: see Terrain.fallDamage), if that's more than a step. Logged (if it
+            was seen on the ramp, even falling out of sight: see Combat.whoOf). */
+        rampFell: function(p, top, seen = false) {
             const where = this.surfaceOf(this.terrainAt(p.x, p.y))?.name?.toLowerCase() ?? '';
             if (this.isHole(p.x, p.y)) {
-                this.logCombat({kind:'ramp-fell-in', a:this.whoOf(p), hole:where});
+                this.logCombat({kind:'ramp-fell-in', a:this.whoOf(p, seen), hole:where});
                 const hp = p.vitals.hp;
                 this.damage(p, Math.ceil((hp.value - hp.min) / pkg.VITAL_UNIT) + 1, null);
                 return;
@@ -848,7 +852,7 @@
             const drop = (top - this.standingTop(p.x, p.y)) / TERRAIN_STEPS_PER_METER - (this.liquidOn(p.x, p.y)?.mm ?? 0) / 1000;
             if (!this.isClimb(-drop, p) || drop <= 0) return;
             const hp = this.fallDamage(drop, p.x, p.y);
-            this.logCombat({kind:'ramp-fell', a:this.whoOf(p), height:drop, hp});
+            this.logCombat({kind:'ramp-fell', a:this.whoOf(p, seen), height:drop, hp});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
             if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
         },

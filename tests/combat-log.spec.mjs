@@ -122,6 +122,26 @@ test('nothing of a piece you can\'t see goes into the log; one that does somethi
     ]);
 });
 
+test('a piece seen where it started is told of, falling or swept out of sight', async ({page}) => {
+    // (A bridge broken under one, out of sight below: ramps.spec)
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        hc.cfg.VISION.fog = true;
+        const sight = new Set(hc.hex.disk(0, 0, 3).map(q => g.key(q.x, q.y)));
+        g.cellsInSight = () => sight;
+        const e = g.addPiece('core', 'enemy', 8, 0), check = {roll:90, chance:50};
+        g.combatLog.length = 0;
+        g.fall(e, 2, check, true);
+        g.fall(e, 2, check);
+        return [g.whoOf(e, true).hidden, g.whoOf(e).hidden, g.combatLog.map(l => [l.kind, hc.logText.logEntry(l)])];
+    });
+    expect(r[0]).toBeUndefined();
+    expect(r[1]).toBe(true);
+    expect(r[2]).toHaveLength(1);
+    expect(r[2][0][0]).toBe('fall');
+    expect(r[2][0][1]).toMatch(/^Creeper /);
+});
+
 test('it goes back only the logTurns rule\'s turns', async ({page}) => {
     expect(TEST_RULES.logTurns).toBe(1000);
     const turns = await page.evaluate(() => {

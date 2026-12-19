@@ -365,10 +365,11 @@
         /*  Piece p has fallen height meters, failing a climb (check, its Climbing check:
             see climbCheck, fallHeight) where it is now: it takes the fallDamage rule's HP
             (see Terrain.fallDamage, Game.damage; less, into a liquid there, see
-            Swimming.fallCushion), shown and logged. */
-        fall: function(p, height, check) {
+            Swimming.fallCushion), shown and logged (seen: it was in sight where it started,
+            so it's logged even if it fell out of sight, see Combat.whoOf). */
+        fall: function(p, height, check, seen = false) {
             const hp = this.fallDamage(height, p.x, p.y);
-            this.logCombat({kind:'fall', a:this.whoOf(p), height, hp, roll:check.roll, chance:check.chance});
+            this.logCombat({kind:'fall', a:this.whoOf(p, seen), height, hp, roll:check.roll, chance:check.chance});
             this.fx(p.x, p.y, i18n('fx-fell'), '--miss', {});
             if (hp > 0) this.damage(p, hp, null, null, {type:pkg.DAMAGE_BLUDGEONING});
         }

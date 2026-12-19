@@ -656,12 +656,13 @@
         // ---- The combat log ----
         /*  Who piece p is, for the log: {owner, core (whether it's your core), enemyId,
             hidden (Maynard, 12-19: not one of yours, and out of your sight: see Sight.js,
-            inSight)}. */
-        whoOf: function(p) {
+            inSight; unless seen, it was in sight where it started, so that a fall or a
+            current that takes it out of sight is told: Maynard, 12-19)}. */
+        whoOf: function(p, seen = false) {
             const who = {owner:p.owner, core:p.id === this.playerCoreId};
             if (p.name) who.name = p.name;
             if (p.enemyId) who.enemyId = p.enemyId;
-            if (p.owner !== 'player' && !this.inSight(p.x, p.y)) who.hidden = true;
+            if (p.owner !== 'player' && !seen && !this.inSight(p.x, p.y)) who.hidden = true;
             return who;
         },
         
