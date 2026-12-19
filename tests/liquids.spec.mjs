@@ -550,7 +550,8 @@ test('what\'s spilled on a cell is in its hex\'s section of the Inventory, under
     await hex(2);
     await expect(title(2)).toHaveCount(1);
     await expect(film).toHaveCount(1);
-    await expect(page.getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
+    // (The Inventory's: Maynard, 12-18, the sheet's Character, hidden, says it has nothing equipped)
+    await expect(page.locator('.hc-rag').getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
     // (Its Drink by its title, as before)
     await hex(4);
     await expect(title(4)).toHaveCount(1);

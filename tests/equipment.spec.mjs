@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, readData, T, INVENTORY_TITLE, SHEET_TITLE, invRow, invBtn, pick} from './helpers.mjs';
+import {startGame, clearBoard, readData, T, invRow, invBtn, pick} from './helpers.mjs';
 
 /*  Equipment (see Items.js, Dolls.js): items equipped into a piece's slots. */
 
@@ -249,17 +249,4 @@ test('a piece equips its best weapon: one it can use, not a digging tool, fittin
     });
     expect(r).toEqual([['greatsword'], ['short_sword'], ['dagger'], ['greatsword'], ['short_bow'], ['dagger'], ['sling'],
         ['dagger'], ['shovel']]);
-});
-
-test('the Inventory and the character sheet each switch to the other', async ({page}) => {
-    await startGame(page);
-    await clearBoard(page);
-    await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
-    await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
-    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
-    await expect(page.getByText(SHEET_TITLE)).toBeVisible();
-    await page.getByRole('button', {name:T('btn-inventory'), exact:true}).filter({visible:true}).click();
-    await expect(page.getByText(SHEET_TITLE)).toBeHidden();
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
 });

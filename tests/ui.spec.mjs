@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE, INVENTORY_TITLE} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE, sheetTab} from './helpers.mjs';
 
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
@@ -51,7 +51,7 @@ test('the Inventory shows the piece\'s gold and all your pieces\', "held / total
         g.addItem(q, g.makeItem(hc.ITEM_GOLD, 5), true);
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     const gold = page.locator('[data-gold]'), load = page.locator('[data-load]');
     await expect(gold).toHaveText('37 / 42');
     const [g, l] = [await gold.boundingBox(), await load.boundingBox()];
@@ -381,6 +381,8 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
     expect(await focused()).toMatch(/^Lay down/);
     await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Character/);
+    await page.keyboard.press('ArrowDown');
+    expect(await focused()).toMatch(/^Skills/);
     await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Inventory/);
     for (let i = 0; i < 12 && !/^Go to/.test(await focused()); i++) await page.keyboard.press('ArrowDown');

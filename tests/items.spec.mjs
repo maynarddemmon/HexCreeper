@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import {
-    startGame, clearBoard, cellOnPage, button, T, INVENTORY_TITLE, SHEET_TITLE, readName, CLOSE, ROOT, invRow, invBtn, pick,
+    startGame, clearBoard, cellOnPage, button, T, sheetTab, tabBtn, readName, CLOSE, ROOT, invRow, invBtn, pick,
     openMenu, menuItem
 } from './helpers.mjs';
 
@@ -258,7 +258,7 @@ test('the Inventory (I) shows what your piece carries and what\'s on the ground,
         return {dagger:dagger.id, corpse:corpse.id, gold:c.inventory.items.find(it => it.kind === 'gold_coin').id};
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (What it carries, in its list; what's on its own hex, selected at first, in that's)
     await expect(invRow(page, ids.gold)).toContainText('12 gold coins');
     await expect(invRow(page, ids.corpse)).toContainText('goblin corpse');
@@ -291,7 +291,7 @@ test('the Inventory (I) shows what your piece carries and what\'s on the ground,
     });
     expect(r).toEqual([['gold_coin', 'dagger'], 0]);
     await button(page, CLOSE).click();
-    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(sheetTab(page, 'inventory')).toBeHidden();
 });
 
 test('pointing at a cell with things on the ground says what they are', async ({page}) => {
@@ -536,7 +536,7 @@ test('I opens the Inventory and closes it; Shift+I does neither (Maynard, 12-16:
         g.selectedId = g.playerCoreId;
         hc.app.centerOn(false);
     });
-    const title = page.getByText(INVENTORY_TITLE);
+    const title = sheetTab(page, 'inventory');
     await page.keyboard.press('i');
     await expect(title).toBeVisible();
     await page.keyboard.press('Shift+I');
@@ -569,7 +569,7 @@ test('stepping into a chest opens it (an action) and the Inventory, at its hex, 
         return [f.state.open, f.hp, c.ap, c.x, c.y];
     });
     const [, hp] = await chest();
-    const title = page.getByText(INVENTORY_TITLE),
+    const title = sheetTab(page, 'inventory'),
         opened = async () => {
             await expect(title).toBeVisible();
             // (East's: the chest, and its dagger, selected, its card's Take)
@@ -605,7 +605,7 @@ test('an inventory lists what\'s equipped first, then by category', async ({page
         'gold_coin:money'
     ]);
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (Each row's name, in what it carries)
     const rows = await page.locator('.hc-rag-area.items .hc-rag-lrow .label').allTextContents();
     expect(rows.map(t => t.split(' ')[0])).toEqual(['chain', 'dagger', 'club', 'iron', 'mushroom', 'flask', 'gold']);
@@ -636,7 +636,7 @@ test('the Inventory\'s headings sort every list, what\'s equipped first and what
         };
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (The kinds of the rows, in order, in what the core carries)
     const kinds = () => page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
@@ -678,16 +678,16 @@ test('Space in the Inventory ends the turn, and it stays open; no button takes S
     await startGame(page);
     await clearBoard(page);
     const turn = () => page.evaluate(() => hc.app.game.turn);
-    const title = page.getByText(INVENTORY_TITLE);
+    const title = sheetTab(page, 'inventory');
     await page.keyboard.press('i');
     await expect(title).toBeVisible();
     const before = await turn();
-    // (With its Character button focused, which Space would have clicked)
-    await page.locator('[data-action], button').filter({hasText:'Character'}).last().focus();
+    // (With its Character tab focused, which Space would have clicked: Maynard, 12-18)
+    await tabBtn(page, 'character').focus();
     await page.keyboard.press('Space');
     await expect.poll(turn).toBe(before + 1);
     await expect(title).toBeVisible();
-    await expect(page.getByText(SHEET_TITLE)).toHaveCount(0);
+    await expect(sheetTab(page, 'character')).toHaveCount(0);
 });
 
 test('the Inventory\'s lists keep their scroll after an action', async ({page}) => {
@@ -700,7 +700,7 @@ test('the Inventory\'s lists keep their scroll after an action', async ({page}) 
         for (let i = 0; i < 40; i++) g.addItem(ground, g.makeItem('dagger'), true);   // (a row each)
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (What's on the hex: its own area, scrolled to its bottom)
     const area = page.locator('.hc-rag-area.hex-items'),
         scrollTop = () => area.evaluate(el => el.scrollTop);
@@ -715,23 +715,23 @@ test('the Inventory\'s lists keep their scroll after an action', async ({page}) 
     expect(await scrollTop()).toBeGreaterThan(top - 60);
 });
 
-test('H and I switch between the Inventory and the character sheet; H closes the sheet', async ({page}) => {
+test('H and I switch between the Inventory and the character sheet\'s Character (Maynard, 12-18: its tabs); H, on it, closes the sheet', async ({page}) => {
     await startGame(page);
-    const inventory = page.getByText(INVENTORY_TITLE);
+    const inventory = sheetTab(page, 'inventory'), character = sheetTab(page, 'character');
     await page.keyboard.press('i');
     await expect(inventory).toBeVisible();
     await page.keyboard.press('h');
     await expect(inventory).toBeHidden();
-    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    await expect(character).toBeVisible();
     await page.keyboard.press('i');
     await expect(inventory).toBeVisible();
-    await expect(page.locator('.myt-CharacterSheet')).toBeHidden();
+    await expect(character).toBeHidden();
     await page.keyboard.press('h');
-    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    await expect(character).toBeVisible();
     // Not while typing (its name)
     await page.locator('.myt-CharacterSheet input').first().focus();
     await page.keyboard.press('h');
-    await expect(page.locator('.myt-CharacterSheet')).toBeVisible();
+    await expect(character).toBeVisible();
     await page.locator('.myt-CharacterSheet button').last().focus();
     await page.keyboard.press('h');
     await expect(page.locator('.myt-CharacterSheet')).toBeHidden();
@@ -768,7 +768,7 @@ test('taking, dropping or moving some of a stack: how many is asked (all, with S
         return [n(c), n(g.groundAt(c.x, c.y))];
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // Drop (its card's): asked, starting at all of them; typed over
     await pick(page, id);
     await invBtn(page, id, 'drop').click();
@@ -817,7 +817,7 @@ test('the Inventory gets the focus back once the quantity dialog hides; a row li
         return g.getPlayerCore().inventory.items.find(i => i.kind === 'gold_coin').id;
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     const row = invRow(page, id), lighter = () => row.evaluate(el => getComputedStyle(el).backgroundImage);
     await page.mouse.move(0, 0);
     expect(await lighter()).toBe('none');
@@ -831,7 +831,7 @@ test('the Inventory gets the focus back once the quantity dialog hides; a row li
     // (Esc now closes the Inventory: the focus is in it)
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeHidden();
+    await expect(sheetTab(page, 'inventory')).toBeHidden();
 });
 
 test('walking an inventory: each item, at any depth, before what\'s in it', async ({page}) => {
@@ -900,7 +900,7 @@ test('the Inventory\'s rows have each thing\'s icon before its name, its type th
         return {dagger:dagger.id, arrows:arrows.id};
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     const icon = id => invRow(page, id).locator('.hc-item-icon');
     await expect(icon(ids.dagger)).toHaveAttribute('style', /icons\/dagger\.svg/);
     await expect(icon(ids.dagger)).toHaveAttribute('title', T('cat-weapon'));

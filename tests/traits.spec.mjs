@@ -2,7 +2,7 @@
     species, named by its species, backgrounds, profile and itself; each had once, their
     values added (immunities combined as chances), ranges rolled once for each creature. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, readData, SHEET_TITLE, T} from './helpers.mjs';
+import {startGame, clearBoard, readData, sheetTab, T} from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
     await startGame(page);
@@ -215,7 +215,7 @@ test('the character sheet lists its traits, what each is in a tooltip; an enemy 
         return hc.traits.get('mold_eater').description;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'character')).toBeVisible();
     const line = page.getByText(T('sheet-traits'), {exact:true}).locator('xpath=..');
     await expect(line).toContainText('Mold Eater');
     await expect(line.getByText('Mold Eater', {exact:true})).toHaveAttribute('title', T('sheet-trait-tip', 'Mold Eater', desc));

@@ -113,7 +113,7 @@
 		--inv-head:#555;        /* the Inventory's lists (and the sheet's skills): their headings */
 		--inv-row:#3a3a3a;      /* and their rows, alternately */
 		--inv-row-alt:#424242;
-		--rag-box:#2b2b2b;       /* the Ragdoll's boxes, hexes and cells (see RagdollDialog.js) */
+		--rag-box:#2b2b2b;       /* the Ragdoll's boxes, hexes and cells (see Ragdoll.js) */
 		--rag-part:#7d7d7d;      /* its doll's parts, solid, and the lines joining them */
 		--rag-part-ink:#1c1c1c;  /* what's written on them: their names, and their boxes' */
 		--rag-line:#5a5a5a;      /* its outlines, and the lines joining the doll's parts */
@@ -209,14 +209,32 @@
 	}
 	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:100%;}
 	.hc-Btn.underline.disabled:hover::after, .hc-Btn.underline.disabled:focus-visible::after {width:0%;}
+
+	/* Tabs (see Btn.js: TabBtn; Maynard, 12-18, the character sheet's Character, Skills and
+	   Inventory, in its title bar): the one showing joined to its page */
+	.hc-Btn.tab {
+		font-size:15px;
+		padding:0 16px;
+		color:var(--muted);
+		background-color:transparent;
+		border:1px solid transparent;
+		border-bottom:none;
+		border-radius:6px 6px 0 0;
+	}
+	.hc-Btn.tab:hover, .hc-Btn.tab:focus-visible {color:var(--ink); background-color:var(--btn-bg-hover);}
+	.hc-Btn.tab.at {color:var(--ink); background-color:var(--dlg-bg); border-color:var(--rag-line); cursor:default;}
+	.hc-Btn.tab.attention {border-color:var(--level-up); border-bottom:none;}
 	/* The sheet's skills (see CharacterSheet.js): lighter under the pointer, over whatever they're lit up with */
 	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
 
-	/* The Ragdoll (see view/RagdollDialog.js; Maynard, 12-16): the doll and hexes are drawn on its canvas */
+	/* The Ragdoll (see view/Ragdoll.js; Maynard, 12-16; 12-18, the character sheet's Inventory page): the doll and hexes are drawn on its canvas */
 	.hc-rag {display:flex; gap:12px; padding:8px; box-sizing:border-box; align-items:flex-start; user-select:none;}
 	.hc-rag-left {display:flex; flex-direction:column; gap:6px; flex:none;}
 	/* Its four areas, each scrolling on its own (Maynard, 12-16): what of yours is selected, all you carry, what's selected on the hex, what's on it; the lists twice as high as the cards */
 	.hc-rag-right {display:grid; grid-template-rows:minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap:12px; flex:1; min-width:0;}
+	/* (Viewing only, creating a character: Maynard, 12-18, no hexes, what's carried as high as they were) */
+	.hc-rag.view-only .hc-rag-right {grid-template-rows:minmax(0, 1fr) minmax(0, 2fr);}
+	.hc-rag.view-only .hc-rag-area.hex-item, .hc-rag.view-only .hc-rag-area.hex-items {display:none;}
 	.hc-rag-area {display:flex; flex-direction:column; gap:8px; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
 	.hc-rag-top {display:flex; align-items:center; gap:8px; min-height:22px;}
 	.hc-rag-label {color:var(--muted);}

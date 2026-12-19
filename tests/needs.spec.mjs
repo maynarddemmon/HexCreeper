@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, invBtn, pick} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick, tabBtn} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -215,7 +215,7 @@ test('the Inventory eats, drinks and fills; the sheet shows needs', async ({page
     await invBtn(page, ids.flask, 'fill').click();
     await expect(page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'})).toBeVisible();
     await page.locator('[data-act="drinkFrom"][data-ref="source:1,0"]').click();
-    await page.getByRole('button', {name:T('btn-sheet'), exact:true}).filter({visible:true}).click();
+    await tabBtn(page, 'character').click();
     await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
     // 20, less the ticks for the points spent (0.5 fill, 0.25 drink: 0.04), then +25 from the
     // stream, which from 19.96 of 100 comes to 80.04 × (1 - e^(-0.5)) = 31.49

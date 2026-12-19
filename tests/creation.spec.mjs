@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, TEST_CHARACTER, T, SHEET_TITLE, CANCEL, CONFIRM, START} from './helpers.mjs';
+import {startGame, clearBoard, button, TEST_CHARACTER, T, sheetTab, sheetTitle, CANCEL, CONFIRM, START} from './helpers.mjs';
 
 // Creation as the code has it: 2 points, 2 below and 3 above a species' typical value.
 const pinRules = page => page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
@@ -185,7 +185,7 @@ test('the character sheet shows your name and description', async ({page}) => {
         g.selectedId = g.playerCoreId;
     });
     await page.keyboard.press('h');
-    await expect(page.getByText(SHEET_TITLE, {exact:true})).toBeVisible();
+    await expect(sheetTab(page, 'character')).toBeVisible();
     await expect(page.getByRole('textbox', {name:T('sheet-description'), exact:true})).toHaveValue('Fond of <b>tags</b>.');
 });
 
@@ -216,7 +216,8 @@ test('the sheet\'s name can be edited after creation: a placed piece can be name
     const name = page.getByRole('textbox', {name:T('sheet-name'), exact:true}).filter({visible:true});
     await expect(name).toHaveValue('');
     await name.fill('Pip');
-    await expect(page.getByText('Pip · Human · Urchin', {exact:true})).toBeVisible();
+    // (Its title its name, as it's typed: Maynard, 12-18)
+    await expect.poll(() => sheetTitle(page)).toBe('Pip');
     await page.keyboard.press('Escape');
     await expect(page.getByText('Pip · level 1 ·', {exact:true})).toBeVisible();   // the info panel (the turn after it: see TurnBtn)
     // Emptied, it has none again; your core keeps its own.

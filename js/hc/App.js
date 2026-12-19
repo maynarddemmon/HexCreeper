@@ -27,7 +27,7 @@
         upDownSide = 0, // which side W and X go first, 0: left (Q, Z), 1: right (E, C); see stepUpDown
         
         autoPilot,      // your pieces doing things by themselves: Go to, Explore... (see AutoPilot.js)
-        inventory;      // the Inventory dialog's workings (see InventoryControl.js)
+        inventory;      // the Inventory's workings, the character sheet's page (see InventoryControl.js)
     
     const JSClass = JS.Class,
         
@@ -200,6 +200,8 @@
         
         describePiece = q => ({
             info:[
+                // (Maynard, 12-18: its name the sheet's title, its species here)
+                [i18n('sheet-species'), pkg.species.get(q.species)?.name ?? ''],
                 [i18n('sheet-level'), q.level],
                 [i18n('sheet-xp'), formatXp(q.xp) + '/' + formatXp(game.xpRule('xpToLevel', q))],
                 [i18n('sheet-effects'), formatEffects(q) || i18n('sheet-effects-none')],
@@ -240,20 +242,20 @@
             skills:skillRows(q)
         }),
         
-        /*  The character sheet for your piece p (see CharacterSheet): with stat points to
-            spend, for levelling. */
-        openSheet = p => {
+        /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
+            Character, Skills and Inventory, a tab each), at tab ('character', 'skills' or
+            'inventory'): with stat points to spend, for levelling; its Inventory at the hex
+            at.hex, if given (see InventoryControl's options). */
+        openCharacter = (p, tab = 'character', at = {}) => {
             // (The menu closes, if it's open, rather than show behind it.)
             V.menuOpen = false;
             draw();
             characterSheet ??= new pkg.CharacterSheet(appView);
-            // (Its picked backgrounds: the ones every character has would make it long.)
-            const title = () => {
-                const picked = backgroundNames((p.backgrounds ?? []).filter(b => b.picked).map(b => b.id));
-                return i18n(picked ? 'dlg-sheet-title' : 'dlg-sheet-title-plain',
-                    logName(game.whoOf(p), true), pkg.species.get(p.species)?.name ?? '', picked);
-            };
-            characterSheet.show(p, {
+            // (Titled with its name: Maynard, 12-18, its species on the page)
+            const title = () => logName(game.whoOf(p), true),
+                sheet = characterSheet;
+            sheet.show(p, {
+                tab,
                 title:title(),
                 onDescription:text => {
                     p.description = text;
@@ -267,7 +269,7 @@
                     } else if (p.id !== game.playerCoreId) {
                         delete p.name;
                     }
-                    characterSheet.setTitle(title());
+                    sheet.setTitle(title());
                     draw();
                 },
                 statMax:stat => game.statRange(p, stat)[1],
@@ -298,10 +300,7 @@
                     game.spendSkillPoints(p, plan);
                     draw();
                 },
-                onInventory:() => {
-                    characterSheet.hide();
-                    openInventory(p);
-                }
+                inventory:inventory.options(p, {hide:() => sheet.hide(), refresh:() => sheet.refreshInventory()}, at)
             });
         },
         
@@ -348,6 +347,11 @@
                     return q;
                 }),
                 describe:q => inRules(() => describePiece(q)),
+                // (What its backgrounds give it, only to see: Maynard, 12-18, its Inventory)
+                inventory:q => {
+                    const opts = inventory.viewOptions(q);
+                    return {...opts, describe:() => inRules(opts.describe), load:() => inRules(opts.load)};
+                },
                 onConfirm:ch => {
                     rememberCharacter(ch);
                     onConfirm(ch);
@@ -357,9 +361,9 @@
         },
         
         // Your piece p's Inventory (see InventoryControl.js: Maynard, 12-16, the Ragdoll, its
-        // doll to drag things onto, the list it replaced gone; at.hex, the hex to select at
-        // first, if not its own)
-        openInventory = (p, at) => inventory.open(p, at),
+        // doll to drag things onto, the list it replaced gone; 12-18, the character sheet's
+        // page; at.hex, the hex to select at first, if not its own)
+        openInventory = (p, at) => openCharacter(p, 'inventory', at),
         
         // The selected piece starts doing something by itself (see AutoPilot.js: start), or
         // stops (stop).
@@ -423,7 +427,15 @@
                     tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
                     enabled:() => !!sel(),
                     attention:() => game.hasPointsToSpend(sel()),
-                    run:() => openSheet(sel())
+                    run:() => openCharacter(sel())
+                },{
+                    // (Maynard, 12-18: the sheet, at its Skills tab, lit as Character is)
+                    id:'skills',
+                    label:() => i18n('btn-skills'),
+                    tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-skills-points' : 'tip-skills'),
+                    enabled:() => !!sel(),
+                    attention:() => game.hasPointsToSpend(sel()),
+                    run:() => openCharacter(sel(), 'skills')
                 },{
                     id:'inventory',
                     label:() => i18n('btn-inventory'),
@@ -717,12 +729,13 @@
             // p:'place', l:'attach', b:'detach', N:'snake', T:'tree',
             v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone',
-            h:'sheet',
+            // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
+            h:'sheet', K:'skills',
             i:'inventory', g:'goto', o:'explore', t:'throw'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
-        SLEEPING_ITEMS = new Set(['sheet', 'inventory']),
+        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'inventory']),
         
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
@@ -1191,7 +1204,7 @@
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
-                appView, logName, openSheet, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
+                logName, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
             });
             
             // (A line each for what it is, what it's like, and so on, a long one wrapped:

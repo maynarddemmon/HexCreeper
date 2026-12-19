@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, INVENTORY_TITLE, invRow, invBtn} from './helpers.mjs';
+import {startGame, clearBoard, sheetTab, invRow, invBtn} from './helpers.mjs';
 
 /*  Your pieces next to one another: what each carries, in reach of the other (see
     Reach.reachHolders), and in the Inventory, each on its hex. */
@@ -61,7 +61,7 @@ test('the Inventory shows your pieces next to it, each on its hex, with what it 
         return {dagger:dagger.id, club:club.id};
     });
     await page.keyboard.press('i');
-    await expect(page.getByText(INVENTORY_TITLE)).toBeVisible();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     // (East: the piece there, its name its section's title, what it carries under it, after
     // the ground's)
     await page.locator('[data-hex="1"]').click();

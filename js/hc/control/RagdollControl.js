@@ -1,13 +1,13 @@
 /*  The Inventory's workings as a figure (Maynard, 12-16: the Ragdoll, see
-    RagdollDialog.js), for your piece p: what it wears and holds, as its doll (each part a
+    Ragdoll.js), for your piece p: what it wears and holds, as its doll (each part a
     region with a box for each of its slots, where its doll's layout puts it: see Dolls.js,
     dollParts), the seven hexes (its own cell and the six next to it) and what's in each,
     and what's in each thing; where each thing can be dragged (what it would do there, for
     how many action points, or why it can't), and doing it. Each thing's actions, their
     tooltips and doing them are InventoryControl's (see optionsFor).
     
-    pkg.ragdollOptions(p, opts) gives what RagdollDialog's show takes: opts are
-    InventoryControl's for p (see optionsFor). */
+    pkg.ragdollOptions(p, opts) gives what Ragdoll's open takes: opts are
+    InventoryControl's for p (see optionsFor; viewOnly, no hexes). */
 (pkg => {
     'use strict';
     
@@ -112,7 +112,7 @@
                 };
             },
             
-            /*  What there is to show (see RagdollDialog's show): {doll, hexes, items
+            /*  What there is to show (see Ragdoll's open): {doll, hexes, items
                 (by id: see infoOf), holders (by ref: what's in each thing, each section's:
                 {ref, title, items (the ids of what's in it, at the top), open, totals,
                 capacity, note, shop, source, place (things can be put there), party, gold
@@ -158,7 +158,8 @@
                     if (s.source) sources.set(s.source.ref, s.source);
                     walk(s.rows, s.ref, null, s.ref === 'piece' ? '' : s.title);
                 }
-                const hexes = hexesOf(holders), doll = dollOf(items);
+                // (A character being created, only to see, isn't anywhere: no hexes)
+                const hexes = opts.viewOnly ? [] : hexesOf(holders), doll = dollOf(items);
                 snap = {doll, hexes, items, holders, sources};
                 return snap;
             },
@@ -223,7 +224,7 @@
                 });
             },
             
-            /*  p's doll, as drawn (see RagdollDialog): {regions, a part each that has boxes,
+            /*  p's doll, as drawn (see Ragdoll): {regions, a part each that has boxes,
                 in its doll's order: [{path, label (what's written on it: its name, or its one
                 box's), title, row, col, cols (where its
                 doll's layout has it, of how many places in its row: see Dolls.js), parent
@@ -404,7 +405,7 @@
             },
             
             /*  What dropping the thing info is on the target key names would do (see
-                RagdollDialog: 'slot:<ref>', a box; 'hex:<dir>', a hex's ground; 'item:<id>',
+                Ragdoll: 'slot:<ref>', a box; 'hex:<dir>', a hex's ground; 'item:<id>',
                 a container; 'holder:<ref>', a chest or a piece of yours; 'holder:piece', what
                 p carries, see carryPlan), as moveTo's; or null if there's nothing there. What's
                 in a shop goes only to what p carries, bought, or onto a box, bought and
