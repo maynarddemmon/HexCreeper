@@ -195,9 +195,11 @@
         },
         
         /** @private Item it (one) soaks up as much of source's liquid as it has room for
-            (see soakSources): taken from there (unless only trying). */
-        _soakInto: function(it, source, trying = false) {
-            const room = Math.min(source.ml, this.absorbsOf(it).ml * it.count - this.soakedTotal(it));
+            (see soakSources; no more than ml milliliters, if given): taken from there
+            (unless only trying). */
+        _soakInto: function(it, source, trying = false, ml = null) {
+            const all = Math.min(source.ml, this.absorbsOf(it).ml * it.count - this.soakedTotal(it)),
+                room = Math.max(Math.min(1, all), Math.min(all, ml ?? all));
             let taken;
             if (trying) {
                 taken = this.liquidOfShares(source.shares, room).parts;
@@ -215,15 +217,16 @@
         /*  Piece p soaks one of item id (a rag or sponge it carries) in the liquid ref
             names, or the first it can (see soakProblem), for the soakCost rule's action
             points, if it can: as much as it has room for, taken from there (see
-            Flasks.takeSource; a flask's, out of it), mixing with what it's soaked with. One
-            taken from a stack goes back where it was, stacking with any called the same
+            Flasks.takeSource; a flask's, out of it; with ml, no more than that many
+            milliliters: Maynard, 12-19, see Verbs.js), mixing with what it's soaked with.
+            One taken from a stack goes back where it was, stacking with any called the same
             (see soakAdjective). Returns whether it did. */
-        playerSoak: function(p, id, ref = null) {
+        playerSoak: function(p, id, ref = null, ml = null) {
             return this.doAction(p, !this.soakProblem(p, id, ref), () => this.soakCost(p), () => {
                 const {item, holder} = this._absorbent(p, id),
                     source = this._soakSource(p, item, ref),
                     one = item.count > 1 ? this.takeOut(holder, item, 1) : item,
-                    taken = this._soakInto(one, source),
+                    taken = this._soakInto(one, source, false, ml),
                     label = this.itemLabel(one);
                 if (one !== item) this.putItem(holder, one);
                 this.fx(p.x, p.y, i18n('fx-soak', label, this.itemLabel(this.liquidOfShares(
@@ -300,14 +303,16 @@
         /*  Piece p wrings out item id (a rag or sponge it carries: all its stack) into
             what to names (see wringProblem), for the wringCost rule's action points, if it
             can: all but what it keeps of each (see absorbs.keeps), or as much as a flask
-            has room for, joining what's there (a cell's: see Terrain.addToMix; but what a
+            has room for (with most, no more than that many milliliters: Maynard, 12-19, see
+            Verbs.js), joining what's there (a cell's: see Terrain.addToMix; but what a
             fixture there takes in, see Fixtures.offerAt). Returns whether it did. */
-        playerWring: function(p, id, to) {
+        playerWring: function(p, id, to, most = null) {
             return this.doAction(p, !this.wringProblem(p, id, to), () => this.wringCost(p), () => {
                 const {item} = this.findItem(p, id),
                     flask = typeof to === 'string' ? this._flasksInReach(p).find(f => FLASK + f.id === to) : null,
-                    ml = flask ? Math.min(this._wringable(item), this.fitCount(flask, this._soakedLiquid(item, 1e9))) :
+                    all = flask ? Math.min(this._wringable(item), this.fitCount(flask, this._soakedLiquid(item, 1e9))) :
                         this._wringable(item),
+                    ml = Math.max(Math.min(1, all), Math.min(all, most ?? all)),
                     out = this._soakedLiquid(item, ml);
                 Parts.subtract(item.soaked, out.parts);
                 this._tidySoaked(item);

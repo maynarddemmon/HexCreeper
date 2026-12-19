@@ -287,7 +287,8 @@ test('a thing\'s card has its actions, as the Inventory\'s rows: Eat; ▸ (what\
     await page.locator(`.hc-rag-lrow[data-item="${ids.boots}"]`).click();
     await expect(page.locator(`.hc-rag-area.hex-item [data-act="unequip"][data-id="${ids.boots}"]`)).toBeVisible();
     // Item, then Item again: by name, then the other way
-    const first = () => page.locator('.hc-rag-area.hex-items .hc-rag-lrow').first().getAttribute('data-item');
+    // (Its things': the hex's cell itself is the first row, Maynard, 12-19)
+    const first = () => page.locator('.hc-rag-area.hex-items .hc-rag-lrow[data-item]').first().getAttribute('data-item');
     await page.evaluate(() => lay('wooden_shield'));
     await page.locator('[data-box="doll/chest/neck/head|head.*|0"]').click();
     await page.locator('.hc-rag-area.hex-items [data-sort="name"]').click();
@@ -611,10 +612,11 @@ test('what\'s on the hex selected: the first thing selected, at once, its card o
     await expect.poll(() => whereIs(page, ids.helm).then(w => w[0])).not.toBe('ground');
     await expect(card).toHaveText('Dagger');
     expect((await dialog(page)).selA).toEqual(before);
-    // Another hex, with nothing on it: nothing selected
+    // Another hex, with nothing on it: its cell itself selected (Maynard, 12-19: its
+    // ground, to pour onto)
     await page.locator('[data-hex="2"]').click();
-    await expect(page.locator('.hc-rag-area.hex-item .hc-rag-note')).toHaveText(T('rag-hex-none'));
-    expect((await dialog(page)).selB).toBe(null);
+    await expect(card).toHaveText(T('inv-ground-name'));
+    expect((await dialog(page)).selB).toEqual({cell:'cell:0,1'});
     // A row focused: Enter selects it, as a click does
     const shield = await page.evaluate(() => lay('wooden_shield').id);
     await page.locator('[data-hex="-1"]').click();
@@ -657,11 +659,14 @@ test('each hex says what\'s there (Maynard, 12-16): a building\'s wall, too high
     await expect(area).toHaveText(T('rag-hex-out'));
     await hex(dirs.nwDir);
     await expect(area).toHaveText(T('rag-hex-blocked', 'Door'));
-    // (The font: its name, Drink, what's there; no list, nothing being put there)
+    // (The font: its name, what's there, and its cell itself, the only row, selected, with
+    // Drink on its card: Maynard, 12-19; nothing being put there, nothing said to be)
     await hex(dirs.swDir);
     await expect(area.locator('h3')).toHaveText(T('inv-fixture-near', 'Font', T('dir-' + dirs.swDir)));
-    await expect(area.locator('[data-act="drinkFrom"]')).toHaveCount(1);
-    await expect(area.locator('.hc-rag-list')).toHaveCount(0);
+    await expect(area.locator('.hc-rag-lrow')).toHaveCount(1);
+    await expect(area.locator('.hc-rag-lrow.cell.sel')).toContainText('Font');
+    await expect(page.locator('.hc-rag-area.hex-item [data-act="verb"][data-verb="drink"]')).toHaveCount(1);
+    await expect(area.getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
 });
 
 test('your list is under Carrying (Maynard, 12-16), what\'s dropped on it taken, or from a shop, bought; a card\'s glyph dragged as its row is', async ({page}) => {

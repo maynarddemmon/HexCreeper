@@ -9,8 +9,7 @@
 
     pkg.InventoryControl(deps) makes one, for the App: deps are logName(who, first) (a
     piece's name, as the log says it), endTurn() (Space, on the page), encumbranceShown(p)
-    (its load bar), startPour(p, id, mode) (Pour, or wringing out a rag: where, on the
-    board) and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host,
+    (its load bar) and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host,
     at), what the sheet's Inventory opens with (see Ragdoll's open), and viewOptions(q),
     the same only to see, for a character being created. */
 (pkg => {
@@ -20,7 +19,7 @@
         {view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD} = pkg,
         {game} = V;
     
-    pkg.InventoryControl = ({logName, endTurn, encumbranceShown, startPour, afterTurn}) => {
+    pkg.InventoryControl = ({logName, endTurn, encumbranceShown, afterTurn}) => {
         const
             /*  What the Inventory shows of your piece p, and does (see Ragdoll's open, opts),
                 in host (the character sheet: {hide(), refresh()}, of its Inventory), and
@@ -83,28 +82,15 @@
                             // (Anything can be held, Maynard, 12-15: what goes nowhere else only that)
                             slot = !kind.innate && !kind.fluid && (carried || !!kind.role),
                             holdOnly = !kind.role;
-                        // Something that holds fluids is filled (from where, if there's a choice),
-                        // and poured out, or into another (Maynard, 12-13: see Flasks.pourIntoTargets)
-                        if (kind.inventory?.fluids && !viewOnly) {
-                            const onto = game.pourProblem(p, it.id);
-                            actions.fill = why(game.fillProblem(p, it.id));
-                            actions.pour = why(onto && game.pourIntoTargets(p, it.id).length ? '' : onto);
-                        }
+                        // (Filling and pouring out what holds fluids, soaking and wringing out a
+                        // rag, and drinking from either, aren't here: Maynard, 12-19, they're
+                        // verbs, begun from either end; see Verbs.js, and RagdollControl's verbs)
                         // What wears that it carries, worn, can be repaired (see Repair.js).
                         if (carried && !party && !viewOnly && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
                             actions.repair = why(game.repairProblem(p, it.id));
                         }
-                        // A rag or sponge it carries is soaked (from where, if there's a
-                        // choice), and, soaked, wrung out (where to: a flask, or the ground)
-                        // or drunk from (see Absorbents.js).
-                        const absorbs = carried && !party && !viewOnly && !!kind.absorbs, soaked = absorbs && !!it.soaked;
-                        if (absorbs) actions.soak = why(game.soakProblem(p, it.id));
-                        if (soaked) {
-                            actions.wring = why(game.wringProblem(p, it.id));
-                            actions.suck = why(game.suckProblem(p, it.id));
-                        }
-                        // Food, a drink, or a flask (to drink what's in it)
-                        if (!viewOnly && (game.isConsumable(game.consumedAs(it)) || kind.inventory?.fluids)) {
+                        // Food, or a drink (the liquid itself; a flask's Drink is a verb)
+                        if (!viewOnly && game.isConsumable(game.consumedAs(it))) {
                             actions.consume = why(game.consumeProblem(p, it.id));
                         }
                         // What it carries can be equipped (or unequipped), wherever it is (in a
@@ -147,8 +133,6 @@
                                 game.attachedTo(it).some(x => !game.itemKind(x).innate),
                             expanded:!!it.expanded, equipped:game.isOn(it), holdOnly,
                             autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
-                            fillFrom:kind.inventory?.fluids && !viewOnly ? game.fillSources(p, it.id).map(s => s.ref) : [],
-                            soakFrom:absorbs ? game.soakSources(p).map(s => s.ref) : [],
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
                             durability:game.durabilityOf(it),
                             // (A flask, to wring a rag out into; one with a liquid in it, to soak
@@ -213,12 +197,12 @@
                     // drink, or fill a flask from, or soak a rag in; or a puddle too thin to
                     // drink or fill from, only to soak a rag in (shown when p has one: see
                     // Flasks.fluidAt, shallow): {ref, title, note (what it is, in words: "Stream.
-                    // There's water here..."), drink, shallow}
+                    // There's water here..."), shallow}
                     sourceOf = s => ({
                         ref:s.ref, title:where(s.name, s.dir),
                         note:['inv-source-named', s.name, i18n(s.shallow ? 'inv-source-shallow' : 'inv-source',
                             game.liquidName(game.liquidOfShares(s.shares, 1)))],
-                        drink:why(s.shallow ? 'shallow' : game.drinkProblem(p, s.ref)), shallow:!!s.shallow
+                        shallow:!!s.shallow
                     }),
                     // What eating or drinking a dose of a kind (or a liquid) would do for p, in
                     // words ("thirst +25, HP +2.5", "mold poisoning 1", "acid burn 1–5", "HP +5
@@ -270,9 +254,7 @@
                         const label = game.itemName(it),
                             each = Number((game.tradePrice(p, it, it.count, buying ? 'buy' : action) / it.count).toFixed(1));
                         return {...q, label, text:i18n('qty-text-' + action, label, q.count, each, q.fits)};
-                    },
-                    // The cell the ground ref names is ('ground': p's; 'near:x,y'), [x, y]
-                    groundCell = ref => ref === 'ground' ? [p.x, p.y] : ref.slice('near:'.length).split(',').map(Number);
+                    };
                 return {
                     viewOnly,
                     load:() => encumbranceShown(p),
@@ -363,18 +345,7 @@
                         ) + qtyHint(stack),
                         sell:(what, price, stack) => i18n('tip-sell', what, price, cost(game.transferCost(p))) + qtyHint(stack),
                         drinkFrom:sourceTip,
-                        fill:what => i18n('tip-fill', what, cost(game.fillCost(p))),
-                        fillFrom:(what, from) => i18n('tip-fill-from', what, from, cost(game.fillCost(p))),
-                        pour:what => i18n('tip-pour', what, cost(game.pourCost(p))),
-                        pourInto:(what, into) => i18n('tip-pour-into', what, into, cost(game.transferCost(p))),
-                        pourGround:what => i18n('tip-pour-ground', what, cost(game.pourCost(p))),
-                        pourHere:what => i18n('tip-pour-here', what, cost(game.pourCost(p))),
                         // (A rag or sponge: see Absorbents.js)
-                        soak:what => i18n('tip-soak', what, cost(game.soakCost(p))),
-                        soakFrom:(what, from) => i18n('tip-soak-from', what, from, cost(game.soakCost(p))),
-                        wring:what => i18n('tip-wring', what, cost(game.wringCost(p))),
-                        wringInto:(what, into) => i18n('tip-wring-into', what, into, cost(game.wringCost(p))),
-                        wringGround:what => i18n('tip-wring-ground', what, cost(game.wringCost(p))),
                         suck:(what, id) => consumeTip('tip-suck', what, game.suckDrink(p, id) ?? {kind:''}),
                         // (To what, with what, how likely, and using what up: see Repair.js)
                         repair:(what, id) => {
@@ -389,16 +360,6 @@
                             game.findItem(p, id)?.item ?? {kind:''}
                         ))
                     },
-                    fillProblem:(id, ref) => why(game.fillProblem(p, id, ref)),
-                    soakProblem:(id, ref) => why(game.soakProblem(p, id, ref)),
-                    // (Into another flask, ref its id; or onto the ground, anywhere it could)
-                    pourProblem:(id, ref) => why(ref == null ? game.pourProblem(p, id) :
-                        typeof ref === 'string' ? game.pourProblem(p, id, ...groundCell(ref)) :
-                        game.pourIntoProblem(p, id, ref)),
-                    // (Into a flask, ref its id; or onto the ground, anywhere it could)
-                    wringProblem:(id, ref) => why(ref == null ?
-                        game.wringProblem(p, id) || (game.wringTargets(p, id).cells.length ? '' : 'nowhere') :
-                        game.wringProblem(p, id, 'flask:' + ref)),
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
                         if (action === 'buy' || action === 'buyEquip' || action === 'sell') return tradeCount(action, id);
@@ -412,31 +373,17 @@
                         afterAction();
                     },
                     onAction:(action, id, ref, count) => {
-                        // Pour, and wringing out onto the ground, ask where, on the board (see App:
-                        // Pour), so the sheet goes.
-                        if (action === 'pour' || action === 'wringGround') {
-                            host.hide();
-                            startPour(p, id, action === 'pour' ? 'pour' : 'wring');
-                            return;
-                        }
                         const done = ['equip', 'unequip', 'hold', 'stow'].includes(action) ?
                                 game.playerEquip(p, id, action === 'unequip' || action === 'stow') :
                             action === 'take' ? game.playerTake(p, id, count) :
                             action === 'drop' ? game.playerDrop(p, id, count) :
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
-                            action === 'drinkFrom' ? game.playerDrink(p, ref) :
-                            action === 'soak' ? game.playerSoak(p, id, ref ?? null) :
-                            action === 'wring' ? game.playerWring(p, id, 'flask:' + ref) :
-                            action === 'pourInto' ? game.playerPourInto(p, id, ref) :
-                            action === 'pourHere' ? game.playerPour(p, id, ...groundCell(ref)) :
-                            action === 'suck' ? game.playerSuck(p, id) :
                             action === 'repair' ? game.playerRepair(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :
                             action === 'sell' ? game.playerSell(p, id, count) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
-                            action === 'collect' ? game.toggleAutocollect(p, id) && (game.autoCollect(), true) :
-                            game.playerFill(p, id, ref ?? null);
+                            action === 'collect' && game.toggleAutocollect(p, id) && (game.autoCollect(), true);
                         if (done) afterTurn();
                         afterAction();
                     },

@@ -232,6 +232,17 @@ export const pick = (page, id) => page.evaluate(id => {
     if (!v?.select(id)) throw new Error('Nothing to select in the Inventory: ' + id);
 }, id);
 
+/*  The Inventory's verbs (Maynard, 12-19: what's done with one thing to another, see
+    Ragdoll.js, _renderSay, and Verbs.js): a card's button to begin verb (the card of
+    what's selected of yours, area 'item', or on the hex, 'hex-item'); the Action column's
+    button on the thing key names (an item's id, or 'cell:x,y'), to choose it as the end
+    that's lacking; the sentence over it all; and a hex of the doll's (dir: -1, the piece's
+    own). */
+export const verbBtn = (page, verb, area = 'item') => page.locator(`.hc-rag-area.${area} [data-act="verb"][data-verb="${verb}"]`);
+export const endBtn = (page, key) => page.locator(`.hc-rag-abtn[data-end="${typeof key === 'number' ? 'item:' + key : key}"]`);
+export const said = page => page.locator('.hc-rag-sent');
+export const hexBtn = (page, dir) => page.locator(`[data-hex="${dir}"]`);
+
 /*  The name the data gives an entry of one of its tables: readName('items.json5', 'items',
     'dagger'). */
 export const readName = (file, table, id) => readData(file)[table][id].name;

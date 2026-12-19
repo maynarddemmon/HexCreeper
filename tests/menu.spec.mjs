@@ -128,13 +128,9 @@ test.skip('Place in the menu (or P) offers only the empty cells next to the sele
 
 test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or a click where it can do nothing, ends it', async ({page}) => {
     await setUp(page);
-    // (Pour's flask on a; Go to by Esc only, as a click sets it off)
-    const modes = await page.evaluate(() => {
-        const g = hc.app.game, flask = g.makeItem('flask', 1);
-        g.addItem(g.getSelected(), flask, true);
-        return [{id:'place'}, {id:'attach'}, {id:'swap'}, {id:'jump'}, {id:'goto'}, {id:'attack'}, {id:'use'}, {id:'dig'},
-            {id:'shovel'}, {id:'shovel', from:{x:1, y:0}}, {id:'pour', itemId:flask.id, wring:false}];
-    });
+    // (Go to by Esc only, as a click sets it off)
+    const modes = [{id:'place'}, {id:'attach'}, {id:'swap'}, {id:'jump'}, {id:'goto'}, {id:'attack'}, {id:'use'}, {id:'dig'},
+        {id:'shovel'}, {id:'shovel', from:{x:1, y:0}}];
     // (The status in the mode: something, and not what it says without one)
     const start = mode => page.evaluate(mode => {
         const without = hc.statusText.statusText('');

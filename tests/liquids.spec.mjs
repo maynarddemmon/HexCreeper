@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData, cellOnPage, T, invBtn, pick} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, T, pick, verbBtn, endBtn, said, hexBtn} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -377,7 +377,7 @@ test('a creeper\'s ichor makes a puddle, once there\'s enough of it', async ({pa
     expect(r).toEqual([false, {ichor:800}, 'ichor_puddle', 'stone_floor', 'ichor_puddle', 'ichor_puddle']);
 });
 
-test('the Inventory asks where a flask is to fill from, if there\'s a choice, and pours it', async ({page}) => {
+test('the Inventory fills a flask from what\'s chosen, a button on each source, and pours it out where it\'s chosen (Maynard, 12-19)', async ({page}) => {
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask');
         g.gameMap.rules.apPool = '10';
@@ -393,40 +393,48 @@ test('the Inventory asks where a flask is to fill from, if there\'s a choice, an
     });
     await page.keyboard.press('i');
     await pick(page, id);
-    const flask = action => invBtn(page, id, action),
-        choice = (action, ref) => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="${action}"][data-ref="${ref}"]`),
-        asking = page.getByText(T('rag-choose-fill')), water = page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'});
-    // Fill asks which, each a button of its card's (Esc doesn't fill it)
-    await flask('choose:fill').click();
-    await expect(asking).toBeVisible();
-    await expect(choice('fill', 'source:-1,0')).toHaveAttribute('title', T('tip-fill-from', 'flask', 'Stream (west)', 0.5));
+    const water = page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'});
+    // Nothing being done, the sentence says what to do
+    await expect(said(page)).toHaveText(T('say-idle'));
+    // Fill: begun from what's filled, its sentence lacking what from; each source's hex
+    // outlined, a button on it there (pointed at, the sentence as it would be, and what it
+    // costs); Esc doesn't fill it
+    await verbBtn(page, 'fill').click();
+    await expect(said(page)).toContainText('Fill your flask with [something].');
+    await expect(verbBtn(page, 'fill')).toHaveClass(/lit/);
+    await hexBtn(page, 4).click();
+    await expect(endBtn(page, 'cell:-1,0')).toHaveText(T('btn-end-fill-src'));
+    await endBtn(page, 'cell:-1,0').hover();
+    await expect(said(page)).toContainText('Fill your flask with 0.25 L of water from the stream west of you.');
+    await expect(said(page)).toContainText(T('say-cost', 0.5));
     await page.keyboard.press('Escape');
-    await expect(asking).toHaveCount(0);
-    await flask('choose:fill').click();
-    await choice('fill', 'source:1,0').click();
+    await expect(said(page)).toHaveText(T('say-idle'));
+    await expect(endBtn(page, 'cell:-1,0')).toHaveCount(0);
+    // (Chosen, it's done at once: see hc.cfg.ACT_AT_ONCE)
+    await verbBtn(page, 'fill').click();
+    await hexBtn(page, 1).click();
+    await endBtn(page, 'cell:1,0').click();
     await expect(water).toBeVisible();
-    // Pour asks where; Somewhere on the board: the dialog goes; Esc leaves it.
-    const pouring = page.getByText(T('status-pour', 'flask')), ground = choice('pour', '');
-    await expect(flask('choose:pour')).toHaveAttribute('title', T('tip-pour', 'flask', 0.5));
-    await flask('choose:pour').click();
-    await ground.click();
-    await expect(pouring).toBeVisible();
+    await expect(said(page)).toHaveText(T('say-idle'));
+    // Pour: begun from what's poured, lacking where; again, it stops
+    await expect(verbBtn(page, 'pour')).toHaveAttribute('title', T('tip-verb-pour-src', 'flask'));
+    await verbBtn(page, 'pour').click();
+    await expect(said(page)).toContainText('Pour 0.25 L of water from your flask into or onto [somewhere].');
+    await verbBtn(page, 'pour').click();
+    await expect(said(page)).toHaveText(T('say-idle'));
+    await expect(water).toBeVisible();
+    // (South-east, (0, 1): its ground)
+    await verbBtn(page, 'pour').click();
+    await hexBtn(page, 2).click();
+    await expect(endBtn(page, 'cell:0,1')).toHaveText(T('btn-end-pour-tgt-cell'));
+    await endBtn(page, 'cell:0,1').click();
     await expect(water).toBeHidden();
-    await page.keyboard.press('Escape');
-    await expect(pouring).toHaveCount(0);
-    await page.keyboard.press('i');
-    await pick(page, id);
-    await flask('choose:pour').click();
-    await ground.click();
-    await page.evaluate(() => hc.app.centerOn(false));
-    await page.mouse.click(...await cellOnPage(page, 0, 1));
-    await expect(pouring).toHaveCount(0);
     expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 1),
         hc.app.game.getPlayerCore().inventory.items[0].inventory.items.length]))
         .toEqual([399750, {water:250}, 0]);
 });
 
-test('Pour: into another flask, as a transfer (as much as fits), or onto the ground', async ({page}) => {
+test('Pour: into another flask, as a transfer (as much as fits), or onto the ground; not at once, how much can be changed', async ({page}) => {
     const ids = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             canteen = g.makeItem('canteen'), flask = g.makeItem('flask'), pouch = g.makeItem('belt_pouch');
@@ -450,40 +458,44 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     expect(r).toEqual(['', 'there', 'fluid', 'empty', [true]]);
     await page.keyboard.press('i');
     await pick(page, ids.canteen);
-    const pour = invBtn(page, ids.canteen, 'choose:pour'),
-        choice = (action, ref) => page.locator(`.hc-rag-card[data-card="${ids.canteen}"] [data-act="${action}"][data-ref="${ref}"]`),
-        asking = page.getByText(T('rag-choose-pour'));
-    // Pour asks: into the flask, onto the ground of a hex, or somewhere on the board (each a
-    // button of its card's); Esc doesn't pour it
+    const pour = verbBtn(page, 'pour');
+    // Pour: a button on the flask (not on itself, nor on the pouch), and on the ground of
+    // the hex that's shown; pointed at, what it would do; Esc doesn't pour it
     await pour.click();
-    await expect(asking).toBeVisible();
-    await expect(choice('pourInto', ids.flask)).toHaveAttribute('title', T('tip-pour-into', 'canteen', 'flask', 0.25));
-    await expect(choice('pourInto', ids.canteen)).toHaveCount(0);
-    await expect(choice('pourInto', ids.pouch)).toHaveCount(0);
-    await expect(choice('pour', '')).toHaveAttribute('title', T('tip-pour-ground', 'canteen', 0.5));
+    await expect(endBtn(page, ids.flask)).toHaveText(T('btn-end-pour-tgt'));
+    await expect(endBtn(page, ids.canteen)).toHaveCount(0);
+    await expect(endBtn(page, ids.pouch)).toHaveCount(0);
+    await expect(endBtn(page, 'cell:0,0')).toHaveText(T('btn-end-pour-tgt-cell'));
+    await endBtn(page, ids.flask).hover();
+    await expect(said(page)).toContainText('Pour 0.25 L of water from your canteen into your flask.');
+    await expect(said(page)).toContainText(T('say-cost', 0.25));
     await page.keyboard.press('Escape');
-    await expect(asking).toHaveCount(0);
+    await expect(said(page)).toHaveText(T('say-idle'));
     await pour.click();
-    await choice('pourInto', ids.flask).click();
-    await expect(asking).toHaveCount(0);
+    await endBtn(page, ids.flask).click();
+    await expect(said(page)).toHaveText(T('say-idle'));
     expect(await page.evaluate(({canteen, flask}) => {
         const g = hc.app.game, c = g.getPlayerCore(), of = id => g.liquidIn(g.findItem(c, id).item)?.count;
         return [of(canteen), of(flask), c.ap];
     }, ids)).toEqual([650, 250, 975]);
-    // The ground under the piece or next to it, empty too (the flask full: it says so, but
-    // still asks where): poured out there at once
+    // The flask full: its button's off, and says why; clicked, nothing. The ground of
+    // another hex: poured out there
     await pour.click();
-    await expect(asking).toBeVisible();
-    await expect(choice('pourInto', ids.flask)).toHaveAttribute('title', T('inv-why-volume'));
-    await expect(choice('pourHere', 'ground')).toHaveAttribute('title', T('tip-pour-here', 'canteen', 0.5));
-    await expect(page.locator('[data-act="pourHere"][data-ref^="near:"]')).toHaveCount(6);
-    await choice('pourHere', 'near:1,0').click();
-    await expect(asking).toHaveCount(0);
+    await expect(endBtn(page, ids.flask)).toHaveClass(/disabled/);
+    await expect(endBtn(page, ids.flask)).toHaveAttribute('title', T('inv-why-volume'));
+    await endBtn(page, ids.flask).click({force:true});
+    await expect(said(page)).toContainText('[somewhere]');
+    await hexBtn(page, 1).click();
+    await endBtn(page, 'cell:1,0').hover();
+    await expect(said(page)).toContainText('Pour 0.65 L of water from your canteen onto the ground east of you.');
+    await expect(said(page)).toContainText(T('say-cost', 0.5));
+    await endBtn(page, 'cell:1,0').click();
     expect(await page.evaluate(({canteen}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.liquidIn(g.findItem(c, canteen).item)?.count ?? 0, g.mixAt(1, 0), c.ap];
     }, ids)).toEqual([0, {water:650}, 925]);
-    // Somewhere on the board: where, as before
+    // Not at once (a preference, by the sentence): whole, it waits for Do it; how much,
+    // clicked, can be changed
     await page.evaluate(({canteen}) => {
         const g = hc.app.game;
         g.addItem(g.findItem(g.getPlayerCore(), canteen).item, g.makeItem('water', 100), true);
@@ -491,9 +503,29 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     await page.keyboard.press('i');
     await page.keyboard.press('i');
     await pick(page, ids.canteen);
+    await page.locator('[data-say="once"]').uncheck();
+    expect(await page.evaluate(() => hc.cfg.ACT_AT_ONCE)).toBe(false);
     await pour.click();
-    await choice('pour', '').click();
-    await expect(page.getByText(T('status-pour', 'canteen'))).toBeVisible();
+    await hexBtn(page, -1).click();
+    await endBtn(page, 'cell:0,0').click();
+    const doIt = page.locator('[data-say="do"]');
+    await expect(doIt).toHaveText(T('btn-say-do', 0.5));
+    await expect(said(page)).toContainText('Pour 0.1 L of water from your canteen onto the ground under you.');
+    await page.locator('[data-say="amount"]').click();
+    await page.locator('[data-say="ml"]').fill('40');
+    await expect(said(page)).toContainText('Pour 0.04 L of water from your canteen onto the ground under you.');
+    // (An end, clicked: chosen again)
+    await page.locator('[data-say="clear"][data-role="tgt"]').click();
+    await expect(said(page)).toContainText('[somewhere]');
+    await endBtn(page, 'cell:0,0').click();
+    await page.locator('[data-say="amount"]').click();
+    await page.locator('[data-say="ml"]').fill('40');
+    await doIt.click();
+    await expect(said(page)).toHaveText(T('say-idle'));
+    expect(await page.evaluate(({canteen}) => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [g.liquidIn(g.findItem(c, canteen).item)?.count, g.mixAt(0, 0)];
+    }, ids)).toEqual([60, {water:40}]);
 });
 
 test('Pour from a flask in a chest: onto the ground of any cell it could pour on, the chest\'s too', async ({page}) => {
@@ -511,12 +543,13 @@ test('Pour from a flask in a chest: onto the ground of any cell it could pour on
     });
     await page.keyboard.press('i');
     await pick(page, id);
-    await invBtn(page, id, 'choose:pour').click();
-    // (The ground under the piece, then round it in order: the chest's, east, where nothing
-    // can be put, too)
-    expect(await page.locator('[data-act="pourHere"]').evaluateAll(es => es.map(e => e.dataset.ref)))
-        .toEqual(['ground', 'near:1,-1', 'near:1,0', 'near:0,1', 'near:-1,1', 'near:-1,0', 'near:0,-1']);
-    await page.locator('[data-act="pourHere"][data-ref="near:1,0"]').click();
+    await verbBtn(page, 'pour', 'hex-item').click();
+    await expect(said(page)).toContainText('Pour 0.5 L of water from the canteen in the chest east of you into or onto [somewhere].');
+    // (Every cell round it, its own and the chest's, east, where nothing can be put, too)
+    expect(await page.evaluate(() => [...document.querySelector('.hc-rag').model._ends.map]
+        .filter(([key, end]) => key.startsWith('cell:') && end.ok).map(([key]) => key)))
+        .toEqual(['cell:0,0', 'cell:1,-1', 'cell:1,0', 'cell:0,1', 'cell:-1,1', 'cell:-1,0', 'cell:0,-1']);
+    await endBtn(page, 'cell:1,0').click();
     expect(await page.evaluate(id => {
         const g = hc.app.game;
         return [g.mixAt(1, 0), g.liquidIn(g.findItem(g.fixtureAt(1, 0), id).item) ?? null];
@@ -552,10 +585,12 @@ test('what\'s spilled on a cell is in its hex\'s section of the Inventory, under
     await expect(film).toHaveCount(1);
     // (The Inventory's: Maynard, 12-18, the sheet's Character, hidden, says it has nothing equipped)
     await expect(page.locator('.hc-rag').getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
-    // (Its Drink by its title, as before)
+    // (Its cell itself the first row there, Maynard, 12-19: the stream, selected, nothing
+    // else being there; Drink on its card)
     await hex(4);
     await expect(title(4)).toHaveCount(1);
-    await expect(page.locator('[data-act="drinkFrom"][data-ref="source:-1,0"]')).toHaveCount(1);
+    await expect(page.locator('.hc-rag-area.hex-items .hc-rag-lrow.cell.sel')).toContainText('Stream');
+    await expect(verbBtn(page, 'drink', 'hex-item')).toHaveCount(1);
 });
 
 test('a wound bleeds onto the cell (its alcohol too); healing makes the blood back, up to whole', async ({page}) => {

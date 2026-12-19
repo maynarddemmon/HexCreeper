@@ -320,8 +320,8 @@
             H:1,
             menuOpen:false, // whether the selected piece's menu is open
             // What the selected piece is choosing a cell (or a piece) for on the board, {id,
-            // ...its own}, or null (see BoardModes.js): {id:'attack', throwingId}, {id:'pour',
-            // itemId, wring}...
+            // ...its own}, or null (see BoardModes.js): {id:'attack', throwingId}, {id:'shovel',
+            // from}...
             mode:null,
             shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)

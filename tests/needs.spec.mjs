@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, invBtn, pick, tabBtn} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick, tabBtn, verbBtn, endBtn} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -211,10 +211,14 @@ test('the Inventory eats, drinks and fills; the sheet shows needs', async ({page
     await expect(page.getByText(T('inv-source-named', 'Stream', T('inv-source', 'water')), {exact:true})).toBeVisible();
     await pick(page, ids.jerky);
     await expect(invBtn(page, ids.jerky, 'eat')).toHaveAttribute('title', 'Eat mushroom jerky (a bite: thirst -2, hunger +4.53), for 0.25 action points.');
+    // (Fill, begun from the flask: the stream's cell, east, to choose; then Drink, from the
+    // stream itself, its cell selected, nothing else being there: Maynard, 12-19, see Verbs.js)
     await pick(page, ids.flask);
-    await invBtn(page, ids.flask, 'fill').click();
+    await verbBtn(page, 'fill').click();
+    await endBtn(page, 'cell:1,0').click();
     await expect(page.locator('.hc-rag-area.items .hc-rag-lrow', {hasText:'0.25 L water'})).toBeVisible();
-    await page.locator('[data-act="drinkFrom"][data-ref="source:1,0"]').click();
+    await expect(verbBtn(page, 'drink', 'hex-item')).toHaveAttribute('title', /^Drink from the stream east of you \(thirst \+/);
+    await verbBtn(page, 'drink', 'hex-item').click();
     await tabBtn(page, 'character').click();
     await expect(page.getByText(T('sheet-hunger'), {exact:true}).last()).toBeVisible(); // (the sheet's: the info panel has a Hunger bar)
     // 20, less the ticks for the points spent (0.5 fill, 0.25 drink: 0.04), then +25 from the

@@ -239,7 +239,28 @@
 	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
 
 	/* The Ragdoll (see view/Ragdoll.js; Maynard, 12-16; 12-18, the character sheet's Inventory page): the doll and hexes are drawn on its canvas */
-	.hc-rag {display:flex; gap:12px; padding:8px; box-sizing:border-box; align-items:flex-start; user-select:none;}
+	.hc-rag {display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 12px; padding:8px; box-sizing:border-box; align-items:start; user-select:none;}
+	/* What's being done, as a sentence, over it all (Maynard, 12-19: see Ragdoll.js, _renderSay), in the Inventory's own
+	   type and buttons, not a panel: as high whatever it says (two lines), so nothing under it moves; at its right how
+	   much, Do it and Cancel, and At once (a checkbox as Settings' are) */
+	.hc-rag-say {grid-column:1 / -1; display:flex; align-items:center; gap:12px; height:44px;}
+	.hc-rag.view-only .hc-rag-say {display:none;}
+	.hc-rag-sent {flex:1; min-width:0; max-height:44px; overflow:hidden; font-size:14px; line-height:22px;}
+	.hc-rag-sent .hc-rag-ubtn {display:inline; height:auto;} /* an end chosen, wrapping with the words round it */
+	.hc-rag-sent .bad {color:var(--dmg);}
+	.hc-rag-hole {color:var(--muted);}
+	.hc-rag-hole.ask, .hc-rag-pre {color:var(--rag-ok);} /* the end to choose next; one pointed at in the Action column */
+	.hc-rag-pre {font-weight:600;}
+	.hc-rag-sayr {flex:none; display:flex; align-items:center; gap:16px;}
+	.hc-rag-ml {display:flex; align-items:center; gap:6px;}
+	.hc-rag-ml input {width:110px;}
+	.hc-rag-once {font-size:14px; color:var(--ink); white-space:nowrap; cursor:pointer;}
+	/* The Action column (Maynard, 12-19): the card's buttons, on what could be the end what's being done lacks */
+	.hc-rag-hd.act {cursor:default;}
+	.hc-rag-lrow .act {padding:0 4px;}
+	.hc-rag-lrow.sel .hc-rag-abtn {color:var(--rag-part-ink);}
+	.hc-rag-lrow.sel .hc-rag-abtn::after {background-color:var(--rag-part-ink);}
+	.hc-rag-lrow.cell {cursor:pointer;}
 	.hc-rag-left {display:flex; flex-direction:column; gap:6px; flex:none;}
 	/* Its four areas, each scrolling on its own (Maynard, 12-16): what of yours is selected, all you carry, what's selected on the hex, what's on it; the lists twice as high as the cards */
 	.hc-rag-right {display:grid; grid-template-rows:minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap:12px; flex:1; min-width:0;}
@@ -269,7 +290,9 @@
 	.hc-rag-sec h3 {margin:0; font-size:14px; font-weight:bold;}
 	.hc-rag-note {margin:0; color:var(--muted); font-size:13px;}
 	/* Its lists, grids as the list the Inventory was (Maynard, 12-16): its columns, each row's by subgrid (no buttons: the cards have them); the headings staying at the top */
-	.hc-rag-list {display:grid; grid-template-columns:minmax(120px, 1fr) 98px 90px; font-size:14px; touch-action:none;}
+	.hc-rag-list {display:grid; grid-template-columns:minmax(120px, 1fr) 98px 90px 92px; font-size:14px; touch-action:none;}
+	.hc-rag.view-only .hc-rag-list {grid-template-columns:minmax(120px, 1fr) 98px 90px;}
+	.hc-rag.view-only :is(.hc-rag-hd.act, .hc-rag-lrow .act) {display:none;}
 	.hc-rag-lhead, .hc-rag-lrow {grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; height:22px;}
 	.hc-rag-lhead {position:sticky; top:0; z-index:1; background:var(--inv-head);}
 	.hc-rag-lrow {background:var(--inv-row); cursor:grab;}
@@ -318,7 +341,6 @@
 	.hc-rag-acts .sep {color:var(--muted); font-size:14px;}
 	.hc-rag-ubtn {position:relative; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0; font-size:14px;}
 	.hc-rag-ubtn.lit {color:var(--core);} /* Auto-collect on, or Move till it's put somewhere */
-	.hc-rag-choose {grid-column:1/-1; color:var(--muted); font-size:12px;}
 	.hc-rag-fits {display:flex; flex-wrap:wrap; gap:5px; align-items:center; font-size:12.5px;}
 	.hc-rag-ghost {position:fixed; z-index:10000; display:none; opacity:.9; transform:translate(-50%, -50%); pointer-events:none;}
 	.hc-rag-gbox {display:grid; place-items:center; width:42px; height:42px; background:var(--rag-box); box-shadow:0 2px 8px #0009;}

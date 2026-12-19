@@ -641,18 +641,6 @@
             draw();
         },
         
-        /*  Pour: your piece p pours out what's in item id (a flask), from the Inventory
-            dialog, on a cell it chooses on the board, its own or one next to it (the pour
-            mode: see BoardModes.js, and Flasks.pourTargets); or with mode 'wring', wrings it
-            out there (a rag or sponge: see Absorbents.wringTargets). It's selected, if it
-            wasn't. */
-        startPour = (p, id, mode = 'pour') => {
-            cancelModes();
-            game.selectedId = p.id;
-            V.mode = {id:'pour', itemId:id, wring:mode === 'wring'};
-            draw();
-        },
-        
         /*  The menu of what the selected piece, p, can throw now (see Throw). */
         makeThrowMenu = p => new pkg.PieceMenu(gameView, {
             items:game.throwables(p).map(it => ({
@@ -1224,7 +1212,7 @@
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
-                logName, endTurn, encumbranceShown, startPour, afterTurn:() => gameView.afterTurn()
+                logName, endTurn, encumbranceShown, afterTurn:() => gameView.afterTurn()
             });
             
             // (A line each for what it is, what it's like, and so on, a long one wrapped:

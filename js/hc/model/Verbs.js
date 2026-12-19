@@ -1,0 +1,245 @@
+/*  Verbs (a module included in Game; Maynard, 12-19): what a piece of yours does with one
+    thing to another, said one way whatever the things are, so it can be begun from either
+    end ("I have this flask of water and want to pour it out" or "I need water in this
+    flask") and what could be the other end asked of everything in reach.
+
+    A thing is named by its key: 'item:<id>' (an item the piece can get at) or
+    'cell:<x>,<y>' (its own cell or one next to it: its ground, to pour onto, and what lies
+    there or a font there holds, to take from). What kind of thing it is (see verbThing)
+    comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
+    piece carries), 'cell'.
+
+    A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
+    Drink has only a source. Each pair of kinds is a rule there already was, which this
+    only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
+    Absorbents.js's and Eating.js's. So far the liquids' (pour, fill, soak, wring, drink):
+    the rest (putting things, using fixtures) are to come.
+
+    Pour and Fill between two flasks are one rule, named for the end it's begun from. */
+(pkg => {
+    'use strict';
+    
+    const ITEM = 'item:', CELL = 'cell:', SOURCE = 'source:', FLASK = 'flask:',
+        
+        // Each verb's ends: the kinds of thing its source and its target can be (see
+        // verbThing), tgt null if it has none
+        VERBS = {
+            pour:{src:['flask'], tgt:['flask', 'cell']},
+            fill:{src:['flask', 'cell'], tgt:['flask']},
+            soak:{src:['flask', 'cell'], tgt:['absorbent']},
+            wring:{src:['absorbent'], tgt:['flask', 'cell']},
+            drink:{src:['flask', 'cell', 'absorbent'], tgt:null}
+        },
+        
+        // Why it can't, when no other end would do: which of the reasons says most (the
+        // first there is of these, else the first given)
+        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'ap'];
+    
+    pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y};
+    
+    pkg.Verbs = new JS.Module('Verbs', {
+        /*  The things piece p (a player's) could do a verb with or to: the flasks it can
+            get at (see Absorbents._flasksInReach), the rags and sponges it carries, and its
+            own cell and those next to it that its hands reach, or reach down to (see
+            Terrain.cellsAround): each {key, kind ('flask', 'absorbent', 'cell'), item (an
+            item's), x, y (a cell's)}. */
+        verbThings: function(p) {
+            const out = [];
+            if (p?.owner !== 'player') return out;
+            for (const item of this._flasksInReach(p)) out.push({key:ITEM + item.id, kind:'flask', item});
+            this.eachItem(p, item => {
+                if (this.absorbsOf(item)) out.push({key:ITEM + item.id, kind:'absorbent', item});
+            });
+            for (const {x, y} of this.cellsAround(p, 'down')) out.push({key:CELL + x + ',' + y, kind:'cell', x, y});
+            return out;
+        },
+        
+        /*  The thing key names, for piece p (see verbThings), or null if it's none. */
+        verbThing: function(p, key) {
+            return key ? this.verbThings(p).find(t => t.key === key) ?? null : null;
+        },
+        
+        /*  Whether thing (see verbThings) could ever be the role end ('src' or 'tgt') of
+            verb for piece p: it's a kind of thing that can be, and, a cell as a source,
+            there's liquid there its hands reach (a film too thin to drink or fill from only
+            to soak a rag in, or if it has one to say so: see Flasks.fluidAt, shallow). */
+        verbFits: function(p, verb, role, thing) {
+            const fits = !!thing && !!VERBS[verb]?.[role]?.includes(thing.kind);
+            return fits && thing.kind === 'cell' && role === 'src' ?
+                this.inReach(p, thing.x, thing.y) && !!this.fluidAt(thing.x, thing.y, verb === 'soak' || this.hasAbsorbent(p)) : fits;
+        },
+        
+        /** @private The rule for verb from thing s to thing t (t null for a verb with no
+            target), for piece p: {problem() (why it can't, or ''), cost() (its action
+            points), liquid() (the liquid it takes from: a liquid item, or null), most() (how
+            many milliliters it would move, at most), run(ml) (does it, no more than ml if
+            given; returns whether it did)}; or null if there's none for such things. */
+        _verbCase: function(p, verb, s, t) {
+            const g = this,
+                at = c => g.fluidAt(c.x, c.y, true),
+                lying = c => {
+                    const a = at(c);
+                    return a ? g.liquidOfShares(a.shares, a.ml) : null;
+                },
+                from = c => SOURCE + c.x + ',' + c.y;
+            let rule = null;
+            if ((verb === 'pour' || verb === 'fill') && s.kind === 'flask' && t?.kind === 'flask') {
+                // (One flask into another: as much as fits)
+                rule = {
+                    problem:() => g.pourIntoProblem(p, s.item.id, t.item.id), cost:() => g.transferCost(p),
+                    liquid:() => g.liquidIn(s.item),
+                    most:() => {
+                        const liquid = g.liquidIn(s.item);
+                        return liquid ? g.fitCount(t.item, liquid) : 0;
+                    },
+                    run:ml => g.playerPourInto(p, s.item.id, t.item.id, ml)
+                };
+            } else if (verb === 'pour' && s.kind === 'flask' && t?.kind === 'cell') {
+                rule = {
+                    problem:() => g.pourProblem(p, s.item.id, t.x, t.y), cost:() => g.pourCost(p),
+                    liquid:() => g.liquidIn(s.item), most:() => g.liquidIn(s.item)?.count ?? 0,
+                    run:ml => g.playerPour(p, s.item.id, t.x, t.y, ml)
+                };
+            } else if (verb === 'fill' && s.kind === 'cell' && t?.kind === 'flask') {
+                rule = {
+                    // (What's too thin to fill from says so: 'thin')
+                    problem:() => at(s)?.shallow ? 'thin' : g.fillProblem(p, t.item.id, from(s)), cost:() => g.fillCost(p),
+                    liquid:() => lying(s),
+                    most:() => {
+                        const a = at(s);
+                        return a ? Math.min(a.ml, g.fitCount(t.item, g.liquidOfShares(a.shares, 1e9))) : 0;
+                    },
+                    run:ml => g.playerFill(p, t.item.id, from(s), ml)
+                };
+            } else if (verb === 'soak' && t?.kind === 'absorbent') {
+                const ref = s.kind === 'flask' ? FLASK + s.item.id : from(s),
+                    liquid = () => s.kind === 'flask' ? g.liquidIn(s.item) : lying(s);
+                rule = {
+                    problem:() => g.soakProblem(p, t.item.id, ref), cost:() => g.soakCost(p), liquid,
+                    // (One of a stack is soaked: see Absorbents.playerSoak)
+                    most:() => Math.max(0, Math.min(liquid()?.count ?? 0, g.absorbsOf(t.item).ml - g.soakedEach(t.item))),
+                    run:ml => g.playerSoak(p, t.item.id, ref, ml)
+                };
+            } else if (verb === 'wring' && s.kind === 'absorbent' && t) {
+                const to = t.kind === 'flask' ? FLASK + t.item.id : {x:t.x, y:t.y},
+                    all = () => g._wringable(s.item);
+                rule = {
+                    problem:() => g.wringProblem(p, s.item.id, to), cost:() => g.wringCost(p),
+                    liquid:() => all() >= 1 ? g._soakedLiquid(s.item, all()) : null,
+                    most:() => t.kind === 'flask' && all() >= 1 ?
+                        Math.min(all(), g.fitCount(t.item, g._soakedLiquid(s.item, 1e9))) : all(),
+                    run:ml => g.playerWring(p, s.item.id, to, ml)
+                };
+            } else if (verb === 'drink' && !t) {
+                // (A dose of it: see Eating.js)
+                const dose = s.kind === 'flask' ? () => {
+                        const liquid = g.liquidIn(s.item);
+                        return liquid ? g.liquidOfShares(g.liquidShares(liquid), Math.min(g.doseOf(liquid), liquid.count)) : null;
+                    } : s.kind === 'cell' ? () => g.sourceDrink(p, from(s)) : () => g.suckDrink(p, s.item.id);
+                rule = {
+                    problem:s.kind === 'flask' ? () => g.consumeProblem(p, s.item.id) :
+                        s.kind === 'cell' ? () => at(s)?.shallow ? 'shallow' : g.drinkProblem(p, from(s)) :
+                        () => g.suckProblem(p, s.item.id),
+                    cost:() => g.consumeCostOf(p, dose() ?? {kind:''}),
+                    liquid:dose, most:() => dose()?.count ?? 0,
+                    run:s.kind === 'flask' ? () => g.playerConsume(p, s.item.id) :
+                        s.kind === 'cell' ? () => g.playerDrink(p, from(s)) : () => g.playerSuck(p, s.item.id)
+                };
+            }
+            return rule;
+        },
+        
+        /** @private The rule for verb between the things src and tgt name (see _verbCase),
+            for piece p, if both are things that fit it and aren't the same; else null. */
+        _verbRule: function(p, verb, src, tgt) {
+            const def = VERBS[verb], s = this.verbThing(p, src), t = def?.tgt ? this.verbThing(p, tgt) : null;
+            return def && s && this.verbFits(p, verb, 'src', s) && (!def.tgt || (t && src !== tgt && this.verbFits(p, verb, 'tgt', t))) ?
+                this._verbCase(p, verb, s, t) : null;
+        },
+        
+        /*  What could be the role end ('src' or 'tgt') of verb for piece p, the other end
+            (its key) given or not: every thing that fits it (see verbFits) but that one,
+            [{key, thing, problem (why it can't be, with that other end; '' if it can, or
+            if there's no other end yet)}]. */
+        verbEnds: function(p, verb, role, other = null) {
+            return this.verbThings(p).filter(t => t.key !== other && this.verbFits(p, verb, role, t)).map(thing => {
+                const [src, tgt] = role === 'src' ? [thing.key, other] : [other, thing.key];
+                return {key:thing.key, thing, problem:other || !VERBS[verb].tgt ? this.verbProblem(p, verb, src, tgt) : ''};
+            });
+        },
+        
+        /*  Why piece p can't do verb from the thing src names to the one tgt names (their
+            keys: see verbThings): '' if it can, else 'over', 'player', 'missing' (no such
+            verb or thing), 'nowhere' (not such things as it's done with), 'there' (to
+            itself), or the rule's reason (see _verbCase: 'empty', 'full', 'ap', 'unmixable',
+            'thin', 'shallow'...). With only one end (the other null, of a verb that has
+            both), whether it could be done with anything in reach: '' if so, else the
+            reason that says most (see TELLING), or with nothing to try, 'nowhere' (nowhere
+            to put it), 'dry' (nothing to fill from) or 'noliquid' (to soak in). */
+        verbProblem: function(p, verb, src, tgt = null) {
+            const def = VERBS[verb];
+            let retval;
+            if (this.over) {
+                retval = 'over';
+            } else if (p?.owner !== 'player') {
+                retval = 'player';
+            } else if (!def || (!src && !tgt)) {
+                retval = 'missing';
+            } else if (def.tgt && (!src || !tgt)) {
+                const role = src ? 'src' : 'tgt', key = src ?? tgt, thing = this.verbThing(p, key);
+                if (!thing) {
+                    retval = 'missing';
+                } else if (!this.verbFits(p, verb, role, thing)) {
+                    retval = 'nowhere';
+                } else {
+                    const whys = this.verbEnds(p, verb, src ? 'tgt' : 'src', key).map(e => e.problem);
+                    retval = whys.includes('') ? '' : TELLING.find(why => whys.includes(why)) ?? whys[0] ??
+                        (src ? 'nowhere' : verb === 'soak' ? 'noliquid' : 'dry');
+                }
+            } else if (!this.verbThing(p, src) || (def.tgt && !this.verbThing(p, tgt))) {
+                retval = 'missing';
+            } else if (src === tgt) {
+                retval = 'there';
+            } else {
+                retval = this._verbRule(p, verb, src, tgt)?.problem() ?? 'nowhere';
+            }
+            return retval;
+        },
+        
+        /*  How much verb would move for piece p from the thing src names, to the one tgt
+            names if it's given: {most (milliliters, at most: what fits where it's going, a
+            dose drunk; to nowhere yet, all there is to take), liquid (what's taken from, a
+            liquid item: see Liquids.js; its name is what's moved's)}, or null if there's
+            nothing there to move. */
+        verbAmount: function(p, verb, src, tgt = null) {
+            const def = VERBS[verb], s = this.verbThing(p, src);
+            if (!def || !s || !this.verbFits(p, verb, 'src', s)) return null;
+            let liquid, most;
+            if (def.tgt && !tgt) {
+                const a = s.kind === 'cell' ? this.fluidAt(s.x, s.y, true) : null,
+                    ml = s.kind === 'absorbent' ? this._wringable(s.item) : 0;
+                liquid = s.kind === 'flask' ? this.liquidIn(s.item) : a ? this.liquidOfShares(a.shares, a.ml) :
+                    ml >= 1 ? this._soakedLiquid(s.item, ml) : null;
+                most = liquid?.count ?? 0;
+            } else {
+                const rule = this._verbRule(p, verb, src, tgt);
+                liquid = rule?.liquid() ?? null;
+                most = rule?.most() ?? 0;
+            }
+            return liquid ? {most, liquid} : null;
+        },
+        
+        /*  What verb costs piece p from the thing src names to the one tgt names, in action
+            points (0 if there's no such rule). */
+        verbCost: function(p, verb, src, tgt = null) {
+            return this._verbRule(p, verb, src, tgt)?.cost() ?? 0;
+        },
+        
+        /*  Piece p does verb from the thing src names to the one tgt names (see
+            verbProblem), if it can: with ml, no more than that many milliliters (but a
+            drink is a dose). Returns whether it did. */
+        playerVerb: function(p, verb, src, tgt = null, ml = null) {
+            return !this.verbProblem(p, verb, src, tgt) && !!this._verbRule(p, verb, src, tgt).run(ml);
+        }
+    });
+})(hc);

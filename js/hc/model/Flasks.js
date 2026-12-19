@@ -156,11 +156,12 @@
         },
         
         /*  Piece p pours what's in item id into item ref (see pourIntoProblem): a transfer
-            of it, as much as fits, for the transferCost rule's action points, if it can.
+            of it, as much as fits (with ml, no more than that many milliliters: Maynard,
+            12-19, see Verbs.js), for the transferCost rule's action points, if it can.
             Returns whether it did. */
-        playerPourInto: function(p, id, ref) {
+        playerPourInto: function(p, id, ref, ml = null) {
             return !this.pourIntoProblem(p, id, ref) &&
-                this.playerTransfer(p, this.liquidIn(this.reachItem(p, id).item).id, ref);
+                this.playerTransfer(p, this.liquidIn(this.reachItem(p, id).item).id, ref, ml ?? undefined);
         },
         
         /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
@@ -170,31 +171,34 @@
             return it ? this.cellsAround(p, 'down').filter(c => !this.pourAtProblem(c.x, c.y, it)) : [];
         },
         
-        /*  Piece p pours out all of what's in item id (see pourProblem) on cell (x, y), its
-            own or one next to it, where it joins what lies there (see Terrain.addToMix), for
-            the pourCost rule's action points, if it can (but what a fixture there takes in:
-            see Fixtures.offerAt). Returns whether it did. */
-        playerPour: function(p, id, x, y) {
+        /*  Piece p pours out all of what's in item id (see pourProblem; with ml, no more
+            than that many milliliters of it: Maynard, 12-19, see Verbs.js) on cell (x, y),
+            its own or one next to it, where it joins what lies there (see Terrain.addToMix),
+            for the pourCost rule's action points, if it can (but what a fixture there takes
+            in: see Fixtures.offerAt). Returns whether it did. */
+        playerPour: function(p, id, x, y, ml = null) {
             const ok = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
             return this.doAction(p, ok, () => this.pourCost(p), () => {
-                const {item, holder} = this.consumeTarget(p, id);
-                this.fx(x, y, i18n('fx-pour', this.itemLabel(item)), '--place-ink', {});
-                this.takeOut(holder, item);
-                this.addToMix(x, y, this.offerAt(x, y, item.parts));
+                const {item, holder} = this.consumeTarget(p, id),
+                    out = this.takeOut(holder, item, Math.max(1, Math.min(item.count, ml ?? item.count)));
+                this.fx(x, y, i18n('fx-pour', this.itemLabel(out)), '--place-ink', {});
+                this.addToMix(x, y, this.offerAt(x, y, out.parts));
                 this.tidyAround(p);
             });
         },
         
         /*  Piece p fills item id from the fluid source ref names, or one in reach (see
-            _fillSource), as full as it'll go, for the fillCost rule's action points, if it
-            can (see fillProblem): what it takes is gone from there (see
+            _fillSource), as full as it'll go (with ml, with no more than that many
+            milliliters: Maynard, 12-19, see Verbs.js), for the fillCost rule's action
+            points, if it can (see fillProblem): what it takes is gone from there (see
             Terrain.takeFluids). What's in it already mixes with what's put in. Returns
             whether it did. */
-        playerFill: function(p, id, ref = null) {
+        playerFill: function(p, id, ref = null, ml = null) {
             return this.doAction(p, !this.fillProblem(p, id, ref), () => this.fillCost(p), () => {
                 const {item} = this.reachItem(p, id),
                     {x, y, shares} = this._fillSource(p, item, ref),
-                    parts = this.takeSource(x, y, this.fitCount(item, this.liquidOfShares(shares, 1e9))),
+                    room = this.fitCount(item, this.liquidOfShares(shares, 1e9)),
+                    parts = this.takeSource(x, y, Math.max(1, Math.min(room, ml ?? room))),
                     added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts, count:pkg.Parts.total(parts)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);

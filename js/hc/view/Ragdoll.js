@@ -11,6 +11,7 @@
         } = pkg,
         
         INDENT = 16, // a list's rows, each level deeper in what holds them
+        SAY_GAP = 8, // under the sentence over it all (see index.html: .hc-rag's row gap)
         
         // The doll's boxes, in px before it's scaled to fit (see _fit): each B across (what's
         // in it GLYPH_IN in from its edge), GAP apart, a region's PAD in from its sides and
@@ -291,13 +292,16 @@
             // (On the right, four areas, a quarter of it each: Maynard, 12-16, no containers'
             // row over the doll)
             const area = name => `<section class="hc-rag-area ${name}" aria-label="${esc(i18n('rag-area-' + name))}"></section>`;
-            root.innerHTML = '<div class="hc-rag-left"><div class="hc-rag-top"></div>' +
+            // (Over it all, as wide as it is, what's being done, as a sentence: Maynard, 12-19,
+            // see _renderSay)
+            root.innerHTML = `<div class="hc-rag-say" role="status" aria-label="${esc(i18n('rag-say'))}"></div>` +
+                '<div class="hc-rag-left"><div class="hc-rag-top"></div>' +
                 '<div class="hc-rag-stage"><canvas class="hc-rag-canvas" aria-hidden="true"></canvas>' +
                 `<div class="hc-rag-hits" role="group" aria-label="${esc(i18n('rag-canvas'))}"></div></div></div>` +
                 `<div class="hc-rag-right">${AREAS.map(area).join('')}</div>`;
             const $ = sel => root.querySelector(sel);
             self._els = {
-                left:$('.hc-rag-left'), top:$('.hc-rag-top'),
+                say:$('.hc-rag-say'), left:$('.hc-rag-left'), top:$('.hc-rag-top'),
                 stage:$('.hc-rag-stage'), canvas:$('.hc-rag-canvas'), hits:$('.hc-rag-hits'),
                 right:$('.hc-rag-right'), areas:Object.fromEntries(AREAS.map(name => [name, $('.hc-rag-area.' + name)]))
             };
@@ -320,13 +324,33 @@
             
             root.addEventListener('click', e => self._click(e));
             // (A row, focused, selected with Enter, as a button is: Space ends the turn)
+            // (At once, focused, toggled with Enter too, as a button is: see _renderSay)
             root.addEventListener('keydown', e => {
-                if (e.key === 'Enter' && e.target.matches?.('.hc-rag-lrow[data-pick]')) {
+                if (e.key === 'Enter' && e.target.matches?.('.hc-rag-lrow[data-pick], [data-say="once"]')) {
                     e.preventDefault();
                     e.target.click();
                 }
             });
             root.addEventListener('pointerdown', e => self._pointerDown(e));
+            // (A button of the Action column's, pointed at or focused: the sentence as it
+            // would be with it, see _renderSay)
+            const pointAt = e => {
+                const key = e.target.closest?.('.hc-rag-abtn:not(.disabled)')?.dataset.end ?? null;
+                if (self._isOpen && self._doing && key !== self._sayPre) {
+                    self._sayPre = key;
+                    self._renderSay();
+                }
+            };
+            root.addEventListener('pointerover', pointAt);
+            root.addEventListener('focusin', pointAt);
+            // (How much, changed: the sentence says so, the slider left as it is)
+            root.addEventListener('input', e => {
+                if (e.target.dataset?.say === 'ml' && self._doing) {
+                    // (All of it, at its end: not a milliliter short)
+                    self._doing.ml = +e.target.value >= +e.target.max ? null : +e.target.value;
+                    self._renderSay(true);
+                }
+            });
             self._onMove = e => self._pointerMove(e);
             self._onUp = e => self._pointerUp(e);
             // (Shift, pressed or let go while something's dragged or moved, changes what its
@@ -361,7 +385,8 @@
                     (see App.encumbranceShown), or null for none
                 gold()       the gold the piece carries and all your pieces do, {held,
                     total}, at the top right
-                describe()   what there is to show: {doll, hexes, items, holders, sources}
+                describe()   what there is to show: {doll, hexes, items, holders, sources,
+                    cells}
                     (see RagdollControl)
                 tips         each action's tooltip, by action (see InventoryControl)
                 onAction(action, id, ref, count)  does an action to the thing id (see
@@ -378,8 +403,9 @@
                 quantityTo(id, key)  {count, fits, label, action}, to ask how many of the
                     stack id go there, or null
                 fits(ref)    what could go in the empty box for the slot ref: [ids]
-                choices(action, id)  where to fill, soak, pour or wring it: [{label,
-                    problem, tip, action, ref}] */
+                verbs        what's done with one thing to another (Maynard, 12-19: see
+                    RagdollControl's verbs): starts(key), ends(act), say(act, pre),
+                    run(act) */
         open: function(opts) {
             const self = this;
             if (self._isOpen) self.close();
@@ -394,7 +420,14 @@
             self._selB = null;   // what's selected on it: {item:id}, or null if nothing's there
             self._reveal = null; // what to scroll to in your list, once it's drawn (see _revealIn)
             self._moving = null; // what's being moved (Move), its id
-            self._choosing = null; // {action, id}: where to fill, soak, pour or wring it
+            // What's being done with one thing to another (Maynard, 12-19: see
+            // RagdollControl's verbs): {verb, src, tgt (its ends' keys, null till chosen), ml
+            // (how much, if changed)}, or null; what could be the end it lacks (see ends);
+            // the one pointed at (its key); and whether how much is being changed
+            self._doing = null;
+            self._ends = null;
+            self._sayPre = null;
+            self._amountOpen = false;
             self._fb = null;     // the targets' feedback, while dragging or moving (see targets)
             self._hover = null;
             self._disp.clear();
@@ -456,14 +489,38 @@
             self._selA = a;
             // What's selected on the hex selected, if it's still there: else the first
             // thing there, if anything is (Maynard, 12-16: what can be done with it, at once)
-            const there = self._hexRows();
-            if (!there.some(info => info.id === self._selB?.item)) self._selB = there.length ? {item:there[0].id} : null;
+            // (The hex's cell itself, selected, stays so: Maynard, 12-19, see _cellRow)
+            const there = self._hexRows(), cell = snap.cells.get(self._hexSel);
+            // (Nothing there but its cell, that's selected: its ground, to pour onto, or a
+            // stream, to drink from)
+            if (self._selB?.cell ? self._selB.cell !== cell?.key : !there.some(info => info.id === self._selB?.item)) {
+                self._selB = there.length ? {item:there[0].id} : cell ? {cell:cell.key} : null;
+            }
             if (self._moving != null && !has(self._moving)) self._moving = null;
-            if (self._choosing && !has(self._choosing.id)) self._choosing = null;
             self._fb = self._moving != null ? self._opts.targets(self._moving) : null;
+            // What's being done, if its ends are still there; what could be the one it
+            // lacks; and where those are, for the doll and the hexes to show (as targets
+            // are: see _paint)
+            const {verbs} = self._opts;
+            if (self._doing && (self._opts.viewOnly || !verbs.say(self._doing))) self._doing = null;
+            if (!self._doing) self._amountOpen = false;
+            self._sayPre = null;
+            self._ends = self._doing ? verbs.ends(self._doing) : null;
+            self._endFb = null;
+            if (self._ends) {
+                self._endFb = new Map();
+                for (const [key, end] of self._ends.map) {
+                    if (!end.ok) continue;
+                    const info = key.startsWith('item:') ? snap.items.get(+key.slice(5)) : null,
+                        at = info ? (info.mine ? info.at.find(ref => rects.has(ref)) : snap.holders.get(info.top)?.dir) :
+                            snap.hexes.find(h => snap.cells.get(h.dir)?.key === key)?.dir;
+                    if (at != null) self._endFb.set(typeof at === 'string' ? 'slot:' + at : 'hex:' + at, {ok:true});
+                }
+            }
             // (Focus, kept: on what's there again, else the dialog, so its keys still work)
             const focused = self._root.contains(document.activeElement) ? document.activeElement.dataset : null,
                 focusKey = focused ? JSON.stringify({...focused}) : null;
+            self._renderSay();
             self._renderTop();
             self._renderAreas();
             self._fit();
@@ -484,6 +541,96 @@
                     self._root.focus({preventScroll:true});
                 }
             }
+        },
+        
+        /** @private What's being done, as a sentence, over it all (Maynard, 12-19: begun
+            from either end, "Pour 0.9 L of water from the canteen in your backpack into or
+            onto [somewhere]." or "Fill the canteen on your belt with [something]."; see
+            RagdollControl's verbs, say), in the Inventory's own type and buttons (Maynard,
+            12-19: not a panel of its own): each end chosen an underlined button, as the
+            card's are, clicked to choose another; the one to choose next, and a button of
+            the Action column's pointed at, as it would be, in green. Then what it costs, or
+            why it can't be done, as a note; at its right, how much (the amount clicked: a
+            slider), Do it and Cancel (the card's buttons), and At once, a checkbox as
+            Settings' are (a preference, hc.cfg.ACT_AT_ONCE: on, it's done as soon as it's
+            whole, see _settle). With words, only its words again (how much, changed: the
+            slider stays). Nothing being done, what to do, as a note. */
+        _renderSay: function(words = false) {
+            const self = this, el = self._els.say, d = self._doing;
+            if (self._opts.viewOnly) {
+                el.innerHTML = '';
+                return;
+            }
+            const s = d ? self._opts.verbs.say(d, self._sayPre) : null, pre = !!self._sayPre,
+                slot = part => !part.filled ? `<span class="hc-rag-hole${part.ask ? ' ask' : ''}">[${esc(part.text)}]</span>` :
+                    part.pre ? `<span class="hc-rag-pre">${esc(part.text)}</span>` :
+                    part.slot === 'amt' && !s.canAmount ? esc(part.text) :
+                    `<button type="button" class="hc-Btn underline hc-rag-ubtn" data-say="${part.slot === 'amt' ? 'amount' : 'clear'}"` +
+                    ` data-role="${part.slot}" title="${esc(i18n(part.slot === 'amt' ? 'tip-say-amount' : 'tip-say-clear'))}">` +
+                    `${esc(part.text)}</button>`,
+                // (After it: why it can't be, what it costs, or what to choose next)
+                after = !s ? '' : s.problem ? `<span class="bad">${esc(s.problem)}</span>` :
+                    s.complete ? (pre ? esc(i18n('say-cost', s.cost)) : '') : esc(i18n('say-pick')),
+                sent = s ? s.parts.map(part => part.slot ? slot(part) : esc(part.text)).join('') +
+                    (after ? ` <span class="hc-rag-note">${after}</span>` : '') : esc(i18n('say-idle'));
+            if (words) {
+                el.querySelector('.hc-rag-sent').innerHTML = sent;
+                return;
+            }
+            const done = !!s?.complete && !pre, once = !!pkg.cfg.ACT_AT_ONCE,
+                buttons = [
+                    ...done ? [this._btn('do', null, i18n('tip-say-do'), s.problem, {say:'do'}, i18n('btn-say-do', s.cost))] : [],
+                    ...s ? [this._btn('cancel', null, '', '', {say:'cancel'}, i18n('btn-cancel'))] : []
+                ];
+            el.innerHTML = `<div class="hc-rag-sent${s ? '' : ' hc-rag-note'}" title="${esc(s?.text ?? '')}">${sent}</div><div class="hc-rag-sayr">` +
+                (done && self._amountOpen && s.canAmount ? `<label class="hc-rag-ml"><span class="hc-rag-label">${esc(i18n('say-how-much'))}</span>` +
+                    `<input type="range" data-say="ml" min="1" max="${s.most}" step="1" value="${s.ml}"></label>` : '') +
+                (buttons.length ? buttonRow(buttons) : '') +
+                // (As Settings' checkboxes are: see SettingsDialog, myt's Checkbox)
+                `<div class="myt-Checkbox mytUnselectable hc-rag-once" tabindex="0" role="checkbox" aria-checked="${once}"` +
+                ` data-say="once" title="${esc(i18n('tip-say-once'))}"><i class="far ${once ? 'fa-check-square' : 'fa-square'}"></i>` +
+                ` ${esc(i18n('say-once'))}</div></div>`;
+        },
+        
+        /** @private The Action column's button for the thing key names (Maynard, 12-19):
+            what's being done lacking an end it could be (see RagdollControl's verbs, ends),
+            a button to choose it, saying what it would be ("Pour into", "Fill from"); off,
+            saying why, if it can't be just now; else nothing. */
+        _endBtn: function(key) {
+            const end = this._ends?.map.get(key), d = this._doing;
+            // (As the card's buttons are: Maynard, 12-19)
+            return !end || key === d.src || key === d.tgt ? '' :
+                `<button type="button" class="hc-Btn underline hc-rag-ubtn hc-rag-abtn${end.ok ? '' : ' disabled'}" data-end="${esc(key)}"` +
+                `${end.ok ? '' : ` title="${esc(end.text)}" aria-disabled="true"`}>${esc(end.label)}</button>`;
+        },
+        
+        /** @private Begins doing verb with the thing key names as its role end ('src' or
+            'tgt': a card's button, see _actionsOf); again, stops. */
+        _startVerb: function(verb, role, key) {
+            const d = this._doing;
+            this._doing = d && d.verb === verb && d[role] === key ? null : {verb, src:null, tgt:null, ml:null, [role]:key};
+            this._moving = null;
+            this._amountOpen = false;
+            this._settle();
+        },
+        
+        /** @private What's being done, changed: done at once, if it's whole, it can be, and
+            At once is on (see hc.cfg.ACT_AT_ONCE); else shown, to go on with. */
+        _settle: function() {
+            const d = this._doing, s = d ? this._opts.verbs.say(d) : null;
+            if (s?.complete && !s.problem && pkg.cfg.ACT_AT_ONCE) {
+                this._do();
+            } else {
+                this.refresh();
+            }
+        },
+        
+        /** @private Does what's being done (see RagdollControl's verbs, run), which shows
+            it all again. */
+        _do: function() {
+            const d = this._doing;
+            this._doing = null;
+            this._opts.verbs.run(d);
         },
         
         /** @private The top row: the load bar (see App.encumbranceShown), and the gold, "held
@@ -575,37 +722,48 @@
             (see _card), or that nothing's there. */
         _areaHexItem: function() {
             if (this._opts.viewOnly) return '';
-            const info = this._selB ? this._snap.items.get(this._selB.item) : null;
-            return info ? this._card(info) : note('rag-hex-none');
+            // (Its cell itself, selected: Maynard, 12-19)
+            const cell = this._selB?.cell ? this._snap.cells.get(this._hexSel) : null,
+                info = this._selB?.item != null ? this._snap.items.get(this._selB.item) : null;
+            return cell ? this._cellCard(cell) : info ? this._card(info) : note('rag-hex-none');
         },
         
         /** @private What's on the hex that's selected, each as a list, as the Inventory
-            dialog's sections (Maynard, 12-16): its ground (and what's to drink there, Drink
-            by its name), a chest or a shop, a piece of yours; what's selected of it lit up
-            (see _list). (No heading: what's selected shows that.) */
+            dialog's sections (Maynard, 12-16): its ground (its cell itself its first row:
+            Maynard, 12-19, see _cellRow; what's to drink there said under its name), a
+            chest or a shop, a piece of yours; what's selected of it lit up (see _list).
+            (No heading: what's selected shows that.) */
         _areaHexItems: function() {
-            const {_snap:snap} = this, {tips} = this._opts,
-                hex = snap.hexes.find(h => h.dir === this._hexSel);
+            const {_snap:snap} = this,
+                hex = snap.hexes.find(h => h.dir === this._hexSel),
+                // (Its cell, a thing itself: Maynard, 12-19, the first row of its ground's
+                // list; or of a list of its own, where there's none)
+                cell = hex ? snap.cells.get(hex.dir) : null;
             let html = '';
             if (!hex) return html;
+            // (Nothing to get at there: why; its cell under that, if it can be poured onto,
+            // a shut door's)
             if (!hex.sections.length) {
-                return note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out');
+                html += note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out');
+            }
+            if (cell && !cell.section) {
+                html += `<div class="hc-rag-sec"><div class="hc-rag-sech"><h3>${esc(cap(cell.where))}</h3></div>` +
+                    this._list([], {empty:null, lead:this._cellRow(cell)}) + '</div>';
             }
             for (const ref of hex.sections) {
-                const h = snap.holders.get(ref), src = h.source,
+                const h = snap.holders.get(ref), src = h.source, lead = cell?.section === ref ? this._cellRow(cell) : '',
                     key = h.shop || !h.place ? null : ref.startsWith('fixture:') || h.party ? 'holder:' + ref : 'hex:' + hex.dir;
-                html += `<div class="hc-rag-sec"><div class="hc-rag-sech"><h3>${esc(h.title)}</h3>` +
-                    (src ? this._btn('drinkFrom', null, tips.drinkFrom(src.title, src.ref), src.drink, {ref:src.ref}, i18n('btn-drink')) : '') +
-                    '</div>' + (src ? note(src.note) : '');
+                html += `<div class="hc-rag-sec"><div class="hc-rag-sech"><h3>${esc(h.title)}</h3></div>` + (src ? note(src.note) : '');
                 if (!h.open) {
                     html += note(h.note ?? 'inv-shut');
                 } else if (h.note) {
                     html += note(h.note, key);
-                } else if (h.place !== false || h.items.length) {
-                    // (Not under what's to drink where nothing can be put: a font's)
+                } else if (h.place !== false || h.items.length || lead) {
+                    // (Nothing said to be there under what's to drink where nothing can be
+                    // put, a font's; nor under its cell's row, if that's all)
                     html += this._list(h.items.map(id => snap.items.get(id)), {
-                        key, totals:h.totals, gold:!!h.gold, empty:!src || h.items.length ? 'inv-nothing' : null,
-                        pick:'b', chosen:this._selB?.item
+                        key, totals:h.totals, gold:!!h.gold, empty:(!src && !lead) || h.items.length ? 'inv-nothing' : null,
+                        pick:'b', chosen:this._selB?.item, lead
                     });
                 }
                 html += '</div>';
@@ -667,8 +825,10 @@
             names are in your pieces' color. Clicking a row selects it, as pick ('a', yours,
             see _selA; 'b', the hex's, see _selB) says; the thing chosen (its id) is lit up
             (Maynard, 12-16: as what's selected is on the doll), what it's in fainter, and
-            what's in it, if it's open, a little. */
-        _list: function(infos, {key = null, totals = null, gold = false, empty = 'inv-nothing', pick = null, chosen = null} = {}) {
+            what's in it, if it's open, a little. Its last column, Action (Maynard, 12-19),
+            has a button on each thing that could be the end what's being done lacks (see
+            _endBtn). lead: a row before the rest (a hex's cell: see _cellRow). */
+        _list: function(infos, {key = null, totals = null, gold = false, empty = 'inv-nothing', pick = null, chosen = null, lead = ''} = {}) {
             const sort = this._sort,
                 up = new Set(chosen != null ? this._ancestors(chosen) : []),
                 heading = (id, html, numeric) => {
@@ -679,8 +839,9 @@
                 };
             let html = `<div class="hc-rag-list"${key ? ` data-drop="${esc(key)}"` : ''}><div class="hc-rag-lhead">` +
                 heading('name', esc(i18n('inv-col-name')) + (totals?.count ? SEP + mono(totals.count) : '')) +
-                heading('weight', esc(totals?.weight ?? ''), true) + heading('volume', esc(totals?.volume ?? ''), true) + '</div>';
-            const n = {i:0},
+                heading('weight', esc(totals?.weight ?? ''), true) + heading('volume', esc(totals?.volume ?? ''), true) +
+                `<span class="hc-rag-hd act">${esc(i18n('inv-col-action'))}</span></div>` + lead;
+            const n = {i:lead ? 1 : 0},
                 add = (list, depth, inside) => {
                     for (const info of sortRows(list, sort)) {
                         const lit = info.id === chosen ? 'sel' : up.has(info.id) ? 'up' : inside ? 'in' : '';
@@ -717,7 +878,35 @@
                 `${itemIcon(info.icon, info.type)}${esc(info.label)}</span>` +
                 (info.count != null ? `<span class="count">${SEP}${esc(info.count)}</span>` : '') + '</span>' +
                 `<span class="num"${info.weightTip ? ` title="${esc(info.weightTip)}"` : ''}>${esc(info.weightText)}</span>` +
-                `<span class="num"${info.volumeTip ? ` title="${esc(info.volumeTip)}"` : ''}>${esc(info.volumeText)}</span></div>`;
+                `<span class="num"${info.volumeTip ? ` title="${esc(info.volumeTip)}"` : ''}>${esc(info.volumeText)}</span>` +
+                `<span class="act">${this._endBtn('item:' + id)}</span></div>`;
+        },
+        
+        /** @private A hex's cell as a row (cell: see RagdollControl's describe, cells;
+            Maynard, 12-19): its ground, to pour onto, and what lies there or a font there
+            holds, to take from ("Stream · water", how much of it; else "Ground"), first in
+            its hex's list. Clicked, it's selected (see _cellCard); its Action as a thing's. */
+        _cellRow: function(cell) {
+            const lit = this._selB?.cell === cell.key;
+            return `<div class="hc-rag-lrow cell${lit ? ' sel' : ''}" data-pick="b" data-cell="${esc(cell.key)}" tabindex="0"` +
+                `${lit ? ' aria-current="true"' : ''}><span class="name" style="padding-left:4px"><span class="hc-rag-nog"></span>` +
+                `<span class="label" title="${esc(cap(cell.where))}">${itemIcon(cell.liquid ? 'droplet' : 'granules', i18n('inv-ground-name'))}` +
+                `${esc(cell.label)}</span>${cell.liquid ? `<span class="count">${SEP}${esc(cell.liquid)}</span>` : ''}</span>` +
+                `<span class="num"></span><span class="num">${esc(cell.volumeText)}</span>` +
+                `<span class="act">${this._endBtn(cell.key)}</span></div>`;
+        },
+        
+        /** @private A hex's cell's card (see _cellRow), it selected: what it is and where,
+            what can be begun with it (see RagdollControl's verbs, starts: Fill from…,
+            Soak in…, Drink, Pour onto…, Wring onto…). */
+        _cellCard: function(cell) {
+            const d = this._doing;
+            return `<div class="hc-rag-card" data-card-cell="${esc(cell.key)}">` +
+                glyphHtml({color:null, icon:cell.liquid ? 'droplet' : 'granules'}, true) +
+                `<div class="hc-rag-head"><h3>${esc(cell.label)}</h3><div class="hc-rag-meta">` +
+                [cap(cell.where), cell.liquid ? i18n('say-amount', cell.volumeText, cell.liquid) : null].filter(Boolean).map(esc).join(' · ') +
+                '</div></div>' + buttonRow(this._opts.verbs.starts(cell.key).map(x => this._btn('verb', null, x.tip, x.problem,
+                    {verb:x.verb, role:x.role, key:cell.key}, x.label, !!d && d.verb === x.verb && d[x.role] === cell.key))) + '</div>';
         },
         
         /** @private Scrolls your list (the items area) to the thing id's row, and what's in
@@ -743,11 +932,10 @@
         /** @private The thing info's actions (see InventoryControl's rows): {take (Equip or
             Unequip, or Hold or Put away: Maynard, 12-15; with nowhere to put it away, the
             pack and the hands full, Drop in its place, if it has no Drop of its own; else
-            Take), uses ([Buy, Sell, Eat or Drink, Fill, Pour, Repair, Drink
-            from (a rag), Soak, Wring]: Fill and Soak with more than one place, and Pour and
-            Wring, choose where, see _choices), drop, move (Maynard, 12-15: then where it
-            goes, as dragging it there), collect}, each {action, tip, problem, data, text}, or
-            null. */
+            Take), uses ([Buy, Sell, Eat or Drink, what's done with it to something else
+            (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19, see _startVerb),
+            Repair]), drop, move (Maynard, 12-15: then where it goes, as dragging it
+            there), collect}, each {action, tip, problem, data, text, on}, or null. */
         _actionsOf: function(info) {
             const {tips} = this._opts, {id, label, stack, actions:a} = info,
                 one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),
@@ -775,16 +963,16 @@
                 const action = info.fluid ? 'drink' : 'eat';
                 out.uses.push(one(action, tips[action](label, id), a.consume));
             }
-            if (a.fill != null) {
-                out.uses.push(one(info.fillFrom.length > 1 ? 'choose:fill' : 'fill', tips.fill(label), a.fill, {}, i18n('btn-fill')));
+            // (What's done with it to something else, or with something else to it: Maynard,
+            // 12-19, see RagdollControl's verbs; lit while it's being done)
+            const d = this._doing, key = 'item:' + id;
+            for (const x of this._opts.verbs.starts(key)) {
+                out.uses.push({
+                    ...one('verb', x.tip, x.problem, {verb:x.verb, role:x.role, key}, x.label),
+                    on:!!d && d.verb === x.verb && d[x.role] === key
+                });
             }
-            if (a.pour != null) out.uses.push(one('choose:pour', tips.pour(label), a.pour, {}, i18n('btn-pour')));
             if (a.repair != null) out.uses.push(one('repair', tips.repair(label, id), a.repair));
-            if (a.suck != null) out.uses.push(one('suck', tips.suck(label, id), a.suck));
-            if (a.soak != null) {
-                out.uses.push(one(info.soakFrom.length > 1 ? 'choose:soak' : 'soak', tips.soak(label), a.soak, {}, i18n('btn-soak')));
-            }
-            if (a.wring != null) out.uses.push(one('choose:wring', tips.wring(label), a.wring, {}, i18n('btn-wring')));
             if (a.drop != null) out.drop = one('drop', tips.drop(label, stack), a.drop);
             if (!info.innate && a.buy == null && !info.isLiquid) {
                 out.move = one('move', i18n('tip-rag-move', label), '', {},
@@ -801,21 +989,19 @@
             yours or on the hex: what it is and where; its actions (see _actionsOf: Maynard,
             12-16, all of them, the lists having none; as the list's were, underlined,
             between separators, those that had icons with them, Auto-collect and Move lit
-            while they're on), and where to choose, if it's choosing (Maynard, 12-16: under
-            its name, so they show in a short area); then what it's like. */
+            while they're on, and what's being done with it); then what it's like. */
         _card: function(info) {
             const {id, label} = info,
                 // (Viewing only, nothing to do with it)
                 acts = this._opts.viewOnly ? {uses:[]} : this._actionsOf(info),
                 meta = [info.where, info.weightText, info.volumeText, info.type].filter(Boolean).map(esc).join(' · '),
-                on = x => x.action === 'collect' ? !!info.autocollect : x.action === 'move' && this._moving === id;
+                on = x => x.action === 'collect' ? !!info.autocollect : x.action === 'move' ? this._moving === id : !!x.on;
             // (Its glyph dragged as its row is: Maynard, 12-16; what's in a shop, to buy it)
             return `<div class="hc-rag-card" data-card="${id}">${glyphHtml(info.glyph, true, info.innate ? null : id)}` +
                 '<div class="hc-rag-head">' +
                 `<h3${info.misfit ? ' class="bad"' : ''}>${esc(cap(info.name))}</h3><div class="hc-rag-meta">${meta}</div></div>` +
                 buttonRow([acts.take, ...acts.uses, acts.drop, acts.collect, acts.move].filter(Boolean)
                     .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, on(x)))) +
-                (this._choosing?.id === id ? this._choices(info) : '') +
                 (info.description ? `<p>${esc(info.description)}</p>` : '') +
                 (info.liquidText ? `<p class="hc-rag-note">${esc(i18n('rag-holds', info.liquidText))}</p>` : '') +
                 (info.misfit ? `<p class="bad">${esc(info.misfit)}</p>` : '') +
@@ -824,18 +1010,9 @@
                 '</div>';
         },
         
-        /** @private Where to fill the thing info is from, soak it in, pour it into or wring
-            it out into (see RagdollControl's choices), a button each, and Cancel. */
-        _choices: function(info) {
-            const {action} = this._choosing;
-            return `<span class="hc-rag-choose">${esc(i18n('rag-choose-' + action))}</span>` + buttonRow([
-                ...this._opts.choices(action, info.id).map(c => this._btn(c.action, info.id, c.tip, c.problem, {ref:c.ref ?? ''}, c.label)),
-                this._btn('unchoose', null, '', '', {}, i18n('btn-cancel'))
-            ]);
-        },
-        
-        /** @private An action's button (action: as onAction's; 'choose:<action>' to choose
-            where; 'dropTo', to drop it on a target, data.to; 'move', Move), for the thing
+        /** @private An action's button (action: as onAction's; 'verb', to begin doing
+            data.verb with the thing data.key names as its data.role end; 'dropTo', to drop
+            it on a target, data.to; 'move', Move), for the thing
             id, with tip, or problem if it can't be done (then it's disabled), and text (else
             the action's label): underlined, as the list's were (Maynard, 12-16), its icon
             first, if it has one (see ICONS), and lit if on. */
@@ -862,8 +1039,10 @@
                 h = this._opts.viewOnly ? lay.dollH : lay.h,
                 // (The room the sheet's page gives it: see fitTo)
                 width = this._room.width,
-                {left, stage, canvas:cv, hits} = this._els,
-                room = Math.max(160, this._room.height - 2 * padding),
+                {left, stage, canvas:cv, hits, say} = this._els,
+                // (The sentence over it all, as high whatever it says: see index.html)
+                over = say.offsetHeight ? say.offsetHeight + SAY_GAP : 0,
+                room = Math.max(160, this._room.height - 2 * padding - over),
                 scale = Math.max(MIN_SCALE, Math.min(1, (width - RIGHT_MIN - 3 * padding) / lay.w)),
                 cw = Math.round(lay.w * scale), ch = Math.round(h * scale),
                 above = left.offsetHeight - stage.offsetHeight;
@@ -878,7 +1057,7 @@
             // (The areas, beside the rest, each scrolling on its own: see index.html)
             const inner = Math.max(left.offsetHeight, room);
             this._els.right.style.height = inner + 'px';
-            this._host.setHeight(inner + 2 * padding);
+            this._host.setHeight(inner + over + 2 * padding);
         },
         
         /** @private Draws the doll and the hexes, and again each frame while anything's
@@ -893,7 +1072,10 @@
         /** @private Paints a frame; returns whether anything's still on its way. */
         _paint: function() {
             const self = this,
-                {_snap:snap, _lay:lay, _size:size, _ctx:ctx, _fb:fb, _hover:hover, _disp:disp} = self,
+                {_snap:snap, _lay:lay, _size:size, _ctx:ctx, _hover:hover, _disp:disp} = self,
+                // (Where what's dragged or moved can go; else where what could be the end
+                // what's being done lacks is: Maynard, 12-19, see refresh)
+                fb = self._fb ?? self._endFb,
                 cv = self._els.canvas,
                 style = getComputedStyle(self._root),
                 css = name => style.getPropertyValue(name).trim(),
@@ -1253,7 +1435,7 @@
             (or Esc). */
         _startMove: function(id) {
             this._moving = id;
-            this._choosing = null;
+            this._doing = null;
             this.refresh();
         },
         
@@ -1448,7 +1630,7 @@
         _click: function(e) {
             const self = this;
             if (self._swallow) return;
-            const el = e.target.closest('button, [data-drop], [data-pick]');
+            const el = e.target.closest('button, [data-say], [data-drop], [data-pick]');
             if (!el || !self._root.contains(el)) return;
             const d = el.dataset;
             // (Moving: what's clicked, if it's a target, is where it goes; a row that isn't,
@@ -1464,8 +1646,35 @@
             if (el.classList.contains('disabled')) return;
             // (Viewing only, it's only selected, opened and sorted)
             if (self._opts.viewOnly && (d.fit || d.act || d.hex != null)) return;
-            // (What could go in an empty box, first: it has the box's ref too)
-            if (d.fit) {
+            // (What's being done: its sentence's buttons, and the Action column's: Maynard,
+            // 12-19, see _renderSay)
+            if (d.say) {
+                const doing = self._doing;
+                if (d.say === 'do') {
+                    self._do();
+                } else if (d.say === 'once') {
+                    // (At once, or not: a preference, see hc.cfg.ACT_AT_ONCE)
+                    pkg.settings.set('actAtOnce', !pkg.cfg.ACT_AT_ONCE);
+                    self._renderSay();
+                    self._root.querySelector('[data-say="once"]')?.focus({preventScroll:true});
+                } else if (d.say === 'cancel') {
+                    self._doing = null;
+                    self.refresh();
+                } else if (d.say === 'clear') {
+                    doing[d.role] = null;
+                    doing.ml = null;
+                    self._amountOpen = false;
+                    self.refresh();
+                } else if (d.say === 'amount') {
+                    self._amountOpen = !self._amountOpen;
+                    self._renderSay();
+                }
+            } else if (d.end) {
+                self._doing[self._ends.role] = d.end;
+                self._doing.ml = null;
+                self._amountOpen = false;
+                self._settle();
+            } else if (d.fit) {
                 self._moveTo(+d.fit, 'slot:' + d.box, e.shiftKey);
             } else if (d.box) {
                 // (What's in it, if anything is, its row shown: Maynard, 12-16)
@@ -1476,19 +1685,17 @@
                 } else {
                     self._selA = {box:d.box};
                 }
-                self._choosing = null;
                 self.refresh();
             } else if (d.pick) {
                 if (d.pick === 'a') {
                     self._selA = {item:+d.item};
                 } else {
-                    self._selB = {item:+d.item};
+                    // (A hex's cell itself, or something there)
+                    self._selB = d.cell ? {cell:d.cell} : {item:+d.item};
                 }
-                self._choosing = null;
                 self.refresh();
             } else if (d.hex != null) {
                 self._hexSel = +d.hex;
-                self._choosing = null;
                 self.refresh();
             } else if (d.act) {
                 self._act(d.act, d.id != null ? +d.id : null, d, e.shiftKey);
@@ -1523,17 +1730,6 @@
             self._reveal = id;
         },
         
-        /** @private Scrolls the area what to choose is in (see _choices) as little as it
-            can to show it (Maynard, 12-16: a card's area is short), its words first. */
-        _revealChoices: function() {
-            const words = this._root.querySelector('.hc-rag-choose'), area = words?.closest('.hc-rag-area');
-            if (!area) return;
-            const a = area.getBoundingClientRect(), top = words.getBoundingClientRect().top,
-                bottom = (words.nextElementSibling ?? words).getBoundingClientRect().bottom,
-                end = a.top + area.clientHeight;
-            if (bottom > end) area.scrollTop += Math.min(bottom - end, top - a.top);
-        },
-        
         /*  Selects the thing id, wherever it is: yours (as clicking its row does, what it's
             in opened, and scrolled to), or on a hex round the piece (that hex selected, what
             it's in opened). Returns whether it's there to select. */
@@ -1551,7 +1747,6 @@
                 self._hexSel = dir;
                 self._selB = {item:id};
             }
-            self._choosing = null;
             self.refresh();
             return true;
         },
@@ -1567,13 +1762,8 @@
                 } else {
                     self._startMove(id);
                 }
-            } else if (action === 'unchoose') {
-                self._choosing = null;
-                self.refresh();
-            } else if (action.startsWith('choose:')) {
-                self._choosing = {action:action.slice(7), id};
-                self.refresh();
-                self._revealChoices();
+            } else if (action === 'verb') {
+                self._startVerb(data.verb, data.role, data.key);
             } else if (action === 'dropTo') {
                 self._moveTo(id, data.to, all);
             } else if (['take', 'drop', 'buy', 'sell'].includes(action)) {
@@ -1593,19 +1783,19 @@
                 }
             } else {
                 const ref = data.ref === '' || data.ref == null ? null : /^\d+$/.test(data.ref) ? +data.ref : data.ref;
-                self._choosing = null;
                 opts.onAction(action, id, ref);
             }
         },
         
-        /*  Esc (see CharacterSheet): while dragging, moving or choosing where, stops that
-            and returns true; else false (the sheet closes). */
+        /*  Esc (see CharacterSheet): while dragging, moving or doing something that isn't
+            whole yet (see _renderSay), stops that and returns true; else false (the sheet
+            closes). */
         escape: function() {
-            const busy = !!(this._drag || this._moving != null || this._choosing);
+            const busy = !!(this._drag || this._moving != null || this._doing);
             if (busy) {
                 this._endDrag();
                 this._moving = null;
-                this._choosing = null;
+                this._doing = null;
                 this._fb = null;
                 this.refresh();
             }

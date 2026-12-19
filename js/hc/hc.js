@@ -213,6 +213,10 @@
             // Whether the combat log shows (a preference; K toggles it).
             COMBAT_LOG:true,
             
+            // Whether the Inventory does an action as soon as it's said whole (a preference;
+            // see Ragdoll.js, its sentence: Maynard, 12-19), or waits for Do it.
+            ACT_AT_ONCE:true,
+            
             // Whether the info panel lists the goals of the maps in play the selected piece
             // isn't on (a preference), as well as its own map's.
             OTHER_MAPS_GOALS:false,

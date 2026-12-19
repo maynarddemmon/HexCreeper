@@ -3,7 +3,7 @@
     
     /*  The board's modes: what the selected piece is choosing a cell (or a piece) for on
         the board, one at a time (V.mode: {id, ...its own}, or null: see View.js), started
-        from the piece's menu (see App.js: menuItems), Throw or the Inventory (Pour), and
+        from the piece's menu (see App.js: menuItems) or Throw, and
         ended by Esc, by a click, or by another starting. Each is here by its id, with what
         it does:
             status(sel, mode)    what the status line says while it's on (see StatusText.js)
@@ -148,19 +148,6 @@
                 if (game.shovelSources(sel).some(q => sameCell(q, c))) V.mode = {id:'shovel', from:{x:c.x, y:c.y}};
                 return false;
             }
-        },
-        
-        // Pour: where the selected piece pours out what's in item itemId (a flask: see
-        // Flasks.pourTargets), or with wring, wrings it out (a rag or sponge: see
-        // Absorbents.wringTargets): its own cell or one next to it
-        pour:{
-            status:(sel, mode) => {
-                const it = sel ? game.reachItem(sel, mode.itemId)?.item : null;
-                return i18n(mode.wring ? 'status-wring' : 'status-pour', game.itemName(it ?? {kind:''}));
-            },
-            cells:(sel, mode) => mode.wring ? game.wringTargets(sel, mode.itemId).cells : game.pourTargets(sel, mode.itemId),
-            click:(sel, c, mode) => mode.wring ? game.playerWring(sel, mode.itemId, {x:c.x, y:c.y}) :
-                game.playerPour(sel, mode.itemId, c.x, c.y)
         }
     };
 })(hc);

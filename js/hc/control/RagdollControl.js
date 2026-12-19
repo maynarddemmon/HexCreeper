@@ -14,6 +14,15 @@
     const {I18N:{get:i18n}} = myt,
         {view:V, Slots} = pkg,
         {game} = V,
+        {VERBS, cellKey} = pkg.verbs,
+        
+        // What can be begun with a kind of thing (see Verbs.verbThing), on its card: each
+        // [verb, the end it would be] (Maynard, 12-19)
+        STARTS = {
+            flask:[['pour', 'src'], ['fill', 'tgt'], ['drink', 'src']],
+            absorbent:[['soak', 'tgt'], ['wring', 'src'], ['drink', 'src']],
+            cell:[['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt']]
+        },
         
         // A box's name, by its slot's id, where it isn't what's after the dot (or before
         // it, for "x.*": "chest"); Maynard, 12-15: a hand's are "holding", "worn" and
@@ -63,6 +72,67 @@
         let snap = null;
         
         const
+            // ---- Verbs' words (Maynard, 12-19: see the verbs below, and Verbs.js) ----
+            /*  The end act (see verbs) still lacks, 'src' or 'tgt', or null. */
+            askOf = act => !act.src ? 'src' : VERBS[act.verb]?.tgt && !act.tgt ? 'tgt' : null,
+            
+            /*  Where a hex is from p, in words (dir: see DIRS): "under you", "east of you". */
+            ofYou = dir => dir < 0 ? i18n('say-of-here') : i18n('say-of', i18n('dir-' + dir)),
+            
+            /*  The hex of the cell key names ('cell:x,y'), or null. */
+            hexOf = key => snap?.hexes.find(h => cellKey(h.x, h.y) === key) ?? null,
+            
+            /*  What the cell key names is called, as something to take liquid from: what
+                lies there's, or its font's ("stream", "font"), else "ground". */
+            cellName = key => {
+                const h = hexOf(key), at = h ? game.fluidAt(h.x, h.y, true) : null;
+                return (at ? at.name : i18n('inv-ground-name')).toLowerCase();
+            },
+            
+            /*  The thing key names, as its sentence says it, which tells two of a kind apart
+                (Maynard, 12-19: two canteens): an item, where it is ("the canteen in your
+                backpack", "the flask in your right hand", "the flask on the goblin corpse
+                north-east of you", "the vial in the chest west of you"); a cell, what's
+                there to take from, as a source ("the stream east of you"), or its ground,
+                as a target ("the ground east of you"). */
+            phrase = (key, role) => {
+                if (key.startsWith('cell:')) {
+                    const h = hexOf(key), where = h ? ofYou(h.dir) : '';
+                    return role === 'src' ? i18n('say-the', cellName(key), where) : i18n('say-ground', where);
+                }
+                const info = snap?.items.get(+key.slice(5));
+                if (!info) return '';
+                // (Two said the same, both canteens in the same pack: what's in each too,
+                // "the canteen in your backpack (0.9 L water)", "... (empty)")
+                const said = placeOf(info),
+                    twin = [...snap.items.values()].some(x => x !== info && x.kind === info.kind && placeOf(x) === said);
+                return twin && info.flask ? i18n('say-holding', said, info.liquidText ?? i18n('say-empty')) : said;
+            },
+            
+            /*  Where the item info is of is, as phrase says it. */
+            placeOf = info => {
+                const it = info.item, name = game.itemName(it),
+                    parent = typeof info.parent === 'number' ? snap.items.get(info.parent)?.item : null,
+                    inside = parent ? game.itemName(parent) : '';
+                let retval;
+                if (info.mine) {
+                    const on = it.at?.length ? Slots.parse(it.at[0]).owner : null;
+                    retval = on?.startsWith('item:') ? i18n('say-on-your', name, inside) :
+                        it.at?.length ? i18n(it.held || game.inHand(it) ? 'say-in-your' : 'say-on-your', name, game.slotLabel(it)) :
+                        parent ? i18n('say-in-your', name, inside) : i18n('say-your', name);
+                } else {
+                    const top = String(info.top), where = ofYou(snap.holders.get(info.top)?.dir ?? -1),
+                        [fx, fy] = top.startsWith('fixture:') ? top.slice(8).split(',').map(Number) : [],
+                        fixture = fx != null ? game.fixtureAt(fx, fy) : null;
+                    // (What's worn on something, or on what's left of a creature: on it)
+                    retval = parent ? i18n(it.at?.length || game.itemKind(parent).category === 'remains' ? 'say-on-the' : 'say-in-the',
+                            name, inside, where) :
+                        fixture ? i18n('say-in-the', name, game.fixtureType(fixture).name.toLowerCase(), where) :
+                        i18n('say-on-ground', name, where);
+                }
+                return retval;
+            },
+            
             /*  Where the item a row is for is, in words (top: the section's ref it's in;
                 parent: the item it's in, if any; title: that section's title): "on your
                 right hand", "held, left hand", "on the leather belt", "in the backpack",
@@ -160,7 +230,27 @@
                 }
                 // (A character being created, only to see, isn't anywhere: no hexes)
                 const hexes = opts.viewOnly ? [] : hexesOf(holders), doll = dollOf(items);
-                snap = {doll, hexes, items, holders, sources};
+                snap = {doll, hexes, items, holders, sources, cells:new Map()};
+                // Each hex's cell, as a thing (Maynard, 12-19: its ground, to pour onto, and
+                // what lies there or a font there holds, to take from; see Verbs.verbThings),
+                // by its hex's dir: {key, dir, label ("Ground", or what's there to take from:
+                // "Stream"), liquid (that, in words: "water"), volumeText (how much), where
+                // (as its sentence says it: see phrase), section (the ref of the hex's
+                // section it's shown in: its ground's, or none)}
+                const things = opts.viewOnly ? [] : game.verbThings(p);
+                for (const h of hexes) {
+                    const key = cellKey(h.x, h.y);
+                    // (Not where nothing's to be got at: a door that's shut, in the way)
+                    if (!h.reach || !things.some(t => t.key === key)) continue;
+                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p)) : null,
+                        ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y;
+                    snap.cells.set(h.dir, {
+                        key, dir:h.dir, label:at ? at.name : i18n('inv-ground-name'),
+                        liquid:at ? game.liquidName(game.liquidOfShares(at.shares, 1)) : null,
+                        volumeText:at ? pkg.formatVolume(at.ml) : '',
+                        where:phrase(key, at ? 'src' : 'tgt'), section:h.sections.includes(ref) ? ref : null
+                    });
+                }
                 return snap;
             },
             
@@ -508,64 +598,99 @@
                     ['', 'ap'].includes(game.equipAtProblem(p, x.id, ref)))
                 .slice(0, 8).map(x => x.id),
             
-            /*  Where the thing id could be filled from, soaked in, poured into or wrung out
-                into (action: 'fill', 'soak', 'pour', 'wring'), each a choice: [{label,
-                problem (why it can't, in words, or ''), tip, action, ref (see onAction)}]. */
-            choices:(action, id) => {
-                const info = snap?.items.get(id), out = [];
-                if (!info) return out;
-                const {label} = info,
-                    flasks = [...snap.items.values()].filter(x => x.flask && x.id !== id && !x.corpse),
-                    sourceTitle = ref => snap.sources.get(ref)?.title ?? '';
-                if (action === 'fill') {
-                    for (const ref of info.fillFrom) {
-                        out.push({
-                            label:sourceTitle(ref), problem:opts.fillProblem(id, ref),
-                            tip:opts.tips.fillFrom(label, sourceTitle(ref)), action:'fill', ref
+            /*  Verbs (Maynard, 12-19: see Verbs.js): what's done with one thing to another,
+                begun from either end, said as a sentence as it's chosen (see Ragdoll's
+                _renderSay), what could be its other end asked of everything in reach (its
+                Action column). A thing's key is 'item:<id>' or 'cell:<x>,<y>'; what's being
+                done is act, {verb, src, tgt (the keys of its ends, null till chosen), ml (how
+                much, if it's been changed)}. */
+            verbs:{
+                /*  What can be begun with the thing key names, for its card: [{verb, role
+                    (the end it would be: 'src', 'tgt'), label, tip, problem (why it can't,
+                    in words, or '')}]. */
+                starts:key => {
+                    const thing = game.verbThing(p, key);
+                    return !thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
+                        .map(([verb, role]) => {
+                            // (A cell, to pour onto: its ground; to take from, what's there)
+                            const name = thing.item ? game.itemName(thing.item) :
+                                    role === 'tgt' ? i18n('inv-ground-name').toLowerCase() : cellName(key),
+                                tip = verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}`, name) :
+                                    thing.kind === 'flask' ? opts.tips.drink(name, thing.item.id) :
+                                    thing.kind === 'absorbent' ? opts.tips.suck(name, thing.item.id) :
+                                    opts.tips.drinkFrom(phrase(key, 'src'), 'source:' + thing.x + ',' + thing.y);
+                            return {
+                                verb, role, label:i18n(`btn-verb-${verb}-${role}`), tip,
+                                problem:why(game.verbProblem(p, verb, role === 'src' ? key : null, role === 'tgt' ? key : null))
+                            };
+                        });
+                },
+                
+                /*  What could be the end act still lacks: {role ('src' or 'tgt'), map (each
+                    thing's key → {ok, text (why it can't be, in words), label (its
+                    button's: "Pour into", "Fill from")})}; or null if it lacks none. */
+                ends:act => {
+                    const ask = askOf(act);
+                    if (!ask) return null;
+                    const map = new Map();
+                    for (const e of game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)) {
+                        map.set(e.key, {
+                            ok:!e.problem, text:why(e.problem),
+                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && e.thing.kind === 'cell' ? '-cell' : ''))
                         });
                     }
-                } else if (action === 'soak') {
-                    for (const ref of info.soakFrom) {
-                        const flask = ref.startsWith('flask:') ? snap.items.get(+ref.slice(6)) : null,
-                            from = flask ? flask.label : sourceTitle(ref);
-                        out.push({label:from, problem:opts.soakProblem(id, ref), tip:opts.tips.soakFrom(label, from), action:'soak', ref});
-                    }
-                } else if (action === 'pour') {
-                    // (Every other flask, saying why it can't, if it can't: full, say)
-                    for (const flask of flasks) {
-                        out.push({
-                            label:flask.label, problem:opts.pourProblem(id, flask.id),
-                            tip:opts.tips.pourInto(label, flask.label), action:'pourInto', ref:flask.id
-                        });
-                    }
-                    // (The ground of every cell it could be poured out on, those where nothing
-                    // can be put too: a chest's, Maynard, 12-13; see Flasks.pourTargets)
-                    const around = game.neighbors(p.x, p.y);
-                    for (const c of game.pourTargets(p, id)) {
-                        const dir = c.x === p.x && c.y === p.y ? -1 : around.findIndex(([x, y]) => x === c.x && y === c.y),
-                            ref = dir < 0 ? 'ground' : 'near:' + c.x + ',' + c.y;
-                        out.push({
-                            label:snap.hexes.find(h => h.dir === dir)?.label ?? '', problem:opts.pourProblem(id, ref),
-                            tip:opts.tips.pourHere(label), action:'pourHere', ref
-                        });
-                    }
-                    out.push({
-                        label:i18n('rag-on-board'), problem:opts.pourProblem(id, null), tip:opts.tips.pourGround(label),
-                        action:'pour', ref:null
-                    });
-                } else if (action === 'wring') {
-                    for (const flask of flasks) {
-                        out.push({
-                            label:flask.label, problem:opts.wringProblem(id, flask.id),
-                            tip:opts.tips.wringInto(label, flask.label), action:'wring', ref:flask.id
-                        });
-                    }
-                    out.push({
-                        label:i18n('rag-on-board'), problem:opts.wringProblem(id, null), tip:opts.tips.wringGround(label),
-                        action:'wringGround', ref:null
-                    });
+                    return {role:ask, map};
+                },
+                
+                /*  act as a sentence, or as it would be with the thing pre names as the end
+                    it lacks (a button of the Action column's, pointed at): {parts (in
+                    order: {text}, or a slot's, {slot ('src', 'tgt', 'amt'), text, filled, ask
+                    (it's the end to choose next), pre (it's only pointed at)}), text (all
+                    of it), ask (the end to choose next, or null), complete (both ends
+                    chosen), problem (why it can't be done as it
+                    is, in words, or ''), cost (its action points, in words, if it's
+                    complete), most and ml (milliliters: the most it could move, and how much
+                    it would), canAmount (how much can be changed)}; or null if what it names
+                    isn't there any more. */
+                say:(act, pre = null) => {
+                    const def = VERBS[act.verb], ask = askOf(act),
+                        a = pre && ask ? {...act, [ask]:pre, ml:null} : act,
+                        gone = key => !!key && !game.verbThing(p, key);
+                    if (!def || gone(a.src) || gone(a.tgt)) return null;
+                    const complete = !!a.src && (!def.tgt || !!a.tgt),
+                        amount = a.src ? game.verbAmount(p, a.verb, a.src, a.tgt) : null,
+                        most = amount?.most ?? 0, ml = Math.max(0, Math.min(most, a.ml ?? most)),
+                        slot = (role, hole) => a[role] ?
+                            {slot:role, text:phrase(a[role], role), filled:true, pre:!!pre && ask === role} :
+                            {slot:role, text:i18n(hole), filled:false, ask:ask === role},
+                        fills = {
+                            amt:{slot:'amt', filled:true, pre:!!pre, text:amount && ml > 0 ? i18n('say-amount',
+                                pkg.formatVolume(game.itemKind(amount.liquid).volume * ml), game.liquidName(amount.liquid)) :
+                                i18n('say-nothing')},
+                            src:slot('src', 'say-something'),
+                            tgt:slot('tgt', a.verb === 'pour' || a.verb === 'wring' ? 'say-somewhere' : 'say-something'),
+                            prep:{text:i18n(!a.tgt ? 'say-prep' : a.tgt.startsWith('cell:') ? 'say-onto' : 'say-into')}
+                        },
+                        // (Its words, by what's known: without a source, or a rag's without
+                        // both ends, no amount yet)
+                        key = 'say-' + a.verb + (!a.src || (a.verb === 'soak' && !a.tgt) ? '-open' : ''),
+                        parts = i18n(key).split(/(\{\w+\})/).filter(Boolean)
+                            .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part});
+                    return {
+                        parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
+                        ask:askOf(a), complete, problem:complete ? why(game.verbProblem(p, a.verb, a.src, a.tgt)) : '',
+                        cost:complete ? cost(game.verbCost(p, a.verb, a.src, a.tgt)) : '',
+                        most:Math.floor(most), ml:Math.round(ml), canAmount:complete && !pre && !!def.tgt && most >= 2
+                    };
+                },
+                
+                /*  Does act (see Verbs.playerVerb), if it can; returns whether it did. */
+                run:act => {
+                    const done = game.playerVerb(p, act.verb, act.src, act.tgt ?? null, act.ml ?? null);
+                    if (done) afterTurn();
+                    afterAction();
+                    return done;
                 }
-                return out;
             }
         };
     };

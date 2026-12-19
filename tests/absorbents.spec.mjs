@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, readData, cellOnPage, T, invRow, invBtn, pick} from './helpers.mjs';
+import {startGame, clearBoard, readData, T, invRow, pick, verbBtn, endBtn, said, hexBtn} from './helpers.mjs';
 
 /*  Rags and sponges: soaking them in a liquid, wringing them out, drinking from them, and
     what they're soaked with drying. See js/hc/model/Absorbents.js. */
@@ -160,37 +160,55 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
     });
     await page.keyboard.press('i');
     // (A puddle too thin to drink from: its hex's section says so)
-    await page.locator('[data-hex="1"]').click();
+    await hexBtn(page, 1).click();
     await expect(page.getByText(T('inv-source-shallow', 'water'))).toBeVisible();
-    // (The rag's card: one place to soak it, so no asking; Wring once it's wet)
+    // (The rag's card: Soak; dry, Wring out and Drink are off, saying why)
     await pick(page, ids.rag);
-    const rag = action => invBtn(page, ids.rag, action),
-        choice = (action, ref) => page.locator(`.hc-rag-card[data-card="${ids.rag}"] [data-act="${action}"][data-ref="${ref}"]`);
-    await expect(rag('choose:wring')).toHaveCount(0);
+    const rag = verb => verbBtn(page, verb),
+        // Soaks it in the puddle, east: begun from the rag, the puddle's cell chosen
+        fromPuddle = async () => {
+            await rag('soak').click();
+            await endBtn(page, 'cell:1,0').click();
+        };
+    await expect(rag('wring')).toHaveClass(/disabled/);
+    await expect(rag('wring')).toHaveAttribute('title', T('inv-why-wrung'));
+    await expect(rag('drink')).toHaveClass(/disabled/);
     await rag('soak').click();
+    await expect(said(page)).toContainText('Soak your rag in [something].');
+    // (Not the canteen, empty: its button's off)
+    await expect(endBtn(page, ids.canteen)).toHaveClass(/disabled/);
+    await endBtn(page, 'cell:1,0').hover();
+    await expect(said(page)).toContainText('Soak your rag in the wet floor east of you, taking up 0.1 L of water.');
+    await endBtn(page, 'cell:1,0').click();
     await expect(invRow(page, ids.rag)).toContainText('rag (wet)');
-    // Wring asks where to: the canteen, or the ground
-    await rag('choose:wring').click();
-    await expect(page.getByText(T('rag-choose-wring'))).toBeVisible();
-    await choice('wring', ids.canteen).click();
+    // Wring out: where to, the canteen, or a hex's ground
+    await rag('wring').click();
+    await expect(said(page)).toContainText('Wring 0.08 L of water out of your rag (wet) into or onto [somewhere].');
+    await expect(endBtn(page, ids.canteen)).toHaveText(T('btn-end-wring-tgt'));
+    await expect(endBtn(page, 'cell:1,0')).toHaveText(T('btn-end-wring-tgt-cell'));
+    await endBtn(page, ids.canteen).click();
     expect(await page.evaluate(id => hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item.inventory.items[0].count,
         ids.canteen)).toBeCloseTo(80, 6);
-    // (Now the canteen's a liquid to soak it in too: Soak asks where)
-    const fromPuddle = async () => {
-        await rag('choose:soak').click();
-        await expect(page.getByText(T('rag-choose-soak'))).toBeVisible();
-        await expect(choice('soak', 'flask:' + ids.canteen)).toBeVisible();
-        await choice('soak', 'source:1,0').click();
-    };
+    // (Now the canteen's a liquid to soak it in too; and begun from the puddle, the rag's
+    // to choose)
+    await rag('soak').click();
+    await expect(endBtn(page, ids.canteen)).not.toHaveClass(/disabled/);
+    await page.keyboard.press('Escape');
+    await page.locator('.hc-rag-area.hex-items .hc-rag-lrow.cell').click();
+    await verbBtn(page, 'soak', 'hex-item').click();
+    await expect(said(page)).toContainText('Soak [something] in the wet floor east of you.');
+    await expect(endBtn(page, ids.rag)).toHaveText(T('btn-end-soak-tgt'));
+    await endBtn(page, ids.rag).click();
+    await expect(invRow(page, ids.rag)).toContainText('rag (wet)');
+    // Drink, from the rag
+    await rag('drink').click();
     await fromPuddle();
-    await rag('suck').click();
-    await fromPuddle();
-    await rag('choose:wring').click();
-    await page.locator('[data-act="wringGround"]').click();
-    await expect(page.getByText(T('status-wring', 'rag (wet)'))).toBeVisible();
-    await page.evaluate(() => hc.app.centerOn(false));
-    await page.mouse.click(...await cellOnPage(page, 0, 1));
-    await expect(page.getByText(T('status-wring', 'rag (wet)'))).toHaveCount(0);
+    // Onto the ground, south-east, (0, 1)
+    await rag('wring').click();
+    await hexBtn(page, 2).click();
+    await endBtn(page, 'cell:0,1').hover();
+    await expect(said(page)).toContainText('onto the ground south-east of you.');
+    await endBtn(page, 'cell:0,1').click();
     expect(await page.evaluate(() => Math.round(hc.app.game.mixAt(0, 1).water))).toBe(80);
 });
 
