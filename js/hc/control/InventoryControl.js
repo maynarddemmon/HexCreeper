@@ -85,8 +85,10 @@
                         // (Filling and pouring out what holds fluids, soaking and wringing out a
                         // rag, and drinking from either, aren't here: Maynard, 12-19, they're
                         // verbs, begun from either end; see Verbs.js, and RagdollControl's verbs)
-                        // What wears that it carries, worn, can be repaired (see Repair.js).
-                        if (carried && !party && !viewOnly && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE) {
+                        // What wears that it carries, worn, can be repaired (see Repair.js), if it
+                        // can use the skill for it (Maynard, 12-20: not offered untrained).
+                        if (carried && !party && !viewOnly && game.isDurable(it) && game.durabilityOf(it) < pkg.durability.WHOLE &&
+                            game.canUseSkill(p, game.repairSkillOf(it))) {
                             actions.repair = why(game.repairProblem(p, it.id));
                         }
                         // (Eating and drinking aren't here either: Maynard, 12-19, they're verbs,

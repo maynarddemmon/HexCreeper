@@ -165,34 +165,32 @@
 			"worn":"defense"
 		},
 		
-		// Survival
+		// Survival (Maynard, 12-20: Harvesting, Butchering, Camping, Cooking and First Aid
+		// only trained, so a character's skills set it apart, and a party's members can
+		// have a role apart from fighting)
 		"harvesting":{
 			"name":"Harvesting",
 			"description":"Finding and gathering what grows: mushrooms, moss, roots.",
 			"group":"survival",
-			"abilityExpr":"wis",
-			"useUntrained":true
+			"abilityExpr":"wis"
 		},
 		"butchering":{
 			"name":"Butchering",
 			"description":"Getting meat, hide and the rest from a carcass.",
 			"group":"survival",
-			"abilityExpr":"dex",
-			"useUntrained":true
+			"abilityExpr":"dex"
 		},
 		"camping":{
 			"name":"Camping",
 			"description":"Making a safe, dry place to rest.",
 			"group":"survival",
-			"abilityExpr":"wis",
-			"useUntrained":true
+			"abilityExpr":"wis"
 		},
 		"cooking":{
 			"name":"Cooking",
 			"description":"Making food better, and safer, to eat.",
 			"group":"survival",
-			"abilityExpr":"int",
-			"useUntrained":true
+			"abilityExpr":"int"
 		},
 		"fletching":{
 			"name":"Fletching",
@@ -218,32 +216,28 @@
 			"name":"First Aid",
 			"description":"Binding wounds and stopping the bleeding.",
 			"group":"survival",
-			"abilityExpr":"(int + wis) / 2",
-			"useUntrained":true
+			"abilityExpr":"(int + wis) / 2"
 		},
 		
 		// Making and mending (see js/hc/model/Repair.js): weapons, armor (and shields), and
-		// tools (the digging tools)
+		// tools (the digging tools); only trained (Maynard, 12-20)
 		"weaponsmithing":{
 			"name":"Weaponsmithing",
 			"description":"Keeping weapons sharp and sound, and mending them.",
 			"group":"survival",
-			"abilityExpr":"(str + dex) / 2",
-			"useUntrained":true
+			"abilityExpr":"(str + dex) / 2"
 		},
 		"armorsmithing":{
 			"name":"Armorsmithing",
 			"description":"Keeping armor and shields whole, and mending them.",
 			"group":"survival",
-			"abilityExpr":"(str + dex) / 2",
-			"useUntrained":true
+			"abilityExpr":"(str + dex) / 2"
 		},
 		"tinkering":{
 			"name":"Tinkering",
 			"description":"Fixing tools and gear.",
 			"group":"survival",
-			"abilityExpr":"(int + dex) / 2",
-			"useUntrained":true
+			"abilityExpr":"(int + dex) / 2"
 		},
 		
 		// Stealth

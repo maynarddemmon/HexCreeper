@@ -18,6 +18,8 @@ test.beforeEach(async ({page}) => {
         c.inventory.items.length = 0;
         c.ap = g.apMax(c);
         g.keepsTurn = () => true;
+        // (Trained in what can't be used untrained: Maynard, 12-20)
+        for (const id of ['first_aid', 'butchering', 'harvesting']) g.trainSkill(c, id);
     });
 });
 

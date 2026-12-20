@@ -155,7 +155,7 @@
 		// levels, picked in the character sheet.
 		"skillPointsPerLevel":"Math.ceil(level / 10)",
 		"skillBoughtMax":"3 + Math.ceil(earned / 4)",
-		"skillTrainCost":2,
+		"skillTrainCost":4,
 		"favoredSkillsByLevel":"base + Math.floor(level / 10)",
 		
 		// Skill checks: a task outside a fight (bandaging, picking a lock...) succeeds on a d100

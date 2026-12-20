@@ -170,6 +170,7 @@ test('by hand, a piece does nothing out of reach: no Use, bandaging or collectin
         const k = g.pieceAt(1, -1);
         g.damage(k, 3, null);
         g.addItem(c, g.makeItem('bandage'));
+        g.trainSkill(c, 'first_aid');
         out.push(g.canTreat(c, k));
         g.gameMap.terrain.set(g.key(1, -1), g.makeTerrain(1, -1, {top:-20}));
         out.push(g.canTreat(c, k));

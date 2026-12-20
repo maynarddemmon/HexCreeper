@@ -4,7 +4,7 @@ You play an adventurer on an endless hex map: explore it, find gold, fight what 
 A new game starts with a map's brief: what the map is, its goals, and a seed (the same seed lays the map out the same way). Then you create your character:
 - A name and a description.
 - A species (human, dwarf, elf, halfling, gnome, half-elf, half-orc...), which sets your stats to start with.
-- A background (urchin, soldier, hunter, thief, sailor...). It gives you your starting gear and trains some skills. Every character is an adventurer too, with a canteen, some food and bandages.
+- A background (urchin, soldier, hunter, thief, sailor...). It gives you your starting gear and trains some skills. Every character is an adventurer too, with a canteen, some food and bandages (bandages want First Aid, an acolyte's or a scholar's).
 - One more skill to train, and one skill to favor (see Skills).
 - 4 stat points to spend now or later. At creation you can also lower a stat a little to raise another.
 The Inventory tab shows what your character will start with. Confirm, and you're on the map.
@@ -54,7 +54,7 @@ Step onto an enemy to attack it. If it dies (or a wall breaks), you step into it
 - Lying down (Shift+L): prone, you're harder to shoot and easier to hit up close, you attack worse (but for a crossbow), and you crawl, getting back half your points. Standing up costs an action. A step onto a slick film (oil, slime, blood, water) or ice can slip and knock you down; agility helps.
 - Unarmed: a fist over a piece means it has no weapon in hand. Equip one in the Inventory.
 - Wounds: every loss of HP is a wound (a cut, a crush, a burn...). The character sheet lists them. Food, sleep and rallying heal ordinary wounds; only First Aid and holy water close critical ones.
-- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Repair, in the Inventory, mends it a step at a time, with a repair kit, or better at a forge.
+- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Repair, in the Inventory, mends it a step at a time (trained in Weaponsmithing, Armorsmithing or Tinkering), with a repair kit, or better at a forge.
 - Killing an enemy earns XP, and killing several with one move or attack earns more.
 
 <span style="font-size:16px;">ENEMIES</span>
@@ -70,8 +70,8 @@ The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or p
 
 <span style="font-size:16px;">SKILLS</span>
 Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows, Throwing, Unarmed, Dodge, Light Armor, Shields...), survival (Harvesting, Butchering, Cooking, First Aid, Swimming, Climbing...), Lockpicking, Stealth, Haggle and Luck. Each goes from 0 to 100, and all your XP comes from using them.
-- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills (Lockpicking) can't be used at all untrained.
-- Skill points buy levels in skills you're trained in, or train a new one (2 points). Every 10 levels you can favor one more.
+- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills can't be used at all untrained: Harvesting, Butchering, Camping, Cooking, Fletching, First Aid, Weaponsmithing, Armorsmithing, Tinkering and Lockpicking. Untrained, what they do isn't offered.
+- Skill points buy levels in skills you're trained in, or train a new one (4 points). Every 10 levels you can favor one more.
 - Light and Heavy Armor add armor while you wear their kind; Shields adds defense while you carry one.
 - Outside a fight, a skill is a roll against how hard the job is, and you learn from it, more when it goes well:
   - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid.

@@ -3,7 +3,9 @@
     A piece of yours repairs something it carries that's worn (anywhere in what it carries,
     equipped or not: playerRepair, for the repairCost rule's action points), with the
     skill for it (repairSkillOf): Weaponsmithing for a weapon, Armorsmithing for armor or a
-    shield, Tinkering for a digging tool. A try is a check (see SkillUses.skillCheck)
+    shield, Tinkering for a digging tool; only if it can use that skill (Maynard, 12-20:
+    they can't be used untrained, see skills.json5; untrained, it isn't offered it: see
+    InventoryControl). A try is a check (see SkillUses.skillCheck)
     against the repair's difficulty: the next condition up's (items.json5's
     itemConditions' repair), and on a success it's at that condition's least (fair 60 to
     good 75; poor 30 to fair 50). Away from a workshop, each try uses up a repair kit for
@@ -77,13 +79,13 @@
         
         /*  Why piece p can't repair item id (see above): '' if it can, else 'over',
             'player', 'missing', 'unworn' (it doesn't wear), 'whole' (it's as good as it
-            gets), 'workshop' (the next condition takes a workshop, and there's none next to
+            gets), 'untrained' (it can't use the skill for it: Maynard, 12-20), 'workshop' (the next condition takes a workshop, and there's none next to
             it), 'nokit' (no kit for it, and no workshop) or 'ap'. */
         repairProblem: function(p, id) {
             const it = p?.owner === 'player' ? this.findItem(p, id)?.item : null,
                 odds = this.repairOdds(p, id);
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !it ? 'missing' :
-                !this.isDurable(it) ? 'unworn' : !odds ? 'whole' :
+                !this.isDurable(it) ? 'unworn' : !odds ? 'whole' : !this.canUseSkill(p, odds.skill) ? 'untrained' :
                 odds.target.repair.workshop && !odds.workshop ? 'workshop' : !odds.workshop && !odds.kit ? 'nokit' :
                 !this.canAfford(p, this.repairCost(p)) ? 'ap' : '';
         },

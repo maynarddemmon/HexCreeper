@@ -361,24 +361,29 @@ test.describe('on a cleared board', () => {
         const [favored, trained, neither] = [await rowColor(page, 'clubs'), await rowColor(page, 'luck'),
             await rowColor(page, 'unarmed')];
         expect(new Set([favored, trained, neither]).size).toBe(3);
-        // Every skill but Bite and Claws (npcOnly); Fletching and Lockpicking (which can't be
-        // used untrained) last, with no level, value or XP
+        // Every skill but Bite and Claws (npcOnly); those that can't be used untrained last
+        // (Fletching and Lockpicking; Maynard, 12-20, the crafts, Harvesting, Butchering,
+        // Camping, Cooking and First Aid too), with no level, value or XP
+        const unusable = ['armorsmithing', 'butchering', 'camping', 'cooking', 'first_aid', 'fletching', 'harvesting',
+                'lockpicking', 'tinkering', 'weaponsmithing'],
+            last = list => [...list.slice(-unusable.length)].sort();
         const ids = await page.locator('[data-skill]').evaluateAll(rows => rows.map(r => r.dataset.skill));
         expect(ids.length).toBe(29);
         expect(ids).not.toContain('bite');
-        expect(ids.slice(-2)).toEqual(['fletching', 'lockpicking']);
+        expect(last(ids)).toEqual(unusable);
         expect(await texts('lockpicking', ['level', 'value'])).toEqual(Array(2).fill(T('sheet-skill-none')));
         await expect(skillCell(page, 'lockpicking', 'xp')).not.toHaveAttribute('title', /./);
         // Sorted by a heading: ascending, then (again) descending; those it can't use still last
         const order = () => page.locator('[data-skill]').evaluateAll(rows => rows.map(r => r.dataset.skill));
         await page.locator('[data-sort="level"]').click();
-        expect((await order()).slice(-3)).toEqual(['clubs', 'fletching', 'lockpicking']);
+        expect((await order()).at(-unusable.length - 1)).toBe('clubs');
+        expect(last(await order())).toEqual(unusable);
         await page.locator('[data-sort="level"]').click();
         expect((await order())[0]).toBe('clubs');
-        expect((await order()).slice(-2)).toEqual(['fletching', 'lockpicking']);
+        expect(last(await order())).toEqual(unusable);
         // (The skills' own: Maynard, 12-20, the Inventory's lists, under their tab, sort by name too)
         await page.locator('[data-sort="name"]').filter({visible:true}).click();
-        expect((await order()).slice(0, 3)).toEqual(['armorsmithing', 'axes', 'bows']);
+        expect((await order()).slice(0, 3)).toEqual(['axes', 'bows', 'climbing']);
     });
     
     test('creating a character: Trained on a skill to train, then Favored on one to favor, the one trained if what was can\'t be', async ({page}) => {

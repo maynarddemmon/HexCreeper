@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture, menuItem, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, menuItem, T, readData, pick, invBtn} from './helpers.mjs';
 
 // Using skills outside a fight (see js/hc/model/SkillUses.js), on a cleared board (see
 // clearBoard): your core alone, with no skills, its max HP 20 and HP 10 (a bludgeoning
@@ -15,12 +15,14 @@ test.beforeEach(async ({page}) => {
         Object.assign(g.gameMap.rules, {
             skillCheck:'100 / (1 + Math.exp(-0.07 * (value - difficulty)))', skillCheckMin:5, skillCheckMax:95,
             useXp:'Math.max(0, 10 + difficulty - value) / (success ? 4 : 8)', firstAidDifficulty:'10', firstAidBonus:'1',
-            xpMultiplierUntrained:1, xpMultiplierFavored:1, xpToLevel:'1000', apPool:'3'
+            xpMultiplierUntrained:1, xpMultiplierFavored:1, xpToLevel:'1000', apPool:'3', trainedStartLevel:0
         });
         Object.assign(hc.items.get('bandage').treat, {heal:{KINETIC:[3, 3], MATERIAL:[3, 3]}, fumble:[2, 2]});
         c.skills = {};
+        // (Trained in what can't be used untrained, Maynard, 12-20, from level 0, as if not)
+        for (const id of ['first_aid', 'butchering', 'harvesting']) g.trainSkill(c, id);
         c.xp = 0;
-        c.stats = {...c.stats, int:10, wis:10};           // (First Aid's value: 10, untrained)
+        c.stats = {...c.stats, int:10, wis:10};           // (First Aid's value: 10)
         g.fixMaxHp(c, 20, 10);
         g.giveItem(c, g.makeItem('bandage', 3));
         c.ap = 300;
@@ -378,6 +380,58 @@ test('Harvest (Use): a grown patch on its cell or next to it, for an action; a s
         true, 6, 0,
         true, 6, true, false
     ]);
+});
+
+// ---- Trained only (Maynard, 12-20) ----
+test('the data: the crafts, Harvesting, Butchering, Camping, Cooking and First Aid can\'t be used untrained (Maynard, 12-20); First Aid isn\'t every adventurer\'s, an Acolyte\'s; training a skill costs 4', () => {
+    const {skills} = readData('skills.json5', {real:true}), {backgrounds} = readData('entities.json5', {real:true}),
+        {rules} = readData('rules.json5', {real:true});
+    expect(Object.keys(skills).filter(id => !skills[id].useUntrained && !skills[id].innate && !skills[id].npcOnly).sort()).toEqual([
+        'armorsmithing', 'butchering', 'camping', 'cooking', 'first_aid', 'fletching', 'harvesting', 'lockpicking', 'tinkering',
+        'weaponsmithing'
+    ]);
+    expect(backgrounds.adventurer.trained).toEqual(['dodge']);
+    expect(Object.keys(backgrounds).filter(id => [...backgrounds[id].trained ?? [], ...backgrounds[id].favored ?? []].includes('first_aid')))
+        .toEqual(['acolyte', 'scholar']);
+    expect(rules.skillTrainCost).toBe(4);
+});
+
+test('untrained, what can\'t be used untrained isn\'t offered (Maynard, 12-20): no Treat, Butcher, Harvest or Repair; trained, it is', async ({page}) => {
+    await butcherable(page);
+    const corpse = await corpseAt(page, 1, 0);
+    await patchAt(page, 0, 1);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), sword = g.makeItem('long_sword');
+        g.setDurability(sword, 40);
+        g.addItem(c, sword);
+        g.addItem(c, g.makeItem('weaponsmith_kit'));
+        c.skills = {};
+        return {sword:sword.id};
+    });
+    const offered = () => page.evaluate(id => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [g.useActions(c, 0, 0), g.useActions(c, 1, 0), g.useActions(c, 0, 1), g.treatKinds(c), g.repairProblem(c, id)];
+    }, ids.sword);
+    expect(await offered()).toEqual([[], [], [], [], 'untrained']);
+    // (In the Inventory too: no Treat… on the bandages, no Repair on the sword)
+    await page.keyboard.press('i');
+    const bandages = await page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.find(i => i.kind === 'bandage').id);
+    await pick(page, bandages);
+    await expect(page.locator(`.hc-rag-card[data-card="${bandages}"] [data-verb="treat"]`)).toHaveCount(0);
+    await pick(page, ids.sword);
+    await expect(invBtn(page, ids.sword, 'repair')).toHaveCount(0);
+    await page.keyboard.press('i');
+    // Trained in them, all of it
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        for (const id of ['first_aid', 'butchering', 'harvesting', 'weaponsmithing']) g.trainSkill(c, id);
+    });
+    const r = await offered();
+    expect(r[0][0]).toMatch(/^treat:bandage:/);
+    expect([r[1], r[2], r[3], r[4]]).toEqual([['butcher:' + corpse], ['harvest'], ['bandage'], '']);
+    await page.keyboard.press('i');
+    await pick(page, ids.sword);
+    await expect(invBtn(page, ids.sword, 'repair')).toHaveCount(1);
 });
 
 test('locks, harvests and butchering are saved', async ({page}) => {

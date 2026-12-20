@@ -467,23 +467,21 @@
 		"backgrounds":[[1, "adventurer"], [1, "*"]]
 	},
 	"backgrounds":{
+		"denizen":{
+			"name":"Denizen",
+			"description":"A denizen of the wilds."
+		},
 		"adventurer":{
 			"name":"Adventurer",
 			"description":"Set out to see what's down there, with what that takes.",
-			"trained":["dodge", "first_aid"],
 			"items":[
 				"small_backpack",
 				{"kind":"canteen", "contents":[{"kind":"water", "count":[500, 1000]}]},
 				{"kind":"mushroom_jerky", "count":3},
 				"belt_pouch",
-				{"kind":"bandage", "count":3},
 				{"kind":"rag", "count":[1, 3]},
 				{"kind":"gold_coin", "count":[30, 50]}
 			]
-		},
-		"denizen":{
-			"name":"Denizen",
-			"description":"A denizen of the wilds."
 		},
 		"urchin":{
 			"name":"Urchin",
@@ -495,9 +493,13 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["throwing"],
-			"favored":["short_blades", "stealth"],
-			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"quiver", "contents":[{"kind":"dart", "count":3}]}, {"kind":"rag", "count":[1, 3]}]
+			"trained":["throwing","dodge","stealth"],
+			"favored":["short_blades"],
+			"items":[
+				"breeches",
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]},
+				{"kind":"quiver", "contents":[{"kind":"dart", "count":3}]}
+			]
 		},
 		"reaver":{
 			"name":"Reaver",
@@ -508,12 +510,11 @@
 				"wis":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["axes"],
-			"favored":["long_blades", "unarmed"],
+			"trained":["axes","dodge","unarmed"],
+			"favored":["long_blades"],
 			"items":[
 				"breeches",
-				{"pick":[["str >= 14", "greatsword"], ["str >= 12", "long_sword"], ["*", "short_sword"]]},
-				{"kind":"rag", "count":[1, 3]}
+				{"pick":[["str >= 14", "greatsword"], ["str >= 12", "long_sword"], ["*", "short_sword"]]}
 			]
 		},
 		"soldier":{
@@ -526,9 +527,12 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["heavy_armor"],
-			"favored":["polearms", "shields", "armorsmithing"],
-			"items":["breeches", "spear", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "armorsmith_kit"]
+			"trained":["light_armor","heavy_armor","shields"],
+			"favored":["polearms"],
+			"items":[
+				"breeches","spear", 
+				{"kind":"gold_coin", "count":5}
+			]
 		},
 		"acolyte":{
 			"name":"Acolyte",
@@ -540,9 +544,13 @@
 				"str":[0, -1, 0],
 				"agl":[0, -1, 0]
 			},
-			"trained":["cooking"],
-			"favored":["staves", "first_aid"],
-			"items":["robe", "quarterstaff", {"kind":"gold_coin", "count":3}, {"kind":"rag", "count":[1, 3]}]
+			"trained":["cooking","first_aid"],
+			"favored":["staves"],
+			"items":[
+				"robe","quarterstaff",
+				{"kind":"bandage", "count":3},
+				{"kind":"gold_coin", "count":3}
+			]
 		},
 		"scholar":{
 			"name":"Scholar",
@@ -553,9 +561,13 @@
 				"str":[0, -1, 0],
 				"con":[0, -1, 0]
 			},
-			"trained":["cooking"],
-			"favored":["first_aid", "haggle"],
-			"items":["robe", "quarterstaff", "belt_pouch", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}]
+			"trained":["cooking","first_aid","haggle"],
+			"items":[
+				"robe","quarterstaff","belt_pouch",
+				{"kind":"bandage", "count":3},
+				{"kind":"gold_coin", "count":8},
+				{"kind":"rag", "count":[1, 3]}
+			]
 		},
 		"noble":{
 			"name":"Noble",
@@ -566,9 +578,12 @@
 				"con":[0, -1, 0],
 				"wil":[0, -1, 0]
 			},
-			"trained":["shields"],
-			"favored":["long_blades", "haggle"],
-			"items":["breeches", "long_sword", {"kind":"gold_coin", "count":20}]
+			"trained":["shields","bows","haggle"],
+			"favored":["long_blades"],
+			"items":[
+				"breeches","long_sword",
+				{"kind":"gold_coin", "count":20}
+			]
 		},
 		"hunter":{
 			"name":"Hunter",
@@ -581,12 +596,11 @@
 				"cha":[0, -1, 0]
 			},
 			"trained":["harvesting"],
-			"favored":["bows", "butchering"],
+			"favored":["bows","butchering"],
 			"items":[
-				"breeches",
-				"short_bow", {"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]}, "leather_boots",
-				{"kind":"centipede_jerky", "count":3},
-				{"kind":"rag", "count":[1, 3]}
+				"breeches","leather_boots","short_bow",
+				{"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]},
+				{"kind":"centipede_jerky", "count":3}
 			]
 		},
 		"thief":{
@@ -599,13 +613,14 @@
 				"wis":[0, -1, 0],
 				"wil":[0, -1, 0]
 			},
-			"trained":["short_blades", "throwing"],
-			"favored":["lockpicking", "stealth"],
+			"trained":["short_blades","throwing"],
+			"favored":["lockpicking","stealth"],
 			"items":[
-				"breeches",
-				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"quiver", "contents":[{"kind":"dart", "count":8}]}, "leather_gloves", {"kind":"gold_coin", "count":[3, 12]},
-				{"kind":"lock_pick", "count":5},
-				{"kind":"rag", "count":[1, 3]}
+				"breeches","leather_gloves",
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]},
+				{"kind":"quiver", "contents":[{"kind":"dart", "count":8}]},
+				{"kind":"gold_coin", "count":[3, 12]},
+				{"kind":"lock_pick", "count":5}
 			]
 		},
 		"artisan":{
@@ -618,11 +633,11 @@
 				"agl":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["haggle", "tinkering"],
-			"favored":["clubs", "fletching"],
+			"trained":["haggle","tinkering"],
+			"favored":["clubs"],
 			"items":[
-				"breeches",
-				"club", "leather_gloves", {"kind":"gold_coin", "count":8}, {"kind":"rag", "count":[1, 3]}, "sponge",
+				"breeches","sponge","club","leather_gloves",
+				{"kind":"gold_coin", "count":8},
 				{"kind":"tinker_kit", "count":2}
 			]
 		},
@@ -634,9 +649,12 @@
 				"wis":[0, 2, 0],
 				"cha":[0, -2, 0]
 			},
-			"trained":["clubs"],
-			"favored":["harvesting", "camping"],
-			"items":["robe", "club", {"kind":"mushroom_jerky", "count":6}, {"kind":"rag", "count":[1, 3]}]
+			"trained":["clubs","butchering"],
+			"favored":["harvesting","camping"],
+			"items":[
+				"robe","club",
+				{"kind":"mushroom_jerky", "count":6}
+			]
 		},
 		"sailor":{
 			"name":"Sailor",
@@ -648,9 +666,13 @@
 				"int":[0, -1, 0],
 				"wis":[0, -1, 0]
 			},
-			"trained":["short_blades"],
-			"favored":["swimming", "climbing"],
-			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sponge"]
+			"trained":["dodge","climbing","swimming"],
+			"favored":["short_blades"],
+			"items":[
+				"breeches","sponge", 
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, 
+				{"kind":"gold_coin", "count":5}
+			]
 		},
 		"entertainer":{
 			"name":"Entertainer",
@@ -663,8 +685,13 @@
 				"wis":[0, -1, 0]
 			},
 			"trained":["haggle"],
-			"favored":["throwing", "dodge"],
-			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, {"kind":"dagger", "count":2}, {"kind":"gold_coin", "count":[5, 15]}, {"kind":"rag", "count":[1, 3]}]
+			"favored":["throwing","dodge"],
+			"items":[
+				"breeches",
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]},
+				{"kind":"dagger", "count":2},
+				{"kind":"gold_coin", "count":[5, 15]}
+			]
 		},
 		"merchant":{
 			"name":"Merchant",
@@ -676,9 +703,12 @@
 				"str":[0, -1, 0],
 				"con":[0, -1, 0]
 			},
-			"trained":["short_blades"],
-			"favored":["haggle", "cooking"],
-			"items":["breeches", "short_sword", "belt_pouch", {"kind":"gold_coin", "count":15}, {"kind":"rag", "count":[1, 3]}]
+			"trained":["short_blades","cooking"],
+			"favored":["haggle"],
+			"items":[
+				"breeches", "short_sword", "belt_pouch",
+				{"kind":"gold_coin", "count":15}
+			]
 		},
 		"farmhand":{
 			"name":"Farmhand",
@@ -690,9 +720,13 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["butchering"],
+			"trained":["butchering","cooking"],
 			"favored":["slings", "harvesting"],
-			"items":["breeches", "sling", {"kind":"sling_stone", "count":12}, {"kind":"mushroom_jerky", "count":3}, {"kind":"rag", "count":[1, 3]}, "shovel"]
+			"items":[
+				"breeches", "sling", "shovel",
+				{"kind":"sling_stone", "count":12},
+				{"kind":"mushroom_jerky", "count":3},
+			]
 		},
 		"clan_smith":{
 			"name":"Clan Smith",
@@ -705,12 +739,12 @@
 				"agl":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["axes", "weaponsmithing"],
-			"favored":["clubs", "heavy_armor", "armorsmithing"],
+			"trained":["axes", "clubs"],
+			"favored":["weaponsmithing", "armorsmithing"],
 			"items":[
-				"breeches",
-				"iron_helm", "club", {"kind":"gold_coin", "count":5}, {"kind":"rag", "count":[1, 3]}, "sledgehammer",
-				{"kind":"weaponsmith_kit", "count":2}, "armorsmith_kit"
+				"breeches","armorsmith_kit","iron_helm","club","sledgehammer",
+				{"kind":"gold_coin", "count":5},
+				{"kind":"weaponsmith_kit", "count":2}
 			]
 		},
 		"miner":{
@@ -723,24 +757,30 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["axes"],
-			"favored":["climbing", "tinkering"],
-			"items":["breeches", "pickaxe", {"kind":"mushroom_jerky", "count":2}, {"kind":"rag", "count":[1, 3]}, "tinker_kit"]
+			"trained":["axes","climbing"],
+			"favored":["clubs","tinkering"],
+			"items":[
+				"breeches","pickaxe","tinker_kit",
+				{"kind":"mushroom_jerky", "count":2}
+			]
 		},
 		"forest_warden":{
 			"name":"Forest Warden",
 			"description":"Kept watch over the old woods and the paths through them.",
 			"playable":true,
-			"species":["elf", "wood_elf", "high_elf", "half_elf"],
+			"species":["elf","wood_elf","high_elf","half_elf"],
 			"statsAdj":{
 				"agl":[0, 1, 0],
 				"wis":[0, 1, 0],
 				"str":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["short_blades", "harvesting"],
-			"favored":["bows", "stealth"],
-			"items":["breeches", {"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}, "leather_boots", {"kind":"rag", "count":[1, 3]}]
+			"trained":["harvesting","fletching"],
+			"favored":["bows","stealth"],
+			"items":[
+				"breeches","leather_boots",
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}]}
+			]
 		},
 		"pit_fighter":{
 			"name":"Pit Fighter",
@@ -752,9 +792,11 @@
 				"wis":[0, -1, 0],
 				"int":[0, -1, 0]
 			},
-			"trained":["dodge"],
-			"favored":["unarmed", "clubs"],
-			"items":["breeches", "club", "leather_gloves", {"kind":"rag", "count":[1, 3]}]
+			"trained":["dodge","shields"],
+			"favored":["unarmed","clubs"],
+			"items":[
+				"breeches","club","leather_gloves"
+			]
 		}
 	},
 	

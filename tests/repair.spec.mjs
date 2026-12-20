@@ -15,6 +15,8 @@ test.beforeEach(async ({page}) => {
         rules.apPool = '100';
         c.ap = g.apMax(c);
         c.inventory.items.length = 0;
+        // (Trained in what can't be used untrained: Maynard, 12-20)
+        for (const id of ['weaponsmithing', 'armorsmithing', 'tinkering']) g.trainSkill(c, id);
         // (Something it carries, so worn)
         window.carry = (kind, d = 100, count = 1) => {
             const it = g.makeItem(kind, count);

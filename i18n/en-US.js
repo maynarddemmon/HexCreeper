@@ -440,6 +440,7 @@ myt.I18N.setDictionary({
 "inv-why-treat":"That wound can't be treated with it now.",
 "inv-why-unworn":"It doesn't wear.",
 "inv-why-whole":"It's as good as it gets.",
+"inv-why-untrained":"It takes the skill for it, trained.",
 "inv-why-workshop":"Mending it that far takes a workshop: a forge.",
 "inv-why-nokit":"It takes a repair kit for it (a weaponsmith's, armorsmith's or tinker's kit), or a forge.",
 "inv-why-full":"It's soaked through: wring it out first.",

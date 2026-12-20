@@ -776,10 +776,11 @@
             // wound chosen in the sentence, the worst first) ----
             
             /*  The kind of what the thing key names is, if it's something p carries that
-                treats (a bandage's 'bandage'), else null. */
+                treats (a bandage's 'bandage'), and p can use First Aid (Maynard, 12-20: it's
+                trained; else no Treat…), else null. */
             treatKindOf = key => {
                 const info = key?.startsWith('item:') ? snap.items.get(+key.slice(5)) : null;
-                return info?.mine && game.itemKind(info.item).treat ? info.item.kind : null;
+                return info?.mine && game.itemKind(info.item).treat && game.canUseSkill(p, pkg.SKILL_FIRST_AID) ? info.item.kind : null;
             },
             
             /*  The piece the place key names is, to treat: p ('holder:piece', what it

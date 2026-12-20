@@ -10,8 +10,12 @@
     Skills.earnXp). What a check is for can be done once (a wound, a lock, a corpse), so
     it can't be repeated for XP.
     
+    Butchering, Harvesting, First Aid (and the smithing skills: see Repair.js) can't be
+    used untrained (Maynard, 12-20: skills.json5's useUntrained): untrained, a piece isn't
+    offered them (see butcherables, canHarvest, treatKinds).
+    
     First Aid ('treat:<item kind>:<wound id>', with Use: see Fixtures.useActions): a piece
-    of yours carrying an item that treats (its kind's treat: a bandage, say; see
+    of yours that can use First Aid, carrying an item that treats (its kind's treat: a bandage, say; see
     Items.js), anywhere in what it carries, treats a wound of a piece of yours next to it,
     or of itself, one of a type the item treats (see Vitals.js: Wounds) and not treated
     yet, for an action, rolled as an attack is (a d100 against its chance, the skillCheck
@@ -32,13 +36,15 @@
     success earns XP. Success or not, the pick may break: the lockPickBreak rule's % (of
     skill, its level).
     
-    Butchering ('butcher:<item id>', with Use): a piece of yours butchers a corpse on the
+    Butchering ('butcher:<item id>', with Use): a piece of yours that can use Butchering
+    butchers a corpse on the
     ground on its cell or next to it (an item with remainsOf.species, not yet butchered)
     whose species has a butchered table (see Characters.js), for an action: a check against its
     difficulty, and on a success, what its items roll to, given to the piece (what it
     can't carry falls under it). Either way, the corpse is butchered (item.butchered).
     
-    Harvesting ('harvest', with Use): a piece of yours harvests a fixture you know of with a
+    Harvesting ('harvest', with Use): a piece of yours that can use Harvesting harvests a
+    fixture you know of with a
     harvest (see Fixtures.js) that's grown, on its cell or next to it, for an action: a
     check against its difficulty, and on a success, what its items roll to, given to the
     piece. Either way it's picked (not grown), and grows back regrow turns later (rolled:
@@ -120,8 +126,10 @@
         
         // ---- First Aid ----
         /*  The kinds of item piece p carries (anywhere in what it carries) that First Aid
-            treats with (see Items.js, treat): their ids. */
+            treats with (see Items.js, treat): their ids; none if it can't use First Aid
+            (Maynard, 12-20: untrained), so it's offered nothing to treat with. */
         treatKinds: function(p) {
+            if (!this.canUseSkill(p, SKILL_FIRST_AID)) return [];
             return pkg.items.list().filter(k => k.treat && this.countOf(p, k.id) > 0).map(k => k.id);
         },
         
@@ -282,9 +290,10 @@
         // ---- Butchering ----
         /*  The corpses piece p (yours) could butcher on the ground at (x, y), its cell or one
             next to it (in reach: see Terrain.reachOf): items with remainsOf.species, not
-            butchered, whose species has a butchered table, if p has the points. */
+            butchered, whose species has a butchered table, if p can use Butchering (Maynard,
+            12-20: it's trained) and has the points. */
         butcherables: function(p, x, y) {
-            if (!this.canAct(p) || !this.inReach(p, x, y)) return [];
+            if (!this.canAct(p) || !this.canUseSkill(p, SKILL_BUTCHERING) || !this.inReach(p, x, y)) return [];
             return (this.groundAt(x, y)?.inventory.items ?? [])
                 .filter(it => !it.butchered && pkg.species.get(it.remainsOf?.species)?.butchered);
         },
@@ -309,10 +318,11 @@
         // ---- Harvesting ----
         /*  Whether piece p (yours) can harvest fixture f: one you know of with a harvest
             (see Fixtures.js), grown, on its cell or next to it (in reach: see
-            Terrain.reachOf), and p has the points. */
+            Terrain.reachOf), and p can use Harvesting (Maynard, 12-20: it's trained) and has
+            the points. */
         canHarvest: function(p, f) {
             return this.canAct(p) && f?.revealedAt != null && !!this.fixtureType(f).harvest && !!f.state?.grown &&
-                this.inReach(p, f.x, f.y);
+                this.canUseSkill(p, SKILL_HARVESTING) && this.inReach(p, f.x, f.y);
         },
         
         /*  Piece p of yours harvests fixture f (see canHarvest), for an action: a check
