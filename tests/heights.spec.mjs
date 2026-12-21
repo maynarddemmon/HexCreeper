@@ -365,7 +365,7 @@ test('relief: the maps that have it, and the tests\' maps don\'t', async ({page}
         const t = readData('gamemap/' + id + '.json5', {real:true}).tileGenerator;
         return [t.reliefHeight ?? 0, t.reliefRoughness ?? 0];
     };
-    expect(['endless', 'open_ground', 'caverns', 'ice_caverns', 'warrens', 'hedge_maze'].map(relief))
+    expect(['endless', 'open_ground', 'caverns_1', 'ice_caverns_1', 'warrens', 'hedge_maze'].map(relief))
         .toEqual([[1.5, 0], [1.5, 0], [2, 0.3], [2, 0.3], [0, 0], [0, 0]]);
     expect(await page.evaluate(() => hc.app.game.gameMap.tileGenerator.attrs.reliefHeight)).toBe(0);
 });
@@ -502,8 +502,8 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             varied:new Set(tops).size > 8, climbs
         });
     })));
-    expect(r.names).toEqual(['basin', 'bridge_up_a', 'bridge_up_b', 'downstairs', 'ice_bridge']);
-    expect(r.levels).toEqual([0, 0, 0, 0, 0]);
+    expect(r.names).toEqual(['basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'downstairs', 'ice_bridge']);
+    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(r.faces.length).toBe(10);
     expect(r.faces.every(top => top === 0)).toBe(true);
     expect(r.varied).toBe(true);

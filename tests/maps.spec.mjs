@@ -23,7 +23,7 @@ test('the Maps dialog lists the maps a game starts in (origin) and marks the one
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
     }
     // Not those reached from another
-    for (const name of ['Caverns', 'Ice Caverns']) {
+    for (const name of ['Upper Caverns', 'Caverns', 'Lower Caverns', 'Ice Caverns', 'Lower Ice Caverns']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toHaveCount(0);
     }
     // Each map's name is the button that plays it; there's no separate Play button.
@@ -38,7 +38,9 @@ test('testing (?testing=true): the Maps dialog lists every map', async ({page}) 
     expect(await page.evaluate(() => hc.cfg.TESTING)).toBe(true);
     await button(page, T('btn-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
-    await expect(page.getByText('Ice Caverns', {exact:true}).filter({visible:true})).toBeVisible();
+    for (const name of ['Upper Caverns', 'Caverns', 'Lower Caverns', 'Upper Ice Caverns', 'Ice Caverns', 'Lower Ice Caverns']) {
+        await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
+    }
 });
 
 test('playing a map starts a new game with its values in effect, and the save keeps them', async ({page}) => {

@@ -77,7 +77,7 @@ test('a tiers attr picks from the tier a number is in, the highest above them al
 
 // The caverns map, with the spawn chances given, and a cavern and a tunnel (not where you
 // start) near the start: {cavern, tunnel}, each a cell of it.
-const caverns = (page, attrs) => page.evaluate(attrs => new Promise(done => hc.maps.loadMap('caverns', m => {
+const caverns = (page, attrs) => page.evaluate(attrs => new Promise(done => hc.maps.loadMap('caverns_1', m => {
     const g = hc.app.game;
     hc.cfg.ANIM.on = false;
     m.spawnGenerator.attrs = {...m.spawnGenerator.attrs, ...attrs};

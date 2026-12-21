@@ -1,0 +1,61 @@
+{
+	// The Lower Caverns (Maynard, 12-20: the third of the caverns under the town, below the
+	// Caverns, caverns_2): bigger caverns, more of them cut by chasms, the rock hot in
+	// places. Its tables are a first pass, to be made its own.
+	"tileGenerator":{
+		"type":"caverns",
+		// A stream from up to three springs down to a chasm, or a drain (see
+		// js/hc/model/map/tile/CavernsTileGenerator.js: parseStreams), and bridges over it and
+		// the chasms (layBridges)
+		"bridgeCount":5, "bridgeTable":{"stone_bridge":3, "wooden_bridge":1},
+		"streams":[{"liquid":"oil", "buffer":500000, "generators":[2, 3], "generatorRate":[500, 1500], "sinks":[1, 2], "sinkKinds":["chasm", "drain"]}],
+		"loops":60, "tangle":70, "crowding":25,
+		"cavernSizeMin":40, "cavernSizeMax":260,
+		"sprawl":50, "crowding":75,
+		// No heal or harm tiles: puffball fungi instead, now and then, among the features
+		"healFrequency":0, "harmFrequency":0,
+		"featureTable":{
+			"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":2, "stalk_clump":2,
+			"healing_puffball":1, "choking_puffball":2, "forge":1
+		},
+		// Harder going than above, lava more often, and the odd pool of something worse
+		"surfaceTable":{
+			"loose_stone":10, "lava_pool":5, "brackish_pool":1, "slime_pool":1, "oil_pool":1, "tar_pool":2
+		},
+		"holeFrequency":15,
+		"holeTable":{"pit":3, "chasm":5, "sinkhole":2},
+		"collapseChance":10,
+		// Each cavern at its own level, up to 4 m above or below the start's, its floor
+		// undulating
+		"reliefHeight":4, "reliefRoughness":0.5,
+		"maxSize":3000,
+		// Where the Caverns' two bridges come out, near the start (see caverns_2.json5)
+		"places":{
+			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["cave_floor"]},
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]}
+		}
+	},
+	// What's waiting: the Caverns' own (see caverns_2.json5), a step harder all through
+	// (enemyChallenge: 3 more than the generator's own)
+	"spawnGenerator":{
+		"type":"caverns",
+		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 3",
+		"challengeTable":[
+			{"min":0,  "max":4,  "table":{
+				"kobold_pack":25, "kobold_bomber":10, "goblin_pair":20, "goblin_bomber":10, "goblin_skirmishers":15,
+				"hobgoblin":10, "hobgoblin_spearman":10
+			}},
+			{"min":5,  "max":8,  "table":{
+				"kobold_pack":20, "kobold_bombers":15, "goblin_trio":20, "goblin_bombers":10, "goblin_skirmishers":10,
+				"hobgoblin_line":15, "hobgoblin_reaver":10
+			}},
+			{"min":9,  "max":12, "table":{
+				"kobold_bombers":15, "goblin_pack":25, "goblin_bombers":10, "hobgoblin_line":20, "orc":15, "orc_archer":15
+			}},
+			{"min":13, "max":16, "table":{"goblin_pack":20, "goblin_horde":25, "hobgoblin_line":15, "orc_band":30, "ogre":10}},
+			{"min":17, "max":20, "table":{"goblin_horde":35, "orc_band":30, "ogre_band":20, "orc_warband":15}},
+			{"min":21,           "table":{"goblin_horde":25, "orc_warband":45, "ogre_band":30}}
+		]
+	},
+	"enemyAI":{"type":"squad"}
+}

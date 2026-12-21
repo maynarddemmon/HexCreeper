@@ -447,7 +447,7 @@ test('a table attr is weights for subtypes; one with an unknown subtype or a bad
 
 test('the Caverns map plays in caverns, and a saved game in it carries on the same', async ({page}) => {
     await startGame(page);
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', gameMap => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', gameMap => {
         const g = hc.app.game;
         g.mapDef = gameMap;
         g.reset();

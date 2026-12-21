@@ -95,7 +95,7 @@ try {
             reject(err);
         }
     }), opts);
-    const {map = 'caverns', level = 1} = opts;
+    const {map = 'caverns_1', level = 1} = opts;
     console.log(json ? JSON.stringify(rows, null, 2) :
         'Map ' + map + ', hero level ' + level + (Object.keys(opts.rules).length ? ', rules ' + JSON.stringify(opts.rules) : '') +
         (Object.keys(opts.ai).length ? ', AI ' + JSON.stringify(opts.ai) : '') +

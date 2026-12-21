@@ -1,0 +1,89 @@
+{
+	"tileGenerator":{
+		"type":"caverns",
+		"baseMix":"frost",
+		"surfaceTable":{"ice":3, "loose_stone":1},
+		// Two frozen streams, laid still (see js/hc/model/map/tile/CavernsTileGenerator.js:
+		// parseStreams)
+		"streams":[
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]},
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]}
+		],
+		// Each cavern at its own level, up to 2 m above or below the start's, its floor
+		// undulating a little
+		"reliefHeight":2, "reliefRoughness":0.3,
+		
+		"maxSize":1500,
+		"sprawl":50, "crowding":75,
+		
+		"cavernSizeMin":20,
+		"cavernSizeMax":400,
+		"tunnelWidthMin":1,
+		"tunnelWidthMax":3,
+		"tangle":75,
+		"loops":40,
+		"junctionChance":50,
+		
+		"cavernDeadEndSchema":"random",
+		"cavernDeadEndFactor":66,
+		"tunnelDeadEndSchema":"random",
+		"tunnelDeadEndFactor":66,
+		"deadEndTable":{"simple":1, "lasso":1},
+		"cavernLoopChance":50,
+		"cavernJoinChance":50,
+		"collapseChance":10,
+		
+		"stalagmiteFrequency":30,
+		"holeFrequency":15,
+		
+		// No heal or harm tiles: puffball fungi instead, now and then, among the features
+		// (more of them choking)
+		"healFrequency":0,
+		"harmFrequency":0,
+		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":2},
+		"goldFrequency":1,
+		
+		"holeTable":{"chasm":1},
+		
+		// Where the way in from the caverns_2 comes out: in the start's cavern; and where the
+		// caverns' bridge comes out, off it; and the ways on down to the Ice Caverns,
+		// ice_caverns_2 (Maynard, 12-20)
+		"places":{
+			"entry":{"cavern":"start", "surfaces":["frozen_floor", "ice", "loose_stone"]},
+			"bridge_up":{"cavern":"start"},
+			"down_a":{"cavern":"next", "when":"size >= 600"},
+			"down_b":{"cavern":"next", "when":"size >= 1100"}
+		},
+		
+		"rockSolid":"ice_wall",
+		"stalagmiteFixture":"ice_spike",
+		"rubbleSolid":"ice_boulder"
+	},
+	"spawnGenerator":{
+		"type":"caverns",
+		"cavernSpawnChance":85,
+		"tunnelSpawnChance":50,
+		"cavernSpawnChanceModifierOnSuccess":0,
+		"cavernSpawnChanceModifierOnFailure":25,
+		"tunnelSpawnChanceModifierOnSuccess":0,
+		"tunnelSpawnChanceModifierOnFailure":35,
+		"challengeTable":[
+			{"min":0,  "max":4,  "table":{"goblin":20, "goblin_reaver":20, "goblin_slinger":15, "hobgoblin":45}},
+			{"min":5,  "max":8,  "table":{"hobgoblin":20, "hobgoblin_reaver":20, "hobgoblin_spearman":15, "goblin_pair":30, "goblin_skirmishers":15}},
+			{"min":9,  "max":12, "table":{"hobgoblin_reaver":15, "goblin_pair":15, "goblin_trio":30, "hobgoblin_line":20, "orc":20}},
+			{"min":13, "max":15, "table":{"goblin_trio":20, "goblin_pack":30, "hobgoblin_line":15, "orc_band":25, "ogre":10}},
+			{"min":16, "max":19, "table":{"goblin_pack":25, "goblin_horde":30, "orc_band":25, "ogre_band":20}},
+			{"min":20,           "table":{"goblin_horde":30, "orc_warband":40, "ogre_band":30}}
+		]
+	},
+	"enemyAI":{"type":"squad"},
+	// The way back up to the caverns, by their way down (see caverns_2.json5): you come out
+	// beside it.
+	"teleporters":[
+		{"id":"way_up", "at":{"place":"entry"}, "to":{"map":"caverns_2", "teleporter":"way_down"}}
+	],
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"ice_caverns_2", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"ice_caverns_2", "place":"bridge_up_b"}}
+	]
+}

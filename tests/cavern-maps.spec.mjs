@@ -1,0 +1,79 @@
+import {test, expect} from '@playwright/test';
+import {startGame, readData} from './helpers.mjs';
+
+/*  The caverns under the town (Maynard, 12-20): three of plain rock, one under another
+    (the Upper Caverns, the Caverns and the Lower Caverns: caverns_1 to 3), and off the
+    middle one three of ice (the Upper Ice Caverns, the Ice Caverns and the Lower Ice
+    Caverns: ice_caverns_1 to 3), each a bit bigger than the one above. Each is joined to
+    the next by two level bridges; the ice is reached from the Caverns by their way down
+    (a teleporter) and a bridge. */
+const ROCK = ['caverns_1', 'caverns_2', 'caverns_3'], ICE = ['ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3'],
+    file = id => readData('gamemap/' + id + '.json5', {real:true});
+
+test('the six caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
+    const listed = new Map(readData('init.json5', {real:true}).maps.map(m => [m.id, m]));
+    expect([...ROCK, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
+        ['Upper Caverns', false, 2000], ['Caverns', false, 3000], ['Lower Caverns', false, 3000],
+        ['Upper Ice Caverns', false, 1500], ['Ice Caverns', false, 2000], ['Lower Ice Caverns', false, 2500]
+    ]);
+    // (The old ids are gone)
+    expect([listed.has('caverns'), listed.has('ice_caverns')]).toEqual([false, false]);
+    const ways = [], bad = [];
+    for (const id of ['town', ...ROCK, ...ICE]) {
+        const m = file(id), places = m.tileGenerator.places ?? {};
+        for (const w of [...m.bridges ?? [], ...m.teleporters ?? []]) {
+            if (!w.to?.map) continue;
+            const there = listed.has(w.to.map) ? file(w.to.map) : null;
+            ways.push(id + ' > ' + w.to.map);
+            // (The town's places are its layout's)
+            if (id !== 'town' && w.at?.place && !(w.at.place in places)) bad.push(id + '/' + w.id + ': no place ' + w.at.place);
+            if (!there) {
+                bad.push(id + '/' + w.id + ': no map ' + w.to.map);
+            } else if (w.to.place && !(w.to.place in (there.tileGenerator.places ?? {}))) {
+                bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no place ' + w.to.place);
+            } else if (w.to.teleporter && !(there.teleporters ?? []).some(t => t.id === w.to.teleporter)) {
+                bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no teleporter ' + w.to.teleporter);
+            }
+        }
+    }
+    expect(bad).toEqual([]);
+    expect(ways).toEqual([
+        'town > caverns_1',
+        'caverns_1 > caverns_2', 'caverns_1 > caverns_2',
+        'caverns_2 > ice_caverns_1', 'caverns_2 > caverns_3', 'caverns_2 > caverns_3', 'caverns_2 > ice_caverns_1',
+        'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > caverns_2',
+        'ice_caverns_2 > ice_caverns_3', 'ice_caverns_2 > ice_caverns_3'
+    ]);
+});
+
+test('deeper is harder: the Lower Caverns and the lower two of the ice add to the challenge of what\'s waiting', async () => {
+    expect([...ROCK, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
+        .toEqual([null, null, '3', null, '2', '4']);
+});
+
+for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_caverns_1']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
+    test(`a game in ${from}: every place is found, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
+        await startGame(page);
+        const r = await page.evaluate(([from, seeds]) => new Promise(done => hc.maps.loadMap(from, m => {
+            const out = [];
+            for (const seed of seeds) {
+                hc.app.startMap(m, seed, null);
+                const g = hc.app.game, missing = [], unjoined = [];
+                for (const [id, map] of g.maps) {
+                    const gen = map.tileGenerator;
+                    for (const p of Object.keys(gen.places ?? {})) if (!map.placeOf(p)) missing.push(id + '/' + p);
+                }
+                for (const b of g.gameMap.bridges.byId.values()) if (!b.twin) unjoined.push(b.id);
+                out.push({
+                    missing, unjoined, waiting:g.gameMap.bridges.waiting.length,
+                    near:g.nearMaps().map(n => n.id).filter(id => id !== from).sort()
+                });
+            }
+            done(out);
+        })), [from, [1, 2, 3, 4, 5, 6]]);
+        // (Started here, not come to by a bridge, the bridges into it from above aren't
+        // there: only its own, on down)
+        const below = others.filter(id => file(from).bridges.some(b => b.to.map === id));
+        for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near:below});
+    });
+}

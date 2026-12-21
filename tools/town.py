@@ -972,7 +972,7 @@ def main(out):
         'g': ({'solid': 'granite_boulder'}, 'rock, the mountains\' feet and the ridges'),
         'G': ({'solid': 'granite_boulder', 'fixture': 'tree', 'chance': 30}, 'rock with trees, part way up'),
         ',': ({'solid': 'path'}, 'a dirt path'),
-        '#': ({'solid': 'town_wall', 'height': 2.5}, 'a building\'s walls, 2.5 m high: they can\'t be climbed'),
+        '#': ({'solid': 'town_wall', 'height': 5}, 'a building\'s walls, 5 m high: they can\'t be climbed'),
         '_': ({'solid': 'stone_wall'}, 'a building\'s floor'),
         **{ch: ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': f},
                 'a building\'s door, facing %s, toward the square' % ['north-east', 'east', 'south-east', 'south-west', 'west', 'north-west'][f])
@@ -1322,7 +1322,7 @@ def main(out):
     w('\t// The cave mouth: a level bridge, 2 long, its face south, to the Caverns\' entrance, at')
     w('\t// the end of a long winding tunnel from their start cavern')
     w('\t"bridges":[')
-    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}')
+    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}}')
     w('\t],')
     w('\t// (Maynard, 12-11: found once you\'ve seen it)')
     w('\t"goals":[')

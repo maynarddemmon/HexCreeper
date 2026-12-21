@@ -49,17 +49,29 @@
 			"name":"Hedge Maze",
 			"description":"A maze of hedges."
 		},{
-			"id":"caverns",
-			"name":"Caverns",
-			"description":"Caverns deep in the rock, joined by winding tunnels."
+			"id":"caverns_1",
+			"name":"Upper Caverns",
+			"description":"Caverns in the rock under the mountains, joined by winding tunnels."
 		},{
 			"id":"caverns_2",
-			"name":"Lower Caverns",
+			"name":"Caverns",
 			"description":"Caverns deeper in the rock, joined by winding tunnels."
 		},{
-			"id":"ice_caverns",
+			"id":"caverns_3",
+			"name":"Lower Caverns",
+			"description":"Caverns deeper still, cut by chasms, where the rock runs hot."
+		},{
+			"id":"ice_caverns_1",
+			"name":"Upper Ice Caverns",
+			"description":"Caverns in the ice, joined by twisty tunnels."
+		},{
+			"id":"ice_caverns_2",
 			"name":"Ice Caverns",
-			"description":"Caverns deep in the ice, joined by twisty tunnels."
+			"description":"Caverns deep in the ice, their streams frozen where they ran."
+		},{
+			"id":"ice_caverns_3",
+			"name":"Lower Ice Caverns",
+			"description":"The deepest of the ice, wide caverns over black chasms."
 		}
 	],
 	

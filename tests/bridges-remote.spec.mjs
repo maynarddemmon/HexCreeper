@@ -1,4 +1,4 @@
-/* global br */
+/* global br, pinIce */
 import {test, expect} from '@playwright/test';
 import {startGame} from './helpers.mjs';
 
@@ -8,6 +8,21 @@ import {startGame} from './helpers.mjs';
     attacks, sight. */
 test.beforeEach(async ({page}) => {
     await startGame(page);
+    // The Caverns (caverns_2) with only their bridge to the Upper Ice Caverns, 5 long, facing
+    // se, not rolled for the game (see Bridges.resolve), and both maps laid out as they were
+    // when the tests of what's drawn through it were written (Maynard, 12-20: the Caverns
+    // got bridges on down to the Lower Caverns, the ice ones on down to theirs, and the ice
+    // a tenth the size): window.pinIce(m), m the Caverns' map as loaded.
+    await page.evaluate(() => {
+        window.pinIce = m => {
+            const ice = m.linked.ice_caverns_1;
+            m.bridges = m.bridges.filter(b => b.id === 'ice_bridge').map(b => ({...b, length:5, face:'se'}));
+            for (const id of ['c3_bridge_a', 'c3_bridge_b']) delete m.tileGenerator.places[id];
+            ice.bridges = [];
+            for (const id of ['down_a', 'down_b']) delete ice.tileGenerator.places[id];
+            ice.tileGenerator.attrs.maxSize = 10000;
+        };
+    });
 });
 
 // Map 'a' (caverns, 1500 cells), with a bridge, 4 long, facing se, at its place 'bd' (the
@@ -416,7 +431,7 @@ test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
-        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        pinIce(m);
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'),
             x = ab.cells[2].x, y = ab.cells[2].y + 2;
@@ -460,8 +475,8 @@ test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Cave
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
-        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
-        hc.app.startMap(m, 5, null);
+        pinIce(m);
+        hc.app.startMap(m, 1, null); // (a seed whose ice, behind the row, is open where it's looked at)
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), [mx, my] = ab.move,
             x = ab.cells[2].x, y = ab.cells[2].y + 2,
             seen = (sx, sy) => g.gameMap.seenCells.has(g.key(sx, sy));
@@ -533,7 +548,7 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
-        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        pinIce(m);
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), [mx, my] = ab.move,
             x = ab.cells[2].x, y = ab.cells[2].y + 2;
@@ -607,7 +622,7 @@ test('in perspective, through the Lower Caverns\' bridge, only what\'s seen thro
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
-        m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
+        pinIce(m);
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'), tw = ab.twin,
             x = ab.cells[2].x, y = ab.cells[2].y + 2;

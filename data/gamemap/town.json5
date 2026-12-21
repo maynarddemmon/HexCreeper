@@ -47,7 +47,7 @@
 				"G":{"solid":"granite_boulder", "fixture":"tree", "chance":30},
 				// a dirt path
 				",":{"solid":"path"},
-				// a building's walls, 2.5 m high: they can't be climbed
+				// a building's walls, 5 m high: they can't be climbed
 				"#":{"solid":"town_wall", "height":5},
 				// a building's floor
 				"_":{"solid":"stone_wall"},
@@ -340,7 +340,7 @@
 	// The cave mouth: a level bridge, 2 long, its face south, to the Caverns' entrance, at
 	// the end of a long winding tunnel from their start cavern
 	"bridges":[
-		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns", "place":"entrance"}}
+		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}}
 	],
 	// (Maynard, 12-11: found once you've seen it)
 	"goals":[

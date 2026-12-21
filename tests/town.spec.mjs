@@ -23,7 +23,7 @@ const inTown = (page, fn) => page.evaluate(fnText => new Promise(done => hc.maps
             };
         };
     done(new Function('g', 'town', 'caverns', 'return (' + fnText + ')(g, town, caverns);')(
-        g, side('town/cave_mouth'), side('caverns/town:cave_mouth')));
+        g, side('town/cave_mouth'), side('caverns_1/town:cave_mouth')));
 })), fn.toString());
 
 test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mouth', async ({page}) => {
@@ -110,7 +110,7 @@ test('a creeper fissure below the cave mouth: creepers crawl out of it once you\
 
 test('the town is where a game starts: the default map, and the first a game can start in; the Caverns are reached from it', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(idx => done({
-        first:idx.maps.find(m => m.origin)?.id, caverns:idx.maps.find(m => m.id === 'caverns').origin ?? false
+        first:idx.maps.find(m => m.origin)?.id, caverns:idx.maps.find(m => m.id === 'caverns_1').origin ?? false
     }))));
     expect(r).toEqual({first:'town', caverns:false});
     const text = (await import('fs')).readFileSync('data/init.json5', 'utf8');
@@ -130,7 +130,7 @@ test('a new game in the town: your core at the general store\'s counter; no enem
 
 test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out from their start down a winding tunnel; your core walks through it', async ({page}) => {
     const r = await inTown(page, (g, town, caverns) => {
-        const c = g.getPlayerCore(), [x, y] = town.front[0], cav = g.maps.get('caverns'), [ox, oy] = cav.origin,
+        const c = g.getPlayerCore(), [x, y] = town.front[0], cav = g.maps.get('caverns_1'), [ox, oy] = cav.origin,
             [bx, by] = [caverns.bridge.cells[0].x - ox, caverns.bridge.cells[0].y - oy];
         g.gameMap.rules.apPool = '10';
         [c.x, c.y] = [x, y];
@@ -144,7 +144,7 @@ test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out
             lands:g.mapAt(sx, sy)?.id, now:c.mapId, out:hc.hexDist({x:bx, y:by}, {x:0, y:0}),
             place:cav.tileGenerator.places.entrance};
     });
-    expect(r).toMatchObject({lengths:[2, 2], front:2, lands:'caverns', now:'caverns',
+    expect(r).toMatchObject({lengths:[2, 2], front:2, lands:'caverns_1', now:'caverns_1',
         place:{cavern:'start', depth:[26, 32], tangle:2.5}});
     // (26 to 32 rows past the start cavern's edge)
     expect(r.out).toBeGreaterThan(26);
@@ -155,8 +155,8 @@ test('the cave mouth\'s tunnel gets to the Caverns\' start, walked without a cli
     for (const seed of [1, 3, 4, 6, 11]) {
         walked.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, seed, null);
-            const g = hc.app.game, core = g.getPlayerCore(), cav = g.maps.get('caverns'), gen = cav.tileGenerator,
-                [ox, oy] = cav.origin, b = g.world.bridges.byId.get('caverns/town:cave_mouth'), f = b.face[0],
+            const g = hc.app.game, core = g.getPlayerCore(), cav = g.maps.get('caverns_1'), gen = cav.tileGenerator,
+                [ox, oy] = cav.origin, b = g.world.bridges.byId.get('caverns_1/town:cave_mouth'), f = b.face[0],
                 // (Every block from the start to the bridge made)
                 b0 = gen.blocks.of(0, 0), b1 = gen.blocks.of(b.cells[0].x - ox, b.cells[0].y - oy);
             for (const c of hc.hex.disk(b0[0], b0[1], hc.hexDist({x:b0[0], y:b0[1]}, {x:b1[0], y:b1[1]}) + 2)) gen.makeBlock(c.x, c.y);

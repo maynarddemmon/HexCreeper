@@ -492,7 +492,7 @@ test('the Caverns\' temple and treasure room are layouts of their own, listed in
     const r = await page.evaluate(() => {
         const warnings = [], warn = console.warn;
         console.warn = (...args) => warnings.push(args.join(' '));
-        return new Promise(done => hc.maps.loadIndex(idx => hc.maps.loadMap('caverns', m => {
+        return new Promise(done => hc.maps.loadIndex(idx => hc.maps.loadMap('caverns_1', m => {
             console.warn = warn;
             done({
                 listed:idx.layouts.map(l => l.id),
@@ -512,7 +512,7 @@ test('the Caverns\' temple and treasure room are layouts of their own, listed in
 test('in the Caverns: the temple out in the rock, its altar on a dais, its treasure locked; a treasure room on a cavern\'s floor; both reached', async ({page}) => {
     const rows = [];
     for (const seed of [1, 2, 3]) {
-        rows.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns', m => {
+        rows.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns_1', m => {
             hc.app.startMap(m, seed, null);
             const g = hc.app.game, T = g.gameMap.tileGenerator, cells = g.gameMap.mapCells,
                 temple = T.placedLayouts.get('temple'), room = T.placedLayouts.get('treasure_room'),
@@ -549,8 +549,8 @@ test('in the Caverns, the layouts are put once its streams are laid: the streams
     // (Its relief as the map has it: so the sites' levels differ. Seeds with the temple and the
     // treasure room each in a cavern of its own, with no other place, that a stream runs
     // through, as it does without them.)
-    const {reliefHeight, reliefRoughness} = readData('gamemap/caverns.json5', {real:true}).tileGenerator,
-        rows = await page.evaluate(([reliefHeight, reliefRoughness]) => new Promise(done => hc.maps.loadMap('caverns', m => {
+    const {reliefHeight, reliefRoughness} = readData('gamemap/caverns_1.json5', {real:true}).tileGenerator,
+        rows = await page.evaluate(([reliefHeight, reliefRoughness]) => new Promise(done => hc.maps.loadMap('caverns_1', m => {
             const out = [];
             for (const seed of [9, 18]) {
                 // (Its layouts' sites: those it puts them in, or sites)
@@ -574,7 +574,7 @@ test('in the Caverns, the layouts are put once its streams are laid: the streams
 });
 
 test('a goal in the Caverns: find the altar in the temple (25 xp), met once you\'ve seen it', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', m => {
         hc.app.startMap(m, 1, null);
         const g = hc.app.game, map = g.gameMap, T = map.tileGenerator, cells = map.mapCells, core = g.getPlayerCore(),
             i = map.def.objectives.findIndex(o => o.name === 'Find the altar in the temple'),
@@ -600,7 +600,7 @@ test('a goal in the Caverns: find the altar in the temple (25 xp), met once you\
 });
 
 test('blood on the Caverns\' altar: poured or wrung out over it, it takes in the blood (not the rest), and at 50 mL the goal is met (50 xp)', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', m => {
         hc.app.startMap(m, 1, null);
         const g = hc.app.game, map = g.gameMap, T = map.tileGenerator, cells = map.mapCells, c = g.getPlayerCore(),
             i = map.def.objectives.findIndex(o => o.name === 'Blood on the altar'),

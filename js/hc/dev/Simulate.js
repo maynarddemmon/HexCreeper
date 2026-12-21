@@ -11,7 +11,7 @@
         average: a fight's last, if they never attacked), groups ({id:count}: what each
         tier picked), hero (what the hero is and has equipped)}.
     opts (all optional):
-        map        the map whose rules, enemy AI and challengeTable to use ("caverns")
+        map        the map whose rules, enemy AI and challengeTable to use ("caverns_1")
         level      your hero's level (1)
         species    your hero's species ("human")
         background its background, picked beside the character block's own (an
@@ -63,7 +63,7 @@
     const {hexDist, attrs:{pickTier}} = pkg,
         
         DEFAULTS = {
-            map:'caverns', level:1, fights:200, distance:4, maxTurns:100, seed:1,
+            map:'caverns_1', level:1, fights:200, distance:4, maxTurns:100, seed:1,
             rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
             train:null, favor:null, hold:false
         },

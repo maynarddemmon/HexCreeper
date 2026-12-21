@@ -10,8 +10,8 @@ const withDev = async page => {
     await page.waitForFunction(() => typeof globalThis.gm === 'object');
 };
 
-// Starts a game in the Caverns (seed), its bridges to the Lower Caverns in play.
-const caverns = (page, seed) => page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns', m => {
+// Starts a game in the Upper Caverns (seed), its bridges to the Caverns (caverns_2) in play.
+const caverns = (page, seed) => page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns_1', m => {
     hc.app.startMap(m, seed, null);
     done();
 })), seed);
@@ -34,7 +34,7 @@ test('gm.dumpObj logs and returns the game\'s objects: a map, its def and genera
             def:gm.dumpObj('def', 'caverns_2')?.id,
             generator:gm.dumpObj('generator', 'caverns_2') === g.maps.get('caverns_2').tileGenerator,
             piece:gm.dumpObj('piece') === g.getPlayerCore(),
-            bridge:gm.dumpObj('bridge', 'caverns/c2_bridge_a')?.id,
+            bridge:gm.dumpObj('bridge', 'caverns_1/c2_bridge_a')?.id,
             none:gm.dumpObj('nothing')
         };
         console.dir = dir;
@@ -81,7 +81,7 @@ test('gm.checkReach: the Lower Caverns\' bridges, teleporter and places can all 
         }));
     }
     for (const rows of r) {
-        expect(rows).toEqual(['bridge caverns:c2_bridge_a', 'bridge caverns:c2_bridge_b', 'bridge ice_bridge',
-            'place basin', 'place downstairs', 'teleporter way_down']);
+        expect(rows).toEqual(['bridge c3_bridge_a', 'bridge c3_bridge_b', 'bridge caverns_1:c2_bridge_a',
+            'bridge caverns_1:c2_bridge_b', 'bridge ice_bridge', 'place basin', 'place downstairs', 'teleporter way_down']);
     }
 });

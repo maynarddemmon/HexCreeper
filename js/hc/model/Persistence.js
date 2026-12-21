@@ -7,7 +7,7 @@
         
         // Goes up whenever what's saved changes: saves of any other version aren't loaded
         // (nothing is kept just for them).
-        SAVE_FORMAT_VERSION = 51,
+        SAVE_FORMAT_VERSION = 52,
         DEFAULT_STORAGE_KEY = STORAGE_KEYS.save,
         
         readStorage = key => {

@@ -1,5 +1,5 @@
 // A treasure room: a small marble vault on the floor of one of the Caverns' caverns (see
-// data/gamemap/caverns.json5), laid out as a map is (see
+// data/gamemap/caverns_1.json5), laid out as a map is (see
 // js/hc/model/map/tile/LayoutKit.js: two characters a cell, odd rows indented), turned and
 // mirrored at random. Two goblins, most of the time, keep its two chests, one locked,
 // hidden traps before them.

@@ -1,5 +1,5 @@
 // The temple: white marble, out in the rock past one of the Caverns' far caverns (see
-// data/gamemap/caverns.json5: its place, and the goal of finding its altar). Laid out as a
+// data/gamemap/caverns_1.json5: its place, and the goal of finding its altar). Laid out as a
 // map is (see js/hc/model/map/tile/LayoutKit.js: two characters a cell, odd rows indented),
 // turned and mirrored at random, its gate looking back at its cavern. Through the gate, a
 // pillared hall with hidden traps, two goblins keeping it; a narrow way up into the

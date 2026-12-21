@@ -1,0 +1,87 @@
+{
+	// The Ice Caverns (Maynard, 12-20: the second of the three in the ice, below the Upper
+	// Ice Caverns, ice_caverns_1): bigger, with more frozen streams and more chasms. Its
+	// tables are a first pass, to be made its own.
+	"tileGenerator":{
+		"type":"caverns",
+		"baseMix":"frost",
+		"surfaceTable":{"ice":4, "loose_stone":1},
+		// Three frozen streams, laid still (see js/hc/model/map/tile/CavernsTileGenerator.js:
+		// parseStreams)
+		"streams":[
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]},
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[2, 4], "sinks":[2, 3]},
+			{"surface":"stream_frozen", "poolSurface":"ice", "generators":[1, 3], "sinks":[1, 2]}
+		],
+		// Each cavern at its own level, up to 3 m above or below the start's
+		"reliefHeight":3, "reliefRoughness":0.35,
+		
+		"maxSize":2000,
+		"cavernSizeMin":25,
+		"cavernSizeMax":300,
+		"tangle":75,
+		"loops":45,
+		"collapseChance":12,
+		"stalagmiteFrequency":35,
+		"holeFrequency":20,
+		"holeTable":{"chasm":1},
+		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":2, "chest":1},
+		"sprawl":25, "crowding":90,
+		
+		"tunnelWidthMin":1,
+		"tunnelWidthMax":3,
+		"junctionChance":50,
+		
+		"cavernDeadEndSchema":"random",
+		"cavernDeadEndFactor":66,
+		"tunnelDeadEndSchema":"random",
+		"tunnelDeadEndFactor":66,
+		"deadEndTable":{"simple":1, "lasso":1},
+		"cavernLoopChance":50,
+		"cavernJoinChance":50,
+		
+		// No heal or harm tiles: puffball fungi instead, now and then, among the features
+		// (more of them choking)
+		"healFrequency":0,
+		"harmFrequency":0,
+		"goldFrequency":1,
+		
+		// Where the Upper Ice Caverns' two bridges come out, near the start; and the ways on
+		// down to the Lower Ice Caverns, ice_caverns_3
+		"places":{
+			"bridge_up_a":{"cavern":"next", "when":"size >= 400"},
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100"},
+			"down_a":{"cavern":"next", "when":"size >= 900"},
+			"down_b":{"cavern":"next", "when":"size >= 1500"}
+		},
+		
+		"rockSolid":"ice_wall",
+		"stalagmiteFixture":"ice_spike",
+		"rubbleSolid":"ice_boulder"
+	},
+	// What's waiting: the Upper Ice Caverns' own (see ice_caverns_1.json5), harder all
+	// through (enemyChallenge: 2 more than the generator's own)
+	"spawnGenerator":{
+		"type":"caverns",
+		"cavernSpawnChance":85,
+		"tunnelSpawnChance":50,
+		"cavernSpawnChanceModifierOnSuccess":0,
+		"cavernSpawnChanceModifierOnFailure":25,
+		"tunnelSpawnChanceModifierOnSuccess":0,
+		"tunnelSpawnChanceModifierOnFailure":35,
+		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 2",
+		"challengeTable":[
+			{"min":0,  "max":4,  "table":{"goblin":20, "goblin_reaver":20, "goblin_slinger":15, "hobgoblin":45}},
+			{"min":5,  "max":8,  "table":{"hobgoblin":20, "hobgoblin_reaver":20, "hobgoblin_spearman":15, "goblin_pair":30, "goblin_skirmishers":15}},
+			{"min":9,  "max":12, "table":{"hobgoblin_reaver":15, "goblin_pair":15, "goblin_trio":30, "hobgoblin_line":20, "orc":20}},
+			{"min":13, "max":15, "table":{"goblin_trio":20, "goblin_pack":30, "hobgoblin_line":15, "orc_band":25, "ogre":10}},
+			{"min":16, "max":19, "table":{"goblin_pack":25, "goblin_horde":30, "orc_band":25, "ogre_band":20}},
+			{"min":20,           "table":{"goblin_horde":30, "orc_warband":40, "ogre_band":30}}
+		]
+	},
+	"enemyAI":{"type":"squad"},
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"ice_caverns_3", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"ice_caverns_3", "place":"bridge_up_b"}}
+	]
+}

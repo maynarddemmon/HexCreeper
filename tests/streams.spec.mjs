@@ -400,7 +400,7 @@ test('the same seed lays the same streams; a save carries on with them, its bed 
 });
 
 test('the Caverns and Lower Caverns have a stream of water, the Ice Caverns two frozen ones; the old random streams are gone', async ({page}) => {
-    const r = await page.evaluate(() => Promise.all(['caverns', 'caverns_2', 'ice_caverns'].map(id => new Promise(ok => {
+    const r = await page.evaluate(() => Promise.all(['caverns_1', 'caverns_2', 'ice_caverns_1'].map(id => new Promise(ok => {
         hc.maps.loadMap(id, m => ok([m.tileGenerator.streams.map(s => s.liquid ?? s.surface), 'streamChance' in m.tileGenerator.attrs]));
     }))));
     expect(r).toEqual([[['water'], false], [['water'], false], [['stream_frozen', 'stream_frozen'], false]]);

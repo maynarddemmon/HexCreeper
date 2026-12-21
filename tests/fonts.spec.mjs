@@ -136,7 +136,7 @@ test('a map\'s file puts fixtures at its places once they\'re picked: on open gr
 });
 
 test('the Caverns have a font at a place of their own, the Lower Caverns a basin', async ({page}) => {
-    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns', m => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', m => {
         hc.app.startMap(m, 1, null);
         const g = hc.app.game, c = g.gameMap.placeOf('font'),
             lower = g.mapDefs.caverns_2 ?? null;
