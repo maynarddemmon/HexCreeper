@@ -6,8 +6,8 @@ import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from '
 // the menu for now; Dig is Shovel too, with a shovel.)
 const IDS = [
     ['sheet', 'H'], ['skills', '⇧K'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
-    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['rally', 'R'], ['rest', '⇧R'], ['sleep', '⇧S'],
-    ['prone', '⇧L']
+    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
+    ['sleep', '⇧S'], ['prone', '⇧L']
 ], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
@@ -38,11 +38,11 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // It always has a character sheet (first), its skills (Maynard, 12-18) and an inventory, and can always go to a cell or explore. a
     // can swap with the core and jump; there's nothing to use (Attack and Throw are there
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
-    // shovel; it isn't hurt, so
+    // shovel; it can pray (Maynard, 12-20); it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
     // upper), and lie down.
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, false, true, true, true, false, false, false
+        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),

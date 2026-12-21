@@ -29,6 +29,7 @@ Each topic is a file in `design/`:
 - [Fog of war](design/fog-of-war.md)
 - [Enemy pathing and spawning](design/enemy-pathing.md)
 - [Maps](design/maps.md)
+- [Prayer, gods and altars](design/prayer.md)
 - [Settings](design/settings.md)
 - [UI](design/ui.md)
 - [Balance notes](design/balance.md)

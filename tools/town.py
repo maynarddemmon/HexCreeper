@@ -51,6 +51,7 @@ SQ = math.sqrt(3) / 2
 CENTER = (49.0, 50.5)
 RADIUS = 44.0                   # to the mountains' foot, about (world units: a cell is 1 across)
 STEP = 0.3                      # a heights digit (meters)
+STAIR_STEPS = 8                 # the stair down to the undercroft's steps, STEP each (Maynard, 12-20: about 2.5 m)
 HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 rng = random.Random(20261210)
 TREE_CHANCE = {'T': 60, 'f': 25, 'G': 30, 't': 10}   # the chance of a tree, by character (%)
@@ -744,11 +745,68 @@ def main(out):
                     cells[n]['clear'] = True
             # (In front of the door, level with it)
             cells[fr]['h'] = level
-            buildings.append({'name': name, 'door': door, 'front': fr, 'level': level})
+            buildings.append({'name': name, 'door': door, 'front': fr, 'level': level, 'box': (r0, c0, h, w)})
             return True
         if near is None:
             print('no room for', name, 'near', cx, cy, file=sys.stderr)
         return False
+
+    # The way down to the undercroft (Maynard, 12-20): outside a building (the shrine, if
+    # there's room by it; else the smithy, else a house), along its wall, STAIR_STEPS cells
+    # down STEP each (a human's step: no climbing) to a door, walls round it, and behind
+    # it the undercroft's level bridge, one cell (its place, 'u'), walls round that; the
+    # run along the row just outside the building's north or south wall, down to the east
+    # or the west, its last step beside the building, on ground about level with its
+    # floor, clear of everything else (and of the buildings' doors). Its cells' heights as
+    # they go down.
+    stair = {}
+
+    def undercroft_stair(names):
+        for b in [bld for name in names for bld in buildings if bld['name'] == name]:
+            r0, c0, h, w = b['box']
+            level = b['level']
+            for r in (r0 + h, r0 - 1):
+                for d in (1, 4):   # (down to the east, or the west: GDIRS' e, w)
+                    # (Its last step beside the building's wall, as near its corner as fits)
+                    for c in (range(c0 + w - 1, c0 - 1, -1) if d == 1 else range(c0, c0 + w)):
+                        run = [(r, c)]
+                        for _ in range(STAIR_STEPS - 1):
+                            run.insert(0, gstep(run[0], d + 3))
+                        door = gstep(run[-1], d)
+                        bridge = gstep(door, d)
+                        if fits(run, door, bridge, level):
+                            lay(run, door, bridge, d, level)
+                            return b['name']
+        raise AssertionError('no room for the stair down to the undercroft')
+
+    def fits(run, door, bridge, level):
+        ks = run + [door, bridge]
+        around = [n for k in (door, bridge) for n in neighbors(*k) if n not in ks]
+        if any(k not in cells for k in ks + around):
+            return False
+        if any(cells[k]['river'] or cells[k]['wall'] or cells[k].get('used') or cells[k].get('brook') or
+               cells[k].get('chasm') or cells[k].get('square') or cells[k].get('bridge') or k in EDIT_CELLS or
+               abs(cells[k]['h'] - level) > 0.6 for k in ks):
+            return False
+        if any(cells[n]['river'] or cells[n].get('brook') or n in EDIT_CELLS or
+               (cells[n].get('used') and cells[n].get('char') not in ('#', '_')) for n in around):
+            return False
+        return not any(k == bld['front'] or k in neighbors(*bld['front']) for bld in buildings for k in ks + around)
+
+    def lay(run, door, bridge, d, level):
+        ks = run + [door, bridge]
+        around = [n for k in (door, bridge) for n in neighbors(*k) if n not in ks]
+        for i, k in enumerate(run):
+            cells[k].update(used=True, clear=True, char='z', h=level - STEP * (i + 1))
+        cells[door].update(used=True, clear=True, char='k', h=level - STEP * STAIR_STEPS)
+        cells[bridge].update(used=True, clear=True, char='u', h=level - STEP * STAIR_STEPS)
+        for k in around:
+            if cells[k].get('char') != '_':
+                cells[k].update(used=True, clear=True, char='#', h=level)
+        for k in ks + around:
+            for m in neighbors(*k):
+                cells[m]['clear'] = True
+        stair.update(door=door, bridge=bridge, facing=(d + 3) % 6, face=['ne', 'e', 'se', 'sw', 'w', 'nw'][(d + 3) % 6])
 
     def inside_store(r0, c0, h, w, door, f):
         # (Where you start two in from the door, the counter next in, or beside you, on the
@@ -796,6 +854,8 @@ def main(out):
     for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
                                   (tx + 6, ty + 11), (tx - 8, ty + 10), (tx + 13, ty - 9), (tx - 14, ty - 5)]):
         place(hx, hy, 4, 5, lambda *a: [], 'house %d' % (i + 1), sq)
+    stair['by'] = undercroft_stair(['shrine', 'smithy'] + ['house %d' % i for i in range(1, 9)])
+    print('undercroft stair by the', stair['by'], file=sys.stderr)
 
     # Bridges: across the river where it's narrowest along a hex axis, from ground to
     # ground; the first nearest the town's middle, more where a building can't reach one
@@ -973,6 +1033,10 @@ def main(out):
         'G': ({'solid': 'granite_boulder', 'fixture': 'tree', 'chance': 30}, 'rock with trees, part way up'),
         ',': ({'solid': 'path'}, 'a dirt path'),
         '#': ({'solid': 'town_wall', 'height': 5}, 'a building\'s walls, 5 m high: they can\'t be climbed'),
+        'z': ({'solid': 'stone_wall'}, 'the stair down to the undercroft, by the %s, a step down at a time' % stair['by']),
+        'k': ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': stair['facing']},
+              'the door at the stair\'s foot, facing up it'),
+        'u': ({'place': 'undercroft'}, 'the way into the undercroft, at the stair\'s foot, behind its door: a level bridge, 1 long'),
         '_': ({'solid': 'stone_wall'}, 'a building\'s floor'),
         **{ch: ({'solid': 'stone_wall', 'fixture': 'town_door', 'chance': 100, 'facing': f},
                 'a building\'s door, facing %s, toward the square' % ['north-east', 'east', 'south-east', 'south-west', 'west', 'north-west'][f])
@@ -1322,7 +1386,12 @@ def main(out):
     w('\t// The cave mouth: a level bridge, 2 long, its face south, to the Caverns\' entrance, at')
     w('\t// the end of a long winding tunnel from their start cavern')
     w('\t"bridges":[')
-    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}}')
+    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}},')
+    w('\t\t// (Maynard, 12-20: at the foot of the stair by the %s, behind its door, the undercroft, its' % stair['by'])
+    w('\t\t// floor %g m up, as the door\'s)' % written(stair['door']))
+    w('\t\t// (Its row "se": a step along the stair, into it, goes through its face\'s edge that has a')
+    w('\t\t// partner: see js/hc/model/Bridges.js)')
+    w('\t\t{"id":"undercroft", "at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"%s", "to":{"map":"undercroft", "place":"stair"}}' % stair['face'])
     w('\t],')
     w('\t// (Maynard, 12-11: found once you\'ve seen it)')
     w('\t"goals":[')
@@ -1330,7 +1399,7 @@ def main(out):
     w('\t\t\t"id":"find_cave_entrance",')
     w('\t\t\t"name":"Find the cave entrance",')
     w('\t\t\t"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",')
-    w('\t\t\t"expression":"bridgesFound >= 1",')
+    w('\t\t\t"expression":"bridgeFound(\'cave_mouth\')",')
     w('\t\t\t"lockOnSuccess":true,')
     w('\t\t\t"xp":25')
     w('\t\t}')

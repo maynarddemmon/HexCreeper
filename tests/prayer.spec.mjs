@@ -1,0 +1,219 @@
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, putFixture, readData} from './helpers.mjs';
+
+/*  Praying, the gods and altars (Maynard, 12-20; see js/hc/model/Prayer.js). Anyone can
+    pray, to a god they name: an action point, then focusing for 5 turns, their fatigue
+    going faster. An altar sanctified by blood, prayed at to its god, opens for 25 to 50
+    turns: a step into it goes to beside the altar it opens onto, if that's sanctified too.
+    The undercroft, under the town (down a stair by a building, through a door and a level
+    bridge), has an altar for each of the caverns', sanctified from the start. */
+
+const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'undercroft'],
+    file = id => readData('gamemap/' + id + '.json5', {real:true});
+
+test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
+    const gods = readData('gods.json5', {real:true}).gods;
+    expect(Object.keys(gods).length).toBe(55);
+    expect(['caethu_na_kethra', 'charthex', 'yadultha'].map(id => [gods[id].name, gods[id].power, !!gods[id].description]))
+        .toEqual([['Caethu-na-Kethra', 'major', true], ['Charthex', 'minor', true], ['Yadultha', 'major', true]]);
+    const altars = MAPS.flatMap(id => (file(id).fixtures ?? []).filter(f => f.fixture === 'altar').map(f => ({...f, map:id})));
+    expect(altars.map(a => [a.map, a.god, a.to.map, a.sanctified ?? false])).toEqual([
+        ['caverns_1', 'caethu_na_kethra', 'undercroft', false],
+        ['caverns_2', 'charthex', 'undercroft', false],
+        ['caverns_3', 'yadultha', 'undercroft', false],
+        ['undercroft', 'caethu_na_kethra', 'caverns_1', true],
+        ['undercroft', 'charthex', 'caverns_2', true],
+        ['undercroft', 'yadultha', 'caverns_3', true]
+    ]);
+    // (Each opens onto the other: the one at the place it names, its own god's)
+    for (const a of altars) {
+        const back = altars.find(b => b.map === a.to.map && b.at.place === a.to.place);
+        expect([back?.to.map, back?.to.place, back?.god]).toEqual([a.map, a.at.place, a.god]);
+    }
+});
+
+test('praying: an action point, then focusing for 5 turns, fatigue going faster; with none, it can\'t', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {};
+        c.ap = 500;
+        out.gods = g.prayGods(c).slice(0, 3);
+        out.unknown = g.playerPray(c, 'nobody');
+        out.pray = [g.playerPray(c, 'tia_ra_khet'), c.ap, g.effectOn(c, 'focusing')?.countdown];
+        out.log = g.combatLog.at(-1)?.kind;
+        // (Its fatigue each turn, focusing and then not)
+        const tick = () => {
+            const before = g.needValue(c, 'fatigue');
+            g.tickNeeds();
+            return before - g.needValue(c, 'fatigue');
+        };
+        const focused = tick();
+        g.removeEffect(c, 'focusing');
+        out.faster = focused - tick();
+        c.ap = 50;
+        out.tired = [g.prayProblem(c), g.playerPray(c, 'tia_ra_khet')];
+        return out;
+    });
+    expect(r.gods).toEqual(['tia_ra_khet', 'ish_kharuun', 'aleth_ea']);
+    expect(r.unknown).toBe(false);
+    expect(r.pray).toEqual([true, 400, 5]);
+    expect(r.log).toBe('pray');
+    expect(r.faster).toBeCloseTo(25, 5);
+    expect(r.tired).toEqual(['ap', false]);
+});
+
+test('an altar: defiled, praying does nothing; blood sanctifies it; prayed to its god, it opens for 25 to 50 turns, then shuts', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await putFixture(page, 1, 0, 'altar', {god:'charthex', to:{map:'endless', place:'x'}});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), f = g.fixtureAt(1, 0), out = {};
+        const pray = god => {
+            c.ap = 500;
+            return g.playerPray(c, god);
+        };
+        out.name = g.fixtureName(f);
+        out.gods = g.prayGods(c).slice(0, 2);
+        out.defiled = [pray('charthex'), f.state];
+        // (Blood poured on it: it takes it in, and at 50 mL it's sanctified)
+        g.offerAt(1, 0, {blood:30});
+        out.some = f.state.sanctified;
+        g.offerAt(1, 0, {blood:20});
+        out.sanctified = [f.state.sanctified, g.combatLog.at(-1)?.kind];
+        out.wrong = [pray('yadultha'), f.state.open];
+        out.right = [pray('charthex'), f.state.open, f.openUntil - g.turn >= 25 && f.openUntil - g.turn <= 50];
+        out.status = hc.statusText.statusAt(1, 0);
+        // (It shuts when it's due)
+        g.turn = f.openUntil;
+        g.tickSchedule();
+        out.shut = [f.state.open, f.openUntil];
+        return out;
+    });
+    expect(r.name).toBe('Altar of Charthex');
+    expect(r.gods).toEqual(['charthex', 'tia_ra_khet']);
+    expect(r.defiled).toEqual([true, {sanctified:false, open:false}]);
+    expect(r.some).toBe(false);
+    expect(r.sanctified).toEqual([true, 'sanctified']);
+    expect(r.wrong).toEqual([true, false]);
+    expect(r.right).toEqual([true, true, true]);
+    expect(r.status).toContain('Altar of Charthex');
+    expect(r.status).toContain('sanctified, open');
+    expect(r.status).toMatch(/Open for \d+ more turns/);
+    expect(r.shut).toEqual([false, undefined]);
+});
+
+// A game in the town, your core in the undercroft, next to its altar of god's, the enemies
+// gone: window.at = {altar (the undercroft's), far (the one in the caverns it opens onto, made
+// so the caverns are in play)}.
+const inUndercroft = (page, god, map) => page.evaluate(([god, map]) => new Promise(done => hc.maps.loadMap('town', m => {
+    hc.app.startMap(m, 3, null);
+    const g = hc.app.game, c = g.getPlayerCore(), u = g.maps.get('undercroft'),
+        altar = [...u.own(u.fixtures)].find(f => f.god === god),
+        [x, y] = g.neighbors(altar.x, altar.y).find(([nx, ny]) => g.isOpen(nx, ny));
+    for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+    g.gameMap.board.delete(g.key(c.x, c.y));
+    g.gameMap = u;
+    Object.assign(c, {x, y, mapId:u.id});
+    u.board.set(g.key(x, y), c.id);
+    g.piecesMoved();
+    const cav = g.mapFor(map), at = cav.placeOf(altar.to.place);
+    window.at = {altar, far:g.world.fixtures.get(g.key(at.x, at.y))};
+    done();
+})), [god, map]);
+
+test('through an open altar: to the one it opens onto, once that one\'s sanctified, and back', async ({page}) => {
+    await startGame(page, {realData:true});
+    await inUndercroft(page, 'charthex', 'caverns_2');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {altar, far} = window.at, out = {};
+        out.start = [altar.state.sanctified, far.subtype, far.god, far.state.sanctified];
+        c.ap = 900;
+        g.playerPray(c, 'charthex');
+        c.ap = 900;
+        out.closed = [g.playerAct(c, altar.x, altar.y), c.mapId];
+        far.state = {...far.state, sanctified:true};
+        c.ap = 900;
+        out.went = [g.playerAct(c, altar.x, altar.y), c.mapId, g.gameMap.id, hc.hexDist(c, far)];
+        // (Back: the caverns' altar prayed at, open, the undercroft's sanctified as ever)
+        c.ap = 900;
+        g.playerPray(c, 'charthex');
+        c.ap = 900;
+        out.back = [far.state.open, g.playerAct(c, far.x, far.y), c.mapId, hc.hexDist(c, altar)];
+        // (Saved and loaded: open still, and shuts when due)
+        const saved = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.reset();
+        g.importFromObj(saved);
+        const u = g.maps.get('undercroft'), a = u.fixtures.get(g.key(altar.x, altar.y));
+        out.loaded = [a.state.open, a.openUntil === altar.openUntil];
+        g.turn = a.openUntil;
+        g.tickSchedule();
+        out.loadedShut = a.state.open;
+        return out;
+    });
+    expect(r.start).toEqual([true, 'altar', 'charthex', false]);
+    expect(r.closed).toEqual([false, 'undercroft']);
+    expect(r.went).toEqual([true, 'caverns_2', 'caverns_2', 1]);
+    expect(r.back).toEqual([true, true, 'undercroft', 1]);
+    expect(r.loaded).toEqual([true, true]);
+    expect(r.loadedShut).toBe(false);
+});
+
+test('the way down: a stair by a building in the town, a step at a time, through a door and a level bridge into the undercroft', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 3, null);
+        const g = hc.app.game, b = g.world.bridges.byId.get('town/undercroft'), k = b.cells[0], c = g.getPlayerCore();
+        for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        Object.assign(c, {x:k.x - 10, y:k.y});
+        g.gameMap.board.set(g.key(c.x, c.y), c.id);
+        g.piecesMoved();
+        const steps = [], tops = [];
+        for (let i = 0; i < 12 && c.mapId === 'town'; i++) {
+            c.ap = 900;
+            const top = g.terrainAt(c.x, c.y)?.top ?? 0,
+                through = hc.bridges.cross(g.world.bridges, c.x, c.y, 1, 0),
+                [x, y] = through ? [through.x, through.y] : [c.x + 1, c.y],
+                was = [c.x, c.y];
+            if (!g.playerAct(c, x, y)) break;
+            // (A shut door opens, and it stays put)
+            if (c.x !== was[0] || c.y !== was[1]) steps.push(((g.terrainAt(c.x, c.y)?.top ?? 0) - top) / 10);
+        }
+        // (The stair's cells, its first to the door, and the ground before it)
+        for (let x = k.x - 10; x < k.x; x++) tops.push(g.maps.get('town').terrain.get(g.key(x, k.y))?.top ?? 0);
+        done({map:c.mapId, b:[b.cells.length, b.twin?.mapId], steps, tops,
+            door:g.maps.get('town').fixtures.get(g.key(k.x - 1, k.y))?.subtype});
+    })));
+    expect(r.b).toEqual([1, 'undercroft']);
+    expect(r.door).toBe('town_door');
+    expect(r.map).toBe('undercroft');
+    // (No step more than a human's (0.43 m); the stair's 8 down 0.3 m each, 2.4 m in
+    // all from the building's floor, the door at its foot)
+    expect(r.steps.every(s => Math.abs(s) <= 0.3 + 1e-9)).toBe(true);
+    const stair = r.tops.slice(1, 9);
+    expect(stair.slice(1).map((t, i) => t - stair[i])).toEqual([-3, -3, -3, -3, -3, -3, -3]);
+    expect(r.tops[9]).toBe(stair[7]);
+});
+
+test('Pray… in the piece menu: the gods by the altar next to it first; one clicked, it prays', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await putFixture(page, 1, 0, 'altar', {god:'yadultha', to:{map:'endless', place:'x'}, state:{sanctified:true, open:false}});
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.getPlayerCore().ap = 500;
+        g.selectedId = g.getPlayerCore().id;
+    });
+    await page.keyboard.press('Shift+P');
+    const god = name => page.locator('.hc-Btn').filter({visible:true, hasText:new RegExp('^' + name + '$')});
+    await expect(god('Yadultha')).toBeVisible();
+    const names = await page.locator('.hc-Btn').filter({visible:true}).allTextContents();
+    expect(names.indexOf('Yadultha')).toBeLessThan(names.indexOf('Tia’ra’khet'));
+    await god('Yadultha').click();
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        return [g.fixtureAt(1, 0).state.open, g.effectOn(g.getPlayerCore(), 'focusing')?.countdown];
+    });
+    expect(r).toEqual([true, 5]);
+});

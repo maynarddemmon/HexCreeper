@@ -66,6 +66,10 @@
                         i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
                     break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
+                // (Praying and altars: Maynard, 12-20, see Prayer.js)
+                case 'pray': text = i18n('log-pray', a, e.god); break;
+                case 'altar-open': text = i18n('log-altar-open', e.altar); break;
+                case 'sanctified': text = i18n('log-sanctified', e.altar); break;
                 // (A goal or penalty shown, once what it's after is: see Goals.showObjectives)
                 case 'objective-shown':
                     text = i18n('log-' + (e.penalty ? 'penalty' : 'goal') + '-shown' + (e.map ? '-elsewhere' : ''), e.what, e.map);

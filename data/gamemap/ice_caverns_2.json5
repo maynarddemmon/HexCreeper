@@ -51,8 +51,8 @@
 		"places":{
 			"bridge_up_a":{"cavern":"next", "when":"size >= 400"},
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100"},
-			"down_a":{"cavern":"next", "when":"size >= 900"},
-			"down_b":{"cavern":"next", "when":"size >= 1500"}
+			"down_a":{"cavern":"next", "when":"size >= 700"},
+			"down_b":{"cavern":"next", "when":"size >= 1100"}
 		},
 		
 		"rockSolid":"ice_wall",

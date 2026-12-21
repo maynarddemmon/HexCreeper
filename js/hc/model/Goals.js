@@ -33,8 +33,7 @@
             teleportersOn:g => [...g.gameMap.teleporters.at.values()].filter(t => t.switchable && t.on).length,
             // Level bridges (see Bridges.js): those placed on the map that you've seen a cell
             // of (or all of them, without fog: Maynard, 12-11, the town's cave mouth)
-            bridgesFound:g => [...g.gameMap.bridges.byId.values()].filter(b => b.cells?.length &&
-                (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y))))).length,
+            bridgesFound:g => [...g.gameMap.bridges.byId.values()].filter(b => bridgeSeen(g, b)).length,
             // Altars (fixtures of the altar kind: the Caverns' temple's) on the map that you've
             // found (see Fixtures.revealFixtures: all of them, without fog)
             altarsFound:g => [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'altar' && f.revealedAt != null).length,
@@ -44,12 +43,21 @@
         },
         FUNCTIONS = {
             dist:(g, x, y) => hexDist(corePos(g), {x, y}),
+            // Whether the map's level bridge of that id is found, as bridgesFound counts them
+            // (Maynard, 12-20: the town's goal is its cave mouth, not the undercroft's stair):
+            // false for one the map hasn't (placed)
+            bridgeFound:(g, id) => bridgeSeen(g, g.gameMap.bridges.byId.get(id)),
             min:(g, ...a) => Math.min(...a),
             max:(g, ...a) => Math.max(...a),
             abs:(g, a) => Math.abs(a)
         },
         NAMES = Object.keys(VALUES),
         FUNCTION_NAMES = Object.keys(FUNCTIONS),
+        
+        // Whether bridge b (see Bridges.js) is placed and you've seen a cell of it (or it's
+        // placed, without fog).
+        bridgeSeen = (g, b) => !!b?.cells?.length &&
+            (!g.cellsInSight() || b.cells.some(c => g.gameMap.seenCells.has(g.key(c.x, c.y)))),
         
         // Where the core is, or was last, on its map (from its cell (0, 0), as the map's
         // file has its cells: see GameMap.js).

@@ -328,6 +328,12 @@
             rexpr('wringCost', STAT_VARS),
             rexpr('shovelCost', STAT_VARS),
             rexpr('repairCost', STAT_VARS),
+            // Praying (see Prayer.js: Maynard, 12-20): what it costs (action points), how
+            // long the piece focuses after, and how much more fatigue it loses a turn while it
+            // does
+            rexpr('prayCost', STAT_VARS),
+            rnum('prayFocusTurns', 0, 1000),
+            rexpr('focusingEffectFatigue', STAT_VARS),
             // Thirst, hunger and fatigue (see NEED_RULES), and how much more drinking and
             // eating do the emptier thirst and hunger are (see Needs.consumedGain)
             ...NEED_RULES,

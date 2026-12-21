@@ -624,6 +624,13 @@
 		// "rallied" the piece can't rally again.
 		"rallyRefresh":"Math.max(10, 150 - con)",
 		
+		// Praying (see js/hc/model/Prayer.js: Maynard, 12-20): it costs prayCost action
+		// points, and the piece is focusing for prayFocusTurns turns after, its fatigue going
+		// down focusingEffectFatigue points more each turn.
+		"prayCost":"1",
+		"prayFocusTurns":5,
+		"focusingEffectFatigue":"0.25",
+		
 		// Rest (see js/hc/model/Needs.js): a piece is settling for settleTurns turns (its
 		// fatigue not going down), then resting for restTurns (its fatigue coming up by
 		// restingEffectFatigue points each turn, to its upper). Anything it does, being
@@ -807,6 +814,12 @@
 			"name":"Wakeful",
 			"description":"Just slept: can't sleep again until this wears off.",
 			"icon":"hourglass"
+		},
+		// (After praying: see js/hc/model/Prayer.js, and the prayFocusTurns rule)
+		"focusing":{
+			"name":"Focusing",
+			"description":"Still focused on a prayer: fatigue builds up faster.",
+			"icon":"sparkles"
 		},
 		// Drink (see js/hc/model/Liquids.js: Bodies), by blood alcohol (the bloodAlcohol rule)
 		"tipsy":{

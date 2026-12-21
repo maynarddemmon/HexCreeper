@@ -10,7 +10,7 @@ const rewrite = (page, file, change) => page.route('**/data/' + file, async rout
 // Serves data/<file> as text.
 const serve = (page, file, text) => page.route('**/data/' + file, route => route.fulfill({status:200, contentType:'text/plain', body:text}));
 
-test('the data is init.json5\'s tables and those of the files it includes: rules, environs, items, skills and entities', async ({page}) => {
+test('the data is init.json5\'s tables and those of the files it includes: rules, environs, items, skills, entities and gods', async ({page}) => {
     await startGame(page);
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => done({
         tables:Object.keys(data).sort(),
@@ -22,7 +22,7 @@ test('the data is init.json5\'s tables and those of the files it includes: rules
     expect(r).toEqual({
         tables:[
             'backgrounds', 'brokenWeapon', 'character', 'damageCategories', 'damageTypes', 'defaultMap', 'dolls', 'effects', 'enemies',
-            'enemyGroups', 'fixtures', 'gases', 'itemCategories', 'itemConditions', 'items', 'layouts', 'liquidMixes', 'liquidNames', 'liquidTraits', 'maps', 'materials', 'rules',
+            'enemyGroups', 'fixtures', 'gases', 'gods', 'itemCategories', 'itemConditions', 'items', 'layouts', 'liquidMixes', 'liquidNames', 'liquidTraits', 'maps', 'materials', 'rules',
             'shadow', 'skillGroups', 'skills', 'solids', 'species', 'surfaceMixes', 'surfaces', 'traits'
         ],
         maps:true, rules:'number', species:true, solids:true

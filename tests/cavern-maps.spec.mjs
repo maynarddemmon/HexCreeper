@@ -29,7 +29,7 @@ test('the six caverns: their names, their sizes, and each way from one to anothe
             if (id !== 'town' && w.at?.place && !(w.at.place in places)) bad.push(id + '/' + w.id + ': no place ' + w.at.place);
             if (!there) {
                 bad.push(id + '/' + w.id + ': no map ' + w.to.map);
-            } else if (w.to.place && !(w.to.place in (there.tileGenerator.places ?? {}))) {
+            } else if (w.to.place && there.tileGenerator.type === 'caverns' && !(w.to.place in (there.tileGenerator.places ?? {}))) {
                 bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no place ' + w.to.place);
             } else if (w.to.teleporter && !(there.teleporters ?? []).some(t => t.id === w.to.teleporter)) {
                 bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no teleporter ' + w.to.teleporter);
@@ -38,7 +38,7 @@ test('the six caverns: their names, their sizes, and each way from one to anothe
     }
     expect(bad).toEqual([]);
     expect(ways).toEqual([
-        'town > caverns_1',
+        'town > caverns_1', 'town > undercroft',
         'caverns_1 > caverns_2', 'caverns_1 > caverns_2',
         'caverns_2 > ice_caverns_1', 'caverns_2 > caverns_3', 'caverns_2 > caverns_3', 'caverns_2 > ice_caverns_1',
         'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > caverns_2',
@@ -52,7 +52,9 @@ test('deeper is harder: the Lower Caverns and the lower two of the ice add to th
 });
 
 for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_caverns_1']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
-    test(`a game in ${from}: every place is found, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
+    test(`a game in ${from}: every place is found, with its fixture, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
+        const warned = [];
+        page.on('console', m => /left out/.test(m.text()) && warned.push(m.text()));
         await startGame(page);
         const r = await page.evaluate(([from, seeds]) => new Promise(done => hc.maps.loadMap(from, m => {
             const out = [];
@@ -62,6 +64,12 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
                 for (const [id, map] of g.maps) {
                     const gen = map.tileGenerator;
                     for (const p of Object.keys(gen.places ?? {})) if (!map.placeOf(p)) missing.push(id + '/' + p);
+                    // (Each fixture at a place there: Maynard, 12-20, the Caverns' altar was
+                    // left out in some seeds, put on the way down's teleporter)
+                    for (const pf of map.placedFixtures ?? []) {
+                        const c = map.placeOf(pf.place);
+                        if (c && map.fixtures.get(g.key(c.x, c.y))?.subtype !== pf.fixture) missing.push(id + '/' + pf.place + ' ' + pf.fixture);
+                    }
                 }
                 for (const b of g.gameMap.bridges.byId.values()) if (!b.twin) unjoined.push(b.id);
                 out.push({
@@ -71,9 +79,12 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
             }
             done(out);
         })), [from, [1, 2, 3, 4, 5, 6]]);
-        // (Started here, not come to by a bridge, the bridges into it from above aren't
-        // there: only its own, on down)
-        const below = others.filter(id => file(from).bridges.some(b => b.to.map === id));
-        for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near:below});
+        // (Started here, not come to by a bridge, the bridges into it from above are there
+        // only if the map above is loaded with it: the Upper Caverns are, through the
+        // altars and the undercroft, Maynard, 12-20; the Upper Ice Caverns aren't, from the
+        // Ice Caverns)
+        const near = from === 'caverns_2' ? others : others.filter(id => file(from).bridges.some(b => b.to.map === id));
+        for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near});
+        expect(warned).toEqual([]);
     });
 }

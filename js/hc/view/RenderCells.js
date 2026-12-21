@@ -336,8 +336,28 @@
                 ctx.fillStyle = edge;
                 ctx.fill();
             }
+            // An open altar (Maynard, 12-20: see Prayer.js): a teleporter's rings over its top,
+            // turning
+            if (kind.portal && t.state?.open && topAt) drawPortal(...topAt, kind.size);
             // (A creature generator's, from the first: Maynard, 12-11, it's an enemy)
             if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s, !!kind.spawner);
+        },
+        
+        /*  A teleporter's rings (see drawTeleporter), turning, on the top of an open altar,
+            its middle (cx, cy) on the screen, ts the scale there, size its kind's. */
+        drawPortal = ([cx, cy], ts, size) => {
+            const spin = ANIM.on ? performance.now() / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
+            if (spin) turning.on = true;
+            ctx.save();
+            ctx.strokeStyle = css('--teleporter');
+            ctx.lineWidth = Math.max(1, ts * 0.035);
+            for (let i = 0; i < 3; i++) {
+                const r = ts * size * HEX_APOTHEM * (0.9 - i * 0.25), a = i * 2.1 + (i % 2 ? -spin : spin);
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, a, a + Math.PI * 1.5);
+                ctx.stroke();
+            }
+            ctx.restore();
         },
         
         /*  Ramp or bridge t's deck (see Fixtures.js, ramp), on the screen: [[sx, sy, z]...],

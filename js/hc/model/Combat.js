@@ -101,9 +101,11 @@
             taking an item, dropping one, transferring one, and equipping or unequipping one
             (but for a kind with its own cost: see equipCostOf); filling a flask and pouring
             one out (see Liquids.js); soaking something up and wringing it out (see
-            Absorbents.js); shovelling (see Digging.js); and repairing (see Repair.js). */
+            Absorbents.js); shovelling (see Digging.js); repairing (see Repair.js); standing
+            up and lying down (see Prone.js); and praying (see Prayer.js). */
         ACTION_COSTS = ['actionCost', 'rallyCost', 'takeCost', 'dropCost', 'transferCost', 'equipCost', 'fillCost',
-            'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost', 'standUpCost', 'layDownCost'],
+            'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost', 'standUpCost', 'layDownCost',
+            'prayCost'],
         LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
     pkg.Combat = new JS.Module('Combat', {

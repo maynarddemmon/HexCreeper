@@ -142,5 +142,7 @@ test('the Caverns have a font at a place of their own, the Lower Caverns a basin
             lower = g.mapDefs.caverns_2 ?? null;
         done([g.gameMap.fixtures.get(g.key(c.x, c.y))?.subtype, lower?.fixtures]);
     })));
-    expect(r).toEqual(['font', [{fixture:'basin', place:'basin'}]]);
+    // (And an altar: Maynard, 12-20, see prayer.spec.mjs)
+    expect(r).toEqual(['font', [{fixture:'basin', place:'basin'},
+        {fixture:'altar', place:'altar', own:{god:'charthex', to:{map:'undercroft', place:'altar_caverns_2'}}}]]);
 });

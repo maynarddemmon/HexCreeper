@@ -469,6 +469,10 @@ test('relief: in the caverns each cavern is about its level, tunnels slope betwe
 test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row level, no climbs', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         Object.assign(m.tileGenerator.attrs, {reliefHeight:2, reliefRoughness:0.3});
+        // (Its caverns as they were when this was written: Maynard, 12-20, gave them sprawl
+        // and more crowding)
+        delete m.tileGenerator.attrs.sprawl;
+        m.tileGenerator.attrs.crowding = 25;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         m.bridges = m.bridges.map(b => ({...b, length:5, face:'se'}));
         hc.app.startMap(m, 3, null);
@@ -502,8 +506,9 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             varied:new Set(tops).size > 8, climbs
         });
     })));
-    expect(r.names).toEqual(['basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'downstairs', 'ice_bridge']);
-    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(r.names).toEqual(['altar', 'basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'downstairs',
+        'ice_bridge']);
+    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(r.faces.length).toBe(10);
     expect(r.faces.every(top => top === 0)).toBe(true);
     expect(r.varied).toBe(true);

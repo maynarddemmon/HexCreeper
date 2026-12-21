@@ -32,7 +32,8 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>T</b>        Throw                   <b>U</b>        Use
 <b>Shift+D</b>  Dig (Shovel)            <b>r</b>        Rally
 <b>Shift+R</b>  Rest                    <b>Shift+S</b>  Sleep
-<b>Shift+L</b>  Lie down / stand up     <b>S</b>        Center on the selected piece
+<b>Shift+L</b>  Lie down / stand up     <b>Shift+P</b>  Pray
+<b>S</b>        Center on the selected piece
 <b>K</b>        Combat log              <b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
 - Go to heads for a cell you pick (or double-click the cell). Explore heads for what you haven't seen, going a little out of its way for gold, for more of what you auto-collect, and for corpses you haven't searched. Either walks turn after turn until it gets there, an enemy comes into view, you're hurt, or you press a key or click.
@@ -127,9 +128,10 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Fonts hold holy water, which heals, critical wounds too.
 - Digging (Shift+D): dig down into the ground, yours or next to you, with what you have equipped: a pickaxe for rock, a sledgehammer for doors and furniture, a shovel for earth (twice as fast, and with one, Shovel moves what lies loose on a cell onto another).
 - Teleporters (purple, with rings) take a piece through to somewhere else, on this map or another. Some are switched on and off with Use.
+- Pray (Shift+P) to a god, picked from a list: it takes an action point, and the piece is focusing for 5 turns after, tiring faster. Altars are each a god's. A defiled one has to be sanctified first: pour or wring out a vial's worth of blood over it. Then pray to its god next to it, and it opens for 25 to 50 turns (rings turn over it): step into it to come out by the altar it opens onto, if that one's sanctified too. The altars in the caverns open onto those in the undercroft, under the town (down the stair by the smithy, through the door at its foot), which are sanctified already: so once you've sanctified a cavern's altar, it's a quick way back to town, and down again.
 - The gold trail is where your core has been. Pointing at anything says what it is.
 
 <span style="font-size:16px;">MAPS, GOALS AND SAVING</span>
-Maps lists the maps a game can start in: the Town (where it begins by default), Endless Play, Open Ground, the Warrens and the Hedge Maze. The rest are reached from those: the Town's cave mouth leads down to the Caverns, and the Caverns go deeper. Most maps have goals, listed at the top left. Some give XP, some only show once another is met, and some open the way on. A goal turns green once it's met, red once it can't be. On some maps meeting every goal wins.
+Maps lists the maps a game can start in: the Town (where it begins by default), Endless Play, Open Ground, the Warrens and the Hedge Maze. The rest are reached from those: the Town's cave mouth leads down to the Upper Caverns, they go deeper (the Caverns, the Lower Caverns, and the Ice Caverns off the Caverns), and a stair in the town leads down to the undercroft and its altars. Most maps have goals, listed at the top left. Some give XP, some only show once another is met, and some open the way on. A goal turns green once it's met, red once it can't be. On some maps meeting every goal wins.
 Save keeps your game, and it carries on from there next time; you can go back to it if your core is destroyed. Once saved (or exported) it can't be again for 250 turns (the tooltip says how long). Export saves to a file, and Import loads one. New game starts over.
 Settings has your preferences: the combat log, other maps' goals, shadows, bubbles on running water, metric or imperial units, animation and its speed, and how near the edge the selected piece gets before the view follows it. It also shows the game's seed, to copy and share.

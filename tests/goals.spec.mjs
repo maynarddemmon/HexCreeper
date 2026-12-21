@@ -42,7 +42,9 @@ test('expressions: arithmetic, comparisons, logic, ternaries and calls', async (
         ['1 + 2 * 3', 7], ['(1 + 2) * 3', 9], ['10 % 4 - -1', 3], ['7 / 2', 3.5],
         ['a >= 3 && b < 2', true], ['a == 3 || b == 99', true], ['a === 3 && a !== 4', true], ['!(a > 2)', false],
         ['a > 5 ? 1 : b > 0 ? 2 : 3', 2], ['true && !false', true], ['a && 0', false],
-        ['twice(a + 1) == 8', true], ['.5 + 1.25', 1.75]
+        ['twice(a + 1) == 8', true], ['.5 + 1.25', 1.75],
+        // (Strings, for a function's ids: Maynard, 12-20)
+        ["'cave_mouth'", 'cave_mouth'], ['"a b" == "a b"', true], ["'x' != 'y'", true]
     ];
     for (const [src, want] of cases) expect([src, await evaluate(page, src, {a:3, b:1})]).toEqual([src, want]);
 });
@@ -53,6 +55,8 @@ test('expressions refuse bad syntax and any name or function they aren\'t given'
     expect(await evaluate(page, '(a', {a:1})).toMatch(/^error: Expected "\)"/);
     expect(await evaluate(page, 'a = 1', {a:1})).toMatch(/^error: Unexpected "="/);
     expect(await evaluate(page, 'a b', {a:1, b:1})).toMatch(/^error: Unexpected at 2/);
+    expect(await evaluate(page, "'a", {a:1})).toMatch(/^error: Unexpected "'" at 0/);
+    expect(await evaluate(page, "'a\\'b'", {a:1})).toMatch(/^error: Unexpected/);
     for (const src of ['window', 'constructor', 'alert(1)', 'twice.constructor', 'hc']) {
         expect(await evaluate(page, src, {a:1})).toMatch(/^error: /);
     }
@@ -110,6 +114,10 @@ test('every value an expression can use is a number, at the start of a game', as
     // n == n is false for NaN and undefined. Optional, so they don't end the game.
     await playWith(page, names.map(name => goal(`${name} == ${name} && ${name} * 0 == 0`, {required:false})));
     expect((await state(page)).objectives.every(s => s.value)).toBe(true);
+    // (A bridge by its id, Maynard, 12-20: one the map hasn't isn't found)
+    expect(await page.evaluate(() => hc.goals.FUNCTION_NAMES)).toContain('bridgeFound');
+    await playWith(page, [goal("bridgeFound('nowhere')", {required:false}), goal("!bridgeFound(\"nowhere\")", {required:false})]);
+    expect((await state(page)).objectives.map(s => s.value)).toEqual([false, true]);
     expect(await page.evaluate(() => {
         const g = hc.app.game;
         return [hc.goals.compile('turn + coreHp + coreDist + quadsVisited')({value:n => ({turn:g.turn, coreHp:g.hpOf(g.getPlayerCore()), coreDist:0, quadsVisited:g.gameMap.tileGenerator.visitedQuads.size})[n]})];

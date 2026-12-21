@@ -828,8 +828,12 @@
 			"size":0.5,
 			"holds":{"capacity":250}
 		},
-		// The Caverns' temple's (see data/layouts/temple.json5, and their goals: find it, and
-		// pour blood on it, which it takes in)
+		// The Upper Caverns' temple's (see data/layouts/temple.json5, and their goals: find
+		// it, and pour blood on it, which it takes in), and one on each map of the caverns
+		// under the town, and in the undercroft (Maynard, 12-20). Blood sanctifies it (a
+		// vial's worth); praying to its god then opens it onto another altar for 25 to 50
+		// turns (see js/hc/model/Prayer.js). Each one's god and what it opens onto are its
+		// map's (its file's fixtures).
 		"altar":{
 			"type":"feature",
 			"name":"Altar",
@@ -842,6 +846,12 @@
 			"defense":8,
 			"moveCost":0,
 			"offerings":["blood"],
+			"state":{"sanctified":false, "open":false},
+			"portal":{"turns":[25, 50], "sanctify":{"blood":50}},
+			"describe":[
+				{"when":"sanctified", "text":"sanctified"}, {"when":"!sanctified", "text":"defiled"},
+				{"when":"open", "text":"open"}
+			],
 			"fillColor":"#3e3a38",
 			"borderColor":"#5a5450"
 		},

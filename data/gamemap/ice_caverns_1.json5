@@ -51,8 +51,8 @@
 		"places":{
 			"entry":{"cavern":"start", "surfaces":["frozen_floor", "ice", "loose_stone"]},
 			"bridge_up":{"cavern":"start"},
-			"down_a":{"cavern":"next", "when":"size >= 600"},
-			"down_b":{"cavern":"next", "when":"size >= 1100"}
+			"down_a":{"cavern":"next", "when":"size >= 400"},
+			"down_b":{"cavern":"next", "when":"size >= 600"}
 		},
 		
 		"rockSolid":"ice_wall",

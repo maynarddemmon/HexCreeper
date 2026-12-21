@@ -129,6 +129,13 @@
       one of your pieces (an altar, blood: Maynard, 12-12): each of those fluids goes into
       it (its offered, {fluid:mL}, saved), not onto the ground, where the rest of what's
       poured lies (see offerAt).
+    - portal: {"turns":[min, max], "sanctify":{fluid:mL}}: it's an altar (Maynard, 12-20:
+      see Prayer.js), which praying to its god opens onto another (its to), for a while:
+      turns rolled each time. It needs a state "sanctified" and "open" (both true or false).
+      It's sanctified once that much of each fluid has been offered on it (see offerAt:
+      the altar, 50 mL of blood), or from the start (its map's file: see
+      parsePlacedFixtures). Each one's god and to are its own (f.god, f.to), from its
+      map's file.
     - spring, drain: {"rate"}: it's a generator (a spring: it puts up to rate mL of its
       buffer's fluid on its cell a turn, as much as its buffer has) or a sink (a drain: it
       takes up to rate mL a turn of what lies on its cell: what's of its buffer's fluid
@@ -325,6 +332,12 @@
         parseOfferings = v => v === undefined ? null :
             Array.isArray(v) && v.length && v.every(id => typeof id === 'string' && !!id) ? [...new Set(v)] : undefined,
         
+        // (An altar's portal: see above)
+        parsePortal = v => v === undefined ? null :
+            parseSpan(v?.turns) && v.turns[0] >= 1 && pkg.isObj(v.sanctify) && Object.keys(v.sanctify).length &&
+            Object.values(v.sanctify).every(ml => Number.isFinite(ml) && ml > 0) ?
+                {turns:parseSpan(v.turns), sanctify:{...v.sanctify}} : undefined,
+        
         // (A shop's: see above)
         parseShop = v => v === undefined ? null :
             isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) ?
@@ -417,6 +430,7 @@
                     spores:parseSpores(e.spores),
                     holds:parseHolds(e.holds),
                     offerings:parseOfferings(e.offerings),
+                    portal:parsePortal(e.portal),
                     workshop:e.workshop === undefined ? null :
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     shop:parseShop(e.shop),
@@ -478,6 +492,9 @@
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
+                    ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
+                    ['portal', !own.portal || !state || (typeof state.sanctified === 'boolean' && typeof state.open === 'boolean'),
+                        'needs a state "sanctified" and "open" (true or false)'],
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
@@ -525,15 +542,26 @@
             return [];
         }
         return list.filter(f => {
-            const ok = pkg.isObj(f) && typeof f.fixture === 'string' && !!pkg.fixtures.get(f.fixture) &&
-                pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place &&
-                (f.buffer === undefined || (typeof f.buffer === 'string' && !!f.buffer)) &&
-                (f.rate === undefined || (Number.isFinite(f.rate) && f.rate >= 0));
+            const kind = pkg.isObj(f) && typeof f.fixture === 'string' ? pkg.fixtures.get(f.fixture) : null,
+                ok = !!kind && pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place &&
+                    (f.buffer === undefined || (typeof f.buffer === 'string' && !!f.buffer)) &&
+                    (f.rate === undefined || (Number.isFinite(f.rate) && f.rate >= 0)) &&
+                    // (An altar's god, what it opens onto, and whether it starts sanctified:
+                    // Maynard, 12-20, see portal, above, and Prayer.js)
+                    (f.god === undefined || (!!kind.portal && typeof f.god === 'string' && !!pkg.gods.get(f.god))) &&
+                    (f.to === undefined || (!!kind.portal && pkg.isObj(f.to) && typeof f.to.map === 'string' &&
+                        !!f.to.map && typeof f.to.place === 'string' && !!f.to.place)) &&
+                    (f.sanctified === undefined || (!!kind.portal && typeof f.sanctified === 'boolean'));
             if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
             return ok;
         }).map(f => {
-            // (What's its own, if anything: a spring's or a drain's buffer and rate, see above)
-            const own = {...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate}};
+            // (What's its own, if anything: a spring's or a drain's buffer and rate; an
+            // altar's god, to and sanctified state: see above)
+            const own = {
+                ...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate},
+                ...f.god === undefined ? {} : {god:f.god}, ...f.to === undefined ? {} : {to:{map:f.to.map, place:f.to.place}},
+                ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}
+            };
             return {fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {}};
         });
     };
@@ -1255,7 +1283,8 @@
         /*  What of parts ({fluid:mL}), poured out or wrung out onto cell (x, y) by one of
             your pieces, lies there (see Flasks.playerPour, Absorbents.playerWring): all of
             it but what a fixture there takes in (see offerings), into its offered
-            ({fluid:mL}), told with a word. parts isn't changed. */
+            ({fluid:mL}), told with a word; an altar sanctified by it, once what it's had is
+            enough (see portal), said so too. parts isn't changed. */
         offerAt: function(x, y, parts) {
             const f = this.gameMap.fixtures.get(this.key(x, y)),
                 takes = f ? this.fixtureType(f).offerings : null,
@@ -1273,6 +1302,15 @@
                 for (const [fluid, n] of Object.entries(taken)) f.offered[fluid] = (f.offered[fluid] ?? 0) + n;
                 this.fx(x, y, i18n('fx-offered', this.fixtureType(f).name,
                     this.itemLabel({kind:pkg.liquids.LIQUID, parts:taken, count:ml})), '--place-ink', {});
+                // (Enough, an altar's sanctified: Maynard, 12-20, see Prayer.js)
+                const portal = this.fixtureType(f).portal;
+                if (portal && !f.state?.sanctified &&
+                    Object.entries(portal.sanctify).every(([fluid, need]) => (f.offered[fluid] ?? 0) >= need)) {
+                    this.rememberFixture(f.x, f.y);
+                    f.state = {...f.state, sanctified:true};
+                    this.fx(x, y, i18n('fx-sanctified', this.fixtureName(f)), '--place-ink', {delay:400});
+                    this.logCombat({kind:'sanctified', a:null, altar:this.fixtureName(f)});
+                }
             }
             return rest;
         },

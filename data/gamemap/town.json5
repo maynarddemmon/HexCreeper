@@ -49,6 +49,12 @@
 				",":{"solid":"path"},
 				// a building's walls, 5 m high: they can't be climbed
 				"#":{"solid":"town_wall", "height":5},
+				// the stair down to the undercroft, by the smithy, a step down at a time
+				"z":{"solid":"stone_wall"},
+				// the door at the stair's foot, facing up it
+				"k":{"solid":"stone_wall", "fixture":"town_door", "chance":100, "facing":4},
+				// the way into the undercroft, at the stair's foot, behind its door: a level bridge, 1 long
+				"u":{"place":"undercroft"},
 				// a building's floor
 				"_":{"solid":"stone_wall"},
 				// a building's door, facing east, toward the square
@@ -149,15 +155,15 @@
 				" g g G G G G G f f f f f f f f f f f f f f f f f T T T T T t T t t t . # _ _ _ # , . . r r q q q r r r . . . . . t . # # # # # t T L L L L L L L L L L L L L L L L L L L f f f f f f f G G g g M M N",
 				"g g g g G G G G f f f f f f f f f f f f f f f f f T T T T T t t t t . # # D # # , . r r q q r r r . . . . . . . . . # _ _ _ # . t L L L L L L L L L L L L L L L L L L L f f f f f f f G G g g M M N",
 				" N g g g g G G G f f f f f f f f f f f f f f f f f T T T T f t t t t . . . , , , r r q q r r . . . . # # # # # # . . # _ _ _ # . t L L L L L L L L L L L L L L L L L L L f f f f f G G G G g g M M N",
-				"N M M M g g G G G f f f f f f f f t t t t f f f f T T T T f t . . . . . . , . . r q q r r . . . . , W _ _ _ _ # . . # # D # # . t L L L L t t L L L L L L L L L L L L L f f f . . G G G G g g M M N",
-				" N N M M g g G G G f f f f f f f t . . . t f f f f T T T f t . # # # # # , . . r q r r . . . . . , # # _ _ F _ # . . , , , , , , b b b b , t t L L L L L L L L L L L L f f f . J . G G G g g g M M N",
-				"N N M M g g G G G f f f f f f f t . . . . t T f f f f f f f . # _ _ _ # , . . . r q r . . . . . , . # _ _ _ _ # . , , t t t t T L L L L t t t L L L L L L L L L L L L f f f f . . f G G G g g g g N",
-				" N N M M g g G G f f f f f f f t . . J . . t T f f f f f f t . # _ _ _ # , . . r q r . . . . . , . . # # # # # # , . . t t t r r L L L L t t L L L L L L L L L L L L L f f f f f f f G G G g g g g N",
-				"N N M M M g G G G f f f f f f f t . . . . t T T f f f f t t . # # D # # , . . . r q r . . . . , . . . . . . . . , . . r r r r q q L L L L L t L L L L L L L L L L L L L f f f f f f G G G G g g g g",
-				" N N M M g g G G G f f f f f f f t t . . t T T T f f f f t t . . . , , , . . . . r q r . . . . , . . . . . . , , r r r q q q q r L L L L L L L L L L L L L L L L L L L f f f f f f G G G g g g g g g",
-				"N N M M M g g G G G f f f f f f f t t t t T T T T f f f f t t t t . , , , , , , . r q r . . . , . . . . , , , r r q q q r r r r L L L L L L L L L L L L L L L L L L L L f f f f f G G g g g g g g g",
-				" N N M M M g g g G G f f f f f f f f T T T T T T T f f f f t t t t . # # # # # , . r q r . . , . . . , , r r q q q r r r t t t t f L L L L L L L L L L L L L L L L L L f f f f f G G g g g g g g g g",
-				"N N M M M M g g g G f f f f f f f T T T T T T T T f f f f t t t t . # _ _ _ # # , . r q r . , , , , , r r q q r r r . . t t t t f f f L L L L L L L L L L L L L L L L L T f f f G G g g g g g g g g",
+				"N M M M g g G G G f f f f f f f f t t t t f f f f T T T T f t . . . . . . , . . r q q r r , , , , , W _ _ _ _ # . . # # D # # . t L L L L t t L L L L L L L L L L L L L f f f . . G G G G g g M M N",
+				" N N M M g g G G G f f f f f f f t . . . t f f f f T T T f t . # # # # # , . . r q r r . , . . . . # # _ _ F _ # . . , , , , , , b b b b , t t L L L L L L L L L L L L f f f . J . G G G g g g M M N",
+				"N N M M g g G G G f f f f f f f t . . . . t T f f f f f f f . # _ _ _ # , . . . r q r . , . . . . . # _ _ _ _ # . , , t t t t T L L L L t t t L L L L L L L L L L L L f f f f . . f G G G g g g g N",
+				" N N M M g g G G f f f f f f f t . . J . . t T f f f f f f t . # _ _ _ # , . . r q r . , . . . . . . # # # # # # , . . t t t r r L L L L t t L L L L L L L L L L L L L f f f f f f f G G G g g g g N",
+				"N N M M M g G G G f f f f f f f t . . . . t T T f f f f t t . # # D # # , . . . r q r , z z z z z z z z k u # . , . . r r r r q q L L L L L t L L L L L L L L L L L L L f f f f f f G G G G g g g g",
+				" N N M M g g G G G f f f f f f f t t . . t T T T f f f f t t . . . , , , . . . . r q r , . . . . . . . # # # , , r r r q q q q r L L L L L L L L L L L L L L L L L L L f f f f f f G G G g g g g g g",
+				"N N M M M g g G G G f f f f f f f t t t t T T T T f f f f t t t t . , , , , , , . r q r , . . . . . . . , , , r r q q q r r r r L L L L L L L L L L L L L L L L L L L L f f f f f G G g g g g g g g",
+				" N N M M M g g g G G f f f f f f f f T T T T T T T f f f f t t t t . # # # # # , . r q r , . . . . . , , r r q q q r r r t t t t f L L L L L L L L L L L L L L L L L L f f f f f G G g g g g g g g g",
+				"N N M M M M g g g G f f f f f f f T T T T T T T T f f f f t t t t . # _ _ _ # # , . r q r , , , , , , r r q q r r r . . t t t t f f f L L L L L L L L L L L L L L L L L T f f f G G g g g g g g g g",
 				" N N M M M g g g g G f f T T T T T T T T T T T T f f f f f t t t t . # _ _ _ E , . . r q r ^ . . . r r q q r r . . . . t t t t f f f L L L L L L L L L L r f f f L L L T T f f f G g g M M M M g g g",
 				"N N M M M M g g g g G T T T T T T T T T T f T T f f f f f t t t t . # # # # # . , , , r q ~ r r r r q q r r . . . . . . t t t t f f T L L L L L L L L L q r f f f f T T T T g g G g g M M M M M M g",
 				" N N M M M M M M g g G T T T T T T T T T T T T f f f f f f t t t t . . . . . . . . . , r ^ q q q q q r r . . . . . . . . . . t f f T T T L L L L L L L q r T T T T T T T T g g G g M M M M M M M g g",
@@ -272,8 +278,8 @@
 				" s m N v J E z w v v r q q p p p o o o h h h i i i i i i i h g e e e e e d d d c c c c d d d d e e d d d d d d d c b c b b a a a 9 9 9 9 c c c 9 9 9 9 9 9 9 9 9 9 9 9 c c c e g i k o q t w y K Z s",
 				"s m O z K H B x v v s q q p p p o o o h h h h i i i i i i h g e e e e e d d d c c c c d d d d e e e d d d d d d b b c b b a a a 9 9 9 9 c c c 9 9 9 9 9 9 9 9 9 9 9 9 c c c c d e h l o r t w y z s",
 				" s m O y J D y v v t r q p p p p o o o h h h i i i i i i h h g e e e e e d d d c c c c d d d d e e d d d d d d d b b c b b a a a 9 9 9 9 c c 9 9 9 9 9 9 9 9 9 9 9 9 9 c c c c c d h l p r t w y z s",
-				"s n P B r G A w v u s q p p p p p o o h h h h i i i i i h h g e e e e e d d d c c c c c c d d d d d c c c b b b b b b a a a a a a 9 9 9 9 9 c 9 9 9 9 9 9 9 9 9 9 9 9 9 c c c b c f j o q s u x y A",
-				" s n P C I E z v u u r q p p p p p o o i h h h h h h h h h g g f e e d d d d d c c c c c c d d d d c c c b b b b a a a a a a a a 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 b b b b c d i n r t v x z A B",
+				"s n P B r G A w v u s q p p p p p o o h h h h i i i i i h h g e e e e e d d d c c c c c c b a 9 8 7 6 5 5 5 d b b b b a a a a a a 9 9 9 9 9 c 9 9 9 9 9 9 9 9 9 9 9 9 9 c c c b c f j o q s u x y A",
+				" s n P C I E z v u u r q p p p p p o o i h h h h h h h h h g g f e e d d d d d c c c c c c d d d d c c d d d b b a a a a a a a a 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 b b b b c d i n r t v x z A B",
 				"s n R G B H D z w u t q p p p p p p p j i i h h h h h h h g g f e e d d d d d c c c c c c c d d d c c b b b b a a a a a a a a a 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 b b b c d i o s v x y A B B",
 				" s n R D s H E B x u r q q p p p p p i i i i h h h h h h g g f f e e d d d d d c c c c c c c d c c c b b b b b a a a a a b a a a a 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 b b b b d i o t w z C E E C A",
 				"s o R B n h G E C x u r q q q p p p i i i i i h h h h h g g g f f e d d d d d d c c c c c c c c c c b b b b b b a a b c b b b b b b b 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 a b c d i o u y B E G G G B",
@@ -340,7 +346,12 @@
 	// The cave mouth: a level bridge, 2 long, its face south, to the Caverns' entrance, at
 	// the end of a long winding tunnel from their start cavern
 	"bridges":[
-		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}}
+		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}},
+		// (Maynard, 12-20: at the foot of the stair by the smithy, behind its door, the undercroft, its
+		// floor -6.9 m up, as the door's)
+		// (Its row "se": a step along the stair, into it, goes through its face's edge that has a
+		// partner: see js/hc/model/Bridges.js)
+		{"id":"undercroft", "at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"w", "to":{"map":"undercroft", "place":"stair"}}
 	],
 	// (Maynard, 12-11: found once you've seen it)
 	"goals":[
@@ -348,7 +359,7 @@
 			"id":"find_cave_entrance",
 			"name":"Find the cave entrance",
 			"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
-			"expression":"bridgesFound >= 1",
+			"expression":"bridgeFound('cave_mouth')",
 			"lockOnSuccess":true,
 			"xp":25
 		}

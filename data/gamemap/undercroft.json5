@@ -1,0 +1,65 @@
+{
+	// The undercroft (Maynard, 12-20): cellars and tunnels under the town, down the stair by
+	// the smithy (see the town's file: its level bridge, at the stair's foot, behind its
+	// door), and a hall of altars, one for each of the caverns' (see js/hc/model/Prayer.js):
+	// never defiled, so sanctified from the start. Pray at one, to its god, and it opens
+	// onto its altar in the caverns, once that one's sanctified too; theirs open onto these.
+	// So the altars are a quick way between the town and the caverns, and from one of the
+	// caverns to another, through here. Laid out by hand (see
+	// js/hc/model/map/tile/LayoutTileGenerator.js), its floor as high as the door at the
+	// stair's foot in the town (-6.9 m), its ceiling 3 m over that.
+	"tileGenerator":{
+		"type":"layout", "baseSolid":"stone_wall", "bottom":-13, "ceiling":-3.9,
+		"layout":{
+			"outside":{"wall":"stone_wall"},
+			"legend":{
+				// walls
+				"#":{"wall":"stone_wall"},
+				// the floor
+				".":{"height":-6.9},
+				// the way in from the town, at the stair's foot: a level bridge, 1 long
+				"S":{"height":-6.9, "place":"stair"},
+				// where a game played here starts (for testing), in the hall of altars
+				"@":{"height":-6.9, "start":true},
+				// cabinets and tables, in the cellars and the store room
+				"K":{"height":-6.9, "fixture":"cabinet"},
+				"T":{"height":-6.9, "fixture":"table"},
+				"h":{"height":-6.9, "fixture":"table"},
+				// where the altars are (see fixtures): the Upper Caverns', the Caverns' and the
+				// Lower Caverns'
+				"a":{"height":-6.9, "place":"altar_caverns_1"},
+				"b":{"height":-6.9, "place":"altar_caverns_2"},
+				"c":{"height":-6.9, "place":"altar_caverns_3"}
+			},
+			"rows":[
+				"# # # # # # # # # # # # # # # # # # # # # # # # # #",
+				" # # # # # # # # # # # # # # # # # . . . . . . . . #",
+				"# # K . . . . . # # . . . h # # # . . . . . . . . #",
+				" # # . . . . . . # # . . . . # # # . . . . . . a . #",
+				"# # . . . . . . # # . . . . # # # . . . . . . . . #",
+				" # # . . . . . T # # . . . . # # # . . . . . . . . #",
+				"# # # # # . # # # # # . # # # # # . . . . . . . . #",
+				" S . . . . . . . . . . . . . . . . . . . @ . . . b #",
+				"# . # # . # # # # # # # # . # # # . . . . . . . . #",
+				" # # . . . . . h # # # # # . # # # . . . . . . . . #",
+				"# # . . . . . . # # # # # . # # # . . . . . . . . #",
+				" # # . . . . . . # # # # # . # # # . . . . . . c . #",
+				"# # K . . . . . # # # . . . . . # . . . . . . . . #",
+				" # # # # # # # # # # # . . . . K # . . . . . . . . #",
+				"# # # # # # # # # # # # # # # # # # # # # # # # # #"
+			]
+		}
+	},
+	"spawnGenerator":{"type":"none"},
+	"enemyAI":{"type":"squad"},
+	// The altars (see js/hc/model/Prayer.js): each the god of the one it opens onto, in the
+	// caverns, sanctified from the start
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"altar_caverns_1"}, "god":"caethu_na_kethra", "sanctified":true,
+			"to":{"map":"caverns_1", "place":"temple/altar"}},
+		{"fixture":"altar", "at":{"place":"altar_caverns_2"}, "god":"charthex", "sanctified":true,
+			"to":{"map":"caverns_2", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_caverns_3"}, "god":"yadultha", "sanctified":true,
+			"to":{"map":"caverns_3", "place":"altar"}}
+	]
+}

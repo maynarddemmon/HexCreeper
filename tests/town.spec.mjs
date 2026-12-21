@@ -26,17 +26,22 @@ const inTown = (page, fn) => page.evaluate(fnText => new Promise(done => hc.maps
         g, side('town/cave_mouth'), side('caverns_1/town:cave_mouth')));
 })), fn.toString());
 
-test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mouth', async ({page}) => {
+test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mouth, not the undercroft\'s stair (Maynard, 12-20)', async ({page}) => {
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, i = map.def.objectives.findIndex(o => o.name === 'Find the cave entrance'),
-            o = map.def.objectives[i], state = () => ({...map.objectives[i]});
+            o = map.def.objectives[i], state = () => ({...map.objectives[i]}),
+            see = b => b.cells.forEach(c => map.seenCells.add(g.key(c.x, c.y)));
         g.evaluateObjectives();
         const before = state();
-        for (const c of town.bridge.cells) map.seenCells.add(g.key(c.x, c.y));
+        see(map.bridges.byId.get('undercroft'));
         g.evaluateObjectives();
-        return {kind:o.kind, xp:o.xp, description:o.description, before, after:state()};
+        const stair = state();
+        see(town.bridge);
+        g.evaluateObjectives();
+        return {kind:o.kind, xp:o.xp, expression:o.expression, description:o.description, before, stair, after:state()};
     });
-    expect(r).toMatchObject({kind:'goal', xp:25, before:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
+    expect(r).toMatchObject({kind:'goal', xp:25, expression:"bridgeFound('cave_mouth')", before:{value:false, rewarded:false},
+        stair:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
     expect(r.description).toMatch(/north/);
 });
 
@@ -282,7 +287,10 @@ test('dirt paths join every building\'s door, the bridges and the cave mouth; th
                 const f = map.fixtures.get(g.key(x, y));
                 return g.surfaceAt(x, y)?.id === 'dirt_path' || f?.subtype === 'wooden_bridge' || f?.subtype === 'town_door';
             },
-            doors = [...map.fixtures.values()].filter(f => f.subtype === 'town_door' && map.has(f.x, f.y)),
+            // (The buildings' doors: not the one at the foot of the stair down to the
+            // undercroft, by its level bridge, Maynard, 12-20: see prayer.spec.mjs)
+            stairFoot = f => hc.hex.dirs.some(([dx, dy]) => g.world.bridges.at.has(g.key(f.x + dx, f.y + dy))),
+            doors = [...map.fixtures.values()].filter(f => f.subtype === 'town_door' && map.has(f.x, f.y) && !stairFoot(f)),
             // (From the cave mouth, along the paths and bridges: which doors it reaches)
             seen = new Set(), queue = [town.front[0]];
         while (queue.length) {

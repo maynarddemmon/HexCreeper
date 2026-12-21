@@ -107,6 +107,7 @@
         EFFECT_PRONE:'prone',                   // lying on the ground (see Prone.js)
         EFFECT_RESTLESS:'restless',
         EFFECT_WAKEFUL:'wakeful',
+        EFFECT_FOCUSING:'focusing',             // after praying (see Prayer.js)
         MODIFIER_WEARINESS:'weariness',
         MODIFIER_CRITICAL:'critical', // what critical wounds take off HP's max (see Vitals.js: Wounds)
         DAMAGE_BLUDGEONING:'bludgeoning', // the damage type of a fall, and of HP lost to no other (see Damage.js)

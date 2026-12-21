@@ -93,6 +93,7 @@
         BRIDGE_WALK = 60,
         BRIDGE_APART = 6,
         BRIDGE_STEEP = 5,
+        PLACE_APART = 2,         // the least distance between two places in a cavern, less 1 (see placeIn)
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
         MIN_GAP = 4,             // the least rock between two caverns, before tunnels (without crowding)
         DEAD_END_SCHEMAS = () => ['random', 'adaptive'].map(value => ({value, label:value})),
@@ -888,8 +889,12 @@
                     if (!nears.has(bk)) nears.set(bk, this.near(bi, bj));
                     return nears.get(bk);
                 },
+                // (Places found already: not on one or within PLACE_APART of it, Maynard, 12-20:
+                // in the same cavern two would be the same cell, the Caverns' altar on its way
+                // down's teleporter, and left out)
+                found = [...this.placesFound.values()],
                 cells = [...this.cavern(i, j)].map(k => k.split(',').map(Number))
-                    .filter(([x, y]) => hexDist({x, y}, {x:0, y:0}) > 1)
+                    .filter(([x, y]) => hexDist({x, y}, {x:0, y:0}) > 1 && found.every(p => hexDist({x, y}, p) > PLACE_APART))
                     .map(([x, y]) => {
                         const [wx, wy] = hex.center(x, y);
                         return {x, y, d:hypot(wx - s.wx, wy - s.wy)};

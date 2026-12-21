@@ -5,7 +5,8 @@
         reach the names it's given, so an expression from a file (or an imported save) can't
         run code.
         
-        Numbers, true and false, names, calls of named functions, parentheses, and, from
+        Numbers, strings in '' or "" (no escapes: for ids, as a function's argument;
+        Maynard, 12-20), true and false, names, calls of named functions, parentheses, and, from
         loosest to tightest: ? :, ||, &&, == != (=== !== mean the same), < <= > >=, + -,
         * / %, and the unary ! - +. && and || give true or false. */
     
@@ -43,12 +44,16 @@
                 const rest = src.slice(i),
                     space = /^\s+/.exec(rest),
                     num = /^(\d+\.?\d*|\.\d+)/.exec(rest),
+                    str = /^'([^'\\]*)'|^"([^"\\]*)"/.exec(rest),
                     name = /^[A-Za-z_]\w*/.exec(rest);
                 if (space) {
                     i += space[0].length;
                 } else if (num) {
                     tokens.push({type:'num', value:Number(num[0]), at:i});
                     i += num[0].length;
+                } else if (str) {
+                    tokens.push({type:'str', value:str[1] ?? str[2], at:i});
+                    i += str[0].length;
                 } else if (name) {
                     tokens.push({type:'name', value:name[0], at:i});
                     i += name[0].length;
@@ -111,7 +116,7 @@
                 },
                 primary = () => {
                     const t = peek();
-                    if (t.type === 'num') {
+                    if (t.type === 'num' || t.type === 'str') {
                         pos++;
                         return () => t.value;
                     }

@@ -39,6 +39,14 @@
 (pkg => {
     'use strict';
     
+    /*  Fixture f with what its map's file gives it (own, see parsePlacedFixtures: a
+        spring's buffer and rate; an altar's god, to, and sanctified, its state's). f. */
+    const ownFixture = (f, {sanctified, ...own}) => {
+        Object.assign(f, structuredClone(own));
+        if (sanctified !== undefined) f.state = {...f.state, sanctified};
+        return f;
+    };
+    
     /*  A Map (key -> what's there) whose fixed keys (the maps' bridges' and teleporters'
         cells: see World.fixedCells) keep what they must have, whatever else would set or
         delete it there: allows(k, v), whether v can go on fixed key k (nothing, if not
@@ -304,7 +312,9 @@
             bridge's cell, or one with a teleporter or a piece (with a warning). And the
             fixtures its file puts at places (placedFixtures), each made by game on its
             place's cell, open ground, in place of any other fixture there, unless one of its
-            kind's there already (made before, or loaded); not on a bridge's or a
+            kind's there already (made before, or loaded: an altar a layout made there gets
+            its god, to and sanctified state from the file, Maynard, 12-20, if it hasn't
+            them; see Prayer.js); not on a bridge's or a
             teleporter's cell, or under a piece (with a warning). Its cell isn't made by its
             tile generator after (see CavernsCells.makeBlock: a cell with a fixture
             is left as it is). (On loading a game: see Saving.) */
@@ -358,8 +368,12 @@
             for (const pf of this.placedFixtures) {
                 const c = name === null || pf.place === name ? this.placeOf(pf.place) : null;
                 if (!c) continue;
-                const k = pkg.cellKey(c.x, c.y);
-                if (this.fixtures.get(k)?.subtype === pf.fixture) continue;
+                const k = pkg.cellKey(c.x, c.y),
+                    there = this.fixtures.get(k);
+                if (there?.subtype === pf.fixture) {
+                    if (pf.own?.god !== undefined && there.god === undefined) ownFixture(there, pf.own);
+                    continue;
+                }
                 if (this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k)) {
                     console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
                     continue;
@@ -373,7 +387,7 @@
                     }
                 }
                 this.fixtures.delete(k);
-                this.fixtures.set(k, Object.assign(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')),
+                this.fixtures.set(k, ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')),
                     pf.own ?? {}));
             }
         },

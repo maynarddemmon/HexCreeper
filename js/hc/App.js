@@ -13,6 +13,7 @@
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
+        prayMenu = null, // the choice of a god to pray to (see Pray), while it's open
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -510,6 +511,21 @@
                     enabled:() => can('dig')() || can('shovel')(),
                     run:choose('dig')
                 },{
+                    // Pray… (Maynard, 12-20: see Prayer.js), to a god chosen from a menu
+                    // beside the piece (the prayChoice mode: see makePrayMenu)
+                    id:'pray',
+                    label:() => i18n('btn-pray'),
+                    tip:() => {
+                        const p = sel(), why = p && game.prayProblem(p) === 'ap' ? i18n('pray-why-ap') + ' ' : '';
+                        return why + i18n('tip-pray', p ? formatAp(game.prayCost(p)) : '', game.gameMap.rules.prayFocusTurns);
+                    },
+                    enabled:can('pray'),
+                    run:() => {
+                        cancelModes();
+                        V.mode = {id:'prayChoice'};
+                        draw();
+                    }
+                },{
                     id:'rally',
                     label:() => i18n('btn-rally'),
                     tip:() => {
@@ -654,6 +670,27 @@
             onPick:() => {V.mode = null;}
         }),
         
+        /*  The menu of the gods piece p can pray to (see Pray, and Prayer.prayGods: the
+            altars' by it first), each praying to it. */
+        makePrayMenu = p => new pkg.PieceMenu(gameView, {
+            items:game.prayGods(p).map(id => ({
+                label:() => pkg.gods.get(id).name,
+                tip:() => {
+                    const g = pkg.gods.get(id),
+                        kind = i18n('pray-god-kind', i18n('pray-power-' + g.power), g.order, g.ethos),
+                        domains = g.domains.join(', '),
+                        here = game.altarsBy(p).some(f => f.god === id);
+                    return i18n(here ? 'tip-pray-god-altar' : 'tip-pray-god', g.name, kind, domains ? domains + '.' : '');
+                },
+                enabled:() => game.canPray(p),
+                run:() => {
+                    if (game.playerPray(p, id)) gameView.afterTurn();
+                    draw();
+                }
+            })),
+            onPick:() => {V.mode = null;}
+        }),
+        
         /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
             treat a wound of it, pick the lock of the fixture there, harvest it, butcher a corpse
             there, or the actions it can do to the fixture there, each doing it (see
@@ -681,7 +718,7 @@
             // menuItems)
             // p:'place', l:'attach', b:'detach', N:'snake', T:'tree',
             v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
-            R:'rest', S:'sleep', L:'prone',
+            R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills',
             i:'inventory', g:'goto', o:'explore', t:'throw'
@@ -1389,6 +1426,18 @@
                 throwMenu.refresh();
                 throwMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
                 throwMenu.setVisible(true);
+            }
+            // Which god to pray to, likewise (the prayChoice mode: see Pray)
+            const prayChoice = V.mode?.id === 'prayChoice';
+            if (prayMenu && !prayChoice) {
+                prayMenu.destroy();
+                prayMenu = null;
+            }
+            if (prayChoice && !prayMenu) prayMenu = makePrayMenu(sel);
+            if (prayMenu) {
+                prayMenu.refresh();
+                prayMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
+                prayMenu.setVisible(true);
             }
             // Throwing what's run out (the last of it gone): attack mode ends
             if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;

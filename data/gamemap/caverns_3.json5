@@ -32,7 +32,10 @@
 		// Where the Caverns' two bridges come out, near the start (see caverns_2.json5)
 		"places":{
 			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["cave_floor"]},
-			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]}
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]},
+			// (An altar, opening onto the undercroft's for the Lower Caverns, in the first
+			// cavern past 1600 cells: Maynard, 12-20, see fixtures)
+			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]}
 		}
 	},
 	// What's waiting: the Caverns' own (see caverns_2.json5), a step harder all through
@@ -57,5 +60,9 @@
 			{"min":21,           "table":{"goblin_horde":25, "orc_warband":45, "ogre_band":30}}
 		]
 	},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"altar"}, "god":"yadultha", "to":{"map":"undercroft", "place":"altar_caverns_3"}}
+	]
 }

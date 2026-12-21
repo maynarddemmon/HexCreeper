@@ -53,7 +53,9 @@
             rest:{can:'canRest', keepsTurn:false},
             sleep:{can:'canSleep', keepsTurn:false},
             // (Lying down or standing up doesn't keep the turn from ending by itself)
-            prone:{can:'canToggleProne', keepsTurn:false}
+            prone:{can:'canToggleProne', keepsTurn:false},
+            // (Praying doesn't either: it always could, Maynard, 12-20, see Prayer.js)
+            pray:{can:'canPray', keepsTurn:false}
         },
         KEEPS_TURN = Object.keys(PIECE_ACTIONS).filter(id => PIECE_ACTIONS[id].keepsTurn);
     
@@ -66,7 +68,7 @@
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability,
-            pkg.Repair, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Risks,
             pkg.Traits, pkg.Dolls
         ],

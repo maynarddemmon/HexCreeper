@@ -661,14 +661,21 @@
             made first if it isn't in play yet (see Game.mapFor), and becomes the current
             one (the piece's: see Game.Maps in play). The map is made round the destination
             first (see Sight.lookouts), so what's there is known. Kept as teleported, for the
-            view (see takeTeleported). */
+            view (see takeTeleported). An open altar is one too (Maynard, 12-20: see
+            Prayer.portalAt), for an action, to beside the altar it opens onto, if that's
+            sanctified (else the way's closed, said so: see Prayer.farSanctified). */
         teleportStep: function(p, x, y) {
-            const t = p?.owner === 'player' ? this.teleporterAt(x, y) : null,
+            const t = p?.owner === 'player' ? this.teleporterAt(x, y) ?? this.portalAt(x, y) : null,
                 i = t ? this.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;
             if (i < 0) return null;
             const [dx, dy] = pkg.hex.dirs[i],
-                cost = this.moveCost(p, {moves:[[p.id, x, y]]});
+                // (Into an altar, an action: it's in the way, no step onto it)
+                cost = t.altar ? this.actionCost(p) : this.moveCost(p, {moves:[[p.id, x, y]]});
             if (!t.on || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            if (t.altar && !this.farSanctified(t)) {
+                this.fx(x, y, i18n('fx-altar-closed-far'), '--miss', {});
+                return false;
+            }
             // (From its map, which may be another than p's: one bridged to it)
             const source = this.maps.get(t.mapId) ?? this.gameMap,
                 target = t.to.map === null || t.to.map === source.id ? source : this.mapFor(t.to.map),

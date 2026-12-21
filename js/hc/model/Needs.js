@@ -80,7 +80,7 @@
             NumericStat, AbsoluteMaxModifier,
             STATS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, approach, DAMAGE_BLUDGEONING
+            EFFECT_FOCUSING, EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, approach, DAMAGE_BLUDGEONING
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
@@ -295,6 +295,10 @@
                     for (const n of NEEDS.filter(n => !(still && n === 'fatigue'))) {
                         const tick = VITAL_UNIT * this.needRule(n + 'TurnTick', p);
                         this.tickNeed(p, n, n === 'fatigue' ? tick : tick * factor);
+                    }
+                    // (Focusing on a prayer, more: Maynard, 12-20, see Prayer.js)
+                    if (this.effectOn(p, EFFECT_FOCUSING)) {
+                        this.tickNeed(p, 'fatigue', -Math.max(0, VITAL_UNIT * this.needRule('focusingEffectFatigue', p)));
                     }
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     if (this.effectOn(p, EFFECT_SLEEPING)) this.sleepTurn(p);

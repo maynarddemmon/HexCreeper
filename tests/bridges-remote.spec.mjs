@@ -12,15 +12,25 @@ test.beforeEach(async ({page}) => {
     // se, not rolled for the game (see Bridges.resolve), and both maps laid out as they were
     // when the tests of what's drawn through it were written (Maynard, 12-20: the Caverns
     // got bridges on down to the Lower Caverns, the ice ones on down to theirs, and the ice
-    // a tenth the size): window.pinIce(m), m the Caverns' map as loaded.
+    // a tenth the size; and an altar, through which the Upper Caverns are loaded with it,
+    // their bridges into it too): window.pinIce(m), m the Caverns' map as loaded.
     await page.evaluate(() => {
         window.pinIce = m => {
             const ice = m.linked.ice_caverns_1;
+            // (Nor the Upper Caverns' bridges into it, nor its altar: Maynard, 12-20)
+            if (m.linked.caverns_1) m.linked.caverns_1.bridges = [];
+            delete m.tileGenerator.places.altar;
+            m.fixtures = m.fixtures.filter(f => f.fixture !== 'altar');
             m.bridges = m.bridges.filter(b => b.id === 'ice_bridge').map(b => ({...b, length:5, face:'se'}));
             for (const id of ['c3_bridge_a', 'c3_bridge_b']) delete m.tileGenerator.places[id];
             ice.bridges = [];
             for (const id of ['down_a', 'down_b']) delete ice.tileGenerator.places[id];
             ice.tileGenerator.attrs.maxSize = 10000;
+            // (And both laid out as they were: Maynard, 12-20, gave them sprawl, and changed
+            // their crowding)
+            delete m.tileGenerator.attrs.sprawl;
+            m.tileGenerator.attrs.crowding = 25;
+            Object.assign(ice.tileGenerator.attrs, {sprawl:0, crowding:100});
         };
     });
 });

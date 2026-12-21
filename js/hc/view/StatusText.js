@@ -156,14 +156,17 @@
                     // A fixture that can be broken: as a solid, and how much it
                     // blocks sight if it does.
                     const opacity = game.fixtureOpacity(fixture);
-                    status = i18n('status-solid', other.name, other.material.name, fixture.hp, other.hp, other.material.hardness);
+                    // (By its own name: an altar's god's, Maynard, 12-20, see Prayer.fixtureName)
+                    status = i18n('status-solid', game.fixtureName(fixture), other.material.name, fixture.hp, other.hp,
+                        other.material.hardness);
                     if (opacity > 0 && opacity < 100) {
                         status += i18n('status-opacity', Math.round(opacity));
                     }
                 } else if (other) {
                     // (A hole's, with what lies in it)
                     const lying = fixture ? '' : lyingText(x, y),
-                        named = lying ? other.name + STATUS_SEPARATOR + lying : other.name;
+                        name = fixture ? game.fixtureName(fixture) : other.name,
+                        named = lying ? name + STATUS_SEPARATOR + lying : name;
                     status = statusLines(named, other.description);
                 } else if (game.teleporterAt(x, y)) {
                     // (Not where it goes: see Teleporters.js; whether it's on, and
@@ -179,6 +182,13 @@
                 const words = fixture ? game.fixtureDescription(fixture) : [];
                 if (words.length) {
                     status = statusLines(status, words.join(', '));
+                }
+                // An altar's god, and how long it's open (Maynard, 12-20: see Prayer.js)
+                const god = fixture && game.isAltar(fixture) && fixture.god ? pkg.gods.get(fixture.god) : null;
+                if (god) {
+                    const left = game.altarTurnsLeft(fixture);
+                    status = statusLines(status, i18n('status-altar-god', god.name, god.domains.join(', ')),
+                        left > 0 && i18n('status-altar-open', left));
                 }
                 // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
                 if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
