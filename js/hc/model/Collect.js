@@ -4,11 +4,14 @@
     it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), or in a
     container there that's open (a table, an open chest or cabinet: see Reach.fixtureOpen;
     not a shop's stock; Maynard, 12-12), goes onto it, as much as it has room
-    for, for a take's points each time (the takeCost rule's). It never starts a stack but
-    of gold: a piece of yours that carries no gold picks it up too, starting a stack (one
-    that carries gold it hasn't flagged doesn't). It takes nothing that's equipped (worn on
-    a corpse). A new stack of a kind with autocollect (gold) starts flagged. The gold it
-    takes is found (Game.goldFound: see Items.js).
+    for, for a take's points each time (the takeCost rule's). What a flagged stack can't
+    take (it's full, or what it's in is: a quiver with no room left) starts a new stack,
+    flagged too, where the piece carries things (Maynard, 12-20: see Equipment.stow; not in
+    a hand), if there's room for it there. Of gold, a piece of yours that carries none
+    picks it up too, starting a stack (one that carries gold it hasn't flagged doesn't).
+    Nothing else starts a stack. It takes nothing that's equipped (worn on a corpse). A new
+    stack of a kind with autocollect (gold) starts flagged. The gold it takes is found
+    (Game.goldFound: see Items.js).
 
     It happens after each of your actions and at the start of your turn, for each of your
     pieces with the points that isn't resting or asleep, while no enemy is in sight.
@@ -43,19 +46,43 @@
         },
         
         /*  The stacks piece p has flagged with room for more: [{item, holder}], in the
-            order it carries them (what's in a thing after it); then, if it carries no gold,
-            a stack of it to start (item a stand-in, with none in it; holder p; start). */
+            order it carries them (what's in a thing after it); then a new stack of each
+            like of them (full or not, one for those that stack together: item the first of
+            them, holder p, start, like: see above); then, if it carries no gold, a stack of
+            it to start (item a stand-in, with none in it; holder p; start). */
         collectingStacks: function(p) {
-            const out = [],
+            const out = [], likes = [],
                 look = holder => {
                     for (const it of holder.inventory?.items ?? []) {
                         if (it.autocollect && it.count < this.itemKind(it).stack) out.push({item:it, holder});
+                        if (it.autocollect && !likes.some(x => this.stacksWith({...x, equipped:false}, {...it, equipped:false}))) {
+                            likes.push(it);
+                        }
                         if (it.inventory) look(it);
                     }
                 };
             look(p);
+            for (const it of likes) out.push({item:it, holder:p, start:true, like:true});
             if (!this.countOf(p, ITEM_GOLD)) out.push({item:{kind:ITEM_GOLD, count:0}, holder:p, start:true});
             return out;
+        },
+        
+        /*  How many of what's at from ({item, holder}, on the ground) piece p could put
+            onto stack (one of collectingStacks'), now (see nextCollect): as many as there
+            are, but no more than the stack, and what it's in, have room for (a new stack:
+            than there's room for where p carries things, like's not in a hand), nor more
+            than p can carry (see Reach.carrierRoom). */
+        collectCount: function(p, stack, from) {
+            const it = from.item,
+                k = this.itemKind(it),
+                room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece');
+            if (stack.start) {
+                // (A stack to start needs room for one, as well: see Items.fitCount)
+                return Math.min(it.count, this.fitCount(p, it), room,
+                    stack.like ? this.stowCount(p, it, {hands:false}) : Infinity);
+            }
+            const fits = this.fitsByLimit(stack.holder, it);
+            return Math.min(it.count, k.stack - stack.item.count, fits.weight, fits.volume, room);
         },
         
         /*  What's on the ground on (x, y), loose or in what's there (a corpse, or a pouch
@@ -88,14 +115,10 @@
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
                     // one may be full, or in something full, a quiver, say)
+                    // (then a new stack of its like, where p carries things, if there's room)
                     for (const stack of stacks) {
                         if (!this.stacksWith({...stack.item, equipped:false}, from.item)) continue;
-                        const k = this.itemKind(from.item),
-                            fits = this.fitsByLimit(stack.holder, from.item),
-                            room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece'),
-                            // (A stack to start needs room for one, as well: see Items.fitCount)
-                            count = stack.start ? Math.min(from.item.count, this.fitCount(p, from.item), room) :
-                                Math.min(from.item.count, k.stack - stack.item.count, fits.weight, fits.volume, room);
+                        const count = this.collectCount(p, stack, from);
                         if (count >= 1) return {stack, from, count};
                     }
                 }
@@ -124,7 +147,11 @@
                 const {stack, from, count} = c,
                     label = this.itemLabel(from.item, count),
                     taken = this.takeOut(from.holder, from.item, count);
-                if (stack.start) {
+                if (stack.like) {
+                    // (Where it carries things, not in a hand: see Equipment.stow, and above)
+                    taken.autocollect = true;
+                    this.stow(p, taken, {hands:false, force:true});
+                } else if (stack.start) {
                     taken.autocollect = true;
                     this.putItem(p, taken); // (where it carries things: see Equipment.stow)
                 } else {

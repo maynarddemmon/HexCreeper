@@ -99,7 +99,7 @@ Click a row or a box to select what's in it: its row opens, with everything you 
 - Room: packs, pouches, quivers and the like hold things, each up to its limit. Anything can be held in a hand. A belt adds two places to hang things; a scabbard draws a blade quickly and takes it back when you put it away.
 - Load: the weight you carry, against the most you can (more with strength). Carrying little, you get more points back each turn; carrying a lot, fewer, and you're clumsier. Carrying more than you can, you're overloaded and can't move until you drop something.
 - Gear has a stat it's best with (a greatsword wants strength). A piece short of it can still use it, shown in red, but worse; below a hard limit it can't equip it at all.
-- Auto-collect (the magnet; gold has it on): while no enemy is in sight, more of that stack on or next to you, loose or in a corpse, is picked up as you go.
+- Auto-collect (the magnet; gold has it on): while no enemy is in sight, more of that stack on or next to you, loose or in a corpse, is picked up as you go. When the stack (or what it's in) is full, a new one is started in your pack, if there's room.
 - Stepping into a chest or cabinet opens it (an action, if it's shut) and the Inventory at its hex. Whatever dies leaves a corpse holding what it had: unequip what it wore before taking it.
 - Shops: the general store in the town sells and buys. Drag what you want onto your list, or straight onto a box to wear it; Sell is on your things, opened. Haggle improves your prices.
 - Things lying on the ground show as a heap of their icons. Some things don't last: food goes bad, corpses rot to bones, bones crumble.

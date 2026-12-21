@@ -174,12 +174,15 @@
         },
         
         /*  Whether on ground g there's something piece p, collecting into its stacks (see
-            Collect.collectingStacks), would go for: loose, more of one of them (not left),
-            or a corpse it hasn't looked in (what's in one, it can't know till it's next to
-            it). @private */
+            Collect.collectingStacks), would go for: loose, more of one of them (not left)
+            that one of them, or a new one, has room for now (Maynard, 12-20: else Explore
+            went back to it for ever, picking none up: see Collect.collectCount), or a
+            corpse it hasn't looked in (what's in one, it can't know till it's next to it).
+            @private */
         _collectOn: function(p, g, stacks) {
             return g.inventory.items.some(it => it.remainsOf && it.inventory ? !it.searched :
-                !it.left && stacks.some(s => this.stacksWith({...s.item, equipped:false}, it)));
+                !it.left && stacks.some(s => this.stacksWith({...s.item, equipped:false}, it) &&
+                    this.collectCount(p, s, {item:it, holder:g}) >= 1));
         },
         
         // Goals for routes, as isGoal(x, y). @private

@@ -93,19 +93,26 @@ test('it takes from an open container in reach too (a table, an open chest), not
     expect(r).toEqual([2, 3, 4, 5, 0, 3, 2]);
 });
 
-test('it never starts a stack: a full one takes no more; with no stack, nothing', async ({page}) => {
+test('a full stack starts another, flagged, where the piece carries things (Maynard, 12-20); with no stack, nothing', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            arrows = give('arrow', 18);
+            arrows = give('arrow', 18), pack = give('backpack');
+        g.playerEquip(c, pack.id);
+        c.ap = g.apMax(c);
         g.toggleAutocollect(c, arrows.id);
         ground(1, 0, 'arrow', 5);
         ground(-1, 0, 'dart', 5);
         g.autoCollect();
-        return [arrows.count, g.countOf(g.groundAt(1, 0), 'arrow'), stacks('arrow'),
-            g.countOf(g.groundAt(-1, 0), 'dart')];
+        const others = [];
+        const look = h => (h.inventory?.items ?? []).forEach(i => {
+            if (i.kind === 'arrow' && i !== arrows) others.push({count:i.count, autocollect:!!i.autocollect, held:!!i.held, loose:h === c && !i.at});
+            if (i.inventory) look(i);
+        });
+        look(c);
+        return [arrows.count, g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'arrow') : 0, others, g.countOf(g.groundAt(-1, 0), 'dart')];
     });
-    expect(r).toEqual([20, 3, 1, 5]);
+    expect(r).toEqual([20, 0, [{count:3, autocollect:true, held:false, loose:false}], 5]);
 });
 
 test('not with an enemy in sight, nor what you left; into a stack in a quiver', async ({page}) => {
@@ -186,6 +193,45 @@ test('the Inventory\'s Auto-collect toggles it, lit while on', async ({page}) =>
         const g = hc.app.game;
         return !!g.findItem(g.getPlayerCore(), id).item.autocollect;
     }, id)).toBe(true);
+});
+
+test('a flagged stack in a quiver with no room left starts another where the piece carries things; with no room anywhere, nothing, and Explore doesn\'t go back for it (Maynard, 12-20)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            quiver = give('quiver'), arrows = give('arrow', 5, quiver), pack = give('backpack');
+        g.playerEquip(c, pack.id);
+        c.ap = g.apMax(c);
+        g.toggleAutocollect(c, arrows.id);
+        // (The quiver full by volume: its stack isn't)
+        const limits = g.inventoryLimits;
+        g.inventoryLimits = holder => holder === quiver ? {...limits.call(g, holder), volume:0} : limits.call(g, holder);
+        ground(1, 0, 'arrow', 3);
+        hc.cfg.VISION.fog = true;
+        g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
+        g.cellsInSight = () => g.gameMap.seenCells;
+        g.gameMap.rules.exploreDetour = 8;
+        // Nowhere else for it either (nothing it carries things in, as it is)
+        const targets = g.stowTargets;
+        g.stowTargets = () => [];
+        const isGoal = () => g.exploreGoal(c).isGoal;
+        out.none = [g.nextCollect(c), isGoal()(1, 0) || isGoal()(0, 0)];
+        g.autoCollect();
+        out.noneLeft = g.countOf(g.groundAt(1, 0), 'arrow');
+        // With room where it carries things: a new stack, flagged, not in a hand
+        g.stowTargets = targets;
+        out.some = isGoal()(0, 0);
+        g.autoCollect();
+        const others = [];
+        const look = h => (h.inventory?.items ?? []).forEach(i => {
+            if (i.kind === 'arrow' && i !== arrows) others.push({count:i.count, autocollect:!!i.autocollect, held:!!i.held, inQuiver:h === quiver});
+            if (i.inventory) look(i);
+        });
+        look(c);
+        out.after = [arrows.count, g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'arrow') : 0, others];
+        return out;
+    });
+    expect(r).toEqual({none:[null, false], noneLeft:3, some:true, after:[5, 0, [{count:3, autocollect:true, held:false, inQuiver:false}]]});
 });
 
 test('a flagged stack with no room (in a full quiver) passes to the next flagged one', async ({page}) => {
