@@ -188,6 +188,57 @@ test('a container\'s volume: its own, and what\'s in it times its volumeFactor (
     });
 });
 
+test('packed only once (Maynard, 12-20): in a backpack, a sack\'s contents count in full, as they do against the pack\'s room; a flask stays its size; a pocket packs nothing more; a corpse or the ground packs nothing', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, mk = (kind, n) => g.makeItem(kind, n), V = it => g.itemVolume(it),
+            vol = kind => hc.items.get(kind).volume, out = [];
+        // (A large sack of 66 rocks, 19.8 L: on its own, packed, half of that)
+        const fill = () => {
+            const sack = mk('large_sack');
+            for (let i = 0; i < 6; i++) g.addItem(sack, mk('rock', 10), true);
+            g.addItem(sack, mk('rock', 6), true);
+            return sack;
+        };
+        const s1 = fill(), s2 = fill(), rocks = 66 * vol('rock');
+        out.push(V(s1) === vol('large_sack') + 0.5 * rocks);
+        // Two in a backpack: in its room in full (one fits, not two: 2 × 20.2 L > 25 L), and
+        // on the piece a quarter of all that (not a quarter of a half)
+        g.gameMap.rules.groundWeight = Infinity;
+        hc.items.get('backpack').inventory.weight = Infinity;
+        const pack = mk('backpack');
+        out.push(g.fitsByLimit(pack, s1).volume);
+        g.addItem(pack, s1, true);
+        out.push(g.fitsByLimit(pack, s2).volume, g.inventoryTotals(pack).volume === vol('large_sack') + rocks,
+            V(pack) === vol('backpack') + 0.25 * (vol('large_sack') + rocks));
+        // A sack in a sack: the same
+        const sack = mk('small_sack'), dagger = mk('dagger');
+        g.addItem(sack, s2, true);
+        out.push(V(sack) === vol('small_sack') + 0.5 * (vol('large_sack') + rocks));
+        // A flask in the pack: its own volume, full or not
+        const flask = mk('flask');
+        g.addItem(flask, mk('water', 250), true);
+        const was = V(pack);
+        g.addItem(pack, flask, true);
+        out.push(V(pack) - was === 0.25 * vol('flask'));
+        // Breeches in the pack: what's in a pocket in full (worn, half)
+        const breeches = mk('breeches'), pocket = breeches.inventory.items[0];
+        g.addItem(pocket, dagger, true);
+        out.push(V(breeches) === vol('breeches') + 0.5 * vol('dagger'));
+        const before = V(pack);
+        g.addItem(pack, breeches, true);
+        out.push(V(pack) - before === 0.25 * (vol('breeches') + vol('dagger')));
+        // On the ground, or in a corpse, a sack still packs
+        const corpse = mk('corpse'), loose = fill(), ground = g.groundAt(1, 0, true);
+        g.addItem(corpse, loose, true);
+        out.push(g.inventoryTotals(corpse).volume === vol('large_sack') + 0.5 * rocks);
+        g.addItem(ground, fill(), true);
+        out.push(g.inventoryTotals(ground).volume === vol('large_sack') + 0.5 * rocks);
+        return out;
+    });
+    expect(r).toEqual([true, 1, 0, true, true, true, true, true, true, true, true]);
+});
+
 test('the data: every playable background starts with its clothes and a pack worn, nothing carried as it is; enemies too', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await page.evaluate(() => {

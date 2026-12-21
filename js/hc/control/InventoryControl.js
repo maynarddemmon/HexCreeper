@@ -58,7 +58,8 @@
                         const kind = game.itemKind(it),
                             category = kind.category ?? '',
                             weight = carried && !party ? game.carriedWeight(p, it) : game.itemWeight(it),
-                            volume = game.itemVolume(it),
+                            // (As it counts where it is: a sack in a pack, packed only once)
+                            volume = game.itemVolume(it, game.packsItems(holder)),
                             // (What it only holds, to carry it: Maynard, 12-15, see Equipment.stow)
                             held = !!it.held,
                             worn = !!it.equipped && !held,
@@ -126,7 +127,7 @@
                             weightText:insideWeight ? inside.weight : formatWeight(weight),
                             volumeText:insideVolume ? inside.volume : formatVolume(volume),
                             weightTip:insideWeight ? i18n('tip-inv-inside', formatWeight(game.itemWeight(it))) : '',
-                            volumeTip:insideVolume ? i18n('tip-inv-inside', formatVolume(game.itemVolume(it))) : '',
+                            volumeTip:insideVolume ? i18n('tip-inv-inside', formatVolume(volume)) : '',
                             label:held ? i18n('item-held', name, game.slotLabel(it)) :
                                 it.equipped ? i18n('item-equipped', name, game.slotLabel(it)) : name,
                             container:!!kind.inventory || game.holdingParts(it).length > 0 ||

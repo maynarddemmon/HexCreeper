@@ -22,7 +22,9 @@
 	//              its volume (Maynard, 12-15; 1 if not given): its own volume is its
 	//              volume empty, what's in it adding that much of its own; 0 for what
 	//              doesn't change (a flask, its own volume allowing for what it holds),
-	//              less than 1 for what's easier to carry packed (a backpack's 0.25).
+	//              less than 1 for what's easier to carry packed (a backpack's 0.25),
+	//              only once: in something that packs, what packs too counts what's in
+	//              it in full (Maynard, 12-20: a sack in a backpack).
 	//              "fluids":true: it holds a liquid (a flask), and only that (any mix of
 	//              fluids: see "liquidMixes"); "withstands":[traits]: the liquid traits it
 	//              can hold (none if not given: what's "hot" goes only in what withstands

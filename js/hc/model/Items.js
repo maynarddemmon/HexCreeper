@@ -861,11 +861,25 @@
         
         /*  Item it's volume, in cubic centimeters: its kind's, times how many, and what's
             in it (or on it) times its kind's volumeFactor (Maynard, 12-15: what's in a
-            pack counts for less, packed; a flask's doesn't change). */
-        itemVolume: function(it) {
+            pack counts for less, packed; a flask's doesn't change). Packed (in something
+            that packs, see packsItems), a container that packs (a sack in a backpack) packs
+            nothing more: what's in it counts in full, as it does for what it's in (Maynard,
+            12-20: so packing doesn't compound, a sack's half of a pack's quarter; a flask's
+            0 stays, its own volume allowing for what's in it). */
+        itemVolume: function(it, packed = false) {
             const kind = this.itemKind(it),
-                inside = (it.inventory?.items ?? []).reduce((n, i) => n + this.itemVolume(i), 0);
-            return kind.volume * it.count + (inside && (kind.inventory?.volumeFactor ?? 1) * inside);
+                factor = kind.inventory?.volumeFactor ?? 1,
+                packs = factor > 0 && factor < 1,
+                inside = (it.inventory?.items ?? []).reduce((n, i) => n + this.itemVolume(i, packed || packs), 0);
+            return kind.volume * it.count + (inside && (packed && packs ? 1 : factor) * inside);
+        },
+        
+        /*  Whether what's in holder is packed (see itemVolume): it's an item whose
+            volumeFactor packs (between 0 and 1: a backpack, a sack, a pocket; not a flask's
+            0); not a piece, a fixture or the ground (Maynard, 12-20). */
+        packsItems: function(holder) {
+            const factor = holder?.kind !== undefined ? this.itemKind(holder).inventory?.volumeFactor ?? 1 : 1;
+            return factor > 0 && factor < 1;
         },
         
         /*  Whether item b can go in item a's stack (decaying near enough together: see
@@ -916,7 +930,7 @@
                 if (holder.kind !== undefined && it.at) continue;
                 totals.capacity += this.itemKind(it).capacity;
                 totals.weight += worn ? this.carriedWeight(holder, it) : this.itemWeight(it);
-                totals.volume += this.itemVolume(it);
+                totals.volume += this.itemVolume(it, this.packsItems(holder));
             }
             return totals;
         },
@@ -1121,7 +1135,7 @@
                 limits = this.inventoryLimits(holder),
                 totals = this.inventoryTotals(holder),
                 each = this.itemWeight(it) / it.count,
-                bulk = this.itemVolume(it) / it.count,
+                bulk = this.itemVolume(it, this.packsItems(holder)) / it.count,
                 piece = holder.owner !== undefined && holder.kind === undefined,
                 joins = this._joins(holder, it),
                 room = (holder.inventory?.items ?? []).filter(i => this.stacksWith(i, it))
