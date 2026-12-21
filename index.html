@@ -247,9 +247,9 @@
 	.hc-grid-html {display:flex; align-items:center; gap:2px; overflow:hidden; white-space:nowrap; font-size:14px;}
 	.hc-grid-html.right {justify-content:flex-end;}
 
-	/* The Ragdoll (see view/Ragdoll.js; Maynard, 12-16; 12-18, the character sheet's Inventory page): the doll and hexes are drawn on its canvas */
+	/* The Ragdoll (see view/Ragdoll.js, and the files it includes, Maynard, 12-20; Maynard, 12-16; 12-18, the character sheet's Inventory page): the doll and hexes are drawn on its canvas */
 	.hc-rag {display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 12px; padding:8px; box-sizing:border-box; align-items:start; user-select:none;}
-	/* What's being done, as a sentence, over the areas (Maynard, 12-19: see Ragdoll.js, _renderSay), in the Inventory's
+	/* What's being done, as a sentence, over the areas (Maynard, 12-19: see RagdollSay.js, _renderSay), in the Inventory's
 	   own type and buttons, its Do it and Cancel in the same flow, as wide as the areas: as high as what it says, two lines at
 	   least, and while open only higher (set by _showSay, SAY_GAP the padding under it); hidden while nothing's being done, opening and closing, and growing or
 	   shrinking, over half a second (SLIDE), the areas under it in the same column giving it its room as it does
@@ -276,7 +276,7 @@
 	.hc-rag-lrow.sel .hc-rag-abtn::after {background-color:var(--rag-part-ink);}
 	.hc-rag-lrow.cell {cursor:pointer;}
 	.hc-rag-left {display:flex; flex-direction:column; gap:6px; flex:none;}
-	/* Beside the doll, a column: the sentence (Maynard, 12-19), then what it doesn't take of it, the list (Maynard, 12-20: one, all you carry and then what's on the hex; were two areas, half each), a grid as big as it is (see Ragdoll.js, _fitGrid) */
+	/* Beside the doll, a column: the sentence (Maynard, 12-19), then what it doesn't take of it, the list (Maynard, 12-20: one, all you carry and then what's on the hex; were two areas, half each), a grid as big as it is (see RagdollList.js, _fitGrid) */
 	.hc-rag-right {display:flex; flex-direction:column; min-width:0;}
 	.hc-rag-area {position:relative; flex:1; min-height:0; overflow:hidden;}
 	.hc-rag-top {display:flex; align-items:center; gap:8px; min-height:22px;}
@@ -287,21 +287,21 @@
 	.hc-rag-load s {position:absolute; top:0; bottom:0; width:1px; background:var(--bg);}
 	.hc-rag-gold {margin-left:auto; display:flex; gap:6px; align-items:center;}
 	.hc-rag-gold .hc-rag-mono {color:var(--core);}
-	.hc-rag-stage {flex:none;} /* (A myt View, sized by Ragdoll.js's _fit, in the column's flow: Maynard, 12-20) */
+	.hc-rag-stage {flex:none;} /* (A myt View, sized by RagdollCanvas.js's _fit, in the column's flow: Maynard, 12-20) */
 	.hc-rag-canvas {display:block;}
 	.hc-rag-hits {position:absolute; left:0; top:0; width:100%;}
 	.hc-rag-hit {position:absolute; padding:0; border:0; border-radius:0; background:transparent; cursor:pointer; touch-action:none;}
 	.hc-rag-hit:focus-visible {outline:2px solid var(--rag-sel); outline-offset:1px;}
 	.hc-rag-hit.hex {border-radius:0; clip-path:polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);}
 	.hc-rag-hit.hex:focus-visible {outline:none; background:#fff2;}
-	/* A part of the hex's list (Maynard, 12-20: a row across it, see Ragdoll.js, _areaHexItems), its title, and its buttons (Maynard, 12-19: Put into…, Sell…, Give…, and Put's Action there) at its right, over the Action column */
+	/* A part of the hex's list (Maynard, 12-20: a row across it, see RagdollList.js, _areaHexItems), its title, and its buttons (Maynard, 12-19: Put into…, Sell…, Give…, and Put's Action there) at its right, over the Action column */
 	.hc-rag-sech {display:flex; align-items:center; gap:10px; padding:10px 4px 4px;}
 	.hc-rag-hacts {margin-left:auto; display:flex; align-items:center; gap:10px; font-size:14px;}
 	.hc-rag-hacts .hc-rag-acts {margin:0;}
 	.hc-rag-sech h3 {margin:0; font-size:14px; font-weight:bold;}
 	.hc-rag-note {margin:0; color:var(--muted); font-size:13px;}
 	.hc-rag-wide > .hc-rag-note {padding:4px;}
-	/* Its lists, grids as the character sheet's skills are (Maynard, 12-20: myt's, see component/Grid.js, Ragdoll.js), as the list the Inventory was (Maynard, 12-16): their headings' row (.hc-rag-lhead) over what scrolls (.hc-rag-scroll), each row a cell under each heading */
+	/* Its lists, grids as the character sheet's skills are (Maynard, 12-20: myt's, see component/Grid.js, RagdollList.js), as the list the Inventory was (Maynard, 12-16): their headings' row (.hc-rag-lhead) over what scrolls (.hc-rag-scroll), each row a cell under each heading */
 	.hc-rag-list {font-size:14px; touch-action:none;}
 	.hc-rag-scroll {overscroll-behavior:contain;}
 	.hc-rag-hd .hc-grid-html {color:var(--muted);}
@@ -337,7 +337,7 @@
 	.hc-rag-glyph > i {width:65%; height:65%; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
 	.hc-rag-glyph.light {color:#1b1c20;}
 	.hc-rag-glyph b {position:absolute; right:-4px; bottom:-5px; padding:0 4px; border-radius:7px; background:var(--ink); color:var(--dlg-bg); font:500 9.5px SpaceMono, ui-monospace, monospace;}
-	/* What's selected, opened under its row (Maynard, 12-19: see Ragdoll.js, _card), as far in as its name, framed as the row is lit, so the two are one: its buttons, then what it's like */
+	/* What's selected, opened under its row (Maynard, 12-19: see RagdollList.js, _card), as far in as its name, framed as the row is lit, so the two are one: its buttons, then what it's like */
 	.hc-rag-card {background:var(--inv-row); box-shadow:inset 1px 0 var(--rag-sel), inset -1px 0 var(--rag-sel), inset 0 -1px var(--rag-sel); cursor:default;}
 	.hc-rag-cardin {display:flex; flex-direction:column; gap:3px; padding:2px 8px 6px;}
 	.hc-rag-card .bad {color:var(--dmg);}
@@ -349,7 +349,7 @@
 	.hc-rag-ubtn {position:relative; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0; font-size:14px;}
 	.hc-rag-ubtn.lit {color:var(--core);} /* Auto-collect on, or Move till it's put somewhere */
 	.hc-rag-ghost {position:fixed; z-index:10000; display:none; opacity:.9; transform:translate(-50%, -50%); pointer-events:none;}
-	/* (As big as its box on the doll, as scaled: Maynard, 12-20, was 42 px; --rag-gb and --rag-gin set by Ragdoll.js) */
+	/* (As big as its box on the doll, as scaled: Maynard, 12-20, was 42 px; --rag-gb and --rag-gin set by RagdollPointer.js) */
 	.hc-rag-gbox {display:grid; place-items:center; width:var(--rag-gb, 36px); height:var(--rag-gb, 36px); background:var(--rag-box); box-shadow:0 2px 8px #0009;}
 	.hc-rag-gbox .hc-rag-glyph {width:calc(var(--rag-gb, 36px) - 2 * var(--rag-gin, 1px)); height:calc(var(--rag-gb, 36px) - 2 * var(--rag-gin, 1px)); border-radius:0; font-size:13px;}
 	/* The sentence's menu (Maynard, 12-19): under its [something], what could be it, grouped, each a button */

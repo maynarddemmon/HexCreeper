@@ -109,7 +109,8 @@
             if (kind.shape === 'door') return dirAngle(f + 2);
             if (kind.orientable) return dirAngle(f) + Math.PI / 2;
             const wallAt = d => {
-                const [dx, dy] = pkg.hex.dirs[d % 6], n = game.terrainAt(t.x + dx, t.y + dy);
+                // (Out of sight, as they were last seen: see Terrain.seenTerrainAt)
+                const [dx, dy] = pkg.hex.dirs[d % 6], n = game.seenTerrainAt(t.x + dx, t.y + dy);
                 return !!n && (game.mapAt(n.x, n.y) ?? game.gameMap).classOf(n) === 'wall';
             };
             for (let d = 0; d < 3; d++) if (wallAt(d) && wallAt(d + 3)) return dirAngle(d);

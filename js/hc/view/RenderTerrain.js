@@ -92,11 +92,12 @@
         // ---- Terrain ----
         // Whether (x, y) is a wall of the same solid as wall t, or a hole of the same kind as
         // hole t (t, a terrain record): those run together. (Open ground doesn't: each cell
-        // has its grid lines, so distance can be judged across it.)
+        // has its grid lines, so distance can be judged across it.) Out of sight, as it was
+        // last seen (Maynard, 12-20: a wall broken, see Terrain.seenTerrainAt).
         sameTerrain = (t, x, y) => {
             const wall = game.isWallRecord(t);
             if (!wall && !game.isHoleRecord(t)) return false;
-            const n = game.terrainAt(x, y);
+            const n = game.seenTerrainAt(x, y);
             return wall ? game.isWallRecord(n) && game.solidOf(n) === game.solidOf(t) :
                 game.isHoleRecord(n) && game.surfaceOf(n) === game.surfaceOf(t);
         },
@@ -1059,7 +1060,7 @@
                         const len = dz * SHADOW.length;
                         // (Not one too short to see, nor one that doesn't reach it)
                         if (len * skl < 1 || -(ox * ux + oy * uy) > len + 2 * HEX_RADIUS) continue;
-                        const ct = game.terrainAt(qx, qy),
+                        const ct = game.seenTerrainAt(qx, qy),
                             stands = kindOf(ct) === 'wall' ? game.solidOf(ct) : game.columnOf(ct),
                             a = (stands?.coverage ?? 100) / 100;
                         if (a <= 0 || stands?.id === pkg.bridges.BRIDGE_SOLID) continue;
@@ -1097,7 +1098,7 @@
                     for (let e = 0; e < 6; e++) {
                         const [dx, dy] = pkg.hex.dirs[e], nx = x + dx, ny = y + dy;
                         if (zl > z || z - nw[e] <= stepHeight || !isKnown(nx, ny) ||
-                            kindOf(game.terrainAt(nx, ny)) !== 'ground' ||
+                            kindOf(game.seenTerrainAt(nx, ny)) !== 'ground' ||
                             !game.isClimb(game.climbRiseOf(x, y, nx, ny, stepper ? game.heightOf(stepper) : undefined), stepper)) continue;
                         const a = 2 * e, b = 2 * ((e + 1) % 6);
                         if (!marked) ctx.beginPath();

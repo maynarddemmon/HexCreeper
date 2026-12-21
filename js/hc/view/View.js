@@ -153,7 +153,7 @@
             let sum = 0, n = 0;
             for (const {x, y} of pkg.hex.disk(cx, cy, FOCUS_REACH)) {
                 if (fog && !seen.has(pkg.cellKey(x, y))) continue;
-                const t = game.terrainAt(x, y);
+                const t = game.seenTerrainAt(x, y);
                 if ((game.mapAt(x, y) ?? game.gameMap).classOf(t) !== 'ground') continue;
                 sum += (t?.top ?? 0) / STEPS;
                 n++;
@@ -205,24 +205,26 @@
             there (from in front, what's over there is drawn through it: see
             Render.drawWindows); a hole HOLE_DEPTH below that ground (see cfg.PERSPECTIVE); a
             cell you don't know (with fog of war, one never seen), at 0, so the fog gives
-            nothing away. Kept till what may change it does: what's on a cell, what's seen,
-            or the fog. */
-        heights = {cache:new Map(), world:null, version:-1, seen:-1, fog:null},
+            nothing away. Out of sight, as it was last seen (Maynard, 12-20: a wall broken
+            there, see Terrain.seenTerrainAt). Kept till what may change it does: what's on a
+            cell, what's seen, what's remembered of it, or the fog. */
+        heights = {cache:new Map(), world:null, version:-1, seen:-1, fog:null, kept:-1},
         heightOf = (x, y) => {
             const game = V.game,
                 world = game.world,
                 seen = game.gameMap.seenCells,
                 fog = cfg.VISION.fog,
                 h = heights;
-            if (h.world !== world || h.version !== world.version || h.seen !== seen.size || h.fog !== fog) {
+            if (h.world !== world || h.version !== world.version || h.seen !== seen.size || h.fog !== fog ||
+                h.kept !== world.remembered.size) {
                 h.cache.clear();
-                Object.assign(h, {world, version:world.version, seen:seen.size, fog});
+                Object.assign(h, {world, version:world.version, seen:seen.size, fog, kept:world.remembered.size});
             }
             const k = pkg.cellKey(x, y);
             let z = h.cache.get(k);
             if (z === undefined) {
                 z = 0;
-                const t = !fog || seen.has(k) ? game.terrainAt(x, y) : null;
+                const t = !fog || seen.has(k) ? game.seenTerrainAt(x, y) : null;
                 if (t) {
                     const kind = (game.mapAt(x, y) ?? game.gameMap).classOf(t);
                     z = kind === 'hole' ? groundOf(t) - cfg.PERSPECTIVE.HOLE_DEPTH :

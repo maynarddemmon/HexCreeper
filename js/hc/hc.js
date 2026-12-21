@@ -214,7 +214,7 @@
             COMBAT_LOG:true,
             
             // Whether the Inventory does an action as soon as it's said whole (a preference;
-            // see Ragdoll.js, its sentence: Maynard, 12-19), or waits for Do it.
+            // see RagdollSay.js, the Inventory's sentence: Maynard, 12-19), or waits for Do it.
             ACT_AT_ONCE:true,
             
             // Whether the info panel lists the goals of the maps in play the selected piece

@@ -109,7 +109,8 @@
                         for the view (see RenderTerrain.drawBubbles)
             remembered  key -> the terrain record of a cell as your pieces last saw it (null:
                         plain ground), for one out of sight what lies on which has changed
-                        since (see Terrain.seenTerrainAt)
+                        since, or its wall (Maynard, 12-20: struck or broken; see
+                        Terrain.seenTerrainAt)
             rememberedGround  key -> what lay on a cell's ground as your pieces last saw it
                         ({x, y, inventory}: the things there, not what's in them; nothing
                         there, none), for one out of sight whose ground has changed since

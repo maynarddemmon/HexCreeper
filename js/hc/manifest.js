@@ -198,7 +198,15 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
     // the list it was; 12-18, a page of the character sheet's)
-    file(VIEW_ROOT + 'Ragdoll.js').provides('hc.Ragdoll').requires('hc.WideView','hc.Grid','hc.GridRowView','hc.GridWideRow');
+    // (Maynard, 12-20: split into the files it includes, sharing RagdollKit.js)
+    file(VIEW_ROOT + 'RagdollKit.js').provides('hc.ragdollKit').requires('hc.Grid','hc.GridRowView');
+    file(VIEW_ROOT + 'RagdollSay.js').provides('hc.RagdollSay').requires('hc.ragdollKit');
+    file(VIEW_ROOT + 'RagdollList.js').provides('hc.RagdollList').requires('hc.ragdollKit','hc.GridWideRow');
+    file(VIEW_ROOT + 'RagdollCanvas.js').provides('hc.RagdollCanvas').requires('hc.ragdollKit');
+    file(VIEW_ROOT + 'RagdollPointer.js').provides('hc.RagdollPointer').requires('hc.ragdollKit');
+    file(VIEW_ROOT + 'Ragdoll.js').provides('hc.Ragdoll').requires(
+        'hc.WideView','hc.Grid','hc.RagdollSay','hc.RagdollList','hc.RagdollCanvas','hc.RagdollPointer'
+    );
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
     );

@@ -133,7 +133,8 @@
         /*  The terrain record on (x, y) as your pieces last saw it (or null: plain ground):
             out of sight, with fog of war, as it was then if what lies on it has changed
             since (see rememberSeen), so a spill there is drawn and named as it was till
-            it's seen again; else as it is (see terrainAt). Out of sight as the view last
+            it's seen again (Maynard, 12-20: a wall too, struck or broken, an enemy
+            breaking through out of sight); else as it is (see terrainAt). Out of sight as the view last
             worked it out (see Sight.cellsInSight). */
         seenTerrainAt: function(x, y) {
             const k = this.key(x, y), {remembered} = this.world, sight = this._sight;
@@ -141,14 +142,16 @@
                 remembered.get(k) : this.terrainAt(x, y);
         },
         
-        /*  What lies on cell (x, y) is about to change (see addToMix, takeFluids, Flow):
-            out of sight but seen before, with fog of war, its record as it was is kept,
-            unless one already is (see seenTerrainAt). Once it's in sight again, it's let
-            go (see Sight.cellsInSight). */
+        /*  What lies on cell (x, y) is about to change (see addToMix, takeFluids, Flow), or
+            the wall there (Maynard, 12-20: struck or broken, see damageWall): out of sight
+            but seen before, with fog of war, its record as it was is kept (a copy, as a
+            wall's HP is struck off its own), unless one already is (see seenTerrainAt).
+            Once it's in sight again, it's let go (see Sight.cellsInSight). */
         rememberSeen: function(x, y) {
             const w = this.world, k = this.key(x, y), sight = this._sight;
             if (!pkg.cfg.VISION.fog || this.over || !sight || sight.has(k) || w.remembered.has(k) || !w.seenCells.has(k)) return;
-            w.remembered.set(k, w.terrain.get(k) ?? null);
+            const t = w.terrain.get(k);
+            w.remembered.set(k, t ? {...t} : null);
         },
         
         /*  Whether terrain record t (null: plain ground) makes its cell a wall (its top at
@@ -600,6 +603,8 @@
                     {solid:true, material:solid?.material})).total;
             let broken = false;
             if (dmg > 0) {
+                // (Out of sight, shown as it was till it's seen: Maynard, 12-20, see seenTerrainAt)
+                this.rememberSeen(wall.x, wall.y);
                 wall.hp -= dmg;
                 this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0, attack);
                 this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
