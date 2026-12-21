@@ -291,8 +291,8 @@
                         (game.isTrained(p, id) || plan.train.includes(id))
                 },
                 // (Its points shown, on its Character or Skills page: see Skills.seePoints)
-                unseen:() => game.hasUnseenPoints(p),
-                onSeen:() => game.seePoints(p),
+                unseen:page => game.hasUnseenPoints(p, page),
+                onSeen:page => game.seePoints(p, page),
                 onConfirm:(adds, plan) => {
                     if (Object.keys(adds).length) game.spendStatPoints(p, adds);
                     game.spendSkillPoints(p, plan);
@@ -422,18 +422,20 @@
                     id:'sheet',
                     label:() => i18n('btn-sheet'),
                     // (Lit while it has points to spend, skill points too: Maynard, 12-18;
-                    // 12-20, only till its sheet's shown them, see Skills.hasUnseenPoints)
+                    // 12-20, stat points, only till its Character page has shown them, see
+                    // Skills.hasUnseenPoints)
                     tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
                     enabled:() => !!sel(),
-                    attention:() => game.hasUnseenPoints(sel()),
+                    attention:() => game.hasUnseenPoints(sel(), 'character'),
                     run:() => openCharacter(sel())
                 },{
                     // (Maynard, 12-18: the sheet, at its Skills tab, lit as Character is)
                     id:'skills',
                     label:() => i18n('btn-skills'),
+                    // (Skill points or a skill to favor, till its Skills page has shown them)
                     tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-skills-points' : 'tip-skills'),
                     enabled:() => !!sel(),
-                    attention:() => game.hasUnseenPoints(sel()),
+                    attention:() => game.hasUnseenPoints(sel(), 'skills'),
                     run:() => openCharacter(sel(), 'skills')
                 },{
                     id:'inventory',

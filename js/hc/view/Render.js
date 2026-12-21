@@ -312,7 +312,8 @@
         },
         
         // Above the piece, as far out as its bars are below it: first, if it's yours and
-        // has stat points to spend or a skill to favor (see Skills.hasChoices), an arrow up
+        // has stat points to spend or a skill to favor (see Skills.hasChoices) its sheet
+        // hasn't shown it yet (Maynard, 12-20: see Skills.hasUnseenChoices), an arrow up
         // (in the level up color), then an icon for
         // its status effects but muted and hidden ones (see Effects.js; one whose icon
         // hasn't loaded yet is skipped): one for those with the same icon (the cooldowns'
@@ -344,7 +345,7 @@
             if (p.owner === 'player' && !game.equippedIn(p, 'weapon')) {
                 icons.push([UNARMED_ICON, '--effect-icon', [i18n('effect-tip-unarmed')]]);
             }
-            if (game.hasChoices(p)) {
+            if (game.hasUnseenChoices(p)) {
                 icons.unshift([STAT_POINTS_ICON, '--level-up']);
             }
             let x = cx - s / 2;

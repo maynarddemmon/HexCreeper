@@ -22,7 +22,7 @@ const givePoints = (page, stat, skill = 0) => page.evaluate(([stat, skill]) => {
     const c = hc.app.game.getPlayerCore();
     c.statPoints.available = stat;
     c.skillPoints.available = skill;
-    c.pointsSeen = false;
+    c.pointsSeen = {character:false, skills:false};
 }, [stat, skill]);
 
 test('H, Shift+K and I open the sheet at Character, Skills and Inventory; in it, H, K and I switch tabs, the showing one\'s closing it; a tab clicked shows its page', async ({page}) => {
@@ -89,37 +89,55 @@ test('what\'s put into stats stays so across tabs (Maynard, 12-18), Confirm spen
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().stats.str)).toBe(11);
 });
 
-test('Character and Skills pulse, as tabs and in the menu, while there are points to spend (Maynard, 12-18), till one of their pages shows (12-20)', async ({page}) => {
+test('Character and Skills pulse, as tabs and in the menu, while there are points to spend (Maynard, 12-18), each for its own, till its page shows (12-20)', async ({page}) => {
     const attention = () => page.locator('.hc-Btn.tab').evaluateAll(els => els.filter(e => e.classList.contains('attention'))
         .map(e => e.dataset.tab));
     await page.keyboard.press('h');
     expect(await attention()).toEqual([]);
     await button(page, CLOSE).click();
+    const pulsing = async () => {
+        const out = [];
+        for (const t of ['sheet', 'skills', 'inventory']) {
+            if (await menuItem(page, T('btn-' + t)).evaluate(e => e.classList.contains('attention'))) out.push(t);
+        }
+        return out;
+    };
+    // Skill points only: Skills alone
     await givePoints(page, 0, 1);
     await openMenu(page);
-    for (const label of ['btn-sheet', 'btn-skills']) await expect(menuItem(page, T(label))).toHaveClass(/attention/);
-    await expect(menuItem(page, T('btn-inventory'))).not.toHaveClass(/attention/);
-    // Opened at the Inventory, the tabs pulse; the Skills page shown, they stop, and in the menu
+    expect(await pulsing()).toEqual(['skills']);
+    await page.keyboard.press('Escape');
+    // Stat points too: both; opened at the Inventory, both tabs
+    await givePoints(page, 1, 1);
+    await openMenu(page);
+    expect(await pulsing()).toEqual(['sheet', 'skills']);
     await menuItem(page, T('btn-inventory')).click();
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     expect(await attention()).toEqual(['character', 'skills']);
+    // The Skills page shown: Skills stops, Character doesn't, here and in the menu
     await tabBtn(page, 'skills').click();
-    await expect.poll(attention).toEqual([]);
+    await expect.poll(attention).toEqual(['character']);
     await page.keyboard.press('Escape');
     await openMenu(page);
-    for (const label of ['btn-sheet', 'btn-skills']) await expect(menuItem(page, T(label))).not.toHaveClass(/attention/);
+    expect(await pulsing()).toEqual(['sheet']);
     await page.keyboard.press('Escape');
-    // Kept, the sheet opened again: still not
+    // The Character page shown: neither, and kept, opened again, still neither
+    await page.keyboard.press('h');
+    await expect.poll(attention).toEqual([]);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     expect(await attention()).toEqual([]);
     await page.keyboard.press('Escape');
-    // More (a level up): again, till the Character page shows
+    await openMenu(page);
+    expect(await pulsing()).toEqual([]);
+    await page.keyboard.press('Escape');
+    // More (a level up): again, each till its page shows
     await givePoints(page, 1, 1);
     await page.keyboard.press('i');
     expect(await attention()).toEqual(['character', 'skills']);
     await tabBtn(page, 'character').click();
-    await expect.poll(attention).toEqual([]);
+    await expect.poll(attention).toEqual(['skills']);
 });
 
 test('creating a character, its Inventory shows what its backgrounds give it, only to see (Maynard, 12-18): no hexes, no actions; H, K and I only switch tabs', async ({page}) => {

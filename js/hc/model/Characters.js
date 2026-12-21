@@ -512,7 +512,7 @@
             // (The points it didn't spend, to spend later: Maynard, 12-18)
             const spent = this.creationCost(p.species, this.backgroundIds(p), p.stats);
             p.statPoints = {available:Math.max(0, this.creationPoints() - spent), spent:Math.max(0, spent)};
-            p.pointsSeen = true; // (Kept on purpose: see Skills.hasUnseenPoints)
+            p.pointsSeen = {character:true, skills:true}; // (Kept on purpose: see Skills.hasUnseenPoints)
             p.name = ch.name.trim();
             p.description = ch.description;
             this.giveVitals(p);

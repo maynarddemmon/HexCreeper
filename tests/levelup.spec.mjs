@@ -126,7 +126,7 @@ test('Cancel puts the points back; without points the sheet only shows, with Clo
     await expect(page.getByText(T('stat-str'), {exact:true})).toBeHidden();
 });
 
-test('Character is first in the menu, and pulses while the piece has points to spend, stat points or skill points (Maynard, 12-18), till the sheet\'s shown them (12-20)', async ({page}) => {
+test('Character is first in the menu, and pulses while the piece has stat points to spend (Maynard, 12-18), till its Character page has shown them; skill points pulse Skills (12-20)', async ({page}) => {
     await openMenu(page);
     const item = menuItem(page, T('btn-sheet'));
     await expect(page.getByRole('menuitem').filter({visible:true}).first()).toHaveText(T('btn-sheet') + ' (H)');
@@ -141,18 +141,20 @@ test('Character is first in the menu, and pulses while the piece has points to s
     await expect(item).not.toHaveClass(/attention/);
     await expect(item).toHaveAttribute('title', T('tip-sheet-points') + ' (H)');
     await page.keyboard.press('Escape');
-    // Skill points only, from the next level up
+    // Skill points only, from the next level up: Skills, not Character (its tooltip still
+    // says there are points)
     await levelUp(page);
     await page.evaluate(() => {hc.app.game.getPlayerCore().statPoints.available = 0;});
     await openMenu(page);
-    await expect(item).toHaveClass(/attention/);
+    await expect(menuItem(page, T('btn-skills'))).toHaveClass(/attention/);
+    await expect(item).not.toHaveClass(/attention/);
     await expect(item).toHaveAttribute('title', T('tip-sheet-points') + ' (H)');
-    // (Saved with it: see Skills.hasUnseenPoints)
+    // (Saved with it, a page each: see Skills.hasUnseenPoints)
     expect(await page.evaluate(() => [hc.app.game.getPlayerCore().pointsSeen, hc.app.game.hasUnseenPoints(hc.app.game.getPlayerCore())]))
-        .toEqual([false, true]);
+        .toEqual([{character:false, skills:false}, true]);
 });
 
-test('a piece of yours with points to spend has an arrow up over it, in the level up color', async ({page}) => {
+test('a piece of yours with points to spend has an arrow up over it, in the level up color, till its sheet has shown them (Maynard, 12-20)', async ({page}) => {
     // Level up color pixels where the first icon above the core goes.
     const marker = () => page.evaluate(() => {
         const V = hc.view;
@@ -176,6 +178,22 @@ test('a piece of yours with points to spend has an arrow up over it, in the leve
         await page.evaluate(() => hc.view.render(performance.now()));
         return marker();
     }).toBeGreaterThan(5);
+    // Its stat points shown on its Character page (and a skill to favor on its Skills
+    // page, if it had one): no more, though they're kept
+    await page.keyboard.press('h');
+    await expect(page.getByText(T('sheet-points'))).toBeVisible();
+    await button(page, CLOSE).click();
+    expect(await marker()).toBe(0);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        return [c.statPoints.available > 0, g.hasChoices(c), g.hasUnseenChoices(c)];
+    })).toEqual([true, true, false]);
+    // A skill to favor, not yet shown on its Skills page: the arrow again
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.favorSlots = () => 1;
+        return g.hasUnseenChoices(c);
+    })).toBe(true);
 });
 
 test('a level up plays rings out from the piece, which stay on it (with its texts) as it moves', async ({page}) => {

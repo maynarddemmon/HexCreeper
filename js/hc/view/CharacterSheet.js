@@ -339,8 +339,9 @@
         its tab (see App), switches to it, or, on it, closes the sheet (as Cancel, or
         Close, does: not creating). What's put into stats and skills and not confirmed
         stays so whichever page shows; Space, on the Inventory, ends the turn. While there
-        are points to spend (levelling), Character and Skills pulse, till one of them shows
-        (Maynard, 12-20: then not again till the next level up, so points can be kept).
+        are points to spend (levelling), Character (stat points) and Skills (skill points,
+        a skill to favor) pulse, each till it shows (Maynard, 12-20: then not again till
+        the next level up, so points can be kept).
         
         Character: on the left, its name and its description (both can always be edited: a
         placed piece can be named), species, level, XP, status effects, needs, encumbrance
@@ -627,9 +628,9 @@
             self._tab = name;
             for (const t of TABS) self._pages[t].setVisible(t === name);
             if (refocus) self._tabs[name].focus();
-            // (Levelling, its points shown: Maynard, 12-20, Character and Skills no longer
-            // pulse, here or in the piece menu, till it goes up a level again)
-            if (name !== 'inventory' && self._mode === 'level') self._modeOpts.onSeen?.();
+            // (Levelling, its points shown: Maynard, 12-20, the page's tab no longer
+            // pulses, here or in the piece menu, till it goes up a level again)
+            if (name !== 'inventory' && self._mode === 'level') self._modeOpts.onSeen?.(name);
             if (name === 'inventory') {
                 if (self._mode === 'create' && self._invOptsOf) ragdoll.open(self._invOptsOf(self._modeOpts.piece(self._adds)));
                 if (ragdoll.isOpen()) ragdoll.refresh();
@@ -974,9 +975,14 @@
             self._columns.setHeight(Math.max(self._left.height, self._right.height));
             self._container.setHeight(Math.max(self._who.height, self._columns.y + self._columns.height + padding));
             // (Character and Skills pulse while there's anything left to spend: Maynard, 12-18;
-            // 12-20, only till one of them has shown, see _showPage)
-            const owed = self._mode === 'level' && (left > 0 || self._skillsLeft > 0) && (self._modeOpts.unseen?.() ?? true);
-            for (const t of ['character', 'skills']) self._tabs[t][owed ? 'addDomClass' : 'removeDomClass']('attention');
+            // 12-20, each for its own, stat points and skill points or a skill to favor,
+            // only till it's shown, see _showPage)
+            const levelling = self._mode === 'level',
+                owed = {character:levelling && left > 0, skills:levelling && self._skillsLeft > 0};
+            for (const t of ['character', 'skills']) {
+                const on = owed[t] && (self._modeOpts.unseen?.(t) ?? true);
+                self._tabs[t][on ? 'addDomClass' : 'removeDomClass']('attention');
+            }
         },
         
         /** @private The skills grid, from was's skills and now's (see show: describe), as

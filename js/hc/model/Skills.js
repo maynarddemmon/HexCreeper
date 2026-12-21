@@ -322,15 +322,31 @@
             return this.hasChoices(p) || (p?.owner === 'player' && p.skillPoints?.available > 0);
         },
         
-        /*  Whether piece p (yours) has points to spend (see hasPointsToSpend) its sheet
-            hasn't shown it since it went up a level (Maynard, 12-20: its Character and
-            Skills pulse only till then, so it can keep them without being nagged; see
-            seePoints, piece.pointsSeen, saved: false at a level up, see Combat.levelUp). */
-        hasUnseenPoints: function(p) {return this.hasPointsToSpend(p) && !p.pointsSeen;},
+        /*  Whether piece p (yours) has points for its sheet's page ('character': stat
+            points; 'skills': skill points or a skill to favor) that page hasn't shown it
+            since it went up a level (Maynard, 12-20: Character and Skills each pulse only
+            till then, and its arrow up shows only till then, so it can keep them without
+            being nagged; see seePoints; piece.pointsSeen, {character, skills}, saved:
+            neither at a level up, see Combat.levelUp; true, both). */
+        hasUnseenPoints: function(p, page) {
+            if (!page) return this.hasUnseenPoints(p, 'character') || this.hasUnseenPoints(p, 'skills');
+            if (p?.owner !== 'player' || p.pointsSeen === true || p.pointsSeen?.[page]) return false;
+            return page === 'character' ? p.statPoints?.available > 0 :
+                p.skillPoints?.available > 0 || this.favorSlots(p) > 0;
+        },
         
-        /*  Piece p's sheet has shown its Character or Skills page, with its points to
+        /*  Whether piece p (yours) has a choice (see hasChoices) its sheet hasn't shown it
+            (see hasUnseenPoints): its arrow up (see Render). */
+        hasUnseenChoices: function(p) {
+            return this.hasUnseenPoints(p, 'character') || (this.favorSlots(p) > 0 && this.hasUnseenPoints(p, 'skills'));
+        },
+        
+        /*  Piece p's sheet has shown its page ('character' or 'skills') with its points to
             spend (see hasUnseenPoints). */
-        seePoints: function(p) {p.pointsSeen = true;},
+        seePoints: function(p, page) {
+            const seen = p.pointsSeen === true ? {character:true, skills:true} : p.pointsSeen ?? {};
+            p.pointsSeen = {...seen, [page]:true};
+        },
         
         /*  The ids of the skills piece p could train with points: not trained (nor innate),
             and for yours, not npcOnly; in the data's order. */
