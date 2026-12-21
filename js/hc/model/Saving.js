@@ -179,6 +179,12 @@
                 ...this.rememberedToObj(m),
                 // (And what lay on the ground there: see Items.seenGroundAt)
                 rememberedGround:[...this.world.of(this.world.rememberedGround, m)].map(g => structuredClone(g)),
+                // (And the fixtures there, {x, y, fixture (null: none)}: see Fixtures.seenFixtureOn)
+                rememberedFixtures:[...this.world.rememberedFixtures].filter(([k]) => m.has(...keyCell(k)))
+                    .map(([k, f]) => {
+                        const [x, y] = keyCell(k);
+                        return {x, y, fixture:f && structuredClone(f)};
+                    }),
                 // (What ran through its cells, for the view: see World.currents)
                 currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
@@ -305,6 +311,15 @@
             for (const g of isArr(o.rememberedGround) ? o.rememberedGround : []) {
                 if (isNum(g?.x) && isNum(g.y) && isInventory(g.inventory) && m.has(g.x, g.y)) {
                     world.rememberedGround.set(this.key(g.x, g.y), structuredClone(g));
+                }
+            }
+            // (And the fixtures there: see Fixtures.seenFixtureOn; none from a save from
+            // before it, Maynard, 12-20)
+            for (const r of isArr(o.rememberedFixtures) ? o.rememberedFixtures : []) {
+                const f = r?.fixture;
+                if (Number.isInteger(r?.x) && Number.isInteger(r.y) && m.has(r.x, r.y) &&
+                    (f === null || (pkg.isObj(f) && FIXTURE_TYPES.includes(f.type) && f.x === r.x && f.y === r.y))) {
+                    world.rememberedFixtures.set(this.key(r.x, r.y), f && structuredClone(f));
                 }
             }
             this.currentsFromObj(o.currents, m, world);

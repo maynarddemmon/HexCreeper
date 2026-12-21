@@ -115,7 +115,8 @@
                 // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
                 tile = game.seenTerrainAt(x, y),
                 solid = game.solidOf(tile) ?? null,
-                fixture = game.fixtureAt(x, y),
+                // (Out of sight, as it was last seen: see Fixtures.seenFixtureOn)
+                fixture = game.seenFixtureAt(x, y),
                 other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
                 known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(x, y));
             if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
@@ -198,7 +199,8 @@
                     const [hx, hy] = [x, y],
                         // (Its climb, in a liquid: see Swimming.climbRiseOf)
                         rise = sel && game.adjacent(sel, {x, y}) ? game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)) : 0,
-                        onIt = fixture && !game.fixtureBlocks(fixture.x, fixture.y),
+                        // (In the way, as it was seen: a door's moveCost 0 while shut)
+                        onIt = fixture && game.fixtureValue(fixture, 'moveCost') > 0,
                         cost = game.climbFactor(rise) * (onIt ?
                             floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
                         top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,

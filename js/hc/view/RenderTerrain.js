@@ -792,7 +792,7 @@
                     .filter(([dq, dr, ox, oy]) => (dq || dr) && ox * ux + oy * uy < 0.2 &&
                         Math.abs(ox * uy - oy * ux) < 2 * HEX_RADIUS) : [],
                 fog = css('--fog'),
-                {fixtures, teleporters} = game.world,
+                {teleporters} = game.world,
                 pts = new Float64Array(12),
                 // (The ramps and bridges among them, drawn after them: see below)
                 onDecks = [],
@@ -852,7 +852,8 @@
                 decks = [];
             if (shadows) {
                 for (const {x, y} of cells) {
-                    const f = fixtures.get(pkg.cellKey(x, y)), kind = f && game.fixtureType(f);
+                    // (Out of sight, as it was last seen: see Fixtures.seenFixtureOn)
+                    const f = game.seenFixtureOn(x, y), kind = f && game.fixtureType(f);
                     if (kind?.ramp && f.revealedAt != null) {
                         const [wx, wy] = pkg.hex.center(x, y);
                         decks.push({x:wx, y:wy, corners:deckCorners(f)});
@@ -892,7 +893,8 @@
                 // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)
                 const t = game.seenTerrainAt(x, y),
                     key = pkg.cellKey(x, y),
-                    fixture = fixtures.get(key),
+                    // (Out of sight, as it was last seen: see Fixtures.seenFixtureOn)
+                    fixture = game.seenFixtureOn(x, y, key),
                     port = teleporters.get(key),
                     // (What lies on it: out of sight, as it was last seen, see
                     // Items.seenGroundAt)

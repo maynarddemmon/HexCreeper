@@ -569,7 +569,7 @@
         const later = [];
         
         // The area of the heal or harm under the pointer, if it reaches past it.
-        const hoverFixture = V.hover && game.fixtureAt(V.hover.x, V.hover.y);
+        const hoverFixture = V.hover && game.seenFixtureAt(V.hover.x, V.hover.y);
         if (hoverFixture && game.fixtureType(hoverFixture).area.radius > 0) {
             const radius = game.fixtureType(hoverFixture).area.radius;
             later.push(() => strokeRegion(hoverFixture, radius, '--' + hoverFixture.type));

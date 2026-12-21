@@ -114,6 +114,9 @@
                         ({x, y, inventory}: the things there, not what's in them; nothing
                         there, none), for one out of sight whose ground has changed since
                         (see Items.seenGroundAt)
+            rememberedFixtures  key -> the fixture on a cell as your pieces last saw it (a
+                        copy, without what's in it; null: none), for one out of sight whose
+                        fixture has changed since (Maynard, 12-20: see Fixtures.seenFixtureOn)
             gases       key -> {x, y, parts:{gas id:density}}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
@@ -157,6 +160,7 @@
             this.currents = new Map();
             this.remembered = new Map();
             this.rememberedGround = new Map();
+            this.rememberedFixtures = new Map();
             this.gases = new Map();
         }
         

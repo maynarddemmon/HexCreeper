@@ -538,6 +538,10 @@
         });
     };
     
+    // A copy of fixture f as it is, to remember it by (see rememberFixture): not what's in
+    // it, its state its own.
+    const fixtureCopy = ({inventory:_inside, ...f}) => structuredClone(f);
+    
     pkg.Fixtures = new JS.Module('Fixtures', {
         // A fixture's kind (with FALLBACK's properties, and its own type, if that isn't
         // known).
@@ -547,6 +551,43 @@
         fixtureAt: function(x, y, type) {
             const f = this.gameMap.fixtures.get(this.key(x, y));
             return f && f.revealedAt != null && (!type || f.type === type) ? f : null;
+        },
+        
+        /*  The fixture on cell (x, y) as your pieces last saw it (Maynard, 12-20: a door
+            opened out of sight, by an enemy going through it, say, shows shut till it's
+            seen again, as the terrain and the ground do: see Terrain.seenTerrainAt,
+            Items.seenGroundAt): out of sight, with fog of war, as it was then if it's
+            changed since (see rememberFixture; null if there was none); else the one there
+            (revealed or not: see fixtureAt for one you know of), or null. Out of sight as
+            the view last worked it out (see Sight.cellsInSight). For the view: the game
+            goes by what's there. k: its key, if it's at hand. */
+        seenFixtureOn: function(x, y, k = this.key(x, y)) {
+            const {rememberedFixtures:rf} = this.world, sight = this._sight;
+            return rf.size && rf.has(k) && pkg.cfg.VISION.fog && !this.over && sight && !sight.has(k) ?
+                rf.get(k) : this.world.fixtures.get(k) ?? null;
+        },
+        
+        /*  The fixture at (x, y) you know of (as fixtureAt) as your pieces last saw it (see
+            seenFixtureOn), or null. */
+        seenFixtureAt: function(x, y, type) {
+            const f = this.seenFixtureOn(x, y);
+            return f && f.revealedAt != null && (!type || f.type === type) ? f : null;
+        },
+        
+        /*  What's on cell (x, y), a fixture or none, is about to change (its state, its
+            HP, it's gone or put there: see actOnFixture, damageFixture, removeFixture, a
+            harvest growing back): out of your pieces' sight but seen before, with fog of
+            war, how it was is kept (a copy, without what's in it; null for none), unless it
+            already is (see seenFixtureOn). Once it's in sight again, it's let go (see
+            Sight.cellsInSight). */
+        rememberFixture: function(x, y) {
+            if (!pkg.cfg.VISION.fog || this.over) return;
+            const w = this.world, k = this.key(x, y);
+            if (w.rememberedFixtures.has(k) || !w.seenCells.has(k)) return;
+            const sight = this.cellsInSight();
+            if (!sight || sight.has(k)) return;
+            const f = w.fixtures.get(k);
+            w.rememberedFixtures.set(k, f ? fixtureCopy(f) : null);
         },
         
         // A harm you know of, a cloud thick enough to hurt (see Gases.isGasHarm), or a liquid
@@ -698,6 +739,7 @@
             const dmg = this.hitDamage(attacker, attack, crit,
                 this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
             let broken = false;
+            if (dmg > 0) this.rememberFixture(f.x, f.y);
             if (this.fixtureType(f).spawner && attacker?.owner === 'player') {
                 f.hitBy = attacker.id;
                 f.hitAt = this.turn;
@@ -741,6 +783,7 @@
                 // (Whether what's on a ramp was in sight before it went: its fall's told even
                 // if it falls out of sight, see Combat.whoOf)
                 seen = !!kind.ramp && this.inSight(f.x, f.y);
+            this.rememberFixture(f.x, f.y);
             this.gameMap.fixtures.delete(k);
             // (A ramp: what's on it falls, and what's left of its row without rests falls
             // too: see ramp)
@@ -983,6 +1026,7 @@
         /*  Fixture f has action name done to it (see actions): its state is what the action
             sets. */
         actOnFixture: function(f, name) {
+            this.rememberFixture(f.x, f.y);
             f.state = this.actedState(f, this.fixtureType(f).actions[name]);
             this.world.changed(); // it may block sight differently now (see World.version)
         },
@@ -1255,6 +1299,7 @@
         due:f => f.regrowAt ?? null,
         where:placed,
         fire:function(f) {
+            this.rememberFixture(f.x, f.y);
             f.state = {...f.state, grown:true};
             delete f.regrowAt;
         },
