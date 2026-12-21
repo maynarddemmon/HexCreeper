@@ -18,7 +18,7 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-test('the data: rags (cloth) and sponges absorb and stack, fluids have adjectives, most backgrounds start with rags', () => {
+test('the data: rags (cloth) and sponges absorb and stack, fluids have adjectives, every character starts with rags (the adventurer\'s; Maynard, 12-20, no longer each background\'s)', () => {
     const {items, liquidNames} = readData('items.json5', {real:true}),
         {materials} = readData('environs.json5', {real:true}),
         {backgrounds} = readData('entities.json5', {real:true}),
@@ -28,7 +28,7 @@ test('the data: rags (cloth) and sponges absorb and stack, fluids have adjective
     expect([items.sponge.material, items.sponge.category, items.sponge.stack > 1, items.sponge.absorbs])
         .toEqual(['sponge', 'tool', true, {ml:250, keeps:10, area:0.15}]);
     expect(materials.sponge).toBeTruthy();
-    expect(Object.keys(backgrounds).filter(id => !withRags.includes(id))).toEqual(['denizen', 'noble']);
+    expect(withRags).toEqual(['adventurer', 'scholar']);
     for (const [id, it] of Object.entries(items)) {
         if (it.fluid && !it.loose && !['lava', 'liquid'].includes(id)) expect(it.adjective, id).toBeTruthy();
     }

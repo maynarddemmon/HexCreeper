@@ -32,7 +32,8 @@ test('the data: three skills, three kits, a forge for all three; how hard each c
         {skills} = readData('skills.json5', {real:true}),
         {fixtures} = readData('environs.json5', {real:true}),
         {backgrounds} = readData('entities.json5', {real:true}),
-        kinds = list => (list ?? []).map(e => typeof e === 'string' ? e : e.kind);
+        kinds = list => (list ?? []).map(e => typeof e === 'string' ? e : e.kind),
+        has = (id, skill) => [...backgrounds[id].trained ?? [], ...backgrounds[id].favored ?? []].includes(skill);
     expect(['weaponsmithing', 'armorsmithing', 'tinkering'].map(id => !!skills[id])).toEqual([true, true, true]);
     expect(['weaponsmith_kit', 'armorsmith_kit', 'tinker_kit'].map(id => [items[id].repairKit, items[id].stack > 1])).toEqual([
         ['weaponsmithing', true], ['armorsmithing', true], ['tinkering', true]
@@ -41,9 +42,14 @@ test('the data: three skills, three kits, a forge for all three; how hard each c
     expect(itemConditions.map(c => c.repair ?? null)).toEqual([
         {difficulty:22, workshop:true}, {difficulty:14}, {difficulty:10}, {difficulty:8}, {difficulty:18, workshop:true}, null
     ]);
-    expect([backgrounds.clan_smith.trained.includes('weaponsmithing'), kinds(backgrounds.clan_smith.items).includes('weaponsmith_kit'),
-        backgrounds.artisan.trained.includes('tinkering'), kinds(backgrounds.miner.items).includes('tinker_kit'),
-        kinds(backgrounds.soldier.items).includes('armorsmith_kit')]).toEqual([true, true, true, true, true]);
+    // (Maynard, 12-20: the clan smith both smithing skills and their kits, the soldier neither; the artisan
+    // and the miner Tinkering, and a tinker's kit)
+    expect([has('clan_smith', 'weaponsmithing'), has('clan_smith', 'armorsmithing'),
+        ['weaponsmith_kit', 'armorsmith_kit'].every(k => kinds(backgrounds.clan_smith.items).includes(k)),
+        has('artisan', 'tinkering'), kinds(backgrounds.artisan.items).includes('tinker_kit'),
+        has('miner', 'tinkering'), kinds(backgrounds.miner.items).includes('tinker_kit'),
+        has('soldier', 'armorsmithing'), kinds(backgrounds.soldier.items).includes('armorsmith_kit')])
+        .toEqual([true, true, true, true, true, true, true, false, false]);
 });
 
 test('what repairs what, and up to what', async ({page}) => {

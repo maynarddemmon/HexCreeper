@@ -4,7 +4,7 @@ You play an adventurer on an endless hex map: explore it, find gold, fight what 
 A new game starts with a map's brief: what the map is, its goals, and a seed (the same seed lays the map out the same way). Then you create your character:
 - A name and a description.
 - A species (human, dwarf, elf, halfling, gnome, half-elf, half-orc...), which sets your stats to start with.
-- A background (urchin, soldier, hunter, thief, sailor...). It gives you your starting gear and trains some skills. Every character is an adventurer too, with a canteen, some food and bandages (bandages want First Aid, an acolyte's or a scholar's).
+- A background (urchin, soldier, hunter, thief, sailor...). It gives you your starting gear and trains some skills. Every character is an adventurer too, with a canteen, some food and a rag or two. Acolytes and scholars know First Aid, and bring bandages.
 - One more skill to train, and one skill to favor (see Skills).
 - 4 stat points to spend now or later. At creation you can also lower a stat a little to raise another.
 The Inventory tab shows what your character will start with. Confirm, and you're on the map.

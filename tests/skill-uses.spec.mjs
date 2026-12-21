@@ -383,16 +383,18 @@ test('Harvest (Use): a grown patch on its cell or next to it, for an action; a s
 });
 
 // ---- Trained only (Maynard, 12-20) ----
-test('the data: the crafts, Harvesting, Butchering, Camping, Cooking and First Aid can\'t be used untrained (Maynard, 12-20); First Aid isn\'t every adventurer\'s, an Acolyte\'s; training a skill costs 4', () => {
+test('the data: the crafts, Harvesting, Butchering, Camping, Cooking and First Aid can\'t be used untrained (Maynard, 12-20); First Aid isn\'t every adventurer\'s, an Acolyte\'s and a Scholar\'s, with their bandages; training a skill costs 4', () => {
     const {skills} = readData('skills.json5', {real:true}), {backgrounds} = readData('entities.json5', {real:true}),
         {rules} = readData('rules.json5', {real:true});
     expect(Object.keys(skills).filter(id => !skills[id].useUntrained && !skills[id].innate && !skills[id].npcOnly).sort()).toEqual([
         'armorsmithing', 'butchering', 'camping', 'cooking', 'first_aid', 'fletching', 'harvesting', 'lockpicking', 'tinkering',
         'weaponsmithing'
     ]);
-    expect(backgrounds.adventurer.trained).toEqual(['dodge']);
+    const kinds = id => (backgrounds[id].items ?? []).map(e => typeof e === 'string' ? e : e.kind);
+    expect(backgrounds.adventurer.trained ?? []).not.toContain('first_aid');
     expect(Object.keys(backgrounds).filter(id => [...backgrounds[id].trained ?? [], ...backgrounds[id].favored ?? []].includes('first_aid')))
         .toEqual(['acolyte', 'scholar']);
+    expect(Object.keys(backgrounds).filter(id => kinds(id).includes('bandage'))).toEqual(['acolyte', 'scholar']);
     expect(rules.skillTrainCost).toBe(4);
 });
 
