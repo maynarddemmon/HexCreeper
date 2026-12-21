@@ -196,6 +196,46 @@ test('the way down: a stair by a building in the town, a step at a time, through
     expect(r.tops[9]).toBe(stair[7]);
 });
 
+test('the undercroft\'s end of the bridge, seen from in front with the view off to its side, doesn\'t hide the piece there (Maynard, 12-21)', async ({page}) => {
+    await page.setViewportSize({width:1000, height:700});
+    await startGame(page, {realData:true});
+    await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 3, null);
+        const g = hc.app.game, c = g.getPlayerCore(), u = g.maps.get('undercroft'),
+            t = g.world.bridges.byId.get('town/undercroft').twin, tc = t.cells[0],
+            [dx, dy] = hc.hex.dirs[t.face[0]], [x, y] = [tc.x + dx, tc.y + dy];
+        for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        g.gameMap = u;
+        Object.assign(c, {x, y, mapId:u.id});
+        u.board.set(g.key(x, y), c.id);
+        g.piecesMoved();
+        g.world.changed();
+        // (The middle of the view a cell and a half from the piece, on the far side of the
+        // bridge: the town's side drawn through it leaned over the piece, its floor taken
+        // for 0 m, the undercroft's being 6.9 m down)
+        window.at = [x, y, tc.x, tc.y];
+        done();
+    })));
+    // (Drawn as the game draws it, a few frames on)
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, [x, y, tx, ty] = window.at,
+            [wx, wy] = hc.hex.center(x, y), [bx] = hc.hex.center(tx, ty);
+        V.follow(false);
+        V.panTo(wx + Math.sign(bx - wx) * 1.5, wy, false, 200);
+        V.stopPan();
+        V.render(performance.now());
+        const [sx, sy] = V.cellCenter(x, y),
+            [cr, cg, cb] = V.canvas.getContext('2d').getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
+        return {map:g.getPlayerCore().mapId, window:V.portalCells.size > 0, piece:V.portalCells.has(g.key(x, y)), color:[cr, cg, cb]};
+    });
+    expect(r).toMatchObject({map:'undercroft', window:true, piece:false});
+    // (The core's fill, an orange: not the dark of the window over it)
+    expect(r.color[0]).toBeGreaterThan(200);
+    expect(r.color[1]).toBeGreaterThan(120);
+});
+
 test('Pray… in the piece menu: the gods by the altar next to it first; one clicked, it prays', async ({page}) => {
     await startGame(page);
     await clearBoard(page);

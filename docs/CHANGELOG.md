@@ -2,6 +2,10 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-21
+
+- **What's seen through a level bridge no longer hides a piece in front of it** (Maynard, 12-21, screenshot: in the undercroft, the piece by the stair's bridge half hidden by a black hex, the town's door over it). The window the other side's drawn in was outlined at 0 m, wherever the bridge was; the undercroft's floor is 6.9 m down, so in perspective the outline came out bigger and leaning out from the middle of the view, over the cell in front of the bridge. It's outlined at the bridge's level now (the ground its map makes under its row), and the columns and the walls on this side that lean over it are reckoned from there too (`Render.levelOf`). Bridges at 0 m (the cave mouth's) are drawn as before.
+
 ## 2026-12-20
 
 - **Auto-collect starts a new stack when the flagged one can't take more; Explore no longer loops** (Maynard, 12-20). Explore went out of its way for anything a flagged stack stacks with, but collecting needs room too: with the stack's container full (a quiver by volume) or nowhere to carry it, it stood by the item for ever. Now what a flagged stack can't take (full, or its container is) starts a new flagged stack of it where the piece carries things (not in a hand), if there's room; and Explore detours only for what would really be collected (`Collect.collectCount`, shared by both).

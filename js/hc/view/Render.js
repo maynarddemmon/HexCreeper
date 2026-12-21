@@ -18,7 +18,7 @@
                 MISSILE, TELEPORTER
             },
             PIECE_TYPES,
-            AP_UNIT, VITAL_UNIT, hexDist, clamp
+            AP_UNIT, VITAL_UNIT, hexDist, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
         
         {FOG_DIM, dataColor, drawTerrain, iconPath, turning} = pkg.renderKit,
@@ -1049,8 +1049,11 @@
         the cells over there drawn in them is drawn (what's behind or beside the twin's row
         isn't, which would lean into them), and this side's isn't drawn in them (see
         drawBoard), which would lean out. In perspective, each such cell as the column of
-        the cell over there is drawn, from the ground to its top (see columnPath), so what's
-        higher there shows whole, and the walls and rises on this side that lean over them
+        the cell over there is drawn, from the bridge's level (its row's ground, the floor
+        either side of it: Maynard, 12-21, the undercroft's is 6.9 m down, and at 0, the
+        window spilled over the cell in front of it, hiding a piece there) to its top (see
+        columnPath), so what's higher or lower there shows whole, and the walls and rises
+        on this side that lean over them
         are drawn there again, among what's over there, far to near (see nearWindow,
         drawWithNear). (The canvas is clipped to their outline, a path round them all (see
         outlineOf), and to those columns that aren't at the ground: clipping to a hexagon
@@ -1061,6 +1064,7 @@
         const {windows, portal, portalFrom} = windowsNow();
         for (const w of windows) {
             const {b, loops, raised} = w,
+                base = Math.min(w.base, cutZ()),
                 [mx, my] = b.move,
                 [ox, oy] = pkg.hex.center(mx, my),
                 // (The shapes it's drawn in on the screen, each [x0, y0, x1, y1...])
@@ -1068,7 +1072,7 @@
             ctx.save();
             ctx.beginPath();
             for (const loop of loops) {
-                const pts = loop.flatMap(([wx, wy]) => worldToScreen(wx, wy));
+                const pts = loop.flatMap(([wx, wy]) => worldToScreen(wx, wy, base));
                 for (let i = 0; i < pts.length; i += 2) {
                     if (i) {
                         ctx.lineTo(pts[i], pts[i + 1]);
@@ -1079,7 +1083,7 @@
                 ctx.closePath();
                 win.loops.push(pts);
             }
-            for (const [x, y] of raised) win.hulls.push(columnPath(x, y, cellZ(x + mx, y + my)));
+            for (const [x, y] of raised) win.hulls.push(columnPath(x, y, cellZ(x + mx, y + my), base));
             ctx.clip();
             cam.x += ox;
             cam.y += oy;
@@ -1099,8 +1103,9 @@
     };
     
     /*  Where the other side of each bridge is drawn (see drawWindows): {windows:[{b, cells
-        (on the screen, [[x, y], ...]), loops (their outline: see outlineOf), raised (those
-        whose cell over there isn't at the ground), shows (the keys of the cells over there
+        (on the screen, [[x, y], ...]), loops (their outline: see outlineOf), base (the
+        bridge's level, in meters: see levelOf), raised (those whose cell over there isn't
+        at it), shows (the keys of the cells over there
         drawn in them), near (in perspective, the cells on this side that lean over them:
         see nearWindow)}], portal (see V.portalCells), portalFrom (the other way round: the
         key of each cell over there drawn -> [x, y])}. Worked out again only when the cells
@@ -1115,14 +1120,16 @@
     /*  The cells on this side that may lean over where the other side of a bridge is drawn,
         in cells (see windowsNow), in perspective, to draw among what's drawn there (see
         drawWithNear), [[x, y], ...]: those not where the other side of a bridge is drawn
-        (in portal), known and higher than the ground, whose columns lean over one of them.
-        A column leans out from the middle of the view, its top drawn scaleAt(z) times as
-        far from it as its foot (see View.scaleAt), at most scaleAt(cutZ) (see View.cutZ);
+        (in portal), known and higher than the bridge's level (base), whose columns lean
+        over one of them. A column leans out from the middle of the view, its top drawn
+        scaleAt(z) / scaleAt(base) times as far from it as its foot there (see
+        View.scaleAt), at most scaleAt(cutZ) (see View.cutZ);
         so only cells that near their edge, and only those whose lean (the cells it's over,
         and those round them, for the pan of a frame) has one of them in it. */
-    const nearWindow = (cells, portal) => {
+    const nearWindow = (cells, portal, base) => {
         const cut = cutZ(),
-            reach = Math.min(8, Math.ceil((scaleAt(cut) - 1) * Math.hypot(V.W, V.H) / (2 * cam.size)) + 1),
+            at = scaleAt(Math.min(base, cut)),
+            reach = Math.min(8, Math.ceil((scaleAt(cut) / at - 1) * Math.hypot(V.W, V.H) / (2 * cam.size)) + 1),
             sight = game.cellsInSight(),
             known = (x, y) => !sight || game.gameMap.seenCells.has(game.key(x, y)),
             inside = new Set(cells.map(([x, y]) => game.key(x, y))),
@@ -1137,7 +1144,7 @@
             // drawn, half way out and at its top, or next to those)
             leansOver = (x, y, z, keys) => {
                 const [wx, wy] = pkg.hex.center(x, y),
-                    k = scaleAt(Math.min(z, cut)) - 1;
+                    k = scaleAt(Math.min(z, cut)) / at - 1;
                 for (const f of [0.5, 1]) {
                     const c = pkg.hex.cellAtWorld(wx + f * k * (wx - cam.x), wy + f * k * (wy - cam.y));
                     if (keys.has(game.key(c.x, c.y)) ||
@@ -1147,7 +1154,7 @@
             },
             edge = cells.filter(([x, y]) => pkg.hex.dirs.some(([dx, dy]) => !inside.has(game.key(x + dx, y + dy))));
         return around(edge).filter(([x, y]) => !portal.has(game.key(x, y)) && known(x, y) &&
-            heightOf(x, y) > 0 && leansOver(x, y, heightOf(x, y), inside));
+            heightOf(x, y) > base && leansOver(x, y, heightOf(x, y), inside));
     };
     
     /*  Through bridge b (see drawWindows), in perspective: the terrain over there (cells,
@@ -1227,10 +1234,11 @@
                     }
                 }
                 if (cells.length) {
+                    const base = levelOf(b);
                     windows.push({
-                        b, cells, loops:outlineOf(cells), raised:cells.filter(([x, y]) => heightOf(x + mx, y + my)),
+                        b, cells, loops:outlineOf(cells), base, raised:cells.filter(([x, y]) => heightOf(x + mx, y + my) !== base),
                         shows:new Set(cells.map(([x, y]) => game.key(x + mx, y + my))),
-                        near:nearWindow(cells, portal)
+                        near:nearWindow(cells, portal, base)
                     });
                 }
             }
@@ -1238,6 +1246,13 @@
             windowsKept = {from, direct, key, value:{windows, portal, portalFrom}};
         }
         return windowsKept.value;
+    };
+    
+    /*  How high bridge b's level is, in meters: the ground its map makes under its row
+        (see GameMap.reliefAt; how high View.heightOf draws a row you know), at its middle. */
+    const levelOf = b => {
+        const c = b.cells[(b.cells.length - 1) >> 1];
+        return (game.mapAt(c.x, c.y) ?? game.gameMap).reliefAt(c.x, c.y) / STEPS;
     };
     
     /*  The outline of cells, [[x, y], ...] (each a cell), as loops of the corners round
@@ -1270,13 +1285,13 @@
         return loops;
     };
     
-    /*  Adds to the path the column cell (x, y) would be on the screen if it went from the
-        ground up to z meters (or down: see View.scaleAt), the hull of its hex there and
-        at 0. Returns it, [x0, y0, x1, y1...]. */
-    const columnPath = (x, y, z) => {
+    /*  Adds to the path the column cell (x, y) would be on the screen if it went from
+        base meters (the ground, by default) up to z meters (or down: see View.scaleAt),
+        the hull of its hex there and at base. Returns it, [x0, y0, x1, y1...]. */
+    const columnPath = (x, y, z, base = 0) => {
         const corners = pkg.hex.corners(x, y),
-            pts = corners.map(([wx, wy]) => worldToScreen(wx, wy));
-        if (z) pts.push(...corners.map(([wx, wy]) => worldToScreen(wx, wy, z)));
+            pts = corners.map(([wx, wy]) => worldToScreen(wx, wy, base));
+        if (z !== base) pts.push(...corners.map(([wx, wy]) => worldToScreen(wx, wy, z)));
         // (Its hull: the lower and upper chains of the points, left to right)
         pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
