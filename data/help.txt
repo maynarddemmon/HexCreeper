@@ -12,8 +12,8 @@ The Inventory tab shows what your character will start with. Confirm, and you're
 <span style="font-size:16px;">THE SCREEN</span>
 - Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on and its goals.
 - Top right: what's under the pointer (a piece, a wall, the floor and what lies on it), or what the mode you're in asks for.
-- The header: Center (S) keeps the view on the selected piece; the scroll shows or hides the combat log (K); then Save, Export, Import, Maps, New game, Settings, and this help.
-- The combat log, at the bottom left, tells what happened, each line after its turn, with each roll and what it needed: fighting in red, XP in green, gold in yellow. Scroll it with the wheel to look back. It only tells what you could see.
+- The header: Center (S) keeps the view on the selected piece; then Save, Export, Import, Maps, New game, Settings, and this help.
+- The combat log, at the bottom left, tells what happened, each line after its turn, with each roll and what it needed: fighting in red, XP in green, gold in yellow. Scroll it with the wheel to look back. It only tells what you could see. The ✕ at its top right (pointed at) hides it, leaving a scroll button there to show it again (K does either).
 - Drag to pan the board, scroll to zoom.
 
 <span style="font-size:16px;">TURNS AND ACTION POINTS</span>
@@ -66,7 +66,7 @@ Enemies come in linked squads: goblins, kobolds, orcs, ogres and worse the furth
 <span style="font-size:16px;">THE CHARACTER SHEET</span>
 The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or press H, K or I, to switch; the showing tab's key closes the sheet.
 - Character: your name and description (change them any time), species, level, XP, status, wounds, needs, load, backgrounds and traits. On the right, your stats and what they make you in combat: HP, action points, accuracy, defense, damage, penetration and armor. A stat your needs or load are lowering shows in red.
-- Each level gives a stat point and skill points. While you have points to spend, an arrow shows over the piece, and Character and Skills pulse. Spend them with + and −, then Confirm. What you don't spend keeps; what you've put in stays while you switch tabs, until Confirm or Cancel. A point up a stat costs 1 while it's within 2 of where it started, then 1 more for every 2 after that.
+- Each level gives a stat point and skill points. While you have points to spend, an arrow shows over the piece, and Character and Skills pulse until you've looked at either. Spend them with + and −, then Confirm (Cancel and Confirm show once you've put a point in; until then, Close). What you don't spend keeps; what you've put in stays while you switch tabs, until Confirm or Cancel. A point up a stat costs 1 while it's within 2 of where it started, then 1 more for every 2 after that.
 
 <span style="font-size:16px;">SKILLS</span>
 Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows, Throwing, Unarmed, Dodge, Light Armor, Shields...), survival (Harvesting, Butchering, Cooking, First Aid, Swimming, Climbing...), Lockpicking, Stealth, Haggle and Luck. Each goes from 0 to 100, and all your XP comes from using them.

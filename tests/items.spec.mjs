@@ -80,13 +80,20 @@ test('an inventory\'s limits: capacity (a stack each), weight and volume; nothin
     expect(r).toEqual(['weight', '', '', 'capacity', 'capacity', 2, 'loop', '', 'capacity', 'weight', 104, 104, 'volume', 'capacity']);
 });
 
-test('a piece that dies leaves its corpse, named for it, holding what it had; a species can leave none', async ({page}) => {
+test('a piece that dies leaves its corpse, named for it, holding what it had, it and every container in it open; a species can leave none', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 1, 0, null, 'goblin_reaver'),
             had = e.inventory.items.map(it => it.kind);
+        // (A sack with a pouch in it, a pouch in that: Maynard, 12-20, all open)
+        const sack = g.makeItem('small_sack'), pouch = g.makeItem('belt_pouch'), inner = g.makeItem('belt_pouch');
+        g.addItem(inner, g.makeItem('gold_coin', 3), true);
+        g.addItem(pouch, inner, true);
+        g.addItem(sack, pouch, true);
+        g.addItem(e, sack, true);
+        had.push('small_sack');
         g.damage(e, 100, c);
         const ground = g.groundAt(1, 0).inventory.items,
             corpse = ground[0];
@@ -101,14 +108,15 @@ test('a piece that dies leaves its corpse, named for it, holding what it had; a 
         delete hc.species.get('creeper').corpse;
         return {
             had, ground:ground.length, kind:corpse.kind, name:corpse.name, inside:corpse.inventory.items.map(it => it.kind),
-            expanded:corpse.expanded,
+            expanded:corpse.expanded, opened:[sack, pouch, inner].map(it => it.expanded),
             husk, bare:g.groundAt(0, 1).inventory.items.map(it => it.kind)
         };
     });
     // (Its traits' gear first, its background's, then its profile's own: Maynard, 12-14)
     expect(r.had).toContain('short_sword');
     expect(r).toMatchObject({
-        ground:1, kind:'small_corpse', name:'goblin corpse', inside:r.had, expanded:true, husk:['creeper husk'], bare:['dagger']
+        ground:1, kind:'small_corpse', name:'goblin corpse', inside:r.had, expanded:true, opened:[true, true, true],
+        husk:['creeper husk'], bare:['dagger']
     });
 });
 

@@ -322,6 +322,16 @@
             return this.hasChoices(p) || (p?.owner === 'player' && p.skillPoints?.available > 0);
         },
         
+        /*  Whether piece p (yours) has points to spend (see hasPointsToSpend) its sheet
+            hasn't shown it since it went up a level (Maynard, 12-20: its Character and
+            Skills pulse only till then, so it can keep them without being nagged; see
+            seePoints, piece.pointsSeen, saved: false at a level up, see Combat.levelUp). */
+        hasUnseenPoints: function(p) {return this.hasPointsToSpend(p) && !p.pointsSeen;},
+        
+        /*  Piece p's sheet has shown its Character or Skills page, with its points to
+            spend (see hasUnseenPoints). */
+        seePoints: function(p) {p.pointsSeen = true;},
+        
         /*  The ids of the skills piece p could train with points: not trained (nor innate),
             and for yours, not npcOnly; in the data's order. */
         trainableSkills: function(p) {

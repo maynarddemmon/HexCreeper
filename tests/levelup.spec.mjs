@@ -55,7 +55,7 @@ test('spending stat points raises the stats, with max HP and HP following; never
     expect(r).toEqual({hp:[15, 15], refused:[false, false, false, false, false], done:true, con:12, after:[16, 16], points:{available:0, spent:2}});
 });
 
-test('the sheet spends stat points: + and −, what would change in green, Confirm any time (Maynard, 12-18: points can be kept)', async ({page}) => {
+test('the sheet spends stat points: + and −, what would change in green, Confirm any time (Maynard, 12-18: points can be kept); Cancel and Confirm only once a point\'s put in, till then Close (Maynard, 12-20)', async ({page}) => {
     await levelUp(page);
     await page.keyboard.press('h');
     const raise = stat => page.getByRole('button', {name:T('sheet-raise', stat)}),
@@ -64,7 +64,14 @@ test('the sheet spends stat points: + and −, what would change in green, Confi
         points = page.getByText(T('sheet-points')).locator('xpath=..');
     await expect(points).toContainText('2');
     await expect(lower('Strength')).toHaveClass(/disabled/);   // not below what it was
+    await expect(button(page, CLOSE)).toBeVisible();
+    await expect(button(page, CANCEL)).toBeHidden();
+    await raise('Strength').click();
+    await expect(button(page, CANCEL)).toBeVisible();
     await expect(confirm).not.toHaveClass(/disabled/);
+    await lower('Strength').click();
+    await expect(button(page, CLOSE)).toBeVisible();
+    await expect(button(page, CANCEL)).toBeHidden();
     await raise('Strength').click();
     await raise('Strength').click();
     await expect(raise('Agility')).toHaveClass(/disabled/);    // none left
@@ -119,7 +126,7 @@ test('Cancel puts the points back; without points the sheet only shows, with Clo
     await expect(page.getByText(T('stat-str'), {exact:true})).toBeHidden();
 });
 
-test('Character is first in the menu, and pulses while the piece has points to spend: stat points, or skill points (Maynard, 12-18)', async ({page}) => {
+test('Character is first in the menu, and pulses while the piece has points to spend, stat points or skill points (Maynard, 12-18), till the sheet\'s shown them (12-20)', async ({page}) => {
     await openMenu(page);
     const item = menuItem(page, T('btn-sheet'));
     await expect(page.getByRole('menuitem').filter({visible:true}).first()).toHaveText(T('btn-sheet') + ' (H)');
@@ -128,16 +135,21 @@ test('Character is first in the menu, and pulses while the piece has points to s
     await expect(item).toHaveClass(/attention/);
     await item.click();
     await expect(page.getByText(T('sheet-points'))).toBeVisible();
-    // Skill points only
-    await button(page, CANCEL).click();
-    await page.evaluate(() => {
-        const c = hc.app.game.getPlayerCore();
-        c.statPoints.available = 0;
-        c.skillPoints.available = 1;
-    });
+    // Shown, kept: no longer, but its tooltip still says there are points
+    await button(page, CLOSE).click();
+    await openMenu(page);
+    await expect(item).not.toHaveClass(/attention/);
+    await expect(item).toHaveAttribute('title', T('tip-sheet-points') + ' (H)');
+    await page.keyboard.press('Escape');
+    // Skill points only, from the next level up
+    await levelUp(page);
+    await page.evaluate(() => {hc.app.game.getPlayerCore().statPoints.available = 0;});
     await openMenu(page);
     await expect(item).toHaveClass(/attention/);
     await expect(item).toHaveAttribute('title', T('tip-sheet-points') + ' (H)');
+    // (Saved with it: see Skills.hasUnseenPoints)
+    expect(await page.evaluate(() => [hc.app.game.getPlayerCore().pointsSeen, hc.app.game.hasUnseenPoints(hc.app.game.getPlayerCore())]))
+        .toEqual([false, true]);
 });
 
 test('a piece of yours with points to spend has an arrow up over it, in the level up color', async ({page}) => {

@@ -742,6 +742,7 @@
                 p.level++;
                 p.statPoints.available += Math.max(0, this.statRule('statPointsPerLevel', p));
                 p.skillPoints.available += Math.max(0, this.statRule('skillPointsPerLevel', p));
+                p.pointsSeen = false; // (till its sheet shows them: see Skills.hasUnseenPoints)
                 this.updateMaxHp(p);
                 this.logCombat({kind:VAR_LEVEL, a:this.whoOf(p), level:p.level});
                 // (After its "+n XP" has risen out of the way.)

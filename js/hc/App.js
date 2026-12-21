@@ -9,7 +9,7 @@
         gameView,
         
         centerBtn, // on while the camera's following the selected piece (see follow)
-        logBtn, // on while the combat log shows (see toggleLog)
+        logShowBtn, // shows the combat log, where it is while it's hidden (see toggleLog)
         pieceMenu,
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
@@ -108,7 +108,7 @@
             others, or the key's name (e.g. "Enter"). */
         
         // Shows or hides the combat log (the combatLog preference, so it's kept).
-        toggleLog = () => {pkg.settings.set('combatLog', !pkg.cfg.COMBAT_LOG);},
+        toggleLog = (on = !pkg.cfg.COMBAT_LOG) => {pkg.settings.set('combatLog', on);},
         
         // A damage range, [min, max], as "1–6", or "3" if there's only the one
         // Sets view's text (or its color), if it's changed: setting it costs a layout, and
@@ -290,6 +290,9 @@
                     steppable:(id, plan) => !pkg.skills.get(id)?.innate &&
                         (game.isTrained(p, id) || plan.train.includes(id))
                 },
+                // (Its points shown, on its Character or Skills page: see Skills.seePoints)
+                unseen:() => game.hasUnseenPoints(p),
+                onSeen:() => game.seePoints(p),
                 onConfirm:(adds, plan) => {
                     if (Object.keys(adds).length) game.spendStatPoints(p, adds);
                     game.spendSkillPoints(p, plan);
@@ -418,10 +421,11 @@
                 {
                     id:'sheet',
                     label:() => i18n('btn-sheet'),
-                    // (Lit while it has points to spend, skill points too: Maynard, 12-18)
+                    // (Lit while it has points to spend, skill points too: Maynard, 12-18;
+                    // 12-20, only till its sheet's shown them, see Skills.hasUnseenPoints)
                     tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
                     enabled:() => !!sel(),
-                    attention:() => game.hasPointsToSpend(sel()),
+                    attention:() => game.hasUnseenPoints(sel()),
                     run:() => openCharacter(sel())
                 },{
                     // (Maynard, 12-18: the sheet, at its Skills tab, lit as Character is)
@@ -429,7 +433,7 @@
                     label:() => i18n('btn-skills'),
                     tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-skills-points' : 'tip-skills'),
                     enabled:() => !!sel(),
-                    attention:() => game.hasPointsToSpend(sel()),
+                    attention:() => game.hasUnseenPoints(sel()),
                     run:() => openCharacter(sel(), 'skills')
                 },{
                     id:'inventory',
@@ -1133,16 +1137,24 @@
             // back to see the rest (Maynard, 12-19: it takes the pointer, so the wheel
             // scrolls it, not the board). Scrolled to the bottom as an entry comes, even if
             // it was scrolled back (Maynard, 12-19: so the new one shows). Shown unless the
-            // combatLog preference is off.
+            // combatLog preference is off (Maynard, 12-20: with nothing in it yet, saying
+            // so); hidden, a button in its place shows it, and pointed at, a ✕ at its top
+            // right hides it (K does either).
             logTxt = new View(appView, {
                 x:padding, valign:'bottom', valignOffset:padding, width:LOG_WIDTH, visible:false
             }, [{
                 update: function() {
                     const log = game.combatLog,
-                        shown = pkg.cfg.COMBAT_LOG && log.length > 0,
-                        el = this.getIDE(), rows = this._rows;
+                        shown = pkg.cfg.COMBAT_LOG,
+                        el = this._scroll, rows = this._rows;
                     this.setVisible(shown);
+                    logShowBtn.setVisible(!shown);
                     if (!shown) return;
+                    if (this._empty !== !log.length) {
+                        this._empty = !log.length;
+                        this._none.hidden = !this._empty;
+                        this._sized = false;
+                    }
                     // Rows for what's new; gone for what's been trimmed (all of them, for a
                     // log started over)
                     const drawn = this._entries, from = drawn.indexOf(log[0]);
@@ -1153,7 +1165,8 @@
                         for (let i = 0; i < from; i++) rows.firstElementChild?.remove();
                         drawn.splice(0, from);
                     }
-                    if (drawn.length === log.length && drawn.at(-1) === log.at(-1)) return;
+                    if (this._sized && drawn.length === log.length && drawn.at(-1) === log.at(-1)) return;
+                    this._sized = true;
                     const html = log.slice(drawn.length).map(e => {
                         const kind = logKind(e);
                         drawn.push(e);
@@ -1162,13 +1175,27 @@
                     }).join('');
                     rows.insertAdjacentHTML('beforeend', html);
                     // (Its rows' padding, 4 px top and bottom: see index.html's .hc-log-rows)
-                    this.setHeight(Math.min(rows.offsetHeight, LOG_LINES * LOG_LINE_HEIGHT + 8));
+                    this.setHeight(Math.min(rows.offsetHeight + this._none.offsetHeight, LOG_LINES * LOG_LINE_HEIGHT + 8));
                     el.scrollTop = el.scrollHeight;
                 }
             }]);
             logTxt._entries = [];
-            logTxt.getIDE().classList.add('hc-log');
-            logTxt._rows = logTxt.getIDE().appendChild(Object.assign(document.createElement('div'), {className:'hc-log-rows'}));
+            logTxt.getIDE().classList.add('hc-logbox');
+            logTxt._scroll = logTxt.getIDE().appendChild(Object.assign(document.createElement('div'), {className:'hc-log'}));
+            logTxt._none = logTxt._scroll.appendChild(Object.assign(document.createElement('div'), {
+                className:'hc-log-none', textContent:i18n('log-none'), hidden:true
+            }));
+            logTxt._rows = logTxt._scroll.appendChild(Object.assign(document.createElement('div'), {className:'hc-log-rows'}));
+            logTxt.getIDE().appendChild(Object.assign(document.createElement('button'), {
+                className:'hc-log-close', type:'button', title:i18n('tip-log-hide'), ariaLabel:i18n('tip-log-hide'),
+                onclick:() => toggleLog(false)
+            }));
+            // (Where it is, while it's hidden: see logTxt)
+            logShowBtn = new IconBtn(appView, {
+                x:padding, valign:'bottom', valignOffset:padding, buttonType:'', icon:'scroll-text',
+                label:i18n('lbl-log'), tooltip:i18n('tip-log'), visible:false
+            }, [{doActivated:() => toggleLog(true)}]);
+            logShowBtn.addDomClass('hc-log-show');
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
             inventory = pkg.InventoryControl({
@@ -1259,10 +1286,6 @@
             centerBtn = new ToggleIconBtn(hdrView, {
                 icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
             }, [{doActivated:toggleFollow}]);
-            // (On while the combat log shows: see update)
-            logBtn = new ToggleIconBtn(hdrView, {
-                icon:'scroll-text', label:i18n('lbl-log'), tooltip:i18n('tip-log')
-            }, [{doActivated:toggleLog}]);
             
             new Spacer(hdrView);
             
@@ -1314,7 +1337,6 @@
             const gameOver = game.over;
             
             centerBtn.setOn(V.following());
-            logBtn.setOn(pkg.cfg.COMBAT_LOG);
             // (Not till the saveLockout rule's turns have gone by since the last save: see
             // Game.canSave.)
             const canSave = game.canSave();

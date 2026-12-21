@@ -1443,8 +1443,10 @@
         /*  Piece p has died: its remains are left on the ground where it was, its corpse
             (its species' corpse: see above) holding all it had, or with no corpse, what it
             had (what it wore still equipped: see _equipItem). Its corpse is named for it:
-            by its name, if it has one, or its species'. Where it was is a hole (it fell
-            in: see Swimming.currentStep), they're lost with it. */
+            by its name, if it has one, or its species'. It, and every container in it,
+            starts open (expanded: Maynard, 12-20, so what it had shows without a click each
+            to see it). Where it was is a hole (it fell in: see Swimming.currentStep),
+            they're lost with it. */
         leaveRemains: function(p) {
             if (this.isHole(p.x, p.y)) {
                 p.inventory = {items:[]};
@@ -1464,7 +1466,6 @@
             } else {
                 const c = this.makeItem(corpse),
                     into = c.inventory ? c : ground;
-                c.expanded = true; // (what it had shows)
                 // (Its bones are named for it too: see decayItem.)
                 if (p.name || species) c.remainsOf = p.name ? {name:p.name} : {species:species.name.toLowerCase()};
                 c.name = this.remainsName(c) ?? this.itemKind(c).name;
@@ -1472,6 +1473,12 @@
                 // (What it only held, to carry it, it let go of: Maynard, 12-15)
                 for (const it of had) if (it.held) this.unequip(it);
                 for (const it of had) this.addItem(into, it, true);
+                const open = it => {
+                    if (!it.inventory) return;
+                    it.expanded = true;
+                    for (const i of it.inventory.items) open(i);
+                };
+                open(c);
                 this.addItem(ground, c, true);
             }
             this.tidyGround(p.x, p.y);

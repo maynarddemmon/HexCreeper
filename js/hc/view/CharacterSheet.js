@@ -339,7 +339,8 @@
         its tab (see App), switches to it, or, on it, closes the sheet (as Cancel, or
         Close, does: not creating). What's put into stats and skills and not confirmed
         stays so whichever page shows; Space, on the Inventory, ends the turn. While there
-        are points to spend (levelling), Character and Skills pulse.
+        are points to spend (levelling), Character and Skills pulse, till one of them shows
+        (Maynard, 12-20: then not again till the next level up, so points can be kept).
         
         Character: on the left, its name and its description (both can always be edited: a
         placed piece can be named), species, level, XP, status effects, needs, encumbrance
@@ -367,7 +368,8 @@
         training, levels and favoring go back); with a skill to favor, Favored on one it's
         trained in. Each only as far as the game allows (see Skills.skillPlanProblem).
         Confirm spends what's put in (Maynard, 12-18: the rest are kept, stat points as
-        skill points are); Cancel puts them all back.
+        skill points are); Cancel puts them all back. Cancel and Confirm only once
+        something's put in (Maynard, 12-20): till then, Close, as just showing.
         
         Creating (create): your character for a new game: a name, a description, a
         species (from the playable ones: one with a pick it has nothing to pick from is
@@ -625,6 +627,9 @@
             self._tab = name;
             for (const t of TABS) self._pages[t].setVisible(t === name);
             if (refocus) self._tabs[name].focus();
+            // (Levelling, its points shown: Maynard, 12-20, Character and Skills no longer
+            // pulse, here or in the piece menu, till it goes up a level again)
+            if (name !== 'inventory' && self._mode === 'level') self._modeOpts.onSeen?.();
             if (name === 'inventory') {
                 if (self._mode === 'create' && self._invOptsOf) ragdoll.open(self._invOptsOf(self._modeOpts.piece(self._adds)));
                 if (ragdoll.isOpen()) ragdoll.refresh();
@@ -654,7 +659,7 @@
         _show: function(p, opts) {
             const {
                 title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills,
-                inventory
+                inventory, unseen, onSeen
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
@@ -662,7 +667,7 @@
             self._invOpts = inventory ?? null;
             if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription, skills,
+                describe, onConfirm, onName, onDescription, skills, unseen, onSeen,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
@@ -742,18 +747,14 @@
         _setMode: function(mode, title, opts) {
             const self = this,
                 editing = mode !== 'show',
-                creating = mode === 'create',
-                footer = self.getFooterView();
+                creating = mode === 'create';
             self._mode = mode;
             self._modeOpts = opts;
             self._adds = {};
             self._plan = {train:[], raise:{}, favor:[]};
             self.setTitle(title);
-            footer.cancelBtn.setVisible(editing);
-            footer.spacer.setVisible(editing);
-            // (Close, just showing, in red, as other dialogs' Close and Cancel are.)
-            footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
-            footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
+            self._footerFor = null;
+            self._setFooter();
             for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
             // (Its species, a line of its own but creating, when it's chosen above)
             self._infoRows[0].setVisible(!creating);
@@ -766,6 +767,29 @@
                 r.minusBtn.setVisible(stats);
                 r.plusBtn.setVisible(stats);
             }
+        },
+        
+        /** @private Whether a stat or skill point has been put in, levelling, or a skill
+            picked to favor, not confirmed yet. */
+        _pending: function() {
+            const adds = this._adds, plan = this._plan;
+            return Object.values(adds).some(n => n) || plan.train.length > 0 || plan.favor.length > 0 ||
+                Object.values(plan.raise).some(n => n);
+        },
+        
+        /** @private Cancel and Confirm creating, and levelling once a point's been put in
+            (Maynard, 12-20: till then, as just showing, only Close, in red, as other
+            dialogs' Close and Cancel are). */
+        _setFooter: function() {
+            const self = this,
+                footer = self.getFooterView(),
+                editing = self._mode === 'create' || (self._mode === 'level' && self._pending());
+            if (self._footerFor === editing) return;
+            self._footerFor = editing;
+            footer.cancelBtn.setVisible(editing);
+            footer.spacer.setVisible(editing);
+            footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
+            footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
         },
         
         /** @private The picks' rows for the species chosen: a row for each background
@@ -945,11 +969,13 @@
                     !!self._speciesInput.input.getIDE().value && self._picked().every(id => !!id) &&
                     pickFits(can.train, self._train) && pickFits(can.favor, self._favor);
             }
+            self._setFooter();
             self.getFooterView().confirmBtn.setDisabled(!ready);
             self._columns.setHeight(Math.max(self._left.height, self._right.height));
             self._container.setHeight(Math.max(self._who.height, self._columns.y + self._columns.height + padding));
-            // (Character and Skills pulse while there's anything left to spend: Maynard, 12-18)
-            const owed = self._mode === 'level' && (left > 0 || self._skillsLeft > 0);
+            // (Character and Skills pulse while there's anything left to spend: Maynard, 12-18;
+            // 12-20, only till one of them has shown, see _showPage)
+            const owed = self._mode === 'level' && (left > 0 || self._skillsLeft > 0) && (self._modeOpts.unseen?.() ?? true);
             for (const t of ['character', 'skills']) self._tabs[t][owed ? 'addDomClass' : 'removeDomClass']('attention');
         },
         
@@ -1109,7 +1135,10 @@
             const self = this;
             if (!self.getFooterView().confirmBtn.disabled) {
                 self.hide();
-                if (self._mode !== 'show') self._modeOpts.onConfirm(self._adds, self._plan);
+                // (Levelling with nothing put in, it's Close: see _setFooter)
+                if (self._mode === 'create' || (self._mode === 'level' && self._pending())) {
+                    self._modeOpts.onConfirm(self._adds, self._plan);
+                }
             }
         },
         

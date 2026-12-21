@@ -17,10 +17,12 @@ test.beforeEach(async ({page}) => {
 });
 
 // The core's stat and skill points
+// (As a level up gives them: not yet shown, see Skills.hasUnseenPoints)
 const givePoints = (page, stat, skill = 0) => page.evaluate(([stat, skill]) => {
     const c = hc.app.game.getPlayerCore();
     c.statPoints.available = stat;
     c.skillPoints.available = skill;
+    c.pointsSeen = false;
 }, [stat, skill]);
 
 test('H, Shift+K and I open the sheet at Character, Skills and Inventory; in it, H, K and I switch tabs, the showing one\'s closing it; a tab clicked shows its page', async ({page}) => {
@@ -87,7 +89,7 @@ test('what\'s put into stats stays so across tabs (Maynard, 12-18), Confirm spen
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().stats.str)).toBe(11);
 });
 
-test('Character and Skills pulse, as tabs and in the menu, while there are points to spend (Maynard, 12-18)', async ({page}) => {
+test('Character and Skills pulse, as tabs and in the menu, while there are points to spend (Maynard, 12-18), till one of their pages shows (12-20)', async ({page}) => {
     const attention = () => page.locator('.hc-Btn.tab').evaluateAll(els => els.filter(e => e.classList.contains('attention'))
         .map(e => e.dataset.tab));
     await page.keyboard.press('h');
@@ -97,15 +99,26 @@ test('Character and Skills pulse, as tabs and in the menu, while there are point
     await openMenu(page);
     for (const label of ['btn-sheet', 'btn-skills']) await expect(menuItem(page, T(label))).toHaveClass(/attention/);
     await expect(menuItem(page, T('btn-inventory'))).not.toHaveClass(/attention/);
-    await menuItem(page, T('btn-skills')).click();
-    await expect(sheetTab(page, 'skills')).toBeVisible();
+    // Opened at the Inventory, the tabs pulse; the Skills page shown, they stop, and in the menu
+    await menuItem(page, T('btn-inventory')).click();
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
     expect(await attention()).toEqual(['character', 'skills']);
+    await tabBtn(page, 'skills').click();
+    await expect.poll(attention).toEqual([]);
     await page.keyboard.press('Escape');
-    // Stat points: spent (put in, not yet confirmed), they stop
-    await givePoints(page, 1);
-    await page.keyboard.press('h');
+    await openMenu(page);
+    for (const label of ['btn-sheet', 'btn-skills']) await expect(menuItem(page, T(label))).not.toHaveClass(/attention/);
+    await page.keyboard.press('Escape');
+    // Kept, the sheet opened again: still not
+    await page.keyboard.press('i');
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
+    expect(await attention()).toEqual([]);
+    await page.keyboard.press('Escape');
+    // More (a level up): again, till the Character page shows
+    await givePoints(page, 1, 1);
+    await page.keyboard.press('i');
     expect(await attention()).toEqual(['character', 'skills']);
-    await page.getByRole('button', {name:T('sheet-raise', T('stat-str'))}).click();
+    await tabBtn(page, 'character').click();
     await expect.poll(attention).toEqual([]);
 });
 

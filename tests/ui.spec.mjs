@@ -6,7 +6,8 @@ const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).fi
 test('the header has every button; the turn, in the info panel, is End Turn', async ({page}) => {
     await startGame(page);
     const headerHeight = await page.evaluate(() => hc.cfg.HEADER_HEIGHT);
-    for (const name of ['Center', 'Combat log', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
+    // (The combat log's at the board's bottom left: Maynard, 12-20, see combat-ui.spec)
+    for (const name of ['Center', 'Save', 'Export', 'Import', 'New game', 'Settings', 'Help']) {
         await expect(button(page, name)).toBeVisible();
         expect((await button(page, name).boundingBox()).y).toBeLessThan(headerHeight);
     }

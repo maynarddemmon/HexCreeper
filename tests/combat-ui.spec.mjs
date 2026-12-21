@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test';
 import {
-    startGame, clearBoard, cellOnPage, putFixture, sheetTab, T, readName, readData, TEST_CHARACTER
+    startGame, clearBoard, cellOnPage, putFixture, sheetTab, T, readName, readData, TEST_CHARACTER, button
 } from './helpers.mjs';
 
 test.beforeEach(async ({page}) => {
@@ -52,6 +52,48 @@ test('K shows and hides the combat log, and it stays that way', async ({page}) =
     expect(await page.evaluate(() => [hc.cfg.COMBAT_LOG, JSON.parse(localStorage.getItem('hc.prefs')).combatLog])).toEqual([false, false]);
     await page.keyboard.press('k');
     await expect(line).toBeVisible();
+});
+
+test('the combat log or, hidden, a button in its place, at the board\'s bottom left (Maynard, 12-20); a ✕ at its top right while pointed at hides it', async ({page}) => {
+    const box = page.locator('.hc-logbox'), close = page.locator('.hc-log-close'), show = button(page, T('lbl-log'));
+    // Nothing in it yet, it says so
+    await page.evaluate(() => {
+        hc.app.game.combatLog.length = 0;
+        hc.view.draw();
+    });
+    const none = box.locator('.hc-log-none');
+    await expect(box).toBeVisible();
+    await expect(none).toBeVisible();
+    await expect(none).toHaveText(T('log-none'));
+    await expect(show).toBeHidden();
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.addPiece('core', 'enemy', 1, 0);
+        g.playerAct(c, 1, 0);
+    });
+    await expect(none).toBeHidden();
+    // Its ✕ only while it's pointed at, at its top right
+    await page.mouse.move(600, 300);
+    await expect(close).toBeHidden();
+    const b = await box.boundingBox();
+    await page.mouse.move(b.x + 40, b.y + b.height - 8);
+    await expect(close).toBeVisible();
+    const x = await close.boundingBox(), view = page.viewportSize();
+    expect(x.x + x.width).toBeGreaterThan(b.x + b.width - 30);
+    expect(x.y).toBeLessThan(b.y + 10);
+    expect(b.x).toBeLessThan(20);
+    expect(b.y + b.height).toBeGreaterThan(view.height - 20);
+    await close.click();
+    await expect(box).toBeHidden();
+    expect(await page.evaluate(() => hc.cfg.COMBAT_LOG)).toBe(false);
+    // The button, where it was, in the header no longer
+    await expect(show).toBeVisible();
+    const s = await show.boundingBox();
+    expect([s.x < 20, s.y + s.height > view.height - 20]).toEqual([true, true]);
+    await show.click();
+    await expect(box).toBeVisible();
+    await expect(show).toBeHidden();
+    expect(await page.evaluate(() => hc.cfg.COMBAT_LOG)).toBe(true);
 });
 
 test('pointing at an enemy with your piece selected shows how each would do against the other', async ({page}) => {

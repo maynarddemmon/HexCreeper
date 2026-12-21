@@ -88,7 +88,8 @@ myt.I18N.setDictionary({
 "tip-center":"Keep the view centered on the selected piece as it moves, or not. (S: centered)",
 "lbl-center":"Center",
 "lbl-log":"Combat log",
-"tip-log":"Show or hide the combat log. (K)",
+"tip-log":"Show the combat log. (K)",
+"tip-log-hide":"Hide the combat log. (K)",
 "btn-sheet":"Character",
 "tip-sheet":"The selected piece's character sheet: who it is, its stats, and what they make it.",
 "tip-sheet-points":"The selected piece has stat or skill points to spend, or a skill to favor: open its character sheet.",
@@ -288,6 +289,7 @@ myt.I18N.setDictionary({
 
 // The combat log: $0 the attacker (or the piece it's about), $1 the defender
 "log-line":"$0 · $1",
+"log-none":"Nothing yet.",
 "log-unseen":"something unseen",
 "log-your-core":"your core",
 "log-your-piece":"your piece",

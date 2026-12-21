@@ -224,8 +224,16 @@
 	.hc-Btn.tab.attention {border-color:var(--level-up); border-bottom:none;}
 	/* The combat log (see App.js; Maynard, 12-19): scrolled back to see more, each row its turn, a dot, and what
 	   happened, wrapping in its own column; fighting red, XP green, gold yellow */
-	.hc-log {overflow-y:auto; overscroll-behavior:contain; border-radius:4px; background:#0007; font:12px/16px SpaceMono, ui-monospace, monospace; color:var(--ink); scrollbar-width:thin;}
+	.hc-log {height:100%; overflow-y:auto; overscroll-behavior:contain; border-radius:4px; background:#0007; font:12px/16px SpaceMono, ui-monospace, monospace; color:var(--ink); scrollbar-width:thin;}
 	.hc-log-rows {display:grid; grid-template-columns:auto auto 1fr; column-gap:6px; padding:4px 6px;}
+	.hc-log-rows:empty {padding:0;}
+	.hc-log-none {padding:4px 6px; color:var(--muted);}
+	/* (Maynard, 12-20: hidden, a button in its place shows it; pointed at, a ✕ at its top right hides it) */
+	.hc-log-close {position:absolute; top:3px; right:12px; width:18px; height:18px; padding:0; border:none; border-radius:3px; background:#000b; color:var(--muted); cursor:pointer; visibility:hidden;}
+	.hc-log-close::before {content:""; position:absolute; inset:2px; background-color:currentColor; mask:url(img/icons/x.svg) center / contain no-repeat; -webkit-mask:url(img/icons/x.svg) center / contain no-repeat;}
+	.hc-logbox:hover .hc-log-close, .hc-log-close:focus-visible {visibility:visible;}
+	.hc-log-close:hover, .hc-log-close:focus-visible {color:var(--ink);}
+	.hc-log-show {background-color:#0007;}
 	.hc-log-row {display:contents;}
 	.hc-log-row .turn {text-align:right; color:var(--muted);}
 	.hc-log-row .sep {color:var(--muted);}
