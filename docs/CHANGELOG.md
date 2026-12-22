@@ -2,6 +2,10 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-22
+
+- **A liquid's light and dark edges meet round outside corners** (Maynard, 12-22, screenshot: gaps where a bank juts into the river). Each covered cell's band of light or dark along an edge was cut off halfway to the next edge, right for a corner within the cell; where the next edge is one the liquid runs on across, the next cell's band goes on from it, so both cut off left a notch. A band reaches all the way to such an edge now, with WebGL and on the canvas (`fullSpillEdges` says which those are: null). The bands where a puddle wicks up a bank too.
+
 ## 2026-12-21
 
 - **The Inventory's hexes drawn with WebGL; tests look at the WebGL board** (Maynard, 12-21: phase 2). `RenderGL.drawCells` draws the seven hexes as a small scene of their own, with what's round them there only for its shadows; the canvas still does it without WebGL2. The 48 tests that look at the board's pixels are tagged `@webgl` and draw it so (the rest don't, which is quicker); those that looked at how the canvas went about it (`View.drawn`, what's filled) look at the board instead. `View.drawInto` can be used within itself.

@@ -485,16 +485,15 @@
         },
         
         /*  How what covers all of cell (x, y) (spill) is lit along each of its edges (see
-            drawSpill): 1 a highlight, -1 a shadow, 0 neither (side on to the light, or it's
-            drawn together with the next cell's: see pieceOf). */
+            drawSpill): 1 a highlight, -1 a shadow, 0 neither (side on to the light); null, it's
+            drawn together with the next cell's (see pieceOf), so it has no edge there. */
         fullSpillEdges = (spill, x, y) => {
             const {above, facing} = spillSides(spill, x, y);
             return pkg.hex.dirs.map(([dx, dy], e) => {
-                const way = facing(e);
-                if (!way) return 0;
                 const next = spillOf(pkg.app.game.seenTerrainAt(x + dx, y + dy));
-                if (next?.main === spill.main && next.cover >= joinLeast()) return 0;
-                return above(e) ? -way : way;
+                if (next?.main === spill.main && next.cover >= joinLeast()) return null;
+                const way = facing(e);
+                return way && above(e) ? -way : way;
             });
         },
         
@@ -522,12 +521,18 @@
                 {above, facing} = spillSides(spill, x, y),
                 f = 1 - SPILL_EDGE / HEX_APOTHEM,
                 // The band along edge e, inside the cell
-                strip = e => {
-                    const [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
-                    ctx.moveTo(cx + ax * sk, cy + ay * sk);
-                    ctx.lineTo(cx + bx * sk, cy + by * sk);
-                    ctx.lineTo(cx + bx * f * sk, cy + by * f * sk);
-                    ctx.lineTo(cx + ax * f * sk, cy + ay * f * sk);
+                // (as wide where it ends at an edge it's drawn together with the next cell
+                // across (joins(e)): the next one's band goes on from there, round an outside
+                // corner (Maynard, 12-22: there was a gap); at any other, up to halfway to it)
+                strip = (e, joins) => {
+                    const at = (corner, beyond, across) => {
+                            const [ax, ay] = CORNERS[corner];
+                            if (!joins(across)) return [ax * f, ay * f];
+                            const [bx, by] = CORNERS[beyond], t = SPILL_EDGE / Math.sin(Math.PI / 3) / HEX_RADIUS;
+                            return [ax + (bx - ax) * t, ay + (by - ay) * t];
+                        },
+                        pts = [CORNERS[e], CORNERS[(e + 1) % 6], at((e + 1) % 6, (e + 2) % 6, (e + 1) % 6), at(e, (e + 5) % 6, (e + 5) % 6)];
+                    pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](cx + px * sk, cy + py * sk));
                     ctx.closePath();
                 };
             ctx.save();
@@ -545,10 +550,11 @@
                     ctx.restore();
                     return;
                 }
-                fullSpillEdges(spill, x, y).forEach((way, e) => {
+                const edges = fullSpillEdges(spill, x, y);
+                edges.forEach((way, e) => {
                     if (!way) return;
                     ctx.beginPath();
-                    strip(e);
+                    strip(e, q => edges[q] === null);
                     ctx.fillStyle = way > 0 ? light : dark;
                     ctx.fill();
                 });
@@ -594,12 +600,13 @@
                 ctx.clip('evenodd');
                 // (Where it touches an edge with higher ground across it, lit the other way:
                 // left out of its own light and shade, then a band along that edge)
-                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joined?.[e + 1]);
+                const runsOn = e => !!joined?.[e + 1],
+                    wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joined?.[e + 1]);
                 ctx.save();
                 if (wicks.length) {
                     ctx.beginPath();
                     ctx.rect(-1e6, -1e6, 2e6, 2e6);
-                    for (const e of wicks) strip(e);
+                    for (const e of wicks) strip(e, runsOn);
                     ctx.clip('evenodd');
                 }
                 // (Its edge facing the light: what moving it away from the light uncovers;
@@ -614,7 +621,7 @@
                 ctx.restore();
                 for (const e of wicks) {
                     ctx.beginPath();
-                    strip(e);
+                    strip(e, runsOn);
                     ctx.fillStyle = facing(e) > 0 ? dark : light;
                     ctx.fill();
                 }

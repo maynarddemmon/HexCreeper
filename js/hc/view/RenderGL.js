@@ -154,7 +154,7 @@
             layout(location=4) in vec4 i_side;   // the color its sides are lit from; how dim it is
             layout(location=5) in vec4 i_top;    // its top's; whether shadows fall on it
             layout(location=6) in vec4 i_line;   // its outline's
-            layout(location=7) in uvec4 i_mask;  // the edges outlined, the ledges (covered by liquid: its edges highlighted, and shadowed), 1 if it has grid lines and 2 if it's covered by liquid, (its shadow's strength)
+            layout(location=7) in uvec4 i_mask;  // the edges outlined, the ledges (covered by liquid: its edges highlighted, and shadowed), 1 if it has grid lines, 2 if it's covered by liquid and 4 << e if that runs on across edge e, (its shadow's strength)
             layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
             layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
             uniform vec2 u_normals[6];
@@ -205,14 +205,16 @@
                         c = c * (1.0 - t.a) + t.rgb;
                     }
                     // (Covered by liquid, already its color: lit along its edges, each up to
-                    // where the next one's nearer, as RenderTerrain.drawSpill has it)
+                    // where the next one's nearer, but not one it runs on across: there the next
+                    // cell's goes on from it, round an outside corner (Maynard, 12-22: there was
+                    // a gap); as RenderTerrain.drawSpill has it)
                     bool liquid = (v_mask.z & 2u) != 0u;
                     if (liquid && ${K.SPILL_EDGE.toFixed(4)} * v_px >= ${K.SPILL_EDGE_MIN_PX.toFixed(4)}) {
                         float near = 9.0;
                         uint edge = 0u;
                         for (int e = 0; e < 6; e++) {
                             float d = ${HEX_APOTHEM.toFixed(6)} - dot(v_local, u_normals[e]);
-                            if (d < near) {
+                            if (d < near && (v_mask.z & (4u << e)) == 0u) {
                                 near = d;
                                 edge = 1u << e;
                             }
@@ -1078,11 +1080,12 @@
             if (marks.has(k)) taken.add(k);
             const mark = list.length ? layered(list) : NO_MARK;
             // Its sides, outline and ledges
-            let edges = 0, ledges = 0;
+            let edges = 0, ledges = 0, runsOn = 0;
             if (full) {
                 K.fullSpillEdges(spill, x, y).forEach((way, e) => {
                     if (way > 0) edges |= 1 << e;
                     if (way < 0) ledges |= 1 << e;
+                    if (way === null) runsOn |= 1 << e;
                 });
             }
             for (let e = 0; e < 6; e++) {
@@ -1137,7 +1140,7 @@
             b[o + 51] = outline ? outline[3] * 255 : 0;
             b[o + 52] = edges;
             b[o + 53] = ledges;
-            b[o + 54] = (grid && !dim && !wall && !hole ? 1 : 0) | (full ? 2 : 0);
+            b[o + 54] = (grid && !dim && !wall && !hole ? 1 : 0) | (full ? 2 : 0) | runsOn << 2;
             b[o + 55] = Math.round(casts * 255);
             cellStrengths.add(b[o + 55]);
             fs[f + 14] = tile[0];

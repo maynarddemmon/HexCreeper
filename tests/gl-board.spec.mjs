@@ -237,6 +237,55 @@ test('the Inventory\'s hexes are drawn with WebGL too, as on the canvas, and onl
     expect(r).toMatchObject({corner:0, again:0, board:0});
 });
 
+test('a liquid\'s light and dark edges meet round an outside corner, where its cells run on into each other (Maynard, 12-22: there were gaps)', async ({page}) => {
+    const has = await start(page, 'caverns_1');
+    test.skip(!has, 'no WebGL2');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), mm = hc.TERRAIN_CELL_AREA * 1000,
+            [x, y] = [c.x + 5, c.y], [wx, wy] = hc.hex.center(x, y), depth = 0.2,
+            // How far the color at world point (px, py), on the water, is from open water's
+            off = (px, py) => {
+                const at = (ax, ay) => {
+                        const [sx, sy] = V.worldToScreen(ax, ay, depth);
+                        return [...V.ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data];
+                    },
+                    a = at(px, py), b = at(wx + 1, wy);
+                return Math.max(...[0, 1, 2].map(i => Math.abs(a[i] - b[i])));
+            },
+            draw = gl => {
+                hc.cfg.GL_BOARD.on = gl;
+                V.draw();
+                V.render(performance.now());
+                V.render(performance.now());
+                // At each corner of the dry cell, a little out along the edge between the two
+                // wet cells there, and to either side of it
+                return hc.hex.corners(x, y).flatMap(([ax, ay]) => {
+                    const l = Math.hypot(ax - wx, ay - wy), ux = (ax - wx) / l, uy = (ay - wy) / l;
+                    return [-1, 1].map(s => off(ax + 0.022 * ux - 0.012 * s * uy, ay + 0.022 * uy + 0.012 * s * ux));
+                });
+            };
+        for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+        for (const q of hc.hex.disk(x, y, 3)) {
+            const dry = q.x === x && q.y === y;
+            g.gameMap.terrain.set(g.key(q.x, q.y), g.makeTerrain(q.x, q.y, {mix:dry ? null : {water:depth * 1000 * mm}}));
+            g.gameMap.fixtures.delete(g.key(q.x, q.y));
+            g.gameMap.seenCells.add(g.key(q.x, q.y));
+        }
+        g.world.changed();
+        hc.cfg.SHADOW.on = false;
+        hc.cfg.VISION.fog = false;
+        g._sightKey = null;
+        V.follow(false);
+        V.panTo(wx, wy, false, 140);
+        V.stopPan();
+        return {gl:draw(true), canvas:draw(false)};
+    });
+    for (const kind of ['gl', 'canvas']) {
+        expect(r[kind].length).toBe(12);
+        expect(Math.min(...r[kind])).toBeGreaterThan(12);
+    }
+});
+
 test('where a weaker shadow falls on a stronger one, the stronger shows: a tree on a bank makes no part of the bank\'s shadow lighter (Maynard, 12-21)', async ({page}) => {
     const has = await start(page, 'caverns_1');
     test.skip(!has, 'no WebGL2');
