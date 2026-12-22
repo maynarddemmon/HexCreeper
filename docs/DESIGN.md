@@ -30,6 +30,7 @@ Each topic is a file in `design/`:
 - [Enemy pathing and spawning](design/enemy-pathing.md)
 - [Maps](design/maps.md)
 - [Prayer, gods and altars](design/prayer.md)
+- [The board in WebGL](design/webgl-board.md): the terrain and fixtures drawn by the graphics card, the canvas taking over where it can't.
 - [Settings](design/settings.md)
 - [UI](design/ui.md)
 - [Balance notes](design/balance.md)

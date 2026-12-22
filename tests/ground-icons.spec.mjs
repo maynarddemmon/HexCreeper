@@ -237,7 +237,7 @@ test('pyramids are laid out clear of each other, foot and shadow, in their cell,
     expect(r[2].biggest).toBeLessThan(0.38 * 0.9);
 });
 
-test('shadows merge: what lies in a wall\'s shadow casts none darker there; out of it, it does', async ({page}) => {
+test('shadows merge: what lies in a wall\'s shadow casts none darker there; out of it, it does', {tag:'@webgl'}, async ({page}) => {
     const shade = wall => page.evaluate(async wall => {
         const g = hc.app.game, V = hc.view;
         // (The light from the left, shadows long: a wall's covers the cell next to it)
@@ -265,7 +265,7 @@ test('shadows merge: what lies in a wall\'s shadow casts none darker there; out 
     expect(near(inShadow.lying, inShadow.bare)).toBe(true);
 });
 
-test('shadows of different strengths merge: as strong as the strongest where they overlap', async ({page}) => {
+test('shadows of different strengths merge: as strong as the strongest where they overlap', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => {
         const V = hc.view, ctx = V.canvas.getContext('2d'), {fillShades} = hc.renderKit,
             px = (x, y) => [...ctx.getImageData(Math.round(x * V.dpr), Math.round(y * V.dpr), 1, 1).data].slice(0, 3);
@@ -281,7 +281,7 @@ test('shadows of different strengths merge: as strong as the strongest where the
     expect(r.after[1]).toEqual(r.after[2]);
 });
 
-test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color', async ({page}) => {
+test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(async () => {
         // (Drawn: the middle of a rock's pyramid is its material's color, more or less)
         put(4, 0, 'rock', 1);
@@ -352,7 +352,7 @@ test('what lies on the ground as last seen is saved', async ({page}) => {
     expect(r).toEqual([true, ['corpse'], ['bones']]);
 });
 
-test('drawn: coins in a cell\'s top right, a heap of what has no groundIcon (Maynard, 12-18; a corpse\'s, its skull, Maynard, 12-20), and the diamond only beside what has neither, or a heap on a cell drawn small', async ({page}) => {
+test('drawn: coins in a cell\'s top right, a heap of what has no groundIcon (Maynard, 12-18; a corpse\'s, its skull, Maynard, 12-20), and the diamond only beside what has neither, or a heap on a cell drawn small', {tag:'@webgl'}, async ({page}) => {
     // (Out of your core's reach, so nothing's tinted over them; drawn once, so the dagger's
     // icon is loaded: see Sprites.icon)
     await page.evaluate(() => {

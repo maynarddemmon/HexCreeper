@@ -174,7 +174,7 @@ test('a map chooses what walls and clumps are made of, from the solid subtypes',
     expect(problems.warnings.some(w => /^Test attr clumpSolid cannot be no_such_solid/.test(w))).toBe(true);
 });
 
-test('a solid subtype with colors is drawn in them; one without, in the usual solid colors', async ({page}) => {
+test('a solid subtype with colors is drawn in them; one without, in the usual solid colors', {tag:'@webgl'}, async ({page}) => {
     await startGame(page);
     await useTestSolids(page);
     await clearBoard(page);

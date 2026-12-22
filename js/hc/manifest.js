@@ -187,7 +187,8 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'RenderKit.js').provides('hc.renderKit').requires('hc.view');
     file(VIEW_ROOT + 'RenderCells.js').provides('hc.renderCells').requires('hc.renderKit');
     file(VIEW_ROOT + 'RenderTerrain.js').provides('hc.renderTerrain').requires('hc.renderCells');
-    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.renderTerrain');
+    file(VIEW_ROOT + 'RenderGL.js').provides('hc.glBoard').requires('hc.renderTerrain');
+    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.renderTerrain', 'hc.glBoard');
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
     file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids');
     file(VIEW_ROOT + 'BoardModes.js').provides('hc.boardModes').requires('hc.view');

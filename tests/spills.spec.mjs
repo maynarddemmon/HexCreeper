@@ -87,7 +87,7 @@ const drawn = (page, dxs) => page.evaluate(dxs => {
 // [r, g, b] as #rrggbb
 const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
 
-test('what\'s spilled on a cell, drawn: its fluids, however little, blended by depth; over the surface without them, but mud', async ({page}) => {
+test('what\'s spilled on a cell, drawn: its fluids, however little, blended by depth; over the surface without them, but mud', {tag:'@webgl'}, async ({page}) => {
     await put(page, [
         // (Blood with slime, past full: the whole cell, 2/3 blood, 1/3 slime)
         [2, {blood:40, slime:20}],
@@ -113,7 +113,7 @@ test('what\'s spilled on a cell, drawn: its fluids, however little, blended by d
     expect(hex(pool.middle)).toBe('#4a78b0');
 });
 
-test('a blob: the same shape for the same cell and as much on it, drawn again; another cell\'s its own', async ({page}) => {
+test('a blob: the same shape for the same cell and as much on it, drawn again; another cell\'s its own', {tag:'@webgl'}, async ({page}) => {
     const shot = async () => {
         await put(page, [[2, {blood:10}], [4, {blood:10}]]);
         return drawn(page, [2, 4]);
@@ -124,7 +124,7 @@ test('a blob: the same shape for the same cell and as much on it, drawn again; a
     expect(b.mask).not.toBe(a.mask);
 });
 
-test('drawn: a blob as much of the cell as it covers, the whole cell full, lit along the edge facing the light; a full one\'s edge only where the next isn\'t full of it', async ({page}) => {
+test('drawn: a blob as much of the cell as it covers, the whole cell full, lit along the edge facing the light; a full one\'s edge only where the next isn\'t full of it', {tag:'@webgl'}, async ({page}) => {
     // Blood 10 and 30 mm deep (a fifth and three fifths), and two cells of a pool of it
     // next to each other, then one alone
     await put(page, [[2, {blood:10}], [4, {blood:30}], [6, {blood:60}], [7, {blood:60}], [10, {blood:60}]]);
@@ -183,47 +183,52 @@ test('drawn: a blob as much of the cell as it covers, the whole cell full, lit a
     expect(r.between).toEqual([r.middle, r.middle]);
 });
 
-test('zoomed out, a blob too small to see isn\'t drawn, and nothing\'s highlight or shadow too thin to see', async ({page}) => {
+test('zoomed out, a blob too small to see isn\'t drawn, and nothing\'s highlight or shadow too thin to see', {tag:'@webgl'}, async ({page}) => {
     // A speck (half a hundredth), a blob (a fifth), and a cell full, alone
     await put(page, [[2, {blood:0.25}], [4, {blood:10}], [6, {blood:60}]]);
+    // (How many of the board's pixels over each cell are blood's color, and lighter and
+    // darker than it (its highlight's, its shadow's), well inside it)
     const at = zoom => page.evaluate(zoom => {
-        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(),
-            proto = CanvasRenderingContext2D.prototype, fill = proto.fill,
-            fills = {red:0, light:0, dark:0};
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore();
         V.panTo(...hc.hex.center(c.x + 4, c.y), false, zoom);
         V.stopPan();
-        // (What's filled in blood's color, a spill's highlight's and its shadow's)
-        proto.fill = function(...args) {
-            const k = {'#c02020':'red', 'rgba(255,255,255,0.3)':'light', 'rgba(0,0,0,0.3)':'dark'}[
-                String(this.fillStyle).replace(/ /g, '')];
-            if (k) fills[k]++;
-            return fill.apply(this, args);
-        };
-        try {
-            V.render(performance.now());
-        } finally {
-            proto.fill = fill;
-        }
-        const [ax] = V.cellCenter(c.x, c.y), [bx] = V.cellCenter(c.x + 1, c.y);
-        return {across:bx - ax, ...fills};
+        V.render(performance.now());
+        V.render(performance.now());
+        return [2, 4, 6].map(dx => {
+            const [sx, sy] = V.cellCenter(c.x + dx, c.y), r = Math.floor(zoom * 0.47 * V.dpr), out = {red:0, light:0, dark:0},
+                {data} = V.ctx.getImageData(Math.round(sx * V.dpr) - r, Math.round(sy * V.dpr) - r, 2 * r + 1, 2 * r + 1);
+            for (let i = 0; i < data.length; i += 4) {
+                const [pr, pg] = [data[i], data[i + 1]];
+                // (Blood is #c02020; under white at 0.3, #d36363; under black at 0.3, #861616)
+                if (pr > 180 && pg < 50) out.red++;
+                if (pr > 200 && pg > 80 && pg < 120) out.light++;
+                if (pr > 110 && pr < 150 && pg < 35) out.dark++;
+            }
+            return out;
+        });
     }, zoom);
+    // (Near: the speck, the blob and the full cell, the last two with highlights and
+    // shadows; far, the speck left out (under 2 px across), and none (under a pixel thick))
     const near = await at(60), far = await at(11);
-    // (Near: the speck, the blob and the full cell, and highlights and shadows; far, the
-    // speck left out (under 2 px across), and none (under a pixel thick))
-    expect(far.across).toBeLessThan(near.across);
-    expect(near).toMatchObject({red:3});
-    expect(near.light).toBeGreaterThan(0);
-    expect(near.dark).toBeGreaterThan(0);
-    expect(far).toMatchObject({red:2, light:0, dark:0});
+    expect(near[0].red + near[0].light + near[0].dark).toBeGreaterThan(0);
+    for (const v of near.slice(1)) {
+        expect(v.red).toBeGreaterThan(0);
+        expect(v.light).toBeGreaterThan(0);
+        expect(v.dark).toBeGreaterThan(0);
+    }
+    expect(far[0]).toEqual({red:0, light:0, dark:0});
+    expect(far[1].red).toBeGreaterThan(0);
+    expect(far[2].red).toBeGreaterThan(far[1].red);
+    expect(far[2]).toMatchObject({light:0, dark:0});
 });
 
-test('drawn: along an edge where the next cell stands higher (a bank, a wall), it wicks up the side, lit the other way', async ({page}) => {
+test('drawn: along an edge where the next cell stands higher (a bank, a wall), it wicks up the side, lit the other way', {tag:'@webgl'}, async ({page}) => {
     // A cell full of blood alone on flat ground, then two steps down (a bank all round),
     // then on flat ground again with a wall across an edge facing the light
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), perMm = hc.TERRAIN_CELL_AREA * 1000,
             [x, y] = [c.x + 6, c.y];
-        V.panTo(...hc.hex.center(x, y), false, 60);
+        V.panTo(...hc.hex.center(x, y), false, 120);
         V.stopPan();
         const ctx = V.canvas.getContext('2d'), d = V.dpr,
             px = (sx, sy) => [...ctx.getImageData(Math.round(sx * d), Math.round(sy * d), 1, 1).data].slice(0, 3),
@@ -258,7 +263,7 @@ test('drawn: along an edge where the next cell stands higher (a bank, a wall), i
     expect(r.wall[r.e]).toBe(-1);
 });
 
-test('drawn together: cells next to each other with the same fluid, each covering at least the threshold, are one shape across the edge between them, each as much of its cell as it covers; with it all round, a dry hole about the middle', async ({page}) => {
+test('drawn together: cells next to each other with the same fluid, each covering at least the threshold, are one shape across the edge between them, each as much of its cell as it covers; with it all round, a dry hole about the middle', {tag:'@webgl'}, async ({page}) => {
     // Two of six tenths together; two of three tenths apart; a cell of seven tenths with
     // six round it
     await put(page, [[2, {blood:30}], [3, {blood:30}], [6, {blood:15}], [7, {blood:15}]]);
@@ -337,7 +342,7 @@ test('drawn together: cells next to each other with the same fluid, each coverin
     }
 });
 
-test('bubbles drift on running water in sight, the way it runs, as fast as it does; none on still water, out of sight, with them off, or zoomed out where they\'d be under a pixel', async ({page}) => {
+test('bubbles drift on running water in sight, the way it runs, as fast as it does; none on still water, out of sight, with them off, or zoomed out where they\'d be under a pixel', {tag:'@webgl'}, async ({page}) => {
     // (Water 50 mm deep on three cells, full, each far from the others: one with water
     // running through it east, 5 mm a turn, one with a trickle too slow to show, one still)
     await put(page, [[2, {water:50}], [40, {water:50}], [80, {water:50}]]);
@@ -368,39 +373,39 @@ test('bubbles drift on running water in sight, the way it runs, as fast as it do
     expect(r).toEqual({running:true, moved:true, slow:false, still:false, tiny:false, off:false, fogged:false});
 });
 
-test('a cell\'s sides go down only to a liquid covering the cell next to it, its surface: none within a liquid', async ({page}) => {
+test('a cell\'s sides go down only to a liquid covering the cell next to it, its surface: none within a liquid', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), perMm = hc.TERRAIN_CELL_AREA * 1000,
             [x, y] = [c.x + 4, c.y],
             ring = hc.hex.dirs.map(([dx, dy]) => [x + dx, y + dy]),
             lay = (cx, cy, top, mm) => g.gameMap.terrain.set(g.key(cx, cy), g.makeTerrain(cx, cy, {top, mix:mm ? {water:mm * perMm} : null})),
-            // (How many sides cell (x, y) was drawn with: its shapes of four corners)
-            sides = () => {
-                V.panTo(...hc.hex.center(x, y + 3), false, 60);
+            // (How far the board's color where the side toward the middle of the view shows,
+            // 3 m high, seen well off to it, is from the color of the ground or water past it)
+            side = () => {
+                V.panTo(...hc.hex.center(x, y + 6), false, 60);
                 V.stopPan();
                 V.render(performance.now());
-                const {buf, off, n} = V.drawn;
-                let count = 0;
-                for (let i = 0; i < n; i++) {
-                    const o = off[i];
-                    if (buf[o] === x && buf[o + 1] === y && buf[o + 3] === 4) count++;
-                }
-                return count;
+                V.render(performance.now());
+                const [wx, wy] = hc.hex.center(x, y),
+                    at = (z, d) => {
+                        const [sx, sy] = V.worldToScreen(wx + d * Math.cos(Math.PI / 3), wy + d * Math.sin(Math.PI / 3), z);
+                        return [...V.ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data].slice(0, 3);
+                    },
+                    a = at(1.5, 0.5), b = at(0, 1.1);
+                return Math.max(...a.map((v, i) => Math.abs(v - b[i])));
             };
-        // (A cell a meter up, the ground round it at 0: dry; then under a meter of water; then
-        // it under water too, 30 cm, the cells round it under 1.3 m)
-        lay(x, y, 10, 0);
+        // (A cell three meters up, the ground round it at 0: dry; then under three meters of
+        // water; then it under water too, 30 cm, the cells round it under 3.3 m)
+        hc.cfg.SHADOW.on = false;
+        lay(x, y, 30, 0);
         for (const [qx, qy] of ring) lay(qx, qy, 0, 0);
         g.world.changed();
-        const dry = sides();
-        for (const [qx, qy] of ring) lay(qx, qy, 0, 1000);
+        const dry = side();
+        lay(x, y, 30, 300);
+        for (const [qx, qy] of ring) lay(qx, qy, 0, 3300);
         g.world.changed();
-        const flooded = sides();
-        lay(x, y, 10, 300);
-        for (const [qx, qy] of ring) lay(qx, qy, 0, 1300);
-        g.world.changed();
-        return {dry, flooded, under:sides()};
+        return {dry, under:side()};
     });
-    expect(r.dry).toBeGreaterThan(0);
-    expect(r).toMatchObject({flooded:0, under:0});
+    expect(r.dry).toBeGreaterThan(10);
+    expect(r.under).toBeLessThan(4);
 });

@@ -1,0 +1,1634 @@
+(pkg => {
+    'use strict';
+    
+    /*  The board's terrain and fixtures drawn with WebGL2 (Maynard, 12-21), in place of
+        RenderTerrain.drawTerrain, unless the "WebGL board" preference is off
+        (cfg.GL_BOARD.on; Shift+G flips it) or there's no WebGL2, or it fails: then the
+        canvas draws them, as it did. Everything else (pieces, links, lines, effects, text)
+        is drawn on the board's canvas over it.
+        
+        The board is a scene: each cell a column (one hex prism, drawn many times over with
+        each cell's own heights and colors), each fixture a mesh, and a camera over the
+        middle of the view (View.worldToScreen's, as a matrix). What's in front is settled a
+        pixel at a time (the depth buffer), so nothing's sorted: a door reaching over the
+        next cell, a boulder by a wall, a ramp over a stream are all just where they are.
+        What's seen through a level bridge is put in the scene where it's seen (its cells
+        moved by the bridge's offset, in place of the cells here), so there's no window to
+        cut out.
+        
+        The scene is kept on the graphics card, and made again only when what's in it may
+        have changed (see stale); panning and zooming only move the camera. The shadows are
+        a picture of the scene from the light (each pixel how high what the light meets there
+        is), looked up as each pixel's drawn, so they fall on fixtures and sides too.
+        
+        What's fiddly to draw and flat (spills, icons lying on the ground, heal and harm
+        tiles, teleporters) is drawn by the canvas's code, once, onto a tile of a big picture
+        (the atlas), and put on the cell's top. Coins and debris stand up, so they're meshes,
+        and lean as the camera moves; their outlines are lines, as wide on the screen as the
+        canvas draws them.
+        
+        The Inventory's hexes are a small scene of their own, drawn the same way (see
+        drawCells). */
+    const V = pkg.view,
+        {game, cam, css, cellZ, heightOf, cutZ, focusZ, scaleAt, worldToScreen, screenToWorld} = V,
+        {
+            cfg, FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS
+        } = pkg,
+        {SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES, ANIM, GL_BOARD} = cfg,
+        K = pkg.renderKit,
+        {
+            CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, solidFillAlpha,
+            footprintsOf, turning
+        } = K,
+        
+        ZOOM_MIN_WAS = cfg.ZOOM_MIN,
+        
+        // The atlas (see tileFor): how big it is, px; how much of the board a tile covers, in
+        // hexes; and the least and most a hex on one is drawn at, px
+        BOARD_ATLAS = 4096,
+        CELLS_ATLAS = 1024, // (and the Inventory's hexes': see drawCells)
+        TILE_SPAN = 1.24,
+        TILE_MIN = 12,
+        TILE_MAX = 400,
+        
+        // The most layers the shadows' picture has (see shadowPicture)
+        SHADOW_LEVELS = 6,
+        
+        // How many cells past the edges of the view the scene has, at least, and as a share
+        // of the view: how far it can be panned before it's made again
+        MARGIN = 4,
+        MARGIN_SHARE = 0.15,
+        
+        // How big a square the Inventory's hexes are drawn on, in hexes (more than they are:
+        // what's high leans out); and how far from the piece what casts a shadow on them may be
+        CELLS_ACROSS = 6,
+        CASTERS_REACH = 9,
+        NO_PORTAL = new Map(),
+        
+        // Bubbles on running water: as RenderTerrain.drawBubbles has them
+        BUBBLE = {
+            SIZE:0.06, LIFE:2, DRIFT:0.5, SLOWEST:0.03, SPREAD:0.18, COUNT:2, MORE:3, MORE_MM:1, LEAST:0.05, TINT:0.35, ALPHA:0.8
+        },
+        GAS = {ALPHA:0.06, PER:0.14, MAX:0.5},
+        HELD_SIZE = 0.85,
+        HELD_MIN_ALPHA = 0.7,
+        DECK_THICK = 0.15,
+        
+        /*  Shared by the shaders: the camera. A point (x, y, z) (world units from the
+            scene's middle, u_origin; z in meters) is on the screen where
+            View.worldToScreen puts it: w is how far from the camera it is, of the focus's. */
+        CAMERA = `
+            uniform vec2 u_cam;    // the middle of the view, from the scene's middle
+            uniform vec2 u_shift;  // and how far off the middle of what's drawn on that is, of half of it
+            uniform vec2 u_size;   // 2 * px a hex / the view's size
+            uniform vec3 u_eye;    // the camera's height over the focus, the focus, the cut (m)
+            uniform vec2 u_far;    // the depth's a and b
+            vec4 project(vec3 p) {
+                float w = max(0.02, 1.0 - (p.z - u_eye.y) / u_eye.x);
+                return vec4((p.xy - u_cam) * vec2(u_size.x, -u_size.y) + u_shift * w, u_far.x * w + u_far.y, w);
+            }`,
+        // (The light's camera: every point on one of its rays at the same place; the highest
+        // nearest)
+        LIGHT = `
+            uniform vec4 u_light;  // the way shadows fall, times their length a meter; and the least and most height (m)
+            uniform vec4 u_lit;    // what the shadows' picture covers: its middle, and 2 / how far across
+            vec3 inLight(vec3 p) {
+                vec2 q = (p.xy + u_light.xy * p.z - u_lit.xy) * u_lit.zw;
+                return vec3(q, 1.0 - 2.0 * (p.z - u_light.z) / (u_light.w - u_light.z));
+            }`,
+        SHADE = `
+            uniform highp sampler2DArray u_depths; // (a layer for each strength: see shadowPicture)
+            uniform float u_levels[${SHADOW_LEVELS}]; // how strong each layer's shadows are, the strongest first
+            uniform int u_count;      // how many layers there are
+            uniform vec4 u_shadow;    // its color, how strong (0: none)
+            uniform vec2 u_facing;    // the way shadows fall, a unit long
+            uniform float u_texels;   // the picture's size, px
+            // How much of the light is kept from p (0 to 1): the four pixels round it, by
+            // how near each is; at each, by the strongest of what's between p and the light
+            // (what's in a shadow gets no darker by a weaker one, nor lighter)
+            float shadowAt(vec3 p, float bias) {
+                if (u_shadow.a <= 0.0) return 0.0;
+                vec3 q = inLight(vec3(p.xy, p.z)) * 0.5 + 0.5;
+                float most = 0.5 * (1.0 - 2.0 * (p.z + bias - u_light.z) / (u_light.w - u_light.z)) + 0.5;
+                vec2 at = q.xy * u_texels - 0.5, f = fract(at);
+                ivec2 i = ivec2(floor(at));
+                float s = 0.0;
+                for (int k = 0; k < 4; k++) {
+                    ivec2 o = ivec2(k & 1, k >> 1), t = clamp(i + o, ivec2(0), ivec2(int(u_texels) - 1));
+                    vec2 g = mix(1.0 - f, f, vec2(o));
+                    for (int n = 0; n < u_count; n++) {
+                        if (texelFetch(u_depths, ivec3(t, n), 0).r < most) {
+                            s += g.x * g.y * u_levels[n];
+                            break;
+                        }
+                    }
+                }
+                return s;
+            }
+            // A side facing the way n, under a top of color c, in the light: as RenderKit.litColor
+            vec3 sideOf(vec3 c, vec2 n) {
+                float lit = -dot(n, u_facing);
+                vec3 dark = c * 0.85;
+                return lit > 0.0 ? mix(dark, vec3(1.0), 0.3 * lit) : mix(dark, vec3(0.0), -0.45 * lit);
+            }`,
+        
+        // A cell's column: a_v, a corner of the hex (from its middle), the part it's of (0 its
+        // top, 1 a side's top, 2 a side's foot) and which side
+        CELL_POINT = `
+            layout(location=0) in vec4 a_v;
+            layout(location=1) in vec4 i_at;     // its middle, its height (uncut), whether it's a cut face
+            layout(location=2) in vec3 i_downA;  // how far down each of its sides goes (m)
+            layout(location=3) in vec3 i_downB;
+            uniform float u_grow;                // (its top drawn this much bigger, so no seams show)
+            vec3 pointOf() {
+                float cut = CUT, z = min(i_at.z, cut);
+                int e = int(a_v.w);
+                float down = min(e < 3 ? i_downA[e] : i_downB[e - 3], cut);
+                if (a_v.z > 1.5) z = down < z - 0.005 ? down : z;
+                return vec3(i_at.xy + a_v.xy * (a_v.z < 0.5 ? 1.0 + u_grow : 1.0), z);
+            }`,
+        CELL_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            ${CELL_POINT.replace('CUT', 'u_eye.z')}
+            layout(location=4) in vec4 i_side;   // the color its sides are lit from; how dim it is
+            layout(location=5) in vec4 i_top;    // its top's; whether shadows fall on it
+            layout(location=6) in vec4 i_line;   // its outline's
+            layout(location=7) in uvec4 i_mask;  // the edges outlined, the ledges (covered by liquid: its edges highlighted, and shadowed), 1 if it has grid lines and 2 if it's covered by liquid, (its shadow's strength)
+            layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
+            layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
+            uniform vec2 u_normals[6];
+            out vec3 v_at;
+            out vec2 v_local;
+            flat out vec4 v_side, v_top, v_line, v_mark;
+            flat out vec2 v_normal, v_tile;
+            flat out uvec4 v_mask;
+            flat out float v_px, v_cut;
+            uniform float u_px;                  // px a hex, at the focus
+            void main() {
+                vec3 p = pointOf();
+                gl_Position = project(p);
+                v_at = p;
+                v_local = a_v.xy * (1.0 + u_grow);
+                v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_mask = i_mask; v_tile = i_tile;
+                v_normal = a_v.z < 0.5 ? vec2(0.0) : u_normals[int(a_v.w)];
+                v_px = u_px / gl_Position.w;
+                v_cut = i_at.w > 0.5 || i_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
+            }`,
+        CELL_FS = `#version 300 es
+            precision highp float;
+            precision highp int;
+            ${LIGHT}
+            ${SHADE}
+            in vec3 v_at;
+            in vec2 v_local;
+            flat in vec4 v_side, v_top, v_line, v_mark;
+            flat in vec2 v_normal, v_tile;
+            flat in uvec4 v_mask;
+            flat in float v_px, v_cut;
+            uniform vec2 u_normals[6];
+            uniform sampler2D u_atlas;
+            uniform vec4 u_fog, u_grid, u_ledge;
+            uniform vec2 u_tile;                 // a tile's size in the atlas, and how much smaller each way it's read
+            uniform float u_dpr, u_sides;
+            out vec4 color;
+            void main() {
+                vec3 c;
+                if (v_normal != vec2(0.0)) {
+                    c = sideOf(v_side.rgb, v_normal);
+                    float lit = -dot(v_normal, u_facing);
+                    if (u_sides > 0.0 && lit > 0.05) c = mix(c, u_shadow.rgb, u_shadow.a * shadowAt(v_at + vec3(v_normal * 0.02, 0.0), u_sides));
+                } else {
+                    c = v_top.rgb * mix(1.0, 0.4, v_cut);
+                    if (v_tile.x >= 0.0) {
+                        vec4 t = texture(u_atlas, v_tile + (v_local / float(${TILE_SPAN}) + 0.5) * u_tile.x);
+                        c = c * (1.0 - t.a) + t.rgb;
+                    }
+                    // (Covered by liquid, already its color: lit along its edges, each up to
+                    // where the next one's nearer, as RenderTerrain.drawSpill has it)
+                    bool liquid = (v_mask.z & 2u) != 0u;
+                    if (liquid && ${K.SPILL_EDGE.toFixed(4)} * v_px >= ${K.SPILL_EDGE_MIN_PX.toFixed(4)}) {
+                        float near = 9.0;
+                        uint edge = 0u;
+                        for (int e = 0; e < 6; e++) {
+                            float d = ${HEX_APOTHEM.toFixed(6)} - dot(v_local, u_normals[e]);
+                            if (d < near) {
+                                near = d;
+                                edge = 1u << e;
+                            }
+                        }
+                        float a = ${K.SPILL_SHADE.toFixed(4)} * clamp((${K.SPILL_EDGE.toFixed(4)} - near) * v_px * u_dpr + 0.5, 0.0, 1.0);
+                        if ((v_mask.x & edge) != 0u) c = mix(c, vec3(1.0), a);
+                        if ((v_mask.y & edge) != 0u) c = mix(c, vec3(0.0), a);
+                    }
+                    if (v_top.a > 0.5) c = mix(c, u_shadow.rgb, u_shadow.a * shadowAt(v_at, 0.05));
+                    // Its lines, by how far in from each edge it is (px)
+                    float line = 0.0, grid = 0.0, ledge = 0.0,
+                        wide = max(1.0, v_px * 0.03), step_ = max(1.5, 0.05 * v_px) * 0.75;
+                    for (int e = 0; e < 6; e++) {
+                        float d = (${HEX_APOTHEM.toFixed(6)} - dot(v_local, u_normals[e])) * v_px;
+                        if (!liquid && (v_mask.x & (1u << e)) != 0u) line = max(line, clamp((wide * 0.5 - abs(d - 1.0)) * u_dpr + 0.5, 0.0, 1.0));
+                        if (!liquid && (v_mask.y & (1u << e)) != 0u) ledge = max(ledge, clamp((step_ - d) * u_dpr + 0.5, 0.0, 1.0));
+                        grid = max(grid, clamp((0.5 - d) * u_dpr + 0.5, 0.0, 1.0));
+                    }
+                    if ((v_mask.z & 1u) != 0u) c = mix(c, u_grid.rgb, u_grid.a * grid);
+                    c = mix(c, u_ledge.rgb, u_ledge.a * ledge);
+                    c = mix(c, v_line.rgb, v_line.a * line);
+                    c = mix(c, v_mark.rgb, v_mark.a);
+                }
+                color = vec4(mix(c, u_fog.rgb, u_fog.a * v_side.a), 1.0);
+            }`,
+        CELL_SHADOW_VS = `#version 300 es
+            precision highp float;
+            ${LIGHT}
+            uniform float u_cut;
+            ${CELL_POINT.replace('CUT', 'u_cut')}
+            layout(location=7) in uvec4 i_mask;
+            uniform vec2 u_level; // (only what casts shadows stronger than this, up to that, of 255)
+            void main() {
+                float strength = float(i_mask.w);
+                gl_Position = strength <= u_level.x || strength > u_level.y ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(inLight(pointOf()), 1.0);
+            }`,
+        SHADOW_FS = `#version 300 es
+            precision mediump float;
+            void main() {}`,
+        
+        // A mesh (fixtures, ramps): its points
+        MESH_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            layout(location=0) in vec3 a_at;
+            layout(location=1) in vec4 a_normal; // the way out of its face (x, y; z 1: a top), and how dim it is
+            layout(location=2) in vec4 a_color;
+            layout(location=3) in vec4 a_mark;
+            layout(location=4) in vec2 a_tile;   // where in the atlas (below 0: none)
+            out vec3 v_at;
+            out vec2 v_tile;
+            flat out vec4 v_normal, v_color, v_mark;
+            flat out float v_cut;
+            void main() {
+                vec3 p = vec3(a_at.xy, min(a_at.z, u_eye.z));
+                gl_Position = project(p);
+                v_at = p; v_normal = a_normal; v_color = a_color; v_mark = a_mark; v_tile = a_tile;
+                v_cut = a_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
+            }`,
+        MESH_FS = `#version 300 es
+            precision highp float;
+            precision highp int;
+            ${LIGHT}
+            ${SHADE}
+            in vec3 v_at;
+            in vec2 v_tile;
+            flat in vec4 v_normal, v_color, v_mark;
+            flat in float v_cut;
+            uniform sampler2D u_atlas;
+            uniform vec4 u_fog;
+            uniform float u_sides;
+            out vec4 color;
+            void main() {
+                vec4 c = v_color;
+                if (v_normal.z > 0.5) {
+                    c.rgb *= mix(1.0, 0.4, v_cut);
+                    if (v_tile.x >= 0.0) {
+                        vec4 t = texture(u_atlas, v_tile);
+                        float a = t.a + c.a * (1.0 - t.a);
+                        if (a < 0.004) discard;
+                        c = vec4((t.rgb + c.rgb * c.a * (1.0 - t.a)) / a, a);
+                    }
+                    c.rgb = mix(c.rgb, u_shadow.rgb, u_shadow.a * shadowAt(v_at, 0.05));
+                } else {
+                    c.rgb = sideOf(c.rgb, v_normal.xy);
+                    if (u_sides > 0.0 && -dot(v_normal.xy, u_facing) > 0.05) {
+                        c.rgb = mix(c.rgb, u_shadow.rgb, u_shadow.a * shadowAt(v_at + vec3(v_normal.xy * 0.02, 0.0), u_sides));
+                    }
+                }
+                c.rgb = mix(c.rgb, v_mark.rgb, v_mark.a);
+                c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * v_normal.w);
+                color = vec4(c.rgb * c.a, c.a);
+            }`,
+        MESH_SHADOW_VS = `#version 300 es
+            precision highp float;
+            ${LIGHT}
+            uniform float u_cut;
+            layout(location=0) in vec3 a_at;
+            layout(location=5) in float a_strength;
+            uniform vec2 u_level;
+            void main() {
+                float strength = floor(a_strength * 255.0 + 0.5);
+                gl_Position = strength <= u_level.x || strength > u_level.y ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(inLight(vec3(a_at.xy, min(a_at.z, u_cut))), 1.0);
+            }`,
+        
+        // Bubbles: each a point
+        DOT_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            layout(location=0) in vec4 a_at;     // where, and how far across (world units)
+            layout(location=1) in vec4 a_color;
+            layout(location=2) in vec2 a_tile;   // where its middle is on its cell's tile, in the atlas
+            uniform float u_px, u_dpr;
+            out vec4 v_color;
+            flat out vec3 v_tile;
+            void main() {
+                gl_Position = project(a_at.xyz);
+                gl_PointSize = max(1.0, a_at.w * u_px * u_dpr / gl_Position.w);
+                v_color = a_color;
+                v_tile = vec3(a_tile, a_at.w);
+            }`,
+        DOT_FS = `#version 300 es
+            precision highp float;
+            in vec4 v_color;
+            flat in vec3 v_tile;
+            uniform sampler2D u_atlas;
+            uniform vec2 u_tile;
+            out vec4 color;
+            void main() {
+                // (Only on its liquid: where its cell's tile has some; all of the cell, with none)
+                if (v_tile.x >= 0.0 && texture(u_atlas, v_tile.xy + (gl_PointCoord - 0.5) * v_tile.z * u_tile.x / float(${TILE_SPAN})).a < 0.05) discard;
+                float d = length(gl_PointCoord - 0.5) * 2.0, a = v_color.a * (1.0 - smoothstep(0.8, 1.0, d));
+                vec3 c = v_color.rgb * mix(1.0, 0.8, smoothstep(0.6, 0.8, d));
+                color = vec4(c * a, a);
+            }`,
+        
+        // Lines (what's on the ground outlined): each a quad along it, as wide on the screen as
+        // RenderCells.itemLine has it. One between two sides (their ways out given) shows only
+        // where one's seen and the other isn't: the edge of a round thing, wherever it's seen
+        // from.
+        LINE_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            layout(location=0) in vec3 a_from;
+            layout(location=1) in vec3 a_to;
+            layout(location=2) in vec4 a_end;    // which end (0, 1), which side of it (-1, 1), how dim, whether it's between two sides
+            layout(location=3) in vec4 a_color;
+            layout(location=4) in vec4 a_sides;
+            uniform vec2 u_view, u_line;         // the view's size, px; a line's width, of a hex, and its least, px
+            uniform float u_px;
+            uniform vec4 u_fog;
+            flat out vec4 v_color;
+            void main() {
+                const float UP = 0.012;          // (a little nearer than what it's on)
+                vec4 p = project(vec3(a_from.xy, min(a_from.z, u_eye.z) + UP)), q = project(vec3(a_to.xy, min(a_to.z, u_eye.z) + UP));
+                vec2 way = (q.xy / q.w - p.xy / p.w) * u_view;
+                float l = length(way);
+                way = l > 0.0001 ? way / l : vec2(1.0, 0.0);
+                vec4 at = a_end.x > 0.5 ? q : p;
+                float wide = max(u_line.y, u_line.x * u_px / at.w);
+                vec2 off = vec2(-way.y, way.x) * sign(a_end.y) + way * (a_end.x > 0.5 ? 1.0 : -1.0);
+                gl_Position = vec4(at.xy + off * wide / u_view * at.w, at.zw);
+                if (a_end.w > 0.5) {
+                    vec2 eye = u_cam - a_from.xy;
+                    if (dot(eye, a_sides.xy) * dot(eye, a_sides.zw) > 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                }
+                v_color = vec4(mix(a_color.rgb, u_fog.rgb, u_fog.a * max(0.0, a_end.z)), a_color.a);
+            }`,
+        LINE_FS = `#version 300 es
+            precision mediump float;
+            flat in vec4 v_color;
+            out vec4 color;
+            void main() {color = vec4(v_color.rgb * v_color.a, v_color.a);}`,
+        
+        FLOATS = 10,           // of a cell: i_at, i_downA, i_downB
+        CELL_BYTES = FLOATS * 4 + 16 + 8 + 4,
+        MESH_BYTES = 12 + 4 + 4 + 4 + 8 + 4,
+        DOT_BYTES = 16 + 4 + 8,
+        LINE_BYTES = 12 + 12 + 4 + 4 + 4,
+        
+        // ---- State ----
+        // {gl, canvas, programs, buffers...}; null till it's first asked for, false if it can't be
+        S = {it:null},
+        /*  What's drawn, each its own scene and tiles: the board, and the Inventory's hexes (see
+            drawCells). P is the one being drawn (see drawingOf), scene and tiles its own:
+            the scene as it was made: {key, x, y (its middle), rect ([x0, y0, x1, y1], world),
+            cells, prisms (for the pointer), bars, flows, turning, zLow, zHigh, shown (how
+            many of its cells, solids and clears are seen: the rest only cast shadows)}; the
+            atlas's tiles (see tileFor): atlas, its size, px; wants, how many the scene
+            being made has asked for; wanted, how many the last one did. parts: what it has on
+            the graphics card (see partsOf). */
+        pictureOf = atlas => ({
+            scene:{key:null, stale:true, cells:0},
+            tiles:{at:new Map(), size:0, px:0, cols:0, next:0, free:[], over:false, wants:0, wanted:0, atlas},
+            parts:null
+        }),
+        BOARD = pictureOf(BOARD_ATLAS),
+        CELLS = pictureOf(CELLS_ATLAS),
+        // What the readout says
+        meter = {frames:[], times:[], last:0, built:0, builds:0};
+    let P = BOARD, {scene, tiles} = P;
+    
+    // Runs fn drawing picture p (see pictureOf), and returns what it does
+    const drawingOf = (p, fn) => {
+        const was = P;
+        ({scene, tiles} = P = p);
+        try {
+            return fn();
+        } finally {
+            ({scene, tiles} = P = was);
+        }
+    };
+    
+    // ---- Setting up ----
+    const compile = (gl, vs, fs) => {
+        const program = gl.createProgram();
+        for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, text);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+            gl.attachShader(program, shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        const at = {};
+        for (let i = 0, n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i < n; i++) {
+            const {name} = gl.getActiveUniform(program, i);
+            at[name.replace('[0]', '')] = gl.getUniformLocation(program, name);
+        }
+        return {program, at};
+    };
+    
+    // A cell's column: its top (from its middle), then each side, [x, y, part, side] a point
+    const COLUMN = (() => {
+        const out = [];
+        for (let e = 0; e < 6; e++) {
+            const a = CORNERS[e], b = CORNERS[(e + 1) % 6];
+            out.push(0, 0, 0, e, ...a, 0, e, ...b, 0, e);
+        }
+        for (let e = 0; e < 6; e++) {
+            const a = CORNERS[e], b = CORNERS[(e + 1) % 6];
+            out.push(...a, 1, e, ...a, 2, e, ...b, 1, e, ...b, 1, e, ...a, 2, e, ...b, 2, e);
+        }
+        return new Float32Array(out);
+    })();
+    
+    const setUp = () => {
+        const canvas = document.createElement('canvas'),
+            gl = canvas.getContext('webgl2', {antialias:true, alpha:true, powerPreference:'high-performance'});
+        if (!gl) return false;
+        const it = {gl, canvas, scratch:document.createElement('canvas')};
+        try {
+            it.cell = compile(gl, CELL_VS, CELL_FS);
+            it.cellShadow = compile(gl, CELL_SHADOW_VS, SHADOW_FS);
+            it.mesh = compile(gl, MESH_VS, MESH_FS);
+            it.meshShadow = compile(gl, MESH_SHADOW_VS, SHADOW_FS);
+            it.dot = compile(gl, DOT_VS, DOT_FS);
+            it.line = compile(gl, LINE_VS, LINE_FS);
+        } catch (err) {
+            console.error('WebGL board', err);
+            return false;
+        }
+        it.scratchCtx = it.scratch.getContext('2d');
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        canvas.addEventListener('webglcontextlost', e => {
+            // (Drawn the old way till it's back)
+            e.preventDefault();
+            S.it = false;
+            V.draw();
+        });
+        canvas.addEventListener('webglcontextrestored', () => {
+            S.it = null;
+            V.draw();
+        });
+        return it;
+    };
+    
+    /*  What the picture being drawn (P) has on the graphics card, made the first time, and
+        again if that's lost: its buffers, and how each is read, its atlas, and its
+        shadows' (see shadowPicture). */
+    const partsOf = () => {
+        const it = S.it, {gl} = it;
+        if (P.parts?.it === it) return P.parts;
+        const buffer = () => gl.createBuffer(),
+            attr = (at, n, type, stride, offset, {normal = false, each = 0, whole = false} = {}) => {
+                gl.enableVertexAttribArray(at);
+                if (whole) {
+                    gl.vertexAttribIPointer(at, n, type, stride, offset);
+                } else {
+                    gl.vertexAttribPointer(at, n, type, normal, stride, offset);
+                }
+                gl.vertexAttribDivisor(at, each);
+            };
+        const parts = P.parts = {it, shadowSize:0, cellBuffer:buffer(), meshBuffer:buffer(), dotBuffer:buffer(), cellShape:gl.createVertexArray(),
+            meshShape:gl.createVertexArray(), dotShape:gl.createVertexArray(), lineBuffer:buffer(), lineShape:gl.createVertexArray()};
+        // (Nothing's on it yet)
+        scene.key = null;
+        scene.stale = true;
+        tiles.px = 0;
+        
+        gl.bindVertexArray(parts.cellShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
+        gl.bufferData(gl.ARRAY_BUFFER, COLUMN, gl.STATIC_DRAW);
+        attr(0, 4, gl.FLOAT, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts.cellBuffer);
+        const each = 1, normal = true, n = CELL_BYTES;
+        attr(1, 4, gl.FLOAT, n, 0, {each});
+        attr(2, 3, gl.FLOAT, n, 16, {each});
+        attr(3, 3, gl.FLOAT, n, 28, {each});
+        attr(4, 4, gl.UNSIGNED_BYTE, n, 40, {each, normal});
+        attr(5, 4, gl.UNSIGNED_BYTE, n, 44, {each, normal});
+        attr(6, 4, gl.UNSIGNED_BYTE, n, 48, {each, normal});
+        attr(7, 4, gl.UNSIGNED_BYTE, n, 52, {each, whole:true});
+        attr(8, 2, gl.FLOAT, n, 56, {each});
+        attr(9, 4, gl.UNSIGNED_BYTE, n, 64, {each, normal});
+        
+        gl.bindVertexArray(parts.meshShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts.meshBuffer);
+        attr(0, 3, gl.FLOAT, MESH_BYTES, 0);
+        attr(1, 4, gl.BYTE, MESH_BYTES, 12, {normal});
+        attr(2, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 16, {normal});
+        attr(3, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 20, {normal});
+        attr(4, 2, gl.FLOAT, MESH_BYTES, 24);
+        attr(5, 1, gl.FLOAT, MESH_BYTES, 32);
+        
+        gl.bindVertexArray(parts.dotShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts.dotBuffer);
+        attr(0, 4, gl.FLOAT, DOT_BYTES, 0);
+        attr(1, 4, gl.UNSIGNED_BYTE, DOT_BYTES, 16, {normal});
+        attr(2, 2, gl.FLOAT, DOT_BYTES, 20);
+        
+        gl.bindVertexArray(parts.lineShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts.lineBuffer);
+        attr(0, 3, gl.FLOAT, LINE_BYTES, 0);
+        attr(1, 3, gl.FLOAT, LINE_BYTES, 12);
+        attr(2, 4, gl.BYTE, LINE_BYTES, 24, {normal});
+        attr(3, 4, gl.UNSIGNED_BYTE, LINE_BYTES, 28, {normal});
+        attr(4, 4, gl.BYTE, LINE_BYTES, 32, {normal});
+        gl.bindVertexArray(null);
+        
+        parts.atlas = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, parts.atlas);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, tiles.atlas, tiles.atlas);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        return parts;
+    };
+    
+    /*  The picture of the scene from the light (see LIGHT), n px across: how high what the
+        light meets first is, in layers, one for each strength of shadow there is (as strong as
+        what casts it covers its cell: its coverage). In one picture, a tree over a bank
+        would hide it, so where both keep the light off, the ground had the tree's weaker
+        shadow (Maynard, 12-21). */
+    const shadowPicture = (parts, n, layers) => {
+        if (parts.shadowSize === n && parts.shadowLayers >= layers) return;
+        const {it} = parts, {gl} = it, kind = gl.TEXTURE_2D_ARRAY;
+        gl.deleteTexture(parts.depths ?? null);
+        parts.depths = gl.createTexture();
+        gl.bindTexture(kind, parts.depths);
+        gl.texStorage3D(kind, 1, gl.DEPTH_COMPONENT16, n, n, layers);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(kind, k, v);
+        if (!it.fromLight) {
+            it.fromLight = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, it.fromLight);
+            gl.drawBuffers([gl.NONE]);
+            gl.readBuffer(gl.NONE);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+        parts.shadowSize = n;
+        parts.shadowLayers = layers;
+    };
+    
+    /*  The layers for shadows as strong as cells and meshes (each a set of strengths, of 255)
+        cast: [{from, to (what's stronger than from, up to to, is in it), cells, meshes (whether
+        any are)}], the strongest first. No more than SHADOW_LEVELS: those nearest each other
+        share one, as strong as the stronger. */
+    const shadowLevels = (cells, meshes) => {
+        const tos = [...new Set([...cells, ...meshes])].filter(v => v > 0).sort((a, b) => b - a);
+        while (tos.length > SHADOW_LEVELS) {
+            let at = 1;
+            for (let i = 2; i < tos.length; i++) if (tos[i - 1] - tos[i] < tos[at - 1] - tos[at]) at = i;
+            tos.splice(at, 1);
+        }
+        return tos.map((to, i) => {
+            const from = tos[i + 1] ?? 0, any = set => [...set].some(v => v > from && v <= to);
+            return {from, to, cells:any(cells), meshes:any(meshes)};
+        });
+    };
+    
+    // ---- The atlas ----
+    /*  How big the atlas's tiles are to be, {size (a hex on one, px), px (one across)}: as big
+        as the zoom needs, a hex on one as big as it's drawn, or up to half again (by steps, so
+        zooming a little doesn't draw them all again); but smaller, so less sharp, if as many
+        as the scene last wanted (tiles.wanted) wouldn't fit. */
+    const tileSize = () => {
+        const want = clamp(cam.size * 1.05, TILE_MIN, TILE_MAX / V.dpr),
+            sized = size => ({size, px:Math.ceil(size * TILE_SPAN * V.dpr)});
+        let at = sized(Math.min(TILE_MAX / V.dpr, TILE_MIN * 2 ** (Math.ceil(2 * Math.log2(want / TILE_MIN)) / 2)));
+        while (Math.floor(tiles.atlas / at.px) ** 2 < tiles.wanted && at.size > 2) at = sized(at.size / Math.SQRT2);
+        return at;
+    };
+    const sizeTiles = () => {
+        const {size, px} = tileSize();
+        if (px !== tiles.px) {
+            Object.assign(tiles, {size, px, cols:Math.floor(tiles.atlas / px), next:0, free:[], over:false});
+            tiles.at.clear();
+        }
+    };
+    
+    /*  Where the tile for cell (x, y) is in the atlas, [u, v], what draw(c, cx, cy, s) draws on
+        it (c: its context, (cx, cy) the cell's middle, s px a hex; the view's camera over
+        the cell, at height z) put there, unless it's there already and same (a list of
+        what it was drawn from) is as it was; [-1, -1] if there's no room. */
+    const tileFor = (key, x, y, z, same, draw) => {
+        let tile = tiles.at.get(key);
+        if (!tile) {
+            const slot = tiles.free.pop() ?? tiles.next++;
+            if (slot >= tiles.cols * tiles.cols) {
+                tiles.next--;
+                tiles.over = true;
+                tiles.wants++;
+                return [-1, -1];
+            }
+            tiles.at.set(key, tile = {slot, same:null});
+        }
+        if (tile.used !== scene.builds) tiles.wants++;
+        tile.used = scene.builds;
+        const u = tile.slot % tiles.cols * tiles.px, v = Math.floor(tile.slot / tiles.cols) * tiles.px;
+        if (!same || !tile.same || same.length !== tile.same.length || same.some((q, i) => q !== tile.same[i])) {
+            const {gl, scratch, scratchCtx:c} = S.it, {atlas} = partsOf(),
+                [wx, wy] = pkg.hex.center(x, y);
+            if (scratch.width !== tiles.px) scratch.width = scratch.height = tiles.px;
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.clearRect(0, 0, tiles.px, tiles.px);
+            c.save();
+            c.setTransform(V.dpr, 0, 0, V.dpr, tiles.px / 2 - V.W / 2 * V.dpr, tiles.px / 2 - V.H / 2 * V.dpr);
+            V.drawInto(c, {x:wx, y:wy, size:tiles.size, z, dpr:V.dpr}, () => draw(c, V.W / 2, V.H / 2, tiles.size));
+            c.restore();
+            gl.bindTexture(gl.TEXTURE_2D, atlas);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, u, v, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
+            tile.same = same;
+        }
+        return [u / tiles.atlas, v / tiles.atlas];
+    };
+    
+    // ---- The scene ----
+    /*  Colors [r, g, b, a] (0 to 255, a 0 to 1) laid one over another, each [color, alpha], as
+        one, [r, g, b, a] (0 to 255). */
+    const layered = list => {
+        let r = 0, g = 0, b = 0, a = 0;
+        for (const [color, alpha] of list) {
+            const c = rgbaOf(color), ca = c[3] * alpha, out = ca + a * (1 - ca);
+            if (out <= 0) continue;
+            r = (c[0] * ca + r * a * (1 - ca)) / out;
+            g = (c[1] * ca + g * a * (1 - ca)) / out;
+            b = (c[2] * ca + b * a * (1 - ca)) / out;
+            a = out;
+        }
+        return [r, g, b, a * 255];
+    };
+    
+    // The triangles of polygon poly ([[x, y]...], not crossing itself), as its points' places
+    // in it, by cutting its ears off
+    const earsOf = poly => {
+        const left = poly.map((_, i) => i), out = [],
+            turn = (a, b, c) => (poly[b][0] - poly[a][0]) * (poly[c][1] - poly[a][1]) - (poly[b][1] - poly[a][1]) * (poly[c][0] - poly[a][0]),
+            way = Math.sign(poly.reduce((v, [ax, ay], i) => {
+                const [bx, by] = poly[(i + 1) % poly.length];
+                return v + ax * by - bx * ay;
+            }, 0)) || 1;
+        for (let guard = 0; left.length > 3 && guard < 500; guard++) {
+            const n = left.length,
+                i = left.findIndex((b, j) => {
+                    const a = left[(j + n - 1) % n], c = left[(j + 1) % n];
+                    return turn(a, b, c) * way > 0 && !left.some(p => p !== a && p !== b && p !== c &&
+                        turn(a, b, p) * way > 0 && turn(b, c, p) * way > 0 && turn(c, a, p) * way > 0);
+                }),
+                at = i < 0 ? 0 : i;
+            out.push(left[(at + n - 1) % n], left[at], left[(at + 1) % n]);
+            left.splice(at, 1);
+        }
+        out.push(...left);
+        return out;
+    };
+    
+    // Points added up, then put on the graphics card: [bytes, how many]
+    class Points {
+        constructor(size) {
+            this.size = size;
+            this.n = 0;
+            this.room(256);
+        }
+        room(n) {
+            const was = this.bytes;
+            this.bytes = new Uint8Array(n * this.size);
+            if (was) this.bytes.set(was);
+            this.f = new Float32Array(this.bytes.buffer);
+            this.i8 = new Int8Array(this.bytes.buffer);
+        }
+        next() {
+            if ((this.n + 1) * this.size > this.bytes.length) this.room(this.bytes.length / this.size * 2);
+            return this.n++ * this.size;
+        }
+        used() {return this.bytes.subarray(0, this.n * this.size);}
+    }
+    const cellPoints = new Points(CELL_BYTES),
+        solidPoints = new Points(MESH_BYTES),
+        clearPoints = new Points(MESH_BYTES),
+        dotPoints = new Points(DOT_BYTES),
+        linePoints = new Points(LINE_BYTES);
+    
+    // How strong the shadows of what the scene has are (see shadowLevels)
+    const cellStrengths = new Set(), meshStrengths = new Set();
+    
+    // Adds triangles to a mesh: pts, [[x, y, z]...], three each, from the scene's middle
+    const addFaces = (points, pts, {normal:[nx, ny, nz], dim, color, mark, strength = 0, at = null}) => {
+        meshStrengths.add(Math.round(strength * 255));
+        pts.forEach((p, i) => {
+            const o = points.next(), f = o / 4, {bytes:b, f:fs, i8} = points, [u, v] = at?.[i] ?? [-1, -1];
+            fs[f] = p[0];
+            fs[f + 1] = p[1];
+            fs[f + 2] = p[2];
+            i8[o + 12] = Math.round(nx * 127);
+            i8[o + 13] = Math.round(ny * 127);
+            i8[o + 14] = Math.round(nz * 127);
+            i8[o + 15] = dim ? 127 : 0;
+            for (let k = 0; k < 4; k++) {
+                b[o + 16 + k] = color[k];
+                b[o + 20 + k] = mark[k];
+            }
+            fs[f + 6] = u;
+            fs[f + 7] = v;
+            fs[f + 8] = strength;
+        });
+    };
+    
+    // Adds a line from a to b ([x, y, z], from the scene's middle); between, the ways out of
+    // the two sides it's between, if it's only to show at the edge of what's seen (see LINE_VS)
+    const addLine = (a, b, color, dim, between = null) => {
+        for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
+            const o = linePoints.next(), f = o / 4, {bytes, f:fs, i8} = linePoints;
+            for (let i = 0; i < 3; i++) {
+                fs[f + i] = a[i];
+                fs[f + 3 + i] = b[i];
+            }
+            i8[o + 24] = end * 127;
+            i8[o + 25] = side * 127;
+            i8[o + 26] = dim ? 127 : 0;
+            i8[o + 27] = between ? 127 : 0;
+            for (let i = 0; i < 4; i++) {
+                bytes[o + 28 + i] = color[i];
+                i8[o + 32 + i] = between ? Math.round([...between[0], ...between[1]][i] * 127) : 0;
+            }
+        }
+    };
+    
+    const NO_MARK = [0, 0, 0, 0],
+        colorOf = (c, alpha = 1) => {
+            const [r, g, b, a] = rgbaOf(c);
+            return [r, g, b, a * alpha * 255];
+        };
+    
+    // Fixture f (its kind's, kind), standing at (cx, cy) from the scene's middle, z0 up
+    const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
+        const fill = dataColor(kind.fillColor, '--solid'),
+            edge = dataColor(kind.borderColor, '--solid-edge'),
+            alpha = kind.shape === 'door' || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
+            points = alpha < 1 ? clearPoints : solidPoints,
+            strength = clamp((game.fixtureValue(f, 'coverage') ?? 100) / 100, 0, 1);
+        let top = null;
+        for (const [foot, h, color] of footprintsOf(f, kind)) {
+            const k = h > 0 ? 1 - kind.taper : 1,
+                // (What's flat a little up, so it's not in the ground)
+                z1 = z0 + Math.max(h, 0.01),
+                look = {dim, color:colorOf(color === 'edge' ? edge : fill, alpha), mark, strength:h > 0 ? strength : 0},
+                way = Math.sign(foot.reduce((v, [ax, ay], i) => {
+                    const [bx, by] = foot[(i + 1) % foot.length];
+                    return v + ax * by - bx * ay;
+                }, 0)) || 1,
+                low = foot.map(([px, py]) => [cx + px, cy + py, z0]),
+                // (The glow of a crack over it)
+                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' ? 0.01 : 0)]);
+            for (let i = 0; h > 0.01 && i < foot.length; i++) {
+                const j = (i + 1) % foot.length,
+                    dx = foot[j][0] - foot[i][0], dy = foot[j][1] - foot[i][1], l = Math.hypot(dx, dy) || 1;
+                addFaces(points, way > 0 ? [high[i], low[i], high[j], high[j], low[i], low[j]] : [high[i], high[j], low[i], high[j], low[j], low[i]],
+                    {...look, normal:[dy / l * way, -dx / l * way, 0]});
+            }
+            const ears = earsOf(high);
+            if (way < 0) ears.reverse();
+            addFaces(points, ears.map(i => high[i]), {...look, normal:[0, 0, 1]});
+            top ??= z1;
+            out.prisms.push({x:f.x, y:f.y, foot:low.map(([px, py]) => [px, py]), z0, z1});
+        }
+        const disc = (r, color, a, z) => {
+            const pts = [];
+            for (let i = 0; i < 24; i++) {
+                const p = j => [cx + r * Math.cos(2 * Math.PI * j / 24), cy + r * Math.sin(2 * Math.PI * j / 24), z];
+                pts.push([cx, cy, z], p(i), p(i + 1));
+            }
+            addFaces(clearPoints, pts, {normal:[0, 0, 1], dim, color:colorOf(color, a), mark});
+        };
+        // What it holds, and its keyhole, as RenderCells.drawFeature
+        const holds = kind.holds, held = holds ? game.heldMl(f) : 0;
+        if (held > 0) {
+            const spill = pkg.items.get(pkg.Parts.main(f.liquid))?.spill;
+            disc(kind.size * HEX_APOTHEM * (1 - kind.taper) * HELD_SIZE * Math.sqrt(Math.min(1, held / holds.capacity)),
+                spill?.color ?? css('--solid'), Math.max(HELD_MIN_ALPHA, spill?.opacity ?? 1), top + 0.01);
+        }
+        if (f.state?.locked) disc(0.07, edge, 1, top + 0.01);
+        if (kind.portal && f.state?.open) out.turning.push({f, kind, cx, cy, z:top + 0.02, dim});
+        if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
+    };
+    
+    // Ramp or bridge f's deck (see RenderCells.drawDeck), its cell's middle moved (ox, oy) to
+    // where it's drawn, from the scene's middle; tile, where what's on it is in the atlas
+    const addDeck = (f, ox, oy, dim, mark, tile, out) => {
+        const kind = game.fixtureType(f),
+            fill = colorOf(dataColor(kind.fillColor, '--solid')),
+            edge = colorOf(dataColor(kind.borderColor, '--solid-edge')),
+            e = f.facing ?? 0,
+            [wx, wy] = pkg.hex.center(f.x, f.y),
+            pts = [[e, f.low], [e + 1, f.low], [e + 3, f.high], [e + 4, f.high]].map(([c, z]) =>
+                [wx + ox + CORNERS[c % 6][0], wy + oy + CORNERS[c % 6][1], z / STEPS]),
+            quad = ([a, b, c, d]) => [a, b, c, a, c, d],
+            way = Math.sign((pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (pts[2][0] - pts[0][0])) || 1,
+            faced = q => way > 0 ? q : [...q].reverse(),
+            at = tile[0] < 0 ? null : quad(faced(pts)).map(([px, py]) => [px - wx - ox, py - wy - oy]
+                .map((v, i) => tile[i] + (v / TILE_SPAN + 0.5) * tiles.px / tiles.atlas)),
+            down = p => [p[0], p[1], p[2] - DECK_THICK];
+        addFaces(solidPoints, quad(faced(pts)), {normal:[0, 0, 1], dim, color:fill, mark, strength:1});
+        // (What's on it, over its planks)
+        if (at) addFaces(clearPoints, quad(faced(pts)).map(([px, py, pz]) => [px, py, pz + 0.02]), {normal:[0, 0, 1], dim, color:NO_MARK, mark:NO_MARK, at});
+        for (let i = 0; i < 4; i++) {
+            const a = pts[i], b = pts[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+            addFaces(solidPoints, way > 0 ? [a, down(a), b, b, down(a), down(b)] : [a, b, down(a), b, down(b), down(a)],
+                {normal:[dy / l * way, -dx / l * way, 0], dim, color:fill, mark, strength:1});
+        }
+        // Its planks and its edge
+        const line = (a, b, wide) => {
+                const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * wide / 2, ny = dx / l * wide / 2,
+                    q = [[a[0] - nx, a[1] - ny, a[2] + 0.01], [b[0] - nx, b[1] - ny, b[2] + 0.01],
+                        [b[0] + nx, b[1] + ny, b[2] + 0.01], [a[0] + nx, a[1] + ny, a[2] + 0.01]];
+                addFaces(solidPoints, quad(q), {normal:[0, 0, 1], dim, color:edge, mark});
+            },
+            between = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+        for (let i = 1; i < kind.deckLines; i++) line(between(pts[0], pts[3], i / kind.deckLines), between(pts[1], pts[2], i / kind.deckLines), 0.015);
+        for (let i = 0; i < 4; i++) line(pts[i], pts[(i + 1) % 4], 0.03);
+        out.prisms.push({x:f.x, y:f.y, foot:pts.map(([px, py]) => [px, py]), z0:Math.min(f.low, f.high) / STEPS, z1:(f.low + f.high) / 2 / STEPS});
+        if (f.hp != null) out.bars.push({x:wx + ox, y:wy + oy, z:(f.low + f.high) / 2 / STEPS, hp:f.hp, of:kind.hp ?? f.hp, always:false});
+    };
+    
+    /*  What stands up of what lies on a cell's ground (stands: see RenderCells.planGround),
+        its cell's middle at (cx, cy) from the scene's, zAt(px, py) how high it stands
+        there (from the cell's middle): coins as one cylinder, debris as pyramids, lit and
+        outlined as RenderCells.drawCoins and drawPyramids do. (Their shadows are on the
+        cell's tile, longer than others.) */
+    const addStands = (stands, cx, cy, zAt, dim, mark) => {
+        for (const {coins, color, pyramids} of stands) {
+            if (coins) {
+                const {h, foot} = coins, n = foot.length,
+                    ink = colorOf(css('--coin-ink')),
+                    low = foot.map(([px, py]) => [cx + px, cy + py, zAt(px, py)]),
+                    high = low.map(([px, py, pz]) => [px, py, pz + h]),
+                    [mx, my] = foot.reduce(([ax, ay], [px, py]) => [ax + px / n, ay + py / n], [0, 0]),
+                    // (The way out of side i)
+                    out = foot.map(([ax, ay], i) => {
+                        const [bx, by] = foot[(i + 1) % n], ox = (ax + bx) / 2 - mx, oy = (ay + by) / 2 - my, l = Math.hypot(ox, oy) || 1;
+                        return [ox / l, oy / l];
+                    });
+                for (let i = 0; i < n; i++) {
+                    const j = (i + 1) % n;
+                    addFaces(solidPoints, [high[i], low[i], high[j], high[j], low[i], low[j]],
+                        {normal:[...out[i], 0], dim, color:colorOf(K.toward(color, -0.35)), mark});
+                    addFaces(solidPoints, [[cx + mx, cy + my, zAt(mx, my) + h], high[i], high[j]], {normal:[0, 0, 1], dim, color:colorOf(color), mark});
+                    addLine(high[i], high[j], ink, dim);
+                    addLine(low[i], low[j], ink, dim);
+                    addLine(low[i], high[i], ink, dim, [out[(i + n - 1) % n], out[i]]);
+                }
+            }
+            for (const p of pyramids ?? []) {
+                const low = p.foot.map(([px, py]) => [cx + px, cy + py, zAt(px, py)]),
+                    tip = [cx + p.x, cy + p.y, zAt(p.x, p.y) + p.h],
+                    ink = colorOf(K.toward(p.color, -0.6));
+                low.forEach((a, i) => {
+                    const b = low[(i + 1) % 3], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+                    addFaces(p.opacity < 1 ? clearPoints : solidPoints, [a, b, tip],
+                        {normal:[dy / l, -dx / l, 0], dim, color:colorOf(p.color, p.opacity), mark});
+                    addLine(a, b, ink, dim);
+                    addLine(a, tip, ink, dim);
+                });
+            }
+        }
+    };
+    
+    // The world the view sees, at the focus, with what's lower drawn in from past its edges
+    // (see Render.screenCells): [x0, y0, x1, y1]
+    const viewRect = () => {
+        const [x0, y0] = screenToWorld(0, 0, focusZ()), [x1, y1] = screenToWorld(V.W, V.H, focusZ()),
+            m = (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1;
+        return [x0 - m, y0 - m, x1 + m, y1 + m];
+    };
+    
+    /*  What the scene covers: the view and some way past it (see MARGIN), the same (===)
+        while the view stays in it, and isn't far smaller. [x0, y0, x1, y1], world. (What's
+        seen through bridges is worked out over it too: see Render.windowsNow.) */
+    let kept = null;
+    const region = () => {
+        const view = viewRect(), w = view[2] - view[0], h = view[3] - view[1];
+        if (!kept || view[0] < kept[0] || view[1] < kept[1] || view[2] > kept[2] || view[3] > kept[3] ||
+            kept[2] - kept[0] > 2 * (w * (1 + 2 * MARGIN_SHARE) + 2 * MARGIN)) {
+            const mw = MARGIN + MARGIN_SHARE * w, mh = MARGIN + MARGIN_SHARE * h;
+            kept = [view[0] - mw, view[1] - mh, view[2] + mw, view[3] + mh];
+        }
+        return kept;
+    };
+    
+    /*  A tile (see tileFor) laid level, its middle at (cx, cy) from the scene's, z up: all
+        of it, so what reaches past its cell shows there too. */
+    const layTile = (tile, cx, cy, z, dim, mark) => {
+        if (tile[0] < 0) return;
+        const r = TILE_SPAN / 2, sq = [[-r, -r], [r, -r], [r, r], [-r, -r], [r, r], [-r, r]];
+        addFaces(clearPoints, sq.map(([px, py]) => [cx + px, cy + py, z]), {
+            normal:[0, 0, 1], dim, color:NO_MARK, mark,
+            at:sq.map(([px, py]) => [tile[0] + (px / TILE_SPAN + 0.5) * tiles.px / tiles.atlas, tile[1] + (py / TILE_SPAN + 0.5) * tiles.px / tiles.atlas])
+        });
+    };
+    
+    /*  Draws what's flat on cell key's top (at (x, y)) on its tile (see tileFor): what's
+        spilled on it, a heal or harm tile, a teleporter (at time now). */
+    const drawFlat = ({key, x, y, spill, flat, port}, now, sx, sy, s) => {
+        if (spill) K.drawSpill(spill, key, x, y, CORNERS.flatMap(([px, py]) => [sx + px * s, sy + py * s]), sx, sy, s, 1);
+        if (flat) K.drawFixture(flat, null);
+        if (port) K.drawTeleporter(port, now);
+    };
+    
+    // What lies flat on a cell's ground (lying), drawn on its tile (seen px a hex on the
+    // board, so zoomed out it's the diamond for a heap); returns what stands up of
+    // it, for addStands
+    const drawLying = (lying, seen) => {
+        const plan = K.planGround(lying, seen);
+        K.drawGround(lying, false, plan, true);
+        return plan.stands;
+    };
+    
+    // (Where what's on a cell that's only there for its shadow puts what isn't drawn)
+    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[]};
+    
+    /*  Makes the scene: those of cells ([{x, y}]) you know of, each where it's seen (through a
+        bridge, where that is: portal, see Render.windowsNow), with what's on it and its marks
+        (View.marks, which it takes); and casters ([{x, y}]), unseen, for the shadows they
+        and what stands on them cast on the rest. From about (mx, my), world. key: what it's
+        made from. again: made again at once, with its tiles the size it turned out to need
+        (see tileSize). */
+    const build = ({key, portal, cells, casters = [], mx, my}, again = false) => {
+        scene.builds = (scene.builds ?? 0) + 1;
+        sizeTiles();
+        tiles.wants = 0;
+        K.newSpills();
+        const sight = game.cellsInSight(),
+            seen = game.gameMap.seenCells,
+            fogOn = !!sight,
+            out = {prisms:[], bars:[], flows:[], turning:[]},
+            grid = cam.size >= GRID_MIN_SIZE,
+            stepper = game.getPlayerCore() ?? null,
+            stepHeight = game.stepHeightOf(stepper),
+            {teleporters, currents} = game.world,
+            marks = V.marks ?? new Map(),
+            taken = new Set(),
+            // What each map drawn has that its cells share
+            maps = new Map(),
+            shared = map => {
+                let v = maps.get(map);
+                if (!v) {
+                    const plain = game.baseSurface(map), {visitedQuads:visited, quads} = map.tileGenerator, [fx, fy] = map.origin;
+                    maps.set(map, v = {
+                        plain, floor:dataColor(plain?.fillColor, '--bg'),
+                        tinted:(x, y) => !!visited?.size && visited.has(K.quadKey(quads, x - fx, y - fy))
+                    });
+                }
+                return v;
+            },
+            mapOf = (x, y) => game.mapAt(x, y) ?? game.gameMap,
+            // The cell seen where (x, y) is
+            sourceOf = (x, y) => portal.size ? portal.get(pkg.cellKey(x, y)) ?? null : null,
+            // (How high the cell seen at (x, y) is, or the liquid that covers it: see
+            // RenderTerrain.drawTerrain's surfaceZ)
+            surfaces = new Map(),
+            surfaceZ = (x, y) => {
+                const k = pkg.cellKey(x, y);
+                let v = surfaces.get(k);
+                if (v === undefined) {
+                    v = heightOf(x, y);
+                    const t = game.seenTerrainAt(x, y);
+                    if (t?.mix && mapOf(x, y).classOf(t) === 'ground') {
+                        const spill = K.spillOf(t);
+                        if (spill?.cover >= 1) v += spill.depth;
+                    }
+                    surfaces.set(k, v);
+                }
+                return v;
+            },
+            line = [0, 0, 0, 0, 0, 0],
+            // (Now: a tile's drawn with its own camera)
+            {size} = cam;
+        cellPoints.n = solidPoints.n = clearPoints.n = linePoints.n = 0;
+        cellStrengths.clear();
+        meshStrengths.clear();
+        let zLow = Infinity, zHigh = -Infinity, before = null;
+        const shownNow = () => ({cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n}),
+            all = casters.length ? [...cells, ...casters] : cells;
+        for (let i = 0; i < all.length; i++) {
+            const {x:dx0, y:dy0} = all[i], unseen = i >= cells.length;
+            // (How much there is before the unseen)
+            if (unseen) before ??= shownNow();
+            const over = sourceOf(dx0, dy0),
+                x = over ? over[0] : dx0, y = over ? over[1] : dy0,
+                k = pkg.cellKey(x, y);
+            if (fogOn && !seen.has(k)) continue;
+            const map = mapOf(x, y),
+                {plain, floor, tinted:visited} = shared(map),
+                t = game.seenTerrainAt(x, y),
+                kind = t ? map.classOf(t) : 'ground',
+                wall = kind === 'wall',
+                hole = kind === 'hole',
+                solid = wall ? game.solidOf(t) : null,
+                column = kind === 'ground' ? game.columnOf(t) : null,
+                surface = wall ? null : game.surfaceOf(t),
+                spill = !wall && !hole ? K.spillOf(t) : null,
+                // (Covering the cell: the cell's color, its edges lit, with no tile)
+                full = spill?.cover >= 1,
+                shows = spill ? spill.under : surface,
+                own = wall ? dataColor(solid?.fillColor, '--solid') : hole ? dataColor(surface?.fillColor, '--hole') :
+                    column ? dataColor(column.fillColor, '--solid') : t && shows !== plain ? dataColor(shows?.fillColor, '--bg') : null,
+                alpha = wall ? solidFillAlpha(solid) : 1,
+                lies = column && shows !== plain ? dataColor(shows?.fillColor, '--bg') : null,
+                under = !own || alpha < 1 || rgbaOf(own)[3] < 1,
+                tinted = under && visited(x, y),
+                m = kind === 'ground' && t?.top ? t.top / STEPS : 0,
+                tint = m && Math.sign(m) * Math.min(K.RELIEF_TINT_MAX, K.RELIEF_TINT * Math.abs(m)),
+                dim = !!sight && !sight.has(k),
+                fixture = game.seenFixtureOn(x, y, k),
+                port = teleporters.get(k),
+                lying = game.seenGroundAt(x, y, k),
+                z = heightOf(x, y),
+                zTop = full ? z + spill.depth : z,
+                [wx, wy] = pkg.hex.center(dx0, dy0),
+                cx = wx - mx, cy = wy - my,
+                rowOfBridge = wall && solid?.id === pkg.bridges.BRIDGE_SOLID,
+                side = rgbaOf(K.topColor(under ? floor : '', tinted, own, alpha, lies, 0)),
+                bare = K.topColor(under ? floor : '', tinted, own, alpha, lies, tint),
+                top = full ? layered([[bare, 1], [spill.color, 1]]) : rgbaOf(bare);
+            // Its marks: the clouds over it, then its highlights
+            const list = [], gases = dim ? null : game.gasAt(x, y);
+            for (const [id, n] of Object.entries(gases ?? {})) {
+                const gas = pkg.gases.get(id);
+                if (gas) list.push([gas.color, Math.min(GAS.MAX, GAS.ALPHA + GAS.PER * n)]);
+            }
+            // (A color that isn't there, '', is no mark: it'd be black)
+            for (const [color, a] of marks.get(k) ?? []) if (color) list.push([color, a]);
+            if (marks.has(k)) taken.add(k);
+            const mark = list.length ? layered(list) : NO_MARK;
+            // Its sides, outline and ledges
+            let edges = 0, ledges = 0;
+            if (full) {
+                K.fullSpillEdges(spill, x, y).forEach((way, e) => {
+                    if (way > 0) edges |= 1 << e;
+                    if (way < 0) ledges |= 1 << e;
+                });
+            }
+            for (let e = 0; e < 6; e++) {
+                const [ex, ey] = pkg.hex.dirs[e], next = sourceOf(dx0 + ex, dy0 + ey),
+                    nx = next ? next[0] : dx0 + ex, ny = next ? next[1] : dy0 + ey,
+                    zn = surfaceZ(nx, ny);
+                line[e] = zn;
+                if (wall) {
+                    if (!K.sameTerrain(t, nx, ny) || Math.abs(heightOf(nx, ny) - z) >= 0.01) edges |= 1 << e;
+                } else if (!full && !hole && !next === !over && zTop === z && z - zn > stepHeight && (!fogOn || seen.has(pkg.cellKey(nx, ny))) &&
+                    K.kindOf(game.seenTerrainAt(nx, ny)) === 'ground' &&
+                    game.isClimb(game.climbRiseOf(x, y, nx, ny, stepper ? game.heightOf(stepper) : undefined), stepper)) {
+                    ledges |= 1 << e;
+                }
+            }
+            // What's drawn on a tile: what's spilled on it, a heal or harm tile, a teleporter
+            // (then, on one over that, what lies on it)
+            const shown = fixture?.revealedAt != null,
+                type = shown ? game.fixtureType(fixture) : null,
+                feature = shown && fixture.type === FIXTURE_FEATURE,
+                ramp = shown && type.ramp,
+                flat = shown && !feature;
+            let tile = [-1, -1], standing = [];
+            if (lying && !ramp && !unseen) {
+                layTile(tileFor('lies' + k, x, y, z, null, () => {standing = drawLying(lying, size);}), cx, cy, zTop + 0.01, dim, mark);
+                addStands(standing, cx, cy, () => zTop, dim, mark);
+            }
+            if (!unseen && (spill && !full || flat || port)) {
+                const on = {key:k, x, y, spill:full ? null : spill, flat:flat ? fixture : null, port};
+                tile = tileFor(k, x, y, z, flat || port ? null :
+                    [t, ...pkg.hex.dirs.map(([ex, ey]) => game.seenTerrainAt(x + ex, y + ey)), ...K.piecesOf(spill, x, y) ?? []],
+                    (c, sx, sy, s) => drawFlat(on, performance.now(), sx, sy, s));
+                if (port?.on) out.turning.push({port, key:k, x, y, z, on});
+            }
+            // (Its cell, on the graphics card's terms)
+            const o = cellPoints.next(), f = o / 4, {bytes:b, f:fs} = cellPoints,
+                outline = wall ? rgbaOf(dataColor(solid?.borderColor, '--solid-edge')) : null,
+                stands = wall ? solid : column,
+                casts = rowOfBridge ? 0 : clamp((stands?.coverage ?? 100) / 100, 0, 1);
+            fs[f] = cx;
+            fs[f + 1] = cy;
+            fs[f + 2] = zTop;
+            fs[f + 3] = wall && !rowOfBridge ? 1 : 0;
+            for (let e = 0; e < 6; e++) fs[f + 4 + e] = line[e];
+            for (let i = 0; i < 3; i++) {
+                b[o + 40 + i] = side[i];
+                b[o + 44 + i] = top[i];
+                b[o + 48 + i] = outline ? outline[i] : 0;
+            }
+            b[o + 43] = dim ? 255 : 0;
+            b[o + 47] = wall ? 0 : 255;
+            b[o + 51] = outline ? outline[3] * 255 : 0;
+            b[o + 52] = edges;
+            b[o + 53] = ledges;
+            b[o + 54] = (grid && !dim && !wall && !hole ? 1 : 0) | (full ? 2 : 0);
+            b[o + 55] = Math.round(casts * 255);
+            cellStrengths.add(b[o + 55]);
+            fs[f + 14] = tile[0];
+            fs[f + 15] = tile[1];
+            for (let i = 0; i < 4; i++) b[o + 64 + i] = ramp ? 0 : mark[i];
+            zLow = Math.min(zLow, zTop, ...line);
+            zHigh = Math.max(zHigh, zTop);
+            if (!unseen && wall && t.hp < (solid?.hp ?? t.hp)) out.bars.push({x:cx, y:cy, z, hp:t.hp, of:solid.hp, always:false});
+            if (!unseen && spill && !dim && BUBBLES.on) {
+                const current = currents.get(k);
+                if (current && (full || tile[0] >= 0)) {
+                    out.flows.push({k, map, spill, current, cx, cy, z:zTop, tile:full ? null : tile});
+                }
+            }
+            if (ramp) {
+                // (What lies on a deck, on it)
+                const [sx, sy] = pkg.hex.center(x, y),
+                    on = lying && !unseen ? tileFor('deck' + k, x, y, V.standZ(x, y), null, () => {standing = drawLying(lying, size);}) : [-1, -1],
+                    // (How high the deck is there: from its low end, at its facing, to its high)
+                    [ax, ay] = NORMALS[(fixture.facing ?? 0) % 6],
+                    middle = (fixture.low + fixture.high) / 2 / STEPS,
+                    slope = (fixture.low - fixture.high) / STEPS / (2 * HEX_APOTHEM);
+                addDeck(fixture, cx - sx, cy - sy, dim, mark, on, unseen ? UNSEEN : out);
+                addStands(standing, cx, cy, (px, py) => middle + (px * ax + py * ay) * slope + 0.02, dim, mark);
+                zHigh = Math.max(zHigh, fixture.high / STEPS);
+            } else if (feature) {
+                addFixture(fixture, type, cx, cy, z, dim, mark, unseen ? UNSEEN : out);
+                zHigh = Math.max(zHigh, z + Math.max(0, game.fixtureHeight(fixture) || 0));
+            }
+        }
+        for (const list of Object.values(UNSEEN)) list.length = 0;
+        // (The rings on open altars: each a tile on its top)
+        for (const q of out.turning) if (q.f) addRings(q);
+        // (Without room for its tiles, or with room now for bigger ones: made again, those not
+        // in it gone; liquids went undrawn zoomed in, Maynard, 12-21)
+        tiles.wanted = tiles.wants;
+        if (!again && (tiles.over || tileSize().px !== tiles.px)) {
+            tiles.over = false;
+            for (const [k, tile] of tiles.at) {
+                if (tile.used === scene.builds) continue;
+                tiles.free.push(tile.slot);
+                tiles.at.delete(k);
+            }
+            build({key, portal, cells, casters, mx, my}, true);
+            return;
+        }
+        for (const k of taken) marks.delete(k);
+        const {gl} = S.it, {cellBuffer, meshBuffer, lineBuffer} = partsOf();
+        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, linePoints.used(), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, cellBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, cellPoints.used(), gl.DYNAMIC_DRAW);
+        const solidBytes = solidPoints.used(), clearBytes = clearPoints.used();
+        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, solidBytes.length + clearBytes.length, gl.DYNAMIC_DRAW);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, solidBytes);
+        gl.bufferSubData(gl.ARRAY_BUFFER, solidBytes.length, clearBytes);
+        Object.assign(scene, out, {
+            key, x:mx, y:my, shown:before ?? shownNow(), cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n, lines:linePoints.n, portal, taken,
+            levels:shadowLevels(cellStrengths, meshStrengths),
+            zLow:Number.isFinite(zLow) ? zLow : 0, zHigh:Number.isFinite(zHigh) ? zHigh : 1, tilePx:tiles.px, stale:false
+        });
+    };
+    
+    const ringsTile = ({f, kind}) => tileFor('rings' + pkg.cellKey(f.x, f.y), f.x, f.y, cellZ(f.x, f.y), null,
+            (c, sx, sy, s) => K.drawPortal([sx, sy], s, kind.size)),
+        addRings = q => layTile(ringsTile(q), q.cx, q.cy, q.z, q.dim, NO_MARK);
+    
+    /*  Bubbles drifting on running water, at time now (see RenderTerrain.drawBubbles, whose
+        sums these are), as points. */
+    const layBubbles = now => {
+        dotPoints.n = 0;
+        if (BUBBLE.SIZE * cam.size < 1) return;
+        for (const {k, map, spill, current:[vx, vy], cx, cy, z, tile} of scene.flows ?? []) {
+            const flux = Math.hypot(vx, vy);
+            if (flux < BUBBLE.LEAST || z > cutZ()) continue;
+            const speed = game.currentSpeed(flux, spill.depth * 1000, map);
+            if (speed < BUBBLE.SLOWEST) continue;
+            const [r, g, b] = rgbaOf(spill.color).map(n => 255 + (n - 255) * BUBBLE.TINT),
+                cell = pkg.hashString(String(k)) >>> 0,
+                hash = (a, b2, c) => {
+                    let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b2 + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
+                    n = Math.imul(n ^ (n >>> 15), 0x2C1B3C6D);
+                    n = Math.imul(n ^ (n >>> 12), 0x297A2D39);
+                    return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+                };
+            for (let i = 0, n = flux >= BUBBLE.MORE_MM ? BUBBLE.MORE : BUBBLE.COUNT; i < n; i++) {
+                const life = Math.min(BUBBLE.LIFE, BUBBLE.DRIFT / speed) * (0.75 + 0.5 * hash(cell, i, 1)),
+                    p = now / 1000 / life + hash(cell, i, 2), round = Math.floor(p), phase = p - round,
+                    a = 2 * Math.PI * hash(cell, i, 3 + 2 * round),
+                    d = BUBBLE.SPREAD * Math.sqrt(hash(cell, i, 4 + 2 * round)),
+                    along = speed * life * (phase - 0.5), swell = Math.sin(Math.PI * phase),
+                    bx = d * Math.cos(a) + vx / flux * along, by = d * Math.sin(a) + vy / flux * along,
+                    o = dotPoints.next(), f = o / 4, {bytes, f:fs} = dotPoints;
+                fs[f] = cx + bx;
+                fs[f + 1] = cy + by;
+                fs[f + 5] = tile ? tile[0] + (bx / TILE_SPAN + 0.5) * scene.tilePx / tiles.atlas : -1;
+                fs[f + 6] = tile ? tile[1] + (by / TILE_SPAN + 0.5) * scene.tilePx / tiles.atlas : -1;
+                fs[f + 2] = z + 0.01;
+                fs[f + 3] = BUBBLE.SIZE * swell;
+                bytes[o + 16] = r;
+                bytes[o + 17] = g;
+                bytes[o + 18] = b;
+                bytes[o + 19] = 255 * BUBBLE.ALPHA * swell;
+                turning.bubbles = true;
+            }
+        }
+    };
+    
+    // ---- Drawing ----
+    const rgb = c => {
+        const [r, g, b, a] = rgbaOf(c);
+        return [r / 255, g / 255, b / 255, a];
+    };
+    
+    // What a scene's made from, as far as it's quick to tell, more its own; and whether the
+    // one being drawn was made from the same
+    const madeFrom = (...more) => [
+            game.world.version, game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
+            cfg.VISION.fog, SHADOW.on, cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
+        ],
+        madeSame = key => !!scene.key && key.every((q, i) => q === scene.key[i]);
+    
+    /*  Draws the board's terrain, what's on it and its marks at time now, on the board's
+        canvas, all of it (the background too): windows, what's seen through bridges (see
+        Render.windowsNow). Returns the marks' keys it drew. */
+    const drawScene = (now, windows) => {
+        partsOf();
+        const {W, H} = V,
+            sight = game.cellsInSight(),
+            at = [cam.x, cam.y, cam.size].join(),
+            moved = at !== scene.at,
+            rect = region(),
+            key = madeFrom(rect, windows),
+            changed = !madeSame(key);
+        if (V.asked) BOARD.scene.stale = CELLS.scene.stale = true;
+        V.asked = false;
+        // (Made again if it may have changed: at once if it surely has, or the view's gone
+        // past it; else once the camera's still)
+        if (changed || (scene.stale && !moved)) {
+            const t0 = performance.now();
+            build({
+                key, portal:windows.portal, cells:[...pkg.hex.visibleCells(...rect)],
+                mx:Math.round((rect[0] + rect[2]) / 2), my:Math.round((rect[1] + rect[3]) / 2)
+            });
+            meter.built = performance.now() - t0;
+        }
+        scene.at = at;
+        if (scene.stale) V.again();
+        // (Cells never seen: the background, under the fog)
+        const back = rgb(dataColor(sight ? '--bg' : game.baseSurface(game.gameMap)?.fillColor || '--bg')),
+            veil = sight ? rgb(css('--fog')) : [0, 0, 0, 0];
+        paint(now, {
+            view:viewRect(), w:W, h:H, texels:Math.max(W, H) * V.dpr > 1600 ? 4096 : 2048,
+            back:[...[0, 1, 2].map(i => back[i] + (veil[i] - back[i]) * veil[3]), 1]
+        });
+        V.ctx.drawImage(S.it.canvas, 0, 0, W, H);
+        drawBars(V.ctx);
+        return scene.taken;
+    };
+    
+    /*  Draws the Inventory's hexes (Maynard, 12-21): cells ([{x, y}]), their terrain and
+        what's on them, on the canvas context c, as RenderTerrain.drawTerrain would, the
+        camera set over them (in View.drawInto: see Render.renderCells). Nothing round them,
+        but the shadows of what's there. Returns whether it did: if not, the canvas is to. */
+    const drawCells = (c, cells, now) => {
+        if (!on()) return false;
+        try {
+            drawingOf(CELLS, () => {
+                partsOf();
+                const key = madeFrom(cam.x, cam.y, cam.size, cells.map(q => pkg.cellKey(q.x, q.y)).join()),
+                    {canvas} = S.it, {dpr} = V;
+                if (scene.stale || !madeSame(key)) {
+                    const there = new Set(cells.map(q => pkg.cellKey(q.x, q.y))), [ux, uy] = shadowDir(),
+                        {x, y} = pkg.hex.cellAtWorld(cam.x, cam.y);
+                    build({
+                        key, portal:NO_PORTAL, cells, mx:x, my:y,
+                        // (What's toward the light of them, as far as a long shadow reaches)
+                        casters:pkg.hex.disk(x, y, CASTERS_REACH).filter(q => {
+                            const [wx, wy] = pkg.hex.center(q.x, q.y), dx = wx - cam.x, dy = wy - cam.y;
+                            return !there.has(pkg.cellKey(q.x, q.y)) && dx * ux + dy * uy < 1.5 && Math.abs(dx * uy - dy * ux) < 3;
+                        })
+                    });
+                }
+                // (Its middle's at the middle of the board's view on c: see View.drawInto; put on
+                // whole pixels there, and what's drawn off by as much)
+                const half = Math.ceil(CELLS_ACROSS * cam.size * dpr / 2), px = 2 * half, r = half / dpr / cam.size + 1,
+                    m = c.getTransform(),
+                    left = m.a * V.W / 2 + m.e - half, top = m.d * V.H / 2 + m.f - half,
+                    [ax, ay] = [Math.round(left), Math.round(top)];
+                paint(now, {
+                    view:[cam.x - r, cam.y - r, cam.x + r, cam.y + r], w:px / dpr, h:px / dpr, texels:2048, back:[0, 0, 0, 0],
+                    shift:[(left - ax) / half, (ay - top) / half]
+                });
+                c.save();
+                c.setTransform(1, 0, 0, 1, 0, 0);
+                c.drawImage(canvas, 0, 0, px, px, ax, ay, px, px);
+                c.restore();
+                drawBars(c);
+            });
+            return true;
+        } catch (err) {
+            failed(err);
+            return false;
+        }
+    };
+    
+    /*  Draws the scene (of the picture being drawn) at time now, as the camera has it, at the
+        top left of the WebGL canvas, w by h px: view, the world it shows, [x0, y0, x1, y1];
+        texels, how big its shadows' picture is; back, the color behind it all, [r, g, b, a];
+        shift, how far off the middle of it the view's is, [x, y], of half of it, up. */
+    const paint = (now, {view, w:W, h:H, texels, back, shift = [0, 0]}) => {
+        const it = S.it, {gl, canvas} = it, parts = partsOf(), {dpr} = V;
+        for (const q of scene.turning) {
+            // (Turning: drawn on their tiles again)
+            if (!tiles.at.has(q.f ? 'rings' + pkg.cellKey(q.f.x, q.f.y) : q.key)) continue;
+            if (q.f) {
+                ringsTile(q);
+            } else if (ANIM.on) {
+                tileFor(q.key, q.x, q.y, q.z, null, (c, sx, sy, s) => drawFlat(q.on, now, sx, sy, s));
+            }
+        }
+        layBubbles(now);
+        
+        const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
+        // (The board's as big as it is; the Inventory's hexes on a corner of it)
+        if (P === BOARD ? canvas.width !== pw || canvas.height !== ph : canvas.width < pw || canvas.height < ph) {
+            canvas.width = P === BOARD ? pw : Math.max(canvas.width, pw);
+            canvas.height = P === BOARD ? ph : Math.max(canvas.height, ph);
+        }
+        const h = V.cameraHeight(), focus = focusZ(), cut = cutZ(),
+            [ux, uy] = shadowDir(),
+            shadow = rgb(SHADOW.color),
+            zLow = Math.min(scene.zLow, focus) - 1, zHigh = Math.max(Math.min(scene.zHigh, cut), focus) + 1,
+            // (How far from the camera the nearest and farthest are, of the focus's)
+            near = Math.max(0.05, 1 - (Math.min(zHigh, cut) - focus) / h - 0.02), far = 1 - (zLow - focus) / h + 0.02,
+            // What the shadows' picture covers: the view, and what falls on it from outside
+            reach = SHADOW.length * (zHigh - zLow),
+            lx = (view[0] + view[2]) / 2 - scene.x, ly = (view[1] + view[3]) / 2 - scene.y,
+            mid = SHADOW.length * (zHigh + zLow) / 2,
+            across = Math.max(view[2] - view[0], view[3] - view[1]) + reach + 1,
+            set = ({program, at:u}, more) => {
+                gl.useProgram(program);
+                const all = {
+                    u_cam:[cam.x - scene.x, cam.y - scene.y], u_shift:shift, u_size:[2 * cam.size / W, 2 * cam.size / H], u_eye:[h, focus, cut],
+                    u_far:[(far + near) / (far - near), -2 * far * near / (far - near)],
+                    u_light:[ux * SHADOW.length, uy * SHADOW.length, zLow, zHigh],
+                    u_lit:[lx + ux * mid, ly + uy * mid, 2 / across, 2 / across],
+                    u_shadow:SHADOW.on ? shadow : [0, 0, 0, 0], u_facing:[ux, uy], u_texels:texels, u_cut:cut,
+                    u_grow:0.5 / (cam.size * HEX_RADIUS), u_px:cam.size, u_dpr:dpr,
+                    // (How far above a side what shades it has to be, m: a couple of the
+                    // picture's px along the light)
+                    u_sides:GL_BOARD.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
+                    u_fog:rgb(css('--fog')), u_grid:rgb(css('--grid')), u_ledge:rgb(css('--ledge')),
+                    u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN], ...more
+                };
+                for (const [name, v] of Object.entries(all)) {
+                    if (!(name in u)) continue;
+                    if (typeof v === 'number') {
+                        gl.uniform1f(u[name], v);
+                    } else {
+                        gl['uniform' + v.length + 'f'](u[name], ...v);
+                    }
+                }
+                if (u.u_normals) gl.uniform2fv(u.u_normals, NORMALS.flat());
+                ['u_atlas', 'u_depths'].forEach((name, i) => {if (u[name]) gl.uniform1i(u[name], i);});
+                if (u.u_count) {
+                    gl.uniform1i(u.u_count, levels.length);
+                    if (levels.length) gl.uniform1fv(u.u_levels, levels.map(v => v.to / 255));
+                }
+            },
+            corners = COLUMN.length / 4,
+            levels = SHADOW.on ? scene.levels ?? [] : [],
+            {shown} = scene;
+        
+        shadowPicture(parts, texels, Math.max(1, levels.length));
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        if (levels.length) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, it.fromLight);
+            gl.viewport(0, 0, texels, texels);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+            levels.forEach(({from, to, cells, meshes}, i) => {
+                gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, parts.depths, 0, i);
+                gl.clear(gl.DEPTH_BUFFER_BIT);
+                if (cells) {
+                    set(it.cellShadow, {u_grow:0, u_level:[from, to]});
+                    gl.bindVertexArray(parts.cellShape);
+                    gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, scene.cells);
+                }
+                if (meshes) {
+                    set(it.meshShadow, {u_level:[from, to]});
+                    gl.bindVertexArray(parts.meshShape);
+                    gl.drawArrays(gl.TRIANGLES, 0, scene.solids + scene.clears);
+                }
+            });
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+        
+        gl.viewport(0, canvas.height - ph, pw, ph);
+        gl.clearColor(...back);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, parts.depths);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, parts.atlas);
+        if (shown.cells) {
+            set(it.cell);
+            gl.bindVertexArray(parts.cellShape);
+            gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, shown.cells);
+        }
+        if (shown.solids) {
+            set(it.mesh);
+            gl.bindVertexArray(parts.meshShape);
+            gl.drawArrays(gl.TRIANGLES, 0, shown.solids);
+        }
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        if (dotPoints.n) {
+            set(it.dot);
+            gl.bindVertexArray(parts.dotShape);
+            gl.bindBuffer(gl.ARRAY_BUFFER, parts.dotBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, dotPoints.used(), gl.STREAM_DRAW);
+            gl.depthMask(false);
+            gl.drawArrays(gl.POINTS, 0, dotPoints.n);
+            gl.depthMask(true);
+        }
+        if (shown.clears) {
+            // (See-through ones: their far sides, seen through their near, left out)
+            set(it.mesh);
+            gl.bindVertexArray(parts.meshShape);
+            gl.enable(gl.CULL_FACE);
+            gl.cullFace(gl.BACK);
+            gl.frontFace(gl.CW);
+            gl.drawArrays(gl.TRIANGLES, scene.solids, shown.clears);
+            gl.disable(gl.CULL_FACE);
+        }
+        if (scene.lines) {
+            set(it.line);
+            gl.bindVertexArray(parts.lineShape);
+            gl.drawArrays(gl.TRIANGLES, 0, scene.lines);
+        }
+        gl.bindVertexArray(null);
+    };
+    
+    // What's left of what's damaged in the scene (as RenderKit.drawDamage), over it, on c
+    const drawBars = c => {
+        const cut = cutZ();
+        for (const {x, y, z, hp, of, always} of scene.bars) {
+            const zc = Math.min(z, cut), s = cam.size * scaleAt(zc);
+            if (!(hp < of || always) || s < 22) continue;
+            const [sx, sy] = worldToScreen(x + scene.x, y + scene.y, zc), w = s * 0.56, bh = Math.max(3, s * 0.06);
+            c.fillStyle = css('--grid');
+            c.fillRect(sx - w / 2, sy - bh / 2, w, bh);
+            c.fillStyle = css('--dmg');
+            c.fillRect(sx - w / 2, sy - bh / 2, w * Math.max(0, hp) / of, bh);
+        }
+    };
+    
+    /*  The cell seen at (sx, sy) on the screen, as View.drawnAt gives it: down the line from
+        the camera through it, the first cell's top (or side), or fixture, it meets. */
+    const pick = (sx, sy) => {
+        const cut = cutZ(), seen = game.gameMap.seenCells, fog = cfg.VISION.fog,
+            low = scene.zLow - 0.1, high = Math.min(cut, scene.zHigh + 0.05), STEP = 0.05;
+        let best = null;
+        for (let z = high; z >= low && !best; z -= STEP) {
+            const [wx, wy] = screenToWorld(sx, sy, z), c = pkg.hex.cellAtWorld(wx, wy), over = scene.portal?.get(pkg.cellKey(c.x, c.y)),
+                x = over ? over[0] : c.x, y = over ? over[1] : c.y;
+            if ((!fog || seen.has(pkg.cellKey(x, y))) && cellZ(x, y) >= z - 1e-6) best = {x, y, over:!!over, z};
+        }
+        for (const p of scene.prisms ?? []) {
+            for (let z = Math.min(cut, p.z1); z >= p.z0 && z > (best?.z ?? -Infinity); z -= STEP) {
+                const [wx, wy] = screenToWorld(sx, sy, z), px = wx - scene.x, py = wy - scene.y;
+                let inside = false;
+                for (let i = 0, j = p.foot.length - 1; i < p.foot.length; j = i++) {
+                    const [ax, ay] = p.foot[i], [bx, by] = p.foot[j];
+                    if ((ay > py) !== (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside;
+                }
+                if (inside) {
+                    best = {x:p.x, y:p.y, over:game.mapAt(p.x, p.y) !== game.gameMap, z};
+                    break;
+                }
+            }
+        }
+        return best && {x:best.x, y:best.y, over:best.over};
+    };
+    
+    // It failed: the canvas draws the board from then on (till the page is loaded again):
+    // better slower than not at all
+    const failed = err => {
+        console.error('WebGL board: it failed, so the board is drawn on the canvas', err);
+        S.it = false;
+        V.draw();
+    };
+    
+    // drawScene; if it fails, the canvas is to
+    const drawOrNot = (now, windows) => {
+        try {
+            return drawScene(now, windows);
+        } catch (err) {
+            failed(err);
+            return new Set();
+        }
+    };
+    
+    // ---- Turning it on, and seeing how it does ----
+    const on = () => {
+            if (!GL_BOARD.on) return false;
+            if (S.it === null) {
+                S.it = setUp();
+                if (!S.it) console.info('WebGL board: no WebGL2 here, so the board is drawn on the canvas');
+            }
+            return !!S.it;
+        },
+        drawnBefore = V.drawnAt,
+        
+        /*  Keeps how long a frame took (ms: what the page did, not the graphics card), and, if
+            the readout's on, says it, with how many a second there are while they follow on. */
+        measure = (t0, now) => {
+            const {frames, times} = meter, t = performance.now();
+            frames.push(t - t0);
+            if (now > meter.last && now - meter.last < 100) times.push(now - meter.last);
+            meter.last = now;
+            while (frames.length > 40) frames.shift();
+            while (times.length > 40) times.shift();
+            // (As far out as it goes: twice as far, with this)
+            cfg.ZOOM_MIN = on() ? Math.min(ZOOM_MIN_WAS, GL_BOARD.ZOOM_MIN) : ZOOM_MIN_WAS;
+            if (!GL_BOARD.readout) return;
+            const mean = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0,
+                {ctx} = V,
+                text = (on() ? 'WebGL' : 'Canvas') + ' (Shift+G)  ' + mean(frames).toFixed(1) + ' ms a frame' +
+                    (times.length ? ', ' + Math.round(1000 / mean(times)) + ' a second' : '') + ', ' + Math.round(cam.size) + ' px a hex' +
+                    (on() ? ', ' + scene.cells + ' cells, made in ' + meter.built.toFixed(1) + ' ms' : '');
+            ctx.save();
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const w = ctx.measureText(text).width + 16;
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(V.W - w - 8, V.H - 28, w, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(text, V.W - w / 2 - 8, V.H - 18);
+            ctx.restore();
+        },
+        
+        /*  From the console, hc.glBoard.bench(): how long a frame takes each way, ms, panning
+            about at each zoom, the graphics card's work waited for. */
+        bench = ({zooms = [140, 56, 30, 16, 8], frames = 40} = {}) => {
+            const was = {on:GL_BOARD.on, x:cam.x, y:cam.y, size:cam.size, following:V.following()}, out = [],
+                // (What waits for it: a bit of the board copied to a canvas that's read. Not
+                // the board's read itself: read often, a canvas is kept off the graphics card)
+                bit = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+            V.follow(false);
+            for (const size of zooms) {
+                const row = {'px a hex':size};
+                for (const gl of [false, true]) {
+                    GL_BOARD.on = gl;
+                    const took = [];
+                    for (let i = -5; i < frames; i++) {
+                        V.panTo(was.x + 2 * Math.sin(i / 6), was.y + 2 * Math.cos(i / 6), false, size);
+                        V.asked = false;
+                        const t0 = performance.now();
+                        V.render(t0);
+                        bit.drawImage(V.canvas, 0, 0, 1, 1);
+                        bit.getImageData(0, 0, 1, 1);
+                        if (i >= 0) took.push(performance.now() - t0);
+                    }
+                    took.sort((a, b) => a - b);
+                    row[gl ? 'WebGL' : 'Canvas'] = Number(took[took.length >> 1].toFixed(1));
+                    if (gl) Object.assign(row, {cells:scene.cells, 'made in':Number(meter.built.toFixed(1))});
+                }
+                out.push(row);
+            }
+            GL_BOARD.on = was.on;
+            V.panTo(was.x, was.y, false, was.size);
+            V.follow(was.following);
+            console.table(out);
+            return out;
+        };
+    
+    V.drawnAt = (sx, sy) => on() && scene.key ? pick(sx, sy) : drawnBefore(sx, sy);
+    window.addEventListener('keydown', e => {
+        if (e.key !== 'G' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input, textarea, select, [contenteditable]')) return;
+        GL_BOARD.readout = true;
+        pkg.settings.set('webglBoard', !GL_BOARD.on);
+        meter.frames.length = meter.times.length = 0;
+        V.draw();
+    }, true); // (Capture phase: before the app's own keys, see App.js)
+    
+    pkg.glBoard = {on, drawScene:drawOrNot, drawCells, region, measure, bench, scene, tiles, cells:CELLS, state:S};
+})(hc);

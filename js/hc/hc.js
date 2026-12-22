@@ -207,6 +207,13 @@
                 drawnTogetherFluidCoverageBand:0.15
             },
             
+            // The board's terrain and fixtures drawn with WebGL (Maynard, 12-21: see
+            // view/RenderGL.js), a preference (off, or without WebGL2, on the canvas);
+            // SIDE_SHADOWS, whether shadows fall on the sides of things; ZOOM_MIN, how far
+            // out it lets the board be zoomed; readout, whether how long frames take shows
+            // (once Shift+G's been pressed).
+            GL_BOARD:{on:true, SIDE_SHADOWS:true, ZOOM_MIN:8, readout:false},
+            
             // Open ground's grid lines (see RenderTerrain.drawTerrain): only in sight, and none zoomed
             // out past this (a hex this many px across), where they'd crowd the board.
             GRID_MIN_SIZE:12,

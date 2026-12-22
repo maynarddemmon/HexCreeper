@@ -196,7 +196,7 @@ test('the way down: a stair by a building in the town, a step at a time, through
     expect(r.tops[9]).toBe(stair[7]);
 });
 
-test('the undercroft\'s end of the bridge, seen from in front with the view off to its side, doesn\'t hide the piece there (Maynard, 12-21)', async ({page}) => {
+test('the undercroft\'s end of the bridge, seen from in front with the view off to its side, doesn\'t hide the piece there (Maynard, 12-21)', {tag:'@webgl'}, async ({page}) => {
     await page.setViewportSize({width:1000, height:700});
     await startGame(page, {realData:true});
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {

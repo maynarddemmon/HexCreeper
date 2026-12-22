@@ -107,7 +107,7 @@ test('pointing at a column names its solid, and says how high it is', async ({pa
         .toBeVisible();
 });
 
-test('a column is drawn in its solid\'s color (a little lighter for its height), not as plain ground', async ({page}) => {
+test('a column is drawn in its solid\'s color (a little lighter for its height), not as plain ground', {tag:'@webgl'}, async ({page}) => {
     await putTerrain(page, 2, 0, 'wall', 'rubble');
     await putTerrain(page, 2, -1, 'wall', 'boulder');
     await page.evaluate(() => {

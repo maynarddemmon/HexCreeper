@@ -224,8 +224,11 @@
             this one's (spill: see pieceOf): by hex.dirs, its spill where it has the same fluid
             on it (its main one), both covering at least joinLeast, else null; or null if none
             is. */
-        // (What's worked out for each cell in the drawing under way: see drawTerrain)
+        // (What's worked out for each cell in the drawing under way: see newSpills)
         frame = {joins:new Map(), weights:new Map(), pieces:new Map()},
+        // Forgets it: before the spills are drawn again, since they may have changed
+        // (drawTerrain, and RenderGL's scene)
+        newSpills = () => {for (const memo of Object.values(frame)) memo.clear();},
         joinsOf = (spill, x, y) => {
             const k = pkg.cellKey(x, y);
             if (frame.joins.has(k)) return frame.joins.get(k);
@@ -348,13 +351,16 @@
         /*  The piece of the shape what's spilled on cell (x, y) (spill: see spillOf) is part
             of, drawn together with the cells next to it (joins: see joinsOf): [[[x, y], ...],
             ...], rings (world units from its middle, cut to the cell; the field's outline,
-            traced over SPILL_GRID squares: see fieldRings), filled even-odd. Each kept. */
+            traced over SPILL_GRID squares: see fieldRings), filled even-odd. Each kept, so
+            it's the same (===) while the shape is. */
         pieces = new Map(),
         pieceOf = (spill, x, y, joins) => {
             const fk = pkg.cellKey(x, y);
             if (frame.pieces.has(fk)) return frame.pieces.get(fk);
             const [w, reach] = weightOf(x, y, spill, joins),
-                around = joins.map((j, e) => {
+                // (None, if it isn't drawn together with any after all: one next to a spill
+                // that's drawn as it was a moment ago, see RenderGL's turning teleporters)
+                around = (joins ?? NO_JOINS).map((j, e) => {
                     if (!j) return 0;
                     const [dx, dy] = pkg.hex.dirs[e];
                     return weightOf(x + dx, y + dy, j, joinsOf(j, x + dx, y + dy));
@@ -370,6 +376,20 @@
             frame.pieces.set(fk, v);
             return v;
         },
+        
+        /*  The pieces (see pieceOf) what's spilled on cell (x, y) (spill) is drawn with: its own,
+            then by hex.dirs those of the cells drawn together with it (a full one's, all of
+            its cell; null for the rest); or null if it's alone. */
+        piecesOf = (spill, x, y) => {
+            const joins = joinsOf(spill, x, y);
+            return joins && [pieceOf(spill, x, y, joins), ...joins.map((j, e) => {
+                if (!j) return null;
+                const [dx, dy] = pkg.hex.dirs[e];
+                return j.cover >= 1 ? FULL_PIECE : pieceOf(j, x + dx, y + dy, joinsOf(j, x + dx, y + dy));
+            })];
+        },
+        FULL_PIECE = [CORNERS],
+        NO_JOINS = [null, null, null, null, null, null],
         
         /*  The outline of where f (of a point from a cell's middle) is at least 0: closed
             rings, traced across SPILL_GRID squares SPILL_GRID_HALF out from the middle each
@@ -444,6 +464,40 @@
             9:[[0, 2]], 11:[[1, 2]], 12:[[1, 3]], 13:[[0, 1]], 14:[[3, 0]]
         },
         
+        /*  Of what's spilled on cell (x, y) (spill: see spillOf): above(e), whether the cell
+            across edge e stands higher than it, so it wicks up its side; facing(e), how that
+            edge faces the light (1 toward it, -1 away), or 0 if it's side on to it. */
+        spillSides = (spill, x, y) => {
+            const {game} = pkg.app, [ux, uy] = shadowDir(),
+                // (How high it lies, meters: the cell's ground and its depth)
+                level = (game.terrainAt(x, y)?.top ?? 0) / STEPS + spill.depth;
+            return {
+                above:e => {
+                    const [dx, dy] = pkg.hex.dirs[e],
+                        t = game.terrainAt(x + dx, y + dy);
+                    return game.isWallRecord(t) || !game.isHoleRecord(t) && (t?.top ?? 0) / STEPS > level + SPILL_LEVEL_EPS;
+                },
+                facing:e => {
+                    const [nx, ny] = NORMALS[e], lit = -(nx * ux + ny * uy);
+                    return Math.abs(lit) < 0.25 ? 0 : Math.sign(lit);
+                }
+            };
+        },
+        
+        /*  How what covers all of cell (x, y) (spill) is lit along each of its edges (see
+            drawSpill): 1 a highlight, -1 a shadow, 0 neither (side on to the light, or it's
+            drawn together with the next cell's: see pieceOf). */
+        fullSpillEdges = (spill, x, y) => {
+            const {above, facing} = spillSides(spill, x, y);
+            return pkg.hex.dirs.map(([dx, dy], e) => {
+                const way = facing(e);
+                if (!way) return 0;
+                const next = spillOf(pkg.app.game.seenTerrainAt(x + dx, y + dy));
+                if (next?.main === spill.main && next.cover >= joinLeast()) return 0;
+                return above(e) ? -way : way;
+            });
+        },
+        
         /*  Draws what's spilled on cell (x, y) (spill: see spillOf; key, its cell key) on its
             top (pts, its corners on the screen; (cx, cy), its middle; sk, a hex's size
             there, in px), alpha of it showing: as a blob of its color covering as much of
@@ -465,21 +519,8 @@
             const [ux, uy] = shadowDir(),
                 light = `rgba(255,255,255,${SPILL_SHADE})`,
                 dark = `rgba(0,0,0,${SPILL_SHADE})`,
-                game = pkg.app.game,
-                // (How high it lies, meters: the cell's ground and its depth)
-                level = (game.terrainAt(x, y)?.top ?? 0) / STEPS + spill.depth,
+                {above, facing} = spillSides(spill, x, y),
                 f = 1 - SPILL_EDGE / HEX_APOTHEM,
-                // Whether the cell across edge e stands higher than it (see above)
-                above = e => {
-                    const [dx, dy] = pkg.hex.dirs[e],
-                        t = game.terrainAt(x + dx, y + dy);
-                    return game.isWallRecord(t) || !game.isHoleRecord(t) && (t?.top ?? 0) / STEPS > level + SPILL_LEVEL_EPS;
-                },
-                // How edge e faces the light (1 toward it, -1 away), or 0 if it's side on to it
-                facing = e => {
-                    const [nx, ny] = NORMALS[e], lit = -(nx * ux + ny * uy);
-                    return Math.abs(lit) < 0.25 ? 0 : Math.sign(lit);
-                },
                 // The band along edge e, inside the cell
                 strip = e => {
                     const [ax, ay] = CORNERS[e], [bx, by] = CORNERS[(e + 1) % 6];
@@ -504,34 +545,25 @@
                     ctx.restore();
                     return;
                 }
-                for (let e = 0; e < 6; e++) {
-                    const way = facing(e);
-                    if (!way) continue;
-                    const [dx, dy] = pkg.hex.dirs[e],
-                        next = spillOf(game.seenTerrainAt(x + dx, y + dy));
-                    // (Not where it's drawn together with the next: see pieceOf)
-                    if (next?.main === spill.main && next.cover >= joinLeast()) continue;
+                fullSpillEdges(spill, x, y).forEach((way, e) => {
+                    if (!way) return;
                     ctx.beginPath();
                     strip(e);
-                    ctx.fillStyle = (above(e) ? -way : way) > 0 ? light : dark;
+                    ctx.fillStyle = way > 0 ? light : dark;
                     ctx.fill();
-                }
+                });
             } else {
                 // (Alone, a blob; drawn together with the cells next to it, its piece of the
                 // shape they make: see pieceOf)
-                const joins = joinsOf(spill, x, y),
-                    rings = joins ? pieceOf(spill, x, y, joins) : [blobOf(key, spill.cover)],
+                const joined = piecesOf(spill, x, y),
+                    rings = joined ? joined[0] : [blobOf(key, spill.cover)],
                     // (For its light and shade, the whole shape it's part of near it: its piece
                     // and those of the cells drawn together with it, each where it lies, a
                     // full one all of its cell; so there's none along an edge it runs on
                     // across, and what runs on across one is lit as one)
                     own = [[0, 0, rings]],
-                    whole = joins ? [...own, ...joins.map((j, e) => {
-                        if (!j) return null;
-                        const [dx, dy] = pkg.hex.dirs[e];
-                        return [NORMALS[e][0], NORMALS[e][1],
-                            j.cover >= 1 ? [CORNERS] : pieceOf(j, x + dx, y + dy, joinsOf(j, x + dx, y + dy))];
-                    }).filter(Boolean)] : own,
+                    whole = joined ? [...own, ...joined.slice(1).map((piece, e) => piece && [NORMALS[e][0], NORMALS[e][1], piece])
+                        .filter(Boolean)] : own,
                     path = (shapes, ox, oy) => {
                         for (const [mx, my, rs] of shapes) {
                             for (const ring of rs) {
@@ -562,7 +594,7 @@
                 ctx.clip('evenodd');
                 // (Where it touches an edge with higher ground across it, lit the other way:
                 // left out of its own light and shade, then a band along that edge)
-                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joins?.[e]);
+                const wicks = [0, 1, 2, 3, 4, 5].filter(e => facing(e) && above(e) && !joined?.[e + 1]);
                 ctx.save();
                 if (wicks.length) {
                     ctx.beginPath();
@@ -759,7 +791,7 @@
         drawTerrain = (cells, isKnown, inSight, src, shadows, record, now) => {
             if (!cells.length) return;
             // (Afresh: what's spilled may have changed)
-            for (const memo of Object.values(frame)) memo.clear();
+            newSpills();
             const s = cam.size,
                 W = V.W,
                 H = V.H,
@@ -1189,5 +1221,10 @@
         };
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
-    Object.assign(pkg.renderKit, {drawTerrain});
+    Object.assign(pkg.renderKit, {
+        drawTerrain,
+        // (For the WebGL board: see RenderGL.js)
+        spillOf, newSpills, piecesOf, drawSpill, fullSpillEdges, SPILL_EDGE, SPILL_EDGE_MIN_PX, SPILL_SHADE, topColor, quadKey, sameTerrain, RELIEF_TINT, RELIEF_TINT_MAX,
+        kindOf:t => t ? (game.mapAt(t.x, t.y) ?? game.gameMap).classOf(t) : 'ground'
+    });
 })(hc);

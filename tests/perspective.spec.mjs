@@ -80,7 +80,7 @@ test('in perspective, higher is drawn bigger, out from the middle of the view, a
     });
 });
 
-test('in perspective, a wall\'s side toward the middle shows, lit facing the light, shaded facing away', async ({page}) => {
+test('in perspective, a wall\'s side toward the middle shows, lit facing the light, shaded facing away', {tag:'@webgl'}, async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putTerrain(page, -3, 0, 'wall', 'stone_wall');
     // The light from the left (shadows fall to the right)
@@ -98,7 +98,7 @@ test('in perspective, a wall\'s side toward the middle shows, lit facing the lig
     expect(sum(lit)).not.toBe(sum(top));
 });
 
-test('in perspective, a wall covers what\'s behind it, and the pointer picks what\'s drawn: the wall, a far rim', async ({page}) => {
+test('in perspective, a wall covers what\'s behind it, and the pointer picks what\'s drawn: the wall, a far rim', {tag:'@webgl'}, async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putTerrain(page, -3, 0, 'hole', 'pit');
     await perspective(page);
@@ -134,7 +134,7 @@ test('in perspective, a piece is drawn on its cell\'s top, and between two cells
     expect(between[0]).toBeCloseTo(g.mid[0] + 0.5 * g.s * scale(g, 1), 6);
 });
 
-test('in perspective, what\'s on a cell is drawn with it, so a wall in front of it covers it', async ({page}) => {
+test('in perspective, what\'s on a cell is drawn with it, so a wall in front of it covers it', {tag:'@webgl'}, async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     await putFixture(page, 4, 0, 'heal', {magnitude:1});
     await perspective(page);
@@ -148,7 +148,7 @@ test('in perspective, what\'s on a cell is drawn with it, so a wall in front of 
     expect(drawn.rgb).toEqual(wallColor);
 });
 
-test('in perspective, a cell out of sight is dimmed, its sides too', async ({page}) => {
+test('in perspective, a cell out of sight is dimmed, its sides too', {tag:'@webgl'}, async ({page}) => {
     // A wall far from your pieces, seen once, the camera by it
     await putTerrain(page, 23, 0, 'wall', 'stone_wall');
     await page.evaluate(() => {
@@ -273,7 +273,7 @@ test('in perspective, walls go up to the ceiling, cut off a fifth of the camera\
     })).toEqual([[0, true, true, true, true], [0, true, true, true, true], [0, true, true, true, false], true, 3]);
 });
 
-test('in perspective, a wall\'s top is a cut face, darker than its solid\'s color, and so is open ground where it\'s cut off', async ({page}) => {
+test('in perspective, a wall\'s top is a cut face, darker than its solid\'s color, and so is open ground where it\'s cut off', {tag:'@webgl'}, async ({page}) => {
     await putTerrain(page, 3, 0, 'wall', 'stone_wall');
     // Open ground 3 m up: cut off zoomed all the way in (at about 2.2 m), not at 56 px
     await putTop(page, 0, 2, 30);

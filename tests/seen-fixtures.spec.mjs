@@ -102,7 +102,7 @@ test('the fixtures as last seen are saved', async ({page}) => {
     expect(r).toEqual([true, ['shut'], ['open'], null, 'broken_door']);
 });
 
-test('drawn as last seen: out of sight, the door opened there is drawn as it was, shut', async ({page}) => {
+test('drawn as last seen: out of sight, the door opened there is drawn as it was, shut', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), V = hc.view,
             // (The pixels round (2, 0)'s middle, as one string)

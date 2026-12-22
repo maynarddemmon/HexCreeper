@@ -9,7 +9,7 @@
         V = pkg.view,
         {
             game, cam, css, worldToScreen, screenToWorld, scaleAt, cellZ, heightOf, cutZ, focusZ,
-            cellCenter, cellCorners, inView, addCellPath, strokeRegion, sameCell, draw, fillCell
+            cellCenter, cellCorners, inView, addCellPath, strokeRegion, sameCell, fillCell
         } = V,
         
         {
@@ -384,6 +384,7 @@
         path, links, pieces and effects. */
     V.render = (now) => {
         V.rafPending = false;
+        const t0 = performance.now();
         turning.on = turning.bubbles = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
@@ -405,15 +406,17 @@
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
         if (game.effects.length || game.motions.length || panning || focusing) {
-            draw();
+            V.again();
         } else if ((turning.on || turning.bubbles) && !turning.timer) {
             // (Turning teleporters or bubbles on running water on the screen: drawn again,
             // but no oftener than their FRAME_MS)
             turning.timer = setTimeout(() => {
                 turning.timer = null;
-                draw();
+                V.again();
             }, turning.on ? TELEPORTER.FRAME_MS : pkg.cfg.BUBBLES.FRAME_MS);
         }
+        
+        pkg.glBoard?.measure(t0, now);
         
         // (What's copied from it, again: see View.rendered)
         for (const f of V.rendered) f(now);
@@ -460,8 +463,10 @@
             const marks = V.marks;
             V.marks = new Map();
             try {
-                drawTerrain(cells.filter(q => isKnown(q.x, q.y)), isKnown, inSight, game.gameMap,
-                    SHADOW.on && size >= SHADOW.minSize, false, now);
+                const known = cells.filter(q => isKnown(q.x, q.y));
+                if (!pkg.glBoard?.drawCells(c, known, now)) {
+                    drawTerrain(known, isKnown, inSight, game.gameMap, SHADOW.on && size >= SHADOW.minSize, false, now);
+                }
                 for (const p of game.nearPieces()) {
                     if (!there.has(game.key(p.x, p.y)) || (p.owner !== 'player' && !game.over && !inSight(p.x, p.y))) continue;
                     const [sx, sy] = cellCenter(p.x, p.y);
@@ -480,7 +485,10 @@
             shift = through?.move ?? [0, 0],
             {W , H}= V,
             s = cam.size,
-            visible = screenCells(),
+            // (With the WebGL board, the terrain, and that seen through bridges, is drawn by
+            // it: see RenderGL.js)
+            gl = pkg.glBoard?.on(),
+            visible = gl ? [] : screenCells(),
             
             // Fog of war: sight is null when it's off. Enemies show only on cells in sight,
             // until the game is over, when they all show, to see what came for you.
@@ -677,11 +685,11 @@
                 hoverMove = {moves:[[sel.id, jump.x, jump.y]]};
                 ghost = hoverMove.moves;
             }
-            // Where the hovered move lands: harm cells go red, heal cells bright green;
-            // a jump that would hurt (see Movement.jumpDamage), red
+            // Where the hovered move lands: harm cells go red, heal cells bright green (a
+            // feature, a door or a bridge, has no color of its own for it); a jump that would hurt (see Movement.jumpDamage), red
             if (hoverMove) for (const [, x, y] of hoverMove.moves) {
                 const type = game.fixtureAt(x, y)?.type;
-                if (type) fillCell(x, y, '--' + type + '-hover');
+                if (type && type !== pkg.FIXTURE_FEATURE) fillCell(x, y, '--' + type + '-hover');
             }
             if (jump && game.jumpDamage(sel, jump.x, jump.y) > 0) fillCell(jump.x, jump.y, '--harm-hover');
             // Show every enemy a group attack would hit
@@ -693,11 +701,13 @@
         // Background: the base surface's color (the map's, or plain), or with fog of war,
         // the fog, with the cells you know drawn over it (see drawTerrain)
         const floorColor = game.baseSurface(src)?.fillColor || '--bg';
-        ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
-        ctx.fillRect(0, 0, W, H);
-        if (sight) {
-            ctx.fillStyle = css('--fog');
+        if (!gl) {
+            ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
             ctx.fillRect(0, 0, W, H);
+            if (sight) {
+                ctx.fillStyle = css('--fog');
+                ctx.fillRect(0, 0, W, H);
+            }
         }
         
         // The terrain, far to near, with what's on each cell and its marks, with shadows
@@ -709,7 +719,10 @@
         // drawWithNear)
         if (!through) marksHere = new Map(V.marks);
         const shadows = SHADOW.on && s >= SHADOW.minSize;
-        if (win?.near.length) {
+        if (gl) {
+            if (!win) glMarks = pkg.glBoard.drawScene(now, windowsNow());
+            for (const k of glMarks) V.marks.delete(k);
+        } else if (win?.near.length) {
             drawWithNear(known, win.near, through, isKnown, inSight, src, shadows, now);
         } else {
             drawTerrain(known, isKnown, inSight, src, shadows, true, now);
@@ -1117,6 +1130,9 @@
     // drawn again through a bridge (see drawWithNear)
     let marksHere = null;
     
+    // The keys of the cells whose marks the WebGL board drew (see RenderGL.js)
+    let glMarks = new Set();
+    
     /*  The cells on this side that may lean over where the other side of a bridge is drawn,
         in cells (see windowsNow), in perspective, to draw among what's drawn there (see
         drawWithNear), [[x, y], ...]: those not where the other side of a bridge is drawn
@@ -1213,12 +1229,18 @@
             bridges = [...game.gameMap.bridges.byId.values()].filter(b => b.twin)
                 .map(b => ({b, seers:from.get(b) ?? [], front:players.some(p => acrossOf(b, p.x, p.y) >= 1)}))
                 .filter(w => w.seers.length || w.front),
-            onScreen = bridges.length ? screenCells() : [],
-            key = [onScreen.length, onScreen[0]?.x, onScreen[0]?.y, onScreen.at(-1)?.x, onScreen.at(-1)?.y,
+            // (With the WebGL board, over what its scene covers, the same while the view's in
+            // it: listing every cell on the screen each time the camera moved was most of a
+            // frame zoomed out, Maynard's times, 12-21)
+            region = pkg.glBoard?.on() ? pkg.glBoard.region() : null,
+            seen = game.gameMap.seenCells,
+            onScreen = !bridges.length || region ? [] : screenCells(),
+            key = [region?.join(), bridges.length, onScreen.length, onScreen[0]?.x, onScreen[0]?.y, onScreen.at(-1)?.x, onScreen.at(-1)?.y,
                 game.gameMap.id, game.world.version].join();
         if (from !== windowsKept.from || direct !== windowsKept.direct || key !== windowsKept.key) {
             const portal = new Map(),
                 windows = [];
+            if (region && bridges.length) onScreen.push(...pkg.hex.visibleCells(...region));
             for (const {b, seers, front} of bridges) {
                 const [mx, my] = b.move,
                     row = new Set(b.cells.map(c => game.key(c.x, c.y))),
@@ -1236,9 +1258,11 @@
                 if (cells.length) {
                     const base = levelOf(b);
                     windows.push({
-                        b, cells, loops:outlineOf(cells), base, raised:cells.filter(([x, y]) => heightOf(x + mx, y + my) !== base),
+                        b, cells, loops:outlineOf(cells), base,
+                        raised:cells.filter(([x, y]) => heightOf(x + mx, y + my) !== base &&
+                            (!region || !sight || seen.has(game.key(x + mx, y + my)))),
                         shows:new Set(cells.map(([x, y]) => game.key(x + mx, y + my))),
-                        near:nearWindow(cells, portal, base)
+                        near:region ? [] : nearWindow(cells, portal, base)
                     });
                 }
             }

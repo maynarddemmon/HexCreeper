@@ -120,7 +120,7 @@ test('your core walks across a bridge over a chasm, and Go to routes over it', a
     expect(r).toMatchObject({first:[1, 0], last:[3, 0], route:true});
 });
 
-test('drawn: a deck across its cell from its low end\'s edge to its high end\'s, at their heights; what stands on it on it; kept for the pointer; its shadow on what\'s under it', async ({page}) => {
+test('drawn: a deck across its cell from its low end\'s edge to its high end\'s, at their heights; what stands on it on it; kept for the pointer; its shadow on what\'s under it', {tag:'@webgl'}, async ({page}) => {
     // (A bridge 1 m up over a chasm at 2, and one 1 m over water at 4, the water's surface at 0)
     const r = await laid(page, {holes:[2], tops:[[4, -5, {water:500}]], ramps:[[2, 'stone_bridge', WEST, 10, 10], [4, 'wooden_bridge', WEST, 10, 10]]}, (g, at) => {
         const V = hc.view, [x, y] = at(2), [wx, wy] = at(4),
@@ -130,14 +130,15 @@ test('drawn: a deck across its cell from its low end\'s edge to its high end\'s,
                 V.render(performance.now());
             };
         draw();
-        // (Its deck's corners, as kept for the pointer: four, at 1 m)
-        const {buf, off, n} = V.drawn, decks = [];
-        for (let i = 0; i < n; i++) {
-            const o = off[i];
-            if (buf[o] === x && buf[o + 1] === y && buf[o + 3] === 4) decks.push([...buf.slice(o + 4, o + 12)]);
-        }
-        const corners = hc.renderKit.deckCorners(g.rampAt(x, y)),
-            expected = corners.map(([cx, cy, z]) => V.worldToScreen(cx, cy, z)).flat(),
+        // (Its deck's corners, in the scene as it was made: four, at 1 m; and where they're on
+        // the screen, a little in from each, they're the deck's to the pointer)
+        const corners = hc.renderKit.deckCorners(g.rampAt(x, y)), {scene} = hc.glBoard,
+            decks = scene.prisms.filter(p => p.x === x && p.y === y).map(p => p.foot.map(([fx, fy]) => [fx + scene.x, fy + scene.y])),
+            [mx, my] = hc.hex.center(x, y),
+            seen = corners.map(([cx, cy, z]) => {
+                const [px, py] = V.worldToScreen(mx + (cx - mx) * 0.85, my + (cy - my) * 0.85, z);
+                return V.drawnAt(px, py);
+            }),
             [sx, sy] = V.cellCenter(x, y),
             // (Just past its side the light's way, on the water under the other: shaded, with
             // shadows on)
@@ -150,7 +151,8 @@ test('drawn: a deck across its cell from its low end\'s edge to its high end\'s,
         const lit = pixel();
         return {
             stands:[V.standZ(x, y), V.cellZ(x, y) < 0],
-            deck:decks.some(dk => dk.every((v, i) => Math.abs(v - expected[i]) < 0.5)),
+            deck:decks.some(dk => dk.every(([dx, dy], i) => Math.hypot(dx - corners[i][0], dy - corners[i][1]) < 0.01)) &&
+                seen.every(q => q?.x === x && q.y === y),
             pointer:V.drawnAt(sx, sy)?.x === x,
             shadow:shaded < lit
         };

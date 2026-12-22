@@ -405,7 +405,7 @@ test('an enemy on the other map sees your piece through the face, and comes at i
     expect(r.hurt).toBe(true);
 });
 
-test('from in front, a bridge\'s row is drawn as the way through, all of it, though nothing\'s seen through it; from behind, it isn\'t', async ({page}) => {
+test('from in front, a bridge\'s row is drawn as the way through, all of it, though nothing\'s seen through it; from behind, it isn\'t', {tag:'@webgl'}, async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), {a, ab} = br, seenThrough = g.seenThrough,
@@ -437,7 +437,7 @@ test('from in front, a bridge\'s row is drawn as the way through, all of it, tho
     expect(r.behind).toBe(0);
 });
 
-test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles, not the Caverns\'', async ({page}) => {
+test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles, not the Caverns\'', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
@@ -480,7 +480,7 @@ test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles
     expect(r.brown).toBe(r.here);
 });
 
-test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Caverns shows as never seen, not the Caverns behind its row, however far; what you have, dimmed', async ({page}) => {
+test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Caverns shows as never seen, not the Caverns behind its row, however far; what you have, dimmed', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game, V = hc.view;
         hc.cfg.VISION.fog = true;

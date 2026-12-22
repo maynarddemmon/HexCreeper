@@ -61,7 +61,7 @@ test.describe('fog of war', () => {
         expect(r).toEqual({inSight:false, seen:true, neverSeen:false});
     });
     
-    test('a squad you can see but that\'s off the board has a red arrow at the edge, pointing at its leader', async ({page}) => {
+    test('a squad you can see but that\'s off the board has a red arrow at the edge, pointing at its leader', {tag:'@webgl'}, async ({page}) => {
         // The canvas's color where the arrow for cell (x, y) goes: at the edge of the
         // board (below the header, which lies over it), 22px in, towards it
         // from the middle (see Render.js).
@@ -123,7 +123,7 @@ test.describe('fog of war', () => {
         expect(await arrowColor(1, -2)).toBe(RED);
     });
     
-    test('an enemy\'s link to a piece out of sight shows as a stub, either way round', async ({page}) => {
+    test('an enemy\'s link to a piece out of sight shows as a stub, either way round', {tag:'@webgl'}, async ({page}) => {
         // The canvas's color a third of the way from the cell (x, y) to (x + 1, y)
         const colorAt = async (x, y) => {
             const [ax, ay] = await cellOnPage(page, x, y), [bx, by] = await cellOnPage(page, x + 1, y);
@@ -181,7 +181,7 @@ test('a map sets the vision radius; fog of war can be turned off in hc.cfg', asy
     })).toBe(null);
 });
 
-test('grid lines round open ground show only in sight, and none zoomed out past GRID_MIN_SIZE', async ({page}) => {
+test('grid lines round open ground show only in sight, and none zoomed out past GRID_MIN_SIZE', {tag:'@webgl'}, async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     // The color on the line between cells (20, 0) and (21, 0), seen once (in the middle of the
@@ -211,7 +211,7 @@ test('grid lines round open ground show only in sight, and none zoomed out past 
     expect(near(far.line, far.inside)).toBe(true);
 });
 
-test('out of sight, a feature is dimmed all over, its outline too, where it leans past its cell in perspective', async ({page}) => {
+test('out of sight, a feature is dimmed all over, its outline too, where it leans past its cell in perspective', {tag:'@webgl'}, async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await steepPerspective(page);
@@ -248,7 +248,7 @@ test('out of sight, a feature is dimmed all over, its outline too, where it lean
     expect(dim.ring).toBeLessThan(0.6 * lit.ring);
 });
 
-test('a white arrow at the edge points to the map\'s origin while it\'s off the board', async ({page}) => {
+test('a white arrow at the edge points to the map\'s origin while it\'s off the board', {tag:'@webgl'}, async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     const colorAt = (x, y) => page.evaluate(([x, y]) => {

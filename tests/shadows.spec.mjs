@@ -38,7 +38,7 @@ test('the light comes from init.json5\'s "shadow"', async ({page}) => {
     })))).toEqual([true, ['angle', 'color', 'length', 'minSize'], true]);
 });
 
-test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known', async ({page}) => {
+test('shadows at any zoom (past minSize too, which is the canvas\'s: Maynard, 12-21); none on a cell that isn\'t known', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
         Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2, minSize:12});
@@ -57,10 +57,10 @@ test('zoomed out past minSize, no shadows; and none on a cell that isn\'t known'
     expect(unseen.on).toBe(unseen.off);
     await page.evaluate(() => {hc.view.cam.size = 10;});
     const zoomedOut = await brightness(page, 40, 0, 1.15);
-    expect(zoomedOut.on).toBe(zoomedOut.off);
+    expect(zoomedOut.on).toBeLessThan(zoomedOut.off);
 });
 
-test('with the light above, a solid casts a shadow on the floor below it, and a hole one into it from its top rim', async ({page}) => {
+test('with the light above, a solid casts a shadow on the floor below it, and a hole one into it from its top rim', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
         // A light straight above (whatever init.json5 has), a wall's shadow about half a
@@ -85,7 +85,7 @@ test('with the light above, a solid casts a shadow on the floor below it, and a 
     expect(bottom.on).toBe(bottom.off);
 });
 
-test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer than a column\'s', async ({page}) => {
+test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer than a column\'s', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
         // A light straight above, a shadow a fifth of a hex a meter: the wall's about a hex
@@ -104,7 +104,7 @@ test('a shadow is as long as what casts it is high: a wall\'s (as drawn) longer 
     expect(column.on).toBe(column.off);
 });
 
-test('a wall\'s shadow is as long as it\'s drawn: shorter zoomed in, where the board\'s cut off lower', async ({page}) => {
+test('a wall\'s shadow is as long as it\'s drawn: shorter zoomed in, where the board\'s cut off lower', {tag:'@webgl'}, async ({page}) => {
     await steepPerspective(page);
     await page.evaluate(() => {
         const g = hc.app.game;
@@ -132,7 +132,7 @@ test('Shadows is a preference in Settings', async ({page}) => {
     })).toEqual([false, false]);
 });
 
-test('a feature casts a shadow as long as it\'s high', async ({page}) => {
+test('a feature casts a shadow as long as it\'s high', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, F = hc.fixtures;
         // A light straight above, a shadow a fifth of a hex a meter: a post 3 m high casts
@@ -157,7 +157,7 @@ test('a feature casts a shadow as long as it\'s high', async ({page}) => {
     expect(above.on).toBe(above.off);
 });
 
-test('a tapered feature\'s shadow tapers too', async ({page}) => {
+test('a tapered feature\'s shadow tapers too', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, F = hc.fixtures;
         // A light straight above, a shadow a fifth of a hex a meter: a post and a cone, each

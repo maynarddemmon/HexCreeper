@@ -403,7 +403,7 @@ test('Shift with ▸ / ▾ opens or closes what\'s in it too, all the way down (
     await expect(shown(ids.sack)).toHaveCount(0);
 });
 
-test('the hexes are drawn by the board\'s drawing, the camera over the piece, without its marks (Maynard, 12-19); which way each is, outside it; its tooltip what the status says of its cell', async ({page}) => {
+test('the hexes are drawn by the board\'s drawing, the camera over the piece, without its marks (Maynard, 12-19); which way each is, outside it; its tooltip what the status says of its cell', {tag:'@webgl'}, async ({page}) => {
     await setUp(page);
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),

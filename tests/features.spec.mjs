@@ -269,7 +269,7 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
         hc.view.mode?.id === 'attack'])).toEqual([1, false]);
 });
 
-test('a damaged feature shows its HP bar', async ({page}) => {
+test('a damaged feature shows its HP bar', {tag:'@webgl'}, async ({page}) => {
     await putFixture(page, 1, 0, 'wall', {hp:1});
     await putFixture(page, 0, 1, 'wall');
     const colors = await page.evaluate(() => {
@@ -598,7 +598,7 @@ const redAt = (page, cx, cy, points) => page.evaluate(([cx, cy, points]) => {
     });
 }, [cx, cy, points]);
 
-test('a feature is drawn standing as high as its height, its top where it\'s as high', async ({page}) => {
+test('a feature is drawn standing as high as its height, its top where it\'s as high', {tag:'@webgl'}, async ({page}) => {
     // A red post 4 m high, three cells out from the middle of the view (leaning out, as
     // the board's drawn in perspective: its top over the cell beyond)
     await steepPerspective(page);
@@ -619,7 +619,7 @@ test('a feature is drawn standing as high as its height, its top where it\'s as 
     expect(await redAt(page, 1, 0, points)).toEqual([false, true]);
 });
 
-test('a tapered feature is drawn whole: its sides leaning back from the camera too', async ({page}) => {
+test('a tapered feature is drawn whole: its sides leaning back from the camera too', {tag:'@webgl'}, async ({page}) => {
     // A red cone a cell across and 1.5 m high, two cells out from the middle of the view:
     // its point leans out (as the board's drawn in perspective) less than it's wide, so
     // looking down on it its far sides show, over its far edge.
@@ -633,7 +633,7 @@ test('a tapered feature is drawn whole: its sides leaning back from the camera t
     expect(await redAt(page, 0, 0, far)).toEqual([true, true]);
 });
 
-test('a shut door is drawn as a thin box along the wall it\'s in: across its facing', async ({page}) => {
+test('a shut door is drawn as a thin box along the wall it\'s in: across its facing', {tag:'@webgl'}, async ({page}) => {
     // Seen from above (in the middle of the view): its top along directions 2 and 5 from
     // it (facing 0), not 0 and 3; facing 1, along 3 and 0.
     await putDoor(page);

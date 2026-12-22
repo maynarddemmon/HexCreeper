@@ -510,12 +510,16 @@
         /*  How what lies on a cell's ground (g: see Items.js) is drawn (Maynard, 12-13):
             {shadows ([{alpha, points}]: what casts them, see shadowShape, and how strong,
             of 1), under (draws what lies flat, the heap, once: the shadows fall on it,
-            Maynard, 12-18), draw (draws the rest, but not its shadows: see drawGround)}.
+            Maynard, 12-18), draw (draws the rest, but not its shadows: see drawGround; with
+            true, only what lies flat), stands (what stands up, coins and pyramids,
+            for the WebGL board to make: see RenderGL.addStands: {coins ({h, foot}), color},
+            or {pyramids (see pyramidsShape)})}.
             What has no groundIcon is a heap of its icons lying flat (see drawHeap) at the
             first of HEAP_SPOTS nothing else is at: as many of each icon as
             groundIconCount of how many have it (see Items.groundIcons' flat), the most
             on top, each scattered and turned the same way every time, by its cell; on a
-            cell drawn smaller than HEAP_MIN_SIZE, the diamond. Each
+            cell seen smaller than HEAP_MIN_SIZE (seen: how big it is, px, if it's not as
+            it's drawn now), the diamond. Each
             group of what's drawn the same way (see Items.groundIcons) at its position (0
             its middle, 1 to 6 GROUND_REACH of the way to each of its corners, from the
             top round to the right): its one picture, once it's loaded; else its shape,
@@ -524,7 +528,7 @@
             each with its shadow; the rest a row from
             there toward the cell's middle (ROW_STEP apart, the first on top: what has
             only a picture). If anything there has none, a diamond in its top left. */
-        planGround = g => {
+        planGround = (g, seen = sizeAt(g.x, g.y)) => {
             const s = sizeAt(g.x, g.y),
                 [wx, wy] = pkg.hex.center(g.x, g.y),
                 shadows = [],
@@ -550,11 +554,10 @@
                     own = !pic && (shape === 'coins' || shape === 'pyramid') && m?.sprite &&
                         spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
                 if (shape === 'coins' && !pic) {
-                    if (!own) {
-                        const {h, foot} = coinsShape([px, py], marks);
-                        shadows.push({alpha:1, points:foot.map(([fx, fy]) => [wx + fx, wy + fy, h])});
-                    }
-                    stacks.push(() => drawCoins(g.x, g.y, [px, py], marks, s));
+                    const coins = own ? null : coinsShape([px, py], marks);
+                    if (coins) shadows.push({alpha:1, points:coins.foot.map(([fx, fy]) => [wx + fx, wy + fy, coins.h])});
+                    stacks.push(Object.assign(() => drawCoins(g.x, g.y, [px, py], marks, s),
+                        {stands:coins && {coins, color:dataColor(m.color, '--coin')}}));
                     continue;
                 }
                 if (shape === 'pyramid' && !pic) {
@@ -569,7 +572,7 @@
                     for (const q of laid) {
                         shadows.push({alpha:1, points:[...q.foot.map(([fx, fy]) => [wx + fx, wy + fy, 0]), [wx + q.x, wy + q.y, q.h]]});
                     }
-                    stacks.push(() => drawPyramids(g.x, g.y, laid, s));
+                    stacks.push(Object.assign(() => drawPyramids(g.x, g.y, laid, s), {stands:{pyramids:laid}}));
                     continue;
                 }
                 if (pic) {
@@ -585,7 +588,7 @@
                 }
             }
             // (The heap: each icon there, the fewest first, so what there's most of is on top)
-            const small = s < HEAP_MIN_SIZE,
+            const small = seen < HEAP_MIN_SIZE,
                 spot = groundSpot(HEAP_SPOTS.find(at => !icons.some(i => (i.position ?? 0) === at)) ?? 0),
                 heap = small ? [] : [...flat].reverse().flatMap(f => Array(f.marks).fill(f.icon)).slice(-HEAP_MAX)
                     .map(icon => ({
@@ -596,15 +599,15 @@
                     if (!heaped && heap.length) drawHeap(g.x, g.y, spot, heap);
                     heaped = true;
                 },
-                draw = () => {
+                draw = (lying = false) => {
                     ctx.lineWidth = itemLine(s);
                     for (const {draws} of rows.values()) {
                         for (let i = draws.length - 1; i >= 0; i--) draws[i]();
                     }
-                    for (const d of stacks) d();
+                    for (const d of stacks) if (!lying || !d.stands) d();
                     if (plain || (small && flat.length)) drawDiamond(cx, cy, s);
                 };
-            return {shadows, under, draw};
+            return {shadows, under, draw, stands:stacks.map(d => d.stands).filter(Boolean)};
         },
         
         /*  The diamond on a cell's ground, drawn s px across, its middle at (cx, cy), for
@@ -631,8 +634,9 @@
             planGround), with its shadows on the
             ground under it first, merged (see fillShades), unless shaded (they're drawn
             already, with the cell's: see RenderTerrain.drawTerrain); none if shadows are
-            off, or the cell's drawn smaller than SHADOW.minSize. */
-        drawGround = (g, shaded = false, plan = planGround(g)) => {
+            off, or the cell's drawn smaller than SHADOW.minSize. flat: only what lies flat,
+            not the coins and debris (the WebGL board has those as meshes). */
+        drawGround = (g, shaded = false, plan = planGround(g), flat = false) => {
             // (What lies flat first, if it isn't yet: the shadows fall on it)
             plan.under();
             if (!shaded) {
@@ -642,7 +646,7 @@
                     fillShades(shapes, ([px, py]) => worldToScreen(px, py, z), SHADOW.color);
                 }
             }
-            plan.draw();
+            plan.draw(flat);
         },
         
         /*  The shadows of what lies on a cell's ground (g; plan, if it's planned: see
@@ -1048,6 +1052,6 @@
     // (What the other files of the board's drawing use: see pkg.renderKit)
     Object.assign(pkg.renderKit, {
         footprintsOf, drawTeleporter, drawFixture, drawGround, planGround, groundShadows, fillShades, deckCorners, drawDeck,
-        pyramidLayout
+        pyramidLayout, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
     });
 })(hc);

@@ -102,7 +102,7 @@ test('clouds are saved with their maps', async ({page}) => {
     expect(r).toEqual({healing_spores:1.5});
 });
 
-test('a cloud in sight is drawn as a haze, and pointing at it says what it does', async ({page}) => {
+test('a cloud in sight is drawn as a haze, and pointing at it says what it does', {tag:'@webgl'}, async ({page}) => {
     // (The color drawn in the middle of an empty cell, with and without a dense cloud)
     const color = () => page.evaluate(() => {
         const V = hc.view;

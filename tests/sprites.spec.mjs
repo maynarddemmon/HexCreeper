@@ -82,7 +82,7 @@ test('a picture is made the size it\'s drawn at (in steps), halving down from th
     expect(r.big).toEqual(['HTMLImageElement', 512]);
 });
 
-test('a picture made bigger after a smaller one is as sharp as if it were made first: from a half at least its size', async ({page}) => {
+test('a picture made bigger after a smaller one is as sharp as if it were made first: from a half at least its size', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(async () => {
         const path = 'creature/goblin_1';
         hc.sprites.get(path, 64);
@@ -114,7 +114,7 @@ test('a picture made bigger after a smaller one is as sharp as if it were made f
     expect(r.most).toBeLessThanOrEqual(2);
 });
 
-test('a token shows its species\' picture inside its border; without one, or if it can\'t be loaded, it\'s as it was', async ({page}) => {
+test('a token shows its species\' picture inside its border; without one, or if it can\'t be loaded, it\'s as it was', {tag:'@webgl'}, async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(async loaded => {
         const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), error = console.error;
@@ -153,7 +153,7 @@ test('a token shows its species\' picture inside its border; without one, or if 
     expect(r.missing).toBe(1);
 });
 
-test('a greyscale picture colored: its body\'s grey the color, darker greys darker, lighter ones lighter; its shape as it was', async ({page}) => {
+test('a greyscale picture colored: its body\'s grey the color, darker greys darker, lighter ones lighter; its shape as it was', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(async () => {
         const path = 'decals/puddle_0';
         hc.sprites.get(path, 64);

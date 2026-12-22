@@ -79,7 +79,7 @@ test('a drink takes no more than a font has; dry, it\'s no source; it fills back
     expect(r).toEqual([20, 0, 0, 'nowhere', 3, 250]);
 });
 
-test('a font\'s holy water is drawn on its top, and the pointer says how much it holds; it\'s saved', async ({page}) => {
+test('a font\'s holy water is drawn on its top, and the pointer says how much it holds; it\'s saved', {tag:'@webgl'}, async ({page}) => {
     await putFixture(page, 0, -2, 'font');
     // (The color drawn in the middle of its top, full and dry)
     const color = () => page.evaluate(() => {

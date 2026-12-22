@@ -342,7 +342,7 @@ const brightness = (page, x, y, fx, fy) => page.evaluate(([x, y, fx, fy]) => {
     return {on, off};
 }, [x, y, fx, fy]);
 
-test('with the light above, a rise\'s shadow falls into the cell below it', async ({page}) => {
+test('with the light above, a rise\'s shadow falls into the cell below it', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.25, minSize:12});
         hc.cfg.VISION.fog = false;

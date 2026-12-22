@@ -87,8 +87,10 @@ const hashString = str => {
     Requests to other origins (e.g. the Font Awesome CDN
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
-    the tests don't change with it; and the maps are flat (no relief) unless realData. */
-export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false} = {}) => {
+    the tests don't change with it; and the maps are flat (no relief) unless realData.
+    WebGL draws the board only for tests tagged @webgl (those that look at it: Maynard,
+    12-21), or with webgl: without a graphics card it's slow; for the rest the canvas does. */
+export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false, webgl = test.info().tags.includes('@webgl')} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
     page.on('console', msg => {
@@ -147,6 +149,15 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
     }, hashString(test.info().titlePath.join(' > ')));
+    // Without WebGL2, so the canvas draws the board (as for a browser without it), unless webgl
+    if (!webgl) {
+        await page.addInitScript(() => {
+            const {getContext} = HTMLCanvasElement.prototype;
+            HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+                return kind === 'webgl2' ? null : getContext.call(this, kind, ...args);
+            };
+        });
+    }
     if (skipHelp) await page.addInitScript(() => {localStorage.setItem('hc.helpSeen', 'true');});
     // Straight into the game, without the map's brief or creating TEST_CHARACTER (see App's
     // quickStart), unless the test is of those.

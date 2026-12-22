@@ -36,6 +36,12 @@
         },
         
         draw = () => {
+            // (What's drawn may have changed, not only the time: see RenderGL.js)
+            V.asked = true;
+            again();
+        },
+        // Draws the board again, only for the time (what's moving on it) or the camera
+        again = () => {
             if (!V.rafPending) {
                 V.rafPending = true;
                 requestAnimationFrame(now => V.render(now));
@@ -335,7 +341,7 @@
                 at the middle of the board's view (V.W / 2, V.H / 2), for c's transform to put
                 where it goes. */
             drawInto:(c, {x, y, size, z, dpr}, fn) => {
-                const was = {x:cam.x, y:cam.y, size:cam.size, z:focus.z, dpr:V.dpr};
+                const was = {x:cam.x, y:cam.y, size:cam.size, z:focus.z, dpr:V.dpr, ctx};
                 Object.assign(cam, {x, y, size});
                 focus.z = z;
                 V.dpr = dpr;
@@ -344,8 +350,9 @@
                 try {
                     fn();
                 } finally {
-                    for (const f of V.retarget) f(boardCtx);
-                    ctx = boardCtx;
+                    // (What it was: the board's, or, one in another, that one's)
+                    for (const f of V.retarget) f(was.ctx);
+                    ctx = was.ctx;
                     Object.assign(cam, {x:was.x, y:was.y, size:was.size});
                     focus.z = was.z;
                     V.dpr = was.dpr;
@@ -371,6 +378,8 @@
             },
             css,
             draw,
+            again,
+            asked:true,
             panTo,
             stepPan,
             followMargin,

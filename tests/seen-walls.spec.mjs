@@ -79,7 +79,7 @@ test('a wall broken out of sight is saved as last seen; with fog of war off, as 
     expect(r).toEqual([true, true, false, false]);
 });
 
-test('drawn as last seen: out of sight, the wall broken there is drawn as it was', async ({page}) => {
+test('drawn as last seen: out of sight, the wall broken there is drawn as it was', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), V = hc.view, wall = g.terrainAt(2, 0),
             // (The pixels round (2, 0)'s middle, as one string)
