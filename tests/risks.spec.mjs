@@ -62,15 +62,15 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
         out.low = risk(1, 0).lethal;
         return out;
     });
-    expect(r.dry).toEqual({enter:0, stay:0, ap:0, lethal:false});
-    expect(r.acid).toEqual([{enter:2.5, stay:2.5, ap:0, lethal:false}, true]);
-    expect(r.ichor).toEqual([false, {enter:2, stay:2, ap:0, lethal:false}, false]);
-    expect(r.swim[0]).toEqual({enter:1.75, stay:1.75, ap:r.swim[1], lethal:false});
-    expect(r.sure).toEqual({enter:0, stay:0, ap:0, lethal:false});
+    expect(r.dry).toEqual({enter:0, stay:0, heat:0, ap:0, lethal:false});
+    expect(r.acid).toEqual([{enter:2.5, stay:2.5, heat:0, ap:0, lethal:false}, true]);
+    expect(r.ichor).toEqual([false, {enter:2, stay:2, heat:0, ap:0, lethal:false}, false]);
+    expect(r.swim[0]).toEqual({enter:1.75, stay:1.75, heat:0, ap:r.swim[1], lethal:false});
+    expect(r.sure).toEqual({enter:0, stay:0, heat:0, ap:0, lethal:false});
     expect(r.tar).toBe(true);
-    expect(r.gas).toEqual({enter:0, stay:1, ap:0, lethal:false});
+    expect(r.gas).toEqual({enter:0, stay:1, heat:0, ap:0, lethal:false});
     expect(r.harm).toEqual([0, 3]);
-    expect(r.slip).toEqual([{enter:0, stay:0, ap:r.slip[1] * 0.15, lethal:false}, r.slip[1]]);
+    expect(r.slip).toEqual([{enter:0, stay:0, heat:0, ap:r.slip[1] * 0.15, lethal:false}, r.slip[1]]);
     expect(r.low).toBe(true);
 });
 

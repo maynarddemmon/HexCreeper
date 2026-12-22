@@ -8,7 +8,7 @@
     your pieces is hurt, when an enemy comes into view (but your pieces stay down: you end
     the turns), and when you press a key or click (interrupt: but a click doesn't stop the
     turns going by while all your pieces are down).
-
+    
     pkg.AutoPilot(deps) makes one, for the App: deps are endTurn() (ends your turn, as End
     Turn does), afterTurn() (after an action: GameView.afterTurn) and cancelModes() (ends
     any mode the board is in: Place, Jump...). It gives:
@@ -63,6 +63,18 @@
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),
             
+            /*  Whether piece id's HP, was the last time, is down to is (undefined: gone) by
+                more than it can go on through: anything but the heat it's walked past since
+                (Maynard, 12-22; see Heat.js, heatTaken), or that too once it's down to half
+                its HP, or staying put (Down). */
+            isHurt = (id, was, is) => {
+                if (is === undefined) return true;
+                const taken = game.heatTaken?.get(id) ?? 0,
+                    heat = nav.kind === 'down' || is <= game.pieces.get(id).vitals.hp.effectiveMax / 2 ? 0 :
+                        taken - (nav.heat?.get(id) ?? 0);
+                return is < was - heat * pkg.VITAL_UNIT - 1e-6;
+            },
+            
             /*  Whether piece q has the points for a move costing cost (an action, if not
                 given) now: and for an action too, as a piece of yours needs those to move at
                 all, even onto going that costs less, a dirt path say (see Game.legalMoves). */
@@ -85,12 +97,13 @@
             navStopReason = () => {
                 const enemies = enemiesInSight(),
                     hp = playerHp(),
-                    hurt = [...nav.hp].some(([id, was]) => !hp.has(id) || hp.get(id) < was),
+                    hurt = [...nav.hp].some(([id, was]) => isHurt(id, was, hp.get(id))),
                     seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
                     // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
                     left = (game.leftBehind ?? 0) !== nav.leftBehind;
                 nav.enemies = enemies;
                 nav.hp = hp;
+                nav.heat = new Map(game.heatTaken);
                 nav.leftBehind = game.leftBehind ?? 0;
                 return game.over ? 'nav-over' : hurt ? 'nav-hurt' : left ? 'nav-left-behind' :
                     seen ? 'nav-enemy' : '';
@@ -270,7 +283,7 @@
                         loose = lastForm?.root === root.id ? lastForm.ids : [],
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
                     nav = {
-                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(),
+                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
                         leftBehind:game.leftBehind ?? 0,
                         timer:null, visited:new Set(), root:root.id, ids
                     };

@@ -170,6 +170,10 @@
 	//              does next to nothing), on each step into it and at the end of each turn
 	//              in it, less the piece's resistance (see js/hc/model/Swimming.js: immerse);
 	//              a cell with it is a harm (avoided)
+	//   radiates:  for a fluid, what it does at the end of each turn to a piece beside it, for
+	//              each cell of it on the six round the piece's (and under it, on a bridge),
+	//              by damage type ({"fire":0.1}: the heat of lava), all of them together less
+	//              the piece's resistance (see js/hc/model/Heat.js)
 	//   shatters:  thrown, the % chance it breaks where it lands, a formula of targetHardness
 	//              (the hardest of the ground's material, a fixture there, a piece there and
 	//              its armor, and what it struck) and projectileHardness (its own material's):
@@ -1127,6 +1131,7 @@
 			"slip":0,
 			"flow":0.1, "film":5,
 			"immersion":{"fire":[1, 10]},
+			"radiates":{"fire":0.1},
 			"mixes":false,
 			"dose":250,
 			"hurts":{"fire":[5,50,"crit"]}

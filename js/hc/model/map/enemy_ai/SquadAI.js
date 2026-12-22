@@ -345,6 +345,8 @@
                             // (Fleeing, or holding its ground once it has got away, it doesn't
                             // come on: see stanceOf, rallies)
                             this.marchSquad(root, sf, targets);
+                        } else {
+                            this.coolOff(root);
                         }
                         if (this.game.pieces.has(root.id)) {
                             // Each piece's own patience (Maynard, 12-13): the turns it has
@@ -449,7 +451,12 @@
         // can follow the first over. Only with the action points for it: a leader without
         // them doesn't step, but the others may jump. A cell counts its own hazard too (see
         // hazardCost: the field counts the cells on the way, not the one it starts from),
-        // and only where it could well die is out (Maynard, 12-12).
+        // and only where it could well die is out (Maynard, 12-12). With no way to them at all,
+        // it comes as near as it can, but doesn't wait there in the heat (12-22: by a lava
+        // river between them, till it burnt; see Heat.js): it stays off where it's hotter, and
+        // steps back out of it.
+        // If its nearest is as near as it can get till the top piece comes on, any step that
+        // brings that closer does (12-22: a squad with a piece ahead of its leader stood still).
         marchSquad: function(root, field, targets = this.game.piecesOf('player')) {
             const game = this.game,
                 members = this.game.group(root),
@@ -457,7 +464,9 @@
                 at = (x, y) => (field.get(this.game.key(x, y)) ?? Infinity) + hazard(x, y) / 10,
                 fd = p => at(p.x, p.y),
                 cur = Math.min(...members.map(fd)),
-                t = targets.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b);
+                t = targets.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b),
+                heat = moves => cur < Infinity ? 0 : this.heatOf(members, moves),
+                hot = heat();
             let best = null,
                 bestKey = [cur, game.cellDist(root, t) * 1000 + euclid2(root, t)];
             for (const mode of this.game.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
@@ -470,9 +479,10 @@
                                 game.cellDist(m, t) * 1000 + euclid2(m, t)
                             ],
                             better = cur !== Infinity
-                                ? (k[0] < bestKey[0] || (k[0] === bestKey[0] && best && k[1] < bestKey[1]))
+                                ? (k[0] < bestKey[0] || (k[0] === bestKey[0] && (best ? k[1] < bestKey[1] : at(m.x, m.y) < fd(root))))
                                 : (k[0] < bestKey[0] || (k[0] === Infinity && k[1] < bestKey[1]));
-                        if (better) {
+                        const warm = heat(m.moves);
+                        if (better && (!warm || warm < hot)) {
                             best = m;
                             bestKey = k;
                         }
@@ -482,7 +492,7 @@
             // No step gets it closer, but a door would, opened: a piece with the points next
             // to it opens it (the step on is a later action's), and that's all.
             let opened = false;
-            if (!(best && bestKey[0] < cur) && cur !== Infinity) {
+            if (!best && cur !== Infinity) {
                 for (const g of members) {
                     for (const [x, y] of this.game.neighbors(g.x, g.y)) {
                         const d = field.get(this.game.key(x, y));
@@ -504,7 +514,7 @@
                     }
                 }
             };
-            if (!opened && !(best && bestKey[0] < cur) && cur !== Infinity) {
+            if (!opened && !best && cur !== Infinity) {
                 // [nearest, total] after a jump of piece g to (x, y)
                 const sumOf = vals => vals.reduce((a, v) => a + v, 0),
                     after = (g, x, y) => {
@@ -539,6 +549,39 @@
             if (best) {
                 const cost = this.game.moveCost(root, best);
                 if (this.game.act(root, best.x, best.y, best.mode)) this.game.spend(root, cost);
+            } else if (cur === Infinity) {
+                this.coolOff(root);
+            }
+        },
+        
+        /*  How hot it is on pieces (see Risks.riskAt: heat), the HP a turn of all of them,
+            those moved ([[id, x, y]]) where they'd be. */
+        heatOf: function(pieces, moves = []) {
+            return pieces.reduce((n, p) => {
+                const [, x, y] = moves.find(([id]) => id === p.id) ?? [p.id, p.x, p.y];
+                return n + this.game.riskAt(p, x, y).heat;
+            }, 0);
+        },
+        
+        /*  Root's squad, staying where it is this turn, steps to where it's cooler, if it's
+            hot there (Maynard, 12-22: see Heat.js) and it can. */
+        coolOff: function(root) {
+            const g = this.game, members = g.group(root);
+            let least = this.heatOf(members), best = null;
+            if (!least) return;
+            for (const mode of g.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
+                for (const m of g.legalMoves(root, mode)) {
+                    if (m.attack || !g.canStep(root, m.dx, m.dy, true, mode) || !g.canAfford(root, g.moveCost(root, m))) continue;
+                    const heat = this.heatOf(members, m.moves);
+                    if (heat < least) {
+                        best = m;
+                        least = heat;
+                    }
+                }
+            }
+            if (best) {
+                const cost = g.moveCost(root, best);
+                if (g.act(root, best.x, best.y, best.mode)) g.spend(root, cost);
             }
         },
         
@@ -560,7 +603,7 @@
                 if (rng() < WANDER_REST) return;
                 if (!root.roam) {
                     const cells = hex.disk(home.x, home.y, leash.wander)
-                        .filter(c => g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y) && !g.group(root).some(q => g.hurtsAt(q, c.x, c.y)));
+                        .filter(c => g.isOpen(c.x, c.y) && !g.pieceAt(c.x, c.y) && !g.group(root).some(q => g.hurtsAt(q, c.x, c.y, true)));
                     if (!cells.length) return;
                     const c = cells[Math.floor(rng() * cells.length)];
                     root.roam = {x:c.x, y:c.y};
@@ -1079,7 +1122,7 @@
                         let shot;
                         // (What ending its turn there costs it, see Risks.riskAt, and as
                         // with exposure below, the chance it's lost to it)
-                        const stay = riskTo(id, x, y).stay;
+                        const at = riskTo(id, x, y), stay = at.stay + at.heat;
                         if (stay > 0) {
                             const p = byId.get(id),
                                 losing = this.game.parentDeathOf(p) === 'death' ? sub(id).length : 1;

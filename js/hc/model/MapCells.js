@@ -140,10 +140,11 @@
         
         /*  Whether its cell (x, y) would hurt an enemy of profile profileId (the default's,
             without one) there (see Risks.hurtsAt, probeOf: Maynard, 12-12; so a creeper,
-            immune to necrotic, may spawn in ichor). */
+            immune to necrotic, may spawn in ichor), by heat too (see Heat.js: it may stand
+            there a long time). */
         hurtsAt(x, y, profileId) {
             const game = this.game;
-            return game.hurtsAt(game.probeOf(profileId), ...this.at(x, y));
+            return game.hurtsAt(game.probeOf(profileId), ...this.at(x, y), true);
         }
         
         /*  Whether its cell (x, y) is in your pieces' sight (always, with fog of war off: see

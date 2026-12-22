@@ -21,6 +21,10 @@
                     those you know of as they always have)
         a current   one that could sweep it over the brink of a hole (see
                     Swimming.currentOn): lethal
+        heat        what a hot liquid beside it does (see Heat.js): at the turn's end, and
+                    kept apart (heat), since it's little enough to go through for a while:
+                    your pieces' routes go round it if that isn't much further (HEAT_STEPS),
+                    and it doesn't stop them, nor followers
         slipping    the chance it slips there (see Prone.slipChanceAt) times what standing
                     up costs (action points)
     Each harm goes by what it does on average (see Harms.expectedHarm: nothing under the
@@ -32,11 +36,14 @@
     'use strict';
     
     const {FIXTURE_HARM, SKILL_SWIMMING, Parts} = pkg,
-        NONE = Object.freeze({enter:0, stay:0, ap:0, lethal:false});
+        // How many steps further one of your pieces would go to be spared an HP of heat
+        HEAT_STEPS = 10,
+        NONE = Object.freeze({enter:0, stay:0, heat:0, ap:0, lethal:false});
     
     pkg.Risks = new JS.Module('Risks', {
         /*  What cell (x, y) would cost piece p, on average (see above): {enter (HP, the
-            step onto it), stay (HP, ending its turn there), ap (action points: standing up
+            step onto it), stay (HP, ending its turn there), heat (HP, by the heat there,
+            likewise, but apart from it: see above), ap (action points: standing up
             after slipping, exhaustion after failing to swim), lethal (it could well die
             there: a liquid it can't swim in over its head, a current over the brink, or as
             many HP as it has left)}. */
@@ -74,14 +81,17 @@
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});
             const slip = this.slipChanceAt(p, x, y);
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
-            if (enter + stay >= this.hpOf(p)) lethal = true;
-            return enter || stay || ap || lethal ? {enter, stay, ap, lethal} : NONE;
+            const hot = this.heatOn(x, y),
+                heat = hot.length ? this.expectedHarm(p, hot) : 0;
+            if (enter + stay + heat >= this.hpOf(p)) lethal = true;
+            return enter || stay || heat || ap || lethal ? {enter, stay, heat, ap, lethal} : NONE;
         },
         
-        /*  Whether cell (x, y) would hurt piece p (see riskAt: any HP, or lethal). */
-        hurtsAt: function(p, x, y) {
+        /*  Whether cell (x, y) would hurt piece p (see riskAt: any HP, or lethal), but for
+            its heat, unless heat says to count that. */
+        hurtsAt: function(p, x, y, heat = false) {
             const r = this.riskAt(p, x, y);
-            return r.lethal || r.enter + r.stay > 0;
+            return r.lethal || r.enter + r.stay + (heat ? r.heat : 0) > 0;
         },
         
         /*  (p, x, y, lethal) => whether cell (x, y) would hurt piece p (see hurtsAt), or
@@ -114,7 +124,7 @@
         },
         
         /*  The risks of cells to pieces (as riskAt), each worked out once: (x, y) =>
-            {enter, stay, ap, lethal}, the worst of them for each (the most of each, lethal
+            {enter, stay, heat, ap, lethal}, the worst of them for each (the most of each, lethal
             if it's lethal to any), for planning a route or a squad's moves while nothing
             changes. Pieces of one species and height are taken as alike (one of each is
             asked). */
@@ -131,7 +141,7 @@
                 if (!r) {
                     const all = some.map(p => this.riskAt(p, x, y));
                     r = all.length === 1 ? all[0] : all.reduce((a, b) => ({
-                        enter:Math.max(a.enter, b.enter), stay:Math.max(a.stay, b.stay), ap:Math.max(a.ap, b.ap),
+                        enter:Math.max(a.enter, b.enter), stay:Math.max(a.stay, b.stay), heat:Math.max(a.heat, b.heat), ap:Math.max(a.ap, b.ap),
                         lethal:a.lethal || b.lethal
                     }), NONE);
                     memo.set(k, r);
@@ -146,7 +156,7 @@
             lethal to any of them; else its HP (stepping in and ending a turn there) times
             hpSteps, steps an HP is worth (Infinity, if not given: they keep off where it
             would hurt them, as your pieces' Go to and Explore do, halting rather than take
-            damage: Maynard, 12-12), and its action points as so many steps (of the first of
+            damage: Maynard, 12-12; but for its heat, HEAT_STEPS an HP, at the most), and its action points as so many steps (of the first of
             pieces' action cost). */
         riskStepCost: function(pieces, {hpSteps = Infinity} = {}) {
             const risk = this.riskOf(pieces),
@@ -156,7 +166,7 @@
                 const r = risk(x, y),
                     hp = r.enter + r.stay;
                 if (r.lethal || (hp > 0 && hpSteps === Infinity)) return Infinity;
-                return Math.round(10 * ((hp > 0 ? hp * hpSteps : 0) + r.ap / action));
+                return Math.round(10 * ((hp > 0 ? hp * hpSteps : 0) + r.heat * Math.min(HEAT_STEPS, hpSteps) + r.ap / action));
             };
         }
     });

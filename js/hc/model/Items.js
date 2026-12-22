@@ -60,6 +60,9 @@
         immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
                    10]}: dice, rolled once for each tenth of the piece's height in it, a part
                    of a tenth as much of a roll: see Swimming.immerse), or null
+        radiates   for a fluid, what it does each turn to a piece beside it, for each cell
+                   of it round the piece, by damage type ({"fire":0.1}: lava's heat; see
+                   Heat.js), or null
         shatters   thrown, the % chance it breaks where it lands (Maynard, 12-12; see
                    Attacks.shatterChance): a formula of targetHardness (the hardest of what
                    it lands on: the ground, a wall or fixture it strikes, a piece there and
@@ -342,6 +345,7 @@
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
                 immersion = entry.immersion ?? null,
+                radiates = entry.radiates ?? null,
                 swimmable = entry.swimmable ?? true,
                 shatters = entry.shatters ?? null,
                 splash = entry.splash ?? [100],
@@ -377,6 +381,8 @@
                     ['hurts', hurts === null || pkg.Damage.isHarm(hurts), 'should be ' + pkg.Damage.isHarm.says],
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && pkg.Damage.isHarm(immersion)),
+                        'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
+                    ['radiates', radiates === null || (fluid === true && pkg.Damage.isHarm(radiates)),
                         'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
                     ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
                     ['shatters', shatters === null ||
@@ -440,7 +446,7 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), immersion:structuredClone(immersion), swimmable, shatters, splash:[...splash],
+                hurts:structuredClone(hurts), immersion:structuredClone(immersion), radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -655,7 +661,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
