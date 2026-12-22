@@ -1,13 +1,13 @@
 {
 	// The Basalt Caverns (Maynard, 12-22: the second of the three in basalt, below the Upper
-	// Basalt Caverns, basalt_caverns_1): more lava, in two streams, and more chasms. The way
-	// to the Fire Caverns will be off this one.
+	// Basalt Caverns, basalt_caverns_1): more lava, in two streams, and more chasms. Off it,
+	// by two bridges, the Fire Caverns (fire_caverns_1).
 	"tileGenerator":{
 		"type":"caverns",
 		// Two streams of lava, and stone bridges over them and the chasms
 		"streams":[
-			{"liquid":"lava", "buffer":2000000, "generators":[1, 3], "generatorRate":[100, 300], "sinks":[1, 2], "sinkKinds":["chasm"], "width":45, "carve":[4, 6], "pools":40},
-			{"liquid":"lava", "buffer":1000000, "generators":[1, 2], "generatorRate":[100, 250], "sinks":[1, 1], "sinkKinds":["chasm"], "width":45, "carve":[4, 6], "pools":30}
+			{"liquid":"lava", "buffer":2000000, "generators":[1, 3], "generatorRate":[100, 250], "sinks":[1, 2], "sinkKinds":["chasm"], "width":45, "carve":[4, 6], "pools":40},
+			{"liquid":"lava", "buffer":1000000, "generators":[1, 2], "generatorRate":[100, 200], "sinks":[1, 1], "sinkKinds":["chasm"], "width":45, "carve":[4, 6], "pools":30}
 		],
 		"bridgeCount":9, "bridgeTable":{"stone_bridge":1},
 		"loops":60, "tangle":60, "crowding":70, "sprawl":45,
@@ -31,6 +31,9 @@
 			// The ways on down
 			"down_a":{"cavern":"next", "when":"size >= 1200"},
 			"down_b":{"cavern":"next", "when":"size >= 2000"},
+			// ...and off to the Fire Caverns
+			"fire_a":{"cavern":"next", "when":"size >= 850"},
+			"fire_b":{"cavern":"next", "when":"size >= 2400"},
 			// An altar, opening onto the undercroft's for this map (see fixtures)
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]}
 		}
@@ -60,6 +63,8 @@
 	],
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"basalt_caverns_3", "place":"bridge_up_a"}},
-		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_3", "place":"bridge_up_b"}}
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_3", "place":"bridge_up_b"}},
+		{"id":"fire_a", "at":{"place":"fire_a"}, "length":[1, 3], "to":{"map":"fire_caverns_1", "place":"bridge_up_a"}},
+		{"id":"fire_b", "at":{"place":"fire_b"}, "length":[2, 5], "to":{"map":"fire_caverns_1", "place":"bridge_up_b"}}
 	]
 }

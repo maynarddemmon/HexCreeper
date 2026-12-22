@@ -73,6 +73,18 @@
 			"name":"Lower Basalt Caverns",
 			"description":"Great halls of black columns, split by chasms and lit by the lava in them."
 		},{
+			"id":"fire_caverns_1",
+			"name":"Upper Fire Caverns",
+			"description":"Caverns of red rock half drowned in lava. Mind where you stand."
+		},{
+			"id":"fire_caverns_2",
+			"name":"Fire Caverns",
+			"description":"Lakes of lava, and narrow paths between them."
+		},{
+			"id":"fire_caverns_3",
+			"name":"Lower Fire Caverns",
+			"description":"Halls full of fire, crossed by causeways a stride wide."
+		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
 			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."

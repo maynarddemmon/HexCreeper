@@ -617,7 +617,7 @@
                     }
                     // (A stream's bed under a piece there already, your core at the start)
                     if (w && !w.hole && cells.pieceAt(x, y) && !cells.hasTerrain(x, y)) {
-                        cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true, stream:w.stream ?? null});
+                        cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:!w.lake, stream:w.stream ?? null});
                         beds.set(k, w.top);
                     }
                     if (!cells.hasTerrain(x, y) && !cells.hasFixture(x, y) && !cells.pieceAt(x, y)) {
@@ -633,7 +633,7 @@
                             cells.setHole(x, y, terrain.hole, terrain.stream ?? null);
                         } else if (terrain?.water) {
                             const w = terrain.water;
-                            cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:true, stream:w.stream ?? null});
+                            cells.setSurface(x, y, w.mix ?? {}, {still:w.still, bed:!w.lake, stream:w.stream ?? null});
                             beds.set(k, w.top);
                         } else if (terrain?.surface) {
                             // (A pool's in a basin, and flows: see basinTop; as much of it on
@@ -659,7 +659,7 @@
                                 {facing:door.facing});
                         } else if (formation && cells.isOpen(x, y)) {
                             cells.setFixture(x, y, formation, game.rngFor('rolls', k), FIXTURE_FEATURE);
-                        } else if (cells.isOpen(x, y) && !clear) {
+                        } else if (cells.isOpen(x, y) && !clear && !terrain?.water?.lake) {
                             const [type, fixture] = this.fixtureOf(x, y) ?? [],
                                 a = this.attrs;
                             if (type === ITEM_GOLD) {
@@ -671,7 +671,7 @@
                         }
                     }
                 }
-                if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0 || basins.size || this.valley.size) {
+                if (this.attrs.reliefHeight > 0 || this.attrs.reliefRoughness > 0 || basins.size || beds.size || this.valley.size) {
                     for (const {x, y} of this.blocks.cells(bi, bj)) {
                         const k = x + ',' + y,
                             basin = basins.get(k);

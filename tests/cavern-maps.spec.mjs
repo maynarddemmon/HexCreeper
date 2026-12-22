@@ -3,25 +3,28 @@ import {startGame, readData} from './helpers.mjs';
 
 /*  The caverns under the town (Maynard, 12-20): three of plain rock, one under another
     (the Upper Caverns, the Caverns and the Lower Caverns: caverns_1 to 3), three of basalt
-    under those (12-22: basalt_caverns_1 to 3, lava running through them), and off the
+    under those (12-22: basalt_caverns_1 to 3, lava running through them), off the middle one
+    of those three of fire (12-22: fire_caverns_1 to 3, lakes of lava), and off the plain
     middle one three of ice (the Upper Ice Caverns, the Ice Caverns and the Lower Ice
     Caverns: ice_caverns_1 to 3), each a bit bigger than the one above. Each is joined to
     the next by two level bridges; the ice is reached from the Caverns by their way down
     (a teleporter) and a bridge. */
-const ROCK = ['caverns_1', 'caverns_2', 'caverns_3'], BASALT = ['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3'], ICE = ['ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3'],
+const ROCK = ['caverns_1', 'caverns_2', 'caverns_3'], BASALT = ['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3'],
+    FIRE = ['fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3'], ICE = ['ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
-test('the nine caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
+test('the twelve caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
     const listed = new Map(readData('init.json5', {real:true}).maps.map(m => [m.id, m]));
-    expect([...ROCK, ...BASALT, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
+    expect([...ROCK, ...BASALT, ...FIRE, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
         ['Upper Caverns', false, 2000], ['Caverns', false, 3000], ['Lower Caverns', false, 3000],
         ['Upper Basalt Caverns', false, 3000], ['Basalt Caverns', false, 3000], ['Lower Basalt Caverns', false, 3000],
+        ['Upper Fire Caverns', false, 1500], ['Fire Caverns', false, 2000], ['Lower Fire Caverns', false, 2500],
         ['Upper Ice Caverns', false, 1500], ['Ice Caverns', false, 2000], ['Lower Ice Caverns', false, 2500]
     ]);
     // (The old ids are gone)
     expect([listed.has('caverns'), listed.has('ice_caverns')]).toEqual([false, false]);
     const ways = [], bad = [];
-    for (const id of ['town', ...ROCK, ...BASALT, ...ICE]) {
+    for (const id of ['town', ...ROCK, ...BASALT, ...FIRE, ...ICE]) {
         const m = file(id), places = m.tileGenerator.places ?? {};
         for (const w of [...m.bridges ?? [], ...m.teleporters ?? []]) {
             if (!w.to?.map) continue;
@@ -46,18 +49,21 @@ test('the nine caverns: their names, their sizes, and each way from one to anoth
         'caverns_3 > basalt_caverns_1', 'caverns_3 > basalt_caverns_1',
         'basalt_caverns_1 > basalt_caverns_2', 'basalt_caverns_1 > basalt_caverns_2',
         'basalt_caverns_2 > basalt_caverns_3', 'basalt_caverns_2 > basalt_caverns_3',
+        'basalt_caverns_2 > fire_caverns_1', 'basalt_caverns_2 > fire_caverns_1',
+        'fire_caverns_1 > fire_caverns_2', 'fire_caverns_1 > fire_caverns_2',
+        'fire_caverns_2 > fire_caverns_3', 'fire_caverns_2 > fire_caverns_3',
         'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > caverns_2',
         'ice_caverns_2 > ice_caverns_3', 'ice_caverns_2 > ice_caverns_3'
     ]);
 });
 
-test('deeper is harder: the Lower Caverns, the basalt and the lower two of the ice add to the challenge of what\'s waiting', async () => {
-    expect([...ROCK, ...BASALT, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
-        .toEqual([null, null, '3', '4', '5', '6', null, '2', '4']);
+test('deeper is harder: the Lower Caverns, the basalt, the fire and the lower two of the ice add to the challenge of what\'s waiting', async () => {
+    expect([...ROCK, ...BASALT, ...FIRE, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
+        .toEqual([null, null, '3', '4', '5', '6', '6', '7', '8', null, '2', '4']);
 });
 
-for (const id of BASALT) {
-    test(`${id}: lava runs through it, and cuts nothing off: every place is reached without touching it, whatever the seed, and still is once it's run a while; none by the start, nor over a bridge`, async ({page}) => {
+for (const id of [...BASALT, ...FIRE]) {
+    test(`${id}: there's lava all through it, and it cuts nothing off: every place is reached without touching it, whatever the seed, and still is once it's run a while; none by the start, nor over a bridge`, async ({page}) => {
         test.setTimeout(120000);
         await startGame(page, {realData:true});
         const r = await page.evaluate(([id, seeds]) => new Promise(done => hc.maps.loadMap(id, m => {
@@ -90,7 +96,8 @@ for (const id of BASALT) {
                         });
                     },
                     row = {
-                        seed, cut:cut(), altar:(q => map.fixtures.get(g.key(q.x, q.y))?.subtype)(map.placeOf('altar')),
+                        seed, cut:cut(), altar:(q => q && map.fixtures.get(g.key(q.x, q.y))?.subtype)(map.placeOf('altar')) ?? null,
+                        lava:[...map.terrain.values()].filter(t => t.mix?.lava > 50000).length,
                         start:hc.hex.disk(c.x, c.y, 2).filter(q => lava(g.key(q.x, q.y)) > 5).length
                     };
                 for (let i = 0; i < 40; i++) {
@@ -98,21 +105,23 @@ for (const id of BASALT) {
                     c.hp = g.maxHp?.(c) ?? c.hp;
                     g.endPlayerTurn();
                 }
+                row.ran = Math.abs([...map.terrain.values()].filter(t => t.mix?.lava > 50000).length - row.lava) > row.lava * 0.2;
+                delete row.lava;
                 row.later = cut();
                 row.sunk = [...map.fixtures].filter(([k, f]) => f.subtype === 'stone_bridge' && lava(k) > 0 &&
                     (map.terrain.get(k).top ?? 0) + lava(k) * hc.TERRAIN_STEPS_PER_METER / 1000 > Math.min(f.low, f.high)).length;
                 out.push(row);
-                out.lava = Math.max(out.lava ?? 0, [...map.terrain.values()].filter(t => t.bed && t.mix?.lava).length);
+                out.lava = Math.max(out.lava ?? 0, [...map.terrain.values()].filter(t => t.mix?.lava > 50000).length);
             }
             done({rows:out, lava:out.lava});
-        })), [id, [1, 2, 3, 7, 11]]);
-        for (const row of r.rows) expect(row).toEqual({seed:row.seed, cut:[], altar:'altar', start:0, later:[], sunk:0});
-        expect(r.lava).toBeGreaterThan(50);
+        })), [id, (process.env.SEEDS ?? '1,2,3,7,11').split(',').map(Number)]);
+        for (const row of r.rows) expect(row).toEqual({seed:row.seed, cut:[], altar:BASALT.includes(id) ? 'altar' : null, start:0, ran:false, later:[], sunk:0});
+        expect(r.lava).toBeGreaterThan(FIRE.includes(id) ? 400 : 50);
     });
 }
 
 for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_caverns_1']],
-    ['basalt_caverns_2', ['basalt_caverns_1', 'basalt_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
+    ['basalt_caverns_2', ['basalt_caverns_1', 'basalt_caverns_3', 'fire_caverns_1']], ['fire_caverns_2', ['fire_caverns_1', 'fire_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
     test(`a game in ${from}: every place is found, with its fixture, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
         const warned = [];
         page.on('console', m => /left out/.test(m.text()) && warned.push(m.text()));
@@ -142,9 +151,9 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
         })), [from, [1, 2, 3, 4, 5, 6]]);
         // (Started here, not come to by a bridge, the bridges into it from above are there
         // only if the map above is loaded with it: the Upper Caverns and the basalt's are, through the
-        // altars and the undercroft, Maynard, 12-20; the Upper Ice Caverns aren't, from the
-        // Ice Caverns)
-        const near = from !== 'ice_caverns_2' ? others : others.filter(id => file(from).bridges.some(b => b.to.map === id));
+        // altars and the undercroft, Maynard, 12-20; the Upper Ice and Fire Caverns aren't, from
+        // the ones under them)
+        const near = !/^(ice|fire)/.test(from) ? others : others.filter(id => file(from).bridges.some(b => b.to.map === id));
         for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near});
         expect(warned).toEqual([]);
     });

@@ -86,6 +86,7 @@
 		"marble":      {"name":"marble",     "color":"#cdc7ba", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"basalt":      {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"flood_basalt":{"name":"basalt",     "color":"#4a4543", "hardness":10, "density":10,   "description":"Old lava, cooled hard and cracked into six-sided columns", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"scoria":      {"name":"scoria",     "color":"#5e3a32", "hardness":7,  "density":10,   "description":"Rust-red rock, light and full of holes, thrown up by lava and cooled in the air", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"serpentine":  {"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"calcite":     {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7,  "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"halite":      {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
@@ -166,6 +167,9 @@
 		// The Basalt Caverns' rock (Maynard, 12-22), and what's fallen from it
 		"basalt_wall":     {"name":"Basalt wall",        "composition":"flood_basalt", "hp":50, "borderColor":"#6e6663", "leaves":"loose_stone"},
 		"broken_basalt":   {"name":"Broken basalt",      "composition":"flood_basalt", "hp":10, "coverage":80, "borderColor":"#6e6663", "leaves":"loose_stone", "height":1},
+		// The Fire Caverns' (Maynard, 12-22), likewise
+		"scoria_wall":     {"name":"Scoria wall",        "composition":"scoria",    "hp":35, "borderColor":"#8a5a4d", "leaves":"loose_stone"},
+		"scoria_boulder":  {"name":"Scoria boulder",     "composition":"scoria",    "hp":8,  "coverage":80, "borderColor":"#8a5a4d", "leaves":"loose_stone", "height":1},
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
 	},
 	
@@ -235,6 +239,7 @@
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
+		"scoria_floor": {"when":"on_scoria", "name":"Scoria floor", "description":"Rough red rock, warm underfoot.", "fillColor":"#45302b"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
 		"marble_floor": {"when":"on_marble", "name":"Marble floor", "description":"Worn flagstones of white marble.", "fillColor":"#8e887d"},
@@ -1046,6 +1051,21 @@
 			"leaves":"loose_stone",
 			"fillColor":"#4c4746",
 			"borderColor":"#6e6663"
+		},
+		// The Fire Caverns' (Maynard, 12-22): what lava spits piles up where it lands
+		"spatter_spire":{
+			"type":"feature",
+			"name":"Spatter spire",
+			"description":"A crooked spire of red rock, built up gob by gob where lava has spat.",
+			"height":[1, 2.5],
+			"shape":"circle", "size":0.55, "taper":0.8,
+			"composition":"scoria",
+			"hp":10,
+			"moveCost":0,
+			"cover":5,
+			"leaves":"loose_stone",
+			"fillColor":"#6a4036",
+			"borderColor":"#94614f"
 		}
 	}
 }

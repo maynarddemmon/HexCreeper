@@ -1,0 +1,57 @@
+{
+	// The Upper Fire Caverns (Maynard, 12-22: the first of the three in the fire, off the
+	// Basalt Caverns, basalt_caverns_2): red rock, and most of its caverns' floors lakes of
+	// lava, with ways through them a cell to three wide. Standing by lava hurts a little (see
+	// js/hc/model/Heat.js).
+	"tileGenerator":{
+		"type":"caverns",
+		// Lakes of lava in most caverns (see js/hc/model/map/tile/CavernsLakes.js), and stone
+		// bridges over them
+		"lakeChance":85, "lakeMix":"lava_pool", "lakeDrop":0.3, "lakeShore":40, "lakeIslands":15,
+		"bridgeCount":5, "bridgeTable":{"stone_bridge":1},
+		"loops":60, "junctionChance":10, "tangle":50, "crowding":70, "sprawl":30,
+		"cavernSizeMin":60, "cavernSizeMax":260, "tunnelWidthMin":2, "tunnelWidthMax":3,
+		"stalagmiteFrequency":20,
+		"featureTable":{"barricade":2, "chest":1, "choking_puffball":1, "healing_puffball":1},
+		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
+		"holeFrequency":0,
+		"collapseChance":10,
+		// Each cavern at its own level, up to 1.5 m above or below the start's
+		"reliefHeight":1.5, "reliefRoughness":0.4,
+		"baseSolid":"scoria_wall", "rockSolid":"scoria_wall", "rubbleSolid":"scoria_boulder", "stalagmiteFixture":"spatter_spire",
+		// No heal or harm tiles, as in the caverns above
+		"healFrequency":0, "harmFrequency":0,
+		"maxSize":1500,
+		"places":{
+			// Where the Basalt Caverns' two bridges come out, near the start
+			"bridge_up_a":{"cavern":"next", "when":"size >= 300", "surfaces":["scoria_floor"]},
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["scoria_floor"]},
+			// The ways on down
+			"down_a":{"cavern":"next", "when":"size >= 500"},
+			"down_b":{"cavern":"next", "when":"size >= 800"}
+		}
+	},
+	// What's waiting: the Basalt Caverns' kinds (see basalt_caverns_2.json5), harder all
+	// through (enemyChallenge: 6 more than the generator's own), till there are kinds of
+	// these caverns' own
+	"spawnGenerator":{
+		"type":"caverns",
+		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 6",
+		"challengeTable":[
+			{"min":0,  "max":8,  "table":{
+				"kobold_bombers":20, "goblin_trio":20, "goblin_bombers":15, "hobgoblin_line":25, "hobgoblin_reaver":20
+			}},
+			{"min":9,  "max":12, "table":{
+				"kobold_bombers":15, "goblin_pack":25, "goblin_bombers":10, "hobgoblin_line":20, "orc":15, "orc_archer":15
+			}},
+			{"min":13, "max":16, "table":{"goblin_pack":15, "goblin_horde":25, "hobgoblin_line":15, "orc_band":35, "ogre":10}},
+			{"min":17, "max":20, "table":{"goblin_horde":30, "orc_band":30, "ogre_band":20, "orc_warband":20}},
+			{"min":21,           "table":{"goblin_horde":20, "orc_warband":45, "ogre_band":35}}
+		]
+	},
+	"enemyAI":{"type":"squad"},
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"fire_caverns_2", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"fire_caverns_2", "place":"bridge_up_b"}}
+	]
+}

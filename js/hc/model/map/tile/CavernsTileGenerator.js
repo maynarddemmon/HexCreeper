@@ -38,6 +38,9 @@
     blocks are just bookkeeping: there are no quadrants). Everything comes from the game's
     seed (Game.rngFor), so a cell comes out the same whatever order it's made in.
     
+    Lakes (with a maxSize; lakeChance): caverns whose floor is a liquid but for the ways
+    through them, and islands (see CavernsLakes.js).
+    
     Places (see TileGenerator.parsePlaces): "places":{name:spec}, each a cell in a cavern,
     the nearest to its center whose surface is one of surfaces (by id, as what the seed
     puts there works out: see Terrain.surfaceFrom; not a wall or a hole, and not the start
@@ -97,6 +100,7 @@
         // across one can be, how many cells the least part joined has
         JOIN_SPAN = 14,
         JOIN_LEAST = 8,
+        LOW_COST = 4,            // ...how many cells longer one can be to keep a bank it rests on dry
         JOIN_CLEAR = 1.5,        // how far clear of what's under them any of a map's with one are, steps
         PLACE_APART = 2,         // the least distance between two places in a cavern, less 1 (see placeIn)
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
@@ -123,8 +127,8 @@
         ROW = sqrt(3) / 2;       // how far apart rows of cells are (world units)
     
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
-        // (Its layout, its streams, its cells, and the layouts at its places: see each file)
-        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsCells, pkg.CavernsLayouts],
+        // (Its layout, its streams, its lakes, its cells, and the layouts at its places: see each file)
+        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsCells, pkg.CavernsLayouts],
         
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
@@ -378,6 +382,16 @@
                 num('bridgeSpan', 4, 1, 8),
                 table('bridgeTable', {wooden_bridge:2, stone_bridge:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
+                // Lakes, with a maxSize (see CavernsLakes.js): % of the caverns with one, of
+                // what (a surface mix that's a pool), how far below the ground round it (m), %
+                // of its cells beside the paths through it kept as floor (0: a cell wide), and
+                // % of the rest that's islands.
+                num('lakeChance', 0, 0, 100),
+                choice('lakeMix', 'pool', pkg.surfaceMixOptions()),
+                num('lakeDrop', 0.3, 0, 5, 0.1),
+                num('lakeShore', 50, 0, 100),
+                num('lakeIslands', 15, 0, 100),
+                
                 // Its frame, in meters: its bottom and its ceiling (see GameMap.frame)
                 num('bottom', TERRAIN_BOTTOM, -1000, -0.1, 0.1),
                 num('ceiling', TERRAIN_CEILING, 0.1, 10000, 0.1),
@@ -467,6 +481,7 @@
             if (n) {
                 this.addSite(0, 0, null);
                 this.grow(this.attrs.maxSize, this.game.rngFor('cave-grow', 'start'));
+                this.placeLeftBridges();
             } else {
                 this.findPlaces(0, 0);
             }
@@ -480,6 +495,7 @@
                 this.lateSpots.clear();
                 // (The layouts, now the streams are laid: see placePending)
                 this.placePending(true);
+                this.layLakes();
                 this.makeAll();
                 this.layBridges();
             }
@@ -567,7 +583,7 @@
                 // be one. Over what's deadly it's raised clear of it where it's higher than its
                 // banks, where otherwise there'd be none; and to join parts (joining), it may
                 // start or end at another's deck
-                deadly = this.hasDeadlyStream(),
+                deadly = this.hasDeadlyStream() || this.hasDeadlyLakes(),
                 decks = new Map(), // the decks laid to join parts: cell key -> how high its middle is
                 spanFrom = (ax, ay, d, most, joining = false) => {
                     const [dx, dy] = hex.dirs[d], row = [];
@@ -590,7 +606,10 @@
                         if (!deadly) return null;
                         edges = edges.map((e, i) => max(e, ceil(max(waters[i - 1] ?? -Infinity, waters[i] ?? -Infinity))));
                     }
-                    return {row, d, edges, x, y};
+                    // (How many of its banks are low enough for what's deadly beside them to slop
+                    // onto: see joinParts)
+                    const low = deadly ? [[ha, waters[0]], [hb, waters[n - 1]]].filter(([h, water]) => h < water).length : 0;
+                    return {row, d, edges, x, y, low};
                 },
                 // Lays a bridge there; returns whether it could
                 lay = s => {
@@ -668,7 +687,7 @@
         
         /*  Joins up the parts dry open ground ([[x, y]]) is in, with the shortest bridges
             that do: spanFrom(x, y, d) is the one from bank (x, y) the way d, {row, x, y (the
-            bank it comes to)...}, or null; lay(span) lays it, if it still can. Those of
+            bank it comes to), low (how many of its banks are)...}, or null; lay(span) lays it, if it still can. Those of
             JOIN_LEAST cells or more, or with a place; then, if any of them's still apart,
             by way of smaller ones. */
         joinParts: function(dry, spanFrom, lay) {
@@ -711,7 +730,10 @@
                     if (b !== undefined && a < b) links.push({a, b, span});
                 }
             }
-            links.sort((p, q) => p.span.row.length - q.span.row.length);
+            // (A low bank counts as LOW_COST cells more: 12-22, lava slopped over the end of
+            // the only bridge on)
+            const cost = ({span}) => span.row.length + LOW_COST * (span.low ?? 0);
+            links.sort((p, q) => cost(p) - cost(q));
             join(false);
             const big = parts.map((p, n) => p.size >= JOIN_LEAST ? whole(n) : -1).filter(n => n >= 0);
             if (big.some(n => n !== big[0])) join(true);
@@ -740,13 +762,30 @@
                         this.pendingLayouts.get(name).push([i, j]);
                     }
                 } else if (fits && this.bridgePlaces?.[name]) {
-                    // (Not a junction: it needs a cavern)
-                    if (this.cavern(i, j).size) this.pendingBridges.set(name, [i, j]);
+                    // (Not a junction: it needs a cavern; its own, not one another's been put in
+                    // since the network grew, or their rock can overlap, Maynard, 12-22; if
+                    // there's none by the end, see placeLeftBridges)
+                    if (this.cavern(i, j).size && (start || !this.hasBridge(i, j))) this.pendingBridges.set(name, [i, j]);
                 } else if (fits && this.network && this.hasDeadlyStream()) {
                     if (this.cavern(i, j).size) this.lateSpots.set(name, [i, j]);
                 } else if (fits) {
                     this.found(name, i, j, this.placeIn(i, j, spec.surfaces));
                 }
+            }
+        },
+        
+        // Whether a bridge's place is to be put in site (i, j)'s cavern (see findPlaces).
+        hasBridge: function(i, j) {return [...this.pendingBridges.values()].some(([a, b]) => a === i && b === j);},
+        
+        // With a network, now it's grown: the bridges' places that no cavern came up for (their
+        // when true too late, or all those after it had one already) get the last cavern
+        // added without one, not the start's; or if each has, the last (Maynard, 12-22).
+        placeLeftBridges: function() {
+            const caverns = this.network.order.map(k => k.split(',').map(Number))
+                .filter(([i, j]) => (i || j) && this.cavern(i, j).size).reverse();
+            for (const name of Object.keys(this.bridgePlaces ?? {})) {
+                if (this.places?.[name]?.cavern !== 'next' || this.placesFound.has(name) || this.pendingBridges.has(name) || !caverns.length) continue;
+                this.pendingBridges.set(name, caverns.find(([i, j]) => !this.hasBridge(i, j)) ?? caverns[0]);
             }
         },
         

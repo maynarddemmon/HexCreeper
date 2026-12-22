@@ -291,7 +291,7 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
     // all three, and back; and through its altar the undercroft, and through that the
     // Upper Caverns: Maynard, 12-20)
     expect(r.linked).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
-        'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
+        'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
     expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
@@ -331,7 +331,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
         done(out);
     })));
     expect(r.defs).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
-        'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
+        'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
     expect(r.off).toBe(false);
     expect(r.goal).toBe(true);
     expect(r.down).toBe(true);
