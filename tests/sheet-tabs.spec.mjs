@@ -95,6 +95,8 @@ test('Character and Skills pulse, as tabs and in the menu, while there are point
     await page.keyboard.press('h');
     expect(await attention()).toEqual([]);
     await button(page, CLOSE).click();
+    // (The menu's brought up to date as a frame's drawn, which may be after it's clicked
+    // open, so polled)
     const pulsing = async () => {
         const out = [];
         for (const t of ['sheet', 'skills', 'inventory']) {
@@ -105,12 +107,12 @@ test('Character and Skills pulse, as tabs and in the menu, while there are point
     // Skill points only: Skills alone
     await givePoints(page, 0, 1);
     await openMenu(page);
-    expect(await pulsing()).toEqual(['skills']);
+    await expect.poll(pulsing).toEqual(['skills']);
     await page.keyboard.press('Escape');
     // Stat points too: both; opened at the Inventory, both tabs
     await givePoints(page, 1, 1);
     await openMenu(page);
-    expect(await pulsing()).toEqual(['sheet', 'skills']);
+    await expect.poll(pulsing).toEqual(['sheet', 'skills']);
     await menuItem(page, T('btn-inventory')).click();
     await expect(sheetTab(page, 'inventory')).toBeVisible();
     expect(await attention()).toEqual(['character', 'skills']);
@@ -119,7 +121,7 @@ test('Character and Skills pulse, as tabs and in the menu, while there are point
     await expect.poll(attention).toEqual(['character']);
     await page.keyboard.press('Escape');
     await openMenu(page);
-    expect(await pulsing()).toEqual(['sheet']);
+    await expect.poll(pulsing).toEqual(['sheet']);
     await page.keyboard.press('Escape');
     // The Character page shown: neither, and kept, opened again, still neither
     await page.keyboard.press('h');
@@ -130,7 +132,7 @@ test('Character and Skills pulse, as tabs and in the menu, while there are point
     expect(await attention()).toEqual([]);
     await page.keyboard.press('Escape');
     await openMenu(page);
-    expect(await pulsing()).toEqual([]);
+    await expect.poll(pulsing).toEqual([]);
     await page.keyboard.press('Escape');
     // More (a level up): again, each till its page shows
     await givePoints(page, 1, 1);
