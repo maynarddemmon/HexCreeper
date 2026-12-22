@@ -551,7 +551,7 @@
         parseEquip = (v, at = check.problems()) => {
             const equip = isObj(v) ? {
                     damage:v.damage ?? null, penetration:v.penetration ?? 0,
-                    armor:v.armor ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
+                    armor:v.armor ?? 0, resistance:v.resistance ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
                     requires:parseRequires(v.requires)
                 } : null;
             if (!equip) return at.bad('should be an object ({damage, armor, ...})', v), undefined;
@@ -565,6 +565,7 @@
                 ['requires', equip.requires !== undefined, 'should be {stat:{min, max, hardMin, hardMax}}'],
                 ['penetration', isAmounts(equip.penetration), 'should be a number, or {damage type:number}'],
                 ['armor', isAmounts(equip.armor), 'should be a number, or {damage type:number}'],
+                ['resistance', isAmounts(equip.resistance), 'should be a number, or {damage type:number}'],
                 ['cost', equip.cost === null || (nonNeg(equip.cost) && equip.cost > 0), 'should be a number above 0']
             ]) ? structuredClone(equip) : undefined;
         },

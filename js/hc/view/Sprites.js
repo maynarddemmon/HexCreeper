@@ -4,7 +4,9 @@
     each size it's drawn at it's made that size once and kept, halving from the
     full-size picture with the best smoothing (one big step down blurs it and loses
     detail) to the nearest half at least that size, then down to it. Sizes are kept in
-    steps of SIZE_STEP px, so zooming doesn't make a new one each frame. */
+    steps of SIZE_STEP px, so zooming doesn't make a new one each frame. A path can end in
+    a color, "creature/ogre_0#e0401a": the picture washed with it (Maynard, 12-22: the fire
+    and ice kinds' faces, their kin's; see wash). */
 (pkg => {
     'use strict';
     
@@ -21,6 +23,7 @@
         },
         
         SIZE_STEP = 8,
+        WASH = 0.6, // how much of its own color a washed picture gives up for the wash's (see wash)
         
         loaded = new Map(), // path -> the picture (an Image), once it's loaded; null if it can't be
         halves = new Map(), // path -> [the picture, then each half of the last, down to SIZE_STEP]
@@ -34,6 +37,20 @@
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(src, 0, 0, w, w);
+            return c;
+        },
+        
+        // Picture src washed with color: its light and dark as they are, its colors most of
+        // the way to that one; its alpha as it is. A canvas.
+        wash = (src, color) => {
+            const c = scaled(src, src.width), ctx = c.getContext('2d');
+            ctx.globalCompositeOperation = 'color';
+            ctx.globalAlpha = WASH;
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.globalAlpha = 1;
+            ctx.drawImage(src, 0, 0, c.width, c.height);
             return c;
         },
         
@@ -55,6 +72,7 @@
     const icons = new Map(),    // an icon's name and look (see icon) -> its SVG as drawn (an Image), once it's in; null if it can't be
         iconPics = new Map(), // the icon as it's drawn, and its size -> a canvas, the icon drawn so
         tinted = new Map(), // path + ' ' + size + ' ' + color -> a canvas, the picture colored
+        washed = new Map(),   // path (its color with it) + ' ' + size -> a canvas, the picture washed
         bases = new Map(),    // path -> its body's grey (see tint)
         
         /*  Picture src (path's, at its size) colored color ([r, g, b]): its grey is its
@@ -101,6 +119,13 @@
                 if (!tinted.has(key)) tinted.set(key, tint(plain, path, rgbOf(color)));
                 return tinted.get(key);
             }
+            const at = path.indexOf('#');
+            if (at >= 0) {
+                const plain = pkg.sprites.get(path.slice(0, at), px),
+                    key = path + ' ' + plain?.width;
+                if (plain && !washed.has(key)) washed.set(key, wash(plain, path.slice(at)));
+                return plain && washed.get(key);
+            }
             if (!loaded.has(path)) load(path);
             const img = loaded.get(path);
             if (!img) return null;
@@ -123,7 +148,7 @@
         },
         
         /*  Whether the picture at path is loaded (false while it loads, or if it can't be). */
-        isLoaded: path => !!loaded.get(path),
+        isLoaded: path => !!loaded.get(path.split('#')[0]),
         
         /*  Icon name's picture (an SVG in ICON_DIR: an inventory icon, see
             Items.inventoryIcon), about px device pixels square (in SIZE_STEP steps), as

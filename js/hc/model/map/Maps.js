@@ -327,7 +327,7 @@
                                 'which no item category has');
                         }
                         for (const it of pkg.items.list()) {
-                            if (it.equip && !pkg.subcategorySkill(it.subcategory)) {
+                            if (pkg.needsSkill(it) && !pkg.subcategorySkill(it.subcategory)) {
                                 console.warn('Item', it.id, 'can be equipped, and has subcategory', it.subcategory,
                                     'which no skill has');
                             }
@@ -411,7 +411,7 @@
                         };
                         for (const it of pkg.items.list()) {
                             damageKeys('Item', it.id, {
-                                damage:it.equip?.damage, armor:it.equip?.armor, penetration:it.equip?.penetration,
+                                damage:it.equip?.damage, armor:it.equip?.armor, penetration:it.equip?.penetration, resistance:it.equip?.resistance,
                                 ammo:it.ammo?.damage, ammoPenetration:it.ammo?.penetration, heals:it.heals, hurts:it.hurts,
                                 treat:it.treat?.heal
                             }, ['damage', 'ammo', 'hurts']);

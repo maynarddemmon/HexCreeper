@@ -500,7 +500,7 @@
             self._pointsRow = row(left, {labelWidth:LABEL_WIDTH + 2*STEP_SIZE});
             self._statRows = STATS.map(stat => row(left, {stat, labelWidth:LABEL_WIDTH}));
             head(right, 'sheet-combat');
-            self._combatRows = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => row(right, {labelWidth:LABEL_WIDTH}));
+            self._combatRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(() => row(right, {labelWidth:LABEL_WIDTH}));
             
             // Skills: levelling, its skill points (creating, what to pick); then a grid of
             // every skill a character can have, a row each (see _fillSkills). (No heading:

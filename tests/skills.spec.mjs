@@ -17,13 +17,15 @@ const setup = (page, rules = {}) => page.evaluate(rules => {
     c.xp = 0;
 }, rules);
 
-test('the data: every skill in a group, every item that can be equipped with a skill, every background\'s skills trainable', async ({page}) => {
+test('the data: every skill in a group, every item that\'s held, thrown or armors with a skill (a ring needs none), every background\'s skills trainable', async ({page}) => {
     const problems = await startGame(page, {realData:true});
     const r = await page.evaluate(() => {
         const groups = hc.skillGroups().map(g => g.id);
         return {
             groups:hc.skills.list().filter(s => !groups.includes(s.group)).map(s => s.id),
-            items:hc.items.list().filter(it => it.equip && !hc.subcategorySkill(it.subcategory)).map(it => it.id),
+            items:hc.items.list().filter(it => hc.needsSkill(it) && !hc.subcategorySkill(it.subcategory)).map(it => it.id),
+            // (Those with an "equip" that need none)
+            none:hc.items.list().filter(it => it.equip && !hc.needsSkill(it)).map(it => it.id),
             backgrounds:hc.backgrounds.list().filter(b => b.playable).flatMap(b => [...b.trained, ...b.favored])
                 .filter(id => !hc.skills.get(id) || hc.skills.get(id).npcOnly || hc.skills.get(id).innate),
             luck:hc.skills.get('luck')?.innate,
@@ -31,7 +33,7 @@ test('the data: every skill in a group, every item that can be equipped with a s
             code:Object.entries(hc).filter(([name]) => name.startsWith('SKILL_')).map(([, id]) => id)
         };
     });
-    expect(r).toEqual({groups:[], items:[], backgrounds:[], luck:true, code:expect.arrayContaining(['luck', 'dodge', 'tinkering'])});
+    expect(r).toEqual({groups:[], items:[], none:['ring_of_fire', 'ring_of_ice'], backgrounds:[], luck:true, code:expect.arrayContaining(['luck', 'dodge', 'tinkering'])});
     expect(r.code.filter(id => !readData('skills.json5').skills[id])).toEqual([]);
     expect(problems.warnings).toEqual([]);
     expect(Object.keys(readData('skills.json5').skills)).toHaveLength(31);

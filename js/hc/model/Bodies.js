@@ -179,7 +179,7 @@
         
         /*  Housekeeping: each piece in a current may be swept along a cell (see
             currentStep), then each in a liquid that hurts is hurt by it (see immerse), or
-            beside one that's hot, by its heat (see Heat.feelHeat), one
+            beside one that's hot, by its heat, or on ice, by its cold (see Heat.feelHeat), one
             over its head swims or sinks (see swimStep), its
             alcohol goes (see alcoholBurn), its drink effect follows (see updateDrink), and an
             effect that hurts takes its HP (which can kill it). */
@@ -191,7 +191,7 @@
                 if (!this.pieces.has(p.id) || this.over) continue;
                 // (In a liquid that hurts, or over its head: see immerse, swimStep)
                 if (this.liquidHarms(p.x, p.y)) this.immerse(p);
-                // (Beside one that's hot: see Heat.js)
+                // (Beside one that's hot, or on ice: see Heat.js)
                 this.feelHeat(p);
                 if (this.mustSwim(p.x, p.y, this.heightOf(p))) this.swimStep(p, true);
                 if (!this.pieces.has(p.id) || this.over) continue;

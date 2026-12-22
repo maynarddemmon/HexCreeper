@@ -181,6 +181,17 @@
     /*  The id of the skill an item subcategory is used with, or null for none. */
     pkg.subcategorySkill = sub => bySubcategory.get(sub) ?? null;
     
+    /*  Whether an item kind (see Items.js) should have a skill it's used with: what has an
+        equip, but for what's only worn, and doesn't armor (Maynard, 12-22: a ring of fire's
+        resistance takes no skill). So what's held or thrown does, and armor. */
+    pkg.needsSkill = kind => {
+        const {equip, role} = kind;
+        if (!equip) return false;
+        const isWorn = !!role && role !== 'weapon' && role !== 'offhand',
+            armor = typeof equip.armor === 'number' ? [equip.armor] : Object.values(equip.armor);
+        return !isWorn || armor.some(n => n !== 0);
+    };
+    
     /*  Warns of the skills a list names (trained and favored, of whose: a background's
         or a profile's) that there are none of, and for a playable background, any npcOnly
         or innate one. */

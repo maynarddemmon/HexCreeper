@@ -100,14 +100,13 @@
             return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
         })),
         
-        /*  How hot it is on cell (x, y), beside lava (see Heat.js), where a piece could stand:
-            what that does a turn, before any resistance; '' if it isn't. */
-        heatText = (x, y) => {
-            const heat = game.isOpen(x, y) ? game.heatOn(x, y) : [],
-                n = heat.reduce((sum, h) => sum + h.scale * Object.values(h.hurts)
-                    .reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0), 0);
-            return n > 0 ? i18n('status-heat', pkg.items.get(heat[0].fluid).name, Math.round(n * 100) / 100) : '';
-        },
+        /*  How hot it is on cell (x, y), beside lava, and how cold, on ice (see Heat.js), where
+            a piece could stand: what each does a turn, before any resistance, a line each; ''
+            if it's neither. */
+        heatText = (x, y) => statusLines(...(game.isOpen(x, y) ? game.heatOn(x, y) : []).map(h => {
+            const n = h.scale * Object.values(h.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0);
+            return n > 0 ? i18n(h.cold ? 'status-cold' : 'status-heat', h.name, Math.round(n * 100) / 100) : '';
+        })),
         
         /*  What's at cell (x, y), as the status says it with the pointer over it (see
             statusText; Maynard, 12-19: the Inventory's hexes' tooltips too, see

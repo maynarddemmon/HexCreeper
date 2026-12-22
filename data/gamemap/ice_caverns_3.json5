@@ -69,12 +69,12 @@
 		"tunnelSpawnChanceModifierOnFailure":35,
 		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 4",
 		"challengeTable":[
-			{"min":0,  "max":4,  "table":{"goblin":20, "goblin_reaver":20, "goblin_slinger":15, "hobgoblin":45}},
-			{"min":5,  "max":8,  "table":{"hobgoblin":20, "hobgoblin_reaver":20, "hobgoblin_spearman":15, "goblin_pair":30, "goblin_skirmishers":15}},
-			{"min":9,  "max":12, "table":{"hobgoblin_reaver":15, "goblin_pair":15, "goblin_trio":30, "hobgoblin_line":20, "orc":20}},
-			{"min":13, "max":15, "table":{"goblin_trio":20, "goblin_pack":30, "hobgoblin_line":15, "orc_band":25, "ogre":10}},
-			{"min":16, "max":19, "table":{"goblin_pack":25, "goblin_horde":30, "orc_band":25, "ogre_band":20}},
-			{"min":20,           "table":{"goblin_horde":30, "orc_warband":40, "ogre_band":30}}
+			{"min":0,  "max":4,  "table":{"goblin":20, "goblin_reaver":20, "goblin_slinger":15, "ice_hobgoblin":45}},
+			{"min":5,  "max":8,  "table":{"ice_hobgoblin":20, "ice_hobgoblin_reaver":20, "ice_hobgoblin_spearman":15, "goblin_pair":30, "goblin_skirmishers":15}},
+			{"min":9,  "max":12, "table":{"ice_hobgoblin_reaver":15, "goblin_pair":15, "goblin_trio":30, "ice_hobgoblin_line":20, "ice_orc":20}},
+			{"min":13, "max":15, "table":{"goblin_trio":20, "goblin_pack":30, "ice_hobgoblin_line":15, "ice_orc_band":25, "ice_ogre":10}},
+			{"min":16, "max":19, "table":{"goblin_pack":25, "goblin_horde":30, "ice_orc_band":25, "ice_ogre_band":20}},
+			{"min":20,           "table":{"goblin_horde":30, "ice_orc_warband":40, "ice_ogre_band":30}}
 		]
 	},
 	"enemyAI":{"type":"squad"}

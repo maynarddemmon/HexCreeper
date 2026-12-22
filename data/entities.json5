@@ -129,6 +129,17 @@
 			"name":"Carrion Eater",
 			"description":"Meat gone rotten doesn't trouble this creature's stomach.",
 			"resistance":{"poison.rotten":2}
+		},
+		// What lives in the fire and ice caverns (Maynard, 12-22)
+		"fire_born":{
+			"name":"Fire-born",
+			"description":"Bred beside the lava, this creature hardly feels the heat.",
+			"resistance":{"fire":[2, 4]}
+		},
+		"ice_born":{
+			"name":"Ice-born",
+			"description":"Bred in the ice, this creature hardly feels the cold.",
+			"resistance":{"cold":[2, 4]}
 		}
 	},
 	
@@ -211,7 +222,8 @@
 	// picture its pieces' tokens show, {"name", "count"}: files in img/sprites/creature/,
 	// name (its id if not given) then, with a count, "_0" to one less than count
 	// ("goblin_0.webp"...), or without one, nothing more ("goblin.webp"); one is picked for
-	// each piece by its id. A sub-species has its parent's unless it says (null for none).
+	// each piece by its id; and "tint", a color ("#rrggbb") to wash it with. A sub-species has
+	// its parent's unless it says (null for none).
 	"species":{
 		"human":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
@@ -422,6 +434,50 @@
 				"wil":[3, 8,  14],
 				"cha":[3, 5,  10]
 			},
+		},
+		// The hobgoblins, orcs and ogres of the fire and ice caverns (Maynard, 12-22): their
+		// kin's in all but what they're bred to bear (see "fire_born", "ice_born")
+		"fire_hobgoblin":{
+			"extends":"hobgoblin",
+			"name":"Fire Hobgoblin",
+			"description":"Hobgoblins bred in the heat of the lava, their skin the red of coals.",
+			"traits":["fire_born"],
+			"image":{"name":"hobgoblin", "count":4, "tint":"#e0401a"}
+		},
+		"fire_orc":{
+			"extends":"orc",
+			"name":"Fire Orc",
+			"description":"Orcs of the fire caverns, scorched dark and hard as clinker.",
+			"traits":["fire_born"],
+			"image":{"name":"orc", "count":4, "tint":"#e0401a"}
+		},
+		"fire_ogre":{
+			"extends":"ogre",
+			"name":"Fire Ogre",
+			"description":"An ogre that sleeps beside lava, its hide cracked and glowing at the seams.",
+			"traits":["fire_born"],
+			"image":{"name":"ogre", "count":5, "tint":"#e0401a"}
+		},
+		"ice_hobgoblin":{
+			"extends":"hobgoblin",
+			"name":"Ice Hobgoblin",
+			"description":"Hobgoblins of the frozen caverns, blue-skinned and slow to shiver.",
+			"traits":["ice_born"],
+			"image":{"name":"hobgoblin", "count":4, "tint":"#58b0ff"}
+		},
+		"ice_orc":{
+			"extends":"orc",
+			"name":"Ice Orc",
+			"description":"Orcs of the ice, frost in their hair and their breath like smoke.",
+			"traits":["ice_born"],
+			"image":{"name":"orc", "count":4, "tint":"#58b0ff"}
+		},
+		"ice_ogre":{
+			"extends":"ogre",
+			"name":"Ice Ogre",
+			"description":"An ogre grown thick and pale in the cold, rimed with frost.",
+			"traits":["ice_born"],
+			"image":{"name":"ogre", "count":5, "tint":"#58b0ff"}
 		},
 		"creeper":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":2000}]}],
@@ -1087,6 +1143,117 @@
 				{"kind":"centipede_jerky", "count":[1, 3]},
 				{"kind":"gold_coin", "count":[0, 25]}
 			]
+		},
+		
+		// Those of the fire and ice caverns (Maynard, 12-22), each as its kin but for its
+		// species
+		"fire_hobgoblin":{
+			"extends":"hobgoblin",
+			"name":"Fire Hobgoblin",
+			"description":"A coal-red hobgoblin with a club, at home by the lava.",
+			"species":"fire_hobgoblin"
+		},
+		"fire_hobgoblin_reaver":{
+			"extends":"hobgoblin_reaver",
+			"name":"Fire Hobgoblin Reaver",
+			"description":"A coal-red hobgoblin with a cruel blade.",
+			"species":"fire_hobgoblin"
+		},
+		"fire_hobgoblin_spearman":{
+			"extends":"hobgoblin_spearman",
+			"name":"Fire Hobgoblin Spearman",
+			"description":"A drilled, coal-red hobgoblin with a spear and a few darts.",
+			"species":"fire_hobgoblin"
+		},
+		"fire_hobgoblin_pikeman":{
+			"extends":"hobgoblin_pikeman",
+			"name":"Fire Hobgoblin Pikeman",
+			"description":"A coal-red hobgoblin with a long pike, striking from behind the line.",
+			"species":"fire_hobgoblin"
+		},
+		"fire_orc":{
+			"extends":"orc",
+			"name":"Fire Orc",
+			"description":"A scorched, brutal raider in leather, with a short sword.",
+			"species":"fire_orc"
+		},
+		"fire_orc_reaver":{
+			"extends":"orc_reaver",
+			"name":"Fire Orc Reaver",
+			"description":"A scorched orc with a greatsword and a taste for blood.",
+			"species":"fire_orc"
+		},
+		"fire_orc_archer":{
+			"extends":"orc_archer",
+			"name":"Fire Orc Archer",
+			"description":"A scorched orc with a short bow.",
+			"species":"fire_orc"
+		},
+		"fire_orc_spearman":{
+			"extends":"orc_spearman",
+			"name":"Fire Orc Spearman",
+			"description":"A scorched orc with a spear and a fistful of darts.",
+			"species":"fire_orc"
+		},
+		"fire_ogre":{
+			"extends":"ogre",
+			"name":"Fire Ogre",
+			"description":"A huge brute with cracked, smoldering hide and a club the size of a tree.",
+			"species":"fire_ogre"
+		},
+		"ice_hobgoblin":{
+			"extends":"hobgoblin",
+			"name":"Ice Hobgoblin",
+			"description":"A blue-skinned hobgoblin with a club, at home in the ice.",
+			"species":"ice_hobgoblin"
+		},
+		"ice_hobgoblin_reaver":{
+			"extends":"hobgoblin_reaver",
+			"name":"Ice Hobgoblin Reaver",
+			"description":"A blue-skinned hobgoblin with a cruel blade.",
+			"species":"ice_hobgoblin"
+		},
+		"ice_hobgoblin_spearman":{
+			"extends":"hobgoblin_spearman",
+			"name":"Ice Hobgoblin Spearman",
+			"description":"A drilled, blue-skinned hobgoblin with a spear and a few darts.",
+			"species":"ice_hobgoblin"
+		},
+		"ice_hobgoblin_pikeman":{
+			"extends":"hobgoblin_pikeman",
+			"name":"Ice Hobgoblin Pikeman",
+			"description":"A blue-skinned hobgoblin with a long pike, striking from behind the line.",
+			"species":"ice_hobgoblin"
+		},
+		"ice_orc":{
+			"extends":"orc",
+			"name":"Ice Orc",
+			"description":"A frost-haired, brutal raider in leather, with a short sword.",
+			"species":"ice_orc"
+		},
+		"ice_orc_reaver":{
+			"extends":"orc_reaver",
+			"name":"Ice Orc Reaver",
+			"description":"A frost-haired orc with a greatsword and a taste for blood.",
+			"species":"ice_orc"
+		},
+		"ice_orc_archer":{
+			"extends":"orc_archer",
+			"name":"Ice Orc Archer",
+			"description":"A frost-haired orc with a short bow.",
+			"species":"ice_orc"
+		},
+		"ice_orc_spearman":{
+			"extends":"orc_spearman",
+			"name":"Ice Orc Spearman",
+			"description":"A frost-haired orc with a spear and a fistful of darts.",
+			"species":"ice_orc"
+		},
+		"ice_ogre":{
+			"extends":"ogre",
+			"name":"Ice Ogre",
+			"description":"A huge, pale brute rimed with frost, with a club the size of a tree.",
+			"species":"ice_ogre"
 		}
 	},
 	
@@ -1158,6 +1325,56 @@
 			"name":"Ogre Band",
 			"description":"An ogre with two goblin slingers.",
 			"members":[{"ogre":["goblin_slinger", "goblin_slinger"]}]
+		},
+		"fire_hobgoblin_line":{
+			"name":"Fire Hobgoblin Line",
+			"description":"A fire hobgoblin reaver with a spearman and a pikeman.",
+			"members":[{"fire_hobgoblin_reaver":["fire_hobgoblin_spearman", "fire_hobgoblin_pikeman"]}]
+		},
+		"fire_hobgoblin_warband":{
+			"name":"Fire Hobgoblin Warband",
+			"description":"A fire hobgoblin reaver leading two lines.",
+			"members":[{"fire_hobgoblin_reaver":["fire_hobgoblin_line", "fire_hobgoblin_line"]}]
+		},
+		"fire_orc_band":{
+			"name":"Fire Orc Band",
+			"description":"A fire orc with a spearman and an archer.",
+			"members":[{"fire_orc":["fire_orc_spearman", "fire_orc_archer"]}]
+		},
+		"fire_orc_warband":{
+			"name":"Fire Orc Warband",
+			"description":"A fire orc reaver leading two bands and an archer.",
+			"members":[{"fire_orc_reaver":["fire_orc_band", "fire_orc_band", "fire_orc_archer"]}]
+		},
+		"fire_ogre_band":{
+			"name":"Fire Ogre Band",
+			"description":"A fire ogre with two fire hobgoblin spearmen.",
+			"members":[{"fire_ogre":["fire_hobgoblin_spearman", "fire_hobgoblin_spearman"]}]
+		},
+		"ice_hobgoblin_line":{
+			"name":"Ice Hobgoblin Line",
+			"description":"An ice hobgoblin reaver with a spearman and a pikeman.",
+			"members":[{"ice_hobgoblin_reaver":["ice_hobgoblin_spearman", "ice_hobgoblin_pikeman"]}]
+		},
+		"ice_hobgoblin_warband":{
+			"name":"Ice Hobgoblin Warband",
+			"description":"An ice hobgoblin reaver leading two lines.",
+			"members":[{"ice_hobgoblin_reaver":["ice_hobgoblin_line", "ice_hobgoblin_line"]}]
+		},
+		"ice_orc_band":{
+			"name":"Ice Orc Band",
+			"description":"An ice orc with a spearman and an archer.",
+			"members":[{"ice_orc":["ice_orc_spearman", "ice_orc_archer"]}]
+		},
+		"ice_orc_warband":{
+			"name":"Ice Orc Warband",
+			"description":"An ice orc reaver leading two bands and an archer.",
+			"members":[{"ice_orc_reaver":["ice_orc_band", "ice_orc_band", "ice_orc_archer"]}]
+		},
+		"ice_ogre_band":{
+			"name":"Ice Ogre Band",
+			"description":"An ice ogre with two ice hobgoblin spearmen.",
+			"members":[{"ice_ogre":["ice_hobgoblin_spearman", "ice_hobgoblin_spearman"]}]
 		},
 		"goblin_horde":{
 			"name":"Goblin Horde",

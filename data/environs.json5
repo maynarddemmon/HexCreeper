@@ -182,6 +182,8 @@
 	// A surface of a liquid (a pool, a stream, a puddle) has none: what's spilled on a cell
 	// is drawn in its fluids' own colors (items.json5's "spill"), over the surface the
 	// cell would have without them, so its own color would never show.
+	// "hurts": what it does at each turn's end to a piece on it, by damage type, less its
+	// resistance (ice: a little cold; see js/hc/model/Heat.js).
 	// "noJump":true: a piece standing on it can't jump (mud, water). "absorbs":true: what's
 	// spilled on it soaks in, so it's drawn as it is (mud), not as a blob of its fluids
 	// over what it would be without them, as every other is (pools and puddles, see
@@ -215,9 +217,9 @@
 		// Water (wading through it costs by how deep it is: see rules.json5's wadeCost)
 		"pool":         {"when":"water >= 300", "name":"Pool", "description":"A pool of water.", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
 		"stream":       {"when":"water >= 100 || bed && water >= 0.05", "name":"Stream", "description":"Shallow running water.", "offenseAdj":-8, "defenseAdj":-8, "noJump":true},
-		// Ice
+		// Ice (its cold: Maynard, 12-22, on it, not beside it; a crust of frost's too thin)
 		"stream_frozen":{"when":"ice >= 50", "name":"Frozen Stream", "extends":"ice", "description":"A stream frozen solid."},
-		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
+		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "moveCost":1.5, "hurts":{"cold":0.2}, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
 		// Harder going
 		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true, "tracks":"dirt"},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
@@ -746,6 +748,8 @@
 				{"kind":"crossbow_holster", "chance":50},
 				{"kind":"silver_ring", "chance":50},
 				{"kind":"brooch", "chance":30},
+				{"kind":"ring_of_fire"},
+				{"kind":"ring_of_ice"},
 				{"kind":"weaponsmith_kit"},
 				{"kind":"armorsmith_kit"},
 				{"kind":"tinker_kit"}

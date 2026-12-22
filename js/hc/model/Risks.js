@@ -21,7 +21,7 @@
                     those you know of as they always have)
         a current   one that could sweep it over the brink of a hole (see
                     Swimming.currentOn): lethal
-        heat        what a hot liquid beside it does (see Heat.js): at the turn's end, and
+        heat        what a hot liquid beside it does, or ice it's on (see Heat.js): at the turn's end, and
                     kept apart (heat), since it's little enough to go through for a while:
                     your pieces' routes go round it if that isn't much further (HEAT_STEPS),
                     and it doesn't stop them, nor followers

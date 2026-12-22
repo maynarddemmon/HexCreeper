@@ -143,7 +143,7 @@
             // (Each that's wrong, why: see Check.js)
             let ok = at.all(entry, [
                 ['body', !!body, 'should be ' + parseItemList.says],
-                ['image', !!images, 'should be true, or {name, count (a whole number, at least 1)}'],
+                ['image', !!images, 'should be true, or {name, count (a whole number, at least 1), tint ("#rrggbb")}'],
                 ['damage', isDice(damage), 'should be ' + isDice.says],
                 ['playable', optBool],
                 ['backgrounds', isIds],

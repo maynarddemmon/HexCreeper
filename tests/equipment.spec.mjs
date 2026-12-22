@@ -16,7 +16,7 @@ test('item kinds that can be equipped: the slots they go into, what they are the
     const equip = id => {
         const e = readData('items.json5').items[id].equip,
             requires = Object.fromEntries(Object.entries(e.requires ?? {}).map(([s, r]) => [s, {min:null, max:null, hardMin:null, hardMax:null, ...r}]));
-        return {damage:null, penetration:0, armor:0, attacks:{melee:{range:[1, 1], close:null}}, ...e, requires};
+        return {damage:null, penetration:0, armor:0, resistance:0, attacks:{melee:{range:[1, 1], close:null}}, ...e, requires};
     };
     expect(r).toEqual([equip('long_sword'), equip('chain_shirt'), equip('leather_boots'), null]);
 });

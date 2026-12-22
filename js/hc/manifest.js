@@ -123,7 +123,7 @@ JS.Packages(file => {
         'hc.SKILL_CLIMBING'
     );
     file(MODEL_ROOT + 'Skills.js').provides(
-        'hc.Skills','hc.skills','hc.defineSkills','hc.skillGroups','hc.subcategorySkill','hc.warnSkills'
+        'hc.Skills','hc.skills','hc.defineSkills','hc.skillGroups','hc.subcategorySkill','hc.needsSkill','hc.warnSkills'
     ).requires(
         'hc.Subtypes','hc.attrs','hc.STAT_VARS','hc.SKILL_LUCK','hc.SKILL_THROWING','hc.SKILL_UNARMED'
     );

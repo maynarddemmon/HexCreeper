@@ -84,7 +84,9 @@
 	//              or a category of them; a number for all of them), in place of its own
 	//              (0 if not given); armor: what it adds to the piece's, by damage type
 	//              ({"PHYSICAL":4, "fire":-1}: less than 0, it takes more; 0 if not
-	//              given); cost: the action points equipping or unequipping it takes (the
+	//              given); resistance: likewise, but nothing gets through it, and it
+	//              stops harms too, not only blows ({"fire":3}: a ring of fire; see
+	//              js/hc/model/Harms.js); cost: the action points equipping or unequipping it takes (the
 	//              equipCost rule's if not given). Enemies equip what they're given.
 	//   quench, satiates, rests: what a dose of it does to thirst, hunger and fatigue,
 	//              if it can be drunk or eaten (below 0 to make them worse: salty food).
@@ -290,7 +292,8 @@
 		},
 		{"id":"container", "inventoryIcon":"backpack"},
 		{"id":"clothing", "inventoryIcon":"shirt"},
-		// (Rings and brooches: worn, to nothing but their worth, Maynard, 12-16)
+		// (Rings and brooches: worn, to nothing but their worth, Maynard, 12-16, but those
+		// with an "equip")
 		{"id":"jewelry", "inventoryIcon":"ring", "durability":null},
 		// (A stack of coins in a cell's top right)
 		{"id":"money", "inventoryIcon":"coins", "groundIcon":{"shape":"coins", "position":2}},
@@ -1953,6 +1956,30 @@
 			"material":"gold",
 			"volume":1,
 			"equipsInto":["finger.ring"]
+		},
+		// (Maynard, 12-22: about 500 gold in the general store, by the buyPrice rule. One on
+		// each hand adds up)
+		"ring_of_fire":{
+			"category":"jewelry",
+			"name":"ring of fire",
+			"plural":"rings of fire",
+			"description":"A gold band set with a red stone that's always warm. Its wearer can stand by lava and feel nothing.",
+			"value":340,
+			"material":"gold",
+			"volume":1,
+			"equipsInto":["finger.ring"],
+			"equip":{"resistance":{"fire":3}}
+		},
+		"ring_of_ice":{
+			"category":"jewelry",
+			"name":"ring of ice",
+			"plural":"rings of ice",
+			"description":"A silver band set with a pale blue stone, cold to the touch. Its wearer hardly feels the cold.",
+			"value":340,
+			"material":"silver",
+			"volume":1,
+			"equipsInto":["finger.ring"],
+			"equip":{"resistance":{"cold":3}}
 		},
 		"brooch":{
 			"category":"jewelry",

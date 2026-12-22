@@ -383,11 +383,18 @@
         },
         
         /*  Piece p's resistance to damage type type (damage reduction no penetration gets
-            through: less than 0, it takes more): its species', its own (its profile's) and
-            its traits' (see Traits.js), added up. */
+            through: less than 0, it takes more): its species', its own (its profile's),
+            its traits' (see Traits.js) and what it has equipped (Maynard, 12-22: a ring of
+            fire), added up. */
         resistanceFor: function(p, type) {
-            return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance, ...this.traitMaps(p, 'resistance')],
-                type);
+            return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance, ...this.traitMaps(p, 'resistance'),
+                ...this.equipment(p).map(it => this.itemKind(it).equip?.resistance).filter(Boolean)], type);
+        },
+        
+        /*  Piece p's resistance, by damage type, for each it has any to: {type:n} (see
+            resistanceFor). */
+        resistanceOf: function(p) {
+            return Object.fromEntries(pkg.Damage.typesIn().map(t => [t, this.resistanceFor(p, t)]).filter(([, n]) => n));
         },
         
         /*  The % chance piece p ignores damage of type type, from 0 to 100: its species',

@@ -233,7 +233,8 @@
                 [i18n('sheet-damage'), game.damageParts(q).map(d => i18n('sheet-damage-type', formatRange([d.min, d.max]),
                     pkg.Damage.namesOf(d.type).name)).join(' + ') || '0'],
                 [i18n('sheet-penetration'), pkg.Damage.describe(game.penetrationOf(q)) || '0'],
-                [i18n('sheet-armor'), pkg.Damage.describe(game.armorOf(q)) || '0']
+                [i18n('sheet-armor'), pkg.Damage.describe(game.armorOf(q)) || '0'],
+                [i18n('sheet-resistance'), pkg.Damage.describe(game.resistanceOf(q)) || '0']
             ],
             skills:skillRows(q)
         }),

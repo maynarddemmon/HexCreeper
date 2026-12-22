@@ -122,7 +122,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Holes (pits, chasms) can't be stepped into, but you can see across them.
 - Heights: the ground rises and falls; lighter is higher, and a ledge mark shows a climb. Stepping up or down costs more the higher it is. Anything more than a quarter of your height is a climb: a Climbing roll (fail going up and you don't get there; fail either way and you fall and are hurt), and it tires you (no points back for a while). Some walls and mountains can't be climbed at all.
 - Water: mud, ice, streams and pools are slow going and bad footing (pointing at a cell says its cost). Deep water must be swum: each step is a Swimming roll, harder the more you carry, and failing it you swallow water and are hurt. Currents push you along.
-- Liquids spill and flow: blood, oil, slime, water and lava. Standing beside lava burns a little each turn. Pools can be drunk from, slipped in, waded or swum.
+- Liquids spill and flow: blood, oil, slime, water and lava. Standing beside lava, or on ice, hurts a little each turn (a ring of fire or of ice, from the general store, stops it). Pools can be drunk from, slipped in, waded or swum.
 - Doors open as you step into them, unless barred or locked. Use opens, shuts and bars them. Barricades stand in the way until broken.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke.
 - Fonts hold holy water, which heals, critical wounds too.

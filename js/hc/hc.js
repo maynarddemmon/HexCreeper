@@ -414,15 +414,18 @@
         
         /*  The pictures an "image" in the data names, as paths under SPRITE_DIR (see
             Sprites.js): v, {"name", "count"} (or true for {}: name id if not given; count, how
-            many, numbered from 0 after an underscore, or one with no number if not given), in
+            many, numbered from 0 after an underscore, or one with no number if not given; tint,
+            a color to wash them with, "#rrggbb", which ends each path: see Sprites.js), in
             dir ("creature/"); undefined or null for none ([]). Or null if v isn't one. */
         imagePaths: (v, dir, id) => {
             if (v === undefined || v === null) return [];
-            const {name = id, count} = v === true ? {} : pkg.hc.isObj(v) ? v : {name:null};
-            if (typeof name !== 'string' || !name || !(count === undefined || (Number.isInteger(count) && count >= 1))) {
+            const {name = id, count, tint} = v === true ? {} : pkg.hc.isObj(v) ? v : {name:null};
+            if (typeof name !== 'string' || !name || !(count === undefined || (Number.isInteger(count) && count >= 1)) ||
+                !(tint === undefined || /^#[0-9a-f]{6}$/i.test(tint))) {
                 return null;
             }
-            return count === undefined ? [dir + name] : Array.from({length:count}, (_, i) => dir + name + '_' + i);
+            return (count === undefined ? [dir + name] : Array.from({length:count}, (_, i) => dir + name + '_' + i))
+                .map(path => path + (tint ?? ''));
         },
         
         /*  One of paths (see imagePaths) for the thing whose id is id, always the same one: by

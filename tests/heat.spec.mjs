@@ -131,3 +131,37 @@ test('a squad that can\'t get at you across lava waits where it\'s cool, and ste
     });
     expect(r).toEqual({waits:[[0, 0], true], hot:true, cooled:[0, 0]});
 });
+
+test('ice hurts a piece on it a little each turn, a frozen stream too; not one beside it, nor on frost, nor with resistance to cold; with lava beside it, both', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, mm = n => ({ice:n * hc.TERRAIN_CELL_AREA * 1000}),
+            heat = (x, y) => Math.round(100 * g.riskAt(c, x, y).heat) / 100,
+            turn = () => {
+                const was = c.vitals.hp.value;
+                g.feelHeat(c);
+                return Math.round(was - c.vitals.hp.value) / hc.VITAL_UNIT;
+            };
+        hc.cfg.VISION.fog = false;
+        for (const [nx, ny] of g.neighbors(0, 0)) wet(nx, ny, mm(30));
+        out.beside = [heat(0, 0), turn()];
+        wet(0, 0, mm(2));
+        out.frost = [heat(0, 0), turn()];
+        wet(0, 0, mm(100));
+        out.stream = [g.surfaceAt(0, 0).name, heat(0, 0)];
+        wet(0, 0, mm(30));
+        out.on = [g.surfaceAt(0, 0).name, heat(0, 0), turn()];
+        out.hurts = [g.hurtsAt(c, 0, 0), g.hurtsAt(c, 0, 0, true)];
+        // What's bred in it may stand on it
+        out.kinds = ['orc', 'ice_orc', 'fire_orc'].map(id => g.riskAt(g.probeOf(id), 0, 0).heat > 0);
+        wet(1, 0, {lava:1000000});
+        out.both = [heat(0, 0), turn()];
+        hc.view.draw();
+        return out;
+    });
+    expect(r).toEqual({
+        beside:[0, 0], frost:[0, 0], stream:['Frozen Stream', 0.2], on:['Ice', 0.2, 0.2], hurts:[false, true], kinds:[true, false, true], both:[0.3, 0.3]
+    });
+    await expect(page.getByText(/takes 0\.3 damage from the heat of the lava and the cold of the ice\./).first()).toBeVisible();
+    await page.mouse.move(...await cellOnPage(page, 0, 1));
+    await expect(status(page, /Cold, on the ice: 0\.2 damage a turn/)).toBeVisible();
+});
