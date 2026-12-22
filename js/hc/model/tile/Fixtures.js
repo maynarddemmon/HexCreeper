@@ -532,7 +532,10 @@
         {"fixture":<kind>, "at":{"place":<name>}}, the kind put on the cell its tile
         generator picks for the place (see CavernsTileGenerator.js, Places), as {fixture,
         place}; with "buffer" (a name) and "rate" (mL a turn, at least 0), a spring's or a
-        drain's own (see spring, drain), as {fixture, place, own:{buffer, rate}}. One that
+        drain's own (see spring, drain), as {fixture, place, own:{buffer, rate}}; with
+        "facing" (0 to 5, an index into hex.dirs), the way it faces, any kind's (Maynard,
+        12-22, for the altars; without it, one that's orientable faces a way at random, and
+        one that isn't is drawn along the walls round it: see RenderCells.axisOf). One that
         doesn't make sense (a kind that isn't known) is left out, with a warning (where
         says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
@@ -551,16 +554,17 @@
                     (f.god === undefined || (!!kind.portal && typeof f.god === 'string' && !!pkg.gods.get(f.god))) &&
                     (f.to === undefined || (!!kind.portal && pkg.isObj(f.to) && typeof f.to.map === 'string' &&
                         !!f.to.map && typeof f.to.place === 'string' && !!f.to.place)) &&
-                    (f.sanctified === undefined || (!!kind.portal && typeof f.sanctified === 'boolean'));
+                    (f.sanctified === undefined || (!!kind.portal && typeof f.sanctified === 'boolean')) &&
+                    (f.facing === undefined || (Number.isInteger(f.facing) && f.facing >= 0 && f.facing <= 5));
             if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
             return ok;
         }).map(f => {
             // (What's its own, if anything: a spring's or a drain's buffer and rate; an
-            // altar's god, to and sanctified state: see above)
+            // altar's god, to and sanctified state; the way it faces: see above)
             const own = {
                 ...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate},
                 ...f.god === undefined ? {} : {god:f.god}, ...f.to === undefined ? {} : {to:{map:f.to.map, place:f.to.place}},
-                ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}
+                ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}, ...f.facing === undefined ? {} : {facing:f.facing}
             };
             return {fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {}};
         });

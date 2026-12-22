@@ -61,6 +61,18 @@
 			"name":"Lower Caverns",
 			"description":"Caverns deeper still, cut by chasms, where the rock runs hot."
 		},{
+			"id":"basalt_caverns_1",
+			"name":"Upper Basalt Caverns",
+			"description":"Caverns in black rock, old lava cooled into columns, where some of it still runs."
+		},{
+			"id":"basalt_caverns_2",
+			"name":"Basalt Caverns",
+			"description":"Caverns deeper in the basalt, rivers of lava winding between the chasms."
+		},{
+			"id":"basalt_caverns_3",
+			"name":"Lower Basalt Caverns",
+			"description":"Great halls of black columns, split by chasms and lit by the lava in them."
+		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
 			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."

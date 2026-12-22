@@ -32,7 +32,9 @@
               way would run back through where the water comes in is passed over, and with
               none left, the trunk is its sink;
             never through another stream's sites, and through the start's or a place's site
-            only if it has to (none of them its trunk, a generator, a sink or a pool).
+            only if it has to (none of them its trunk, a generator, a sink or a pool); one of
+            what's deadly to go into (lava) never through the start's, and isn't laid if
+            there's no other way.
             The sites it runs through have their levels (see levelOf) set to fall along it,
             at least BED_FALL; its bed is carved along every tunnel it takes, down the middle
             (width% of it, at least a cell), a step or two (carve) below its line, and the
@@ -63,7 +65,8 @@
                 // (Kept out of: another stream's sites; and gone through only if need be: the
                 // start's, and those with places)
                 banned = new Set(),
-                avoided = new Set(['0,0', ...[...this.placesFound.values()].map(p => p.site)]);
+                avoided = new Set(['0,0', ...[...this.placesFound.values()].map(p => p.site),
+                    ...[...this.lateSpots.values()].map(at => at.join())]);
             for (const tk of n.edges) {
                 const [a, b] = tk.split('|'),
                     path = this.tunnel(tk).path,
@@ -75,7 +78,10 @@
             }
             // (Each stream's sites leveled before any's bed is carved: see layStream)
             const laid = this.streams.map((spec, index) => {
-                const stream = this.layStream(spec, index, adj, banned, avoided);
+                // (One that's deadly to go into keeps out of the start's site altogether: see
+                // CavernsCells.isDeadly)
+                const deadly = !!spec.liquid && this.isDeadly({[spec.liquid]:1}),
+                    stream = this.layStream(spec, index, adj, deadly ? new Set([...banned, '0,0']) : banned, avoided);
                 for (const k of stream?.sites ?? []) banned.add(k);
                 return stream;
             });

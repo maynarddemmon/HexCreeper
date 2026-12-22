@@ -12,6 +12,9 @@
         // Whether a part of what lies on a cell (see Terrain.mixAt) is a liquid: a fluid, not
         // a loose material
         isLiquid = part => !!pkg.items.get(part)?.fluid && !pkg.items.get(part).loose,
+        // How far from the start and the places found what's deadly to go into is kept, cells
+        // (see CavernsCells.canBeDeadly, CavernsTileGenerator.placeIn)
+        DEADLY_APART = 3,
         POOL_GRADE = 3,          // how many cells in from its edge a pool's floor comes down to its full depth (see poolDepth)
         VALLEY = 3,              // how far past a stream's banks the ground is drawn to its line (world units: see bedOf)
         JITTER = 0.12,           // how far a site moves, as a fraction of the spacing
@@ -125,7 +128,7 @@
         };
     
     pkg.cavernsKit = {
-        TAU, CELL_AREA, isLiquid, POOL_GRADE, VALLEY, JITTER, JUNCTION_JITTER, WOBBLE, WOBBLE_MAX, MIN_REACH, MAX_STEP,
+        TAU, CELL_AREA, isLiquid, DEADLY_APART, POOL_GRADE, VALLEY, JITTER, JUNCTION_JITTER, WOBBLE, WOBBLE_MAX, MIN_REACH, MAX_STEP,
         wander, approach, meander, loop, sweep
     };
 })(hc);

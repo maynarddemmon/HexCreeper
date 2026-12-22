@@ -290,8 +290,8 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
     // (The maps it may go to, loaded with it, and theirs: the Lower Caverns, the ice caverns,
     // all three, and back; and through its altar the undercroft, and through that the
     // Upper Caverns: Maynard, 12-20)
-    expect(r.linked).toEqual(['caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3',
-        'undercroft']);
+    expect(r.linked).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
+        'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
     expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
@@ -330,8 +330,8 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
         out.back = [g.gameMap.id, c.mapId, hc.hexDist(c, down) === 1, [...g.maps.keys()].sort()];
         done(out);
     })));
-    expect(r.defs).toEqual(['caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3',
-        'undercroft']);
+    expect(r.defs).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
+        'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'undercroft']);
     expect(r.off).toBe(false);
     expect(r.goal).toBe(true);
     expect(r.down).toBe(true);
@@ -339,7 +339,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
     expect(r.up).toBe(true);
     // (In play: the maps bridged to those you've been in, and to those, see Game.makeBridged)
     expect(r.back).toEqual(['caverns_2', 'caverns_2', true,
-        ['caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3']]);
+        ['basalt_caverns_1', 'caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3']]);
 });
 
 test('in the ice caverns, the info panel shows their name, and Settings the game\'s seed; the lower caverns\' goal only with the preference', async ({page}) => {

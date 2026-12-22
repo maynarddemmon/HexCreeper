@@ -9,7 +9,7 @@
             attrs:{pick}, hex, hexDist,
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, ITEM_GOLD,
             TERRAIN_STEPS_PER_METER:STEPS, clamp, rollBetween, Parts,
-            cavernsKit:{isLiquid, POOL_GRADE, VALLEY}
+            cavernsKit:{DEADLY_APART, isLiquid, POOL_GRADE, VALLEY}
         } = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
@@ -337,6 +337,24 @@
             return best;
         },
         
+        // Whether surface mix (its id, or {part:mL}) has a fluid that's deadly to go into: one
+        // that hurts what's in it and can't be swum (lava).
+        isDeadly: mix => Object.keys((typeof mix === 'string' ? pkg.surfaceMix(mix) : mix) ?? {}).some(part => {
+            const kind = pkg.items.get(part);
+            return !!kind?.immersion && kind.swimmable === false;
+        }),
+        
+        // Whether it has a stream of one (see CavernsStreams).
+        hasDeadlyStream: function() {return !!this.streams?.some(s => s.liquid && this.isDeadly({[s.liquid]:1}));},
+        
+        // Whether a patch of what's deadly (see isDeadly) can lie on open cell (x, y) (c: see
+        // cellOf): only in a cavern, off the tunnels' paths, so it cuts nothing off, and not
+        // within DEADLY_APART of the start or a place found (Maynard, 12-22: the basalt's lava).
+        canBeDeadly: function(x, y, c) {
+            return c.cavern && !c.clear && hexDist({x, y}, {x:0, y:0}) > DEADLY_APART &&
+                ![...this.placesFound.values()].some(p => hexDist({x, y}, p) <= DEADLY_APART);
+        },
+        
         // How deep (steps) a patch of surface subtype's liquid is, if it has at least
         // BASIN_LIQUID mm (a pool, of anything; not mud's water), else 0 (see basinTop).
         poolSteps: subtype => {
@@ -461,7 +479,9 @@
                 }
                 if (!retval) {
                     const patch = this.patchAt(x, y);
-                    if (patch) retval = {surface:patch.subtype, patch};
+                    if (patch && (!this.isDeadly(patch.subtype) || this.canBeDeadly(x, y, c))) {
+                        retval = {surface:patch.subtype, patch};
+                    }
                 }
             }
             return retval;
@@ -485,12 +505,13 @@
             network round a cell is settled before it's made, so whether a site has a place
             is too: see settleNear); but not for a layout's place, or one in it (see
             CavernsLayouts.js), which is put once the streams are laid, and may be where one
-            runs (they keep their levels: see layStream). The ground round a layout is level
+            runs (they keep their levels: see layStream), nor a spot's put once a deadly one's
+            laid (unleveled: see CavernsTileGenerator.findPlaces). The ground round a layout is level
             all the same (see levelSpots). */
         isFixedSite: function(key) {
             if (key === '0,0') return true;
             for (const [name, p] of this.placesFound) {
-                if (p.site === key && !this.placedLayouts.has(name.split('/')[0])) return true;
+                if (p.site === key && !this.placedLayouts.has(name.split('/')[0]) && !this.unleveled.has(name)) return true;
             }
             return false;
         },
@@ -504,6 +525,7 @@
             if (this.spots?.n !== n) {
                 const spots = [[0, 0, RELIEF_FLAT]];
                 for (const [name, p] of this.placesFound) {
+                    if (this.unleveled.has(name)) continue;
                     const length = p.from ? this.bridgePlaces?.[name]?.length ?? 1 : 1,
                         back = floor((length - 1) / 2),
                         [dx, dy] = p.from ? hex.dirs[pkg.bridges.DIR_NAMES.indexOf(p.dir)] : [0, 0];

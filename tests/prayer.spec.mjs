@@ -8,7 +8,7 @@ import {startGame, clearBoard, putFixture, readData} from './helpers.mjs';
     The undercroft, under the town (down a stair by a building, through a door and a level
     bridge), has an altar for each of the caverns', sanctified from the start. */
 
-const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'undercroft'],
+const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'undercroft'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
 test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
@@ -21,9 +21,15 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['caverns_1', 'caethu_na_kethra', 'undercroft', false],
         ['caverns_2', 'charthex', 'undercroft', false],
         ['caverns_3', 'yadultha', 'undercroft', false],
+        ['basalt_caverns_1', 'thallidus', 'undercroft', false],
+        ['basalt_caverns_2', 'pyron', 'undercroft', false],
+        ['basalt_caverns_3', 'titanea_na_talos', 'undercroft', false],
         ['undercroft', 'caethu_na_kethra', 'caverns_1', true],
         ['undercroft', 'charthex', 'caverns_2', true],
-        ['undercroft', 'yadultha', 'caverns_3', true]
+        ['undercroft', 'yadultha', 'caverns_3', true],
+        ['undercroft', 'thallidus', 'basalt_caverns_1', true],
+        ['undercroft', 'pyron', 'basalt_caverns_2', true],
+        ['undercroft', 'titanea_na_talos', 'basalt_caverns_3', true]
     ]);
     // (Each opens onto the other: the one at the place it names, its own god's)
     for (const a of altars) {
@@ -256,4 +262,33 @@ test('Pray… in the piece menu: the gods by the altar next to it first; one cli
         return [g.fixtureAt(1, 0).state.open, g.effectOn(g.getPlayerCore(), 'focusing')?.countdown];
     });
     expect(r).toEqual([true, 5]);
+});
+
+test('an altar lies across the way its map\'s file says it faces, or without one, along the walls round it (Maynard, 12-22)', async ({page}) => {
+    const warned = [];
+    page.on('console', m => {if (/fixture left out/.test(m.text())) warned.push(m.text());});
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), entry = {fixture:'altar', at:{place:'x'}},
+            [x, y] = [c.x + 3, c.y],
+            // The way its long side lies, degrees (0 to 180), of the altar with own
+            lies = own => {
+                const f = Object.assign(g.makeFixture(x, y, 'altar'), {revealedAt:0}, own),
+                    a = hc.renderKit.axisOf(f, g.fixtureType(f)) * 180 / Math.PI;
+                return Math.round((a % 180 + 180) % 180) % 180;
+            };
+        for (const q of hc.hex.disk(x, y, 1)) g.gameMap.terrain.set(g.key(q.x, q.y), g.makeTerrain(q.x, q.y, {}));
+        return {
+            own:hc.parsePlacedFixtures([{...entry, facing:2}, entry, {...entry, facing:6}, {...entry, facing:'e'}], 'Test').map(f => f.own ?? null),
+            ways:hc.hex.dirs.map(([dx, dy]) => {
+                const [ax, ay] = hc.hex.center(0, 0), [bx, by] = hc.hex.center(dx, dy);
+                return Math.round(Math.atan2(by - ay, bx - ax) * 180 / Math.PI);
+            }),
+            lie:[0, 1, 2, 3, 4, 5].map(facing => lies({facing})), without:lies({})
+        };
+    });
+    expect(r.own).toEqual([{facing:2}, null]);
+    expect(warned.length).toBe(2);
+    expect(r.lie).toEqual(r.ways.map(a => ((a + 90) % 180 + 180) % 180));
+    expect(r.without).toBe(0);
 });

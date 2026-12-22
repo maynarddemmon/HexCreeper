@@ -78,17 +78,18 @@
 		"lead":     {"name":"lead",      "color":"#6e7078", "hardness":6,  "density":11.4,  "description":"Lead is a very soft silvery gray metal with bright luster", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
 		
 		// Stone
-		"alabaster": {"name":"alabaster",  "color":"#ece6da", "hardness":6,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"soapstone": {"name":"soapstone",  "color":"#8a9088", "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"sandstone": {"name":"sandstone",  "color":"#b49870", "hardness":5,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"limestone": {"name":"limestone",  "color":"#57504a", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"granite":   {"name":"granite",    "color":"#888",    "hardness":13, "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"marble":    {"name":"marble",     "color":"#cdc7ba", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"basalt":    {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"serpentine":{"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10, "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"calcite":   {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7, "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
-		"halite":    {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
-		"rubble":    {"name":"rubble",     "color":"#7a6f63", "hardness":2,  "density":1.6, "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"alabaster":   {"name":"alabaster",  "color":"#ece6da", "hardness":6,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"soapstone":   {"name":"soapstone",  "color":"#8a9088", "hardness":5,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"sandstone":   {"name":"sandstone",  "color":"#b49870", "hardness":5,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"limestone":   {"name":"limestone",  "color":"#57504a", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"granite":     {"name":"granite",    "color":"#888",    "hardness":13, "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"marble":      {"name":"marble",     "color":"#cdc7ba", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"basalt":      {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"flood_basalt":{"name":"basalt",     "color":"#4a4543", "hardness":10, "density":10,   "description":"Old lava, cooled hard and cracked into six-sided columns", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"serpentine":  {"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"calcite":     {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7,  "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"halite":      {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
+		"rubble":      {"name":"rubble",     "color":"#7a6f63", "hardness":2,  "density":1.6,  "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		
 		// See-through
 		"glass":  {"name":"glass",   "color":"#9cc8d8", "hardness":3, "density":2.5,  "opacity":10, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
@@ -162,6 +163,9 @@
 		// column you climb over. (Stalagmites and ice spikes are fixtures: see below.)
 		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "borderColor":"#6b645c", "leaves":"loose_stone"},
 		"rubble":          {"name":"Rubble",             "composition":"rubble",    "hp":6,  "coverage":70, "borderColor":"#8f8476", "leaves":"loose_stone", "height":1},
+		// The Basalt Caverns' rock (Maynard, 12-22), and what's fallen from it
+		"basalt_wall":     {"name":"Basalt wall",        "composition":"flood_basalt", "hp":50, "borderColor":"#6e6663", "leaves":"loose_stone"},
+		"broken_basalt":   {"name":"Broken basalt",      "composition":"flood_basalt", "hp":10, "coverage":80, "borderColor":"#6e6663", "leaves":"loose_stone", "height":1},
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
 	},
 	
@@ -230,6 +234,7 @@
 		// Bare ground, by what it's made of
 		"stone_floor":  {"when":"on_granite", "name":"Stone floor", "description":"Plain stone.", "fillColor":"--bg"},
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
+		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
 		"marble_floor": {"when":"on_marble", "name":"Marble floor", "description":"Worn flagstones of white marble.", "fillColor":"#8e887d"},
@@ -1024,6 +1029,23 @@
 			"breaksInto":["ice_spike"],
 			"fillColor":"#9cf",
 			"borderColor":"#e8f4f8"
+		},
+		// The Basalt Caverns' (Maynard, 12-22): the columns basalt cools into, standing where
+		// the rock round them has gone. Sheer, so shut sight off better than a stalagmite.
+		"basalt_column":{
+			"type":"feature",
+			"name":"Basalt column",
+			"description":"A six-sided column of black rock, left standing where the rest has fallen.",
+			"height":[1, 3],
+			"shape":"hex", "size":0.75,
+			"composition":"flood_basalt",
+			"hp":20,
+			"coverage":80,
+			"cover":8,
+			"moveCost":0,
+			"leaves":"loose_stone",
+			"fillColor":"#4c4746",
+			"borderColor":"#6e6663"
 		}
 	}
 }

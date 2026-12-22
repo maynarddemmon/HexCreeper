@@ -35,7 +35,10 @@
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["cave_floor"]},
 			// (An altar, opening onto the undercroft's for the Lower Caverns, in the first
 			// cavern past 1600 cells: Maynard, 12-20, see fixtures)
-			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]}
+			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]},
+			// (The ways on down to the Upper Basalt Caverns, basalt_caverns_1: Maynard, 12-22)
+			"down_a":{"cavern":"next", "when":"size >= 1200"},
+			"down_b":{"cavern":"next", "when":"size >= 2000"}
 		}
 	},
 	// What's waiting: the Caverns' own (see caverns_2.json5), a step harder all through
@@ -64,5 +67,9 @@
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
 		{"fixture":"altar", "at":{"place":"altar"}, "god":"yadultha", "to":{"map":"undercroft", "place":"altar_caverns_3"}}
+	],
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"basalt_caverns_1", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_1", "place":"bridge_up_b"}}
 	]
 }

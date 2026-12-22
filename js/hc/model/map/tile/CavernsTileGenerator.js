@@ -79,7 +79,7 @@
             hex, hexDist,
             FIXTURE_HEAL, FIXTURE_HARM, FIXTURE_FEATURE, fixtureOptions,
             TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, Parts,
-            cavernsKit:{CELL_AREA, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, MAX_STEP, approach, meander, sweep}
+            cavernsKit:{CELL_AREA, DEADLY_APART, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, MAX_STEP, approach, meander, sweep}
         } = pkg,
         
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
@@ -93,6 +93,11 @@
         BRIDGE_WALK = 60,
         BRIDGE_APART = 6,
         BRIDGE_STEEP = 5,
+        // ...and those that join up what a deadly stream cuts off (see joinParts): how many cells
+        // across one can be, how many cells the least part joined has
+        JOIN_SPAN = 14,
+        JOIN_LEAST = 8,
+        JOIN_CLEAR = 1.5,        // how far clear of what's under them any of a map's with one are, steps
         PLACE_APART = 2,         // the least distance between two places in a cavern, less 1 (see placeIn)
         BLOCK_RADIUS = 4,        // the blocks cells are made in (see makeChunks)
         MIN_GAP = 4,             // the least rock between two caverns, before tunnels (without crowding)
@@ -426,6 +431,8 @@
             this.laid = new Map();           // "x,y" -> {e (its entry), name (its place)}, the cells they lay (see layLaid)
             this.layoutCells = new Map();    // place name -> its layout's cells, [[x, y, entry]] (see layLaid)
             this.woken = new Set();          // the names of the places whose layouts' enemies have spawned (see wakeLayouts)
+            this.lateSpots = new Map();      // place name -> [i, j], a spot's, till a deadly stream's laid (see findPlaces)
+            this.unleveled = new Set();      // the names of those, put there after: their sites keep their levels
             this.placing = false;         // whether it's putting those there now (see placePending)
             
             // What's worked out from the seed, kept since it's asked for again and again.
@@ -466,6 +473,11 @@
             this.placePending();
             if (n) {
                 this.layStreams();
+                for (const [name, [i, j]] of this.lateSpots) {
+                    this.unleveled.add(name);
+                    this.found(name, i, j, this.placeIn(i, j, this.places[name].surfaces, true));
+                }
+                this.lateSpots.clear();
                 // (The layouts, now the streams are laid: see placePending)
                 this.placePending(true);
                 this.makeAll();
@@ -509,7 +521,10 @@
             lower end), no lower than the water under it, and no steeper than BRIDGE_STEEP
             steps a cell; where walking round on dry ground (banks) is furthest, at least
             BRIDGE_GAIN steps further than across (looked for BRIDGE_WALK steps out), or not
-            found at all; no two within BRIDGE_APART cells of each other. */
+            found at all; no two within BRIDGE_APART cells of each other.
+            Before those, where a stream's deadly to go into (lava: see CavernsCells.isDeadly;
+            Maynard, 12-22), as many as it takes to join up what it, and the holes, cut
+            off (see joinParts), as far across as JOIN_SPAN. */
         layBridges: function() {
             const a = this.attrs;
             if (!(a.bridgeCount > 0) || !Object.keys(a.bridgeTable ?? {}).length) return;
@@ -547,8 +562,70 @@
                     }
                     return Infinity;
                 },
+                // The bridge from bank (ax, ay) the way d straight across a gap of up to most
+                // cells to a bank, {row, d, edges, x, y (that bank)}, or null if there can't
+                // be one. Over what's deadly it's raised clear of it where it's higher than its
+                // banks, where otherwise there'd be none; and to join parts (joining), it may
+                // start or end at another's deck
+                deadly = this.hasDeadlyStream(),
+                decks = new Map(), // the decks laid to join parts: cell key -> how high its middle is
+                spanFrom = (ax, ay, d, most, joining = false) => {
+                    const [dx, dy] = hex.dirs[d], row = [];
+                    let x = ax + dx, y = ay + dy;
+                    while (row.length < most && gap(x, y) && free(x, y)) {
+                        row.push([x, y]);
+                        x += dx;
+                        y += dy;
+                    }
+                    const deck = joining ? decks.get(x + ',' + y) : undefined;
+                    if (!row.length || deck === undefined && !bank(x, y)) return null;
+                    const ha = decks.get(ax + ',' + ay) ?? top(ax, ay), hb = deck ?? top(x, y), n = row.length;
+                    if (Math.abs(hb - ha) > BRIDGE_STEEP * (n + 1)) return null;
+                    // (Its decks' edges' heights, from a's to b's, none under the water there)
+                    let edges = Array.from({length:n + 1}, (_, i) => Math.round(ha + (hb - ha) * i / n));
+                    // (Clear of what's deadly by JOIN_CLEAR: it may rise a little as it runs)
+                    const waters = row.map(([rx, ry]) => cells.isHole(rx, ry) ? -Infinity :
+                        top(rx, ry) + liquidMm(records.get(rx + ',' + ry)) / stepMm + (deadly ? JOIN_CLEAR : 0));
+                    if (waters.some((water, i) => Math.min(edges[i], edges[i + 1]) < water)) {
+                        if (!deadly) return null;
+                        edges = edges.map((e, i) => max(e, ceil(max(waters[i - 1] ?? -Infinity, waters[i] ?? -Infinity))));
+                    }
+                    return {row, d, edges, x, y};
+                },
+                // Lays a bridge there; returns whether it could
+                lay = s => {
+                    const kind = pick(a.bridgeTable, rng);
+                    if (kind === undefined) return false;
+                    s.row.forEach(([x, y], i) => {
+                        // (Its low end toward the bank behind it, unless the one ahead is lower)
+                        const up = s.edges[i] <= s.edges[i + 1];
+                        cells.setFixture(x, y, kind, rng, FIXTURE_FEATURE,
+                            {facing:up ? (s.d + 3) % 6 : s.d, low:Math.min(s.edges[i], s.edges[i + 1]), high:Math.max(s.edges[i], s.edges[i + 1])});
+                    });
+                    laid.push(...s.row);
+                    return true;
+                },
+                laid = [],
                 spans = [],
                 tried = new Set();
+            if (deadly) {
+                // (Every open cell, those with no record of their own too; and the doors, which
+                // open)
+                const doors = new Set([...this.doorways.values()].map(w => w?.door)),
+                    dry = [...this.madeBlocks].flatMap(b => [...this.blocks.cells(...b.split(',').map(Number))])
+                        .filter(({x, y}) => (cells.isOpen(x, y) || doors.has(x + ',' + y)) && !gap(x, y)).map(({x, y}) => [x, y]),
+                    joinWith = s => {
+                        if (!s.row.every(([x, y]) => free(x, y)) || !lay(s)) return false;
+                        s.row.forEach(([x, y], i) => decks.set(x + ',' + y, (s.edges[i] + s.edges[i + 1]) / 2));
+                        return true;
+                    };
+                // (Again with those laid, while there's more to join: one can be in another's way)
+                for (let n = -1; n < decks.size;) {
+                    n = decks.size;
+                    this.joinParts([...dry, ...[...decks.keys()].map(k => k.split(',').map(Number))],
+                        (x, y, d) => bank(x, y) || decks.has(x + ',' + y) ? spanFrom(x, y, d, JOIN_SPAN, true) : null, joinWith);
+                }
+            }
             for (const k of records.keys()) {
                 const [gx, gy] = k.split(',').map(Number);
                 if (!gap(gx, gy)) continue;
@@ -556,24 +633,11 @@
                     const [dx, dy] = hex.dirs[d], ax = gx - dx, ay = gy - dy;
                     if (!bank(ax, ay)) continue;
                     // (Across from a, the way d: the gap's cells, then a bank)
-                    const row = [];
-                    let x = gx, y = gy;
-                    while (row.length < a.bridgeSpan && gap(x, y) && free(x, y)) {
-                        row.push([x, y]);
-                        x += dx;
-                        y += dy;
-                    }
-                    const id = [ax, ay, x, y].join();
-                    if (!bank(x, y) || gap(x, y) || tried.has(id) || tried.has([x, y, ax, ay].join())) continue;
+                    const span = spanFrom(ax, ay, d, a.bridgeSpan);
+                    if (!span) continue;
+                    const {row, edges, x, y} = span, n = row.length, id = [ax, ay, x, y].join();
+                    if (tried.has(id) || tried.has([x, y, ax, ay].join())) continue;
                     tried.add(id);
-                    const ha = top(ax, ay), hb = top(x, y), n = row.length;
-                    if (Math.abs(hb - ha) > BRIDGE_STEEP * (n + 1)) continue;
-                    // (Its decks' edges' heights, from a's to b's, none under the water there)
-                    const edges = Array.from({length:n + 1}, (_, i) => Math.round(ha + (hb - ha) * i / n));
-                    if (row.some(([rx, ry], i) => {
-                        const t = records.get(rx + ',' + ry), water = cells.isHole(rx, ry) ? -Infinity : top(rx, ry) + liquidMm(t) / stepMm;
-                        return Math.min(edges[i], edges[i + 1]) < water;
-                    })) continue;
                     const gain = walk(ax, ay, x, y, BRIDGE_WALK) - (n + 1);
                     if (gain < BRIDGE_GAIN) continue;
                     // (Whether it crosses the gap, rather than running along it: the gap runs
@@ -593,21 +657,64 @@
             // Those that cross first, then the furthest to walk round (those not found at all
             // first of all, at random), none near one already laid
             spans.sort((p, q) => q.crosses - p.crosses || q.gain - p.gain || p.roll - q.roll);
-            const laid = [];
+            const least = laid.length;
             for (const s of spans) {
-                if (laid.length >= a.bridgeCount) break;
+                if (laid.length - least >= a.bridgeCount) break;
                 if (s.row.some(([x, y]) => !free(x, y) ||
                     laid.some(([lx, ly]) => hexDist({x, y}, {x:lx, y:ly}) < BRIDGE_APART))) continue;
-                const kind = pick(a.bridgeTable, rng);
-                if (kind === undefined) break;
-                s.row.forEach(([x, y], i) => {
-                    // (Its low end toward the bank behind it, unless the one ahead is lower)
-                    const up = s.edges[i] <= s.edges[i + 1];
-                    cells.setFixture(x, y, kind, rng, FIXTURE_FEATURE,
-                        {facing:up ? (s.d + 3) % 6 : s.d, low:Math.min(s.edges[i], s.edges[i + 1]), high:Math.max(s.edges[i], s.edges[i + 1])});
-                });
-                laid.push(...s.row);
+                if (!lay(s)) break;
             }
+        },
+        
+        /*  Joins up the parts dry open ground ([[x, y]]) is in, with the shortest bridges
+            that do: spanFrom(x, y, d) is the one from bank (x, y) the way d, {row, x, y (the
+            bank it comes to)...}, or null; lay(span) lays it, if it still can. Those of
+            JOIN_LEAST cells or more, or with a place; then, if any of them's still apart,
+            by way of smaller ones. */
+        joinParts: function(dry, spanFrom, lay) {
+            const partOf = new Map(dry.map(([x, y]) => [x + ',' + y, -1])), parts = [], links = [];
+            for (const [x0, y0] of dry) {
+                if (partOf.get(x0 + ',' + y0) >= 0) continue;
+                const n = parts.length, queue = [[x0, y0]];
+                partOf.set(x0 + ',' + y0, n);
+                for (let i = 0; i < queue.length; i++) {
+                    for (const [dx, dy] of hex.dirs) {
+                        const x = queue[i][0] + dx, y = queue[i][1] + dy;
+                        if (partOf.get(x + ',' + y) === -1) {
+                            partOf.set(x + ',' + y, n);
+                            queue.push([x, y]);
+                        }
+                    }
+                }
+                parts.push({size:queue.length, whole:n});
+            }
+            for (const p of this.placesFound.values()) {
+                const n = partOf.get(p.x + ',' + p.y);
+                if (n !== undefined) parts[n].size = Infinity;
+            }
+            const whole = n => {
+                    while (parts[n].whole !== n) n = parts[n].whole;
+                    return n;
+                },
+                join = small => {
+                    for (const {a, b, span} of links) {
+                        const p = whole(a), q = whole(b);
+                        if (p === q || !small && Math.min(parts[a].size, parts[b].size) < JOIN_LEAST || !lay(span)) continue;
+                        parts[q].whole = p;
+                    }
+                };
+            for (const [x, y] of dry) {
+                const a = partOf.get(x + ',' + y);
+                for (let d = 0; d < 6; d++) {
+                    const span = spanFrom(x, y, d), b = span ? partOf.get(span.x + ',' + span.y) : undefined;
+                    // (Each once, from its first part's side)
+                    if (b !== undefined && a < b) links.push({a, b, span});
+                }
+            }
+            links.sort((p, q) => p.span.row.length - q.span.row.length);
+            join(false);
+            const big = parts.map((p, n) => p.size >= JOIN_LEAST ? whole(n) : -1).filter(n => n >= 0);
+            if (big.some(n => n !== big[0])) join(true);
         },
         
         placeOf: function(name) {return this.placesFound.get(name) ?? null;},
@@ -616,13 +723,14 @@
         // Picks the places site (i, j)'s cavern is for (see above), just added to the
         // network (or the start's, without one), with the network as it was before it
         // (size: its open cells; caverns: how many), telling the map (GameMap.placeFound);
-        // a bridge's, once the network's grown (see placePending).
+        // a bridge's, once the network's grown (see placePending); a spot's, where a stream's
+        // deadly to go into, once that's laid (see start), so it can keep clear of it.
         findPlaces: function(i, j, size = 0, caverns = 0) {
             const scope = {value:name => name === 'size' ? size : caverns, call:() => 0},
                 start = i === 0 && j === 0,
                 when = spec => pkg.expr.compile(spec.when, pkg.CavernsTileGenerator.PLACE_VALUES, [])(scope);
             for (const [name, spec] of Object.entries(this.places ?? {})) {
-                if (this.placesFound.has(name) || this.pendingBridges.has(name)) continue;
+                if (this.placesFound.has(name) || this.pendingBridges.has(name) || this.lateSpots.has(name)) continue;
                 const fits = spec.cavern === 'start' ? start : !start && !!this.network && !!when(spec);
                 if (fits && spec.layout) {
                     // (A layout's: in a cavern, not a junction; this one, or another that would
@@ -634,6 +742,8 @@
                 } else if (fits && this.bridgePlaces?.[name]) {
                     // (Not a junction: it needs a cavern)
                     if (this.cavern(i, j).size) this.pendingBridges.set(name, [i, j]);
+                } else if (fits && this.network && this.hasDeadlyStream()) {
+                    if (this.cavern(i, j).size) this.lateSpots.set(name, [i, j]);
                 } else if (fits) {
                     this.found(name, i, j, this.placeIn(i, j, spec.surfaces));
                 }
@@ -876,8 +986,10 @@
         // The cell of site (i, j)'s cavern nearest its center whose surface (as the seed
         // makes it: see tileOf; not a wall or a hole) is one of surfaces (ids; null: plain
         // ground's, see Terrain.baseSurface), not the start cell or next to it: {x, y}, or
-        // null (none, or it's a junction).
-        placeIn: function(i, j, surfaces) {
+        // null (none, or it's a junction). clear: as far from the streams as what's deadly
+        // is kept from a place (see CavernsCells.canBeDeadly), if there's one that is, else as
+        // far as there is.
+        placeIn: function(i, j, surfaces, clear = false) {
             const game = this.game,
                 map = this.mapCells.map,
                 plain = game.baseSurface(map),
@@ -897,9 +1009,12 @@
                     .filter(([x, y]) => hexDist({x, y}, {x:0, y:0}) > 1 && found.every(p => hexDist({x, y}, p) > PLACE_APART))
                     .map(([x, y]) => {
                         const [wx, wy] = hex.center(x, y);
-                        return {x, y, d:hypot(wx - s.wx, wy - s.wy)};
+                        // (How near a stream is, if it's too near)
+                        const wet = clear ? hex.disk(x, y, DEADLY_APART).filter(c => this.water.has(c.x + ',' + c.y))
+                            .reduce((least, c) => Math.min(least, hexDist(c, {x, y})), DEADLY_APART + 1) : 0;
+                        return {x, y, d:hypot(wx - s.wx, wy - s.wy), wet};
                     })
-                    .sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
+                    .sort((a, b) => b.wet - a.wet || a.d - b.d || a.x - b.x || a.y - b.y);
             for (const {x, y} of cells) {
                 const near = nearOf(x, y),
                     terrain = this.tileOf(x, y, near),

@@ -102,12 +102,13 @@
         
         /*  The line feature t (its kind's, kind) is drawn along, as an angle (see dirAngle): a
             door's, along the wall it's in (as its sides: see Fixtures.js, orientable); a rect
-            that faces a way, across its facing; one that doesn't, along the walls round it
+            that faces a way (its kind's orientable, or it's been given a facing: see
+            pkg.parsePlacedFixtures), across its facing; one that doesn't, along the walls round it
             (two opposite each other), else toward one, else along the first direction. */
         axisOf = (t, kind) => {
             const f = t.facing ?? 0;
             if (kind.shape === 'door') return dirAngle(f + 2);
-            if (kind.orientable) return dirAngle(f) + Math.PI / 2;
+            if (kind.orientable || t.facing !== undefined) return dirAngle(f) + Math.PI / 2;
             const wallAt = d => {
                 // (Out of sight, as they were last seen: see Terrain.seenTerrainAt)
                 const [dx, dy] = pkg.hex.dirs[d % 6], n = game.seenTerrainAt(t.x + dx, t.y + dy);
@@ -1052,6 +1053,6 @@
     // (What the other files of the board's drawing use: see pkg.renderKit)
     Object.assign(pkg.renderKit, {
         footprintsOf, drawTeleporter, drawFixture, drawGround, planGround, groundShadows, fillShades, deckCorners, drawDeck,
-        pyramidLayout, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
+        pyramidLayout, axisOf, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
     });
 })(hc);

@@ -17,6 +17,8 @@
 				"#":{"wall":"stone_wall"},
 				// the floor
 				".":{"height":-6.9},
+				"*":{"height":-6.5},
+				",":{"height":-6.1},
 				// the way in from the town, at the stair's foot: a level bridge, 1 long
 				"S":{"height":-6.9, "place":"stair"},
 				// where a game played here starts (for testing), in the hall of altars
@@ -26,25 +28,28 @@
 				"T":{"height":-6.9, "fixture":"table"},
 				"h":{"height":-6.9, "fixture":"table"},
 				// where the altars are (see fixtures): the Upper Caverns', the Caverns' and the
-				// Lower Caverns'
-				"a":{"height":-6.9, "place":"altar_caverns_1"},
-				"b":{"height":-6.9, "place":"altar_caverns_2"},
-				"c":{"height":-6.9, "place":"altar_caverns_3"}
+				// Lower Caverns', then the three Basalt Caverns' (Maynard, 12-22)
+				"a":{"height":-6.1, "place":"altar_caverns_1"},
+				"b":{"height":-6.1, "place":"altar_caverns_2"},
+				"c":{"height":-6.1, "place":"altar_caverns_3"},
+				"d":{"height":-6.1, "place":"altar_basalt_caverns_1"},
+				"e":{"height":-6.1, "place":"altar_basalt_caverns_2"},
+				"f":{"height":-6.1, "place":"altar_basalt_caverns_3"}
 			},
 			"rows":[
 				"# # # # # # # # # # # # # # # # # # # # # # # # # #",
 				" # # # # # # # # # # . . . . # # # # # . . # # # # #",
-				"# # K . . . . . # # . . . . # # # # # . # . # a # #",
-				" # # . . . . . T # # . . . h # # # . . . . . . . # #",
-				"# # . . . . . . # # . . . . # # # . . . # . . . . #",
-				" # # . . . . # # # # # . # # # # # . . . . . . . . #",
-				"# # # # # . # . . . # . # # # # # . # . # . . . . #",
-				" S . . . . . . # # . . # # # # . . . . . @ . . . b #",
-				"# # # # . # # # # # # . # # # . # . # . # . . . . #",
-				" # # # # . # # # # # # . . . . # # . . . . . . . . #",
-				"# # . . . . . . # # # # # . # # # . . . # . . . . #",
-				" # # . . . . . h # # . . # . # # # . . . . . . . # #",
-				"# # # K . . . . . . . . . . . . # # # . # . # c # #",
+				"# # K . . . . . # # . . . . # # # # # . # . # d # #",
+				" # # . . . . . T # # . . . h # # # . . . . . * , e #",
+				"# # . . . . . . # # . . . . # # # . . . # . * , , #",
+				" # # . . . . # # # # # . # # # # # . . . . . * , f #",
+				"# # # # # . # . . . # . # # # # # . # . # . * , # #",
+				" S . . . . . . # # . . # # # # . . . . . @ . * , , #",
+				"# # # # . # # # # # # . # # # . # . # . # . * , # #",
+				" # # # # . # # # # # # . . . . # # . . . . . * , c #",
+				"# # . . . . . . # # # # # . # # # . . . # . * , , #",
+				" # # . . . . . h # # . . # . # # # . . . . . * , b #",
+				"# # # K . . . . . . . . . . . . # # # . # . # a # #",
 				" # # # # # # # # # # # . . . . K # # # . . # # # # #",
 				"# # # # # # # # # # # # # # # # # # # # # # # # # #"
 			]
@@ -60,6 +65,12 @@
 		{"fixture":"altar", "at":{"place":"altar_caverns_2"}, "god":"charthex", "sanctified":true,
 			"to":{"map":"caverns_2", "place":"altar"}},
 		{"fixture":"altar", "at":{"place":"altar_caverns_3"}, "god":"yadultha", "sanctified":true,
-			"to":{"map":"caverns_3", "place":"altar"}}
+			"to":{"map":"caverns_3", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_1"}, "god":"thallidus", "sanctified":true,
+			"to":{"map":"basalt_caverns_1", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_2"}, "god":"pyron", "sanctified":true,
+			"to":{"map":"basalt_caverns_2", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_3"}, "god":"titanea_na_talos", "sanctified":true,
+			"to":{"map":"basalt_caverns_3", "place":"altar"}}
 	]
 }
