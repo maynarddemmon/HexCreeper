@@ -317,6 +317,8 @@
             rexpr('standUpCost', STAT_VARS),
             rexpr('layDownCost', STAT_VARS),
             rexpr('jumpExhaustion', STAT_VARS),
+            // (How tall a thing a piece can jump over, m, of how tall it is: see Terrain.jumpHeightOf)
+            rexpr('jumpHeight', [...STAT_VARS, 'height']),
             rexpr('rallyCost', STAT_VARS),
             rexpr('takeCost', STAT_VARS),
             rexpr('dropCost', STAT_VARS),

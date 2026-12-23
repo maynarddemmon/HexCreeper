@@ -4,12 +4,13 @@ import {startGame, clearBoard, putTerrain, putFixture, cellOnPage, menuItem, T, 
 // Fixture kinds for these tests, made as init.json5's are (Subtypes.define's parse), so
 // they don't depend on its data. Each a feature unless it says.
 const KINDS = {
-    wall:{name:'Wall', composition:'flesh', hp:2, moveCost:0, coverage:100, destroyInto:'rubbish', leaves:'mud'},
+    wall:{name:'Wall', height:2, composition:'flesh', hp:2, moveCost:0, coverage:100, destroyInto:'rubbish', leaves:'mud'},
     rubbish:{name:'Rubbish', moveCost:1.5},
-    gate:{name:'Gate', composition:'flesh', state:{open:false}, moveCost:'open ? 1 : 0', coverage:'open ? 0 : 50'},
+    gate:{name:'Gate', height:2, composition:'flesh', state:{open:false}, moveCost:'open ? 1 : 0', coverage:'open ? 0 : 50'},
     hard:{name:'Hard', composition:'pinewood', hp:5, moveCost:0},
     snare:{name:'Snare', type:'harm', pool:1, destroyInto:'rubbish'},
     door:{
+        height:2,
         name:'Door', shape:'door', orientable:true, composition:'pinewood', hp:5, state:{open:false, barred:false},
         moveCost:'open ? 1 : 0', coverage:'open ? 0 : 100',
         actions:{

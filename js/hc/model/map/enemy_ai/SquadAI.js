@@ -130,9 +130,16 @@
         
         // Methods /////////////////////////////////////////////////////////////
         /*  What squad's risks (see Risks.riskOf) go by: its kinds of piece, by species and
-            height (squads alike share a field: see takeTurn). */
+            height, and how high it jumps (squads alike share a field: see takeTurn). */
         riskKey: function(squad) {
-            return [...new Set(squad.map(p => p.species + '|' + this.game.heightOf(p)))].sort().join(',');
+            return [...new Set(squad.map(p => p.species + '|' + this.game.heightOf(p)))].sort().join(',') + '|' + this.jumpOf(squad);
+        },
+        
+        /*  How high all of squad can jump, in meters (Maynard, 12-22: see
+            Terrain.jumpHeightOf): the least of its pieces', so none's left behind where the
+            rest go over; down to a quarter, so squads much alike share a field. */
+        jumpOf: function(squad) {
+            return Math.floor(4 * Math.min(...squad.map(p => this.game.jumpHeightOf(p))) + 1e-6) / 4;
         },
         
         /*  What a step onto each cell costs squad more, by its risks (see
@@ -238,7 +245,7 @@
                     fieldOf = squad => {
                         const k = this.riskKey(squad);
                         if (!fields.has(k)) {
-                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.hazardCost(squad)));
+                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.hazardCost(squad), this.jumpOf(squad)));
                         }
                         return fields.get(k);
                     },
@@ -275,7 +282,7 @@
                             this.wander(root);
                             continue;
                         }
-                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.hazardCost(squad)) :
+                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.hazardCost(squad), this.jumpOf(squad)) :
                                 fieldOf(squad),
                             near = Math.min(...squad.map(p => sf.get(this.game.key(p.x, p.y)) ?? Infinity)) <=
                                 this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
@@ -612,7 +619,7 @@
             } else {
                 delete root.roam;
             }
-            const field = g.distanceField([goal], leash.wander + leash.aggro, false, [], this.hazardCost(g.group(root)));
+            const field = g.distanceField([goal], leash.wander + leash.aggro, false, [], this.hazardCost(g.group(root)), this.jumpOf(g.group(root)));
             if (field.get(g.key(root.x, root.y)) === undefined) {
                 delete root.roam;
             } else {

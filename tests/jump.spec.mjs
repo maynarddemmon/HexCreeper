@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, readData, T} from './helpers.mjs';
 
 /*  Pools of 2 action points, all of it back each turn (unless exhausted), and a jump
     exhausting a piece for a turn. */
@@ -46,6 +46,7 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
                 kind === 'solid' ? g.makeWall(x, y, T.clumpSolid) : g.makeHole(x, y, T.clumpHole)),
             out = {};
         hc.app.game.gameMap.rules.linkRange = 3;
+        hc.app.game.gameMap.rules.jumpHeight = '2'; // (over a human)
         out.all = cells().length;
         // Over a piece of yours (a, at (1, 0)) and an enemy, and over a hole.
         g.addPiece('core', 'enemy', -1, 0);
@@ -73,6 +74,7 @@ test('a jump that would leave a link out of range is not allowed', async ({page}
         const g = hc.app.game, a = g.pieces.get(window.ids.a),
             cells = () => g.jumpTargets(a).map(c => c.x + ',' + c.y);
         hc.app.game.gameMap.rules.linkRange = 2;
+        hc.app.game.gameMap.rules.jumpHeight = '2'; // (over a human)
         const out = [cells().includes('3,0'), cells().includes('2,-2'), cells().includes('-1,0')];
         hc.app.game.gameMap.rules.linkRange = 3;
         return out;
@@ -267,4 +269,94 @@ test('in open ground enemies walk rather than jump', async ({page}) => {
         return window.jumps.length;
     });
     expect(r).toBe(0);
+});
+
+// Your core alone at (0, 0), jumping by the data's jumpHeight rule, its height and stats as
+// given: window.over(str, agl, height) is whether it can jump over what's on (1, 0)
+const JUMP_HEIGHT = readData('rules.json5', {real:true}).rules.jumpHeight;
+const jumper = async page => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await page.evaluate(rule => {
+        const g = hc.app.game, c = g.getPlayerCore(), {standingHeightOf} = g;
+        g.gameMap.rules.jumpHeight = rule;
+        // (Its own stats, whatever it carries)
+        g.encumbranceStats = g.needsStats = () => null;
+        c.ap = 1000;
+        window.tall = null;
+        g.standingHeightOf = function(p) {return p === c && window.tall ? window.tall : standingHeightOf.call(this, p);};
+        window.over = (str, agl, height = 1.75) => {
+            Object.assign(c.stats, {str, agl});
+            window.tall = height;
+            return g.jumpTargets(c).some(q => q.x === 2 && q.y === 0);
+        };
+    }, JUMP_HEIGHT);
+};
+
+test('what a piece can jump over is no taller than its jumpHeight, by how tall, strong and agile it is (Maynard, 12-22): a creature, lower prone; a fixture; higher ground, a boulder; never a wall', async ({page}) => {
+    await jumper(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, ground = (x, top) => g.gameMap.terrain.set(g.key(x, 0), g.makeTerrain(x, 0, {top}));
+        Object.assign(c.stats, {str:10, agl:10});
+        window.tall = 1.75;
+        out.high = g.jumpHeightOf(c);
+        // (Never less than a step up)
+        Object.assign(c.stats, {str:1, agl:1});
+        out.least = g.jumpHeightOf(c) === g.stepHeightOf(c);
+        const q = g.addPiece('core', 'enemy', 1, 0), tall = h => {
+            const {standingHeightOf} = g;
+            g.standingHeightOf = function(p) {return p === q ? h : standingHeightOf.call(this, p);};
+        };
+        tall(0.8);
+        out.short = window.over(10, 10);
+        tall(1.15);
+        out.goblin = [window.over(10, 10), window.over(14, 14)];
+        tall(1.8);
+        out.human = window.over(14, 14);
+        g.goProne(q);
+        g.gameMap.rules.proneHeight = 0.33;
+        out.prone = window.over(10, 10);
+        g.removeEffect(q, 'prone');
+        // From higher up, or it in a hollow, there's less of it to clear
+        ground(0, 10);
+        ground(2, 10);
+        out.fromLedge = window.over(10, 10);
+        ground(0, 0);
+        ground(2, 0);
+        g.removePiece(q);
+        // Higher ground between
+        ground(1, 8);
+        out.ridge = window.over(10, 10);
+        ground(1, 12);
+        out.highRidge = window.over(10, 10);
+        g.gameMap.terrain.set(g.key(1, 0), g.makeWall(1, 0, 'stone_wall'));
+        out.wall = window.over(30, 30, 9);
+        g.gameMap.terrain.delete(g.key(1, 0));
+        return out;
+    });
+    expect(r).toEqual({high:0.875, least:true, short:true, goblin:[false, true], human:false, prone:true, fromLedge:true, ridge:true, highRidge:false, wall:false});
+    await putFixture(page, 1, 0, 'chest');
+    expect(await page.evaluate(() => [window.over(10, 10), window.over(4, 6)])).toEqual([true, false]);
+    await putFixture(page, 1, 0, 'barricade');
+    expect(await page.evaluate(() => [window.over(10, 10), window.over(14, 14)])).toEqual([false, true]);
+});
+
+test('enemies jump what\'s in their way if all their squad can (Maynard, 12-22): the way over a barricade is shorter for ogres, not for kobolds', async ({page}) => {
+    await jumper(page);
+    // (A line of barricades, too tough to break, across the way, unless they go far round)
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        for (let y = -40; y <= 40; y++) {
+            const x = 3 - Math.ceil(y / 2);
+            g.gameMap.fixtures.set(g.key(x, y), {...g.makeFixture(x, y, 'barricade'), revealedAt:0, shown:true, hp:1e6});
+        }
+        const field = (h, squad = []) => g.distanceField([c], 30, false, squad, null, h).get(g.key(6, 0));
+        const ogre = g.addPiece('core', 'enemy', 7, 0, null, 'ogre'), kobold = g.addPiece('core', 'enemy', 8, 0, null, 'kobold'), ai = g.gameMap.enemyAI;
+        return {none:field(0), low:field(1), high:field(1.25), jumps:[ai.jumpOf([ogre]) >= 1.25, ai.jumpOf([kobold]) < 0.75, ai.jumpOf([ogre, kobold]) === ai.jumpOf([kobold])],
+            keys:ai.riskKey([ogre]) !== ai.riskKey([kobold])};
+    });
+    expect(r.none).toBeUndefined();
+    expect(r.low).toBeUndefined();
+    expect(r.high).toBeLessThan(12);
+    expect(r.jumps).toEqual([true, true, true]);
 });

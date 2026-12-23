@@ -143,7 +143,8 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
     expect(r.through[2]).toBe(null);
     expect(r.squad).toEqual([Infinity, 0]);
     // (A creeper's height somewhere in its species' range: Maynard, 12-14)
-    expect(r.key).toBe(`creeper|${r.tall},goblin|1.1`);
+    // (And how high they all jump, the least of them, the jumpHeight rule: Maynard, 12-22)
+    expect(r.key).toBe(`creeper|${r.tall},goblin|1.1|1`);
 });
 
 test('squads weigh hazards: a cost by HP on their way, out only where lethal; in plans, round a puddle, through it to strike, never into what could kill', async ({page}) => {

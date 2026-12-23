@@ -227,6 +227,8 @@
                 [i18n('sheet-ap'), formatAp(q.ap) + '/' + formatAp(game.apMax(q))],
                 [i18n('sheet-recovery'), i18n('sheet-recovery-value', formatAp(game.apRecovery(q)))],
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
+                // (The tallest thing it can jump over: Maynard, 12-22)
+                [i18n('sheet-jump'), i18n('sheet-jump-value', game.jumpHeightOf(q).toFixed(2))],
                 [i18n('sheet-accuracy'), game.accuracyOf(q)],
                 [i18n('sheet-defense'), game.defenseOf(q)],
                 // (By damage type: see Damage.js)

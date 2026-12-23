@@ -479,6 +479,12 @@
 		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
 		// so multiple jumps can exhaust for a while.
 		"jumpExhaustion":"2",
+		// How tall a thing a piece can jump over, in meters from the ground it jumps from: a
+		// creature (a third as tall, lying prone), a fixture, a boulder, higher ground (Maynard,
+		// 12-22). Of how tall it is, height, and its strength and agility (an average human 0.88,
+		// a goblin 0.57, an ogre 1.66), and never less than its stepHeight. What it lands on is
+		// still no more than a step up.
+		"jumpHeight":"height * (str + agl) / 40",
 		
 		// Action Points ///////////////////////////////////////////////////////////////////////////
 		

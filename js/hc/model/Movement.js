@@ -463,9 +463,10 @@
         
         // ---- Jump ----
         /*  The cells piece id could jump to on view, [{x, y}]: the twelve two steps away,
-            straight over one cell or between two. It may jump over holes and pieces, but not
-            over a wall: the cell it passes over, or one of the two, mustn't be a wall (or a
-            fixture in the way: see Terrain.blocksJumps). It
+            straight over one cell or between two. It may jump over holes, and over pieces,
+            fixtures, boulders and higher ground no higher than it can jump: what's on the cell
+            it passes over, or on one of the two (see jumpClears; Maynard, 12-22: it could jump
+            over any piece, and no fixture). It
             must be able to stand where it lands (open, with no piece there), no more than its
             step height higher or lower than where it starts (see Terrain.stepHeightOf;
             with drops, any lower, into a pit or off a ledge, which hurts: see jumpDamage),
@@ -481,12 +482,13 @@
                 piece = this.pieces.get(id),
                 // (Not from a surface that says so: mud, water. See Terrain.surfaceAt. Nor an
                 // overloaded piece, or one lying prone: see Prone.js.)
+                high = this.jumpHeightOf(piece),
                 stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id) || this.isProne(piece),
                 par = parentOf(id),
                 linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
                 out = [];
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
-                if (this.canJumpOver(over) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
+                if (this.jumpClears(high, px, py, over, occupant) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
                     open(x, y) && occupant(x, y) === undefined &&
                     (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.climbRiseOf(px, py, x, y, this.heightOf(piece))) &&
                     this.roomFor(piece, x, y) && !this.keptOut(piece, x, y) && linked.every(q => dist([x, y], q) <= range)) {
@@ -531,9 +533,18 @@
             return out;
         },
         
-        /*  Whether a jump can pass over the cells over ([[x, y], ...]): not over walls only,
-            so one of them mustn't be one (see Terrain.blocksJumps). */
-        canJumpOver: function(over) {return over.some(([ox, oy]) => !this.blocksJumps(ox, oy));},
+        /*  Whether a jump from (px, py), high meters up (see Terrain.jumpHeightOf), clears one
+            of the cells over ([[x, y], ...]) it passes over (Maynard, 12-22): what's there, the
+            ground and a fixture in the way on it (see Terrain.jumpTop), and a piece
+            (occupant(x, y), its id: as tall as it is now, a third lying prone), no higher than
+            that from where it jumps. */
+        jumpClears: function(high, px, py, over, occupant) {
+            const from = this.standingTop(px, py);
+            return over.some(([x, y]) => {
+                const id = occupant(x, y), q = id !== undefined ? this.pieces.get(id) : null;
+                return (this.jumpTop(x, y) - from) / pkg.TERRAIN_STEPS_PER_METER + (q ? this.heightOf(q) : 0) <= high + 1e-6;
+            });
+        },
         
         /*  Jumps piece p to (x, y), if it can (jumpCells, with drops if given; an enemy won't
             land where it could well die: see Risks.riskAt). It lands on the tiles there, and is exhausted for the

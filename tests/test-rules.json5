@@ -85,6 +85,7 @@
 	"apInitiative":"(wis + agl) / 40",
 	"actionCost":"1",
 	"stepHeight":"0.5",
+	"jumpHeight":"1",
 	"climbCost":"1 + up + down / 2",
 	"climbDifficulty":"-35 + 15 * up + 10 * down",
 	"climbExhaustion":"0",

@@ -238,10 +238,23 @@
         /*  The teleporter on (x, y) (see Teleporters.js: index; any map's: see World), or
             null. */
         teleporterAt: function(x, y) {return this.world.teleporters.get(this.key(x, y)) ?? null;},
-        // Whether nothing can jump over (x, y): a wall, a column (a solid too: see
-        // columnOf), or a fixture in the way.
-        blocksJumps: function(x, y) {
-            return this.isWall(x, y) || !!this.columnOf(this.terrainAt(x, y)) || this.fixtureBlocks(x, y);
+        /*  How high a jump over (x, y) has to go, in steps from its map's base (see
+            standingTop), whatever piece is there aside (Maynard, 12-22; see
+            Movement.jumpClears): the ground's top, a column's (a boulder's), a ramp's deck, and
+            how tall a fixture in the way there is on it (see Fixtures.fixtureHeight); Infinity
+            over a wall, -Infinity over a hole. */
+        jumpTop: function(x, y) {
+            if (this.isWall(x, y)) return Infinity;
+            const f = this.fixtureBlocks(x, y) ? this.gameMap.fixtures.get(this.key(x, y)) : null;
+            return (this.isHole(x, y) && !this.rampAt(x, y) ? -Infinity : this.standingTop(x, y)) + (f ? this.fixtureHeight(f) * STEPS : 0);
+        },
+        
+        /*  How high piece p can jump, in meters: the tallest thing it can jump over, from the
+            ground it jumps from (Maynard, 12-22: the jumpHeight rule's, of how tall it is,
+            standing, and its stats as they are now), and never less than its step height. */
+        jumpHeightOf: function(p) {
+            const h = this.rule('jumpHeight', {...this.statVars(p), height:this.standingHeightOf(p)});
+            return Math.max(this.stepHeightOf(p), Number.isFinite(h) ? h : 0);
         },
         
         /*  The surface of map m's (the current one's) plain ground: a column of its tile
@@ -707,8 +720,9 @@
         // is an action times its cost (see stepCost: the moveCost of the cell it steps onto,
         // so dear going counts more, times its climb), and a jump (see jumpOffsets) counts 2
         // (an action, and the points its exhaustion costs: about as much again), so it's no
-        // quicker than walking, but it can cross holes (landing no more than a step higher
-        // or lower: see Movement.jumpCells). With openDoors, a door a step would open (see
+        // quicker than walking, but it can cross holes, and what's in the way that's no taller
+        // than jumpHeight (meters: Maynard, 12-22, see jumpTop; none, if not given), landing no more
+        // than a step higher or lower (see Movement.jumpCells). With openDoors, a door a step would open (see
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
@@ -718,7 +732,7 @@
         // (see GameMap: safe) are kept out of it, a source there and all: enemies don't go
         // in, or after what's there. Worked out in tenths, so it can go by whole numbers,
         // and given in actions.
-        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null) {
+        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0) {
             const anySafe = this.world.maps.some(m => m?.safe),
                 kept = (x, y) => anySafe && !!this.world.mapAt(x, y)?.safe;
             if (anySafe) sources = sources.filter(p => !kept(p.x, p.y));
@@ -727,7 +741,7 @@
             const {key:numKey} = keysNear(sources[0]?.x ?? 0, sources[0]?.y ?? 0),
                 OPEN = 1,
                 SOLID = 2,
-                BARRIER = 3, // (open to steps, at a cost; solid to jumps)
+                BARRIER = 3, // (open to steps, at a cost)
                 TENTHS = 10,
                 // The hits the best of breakers would take to break barrier b, or Infinity
                 hitsFor = new Map(), // dr -> the best of breakers' mean damage through it
@@ -759,7 +773,7 @@
                                 top !== null ? ((risk ? risk(x, y) === Infinity : this.isHarm(x, y)) ? 0 : OPEN) :
                                 openDoors && this.stepOpens(x, y) ? OPEN :
                                 barrier && hitsTo(barrier) < Infinity ? BARRIER :
-                                this.blocksJumps(x, y) ? SOLID : 0;
+                                this.isWall(x, y) || this.columnOf(this.terrainAt(x, y)) || this.fixtureBlocks(x, y) ? SOLID : 0;
                         // (A door a step would open: on open ground)
                         infos.set(nk, v = kind + 4 * (kind !== OPEN ? 0 : top ?? this.terrainAt(x, y)?.top ?? 0));
                     }
@@ -807,7 +821,22 @@
                 // (With bridges on the map, the steps and jumps through them: see step, and
                 // Movement.jumpsFrom. Without, as quick as can be.)
                 bridged = this.world.bridges.at.size > 0,
-                solid = k => k === SOLID || k === BARRIER;
+                // How high a jump over (x, y), of kind k, has to go, in steps (see jumpTop;
+                // each cell's worked out once), and whether one from (jx, jy) goes over it
+                tops = new Map(),
+                topAt = (x, y) => {
+                    const nk = numKey(x, y);
+                    let v = tops.get(nk);
+                    if (v === undefined) tops.set(nk, v = kept(x, y) ? Infinity : this.jumpTop(x, y));
+                    return v;
+                },
+                high = jumpHeight > 0 ? jumpHeight * STEPS + 1e-6 : 0,
+                clears = (k, x, y, jx, jy) => {
+                    if (k !== SOLID && k !== BARRIER) return true;
+                    if (!high) return false;
+                    const from = infoAt(jx, jy);
+                    return (from & 3) === OPEN && topAt(x, y) - (from >> 2) <= high;
+                };
             for (const p of sources) {
                 dist.set(numKey(p.x, p.y), 0);
                 (buckets[0] ??= []).push(p.x, p.y);
@@ -835,23 +864,27 @@
                             flat = Math.max(1, Math.round(onto)) + added,
                             noClimb = !this.climbableAt(x, y);
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
-                        // as quick. A jump can't pass over solids only (see canJumpOver).
+                        // as quick. One of the cells it goes over has to be low enough (see
+                        // Movement.jumpClears).
                         if (bridged) {
                             for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface, noClimb);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
-                                const ka = kindAt(...over[0]),
-                                    kb = kindAt(...(over[1] ?? over[0]));
-                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) jumpFrom(jx, jy, d, top, hazard);
+                                const a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
+                                if (ka !== OPEN && kb !== OPEN && (clears(ka, ...a, jx, jy) || clears(kb, ...b, jx, jy))) {
+                                    jumpFrom(jx, jy, d, top, hazard);
+                                }
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
                                 stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface, noClimb);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
-                                const ka = kindAt(x + jumpSteps[j + 2], y + jumpSteps[j + 3]),
-                                    kb = kindAt(x + jumpSteps[j + 4], y + jumpSteps[j + 5]);
-                                if ((!solid(ka) || !solid(kb)) && ka !== OPEN && kb !== OPEN) {
-                                    jumpFrom(x + jumpSteps[j], y + jumpSteps[j + 1], d, top, hazard);
+                                const ax = x + jumpSteps[j + 2], ay = y + jumpSteps[j + 3],
+                                    bx = x + jumpSteps[j + 4], by = y + jumpSteps[j + 5],
+                                    jx = x + jumpSteps[j], jy = y + jumpSteps[j + 1],
+                                    ka = kindAt(ax, ay), kb = kindAt(bx, by);
+                                if (ka !== OPEN && kb !== OPEN && (clears(ka, ax, ay, jx, jy) || clears(kb, bx, by, jx, jy))) {
+                                    jumpFrom(jx, jy, d, top, hazard);
                                 }
                             }
                         }

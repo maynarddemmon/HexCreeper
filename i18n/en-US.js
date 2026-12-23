@@ -939,6 +939,8 @@ myt.I18N.setDictionary({
 "sheet-skill-none":"—",
 "sheet-skill-unusable":"$0 It can't be used untrained.",
 "tip-sheet-train":"Train $0: $1 skill points.",
+"sheet-jump":"Jumps over",
+"sheet-jump-value":"$0 m",
 "sheet-accuracy":"Melee accuracy",
 "sheet-defense":"Defense",
 "sheet-damage":"Damage",
