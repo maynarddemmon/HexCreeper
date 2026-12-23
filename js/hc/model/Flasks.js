@@ -7,29 +7,35 @@
     const {I18N:{get:i18n}} = myt,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
-        // How deep (mm) the liquid lying on a cell must be to drink or fill from it (see
-        // fluidAt)
-        SOURCE_DEPTH = 10;
+        // How deep (mm) the liquid lying on a cell must be to fill a flask from it, and to
+        // drink from it (Maynard, 12-22: it took 10 too; see fluidAt)
+        SOURCE_DEPTH = 10,
+        DRINK_DEPTH = 1;
     
     pkg.Flasks = new JS.Module('Flasks', {
         /*  The liquid at (x, y): what a fixture you know of there holds (a font: see
             Fixtures.js, holds), any of it; else the fluids of what lies there (see
             Terrain.mixAt: a stream's water, a pool's, or a lava pool's lava, a hole's), not
-            its loose materials, if they're at least SOURCE_DEPTH deep, or with shallow, a
-            milliliter (to soak up: see Absorbents.js): {name (the fixture's, or the
+            its loose materials, if they're deep enough for use: 'fill' (SOURCE_DEPTH), 'drink'
+            (DRINK_DEPTH; but mud, or what else soaks up what's on it, SOURCE_DEPTH), or
+            'soak' (a milliliter: see Absorbents.js): {name (the fixture's, or the
             surface's: see Terrain.surfaceAt), shares (of each fluid, {fluid:share}), ml (how
-            much there is), fixture (the fixture, or null), shallow (whether it's less than
-            SOURCE_DEPTH deep: only to soak up)}; else null. */
-        fluidAt: function(x, y, shallow = false) {
+            much there is), fixture (the fixture, or null), shallow (whether it's too thin
+            to fill a flask from), film (whether it's too thin to drink from too: only to
+            soak up)}; else null. */
+        fluidAt: function(x, y, use = 'fill') {
             const f = this.fixtureAt(x, y),
                 held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
                 fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
                 ml = fluids.reduce((n, [, v]) => n + v, 0),
-                thin = !held && ml < SOURCE_DEPTH * PER_MM;
-            return ml < 1 || (thin && !shallow) ? null : {
-                name:held ? this.fixtureType(f).name : this.surfaceAt(x, y).name,
+                // (None on a wall)
+                surface = held ? null : this.surfaceAt(x, y),
+                shallow = !held && ml < SOURCE_DEPTH * PER_MM,
+                film = shallow && (surface?.absorbs || ml < DRINK_DEPTH * PER_MM);
+            return ml < 1 || (use === 'fill' && shallow) || (use === 'drink' && film) ? null : {
+                name:held ? this.fixtureType(f).name : surface.name,
                 shares:Object.fromEntries(fluids.map(([part, v]) => [part, v / ml])), ml, fixture:held ? f : null,
-                shallow:thin
+                shallow, film
             };
         },
         
@@ -43,12 +49,12 @@
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
             Terrain.reachOf), each {ref ('source:x,y'), x, y, dir (as reachHolders'), surface,
-            shares, shallow} (see fluidAt): with shallow, those too thin to drink or fill
-            from too, to soak up (see Absorbents.js). */
-        fluidSources: function(p, shallow = false) {
+            shares, ml, shallow, film} (see fluidAt): those deep enough for use ('fill',
+            'drink' or 'soak'). */
+        fluidSources: function(p, use = 'fill') {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
-                const at = this.inReach(p, x, y) ? this.fluidAt(x, y, shallow) : null;
+                const at = this.inReach(p, x, y) ? this.fluidAt(x, y, use) : null;
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
             }
             return out;

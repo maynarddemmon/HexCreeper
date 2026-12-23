@@ -1,15 +1,15 @@
 /*  Absorbents (a module included in Game): rags and sponges (a kind with absorbs: see
     Items.parseItem), soaking up liquid and wringing it out.
-
+    
     An absorbent holds what it's soaked with (soaked, saved: {fluid:mL}, for its whole
     stack), each of a stack up to its kind's absorbs.ml. It weighs that much more (see
     Items.itemWeight), and is called by it ("rag (wet)", "3 sponges (oily)": see
     soakAdjective): absorbents stack only with those called the same, what they're soaked
     with pooled, and split by their share of it (see moveSoaked; Items.addItem, takeOut).
-
+    
     Soak (playerSoak, for the soakCost rule's action points) soaks one of a stack your piece
     carries in a liquid in reach (see soakSources): one lying on its cell or one next to it,
-    however thin, at least a milliliter (see Flasks.fluidAt, shallow), a font's, or a flask's
+    however thin, at least a milliliter (see Flasks.fluidAt, 'soak'), a font's, or a flask's
     (a flask in reach), taking as much as it has room for, what it's soaked with already
     mixing with it. Wring out (playerWring, wringCost) wrings a stack out into a flask in
     reach, or onto a cell (its own, or one next to it, as Pour pours: see
@@ -18,7 +18,7 @@
     water and wrung out a few times comes clean). Drinking from it (playerSuck, the
     consumeCost rule's) sucks a dose out of it, down to what it keeps, so a rag can get a
     drink out of a puddle too thin to drink from.
-
+    
     Each turn what it's soaked with dries as the ground does, and where the ground does, in
     the maps in play (see Flow.js: each fluid's evaporates, mm a hundred turns, over its
     kind's absorbs.area square meters each), what doesn't evaporate (blood, salt) staying. */
@@ -123,13 +123,13 @@
         // see Combat.js, ACTION_COSTS.)
         
         /*  The liquids piece p could soak something in: those lying on its cell and next to
-            it, however thin, and fonts' (see Flasks.fluidSources: shallow), then the flasks
+            it, however thin, and fonts' (see Flasks.fluidSources: 'soak'), then the flasks
             it can get at with a liquid in them, each {ref ('source:x,y', 'flask:<id>'),
             name, shares, ml, and a lying one's x, y, dir, shallow, fixture; a flask's
             flask}. */
         soakSources: function(p) {
             return p?.owner === 'player' ? [
-                ...this.fluidSources(p, true),
+                ...this.fluidSources(p, 'soak'),
                 ...this._flasksInReach(p, true).map(flask => {
                     const liquid = this.liquidIn(flask);
                     return {

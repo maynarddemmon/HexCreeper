@@ -2,21 +2,21 @@
     thing to another, said one way whatever the things are, so it can be begun from either
     end ("I have this flask of water and want to pour it out" or "I need water in this
     flask") and what could be the other end asked of everything in reach.
-
+    
     A thing is named by its key: 'item:<id>' (an item the piece can get at) or
     'cell:<x>,<y>' (its own cell or one next to it: its ground, to pour onto, and what lies
     there or a font there holds, to take from). What kind of thing it is (see verbThing)
     comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
     piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
     'cell'.
-
+    
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
     to, so they're done at once). Each pair of kinds is a rule there already was, which
     this only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
     Absorbents.js's and Eating.js's. So far the liquids' (pour, fill, soak, wring, drink)
     and eat: the rest (putting things, using fixtures) are to come.
-
+    
     Pour and Fill between two flasks are one rule, named for the end it's begun from. */
 (pkg => {
     'use strict';
@@ -80,12 +80,13 @@
         
         /*  Whether thing (see verbThings) could ever be the role end ('src' or 'tgt') of
             verb for piece p: it's a kind of thing that can be, and, a cell as a source,
-            there's liquid there its hands reach (a film too thin to drink or fill from only
-            to soak a rag in, or if it has one to say so: see Flasks.fluidAt, shallow). */
+            there's liquid there its hands reach (deep enough to drink; a film
+            too thin to only to soak a rag in, or if it has one to say so: see
+            Flasks.fluidAt). */
         verbFits: function(p, verb, role, thing) {
             const fits = !!thing && !!VERBS[verb]?.[role]?.includes(thing.kind);
             return fits && thing.kind === 'cell' && role === 'src' ?
-                this.inReach(p, thing.x, thing.y) && !!this.fluidAt(thing.x, thing.y, verb === 'soak' || this.hasAbsorbent(p)) : fits;
+                this.inReach(p, thing.x, thing.y) && !!this.fluidAt(thing.x, thing.y, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
         },
         
         /** @private The rule for verb from thing s to thing t (t null for a verb with no
@@ -95,7 +96,7 @@
             given; returns whether it did)}; or null if there's none for such things. */
         _verbCase: function(p, verb, s, t) {
             const g = this,
-                at = c => g.fluidAt(c.x, c.y, true),
+                at = c => g.fluidAt(c.x, c.y, 'soak'),
                 lying = c => {
                     const a = at(c);
                     return a ? g.liquidOfShares(a.shares, a.ml) : null;
@@ -159,7 +160,7 @@
                     } : s.kind === 'cell' ? () => g.sourceDrink(p, from(s)) : () => g.suckDrink(p, s.item.id);
                 rule = {
                     problem:own ? () => g.consumeProblem(p, s.item.id) :
-                        s.kind === 'cell' ? () => at(s)?.shallow ? 'shallow' : g.drinkProblem(p, from(s)) :
+                        s.kind === 'cell' ? () => at(s)?.film ? 'shallow' : g.drinkProblem(p, from(s)) :
                         () => g.suckProblem(p, s.item.id),
                     cost:() => g.consumeCostOf(p, dose() ?? {kind:''}),
                     liquid:dose, most:() => dose()?.count ?? 0,
@@ -243,7 +244,7 @@
             if (!def || !s || !this.verbFits(p, verb, 'src', s)) return null;
             let liquid, most;
             if (def.tgt && !tgt) {
-                const a = s.kind === 'cell' ? this.fluidAt(s.x, s.y, true) : null,
+                const a = s.kind === 'cell' ? this.fluidAt(s.x, s.y, 'soak') : null,
                     ml = s.kind === 'absorbent' ? this._wringable(s.item) : 0;
                 liquid = s.kind === 'flask' ? this.liquidIn(s.item) : a ? this.liquidOfShares(a.shares, a.ml) :
                     ml >= 1 ? this._soakedLiquid(s.item, ml) : null;

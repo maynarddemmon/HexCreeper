@@ -135,7 +135,7 @@
             /*  What the cell key names is called, as something to take liquid from: what
                 lies there's, or its font's ("stream", "font"), else "ground". */
             cellName = key => {
-                const h = hexOf(key), at = h ? game.fluidAt(h.x, h.y, true) : null;
+                const h = hexOf(key), at = h ? game.fluidAt(h.x, h.y, 'soak') : null;
                 return (at ? at.name : i18n('inv-ground-name')).toLowerCase();
             },
             
@@ -307,7 +307,7 @@
                     const key = cellKey(h.x, h.y);
                     // (Not where nothing's to be got at: a door that's shut, in the way)
                     if (!h.reach || !things.some(t => t.key === key)) continue;
-                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p)) : null,
+                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink') : null,
                         ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
                         label = at ? at.name : i18n('inv-ground-name');
                     snap.cells.set(h.dir, {

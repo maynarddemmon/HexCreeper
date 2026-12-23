@@ -36,11 +36,11 @@ test('the data: rags (cloth) and sponges absorb and stack, fluids have adjective
     for (const n of liquidNames) expect(n.adjective, n.name).toBeTruthy();
 });
 
-test('soaking one of a stack in a puddle too thin to drink from: it holds what it soaked up, weighs it, is called by it', async ({page}) => {
+test('soaking one of a stack in a puddle too thin to fill from: it holds what it soaked up, weighs it, is called by it', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [], rags = g.makeItem('rag', 3);
         g.addItem(c, rags);
-        // (5 mm: too thin to drink or fill from)
+        // (5 mm: too thin to fill from)
         g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
         out.push(g.fluidSources(c).length, g.soakSources(c).map(s => [s.ref, s.shallow]), g.soakProblem(c, rags.id));
         const weight = g.itemWeight(rags) / 3;
@@ -159,7 +159,7 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
         return {rag:rag.id, canteen:canteen.id};
     });
     await page.keyboard.press('i');
-    // (A puddle too thin to drink from: its hex's section says so)
+    // (A puddle to drink from, too thin to fill a flask: its hex's section says so)
     await hexBtn(page, 1).click();
     await expect(page.getByText(T('inv-source-shallow', 'water'))).toBeVisible();
     // (The rag's card: Soak; dry, Wring out and Drink are off, saying why)

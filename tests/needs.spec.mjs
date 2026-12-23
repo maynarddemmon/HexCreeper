@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, invBtn, pick, tabBtn, verbBtn} from './helpers.mjs';
+import {startGame, clearBoard, T, invBtn, pick, tabBtn, verbBtn, hexBtn} from './helpers.mjs';
 
 /*  Thirst, hunger and fatigue (see Needs.js), and eating and drinking (Items.js). The tests
     pin the rules and items they're written for (base 100: 25, 75, 100; ticks, effects, food
@@ -547,4 +547,41 @@ test('food and drink count for more the emptier hunger and thirst are: twice at 
     expect(r.none).toBe(500);
     expect(r.three).toBeCloseTo(3, 3);
     expect(r.zero).toEqual([1, 1, 1]);
+});
+
+test('a puddle a millimeter deep is enough to drink from, not to fill a flask; less is neither; mud takes as much as to fill (Maynard, 12-22)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = g.makeItem('flask'), key = 'cell:1,0',
+            lay = mix => g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix, still:true})),
+            now = () => [g.drinkProblem(c, 'source:1,0'), g.fillProblem(c, flask.id, 'source:1,0'),
+                g.verbFits(c, 'drink', 'src', g.verbThing(c, key)), g.verbProblem(c, 'fill', key, 'item:' + flask.id)],
+            out = {};
+        c.inventory.items.length = 0;
+        g.addItem(c, flask, true);
+        g.gameMap.rules.apPool = '10';
+        c.ap = g.apMax(c);
+        lay({water:1000});
+        out.puddle = now();
+        const thirst = c.vitals.thirst.value;
+        out.drank = [g.playerDrink(c, 'source:1,0'), g.mixAt(1, 0).water, c.vitals.thirst.value > thirst];
+        out.after = now();
+        lay({water:8000, dirt:40000});
+        out.mud = [g.surfaceAt(1, 0).id, ...now()];
+        lay({water:10000});
+        out.deep = now();
+        lay({water:3000});
+        return out;
+    });
+    expect(r).toEqual({
+        puddle:['', 'dry', true, 'thin'], drank:[true, 750, true], after:['nowhere', 'dry', false, 'nowhere'],
+        mud:['mud', 'nowhere', 'dry', false, 'nowhere'], deep:['', '', true, '']
+    });
+    // The Inventory: its hex says so, and Drink's there, Fill's off
+    await page.keyboard.press('i');
+    await hexBtn(page, 1).click();
+    await expect(page.getByText(T('inv-source-shallow', 'water'))).toBeVisible();
+    await verbBtn(page, 'drink', 'hex-item').click();
+    expect(await page.evaluate(() => hc.app.game.mixAt(1, 0).water)).toBe(2750);
 });

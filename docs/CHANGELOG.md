@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-22
 
+- **A millimeter of water is enough to drink from** (Maynard, 12-22): it took 10 mm, as filling a flask does still. So a puddle of a liter or more gives a drink, and the Inventory says when it's too thin to fill from. From mud, it still takes 10 (`Flasks.fluidAt`, by what it's for: `'fill'`, `'drink'` or `'soak'`).
 - **Crampons** (Maynard, 12-22): strapped to leather boots (a new `crampons` slot on them), they make slips a quarter as likely and add 5 to Climbing, but a step that isn't onto ice or frost costs a quarter more. At the general store. An item's `equip` can have `grip` and `skills`, a surface can be `icy`.
 - **Ice shavings melt to water in a flask** (Maynard, 12-22): they can be put in anything that holds drink, with or without a liquid in it, and 40 to 60 turns later they're water, 9 mL each. An item can decay to a fluid in what holds fluids (`Items.meltsTo`).
 - **Standing in ichor hurts** (Maynard, 12-22: "not hazardous enough in practice"): a creeper's puddle was too thin for its immersion to come to anything. A fluid can have a `touch`, the least of a roll it does however thin it lies: ichor's 0.25, about 0.4 HP a turn in a killed creeper's. Weighed as heat is: routes go round it if that isn't much further, and don't stop at it.

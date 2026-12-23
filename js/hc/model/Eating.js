@@ -201,7 +201,7 @@
             dose of its liquid (see Liquids.liquidOf), no more than there is, or null if it
             isn't in reach. */
         sourceDrink: function(p, ref) {
-            const source = p?.owner === 'player' ? this.fluidSources(p).find(s => s.ref === ref) : null,
+            const source = p?.owner === 'player' ? this.fluidSources(p, 'drink').find(s => s.ref === ref) : null,
                 sample = source ? this.liquidOfShares(source.shares, 1) : null;
             return sample ? this.liquidOfShares(source.shares, Math.min(source.ml, this.liquidDose(sample))) : null;
         },
@@ -237,7 +237,7 @@
             // (It spends before it drinks, which can kill it)
             return this.doAction(p, !this.drinkProblem(p, ref), false, () => {
                 const drink = this.sourceDrink(p, ref),
-                    {x, y} = this.fluidSources(p).find(s => s.ref === ref);
+                    {x, y} = this.fluidSources(p, 'drink').find(s => s.ref === ref);
                 this.takeSource(x, y, drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));

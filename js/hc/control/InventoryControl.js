@@ -6,7 +6,7 @@
     and RagdollControl for the rest of what it goes by: Maynard, 12-16, the Ragdoll is
     the Inventory now, the list it took the place of gone; 12-18, a page of the
     character sheet's, its Inventory tab).
-
+    
     pkg.InventoryControl(deps) makes one, for the App: deps are logName(who, first) (a
     piece's name, as the log says it), endTurn() (Space, on the page), encumbranceShown(p)
     (its load bar) and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host,
@@ -14,7 +14,7 @@
     the same only to see, for a character being created. */
 (pkg => {
     'use strict';
-
+    
     const {I18N:{get:i18n}} = myt,
         {view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD} = pkg,
         {game} = V;
@@ -196,12 +196,12 @@
                         where(game.fixtureType(holder).name, dir, down),
                     // A stream or pool, part of its cell's section (see describe): something to
                     // drink, or fill a flask from, or soak a rag in; or a puddle too thin to
-                    // drink or fill from, only to soak a rag in (shown when p has one: see
-                    // Flasks.fluidAt, shallow): {ref, title, note (what it is, in words: "Stream.
-                    // There's water here..."), shallow}
+                    // fill from, only to drink; or a film too thin to drink from too, only to
+                    // soak a rag in (shown when p has one: see Flasks.fluidAt): {ref, title, note
+                    // (what it is, in words: "Stream. There's water here..."), shallow}
                     sourceOf = s => ({
                         ref:s.ref, title:where(s.name, s.dir),
-                        note:['inv-source-named', s.name, i18n(s.shallow ? 'inv-source-shallow' : 'inv-source',
+                        note:['inv-source-named', s.name, i18n(s.film ? 'inv-source-film' : s.shallow ? 'inv-source-shallow' : 'inv-source',
                             game.liquidName(game.liquidOfShares(s.shares, 1)))],
                         shallow:!!s.shallow
                     }),
@@ -318,7 +318,7 @@
                         // What's spilled on each cell, to drink or fill or soak from, in its
                         // section (Maynard, 12-13: they were sections of their own, after the
                         // rest, each cell's ground twice)
-                        for (const s of game.fluidSources(p, game.hasAbsorbent(p))) groundOf(s.x, s.y, s.dir).source = sourceOf(s);
+                        for (const s of game.fluidSources(p, game.hasAbsorbent(p) ? 'soak' : 'drink')) groundOf(s.x, s.y, s.dir).source = sourceOf(s);
                         return sections;
                     },
                     tips:{
