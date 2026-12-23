@@ -22,9 +22,10 @@
             surface's: see Terrain.surfaceAt), shares (of each fluid, {fluid:share}), ml (how
             much there is), fixture (the fixture, or null), shallow (whether it's too thin
             to fill a flask from), film (whether it's too thin to drink from too: only to
-            soak up)}; else null. */
-        fluidAt: function(x, y, use = 'fill') {
-            const f = this.fixtureAt(x, y),
+            soak up)}; else null. With ground, only what lies there, a font or not
+            (Maynard, 12-22: under it, there was no getting at its ground). */
+        fluidAt: function(x, y, use = 'fill', ground = false) {
+            const f = ground ? null : this.fixtureAt(x, y),
                 held = f && this.fixtureType(f).holds ? Object.entries(f.liquid ?? {}).filter(([, v]) => v > 0) : null,
                 fluids = held ?? Object.entries(this.mixAt(x, y) ?? {}).filter(([part]) => !pkg.items.get(part)?.loose),
                 ml = fluids.reduce((n, [, v]) => n + v, 0),
@@ -39,16 +40,23 @@
             };
         },
         
-        /*  Takes up to ml mL from the fluid source at (x, y) (see fluidAt): what its fixture
-            holds, else what lies there (see Terrain.takeFluids). Returns what was taken,
-            {fluid:mL}. */
-        takeSource: function(x, y, ml) {
-            const f = this.fluidAt(x, y)?.fixture;
-            return f ? this.takeHeld(f, ml) : this.takeFluids(x, y, ml);
+        /*  Takes up to ml mL from the fluid source source (see fluidSources): what its
+            fixture holds, else what lies there (see Terrain.takeFluids). Returns what was
+            taken, {fluid:mL}. */
+        takeSource: function({x, y, fixture}, ml) {
+            return fixture ? this.takeHeld(fixture, ml) : this.takeFluids(x, y, ml);
+        },
+        
+        /*  Whether there's a fixture you know of at (x, y) that holds a liquid (a font,
+            full or not), so that what lies on the ground there is another source than it. */
+        holdsAt: function(x, y) {
+            const f = this.fixtureAt(x, y);
+            return !!f && !!this.fixtureType(f).holds;
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
-            Terrain.reachOf), each {ref ('source:x,y'), x, y, dir (as reachHolders'), surface,
+            Terrain.reachOf), each {ref ('source:x,y'; 'under:x,y', what lies on the ground
+            by a font), x, y, dir (as reachHolders'), surface,
             shares, ml, shallow, film} (see fluidAt): those deep enough for use ('fill',
             'drink' or 'soak'). */
         fluidSources: function(p, use = 'fill') {
@@ -56,6 +64,8 @@
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
                 const at = this.inReach(p, x, y) ? this.fluidAt(x, y, use) : null;
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
+                const under = this.holdsAt(x, y) && this.inReach(p, x, y) ? this.fluidAt(x, y, use, true) : null;
+                if (under) out.push({ref:'under:' + x + ',' + y, x, y, dir, ...under});
             }
             return out;
         },
@@ -181,14 +191,15 @@
             than that many milliliters of it: Maynard, 12-19, see Verbs.js) on cell (x, y),
             its own or one next to it, where it joins what lies there (see Terrain.addToMix),
             for the pourCost rule's action points, if it can (but what a fixture there takes
-            in: see Fixtures.offerAt). Returns whether it did. */
-        playerPour: function(p, id, x, y, ml = null) {
+            in, unless it's the ground there it's poured on, ground: see Fixtures.offerAt).
+            Returns whether it did. */
+        playerPour: function(p, id, x, y, ml = null, ground = false) {
             const ok = Number.isInteger(x) && Number.isInteger(y) && !this.pourProblem(p, id, x, y);
             return this.doAction(p, ok, () => this.pourCost(p), () => {
                 const {item, holder} = this.consumeTarget(p, id),
                     out = this.takeOut(holder, item, Math.max(1, Math.min(item.count, ml ?? item.count)));
                 this.fx(x, y, i18n('fx-pour', this.itemLabel(out)), '--place-ink', {});
-                this.addToMix(x, y, this.offerAt(x, y, out.parts));
+                this.addToMix(x, y, ground ? out.parts : this.offerAt(x, y, out.parts));
                 this.tidyAround(p);
             });
         },
@@ -202,9 +213,9 @@
         playerFill: function(p, id, ref = null, ml = null) {
             return this.doAction(p, !this.fillProblem(p, id, ref), () => this.fillCost(p), () => {
                 const {item} = this.reachItem(p, id),
-                    {x, y, shares} = this._fillSource(p, item, ref),
+                    source = this._fillSource(p, item, ref), {shares} = source,
                     room = this.fitCount(item, this.liquidOfShares(shares, 1e9)),
-                    parts = this.takeSource(x, y, Math.max(1, Math.min(room, ml ?? room))),
+                    parts = this.takeSource(source, Math.max(1, Math.min(room, ml ?? room))),
                     added = {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts, count:pkg.Parts.total(parts)};
                 this.fx(p.x, p.y, i18n('fx-fill', this.itemLabel(item), this.itemLabel(added)), '--heal', {});
                 this.addItem(item, added, true);

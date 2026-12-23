@@ -236,9 +236,8 @@
         playerDrink: function(p, ref) {
             // (It spends before it drinks, which can kill it)
             return this.doAction(p, !this.drinkProblem(p, ref), false, () => {
-                const drink = this.sourceDrink(p, ref),
-                    {x, y} = this.fluidSources(p, 'drink').find(s => s.ref === ref);
-                this.takeSource(x, y, drink.count);
+                const drink = this.sourceDrink(p, ref);
+                this.takeSource(this.fluidSources(p, 'drink').find(s => s.ref === ref), drink.count);
                 this.fx(p.x, p.y, i18n('fx-drink', this.itemLabel(drink)), '--heal', {});
                 this.spend(p, this.consumeCostOf(p, drink));
                 this.consume(p, drink, drink.count);

@@ -207,7 +207,7 @@
                 const liquid = this.liquidIn(source.flask);
                 taken = this.takeOut(source.flask, liquid, Math.min(room, liquid.count)).parts;
             } else {
-                taken = this.takeSource(source.x, source.y, room);
+                taken = this.takeSource(source, room);
             }
             it.soaked = Parts.add(it.soaked, taken);
             this._tidySoaked(it);
@@ -305,7 +305,8 @@
             can: all but what it keeps of each (see absorbs.keeps), or as much as a flask
             has room for (with most, no more than that many milliliters: Maynard, 12-19, see
             Verbs.js), joining what's there (a cell's: see Terrain.addToMix; but what a
-            fixture there takes in, see Fixtures.offerAt). Returns whether it did. */
+            fixture there takes in, unless to's ground, the ground there: see
+            Fixtures.offerAt). Returns whether it did. */
         playerWring: function(p, id, to, most = null) {
             return this.doAction(p, !this.wringProblem(p, id, to), () => this.wringCost(p), () => {
                 const {item} = this.findItem(p, id),
@@ -320,7 +321,7 @@
                 if (flask) {
                     this.addItem(flask, {id:this.nextItemId++, ...out}, true);
                 } else {
-                    this.addToMix(to.x, to.y, this.offerAt(to.x, to.y, out.parts));
+                    this.addToMix(to.x, to.y, to.ground ? out.parts : this.offerAt(to.x, to.y, out.parts));
                 }
             });
         },

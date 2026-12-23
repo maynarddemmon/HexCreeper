@@ -1133,6 +1133,15 @@
             return retval;
         },
         
+        /*  Whether a step of piece p's of yours into (x, y), next to it, only looks at what's
+            in the way there, in the Inventory (Maynard, 12-22: a font, clicked, or an altar:
+            what can be done with them is there, Drink, Fill from…, Pray…; not one that's
+            open, which it's a step into: see Prayer.portalAt; and see App.stepInto). */
+        lookStep: function(p, x, y) {
+            const f = p?.owner === 'player' && !this.over && this.adjacent(p, {x, y}) && this.inReach(p, x, y) ? this.fixtureAt(x, y) : null;
+            return !!f && this.fixtureBlocks(x, y) && (!!this.fixtureType(f).holds || this.isAltar(f)) && !this.portalAt(x, y);
+        },
+        
         /*  If fixture f is locked, says so over it (a step into it did nothing). */
         noteLocked: function(f) {
             if (f?.state?.locked) this.fx(f.x, f.y, i18n('fx-locked'), '--miss', {});

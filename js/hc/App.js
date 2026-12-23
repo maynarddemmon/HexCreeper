@@ -678,13 +678,7 @@
         makePrayMenu = p => new pkg.PieceMenu(gameView, {
             items:game.prayGods(p).map(id => ({
                 label:() => pkg.gods.get(id).name,
-                tip:() => {
-                    const g = pkg.gods.get(id),
-                        kind = i18n('pray-god-kind', i18n('pray-power-' + g.power), g.order, g.ethos),
-                        domains = g.domains.join(', '),
-                        here = game.altarsBy(p).some(f => f.god === id);
-                    return i18n(here ? 'tip-pray-god-altar' : 'tip-pray-god', g.name, kind, domains ? domains + '.' : '');
-                },
+                tip:() => pkg.prayTip(p, id),
                 enabled:() => game.canPray(p),
                 run:() => {
                     if (game.playerPray(p, id)) gameView.afterTurn();
@@ -735,11 +729,17 @@
         
         /*  Your piece p steps (or attacks) into (x, y), in mode (see Game.playerAct); or, into
             a container in the way (a chest), opens it, if it's shut, and the Inventory, at
-            its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep).
-            Returns whether it did anything. */
+            its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep); or,
+            into a font or an altar, the Inventory at its hex, it selected (Maynard, 12-22:
+            see Fixtures.lookStep). Returns whether it did anything. */
         stepInto = (p, x, y, mode) => {
-            const box = game.containerStep(p, x, y);
-            if (box) openInventory(p, {hex:game.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y)});
+            const look = game.lookStep(p, x, y), box = look || game.containerStep(p, x, y);
+            if (box) {
+                openInventory(p, {
+                    hex:game.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y),
+                    use:look ? pkg.verbs.useKey(x, y) : null
+                });
+            }
             return box ?? game.playerAct(p, x, y, mode);
         },
         

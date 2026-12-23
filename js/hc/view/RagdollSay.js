@@ -182,21 +182,24 @@
         
         /** @private What would be the end what's being done lacks, the box or hex d (a hit
             button's dataset: see _renderHits) clicked, lit up (Maynard, 12-22: a hex with a
-            green outline did nothing), its key: a hex's own cell, or what's in the box;
+            green outline did nothing), its key: a hex's fixture, if it could be (Maynard,
+            12-22: a font, an altar), or its own cell, or what's in the box;
             else the only thing there that could be. With several (flasks in a pack), null:
             the click shows them, to choose from. Putting, null: see _putTo. */
         _endAt: function(d) {
             const keys = d.hex != null ? this._endKeys.get('hex:' + d.hex) : d.box ? this._endKeys.get('slot:' + d.box) : null;
             if (!keys) return null;
-            const own = d.hex != null ? this._snap.cells.get(+d.hex)?.key : 'item:' + this._snap.doll.use.get(d.box);
-            return keys.includes(own) ? own : keys.length === 1 ? keys[0] : null;
+            const {uses, cells, doll} = this._snap,
+                own = (d.hex != null ? [uses.get(+d.hex)?.key, cells.get(+d.hex)?.key] : ['item:' + doll.use.get(d.box)])
+                    .find(key => keys.includes(key));
+            return own ?? (keys.length === 1 ? keys[0] : null);
         },
         
         /** @private Opens the menu under the sentence's [something] or [somewhere] (btn;
             Maynard, 12-19): everything that could be the end it lacks, and only what could
             (see RagdollControl's verbs, ends), each said as the sentence would say it,
             grouped (MENU_GROUPS: you, worn and held, things, chests and shops and pieces,
-            the ground), each once (a box's pack is the pack), wherever it is, shown in the
+            the ground, gods), each once (a box's pack is the pack), wherever it is, shown in the
             lists or not. Pointed at, the sentence is
             as it would be; clicked, chosen. Esc, or a click anywhere else, closes it. With
             focus, its first item is focused (the arrows move through them). */
@@ -205,7 +208,7 @@
             if (!d || !ends) return;
             const ok = [...ends.map].filter(([, end]) => end.ok).map(([key, end]) => {
                     const part = self._opts.verbs.say(d, key)?.parts.find(p => p.slot === ends.role);
-                    return {key, text:part?.text || end.label};
+                    return {key, text:part?.text || end.label, tip:end.tip};
                 });
             let html = '';
             const said = new Set();
@@ -214,7 +217,7 @@
                 for (const x of items) said.add(x.key).add(x.text);
                 if (!items.length) continue;
                 html += `<div class="hc-rag-mgroup" role="presentation">${esc(i18n('rag-menu-' + group))}</div>` +
-                    items.map(x => `<button type="button" class="hc-rag-mitem" role="menuitem" data-key="${esc(x.key)}">` +
+                    items.map(x => `<button type="button" class="hc-rag-mitem" role="menuitem" data-key="${esc(x.key)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}>` +
                         `${esc(cap(x.text))}</button>`).join('');
             }
             menu.innerHTML = html;

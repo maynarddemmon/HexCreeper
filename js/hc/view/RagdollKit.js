@@ -200,7 +200,7 @@
         // The groups of what the sentence's [something] menu offers (Maynard, 12-19: see
         // Ragdoll's _openMenu), by what their keys start with, in order
         MENU_GROUPS = [['you', ['holder:piece']], ['slot', ['slot:']], ['item', ['item:']], ['holder', ['holder:']],
-            ['hex', ['hex:', 'cell:']]],
+            ['hex', ['hex:', 'use:', 'cell:']], ['god', ['god:']]],
         
         glyphHtml = glyph => `<span class="hc-rag-glyph${isLight(glyph.color) ? ' light' : ''}"` +
             ` style="--c:${esc(glyph.color ?? 'var(--item)')}"><i style="--icon:url('${pkg.ICON_DIR}${esc(glyph.icon)}.svg')"></i>` +

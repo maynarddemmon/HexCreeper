@@ -741,14 +741,15 @@ test('each hex says what\'s there (Maynard, 12-16): a building\'s wall, too high
     await hex(dirs.nwDir);
     // (And the door itself, a row, to Use: Maynard, 12-19, see use.spec)
     await expect(area.locator('.hc-rag-note')).toHaveText(T('rag-hex-blocked', 'Door'));
-    await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toHaveText(T('rag-use-row', 'Door', 'shut'));
-    // (The font: its cell itself, the only row, named for it and which way it is (Maynard,
-    // 12-20: no title over it), selected, with Drink on its card: Maynard, 12-19; nothing
-    // being put there, nothing said to be)
+    await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toHaveText('Door (north-west) · shut');
+    // (The font: a row, named for it and which way it is (Maynard, 12-20: no title over it),
+    // selected, with Drink on its card: Maynard, 12-19; then its ground's, Maynard, 12-22;
+    // nothing being put there, nothing said to be)
     await hex(dirs.swDir);
     await expect(area.locator('h3')).toHaveCount(0);
-    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveCount(1);
-    await expect(page.locator('.hc-rag-lrow.cell.sel[data-side="b"]')).toContainText(T('inv-fixture-near', 'Font', T('dir-' + dirs.swDir)));
+    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveCount(2);
+    await expect(page.locator('.hc-rag-lrow.cell[data-side="b"]')).toContainText(T('inv-ground-name'));
+    await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toContainText(T('inv-fixture-near', 'Font', T('dir-' + dirs.swDir)));
     await expect(page.locator('.hc-rag-card[data-side="b"] [data-act="verb"][data-verb="drink"]')).toHaveCount(1);
     await expect(area.getByText(T('inv-nothing'), {exact:true})).toHaveCount(0);
 });

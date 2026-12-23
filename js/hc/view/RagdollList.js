@@ -108,18 +108,15 @@
                 wide = (html, key = null) => rows.push({html, attrs:{'data-in':key}}),
                 title = (text, acts = '', key = null) => wide(`<div class="hc-rag-sech"><h3>${esc(text)}</h3>${acts}</div>`, key);
             if (!hex) return rows;
-            // (Nothing to get at there: why; its cell under that, if it can be poured onto,
+            // (Nothing to get at there, or put there: why; its cell under that, if it can be poured onto,
             // an altar's or a shut door's)
-            if (!hex.sections.length) {
+            if (!hex.sections.length && !hex.reach) {
                 wide(note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out'));
             }
-            // (Its cell, where nothing can be put: its row alone, "Ground (north-west)")
+            // (What's there to Use, in no list: "Door (east) · shut"; then its cell, where
+            // nothing can be put: its row alone, "Ground (north-west)")
+            if (use && !use.section) rows.push(...this._useRow(use));
             if (cell && !cell.section) rows.push(...this._cellRow(cell));
-            // (What's there to Use, under its cell's row if that's named for it: "Door (east)")
-            if (use && !use.section) {
-                if (!cell?.fixture) title(use.title);
-                rows.push(...this._useRow(use, cell?.fixture ? 1 : 0));
-            }
             for (const ref of hex.sections) {
                 const h = snap.holders.get(ref), src = h.source,
                     // (Its ground, its cell's row its title, Maynard, 12-20, what's there under
@@ -312,7 +309,7 @@
                 attrs:{'data-pick':'b', 'data-cell':cell.key, tabindex:0, 'aria-current':lit ? 'true' : null},
                 cells:{
                     name:toggle +
-                        `<span class="label" title="${esc(cap(cell.where))}">${itemIcon(cell.icon, cell.label)}` +
+                        `<span class="label" title="${esc(cap(cell.where))}">${itemIcon(cell.liquid ? 'droplet' : 'granules', i18n('inv-ground-name'))}` +
                         `${esc(cell.title)}</span>${cell.liquid ? `<span class="count">${SEP}${esc(cell.liquid)}</span>` : ''}`,
                     volume:esc(cell.volumeText),
                     action:this._endBtn(cell.key) || this._endBtn('hex:' + cell.dir)
@@ -324,42 +321,46 @@
             Maynard, 12-19) as a row: a door, a chest, a mushroom patch, a teleporter, its
             icon and name, its state after it ("Wooden door (shut, locked)": the name kept
             whole as it's cut short, not crowded out), depth deep (Maynard, 12-20: on a
-            hex's ground, under its row). Clicked, it's selected, opened (see _useCard). */
+            hex's ground, under its row); in no list (Maynard, 12-22: a door, a font, an
+            altar), as a cell's row is, which way it is too: "Font (east) · holy water",
+            how much of it. Clicked, it's selected, opened (see _useCard); its Action as a
+            thing's, to pour onto or fill from. */
         _useRow: function(use, depth = 0) {
-            const lit = this._selB?.use === use.key;
+            const lit = this._selB?.use === use.key, alone = !use.section;
             return [{
                 cls:`hc-rag-lrow use${lit ? ' sel' : ''}`,
                 attrs:{'data-pick':'b', 'data-use':use.key, tabindex:0, 'aria-current':lit ? 'true' : null},
                 cells:{
                     name:`<span class="hc-rag-indent" style="width:${depth * INDENT}px"></span><span class="hc-rag-nog"></span>` +
                         `<span class="label" title="${esc(cap(use.where))}">${itemIcon(use.icon, use.label)}` +
-                        `${esc(use.state ? i18n('rag-use-row', use.label, use.state) : use.label)}</span>`
+                        `${esc(alone ? use.title : use.state ? i18n('rag-use-row', use.label, use.state) : use.label)}</span>` +
+                        (alone && use.state ? `<span class="count">${SEP}${esc(use.state)}</span>` : ''),
+                    volume:esc(use.volumeText),
+                    action:this._endBtn(use.key)
                 }
             }, ...lit ? [this._useCard(use, depth)] : []];
         },
         
         /** @private What's there to Use, opened under its row (see _useRow), it selected:
             what can be done to it now, each at once (see RagdollControl's uses: Open,
-            Close, Bar, Pick Lock, Harvest, Turn on), as the board's Use does; else that
-            there's nothing just now. */
+            Close, Bar, Pick Lock, Harvest, Turn on), as the board's Use does; then what can
+            be begun with it (Maynard, 12-22: Drink, Fill from…, Pour onto…, an altar's
+            Pray…: see _startBtns); else that there's nothing just now. */
         _useCard: function(use, depth = 0) {
-            const acts = this._opts.uses.of(use.key);
-            return card({'data-card-use':use.key}, depth,
-                acts.length ? buttonRow(acts.map(x => this._btn('use', null, x.tip, '', {key:use.key, name:x.name}, x.label))) :
-                    note('rag-use-none'));
+            return card({'data-card-use':use.key}, depth, this._startBtns(use.key, true) || note('rag-use-none'));
         },
         
         /** @private What can be begun with the thing or place key names (see
             RagdollControl's verbs, starts), as a card's buttons are, lit while it's being
-            done, in a row. */
-        _startBtns: function(key) {
+            done, in a row; with usesFirst, what Use does there first. */
+        _startBtns: function(key, usesFirst = false) {
             const d = this._doing, starts = this._opts.viewOnly ? [] : this._opts.verbs.starts(key),
                 // (And what Use does there, at once: Rouse, a piece of yours': Maynard, 12-19)
                 uses = this._opts.viewOnly ? [] : this._opts.uses.of(key),
-                row = buttonRow([...starts.map(x => this._btn('verb', null, x.tip, x.problem,
+                begin = starts.map(x => this._btn('verb', null, x.tip, x.problem,
                     {verb:x.verb, role:x.role, key:x.key}, x.label, !!d && d.verb === x.verb && d[x.role] === x.key)),
-                ...uses.map(x => this._btn('use', null, x.tip, '', {key, name:x.name}, x.label))]);
-            return starts.length || uses.length ? row : '';
+                use = uses.map(x => this._btn('use', null, x.tip, '', {key, name:x.name}, x.label));
+            return starts.length || uses.length ? buttonRow(usesFirst ? [...use, ...begin] : [...begin, ...use]) : '';
         },
         
         /** @private A section's heading's buttons, for the place key names (Maynard,

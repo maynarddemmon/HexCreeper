@@ -14,14 +14,16 @@
     const {I18N:{get:i18n}} = myt,
         {view:V, Slots} = pkg,
         {game} = V,
-        {VERBS, cellKey} = pkg.verbs,
+        {VERBS, cellKey, useKey} = pkg.verbs,
         
         // What can be begun with a kind of thing (see Verbs.verbThing), on its card: each
         // [verb, the end it would be] (Maynard, 12-19)
+        CELL_STARTS = [['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt']],
         STARTS = {
             flask:[['pour', 'src'], ['fill', 'tgt'], ['drink', 'src']],
             absorbent:[['soak', 'tgt'], ['wring', 'src'], ['drink', 'src']],
-            cell:[['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt']],
+            cell:CELL_STARTS,
+            fixture:CELL_STARTS,
             // (Maynard, 12-19: done to the piece itself, at once)
             food:[['eat', 'src']],
             liquid:[['drink', 'src']]
@@ -115,6 +117,16 @@
         return {label, tip};
     };
     
+    /*  What praying to god (its id) is, for piece p, in words: what the god is, and whether
+        an altar next to p is its (the piece menu's Pray… and the Inventory's say it). */
+    pkg.prayTip = (p, id) => {
+        const g = pkg.gods.get(id),
+            kind = i18n('pray-god-kind', i18n('pray-power-' + g.power), g.order, g.ethos),
+            domains = g.domains.join(', '),
+            here = game.altarsBy(p).some(f => f.god === id);
+        return i18n(here ? 'tip-pray-god-altar' : 'tip-pray-god', g.name, kind, domains ? domains + '.' : '');
+    };
+    
     pkg.ragdollOptions = (p, opts) => {
         const {why, afterAction, afterTurn, cost, logName} = opts.shared;
         
@@ -124,53 +136,38 @@
         const
             // ---- Verbs' words (Maynard, 12-19: see the verbs below, and Verbs.js) ----
             /*  The end act (see verbs) still lacks, 'src' or 'tgt', or null. */
-            askOf = act => !act.src ? 'src' : (act.verb === 'put' || act.verb === 'treat' || VERBS[act.verb]?.tgt) && !act.tgt ? 'tgt' : null,
+            askOf = act => !act.src ? 'src' : (act.verb === 'put' || act.verb === 'treat' || act.verb === 'pray' || VERBS[act.verb]?.tgt) && !act.tgt ? 'tgt' : null,
             
             /*  Where a hex is from p, in words (dir: see DIRS): "under you", "east of you". */
             ofYou = dir => dir < 0 ? i18n('say-of-here') : i18n('say-of', i18n('dir-' + dir)),
             
-            /*  The hex of the cell key names ('cell:x,y'), or null. */
-            hexOf = key => snap?.hexes.find(h => cellKey(h.x, h.y) === key) ?? null,
+            /*  The hex of the cell, or the fixture, key names ('cell:x,y', 'use:x,y'), or
+                null. */
+            hexOf = key => snap?.hexes.find(h => cellKey(h.x, h.y) === key || useKey(h.x, h.y) === key) ?? null,
             
             /*  What the cell key names is called, as something to take liquid from: what
-                lies there's, or its font's ("stream", "font"), else "ground". */
+                lies there's ("stream"), else "ground"; or the fixture it names ("font",
+                "altar of Charthex"). */
             cellName = key => {
-                const h = hexOf(key), at = h ? game.fluidAt(h.x, h.y, 'soak') : null;
-                return (at ? at.name : i18n('inv-ground-name')).toLowerCase();
-            },
-            
-            /*  The fixture on hex h that's what's poured or wrung out there, by name (Maynard,
-                12-22: an altar, "fixtures should be valid targets for pour"), or null, its
-                ground: one you know of in the way there, or that takes offerings (see
-                Fixtures.offerAt); not one that holds things, a section of its own. */
-            pourOnto = h => {
-                const f = game.fixtureAt(h.x, h.y);
-                return f && !h.sections.includes('fixture:' + h.x + ',' + h.y) &&
-                    (game.fixtureBlocks(h.x, h.y) || game.fixtureType(f).offerings) ? f : null;
+                const h = hexOf(key), f = h && key.startsWith('use:') ? game.fixtureAt(h.x, h.y) : null,
+                    at = h && !f ? game.fluidAt(h.x, h.y, 'soak', true) : null;
+                return f ? said(game.fixtureName(f)) : (at ? at.name : i18n('inv-ground-name')).toLowerCase();
             },
             
             /*  A name as it's said in a sentence: "altar of Charthex". */
             said = name => name.charAt(0).toLowerCase() + name.slice(1),
-            
-            /*  What the cell key names is called, as something to pour onto: a fixture there
-                (see pourOnto), or "ground". */
-            ontoName = key => {
-                const h = hexOf(key), f = h ? pourOnto(h) : null;
-                return f ? said(game.fixtureName(f)) : i18n('inv-ground-name').toLowerCase();
-            },
             
             /*  The thing key names, as its sentence says it, which tells two of a kind apart
                 (Maynard, 12-19: two canteens): an item, where it is ("the canteen in your
                 backpack", "the flask in your right hand", "the flask on the goblin corpse
                 north-east of you", "the vial in the chest west of you"); a cell, what's
                 there to take from, as a source ("the stream east of you"), or its ground,
-                as a target ("the ground east of you"), or a fixture there ("the altar of
-                Charthex east of you": see pourOnto). */
+                as a target ("the ground east of you"), and a fixture there (Maynard,
+                12-22), itself ("the altar of Charthex east of you"). */
             phrase = (key, role) => {
-                if (key.startsWith('cell:')) {
+                if (key.startsWith('cell:') || key.startsWith('use:')) {
                     const h = hexOf(key), where = h ? ofYou(h.dir) : '';
-                    return role === 'src' ? i18n('say-the', cellName(key), where) :
-                        h && pourOnto(h) ? i18n('say-the', ontoName(key), where) : i18n('say-ground', where);
+                    return role === 'src' || key.startsWith('use:') ? i18n('say-the', cellName(key), where) : i18n('say-ground', where);
                 }
                 const info = snap?.items.get(+key.slice(5));
                 if (!info) return '';
@@ -317,10 +314,10 @@
                 const hexes = opts.viewOnly ? [] : hexesOf(holders), doll = dollOf(items);
                 snap = {doll, hexes, items, holders, sources, cells:new Map(), uses:new Map()};
                 // Each hex's cell, as a thing (Maynard, 12-19: its ground, to pour onto, and
-                // what lies there or a font there holds, to take from; see Verbs.verbThings),
-                // by its hex's dir: {key, dir, label ("Ground", a fixture's there to pour onto,
-                // Maynard, 12-22: "Altar of Charthex", see pourOnto, or what's there to take
-                // from: "Stream"), icon, fixture (whether it's named for one), title (that and which way it is: Maynard, 12-20, its row's, over
+                // what lies there, to take from; see Verbs.verbThings), a fixture's there or not
+                // (Maynard, 12-22: a font's hid it; the fixture's a row of its own, see uses),
+                // by its hex's dir: {key, dir, label ("Ground", or what's there to take from:
+                // "Stream"), title (that and which way it is: Maynard, 12-20, its row's, over
                 // what's on its ground, "Ground (east)", "Stream (here)"), liquid (that, in
                 // words: "water"), volumeText (how much), where (as its sentence says it: see
                 // phrase), section (the ref of the hex's section it's shown in: its ground's,
@@ -328,43 +325,46 @@
                 const things = opts.viewOnly ? [] : game.verbThings(p);
                 for (const h of hexes) {
                     const key = cellKey(h.x, h.y);
-                    const onto = pourOnto(h);
-                    // (Not where nothing's to be got at, unless there's a fixture to pour onto)
-                    if (!(h.reach || onto) || !things.some(t => t.key === key)) continue;
-                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink') : null,
+                    // (Not where nothing's to be got at, a wall, unless there's a fixture to pour onto)
+                    if (!(h.reach || things.some(t => t.key === useKey(h.x, h.y))) || !things.some(t => t.key === key)) continue;
+                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink', true) : null,
                         ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
-                        label = onto ? game.fixtureName(onto) : at ? at.name : i18n('inv-ground-name');
+                        label = at ? at.name : i18n('inv-ground-name');
                     snap.cells.set(h.dir, {
-                        key, dir:h.dir, label, fixture:!!onto,
-                        icon:!onto ? at ? 'droplet' : 'granules' : game.isAltar(onto) ? 'sparkles' :
-                            Object.keys(game.fixtureType(onto).actions ?? {}).length ? 'door-closed' : at ? 'droplet' : 'package',
-                        title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
+                        key, dir:h.dir, label, title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
                         liquid:at ? game.liquidName(game.liquidOfShares(at.shares, 1)) : null,
                         volumeText:at ? pkg.formatVolume(at.ml) : '',
-                        where:phrase(key, at && !onto ? 'src' : 'tgt'), section:h.sections.includes(ref) ? ref : null
+                        where:phrase(key, at ? 'src' : 'tgt'), section:h.sections.includes(ref) ? ref : null
                     });
                 }
                 // What's there to Use, by its hex's dir (Maynard, 12-19: a row of its own, its
                 // card with what can be done to it): a fixture you know of that can be acted on
                 // (a door, a chest) or harvested (a mushroom patch), or a teleporter that can be
-                // switched: {key ('use:x,y'), dir, x, y, label (its name), icon, state (in
-                // words: "shut, locked", "on"), where ("east of you"), title (its own list's,
-                // "Wooden door (north-west)"), section (the ref of the hex's section it's shown
+                // switched; or (Maynard, 12-22) one to pour onto, or take from, or pray at, an
+                // altar, a font (see Verbs.verbThings): {key ('use:x,y'), dir, x, y, label (its
+                // name), icon, state (in words: "shut, locked", "on", "defiled", "holy water"),
+                // volumeText (how much it holds, if it does), where ("east of you"), title (its
+                // name and which way it is, "Door (north-west)"), section (the ref of the hex's section it's shown
                 // in: a chest's own, else its ground's, else none)}
                 for (const h of opts.viewOnly ? [] : hexes) {
                     const f = game.fixtureAt(h.x, h.y), kind = f ? game.fixtureType(f) : null,
                         t = game.teleporterAt(h.x, h.y),
                         acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest),
                         switched = !acted && !!t?.switchable && (!game.cellsInSight() || game.gameMap.seenCells.has(game.key(h.x, h.y)));
-                    if (!acted && !switched) continue;
+                    const poured = things.some(t => t.key === useKey(h.x, h.y));
+                    if (!acted && !switched && !poured) continue;
                     const own = 'fixture:' + h.x + ',' + h.y, ground = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
-                        label = acted ? kind.name : i18n('rag-use-teleporter');
+                        fixed = acted || poured, held = fixed && kind.holds ? game.fluidAt(h.x, h.y, 'soak') : null,
+                        label = fixed ? game.fixtureName(f) : i18n('rag-use-teleporter');
                     snap.uses.set(h.dir, {
-                        key:'use:' + h.x + ',' + h.y, dir:h.dir, x:h.x, y:h.y, label,
-                        icon:!acted ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : 'door-closed',
-                        state:acted ? game.fixtureDescription(f).join(', ') : i18n(t.on ? 'rag-use-on' : 'rag-use-off'),
+                        key:useKey(h.x, h.y), dir:h.dir, x:h.x, y:h.y, label,
+                        icon:!fixed ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : acted ? 'door-closed' :
+                            game.isAltar(f) ? 'sparkles' : kind.holds ? 'droplet' : 'package',
+                        state:held ? game.liquidName(game.liquidOfShares(held.shares, 1)) : fixed ? game.fixtureDescription(f).join(', ') : i18n(t.on ? 'rag-use-on' : 'rag-use-off'),
+                        volumeText:held ? pkg.formatVolume(held.ml) : '',
                         where:ofYou(h.dir), title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
-                        section:h.sections.includes(own) ? own : h.sections.includes(ground) ? ground : null
+                        // (One to pour onto, before the ground's, not on it)
+                        section:h.sections.includes(own) ? own : !poured && h.sections.includes(ground) ? ground : null
                     });
                 }
                 return snap;
@@ -377,9 +377,9 @@
                 12-16, a building's too, ground too high to climb onto), blocked (what's in
                 the way there, if that's all there is, a door that's shut or a tree: its
                 name), reach (p can get at something there), sections (the refs of what's
-                there: its ground, or what's to drink there where nothing can be put, a
-                font's; a chest, a piece of yours), source (whether there's
-                something to drink, or fill from)}.
+                there: its ground, or what's to drink there where nothing can be put; a
+                chest, a piece of yours), source (whether there's something to drink, or
+                fill from, a font's too)}.
                 Each section gets its hex's dir. */
             hexesOf = holders => {
                 const around = game.neighbors(p.x, p.y),
@@ -392,14 +392,15 @@
                         fixture = here.find(t => t.ref.startsWith('fixture:')),
                         party = here.find(t => t.ref.startsWith('party:')),
                         label = dir < 0 ? i18n('rag-hex-here') : i18n('dir-' + dir),
-                        // (What's there to drink, fill or soak from where nothing can be put:
-                        // a font's, Maynard, 12-16, its cell a wall till now; its section
+                        // (What's spilled there, where nothing can be put; its section
                         // InventoryControl's describe makes)
                         spring = !ground && holders.get(groundRef)?.source ? holders.get(groundRef) : null,
                         // (A fixture you know of there, and whether it's in the way: a door
                         // that's shut, a tree, a font)
                         f = game.fixtureAt(x, y),
-                        inWay = !!f && game.fixtureBlocks(x, y);
+                        inWay = !!f && game.fixtureBlocks(x, y),
+                        // (A font there: Maynard, 12-16, its cell a wall till then)
+                        font = game.holdsAt(x, y) && game.inReach(p, x, y);
                     // (Somewhere to put things with nothing there yet: a section of its own)
                     if (ground && !holders.has(groundRef)) {
                         holders.set(groundRef, {
@@ -407,11 +408,11 @@
                             items:[], open:true, totals:null, note:ground.down ? 'inv-below' : null, place:true
                         });
                     }
-                    // (Named for what's there to drink: "Font (south-west)")
+                    // (Named for what's there to drink: "Bloodstain (south-west)")
                     if (spring) spring.title = spring.source.title;
                     const refs = [ground || spring ? groundRef : null, fixture?.ref, party?.ref].filter(ref => ref && holders.has(ref));
                     for (const ref of refs) holders.get(ref).dir = dir;
-                    const reach = here.length > 0 || !!spring;
+                    const reach = here.length > 0 || !!spring || font;
                     return {
                         dir, x, y, label, short:dir < 0 ? '' : i18n('rag-dir-' + dir),
                         ground:ground ? groundRef : null, down:!!ground?.down,
@@ -419,7 +420,7 @@
                             (game.isOpen(x, y) && game.climbBarred(p, p.x, p.y, x, y))),
                         blocked:!reach && inWay ? game.fixtureType(f).name : null,
                         reach, sections:refs,
-                        source:!!holders.get(groundRef)?.source
+                        source:!!holders.get(groundRef)?.source || (font && !!game.fluidAt(x, y, 'soak'))
                     };
                 });
             },
@@ -913,6 +914,47 @@
                 };
             },
             
+            // ---- Pray (Maynard, 12-22: an altar's, as the piece menu's: see Prayer.js) ----
+            
+            /*  The altar the key names ('use:x,y') p can pray at, or null. */
+            altarAt = key => {
+                const h = key?.startsWith('use:') ? hexOf(key) : null, f = h ? game.fixtureAt(h.x, h.y) : null;
+                return game.isAltar(f) && game.inReach(p, h.x, h.y) ? f : null;
+            },
+            
+            /*  What can be begun praying at the thing key names, as the verbs' starts says:
+                Pray… on an altar. */
+            prayStarts = key => !opts.viewOnly && altarAt(key) ? [{
+                verb:'pray', role:'src', key, label:i18n('btn-pray'),
+                tip:i18n('tip-pray', pkg.formatAp(game.prayCost(p)), game.gameMap.rules.prayFocusTurns),
+                problem:game.canPray(p) ? '' : why('ap')
+            }] : [],
+            
+            /*  Who could be prayed to, as the verbs' ends says ('god:<id>', the altars' by p
+                first: see Prayer.prayGods). */
+            prayEnds = () => ({
+                role:'tgt',
+                map:new Map(game.prayGods(p).map(id => ['god:' + id, {
+                    ok:game.canPray(p), text:game.canPray(p) ? '' : why('ap'), label:pkg.gods.get(id).name, tip:pkg.prayTip(p, id)
+                }]))
+            }),
+            
+            /*  act (Pray) as a sentence, as the verbs' say says: "Pray to Charthex.":
+                the altar's god, to begin with (see implied), or another, chosen; asks (it
+                waits for Do it, so who can be changed). */
+            praySay = (act, pre) => {
+                const a = pre ? {...act, tgt:pre} : act, god = a.tgt ? pkg.gods.get(a.tgt.slice(4)) : null;
+                if (!altarAt(a.src) || (a.tgt && !god)) return null;
+                const slot = god ? {slot:'tgt', text:god.name, filled:true, pre:!!pre} :
+                        {slot:'tgt', text:i18n('say-someone'), filled:false, ask:true},
+                    parts = i18n('say-pray').split(/(\{\w+\})/).filter(Boolean).map(part => part === '{tgt}' ? slot : {text:part});
+                return {
+                    parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
+                    ask:god ? null : 'tgt', complete:!!god, problem:god && !game.canPray(p) ? why('ap') : '',
+                    cost:god ? cost(game.prayCost(p)) : '', most:0, ml:0, asks:!!god && !pre && game.canPray(p)
+                };
+            },
+            
             // ---- Use (Maynard, 12-19: what the board's Use does, done from the Inventory,
             // each at once, nothing to choose) ----
             
@@ -1076,18 +1118,18 @@
                     (the end it would be: 'src', 'tgt'), label, tip, problem (why it can't,
                     in words, or '')}]. */
                 starts:key => {
-                    const thing = key.startsWith('item:') || key.startsWith('cell:') ? game.verbThing(p, key) : null;
-                    return [...!thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
+                    const thing = /^(item|cell|use):/.test(key) ? game.verbThing(p, key) : null;
+                    return [...prayStarts(key), ...!thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
                         .map(([verb, role]) => {
-                            // (A cell, to pour onto: its ground, or a fixture there; to take from,
-                            // what's there)
+                            // (A cell, to pour onto: its ground; to take from, what's there; or
+                            // a fixture, itself)
                             const name = thing.item ? game.itemName(thing.item) :
-                                    role === 'tgt' ? ontoName(key) : cellName(key),
+                                    thing.kind === 'cell' && role === 'tgt' ? i18n('inv-ground-name').toLowerCase() : cellName(key),
                                 tip = verb === 'eat' ? opts.tips.eat(name, thing.item.id) :
                                     verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}`, name) :
                                     thing.kind === 'flask' || thing.kind === 'liquid' ? opts.tips.drink(name, thing.item.id) :
                                     thing.kind === 'absorbent' ? opts.tips.suck(name, thing.item.id) :
-                                    opts.tips.drinkFrom(phrase(key, 'src'), 'source:' + thing.x + ',' + thing.y);
+                                    opts.tips.drinkFrom(phrase(key, 'src'), game.verbSource(thing));
                             return {
                                 verb, role, key, label:i18n(`btn-verb-${verb}-${role}`), tip,
                                 problem:why(game.verbProblem(p, verb, role === 'src' ? key : null, role === 'tgt' ? key : null))
@@ -1103,11 +1145,12 @@
                     if (!ask) return null;
                     if (act.verb === 'put') return putEnds(act);
                     if (act.verb === 'treat') return treatEnds(act);
+                    if (act.verb === 'pray') return prayEnds();
                     const map = new Map();
                     for (const e of game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)) {
                         map.set(e.key, {
                             ok:!e.problem, text:why(e.problem),
-                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && e.thing.kind === 'cell' ? '-cell' : ''))
+                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && !e.thing.item ? '-cell' : ''))
                         });
                     }
                     return {role:ask, map};
@@ -1127,6 +1170,7 @@
                 say:(act, pre = null) => {
                     if (act.verb === 'put') return putSay(act, pre);
                     if (act.verb === 'treat') return treatSay(act, pre);
+                    if (act.verb === 'pray') return praySay(act, pre);
                     const def = VERBS[act.verb], ask = askOf(act),
                         a = pre && ask ? {...act, [ask]:pre, ml:null} : act,
                         gone = key => !!key && !game.verbThing(p, key);
@@ -1146,7 +1190,7 @@
                                 null},
                             src:slot('src', 'say-something'),
                             tgt:slot('tgt', a.verb === 'pour' || a.verb === 'wring' ? 'say-somewhere' : 'say-something'),
-                            prep:{text:i18n(!a.tgt ? 'say-prep' : a.tgt.startsWith('cell:') ? 'say-onto' : 'say-into')}
+                            prep:{text:i18n(!a.tgt ? 'say-prep' : !a.tgt.startsWith('item:') ? 'say-onto' : 'say-into')}
                         },
                         // (Its words, by what's known: without a source, or a rag's without
                         // both ends, no amount yet)
@@ -1168,6 +1212,8 @@
                 implied:act => {
                     const ask = askOf(act);
                     if (!ask) return act;
+                    // (The altar's god, to begin with)
+                    if (act.verb === 'pray') return {...act, tgt:'god:' + altarAt(act.src)?.god};
                     const ok = act.verb === 'put' || act.verb === 'treat' ?
                         [...(act.verb === 'put' ? putEnds : treatEnds)(act).map].filter(([, e]) => e.ok).map(([key]) => ({key})) :
                         [...game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)].filter(e => !e.problem);
@@ -1190,6 +1236,12 @@
                         const q = treatPiece(act.tgt), kind = treatKindOf(act.src),
                             w = q && kind ? woundsFor(q, kind).find(x => x.id === act.ml) ?? woundsFor(q, kind)[0] : null,
                             done = !!w && game.playerTreat(p, q, kind, w.id);
+                        if (done) afterTurn();
+                        afterAction();
+                        return done;
+                    }
+                    if (act.verb === 'pray') {
+                        const done = game.playerPray(p, act.tgt.slice(4));
                         if (done) afterTurn();
                         afterAction();
                         return done;

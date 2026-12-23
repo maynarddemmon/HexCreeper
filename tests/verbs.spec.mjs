@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, pick, verbBtn, endBtn, said, saidText, sayClosed, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab} from './helpers.mjs';
+import {startGame, clearBoard, T, pick, verbBtn, endBtn, said, saidText, sayClosed, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
 
 // Verbs (Maynard, 12-19: see Verbs.js): what's done with one thing to another, begun from
 // either end; and the Inventory's sentence and Action column for them (see Ragdoll.js,
@@ -544,14 +544,16 @@ const byAltar = async page => {
 
 test('a fixture in the way can be poured onto, by its name: an altar, which takes in the blood, a shut door (Maynard, 12-22: an altar wasn\'t a place to pour)', async ({page}) => {
     const ids = await byAltar(page);
-    // (Its hex: its row, named for it, with Pour onto…, though nothing can be put there)
+    // (Its hex: its row, with Pour onto…, though nothing can be put there; then its ground's)
     await hexBtn(page, 1).click();
-    await expect(page.locator('.hc-rag-lrow.cell.sel[data-side="b"]')).toHaveText('Altar of Charthex (east)');
+    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveText(['Altar of Charthex (east) · defiled', 'Ground (east)']);
+    await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toHaveCount(1);
     await expect(verbBtn(page, 'pour', 'hex-item')).toHaveText(T('btn-verb-pour-tgt'));
     await expect(verbBtn(page, 'pour', 'hex-item')).toHaveAttribute('title', T('tip-verb-pour-tgt', 'altar of Charthex'));
-    // (The door's: its row, what's there to Use under it, with no other title)
+    // (The door's: its row, with what's there to Use, and its ground's, with no other title)
     await hexBtn(page, 4).click();
-    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveText(['Door (west)', T('rag-use-row', 'Door', 'shut')]);
+    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveText(['Door (west) · shut', 'Ground (west)']);
+    await expect(page.locator('.hc-rag-card[data-card-use="use:-1,0"] [data-act]')).toHaveText(['Open', T('btn-verb-pour-tgt'), T('btn-verb-wring-tgt')]);
     await expect(page.locator('.hc-rag-sech[data-side="b"], [data-side="b"] h3')).toHaveCount(0);
     // The blood poured, the altar's hex clicked for where: as it would be, pointed at
     await pick(page, ids.blood);
@@ -614,5 +616,89 @@ test('a hex or a box lit for what\'s being done, clicked, is chosen for it (Mayn
     }, put.held)).toBeGreaterThan(0);
     // Nothing being done, a hex is only looked at
     await hexBtn(page, 1).click();
-    await expect(page.locator('.hc-rag-lrow.cell.sel[data-side="b"]')).toHaveText('Altar of Charthex (east)');
+    await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toHaveText('Altar of Charthex (east) · defiled');
+});
+
+test('a font and the ground under it are each a row: drunk from and filled from, poured onto, its own (Maynard, 12-22: its ground couldn\'t be selected)', async ({page}) => {
+    await putFixture(page, 1, 0, 'font', {liquid:{holy_water:1000}});
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), water = g.makeItem('flask'), empty = g.makeItem('vial');
+        g.addItem(water, g.makeItem('water', 200), true);
+        g.addItem(c, water, true);
+        g.addItem(c, empty, true);
+        c.ap = 1000;
+        return {water:water.id, empty:empty.id};
+    });
+    await page.keyboard.press('i');
+    await hexBtn(page, 1).click();
+    const rows = page.locator('.hc-rag-lrow[data-side="b"]');
+    await expect(rows).toHaveText(['Font (east) · holy water1 L', 'Ground (east)']);
+    await expect(rows.first()).toHaveClass(/sel/);
+    await expect(verbBtn(page, 'drink', 'hex-item')).toHaveCount(1);
+    // (Its ground, selected: nothing there to drink)
+    await rows.nth(1).click();
+    await expect(rows.nth(1)).toHaveClass(/sel/);
+    await expect(verbBtn(page, 'drink', 'hex-item')).toHaveCount(0);
+    // Water poured on the ground there; then that's there to take from, apart from the font's
+    await verbBtn(page, 'pour', 'hex-item').click();
+    await sayClosed(page);
+    expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0), hc.app.game.heldMl(hc.app.game.fixtureAt(1, 0))])).toEqual([{water:200}, 1000]);
+    await page.evaluate(() => {hc.app.game.addToMix(1, 0, {water:50000});});
+    await page.keyboard.press('i');
+    await page.keyboard.press('i');
+    await hexBtn(page, 1).click();
+    await expect(rows.nth(1)).toContainText('water');
+    await rows.nth(1).click();
+    await verbBtn(page, 'fill', 'hex-item').click();
+    await endBtn(page, ids.empty).click();
+    const got = () => page.evaluate(id => {
+        const g = hc.app.game;
+        return [g.liquidIn(g.findItem(g.getPlayerCore(), id).item)?.parts, g.heldMl(g.fixtureAt(1, 0))];
+    }, ids.empty);
+    await expect.poll(async () => Object.keys((await got())[0] ?? {})).toEqual(['water']);
+    expect((await got())[1]).toBe(1000);
+    // (The hex clicked for where to fill from: the font)
+    await pick(page, ids.water);
+    await verbBtn(page, 'fill').click();
+    await hexBtn(page, 1).hover();
+    await expect.poll(() => said(page).textContent()).toContain('from the font east of you.');
+});
+
+test('a click on a font or an altar next to your piece opens the Inventory at it, it selected (Maynard, 12-22); Pray… there is to the altar\'s god, or another', async ({page}) => {
+    await putFixture(page, 1, 0, 'font', {liquid:{holy_water:1000}});
+    await putFixture(page, -1, 0, 'altar', {god:'yadultha', to:{map:'endless', place:'x'}, state:{sanctified:true, open:false}});
+    await page.evaluate(() => {
+        hc.app.game.getPlayerCore().ap = 1000;
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    const sel = page.locator('.hc-rag-lrow.use.sel[data-side="b"]');
+    await page.mouse.click(...await cellOnPage(page, 1, 0));
+    await expect(sel).toContainText('Font (east)');
+    await page.keyboard.press('i');
+    await expect(sel).toBeHidden();
+    // (By the keys too, a step into it)
+    await page.keyboard.press('a');
+    await expect(sel).toHaveText('Altar of Yadultha (west) · sanctified');
+    expect(await page.evaluate(() => [hc.app.game.getPlayerCore().ap, hc.app.game.getPlayerCore().x])).toEqual([1000, 0]);
+    await page.locator('.hc-rag-card[data-card-use="use:-1,0"] [data-verb="pray"]').click();
+    // (To its god; clicked, any other, its own the first; it waits for Do it)
+    await expect(said(page)).toContainText('Pray to Yadultha.');
+    await page.locator('[data-say="clear"][data-role="tgt"]').click();
+    await expect(said(page)).toContainText('Pray to [someone].');
+    await page.locator('[data-say="menu"]').click();
+    const gods = page.locator('.hc-rag-mitem');
+    await expect(gods.first()).toHaveText('Yadultha');
+    await expect(gods.first()).toHaveAttribute('title', /the god of the altar here/);
+    await gods.nth(1).hover();
+    await expect.poll(() => said(page).textContent()).not.toContain('Yadultha');
+    await gods.first().click();
+    await expect(said(page)).toContainText('Pray to Yadultha.');
+    expect(await page.evaluate(() => hc.app.game.fixtureAt(-1, 0).state.open)).toBe(false);
+    await page.locator('[data-say="do"]').click();
+    await sayClosed(page);
+    expect(await page.evaluate(() => hc.app.game.fixtureAt(-1, 0).state.open)).toBe(true);
+    await expect(sel).toHaveText('Altar of Yadultha (west) · sanctified, open');
+    // (Open, a step into it is a way through: it doesn't open the Inventory)
+    expect(await page.evaluate(() => hc.app.game.lookStep(hc.app.game.getPlayerCore(), -1, 0))).toBe(false);
 });

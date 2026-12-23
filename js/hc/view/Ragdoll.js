@@ -286,7 +286,7 @@
             self._hexSel = opts.hex ?? -1; // the hex selected (its dir: -1, the piece's own)
             // What's selected on it, opened in its row: {item:id}, {cell:key}, {use:key};
             // {}, nothing; null, not yet chosen
-            self._selB = null;
+            self._selB = opts.use ? {use:opts.use} : null;
             self._anchor = null; // a row clicked, to keep under the pointer (see _keepAnchor)
             // What to scroll to, once it's drawn (see _revealIn): a thing's row (its id), or
             // the hex's (Maynard, 12-20: 'hex', its ground), a chest stepped into
@@ -418,7 +418,7 @@
                     if (!end.ok) continue;
                     const info = key.startsWith('item:') ? snap.items.get(+key.slice(5)) : null,
                         at = info ? (info.mine ? info.at.find(ref => rects.has(ref)) : snap.holders.get(info.top)?.dir) :
-                            snap.hexes.find(h => snap.cells.get(h.dir)?.key === key)?.dir;
+                            snap.hexes.find(h => snap.cells.get(h.dir)?.key === key || snap.uses.get(h.dir)?.key === key)?.dir;
                     if (at == null) continue;
                     const place = typeof at === 'string' ? 'slot:' + at : 'hex:' + at;
                     self._endFb.set(place, {ok:true});

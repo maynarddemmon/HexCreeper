@@ -318,7 +318,10 @@
                         // What's spilled on each cell, to drink or fill or soak from, in its
                         // section (Maynard, 12-13: they were sections of their own, after the
                         // rest, each cell's ground twice)
-                        for (const s of game.fluidSources(p, game.hasAbsorbent(p) ? 'soak' : 'drink')) groundOf(s.x, s.y, s.dir).source = sourceOf(s);
+                        // (Not what a font holds: that's it, a row of its own, Maynard, 12-22)
+                        for (const s of game.fluidSources(p, game.hasAbsorbent(p) ? 'soak' : 'drink')) {
+                            if (!s.fixture) groundOf(s.x, s.y, s.dir).source = sourceOf(s);
+                        }
                         return sections;
                     },
                     tips:{
@@ -394,10 +397,11 @@
             /*  The Inventory of your piece p (Maynard, 12-16: the Ragdoll, see Ragdoll.js
                 and RagdollControl.js; 12-18, the character sheet's page, host): its doll,
                 the seven hexes around it, what it carries and what's on the hex selected
-                (at.hex, if given: its dir, else its own), to drag where it goes; each thing
+                (at.hex, if given: its dir, else its own; at.use, the
+                fixture there to select, its key: see Verbs.js), to drag where it goes; each thing
                 can be taken, dropped, moved and the rest, for action points. It stays open
                 when the turn ends, and the sheet closes if the game is over, or p is gone. */
-            options = (p, host, at = {}) => ({...pkg.ragdollOptions(p, optionsFor(p, host)), hex:at.hex}),
+            options = (p, host, at = {}) => ({...pkg.ragdollOptions(p, optionsFor(p, host)), hex:at.hex, use:at.use}),
             
             /*  What character q, being created (not on the board), carries, only to see
                 (Maynard, 12-18: what its backgrounds give it): its doll and its list. */

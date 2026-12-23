@@ -3,12 +3,14 @@
     end ("I have this flask of water and want to pour it out" or "I need water in this
     flask") and what could be the other end asked of everything in reach.
     
-    A thing is named by its key: 'item:<id>' (an item the piece can get at) or
+    A thing is named by its key: 'item:<id>' (an item the piece can get at),
     'cell:<x>,<y>' (its own cell or one next to it: its ground, to pour onto, and what lies
-    there or a font there holds, to take from). What kind of thing it is (see verbThing)
+    there, to take from), or 'use:<x>,<y>' (a fixture there, Maynard, 12-22: to pour onto,
+    and what it holds, a font's, to take from; named as what's there to Use is, see
+    RagdollControl). What kind of thing it is (see verbThing)
     comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
     piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
-    'cell'.
+    'cell', 'fixture'.
     
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
@@ -21,16 +23,16 @@
 (pkg => {
     'use strict';
     
-    const ITEM = 'item:', CELL = 'cell:', SOURCE = 'source:', FLASK = 'flask:',
+    const ITEM = 'item:', CELL = 'cell:', USE = 'use:', SOURCE = 'source:', UNDER = 'under:', FLASK = 'flask:',
         
         // Each verb's ends: the kinds of thing its source and its target can be (see
         // verbThing), tgt null if it has none
         VERBS = {
-            pour:{src:['flask'], tgt:['flask', 'cell']},
-            fill:{src:['flask', 'cell'], tgt:['flask']},
-            soak:{src:['flask', 'cell'], tgt:['absorbent']},
-            wring:{src:['absorbent'], tgt:['flask', 'cell']},
-            drink:{src:['flask', 'cell', 'absorbent', 'liquid'], tgt:null},
+            pour:{src:['flask'], tgt:['flask', 'cell', 'fixture']},
+            fill:{src:['flask', 'cell', 'fixture'], tgt:['flask']},
+            soak:{src:['flask', 'cell', 'fixture'], tgt:['absorbent']},
+            wring:{src:['absorbent'], tgt:['flask', 'cell', 'fixture']},
+            drink:{src:['flask', 'cell', 'fixture', 'absorbent', 'liquid'], tgt:null},
             eat:{src:['food'], tgt:null}
         },
         
@@ -38,16 +40,18 @@
         // first there is of these, else the first given)
         TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'ap'];
     
-    pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y};
+    pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y, useKey:(x, y) => USE + x + ',' + y};
     
     pkg.Verbs = new JS.Module('Verbs', {
         /*  The things piece p (a player's) could do a verb with or to: the flasks it can
             get at (see Absorbents._flasksInReach), the rags and sponges it carries, what it
             can get at that can be eaten, and what's in each of those flasks, itself (Maynard,
             12-19: to drink it from its own row), and its own cell and those next to it that
-            its hands reach, or reach down to (see Terrain.cellsAround): each {key, kind
-            ('flask', 'absorbent', 'food', 'liquid', 'cell'), item (an item's), x, y (a
-            cell's)}. */
+            its hands reach, or reach down to (see Terrain.cellsAround), and the fixture you
+            know of on each that's in the way, or takes offerings, or holds a liquid, but
+            not one that holds things (a chest: what's poured on it is on its ground): each
+            {key, kind ('flask', 'absorbent', 'food', 'liquid', 'cell', 'fixture'), item (an
+            item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
@@ -69,7 +73,13 @@
                     }
                 });
             }
-            for (const {x, y} of this.cellsAround(p, 'down')) out.push({key:CELL + x + ',' + y, kind:'cell', x, y});
+            for (const {x, y} of this.cellsAround(p, 'down')) {
+                const f = this.fixtureAt(x, y), type = f ? this.fixtureType(f) : null;
+                if (f && !f.inventory && (type.offerings || type.holds || this.fixtureBlocks(x, y))) {
+                    out.push({key:USE + x + ',' + y, kind:'fixture', x, y, fixture:f});
+                }
+                out.push({key:CELL + x + ',' + y, kind:'cell', x, y});
+            }
             return out;
         },
         
@@ -79,14 +89,24 @@
         },
         
         /*  Whether thing (see verbThings) could ever be the role end ('src' or 'tgt') of
-            verb for piece p: it's a kind of thing that can be, and, a cell as a source,
-            there's liquid there its hands reach (deep enough to drink; a film
+            verb for piece p: it's a kind of thing that can be, and, a cell or a fixture as
+            a source, there's liquid there (on its ground; in it) its hands reach (deep enough to drink; a film
             too thin to only to soak a rag in, or if it has one to say so: see
             Flasks.fluidAt). */
         verbFits: function(p, verb, role, thing) {
             const fits = !!thing && !!VERBS[verb]?.[role]?.includes(thing.kind);
-            return fits && thing.kind === 'cell' && role === 'src' ?
-                this.inReach(p, thing.x, thing.y) && !!this.fluidAt(thing.x, thing.y, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
+            return fits && role === 'src' && (thing.kind === 'cell' || thing.kind === 'fixture') ?
+                this.inReach(p, thing.x, thing.y) && !!this.verbFluid(thing, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
+        },
+        
+        /*  The liquid thing (a cell, or a fixture: see verbThings) has to take from, for use
+            (see Flasks.fluidAt): what lies on the ground there, or what the fixture holds;
+            or null. And the ref of that as a source (see Flasks.fluidSources). */
+        verbFluid: function({kind, x, y}, use = 'soak') {
+            return kind === 'fixture' && !this.holdsAt(x, y) ? null : this.fluidAt(x, y, use, kind === 'cell');
+        },
+        verbSource: function({kind, x, y}) {
+            return (kind === 'cell' && this.holdsAt(x, y) ? UNDER : SOURCE) + x + ',' + y;
         },
         
         /** @private The rule for verb from thing s to thing t (t null for a verb with no
@@ -96,12 +116,14 @@
             given; returns whether it did)}; or null if there's none for such things. */
         _verbCase: function(p, verb, s, t) {
             const g = this,
-                at = c => g.fluidAt(c.x, c.y, 'soak'),
+                at = c => g.verbFluid(c),
+                // (Something on the board: its ground, or a fixture)
+                there = q => q?.kind === 'cell' || q?.kind === 'fixture',
                 lying = c => {
                     const a = at(c);
                     return a ? g.liquidOfShares(a.shares, a.ml) : null;
                 },
-                from = c => SOURCE + c.x + ',' + c.y;
+                from = c => g.verbSource(c);
             let rule = null;
             if ((verb === 'pour' || verb === 'fill') && s.kind === 'flask' && t?.kind === 'flask') {
                 // (One flask into another: as much as fits)
@@ -114,13 +136,13 @@
                     },
                     run:ml => g.playerPourInto(p, s.item.id, t.item.id, ml)
                 };
-            } else if (verb === 'pour' && s.kind === 'flask' && t?.kind === 'cell') {
+            } else if (verb === 'pour' && s.kind === 'flask' && there(t)) {
                 rule = {
                     problem:() => g.pourProblem(p, s.item.id, t.x, t.y), cost:() => g.pourCost(p),
                     liquid:() => g.liquidIn(s.item), most:() => g.liquidIn(s.item)?.count ?? 0,
-                    run:ml => g.playerPour(p, s.item.id, t.x, t.y, ml)
+                    run:ml => g.playerPour(p, s.item.id, t.x, t.y, ml, t.kind === 'cell')
                 };
-            } else if (verb === 'fill' && s.kind === 'cell' && t?.kind === 'flask') {
+            } else if (verb === 'fill' && there(s) && t?.kind === 'flask') {
                 rule = {
                     // (What's too thin to fill from says so: 'thin')
                     problem:() => at(s)?.shallow ? 'thin' : g.fillProblem(p, t.item.id, from(s)), cost:() => g.fillCost(p),
@@ -141,7 +163,7 @@
                     run:ml => g.playerSoak(p, t.item.id, ref, ml)
                 };
             } else if (verb === 'wring' && s.kind === 'absorbent' && t) {
-                const to = t.kind === 'flask' ? FLASK + t.item.id : {x:t.x, y:t.y},
+                const to = t.kind === 'flask' ? FLASK + t.item.id : {x:t.x, y:t.y, ground:t.kind === 'cell'},
                     all = () => g._wringable(s.item);
                 rule = {
                     problem:() => g.wringProblem(p, s.item.id, to), cost:() => g.wringCost(p),
@@ -157,15 +179,15 @@
                     dose = own ? () => {
                         const liquid = liquidOf();
                         return liquid ? g.liquidOfShares(g.liquidShares(liquid), Math.min(g.doseOf(liquid), liquid.count)) : null;
-                    } : s.kind === 'cell' ? () => g.sourceDrink(p, from(s)) : () => g.suckDrink(p, s.item.id);
+                    } : there(s) ? () => g.sourceDrink(p, from(s)) : () => g.suckDrink(p, s.item.id);
                 rule = {
                     problem:own ? () => g.consumeProblem(p, s.item.id) :
-                        s.kind === 'cell' ? () => at(s)?.film ? 'shallow' : g.drinkProblem(p, from(s)) :
+                        there(s) ? () => at(s)?.film ? 'shallow' : g.drinkProblem(p, from(s)) :
                         () => g.suckProblem(p, s.item.id),
                     cost:() => g.consumeCostOf(p, dose() ?? {kind:''}),
                     liquid:dose, most:() => dose()?.count ?? 0,
                     run:own ? () => g.playerConsume(p, s.item.id) :
-                        s.kind === 'cell' ? () => g.playerDrink(p, from(s)) : () => g.playerSuck(p, s.item.id)
+                        there(s) ? () => g.playerDrink(p, from(s)) : () => g.playerSuck(p, s.item.id)
                 };
             } else if (verb === 'eat' && !t) {
                 // (A bite of it: see Eating.js)
@@ -244,7 +266,7 @@
             if (!def || !s || !this.verbFits(p, verb, 'src', s)) return null;
             let liquid, most;
             if (def.tgt && !tgt) {
-                const a = s.kind === 'cell' ? this.fluidAt(s.x, s.y, 'soak') : null,
+                const a = s.kind === 'cell' || s.kind === 'fixture' ? this.verbFluid(s) : null,
                     ml = s.kind === 'absorbent' ? this._wringable(s.item) : 0;
                 liquid = s.kind === 'flask' ? this.liquidIn(s.item) : a ? this.liquidOfShares(a.shares, a.ml) :
                     ml >= 1 ? this._soakedLiquid(s.item, ml) : null;
