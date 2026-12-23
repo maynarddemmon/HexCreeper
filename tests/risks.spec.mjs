@@ -82,9 +82,13 @@ test('Go to keeps off where it would hurt the piece (it halts rather than take d
         // Acid on (1, 0): to (2, 0), round it
         wet(1, 0, {water:85000, acid_powder:85000});
         out.round = route(2, 0);
-        // Acid all round: no route at all
+        // Acid all round: jumped (Maynard, 12-23), but two cells of it: no route at all
         for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {water:85000, acid_powder:85000});
-        out.none = route(2, 0);
+        out.jumped = route(2, 0);
+        const ring = hc.hex.disk(0, 0, 2).filter(q => hc.hexDist(q, {x:0, y:0}) === 2);
+        for (const {x, y} of ring) wet(x, y, {water:85000, acid_powder:85000});
+        out.none = route(4, 0);
+        for (const {x, y} of ring) g.gameMap.terrain.delete(g.key(x, y));
         // A thin film of ichor hurts a little: round it if that's a step more, else straight
         // through (walls either side of it)
         for (const [x, y] of g.neighbors(0, 0)) g.gameMap.terrain.delete(g.key(x, y));
@@ -96,6 +100,7 @@ test('Go to keeps off where it would hurt the piece (it halts rather than take d
     });
     expect(r.round).not.toContain('1,0');
     expect(r.round.at(-1)).toBe('2,0');
+    expect(r.jumped).toEqual(['2,0']);
     expect(r.none).toBe(null);
     expect(r.film).toEqual([false, ['1,0', '2,0']]);
 });

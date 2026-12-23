@@ -85,6 +85,9 @@
 		"basalt":      {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"flood_basalt":{"name":"basalt",     "color":"#4a4543", "hardness":10, "density":10,   "description":"Old lava, cooled hard and cracked into six-sided columns", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"scoria":      {"name":"scoria",     "color":"#5e3a32", "hardness":7,  "density":10,   "description":"Rust-red rock, light and full of holes, thrown up by lava and cooled in the air", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		// The Obsidian Passages' (Maynard, 12-23): black glass, and what's thin enough to see through
+		"obsidian":    {"name":"obsidian",   "color":"#1d1828", "hardness":6,  "density":2.5,  "description":"Black volcanic glass, breaking to edges sharper than any blade", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
+		"thin_obsidian":{"name":"thin obsidian", "color":"#2c2346", "hardness":4, "density":2.5, "opacity":60, "description":"Obsidian so thin that shapes show through it", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
 		"serpentine":  {"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"calcite":     {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7,  "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"halite":      {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
@@ -168,7 +171,11 @@
 		// The Fire Caverns' (Maynard, 12-22), likewise
 		"scoria_wall":     {"name":"Scoria wall",        "composition":"scoria",    "hp":35, "borderColor":"#8a5a4d", "leaves":"loose_stone"},
 		"scoria_boulder":  {"name":"Scoria boulder",     "composition":"scoria",    "hp":8,  "coverage":80, "borderColor":"#8a5a4d", "leaves":"loose_stone", "height":1},
-		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1}
+		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1},
+		// The Obsidian Passages' rock (Maynard, 12-23), and the panes between their tubes: broken,
+		// either leaves its edges on the floor
+		"obsidian_wall":   {"name":"Obsidian wall",      "composition":"obsidian",  "hp":40, "fillColor":"#241b40", "borderColor":"#6a52b0", "leaves":"broken_obsidian"},
+		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"}
 	},
 	
 	// Surfaces: what a cell that isn't a wall is like (see js/hc/model/Terrain.js). On open
@@ -182,6 +189,8 @@
 	// cell would have without them, so its own color would never show.
 	// "hurts": what it does at each turn's end to a piece on it, by damage type, less its
 	// resistance (ice: a little cold; see js/hc/model/Heat.js).
+	// "cuts": what it does to a piece that steps or lands on it, by damage type, less its
+	// armor and resistance (broken obsidian; see js/hc/model/Heat.js).
 	// "icy":true: what crampons bite in, so a step onto it costs no more in them (see
 	// js/hc/model/Prone.js).
 	// "noJump":true: a piece standing on it can't jump (mud, water). "absorbs":true: what's
@@ -222,6 +231,8 @@
 		"ice":          {"when":"ice >= 20", "name":"Ice", "description":"Slick ice.", "icy":true, "moveCost":1.5, "hurts":{"cold":0.2}, "fillColor":"#8ac", "offenseAdj":-3, "defenseAdj":-3},
 		// Harder going
 		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true, "tracks":"dirt"},
+		// Sharp underfoot (Maynard, 12-23): a cut each step, for what isn't armored against it
+		"broken_obsidian":{"when":"obsidian_chips >= 5", "name":"Broken obsidian", "description":"Black glass broken to razor edges: each step cuts, but for good boots and armor.", "cuts":{"slashing":[0.5, 1.5]}, "fillColor":"#5e4c9c", "offenseAdj":-1, "defenseAdj":-1},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "icy":true, "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
 		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is
@@ -242,6 +253,7 @@
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
 		"scoria_floor": {"when":"on_scoria", "name":"Scoria floor", "description":"Rough red rock, warm underfoot.", "fillColor":"#45302b"},
+		"obsidian_floor":{"when":"on_obsidian", "name":"Obsidian floor", "description":"Black glass, smooth and cold, your own shape dim in it.", "fillColor":"#393065"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
 		"marble_floor": {"when":"on_marble", "name":"Marble floor", "description":"Worn flagstones of white marble.", "fillColor":"#8e887d"},
@@ -250,6 +262,7 @@
 		// told by its depth (see js/hc/model/tile/Solids.js)
 		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
 		"chasm":   {"name":"Chasm",    "description":"A crack in the ground with no bottom in sight.", "fillColor":"#282828"},
+		"glass_chasm":{"extends":"chasm", "description":"A crack straight down through the black glass, with no bottom in sight, only a deep blue dark.", "fillColor":"#101a66"},
 		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5}
 	},
 	// Surface mixes: what's put down on a cell, by name (a tile generator's surfaceType,
@@ -262,6 +275,7 @@
 	// js/hc/model/map/tile/CavernsCells.js: basinTop).
 	"surfaceMixes":{
 		"loose_stone":{"gravel":30},
+		"broken_obsidian":{"obsidian_chips":10},
 		"mud":{"dirt":40, "water":8},
 		"ice":{"ice":30},
 		"stream_frozen":{"ice":100},
@@ -1108,6 +1122,52 @@
 			"leaves":"loose_stone",
 			"fillColor":"#6a4036",
 			"borderColor":"#94614f"
+		},
+		
+		// The Obsidian Passages' (Maynard, 12-23): crystals that wax and wane as the turns go,
+		// each in its own time (glow's cycle), only to look at; and bridges the glass has left
+		// over its chasms, some fallen in at the middle (overhang: see ramp)
+		"purple_crystal":{
+			"type":"feature",
+			"name":"Purple crystal",
+			"description":"A cluster of long purple crystals. Light wakes in them, fills them and drains away again, turn by turn.",
+			"height":[0.7, 2],
+			"shape":"hex", "size":0.58, "taper":0.75,
+			"composition":"crystal",
+			"hp":12,
+			"coverage":60,
+			"cover":3,
+			"moveCost":0,
+			"glow":{"color":"#a04cff", "radius":4.5, "strength":1, "steady":true, "cycle":[5, 20]},
+			"fillColor":"#8a58d8",
+			"borderColor":"#c89cff"
+		},
+		"blue_crystal":{
+			"extends":"purple_crystal",
+			"name":"Blue crystal",
+			"description":"A cluster of long blue crystals. Light wakes in them, fills them and drains away again, turn by turn.",
+			"glow":{"color":"#3f6bff", "radius":4.5, "strength":1, "steady":true, "cycle":[5, 20]},
+			"fillColor":"#4a70dc",
+			"borderColor":"#92b0ff"
+		},
+		"glass_bridge":{
+			"type":"feature",
+			"name":"Glass bridge",
+			"description":"A span of black glass the chasm left when it opened, thin enough to see down through.",
+			"ramp":true, "orientable":true, "deckLines":1,
+			"height":0,
+			"composition":"obsidian",
+			"hp":40,
+			"coverage":0,
+			"moveCost":1,
+			"fillColor":"#5a4a9c",
+			"borderColor":"#b49cff"
+		},
+		"broken_glass_bridge":{
+			"extends":"glass_bridge",
+			"name":"Broken glass bridge",
+			"description":"What's left of a span of black glass: its middle has fallen in. There's a jump in it.",
+			"overhang":true
 		}
 	}
 }

@@ -3,28 +3,31 @@ import {startGame, readData} from './helpers.mjs';
 
 /*  The caverns under the town (Maynard, 12-20): three of plain rock, one under another
     (the Upper Caverns, the Caverns and the Lower Caverns: caverns_1 to 3), three of basalt
-    under those (12-22: basalt_caverns_1 to 3, lava running through them), off the middle one
+    under those (12-22: basalt_caverns_1 to 3, lava running through them), under those three of obsidian
+    (12-23: obsidian_passages_1 to 3: see passages.spec.mjs), off the middle one
     of those three of fire (12-22: fire_caverns_1 to 3, lakes of lava), and off the plain
     middle one three of ice (the Upper Ice Caverns, the Ice Caverns and the Lower Ice
     Caverns: ice_caverns_1 to 3), each a bit bigger than the one above. Each is joined to
     the next by two level bridges; the ice is reached from the Caverns by their way down
     (a teleporter) and a bridge. */
 const ROCK = ['caverns_1', 'caverns_2', 'caverns_3'], BASALT = ['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3'],
+    OBSIDIAN = ['obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3'],
     FIRE = ['fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3'], ICE = ['ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
-test('the twelve caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
+test('the fifteen caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
     const listed = new Map(readData('init.json5', {real:true}).maps.map(m => [m.id, m]));
-    expect([...ROCK, ...BASALT, ...FIRE, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
+    expect([...ROCK, ...BASALT, ...OBSIDIAN, ...FIRE, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
         ['Upper Caverns', false, 2000], ['Caverns', false, 3000], ['Lower Caverns', false, 3000],
         ['Upper Basalt Caverns', false, 3000], ['Basalt Caverns', false, 3000], ['Lower Basalt Caverns', false, 3000],
+        ['Upper Obsidian Passages', false, 1800], ['Obsidian Passages', false, 1800], ['Lower Obsidian Passages', false, 1800],
         ['Upper Fire Caverns', false, 1500], ['Fire Caverns', false, 2000], ['Lower Fire Caverns', false, 2500],
         ['Upper Ice Caverns', false, 1500], ['Ice Caverns', false, 2000], ['Lower Ice Caverns', false, 2500]
     ]);
     // (The old ids are gone)
     expect([listed.has('caverns'), listed.has('ice_caverns')]).toEqual([false, false]);
     const ways = [], bad = [];
-    for (const id of ['town', ...ROCK, ...BASALT, ...FIRE, ...ICE]) {
+    for (const id of ['town', ...ROCK, ...BASALT, ...OBSIDIAN, ...FIRE, ...ICE]) {
         const m = file(id), places = m.tileGenerator.places ?? {};
         for (const w of [...m.bridges ?? [], ...m.teleporters ?? []]) {
             if (!w.to?.map) continue;
@@ -34,7 +37,7 @@ test('the twelve caverns: their names, their sizes, and each way from one to ano
             if (id !== 'town' && w.at?.place && !(w.at.place in places)) bad.push(id + '/' + w.id + ': no place ' + w.at.place);
             if (!there) {
                 bad.push(id + '/' + w.id + ': no map ' + w.to.map);
-            } else if (w.to.place && there.tileGenerator.type === 'caverns' && !(w.to.place in (there.tileGenerator.places ?? {}))) {
+            } else if (w.to.place && there.tileGenerator.type !== 'layout' && !(w.to.place in (there.tileGenerator.places ?? {}))) {
                 bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no place ' + w.to.place);
             } else if (w.to.teleporter && !(there.teleporters ?? []).some(t => t.id === w.to.teleporter)) {
                 bad.push(id + '/' + w.id + ': ' + w.to.map + ' has no teleporter ' + w.to.teleporter);
@@ -50,6 +53,9 @@ test('the twelve caverns: their names, their sizes, and each way from one to ano
         'basalt_caverns_1 > basalt_caverns_2', 'basalt_caverns_1 > basalt_caverns_2',
         'basalt_caverns_2 > basalt_caverns_3', 'basalt_caverns_2 > basalt_caverns_3',
         'basalt_caverns_2 > fire_caverns_1', 'basalt_caverns_2 > fire_caverns_1',
+        'basalt_caverns_3 > obsidian_passages_1', 'basalt_caverns_3 > obsidian_passages_1',
+        'obsidian_passages_1 > obsidian_passages_2', 'obsidian_passages_1 > obsidian_passages_2',
+        'obsidian_passages_2 > obsidian_passages_3', 'obsidian_passages_2 > obsidian_passages_3',
         'fire_caverns_1 > fire_caverns_2', 'fire_caverns_1 > fire_caverns_2',
         'fire_caverns_2 > fire_caverns_3', 'fire_caverns_2 > fire_caverns_3',
         'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > ice_caverns_2', 'ice_caverns_1 > caverns_2',
@@ -57,9 +63,9 @@ test('the twelve caverns: their names, their sizes, and each way from one to ano
     ]);
 });
 
-test('deeper is harder: the Lower Caverns, the basalt, the fire and the lower two of the ice add to the challenge of what\'s waiting', async () => {
-    expect([...ROCK, ...BASALT, ...FIRE, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
-        .toEqual([null, null, '3', '4', '5', '6', '6', '7', '8', null, '2', '4']);
+test('deeper is harder: the Lower Caverns, the basalt, the obsidian, the fire and the lower two of the ice add to the challenge of what\'s waiting', async () => {
+    expect([...ROCK, ...BASALT, ...OBSIDIAN, ...FIRE, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
+        .toEqual([null, null, '3', '4', '5', '6', '7', '8', '9', '6', '7', '8', null, '2', '4']);
 });
 
 for (const id of [...BASALT, ...FIRE]) {
@@ -121,7 +127,8 @@ for (const id of [...BASALT, ...FIRE]) {
 }
 
 for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_caverns_1']],
-    ['basalt_caverns_2', ['basalt_caverns_1', 'basalt_caverns_3', 'fire_caverns_1']], ['fire_caverns_2', ['fire_caverns_1', 'fire_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
+    ['basalt_caverns_2', ['basalt_caverns_1', 'basalt_caverns_3', 'fire_caverns_1']],
+    ['obsidian_passages_2', ['obsidian_passages_1', 'obsidian_passages_3']], ['fire_caverns_2', ['fire_caverns_1', 'fire_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
     test(`a game in ${from}: every place is found, with its fixture, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
         const warned = [];
         page.on('console', m => /left out/.test(m.text()) && warned.push(m.text()));

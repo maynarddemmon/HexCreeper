@@ -40,7 +40,8 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
         ['heal', 'salve'], ['harm', 'trap', 'mine'],
         ['barricade', 'broken_barricade', 'iron_bars', 'net', 'hedge', 'wooden_door', 'town_door', 'broken_door', 'chest', 'cabinet',
             'forge', 'brazier', 'table', 'store_counter', 'mushroom_patch', 'stalk_clump', 'tree', 'stump', 'font', 'basin', 'altar', 'spring', 'drain', 'creeper_fissure', 'wooden_bridge', 'stone_bridge', 'healing_puffball',
-            'healing_puffball_spent', 'choking_puffball', 'choking_puffball_spent', 'stalagmite', 'ice_spike', 'basalt_column', 'spatter_spire']
+            'healing_puffball_spent', 'choking_puffball', 'choking_puffball_spent', 'stalagmite', 'ice_spike', 'basalt_column', 'spatter_spire',
+            'purple_crystal', 'blue_crystal', 'glass_bridge', 'broken_glass_bridge']
     ]);
     await define(page, 'heal', {
         ok:{name:'ok', pool:3},

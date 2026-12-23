@@ -1,4 +1,4 @@
-/*  Heat, cold and foul footing (a module included in Game; Maynard, 12-22).
+/*  Heat, cold, foul footing and sharp footing (a module included in Game; Maynard, 12-22).
     Heat is what a hot liquid does to a piece beside it, not in it. A fluid that radiates (data/items.json5: lava) hurts a piece at
     each turn's end for each cell of it on the six round the piece's, and for its own, if
     it's on a bridge over some: enough of it to cover the cell, its level no more than
@@ -14,6 +14,11 @@
     (see Swimming.immersionRolls), is taken off that, so deeper it's the immersion alone.
     All three are a harm as any other (see Harms.js): all of it together, less the piece's
     resistance. What follows, and "heat" in the code, is of any of them.
+    
+    Sharp footing is what a surface that cuts (data/environs.json5: broken obsidian; Maynard,
+    12-23) does to a piece each time it steps or lands on it, less its armor and resistance,
+    not for staying there, nor from a bridge over it (see cutsAt, cutStep). It's a harm of
+    a cell's own, not heat: routes keep off it (see Risks.riskAt).
     
     A piece knows it's hot, and puts up with a little: heat is kept apart from a cell's
     other harm (see Risks.riskAt), so routes go round by a cooler way if it isn't much
@@ -68,6 +73,24 @@
                 if (s?.hurts) out = [...out, {by:s.id, name:s.name.toLowerCase(), how:'cold', hurts:s.hurts, scale:1, times:1}];
             }
             return foul.length ? [...out, ...foul] : out;
+        },
+        
+        /*  What the surface on cell (x, y) does to a piece that steps onto it (see above), a
+            harm, or null. */
+        cutsAt: function(x, y) {
+            const cuts = this.surfaceAt(x, y)?.cuts;
+            return cuts && !this.rampAt(x, y) && !this.isWall(x, y) ? cuts : null;
+        },
+        
+        /*  Piece p has just stepped or landed where it is: what's sharp there cuts it (see
+            cutsAt), its armor stopping what it can. Logged, unless it all is. */
+        cutStep: function(p) {
+            const cuts = this.pieces.has(p.id) && !this.over ? this.cutsAt(p.x, p.y) : null;
+            if (!cuts) return;
+            const harm = this.harmParts(p, cuts, {armor:true});
+            if (!(harm.total > 0)) return;
+            this.logCombat({kind:'cut', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100, on:this.surfaceAt(p.x, p.y).name.toLowerCase()});
+            this.dealHarm(p, harm);
         },
         
         /** @private The foul footing on cell (x, y), as heatOn gives it. */

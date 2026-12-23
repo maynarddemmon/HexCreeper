@@ -6,6 +6,14 @@
                               their whole network, made and seen, and every fixture in it
                               revealed; elsewhere, everything within REVEAL_RADIUS of your
                               pieces there (or its start). Puts it in play if it isn't.
+    gm.to(id, x, y)           quick travel (Maynard, 12-23): your selected piece (or your
+                              core), with everything linked below it, to cell (x, y) of map
+                              id (the current one if null), or its start, (0, 0), if not
+                              given. The map's own cells, as its file and gm.checkReach have
+                              them. Costs nothing; puts the map in play (loading it first) if
+                              it isn't. Not where it couldn't stand (a solid, a hole,
+                              something in the way, another piece): says why, and nothing
+                              moves.
     gm.dumpObj(kind, id)      logs one of the game's objects (console.dir), and returns it,
                               to look into: "map" (a map in play, by id; the current one if
                               not given), "def" (its definition), "generator" (its tile
@@ -15,7 +23,8 @@
     gm.checkReach(id)         what of map id (the current one if not given) can't be reached
                               on foot from where your pieces are on it (or its start), walls
                               and holes in the way (doors, barricades and climbs aren't): its
-                              bridges, teleporters and places, as a table, and returned. Makes
+                              bridges, teleporters and places, as a table (each at its cell of
+                              the map's own), and returned. Makes
                               the cells it needs (see revealMap), without showing them. */
 (pkg => {
     'use strict';
@@ -86,6 +95,46 @@
             return g.gameMap.bridges.byId.get(id) ?? null;
         },
         
+        // Why piece p, going with group, can't stand on cell (x, y) (the world's) of map m,
+        // which is made round there, or null if it can.
+        noRoom = (p, group, m, x, y) => {
+            const g = game();
+            return g.withMap(m, () => {
+                // (Past the edge of it, there's nothing to make)
+                if (g.mapAt(x, y) !== m) return 'it\'s off the map';
+                g.arrival = {x, y, piece:p};
+                m.tileGenerator.piecesMoved();
+                g.arrival = null;
+                const there = g.pieceAt(x, y);
+                return g.isWall(x, y) ? 'it\'s solid' : g.isHole(x, y) ? 'it\'s a hole' :
+                    g.teleporterAt(x, y) ? 'there\'s a teleporter there' :
+                    !g.isOpen(x, y) ? 'there\'s something in the way' :
+                    there && !group.includes(there) ? 'there\'s a piece there' :
+                    !g.roomFor(p, x, y) ? 'the ceiling\'s too low' : null;
+            });
+        },
+        
+        // Sends your selected piece to cell (x, y) of map m (its own), as gm.to does, m in
+        // play. Returns whether it went.
+        travel = (m, x, y) => {
+            const g = game(),
+                sel = g.getSelected(),
+                p = sel?.owner === 'player' ? sel : g.getPlayerCore(),
+                where = m.id + ' (' + x + ', ' + y + ')',
+                group = p ? g.group(p) : [],
+                [wx, wy] = m.mapCells.at(x, y),
+                why = !p || g.over ? 'the game\'s over' : noRoom(p, group, m, wx, wy);
+            if (why) {
+                console.warn('gm: can\'t go to', where + ':', why);
+                return false;
+            }
+            pkg.app.interrupt(); // (whatever it was doing by itself)
+            const went = g.doAction(p, true, false, () => g.sendTo(p, group, m, {x:wx, y:wy}, 0, 0));
+            pkg.app.gameView.afterTurn();
+            if (went) console.log('gm: at', where);
+            return went;
+        },
+        
         kinds = {
             map:id => mapOf(id),
             def:id => mapOf(id)?.def,
@@ -101,6 +150,7 @@
         help: () => {
             console.log([
                 'gm.revealMap(id)      map id (the current one if not given) all made and seen',
+                'gm.to(id, x, y)       your selected piece goes to cell (x, y) of map id (its start, if not given)',
                 'gm.dumpObj(kind, id)  logs and returns: ' + Object.keys(kinds).join(', '),
                 'gm.checkReach(id)     what of map id can\'t be reached on foot from your pieces (or its start)'
             ].join('\n'));
@@ -121,6 +171,30 @@
             g.world.changed();
             pkg.view?.draw?.();
             console.log('gm: revealed', keys.size, 'cells of', m.id);
+        },
+        
+        to: (id, x = 0, y = 0) => {
+            if (![x, y].every(Number.isInteger)) {
+                console.warn('gm: x and y must be whole numbers');
+                return;
+            }
+            const g = game(),
+                m = id == null ? g.gameMap : g.maps.get(id) ?? (g.allMapDefs()[id] ? g.mapFor(id) : null);
+            if (m) {
+                travel(m, x, y);
+                return;
+            }
+            // (Not one this game's maps go to, by any way: its file, and those of the maps it
+            // goes to, first)
+            pkg.maps.loadMap(id, def => {
+                if (game() !== g) return;
+                if (!def) {
+                    console.warn('gm: no map', id);
+                    return;
+                }
+                g.mapDefs = {...def.linked ?? {}, [id]:def, ...g.mapDefs};
+                travel(g.mapFor(id), x, y);
+            });
         },
         
         dumpObj: (kind = 'game', id) => {
@@ -160,23 +234,24 @@
             }
             const near = cells => cells.some(([x, y]) => reached.has(g.key(x, y))),
                 around = (x, y) => pkg.hex.dirs.map(([dx, dy]) => [x + dx, y + dy]),
-                rows = [];
+                rows = [],
+                [ox, oy] = m.origin; // (what's at them: the map's own cells, as gm.to has them)
             for (const b of m.bridges.byId.values()) {
                 // (Its opening: the cells in front of it, next to its row)
                 const front = b.cells.flatMap(c => around(c.x, c.y))
                     .filter(([x, y]) => pkg.bridges.acrossOf(b, x, y) === 1);
                 rows.push({
-                    what:'bridge', id:b.id, x:b.cells[0].x, y:b.cells[0].y, joined:!!b.twin, reached:near(front)
+                    what:'bridge', id:b.id, x:b.cells[0].x - ox, y:b.cells[0].y - oy, joined:!!b.twin, reached:near(front)
                 });
             }
             for (const t of m.teleporters.byId.values()) {
                 if (t.x === null) continue;
-                rows.push({what:'teleporter', id:t.id, x:t.x, y:t.y, reached:near([[t.x, t.y], ...around(t.x, t.y)])});
+                rows.push({what:'teleporter', id:t.id, x:t.x - ox, y:t.y - oy, reached:near([[t.x, t.y], ...around(t.x, t.y)])});
             }
             for (const name of m.tileGenerator.placesFound?.keys() ?? []) {
                 const c = m.placeOf(name);
                 if (!c || c.from) continue;
-                rows.push({what:'place', id:name, x:c.x, y:c.y, reached:near([[c.x, c.y], ...around(c.x, c.y)])});
+                rows.push({what:'place', id:name, x:c.x - ox, y:c.y - oy, reached:near([[c.x, c.y], ...around(c.x, c.y)])});
             }
             console.log('gm:', reached.size, 'cells of', m.id, 'reached on foot,', rows.filter(r => !r.reached).length,
                 'not reached');

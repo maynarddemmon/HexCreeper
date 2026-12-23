@@ -1223,6 +1223,18 @@
 			"soaks":0.1,
 			"loose":true
 		},
+		"obsidian_chips":{
+			"category":"material",
+			"name":"broken obsidian",
+			"plural":"broken obsidian",
+			"description":"Black glass broken small, every edge of it a razor's.",
+			"material":"obsidian",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"soaks":0.05,
+			"loose":true
+		},
 		"dirt":{
 			"category":"material",
 			"name":"dirt",
@@ -1412,6 +1424,27 @@
 			"description":"A fine sliver of glass.",
 			"value":0.05,
 			"material":"glass",
+			"volume":2,
+			"stack":50
+		},
+		// The Obsidian Passages' (Maynard, 12-23)
+		"obsidian_shards":{
+			"category":"material",
+			"name":"obsidian shard",
+			"plural":"obsidian shards",
+			"description":"A piece of black volcanic glass, its edges sharper than any blade's.",
+			"value":0.5,
+			"material":"obsidian",
+			"volume":20,
+			"stack":20
+		},
+		"obsidian_splinters":{
+			"category":"material",
+			"name":"obsidian splinter",
+			"plural":"obsidian splinters",
+			"description":"A fine sliver of black volcanic glass.",
+			"value":0.1,
+			"material":"obsidian",
 			"volume":2,
 			"stack":50
 		},

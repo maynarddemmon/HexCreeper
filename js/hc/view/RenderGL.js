@@ -55,6 +55,7 @@
         // The most lights drawn at once (the nearest the middle of the view: see glowsNow), and
         // how far above what gives it off one is, and how wide its haze is, of its radius
         GLOWS_MOST = 16,
+        WAVE_MS = 900, // how long one that waxes and wanes takes to come to a turn's brightness (see glowsNow)
         GLOW_UP = 0.35,
         // The same for one lying on the ground, m; and how far up a piece it carries one, of
         // its height
@@ -958,7 +959,7 @@
         const glow = game.glowOf(f);
         if (glow) {
             const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
-            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, dim, seed:f.x * 1.7 + f.y * 2.9});
+            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
     };
@@ -1483,22 +1484,34 @@
     
     /*  The scene's lights (see GLOW_LIGHT) as they are at time now (ms), those that reach
         view ([x0, y0, x1, y1], world), no more than GLOWS_MOST, the nearest the middle of
-        it first: each swelling slowly, or restless, flickering, or steady. tokens: the
+        it first: each swelling slowly, or restless, flickering, or steady; and one that waxes
+        and wanes (wave: see Fixtures.glowOf) as bright as it is this turn, come to it from
+        the last turn's over WAVE_MS from when the turn was first drawn. tokens: the
         pieces there, some with a light on them (light: see Render.standing). */
+    const waveNow = {turn:null, at:0};
     const glowsNow = (now, [x0, y0, x1, y1], tokens) => {
+        const {turn} = game;
+        if (waveNow.turn !== turn) {
+            // (On from the turn before it: not a jump, from a game loaded or a turn long past)
+            waveNow.at = ANIM.on && waveNow.turn === turn - 1 ? now : -Infinity;
+            waveNow.turn = turn;
+        }
+        const u = clamp((now - waveNow.at) / WAVE_MS, 0, 1), eased = u * u * (3 - 2 * u),
+            levelOf = ({wave}) => !wave ? 1 : pkg.glowLevel(wave, turn - 1) * (1 - eased) + pkg.glowLevel(wave, turn) * eased;
         const carried = tokens.filter(q => q.light).map(({x, y, z, h, light, map}) => glowAt(light, ambientOf(map), x - scene.x, y - scene.y, z + h * GLOW_CARRIED)),
-            near = [...scene.glows ?? [], ...carried].map(q => ({q, x:q.x + scene.x, y:q.y + scene.y}))
-            .filter(({q, x, y}) => x > x0 - q.radius && x < x1 + q.radius && y > y0 - q.radius && y < y1 + q.radius);
+            near = [...scene.glows ?? [], ...carried].map(q => ({q, level:levelOf(q), x:q.x + scene.x, y:q.y + scene.y}))
+            .filter(({q, level, x, y}) => level > 0 && x > x0 - q.radius && x < x1 + q.radius && y > y0 - q.radius && y < y1 + q.radius);
         if (near.length > GLOWS_MOST) {
             const far = ({x, y}) => (x - (x0 + x1) / 2) ** 2 + (y - (y0 + y1) / 2) ** 2;
             near.sort((a, b) => far(a) - far(b)).length = GLOWS_MOST;
         }
         // (What's out of sight is as it was last seen: no need to draw it again for that)
-        if (ANIM.on && P === BOARD && near.some(({q}) => !q.dim && !q.steady)) turning.glow = true;
+        // (Nor what's coming to how bright it is this turn, once it's come: those dark now too)
+        if (ANIM.on && P === BOARD && (near.some(({q}) => !q.dim && !q.steady) || u < 1 && scene.glows?.some(q => q.wave && !q.dim))) turning.glow = true;
         const t = now / 1000;
-        return near.map(({q}) => {
-            const k = !ANIM.on || q.steady ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
-                1 + 0.13 * Math.sin(t * 1.4 + q.seed);
+        return near.map(({q, level}) => {
+            const k = level * (!ANIM.on || q.steady ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
+                1 + 0.13 * Math.sin(t * 1.4 + q.seed));
             return {...q, color:q.color.map(v => v * k)};
         });
     };

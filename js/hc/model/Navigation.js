@@ -8,6 +8,13 @@
     step into it opens it. It's planned again before every step, as what you know
     changes.
     
+    A route walks if it can. If there's no way on foot over cells you've seen, it may jump
+    (Maynard, 12-23: the Obsidian Passages' chasms): over what can't be walked on, a hole
+    say, as the piece could (see Movement.jumpCells), never down more than a step, a jump
+    counting as JUMP_COST steps (it leaves the piece exhausted), so it would sooner try
+    ground it hasn't seen that's no further. A jump is a cell on the route that isn't next
+    to the one before.
+    
     Explore goes out of its way (see exploreGoal), up to the exploreDetour
     rule's steps (8), for what it would pick up (on the ground, more of what it
     auto-collects, gold always, or a corpse it hasn't looked in: see Collect.js, which picks
@@ -18,6 +25,7 @@
     
     const {cfg, AP_UNIT, EFFECT_EXHAUSTED, FIXTURE_HEAL} = pkg,
         UNSEEN_COST = 3, // a step onto a cell you haven't seen counts as this many, so known ways come first
+        JUMP_COST = 12,  // a jump counts as this many
         SWARM_COST = 2,  // and onto one of the piece's swarm, which makes way (Follow), this many
         RADIUS = 120,    // the farthest a route goes, in steps (unseen ones counting as UNSEEN_COST)
         FIELD_SLACK = 12, // goalField counts goals up to this much further than the nearest
@@ -29,15 +37,17 @@
         // Whether you've seen the cell with key k (always, without fog of war).
         hasSeen: function(k) {return !cfg.VISION.fog || this.gameMap.seenCells.has(k);},
         
-        /*  Searches outward from piece p a step at a time (no jumps), over the cells it could
+        /*  Searches outward from piece p a step at a time (with jumps, by jumps too: see
+            _jumpsFor), over the cells it could
             go on: cells you've seen that are open, with no harm tile you know of and no
             piece on them but one of p's swarm (its whole tree, which makes way for it in
             Follow), and, if unseen is true, cells you haven't seen. Returns the
             route to the nearest cell (not p's own) that isGoal(x, y) accepts, as the cells
             after p's, [[x, y], ...], or null if there's none within radius (RADIUS) steps. */
-        searchRoute: function(p, isGoal, unseen, radius = RADIUS) {
+        searchRoute: function(p, isGoal, unseen, radius = RADIUS, jumps = false) {
             const {key, cell} = pkg.hex.keysNear(p.x, p.y), // (numbers, which cost nothing to make)
                 costOf = this._stepCosts(p, unseen, SWARM_COST),
+                jumpsFrom = jumps ? this._jumpsFor(p, costOf, key) : null,
                 start = key(p.x, p.y),
                 cost = new Map([[start, 0]]),
                 from = new Map(),
@@ -58,16 +68,16 @@
                             return route;
                         }
                         if (d < radius * TENTHS) {
-                            for (const [nx, ny] of this.neighbors(x, y)) {
-                                const nk = key(nx, ny),
-                                    step = costOf(nx, ny, nk, x, y, k),
-                                    next = d + step;
+                            const reach = (nx, ny, step) => {
+                                const nk = key(nx, ny), next = d + step;
                                 if (step && next <= radius * TENTHS && !(cost.get(nk) <= next)) {
                                     cost.set(nk, next);
                                     from.set(nk, k);
                                     (buckets[next] ??= []).push(nx, ny);
                                 }
-                            }
+                            };
+                            for (const [nx, ny] of this.neighbors(x, y)) reach(nx, ny, costOf(nx, ny, key(nx, ny), x, y, k));
+                            for (const [nx, ny] of jumpsFrom?.(x, y) ?? []) reach(nx, ny, JUMP_COST * TENTHS);
                         }
                     }
                 }
@@ -126,16 +136,41 @@
             };
         },
         
+        /*  Where piece p, on its way somewhere, could jump to from (x, y), as [[x, y], ...]
+            (see searchRoute; costOf and key, its): over what it couldn't walk on, all of it
+            cells you've seen, that it clears (see jumpClears), onto one it could step onto,
+            with nobody on it, no more than a step higher or lower; none from one that says so
+            (mud, water), or for a piece that can't jump at all (overloaded). @private */
+        _jumpsFor: function(p, costOf, key) {
+            if (this.isOverloaded(p)) return null;
+            const high = this.jumpHeightOf(p), height = this.heightOf(p),
+                seen = (x, y) => this.hasSeen(this.key(x, y)),
+                occupant = (x, y) => this.gameMap.board.get(this.key(x, y));
+            return (x, y) => !seen(x, y) || this.surfaceAt(x, y)?.noJump ? [] : this.jumpsFrom(x, y).filter(({x:tx, y:ty, over}) =>
+                seen(tx, ty) && occupant(tx, ty) === undefined && over.every(([ox, oy]) => seen(ox, oy) && !costOf(ox, oy, key(ox, oy))) &&
+                    costOf(tx, ty, key(tx, ty)) && this.isOpen(tx, ty) && this.jumpClears(high, x, y, over, occupant) &&
+                    !this.isClimb(this.climbRiseOf(x, y, tx, ty, height), p))
+                .map(j => [j.x, j.y]);
+        },
+        
+        /*  A route for piece p to a cell isGoal accepts (see searchRoute): on foot, over
+            cells you've seen; else, jumping where there's no walking, and with unseen,
+            through ones you haven't; or null. */
+        walkOrJump: function(p, isGoal, unseen) {
+            const walk = this.searchRoute(p, isGoal, unseen);
+            return walk?.every(([x, y]) => this.hasSeen(this.key(x, y))) ? walk : this.searchRoute(p, isGoal, unseen, RADIUS, true);
+        },
+        
         // A route for piece p to cell (x, y), through cells you haven't seen if need be
-        // (see searchRoute), or null; and how far it is from there (see goalField).
-        routeTo: function(p, x, y) {return this.searchRoute(p, this._isAt(x, y), true);},
+        // (see walkOrJump), or null; and how far it is from there, on foot (see goalField).
+        routeTo: function(p, x, y) {return this.walkOrJump(p, this._isAt(x, y), true);},
         fieldTo: function(p, x, y) {return this.goalField(p, this._isAt(x, y), true);},
         
         // A route for piece p to where it explores next (see exploreGoal), through cells
-        // you've seen, or null; and how far that is from each cell (see goalField).
+        // you've seen, or null (jumping, only with nothing left to walk to); and how far that is from each cell (see goalField).
         exploreRoute: function(p) {
             const {isGoal, radius} = this.exploreGoal(p);
-            return this.searchRoute(p, isGoal, false, radius);
+            return radius < RADIUS ? this.searchRoute(p, isGoal, false, radius) : this.walkOrJump(p, isGoal, false);
         },
         exploreField: function(p) {return this.goalField(p, this.exploreGoal(p).isGoal, false);},
         

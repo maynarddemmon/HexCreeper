@@ -30,7 +30,10 @@
 			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["basalt_floor"]},
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["basalt_floor"]},
 			// An altar, opening onto the undercroft's for this map (see fixtures)
-			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]}
+			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]},
+			// Two bridges on, to the Upper Obsidian Passages (Maynard, 12-23)
+			"down_a":{"cavern":"next", "when":"size >= 2300", "surfaces":["basalt_floor"]},
+			"down_b":{"cavern":"next", "when":"size >= 2700", "surfaces":["basalt_floor"]}
 		}
 	},
 	// What's waiting: the Lower Caverns' kinds (see caverns_3.json5), without the weakest,
@@ -55,5 +58,9 @@
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
 		{"fixture":"altar", "at":{"place":"altar"}, "god":"titanea_na_talos", "to":{"map":"undercroft", "place":"altar_basalt_caverns_3"}}
+	],
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"obsidian_passages_1", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 4], "to":{"map":"obsidian_passages_1", "place":"bridge_up_b"}}
 	]
 }

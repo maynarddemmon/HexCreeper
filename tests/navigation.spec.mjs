@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture, framing} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, framing, T} from './helpers.mjs';
 
 // The status line, saying this.
 const status = (page, text) => page.getByText(text, {exact:typeof text === 'string'}).filter({visible:true});
@@ -382,4 +382,63 @@ test('exploring goes out of its way for gold it sees, within exploreDetour steps
     await page.keyboard.press('o');
     await expect.poll(gold, {timeout:15000}).toBe(before + 7);
     expect(await page.evaluate(() => hc.app.game.groundAt(-4, 0))).toBeFalsy();
+});
+
+// A line of holes across the board at x = 3, all of it seen, the far side of it too, in
+// sight or not; your core alone at (0, 0), with 2 points a turn, a jump exhausting it for 1
+const acrossChasm = (page, {ends = 32} = {}) => page.evaluate(ends => {
+    const g = hc.app.game, c = g.getPlayerCore(), T = g.gameMap.tileGenerator.attrs;
+    for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
+    Object.assign(g.gameMap.rules, {apPool:'2', apRecovery:'2', jumpExhaustion:'1'});
+    for (let y = -ends; y <= ends; y++) g.gameMap.terrain.set(g.key(3, y), g.makeHole(3, y, T.clumpHole));
+    for (const {x, y} of hc.hex.disk(0, 0, 28)) g.gameMap.seenCells.add(g.key(x, y));
+    g.world.changed();
+}, ends);
+
+test('Go to jumps a chasm if there\'s no way round it, waiting out its exhaustion; round it, it walks (Maynard, 12-23)', async ({page}) => {
+    await acrossChasm(page);
+    const jumps = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), route = g.routeTo(c, 6, 0),
+            jumped = r => r.filter(([x, y], i) => !g.adjacent({x, y}, i ? {x:r[i - 1][0], y:r[i - 1][1]} : c)).length,
+            out = {over:jumped(route), last:route.at(-1)};
+        // (A gap in it 6 off: a walk round, further)
+        g.gameMap.terrain.delete(g.key(3, 6));
+        out.round = [jumped(g.routeTo(c, 6, 0)), g.routeTo(c, 6, 0).some(([x, y]) => x === 3 && y === 6)];
+        g.gameMap.terrain.set(g.key(3, 6), g.makeHole(3, 6, g.gameMap.tileGenerator.attrs.clumpHole));
+        // (Two holes wide, it can't)
+        for (let y = -32; y <= 32; y++) g.gameMap.terrain.set(g.key(4, y), g.makeHole(4, y, g.gameMap.tileGenerator.attrs.clumpHole));
+        out.wide = g.routeTo(c, 6, 0)?.every(([x, y]) => g.hasSeen(g.key(x, y))) ?? false;
+        for (let y = -32; y <= 32; y++) g.gameMap.terrain.delete(g.key(4, y));
+        return out;
+    });
+    expect(jumps).toEqual({over:1, last:[6, 0], round:[0, true], wide:false});
+    await page.evaluate(() => {hc.app.goTo({x:6, y:0});});
+    await expect(status(page, T('nav-arrived'))).toBeVisible({timeout:20000});
+    expect(await page.evaluate(() => [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y])).toEqual([6, 0]);
+});
+
+test('Go to doesn\'t jump with an enemy in sight: it stops there, and says so', async ({page}) => {
+    await acrossChasm(page);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.enemyAI.takeTurn = () => {};
+        g.addPiece('core', 'enemy', 7, 0);
+        hc.app.goTo({x:5, y:0});
+    });
+    await expect(status(page, T('nav-jump-enemy'))).toBeVisible({timeout:20000});
+    expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBeLessThan(3);
+});
+
+test('Explore jumps a chasm once there\'s nothing left to walk to', async ({page}) => {
+    await acrossChasm(page, {ends:34});
+    // (All this side of it seen, and far past where it goes; only past it, more to see)
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        for (const {x, y} of hc.hex.disk(0, 0, 29)) if (hc.hexDist({x, y}, {x:0, y:0}) === 29 && x <= 3) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
+        for (const {x, y} of hc.hex.disk(0, 0, 32)) if (x <= 3) g.gameMap.seenCells.add(g.key(x, y));
+        g.world.changed();
+        const route = g.exploreRoute(c);
+        return [route?.some(([x, y], i) => i && !g.adjacent({x, y}, {x:route[i - 1][0], y:route[i - 1][1]})), route?.at(-1)[0] > 3];
+    });
+    expect(r).toEqual([true, true]);
 });

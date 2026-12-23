@@ -8,7 +8,8 @@ import {startGame, clearBoard, putFixture, readData} from './helpers.mjs';
     The undercroft, under the town (down a stair by a building, through a door and a level
     bridge), has an altar for each of the caverns', sanctified from the start. */
 
-const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'undercroft'],
+const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3',
+        'undercroft'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
 test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
@@ -24,12 +25,18 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['basalt_caverns_1', 'thallidus', 'undercroft', false],
         ['basalt_caverns_2', 'pyron', 'undercroft', false],
         ['basalt_caverns_3', 'titanea_na_talos', 'undercroft', false],
+        ['obsidian_passages_1', 'moander', 'undercroft', false],
+        ['obsidian_passages_2', 'hecate', 'undercroft', false],
+        ['obsidian_passages_3', 'yarbazaphor', 'undercroft', false],
         ['undercroft', 'caethu_na_kethra', 'caverns_1', true],
         ['undercroft', 'charthex', 'caverns_2', true],
         ['undercroft', 'yadultha', 'caverns_3', true],
         ['undercroft', 'thallidus', 'basalt_caverns_1', true],
         ['undercroft', 'pyron', 'basalt_caverns_2', true],
-        ['undercroft', 'titanea_na_talos', 'basalt_caverns_3', true]
+        ['undercroft', 'titanea_na_talos', 'basalt_caverns_3', true],
+        ['undercroft', 'moander', 'obsidian_passages_1', true],
+        ['undercroft', 'hecate', 'obsidian_passages_2', true],
+        ['undercroft', 'yarbazaphor', 'obsidian_passages_3', true]
     ]);
     // (Each opens onto the other: the one at the place it names, its own god's)
     for (const a of altars) {

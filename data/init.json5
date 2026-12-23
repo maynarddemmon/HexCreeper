@@ -73,6 +73,18 @@
 			"name":"Lower Basalt Caverns",
 			"description":"Great halls of black columns, split by chasms and lit by the lava in them."
 		},{
+			"id":"obsidian_passages_1",
+			"name":"Upper Obsidian Passages",
+			"description":"Long straight tubes through black glass, side by side, split by chasms. Crystals wake and fade in the dark."
+		},{
+			"id":"obsidian_passages_2",
+			"name":"Obsidian Passages",
+			"description":"More of the black glass, its passages crossing at hard angles, its bridges fallen in."
+		},{
+			"id":"obsidian_passages_3",
+			"name":"Lower Obsidian Passages",
+			"description":"The deepest of the black glass, more chasm than floor in places. Something is waiting at the ends of it."
+		},{
 			"id":"fire_caverns_1",
 			"name":"Upper Fire Caverns",
 			"description":"Caverns of red rock half drowned in lava. Mind where you stand."

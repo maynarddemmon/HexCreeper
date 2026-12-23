@@ -110,7 +110,8 @@
         
         /*  The pieces of moves ([[id, x, y]]: see Game.act) have just stepped there; those
             prone (by id) were before: each of those has crawled this turn (see
-            Combat.recoverAp), and each of the rest may slip (see slipStep). */
+            Combat.recoverAp), and each of the rest may slip (see slipStep); and what's sharp
+            where each is now cuts it (see Heat.cutStep). */
         stepped: function(moves, prone) {
             for (const [id] of moves) {
                 const q = this.pieces.get(id);
@@ -120,6 +121,7 @@
                 } else {
                     this.slipStep(q);
                 }
+                this.cutStep(q);
             }
         },
         

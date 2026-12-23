@@ -91,13 +91,16 @@
       It can't be done if it would put the fixture in the way of a piece on it.
     - describe: [{when, text}]: words for its state, shown when you point at it (a door's
       "shut", "barred"): each text whose when (a formula of its state) isn't 0.
-    - glow: [{when, color, radius, strength, restless, steady}]: the light it gives off (Maynard,
+    - glow: [{when, color, radius, strength, restless, steady, cycle}]: the light it gives off (Maynard,
       12-22: an altar), the first of them whose when (a formula of its state; always, if
       not given) isn't 0, if any: color, any CSS color, or "god", its god's (see
       Prayer.js); radius, how far it reaches (meters: a cell's one across; 2 if not given);
       strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
       unevenly, in place of a slow swell; steady, whether it does neither (so the board
-      isn't drawn over and over for it). It pushes back the dark on a dark map (see
+      isn't drawn over and over for it); cycle, [least, most] turns (Maynard, 12-23: the
+      Obsidian Passages' crystals): it waxes and wanes, from dark to its full strength and
+      back, over a number of turns between those, each one's its own, from its cell, as is
+      where it starts (see pkg.glowLevel). It pushes back the dark on a dark map (see
       GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
     - inventory: if things can be put in it (a container: a chest, a table): {capacity,
       weight, volume}, the most it can hold, each without limit if not given (see
@@ -183,7 +186,9 @@
       steps onto it, or off it, across its low end at its low height, its high end at its
       high, a side halfway between (see rampEdgeTop, Terrain.riseOf), and stands on it
       halfway (see rampTop); moving along a row of them (see rampChain) is level. It needs
-      something to rest on at both ends of its row (see rampSupported): when one of a row's
+      something to rest on at both ends of its row (see rampSupported; at one, with
+      overhang: true: a bridge whose middle's fallen in, what's left running out over the
+      drop from its bank; Maynard, 12-23): when one of a row's
       is gone, broken or burnt, any of the rest left without is gone too, and a piece on one
       that's gone falls to what's under it (see rampFell), into a hole to its death.
       Drawn as a deck across its cell (see RenderGL.addDeck), deckLines lines across
@@ -313,10 +318,12 @@
         // sense.
         parseGlow = (v, names) => {
             const list = (v === undefined ? [] : Array.isArray(v) ? v : [v]).map(g => {
-                const {color, radius = 2, strength = 0.6, restless = false, steady = false} = pkg.isObj(g) ? g : {},
+                const {color, radius = 2, strength = 0.6, restless = false, steady = false, cycle = null} = pkg.isObj(g) ? g : {},
                     when = pkg.isObj(g) ? parseFormula(g.when, 1, names) : undefined;
                 return when !== undefined && optString(color) && !!color && num(radius) && radius > 0 && num(strength) && strength >= 0 &&
-                    typeof restless === 'boolean' && typeof steady === 'boolean' ? {when, color, radius, strength, restless, steady} : null;
+                    typeof restless === 'boolean' && typeof steady === 'boolean' &&
+                    (cycle === null || Array.isArray(cycle) && cycle.length === 2 && cycle.every(isNatNum) && cycle[0] >= 1 && cycle[0] <= cycle[1]) ?
+                    {when, color, radius, strength, restless, steady, cycle} : null;
             });
             return list.includes(null) ? null : list;
         },
@@ -456,6 +463,7 @@
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     shop:parseShop(e.shop),
                     ramp:e.ramp ?? false,
+                    overhang:e.overhang ?? false,
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
@@ -530,6 +538,7 @@
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
+                    ['overhang', typeof own.overhang === 'boolean' && (!own.overhang || own.ramp), 'should be true or false, on a ramp'],
                     ['deckLines', isNatNum(own.deckLines), 'should be ' + check.nat.says],
                     ['height', typeof own.height === 'number' && own.height >= 0 &&
                         (!own.heights || (own.heights.length === 2 && num(own.heights[0]) && own.heights[0] >= 0 &&
@@ -548,6 +557,12 @@
     /*  The kinds of fixture of a type, as {value, label} options (for a map component's
         attrs: see ProximityTileGenerator.js and CavernsTileGenerator.js), with none ('')
         first if none is true. */
+    /*  How bright a light with wave (see glowOf) is on turn turn, 0 (dark) to 1 (its full
+        strength): rising, holding, falling and dark in turn, about a quarter of its turns
+        each. */
+    pkg.glowLevel = (wave, turn) =>
+        clamp(0.5 - 0.75 * Math.cos(2 * Math.PI * (turn / wave.turns + wave.from)), 0, 1);
+    
     pkg.fixtureOptions = (type, none = false) => () => [...none ? [{value:'', label:'none'}] : [],
         ...pkg.fixtures.list().filter(f => f.type === type).map(f => ({value:f.id, label:f.name}))];
     
@@ -863,11 +878,18 @@
         },
         
         /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS
-            color), radius, strength, restless}, or null for none. */
+            color), radius, strength, restless, steady, wave (with a cycle, its own: {turns, how
+            many it takes, from (0 to 1, how far through it it was at turn 0)}, for
+            pkg.glowLevel; else null)}, or null for none. */
         glowOf: function(f) {
             const kind = this.fixtureType(f), vars = kind.glow.length ? {...kind.state, ...f.state, hp:f.hp ?? 0} : null,
                 glow = kind.glow.find(g => g.strength > 0 && pkg.attrs.evaluate(String(g.when), kind.names, vars));
-            return glow ? {...glow, color:glow.color === 'god' ? pkg.gods.get(f.god)?.color ?? '#ffffff' : glow.color} : null;
+            if (!glow) return null;
+            const {cycle, ...rest} = glow, rng = cycle ? pkg.makeRng(pkg.hashString('glow|' + f.x + ',' + f.y)) : null;
+            return {
+                ...rest, color:glow.color === 'god' ? pkg.gods.get(f.god)?.color ?? '#ffffff' : glow.color,
+                wave:cycle ? {turns:pkg.rollBetween(...cycle, rng), from:rng()} : null
+            };
         },
         
         // ---- Ramps and bridges (see ramp, above) ----
@@ -910,8 +932,8 @@
         },
         
         /*  Whether a row of ramps (chain, see rampChain) has something to rest on at both
-            ends: past each end, a wall, or open ground (not a hole, nor a ramp) no more than
-            RAMP_REST steps below the deck's end there. */
+            ends (or, a kind with overhang, at one): past each end, a wall, or open ground (not a
+            hole, nor a ramp) no more than RAMP_REST steps below the deck's end there. */
         rampSupported: function(chain) {
             const first = chain[0], last = chain.at(-1),
                 // (The way its first one's end is: from the next one, or its own low end's)
@@ -924,7 +946,8 @@
                         !this.isHole(x, y) && !this.rampAt(x, y) && (t?.top ?? 0) >= this.rampEdgeTop(g, dir) - RAMP_REST);
                 };
             // (Its row's ends: past its first one, and past its last one, the other way)
-            return end(first, way) && end(last, (way + 3) % 6);
+            const ends = [end(first, way), end(last, (way + 3) % 6)];
+            return this.fixtureType(first).overhang ? ends.includes(true) : !ends.includes(false);
         },
         
         /*  Ramp f is gone (see removeFixture): a piece on it falls (see rampFell; seen,

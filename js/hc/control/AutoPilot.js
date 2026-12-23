@@ -43,7 +43,9 @@
             // ends, and the next step comes once that turn has played (or after a move's time,
             // with animation off). It stops on getting there (Go to), when there's no way on,
             // when one of your pieces is hurt or an enemy comes into view that wasn't in sight
-            // the step before, and when you press a key or click.
+            // the step before, and when you press a key or click. Where there's no walking on
+            // it jumps (Maynard, 12-23: see Navigation.js), but not with an enemy in sight: a
+            // jump leaves it exhausted, so that's yours to do.
         
             // The ids of the enemies you can see, and of the creature generators (each
             // "generator:" and its cell's key: Maynard, 12-11, as an enemy, see
@@ -200,12 +202,20 @@
                         // The step on, if it can make it, points or not (dear going costs more:
                         // see Combat.moveCost). Without the points (an action's too, for a
                         // step onto cheaper going: see ready), the turn ends, to wait for them.
-                        const [x, y] = route[0],
-                            move = game.findMove(p, x, y, 'follow', false),
+                        const [x, y] = route[0], jumps = !game.adjacent(p, {x, y}),
+                            move = jumps ? null : game.findMove(p, x, y, 'follow', false),
                             // A shut door on the way: the step opens it (see Fixtures.stepAction).
-                            opens = game.stepAction(p, x, y);
-                        if (!ready(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
+                            opens = !jumps && game.stepAction(p, x, y);
+                        if (jumps && enemiesInSight().size) {
+                            stop = 'nav-jump-enemy';
+                        } else if (!ready(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
                             endTurn();
+                        } else if (jumps) {
+                            if (game.playerJump(p, x, y)) {
+                                did = 'jump';
+                            } else {
+                                stop = 'nav-blocked';
+                            }
                         } else if (opens && game.playerAct(p, x, y, 'follow')) {
                             did = 'open';
                         } else if (move && !move.attack && game.playerAct(p, x, y, 'follow')) {
@@ -230,7 +240,7 @@
                 }
                 if (did) {
                     afterTurn();
-                    if (did === 'step' || did === 'untangle') nav.visited.add(game.swarmKey(p));
+                    if (did === 'step' || did === 'jump' || did === 'untangle') nav.visited.add(game.swarmKey(p));
                     if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
                         stop = 'nav-arrived';
                     }
@@ -242,7 +252,7 @@
                 if (stop === 'nav-enemy' && nav.kind === 'down') stop = 'rest-enemy';
                 // A step (or a door opened) that leaves the piece without the points for another
                 // ends the turn with it (so the turn is one beat, below).
-                if (!stop && (did === 'step' || did === 'open') && game.turn === turn && !game.canMove(p)) {
+                if (!stop && (did === 'step' || did === 'jump' || did === 'open') && game.turn === turn && !game.canMove(p)) {
                     endTurn();
                 }
                 if (stop) {

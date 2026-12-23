@@ -63,6 +63,8 @@ Rules and attrs are never shown to the player: they're tuned in `data/rules.json
 | `lakeChance` / `lakeMix` / `lakeDrop` / `lakeShore` / `lakeIslands` (lakes, with a `maxSize`: see [Caverns](caverns.md)) | 0 (none) / pool / 0.3 m / 50% / 15% |
 | `reliefHeight` / `reliefRoughness` (relief: the most a site's level is above or below 0, and how much open ground undulates on it, in meters: see [Heights](tiles.md)) | 0 / 0 (the Caverns and Ice Caverns: 2 / 0.3) |
 
+**Tile generator "passages"** (`PassagesTileGenerator.ATTRS`; see [Map components](map-components.md)): `maxSize` (1,800); `stretchMin` / `stretchMax` (16 / 27), `tubesMin` / `tubesMax` (2 / 5), `tubeLengthMin` / `tubeLengthMax` (9 / 21), `tubeWidthMax` (4: a main one's; the rest one less); `chasmSpacingMin` / `chasmSpacingMax` (17 / 30), `chasmHole` (chasm), `bridgeChance` (33%), `brokenBridges` (3), `jumpsMin` (4), `bridgeTable`, `brokenBridgeTable`; `crystalFrequency` (30 per 1,000 cells) and `crystalTable`; `surfaceFrequency` (8), `surfaceSizeMin` / `surfaceSizeMax` (0 / 1), `surfaceTable`; `featureFrequency` (3), `featureTable`, `goldFrequency` (2), `goldMin` / `goldMax` (10 / 30), `deadEndTable`; `baseSolid`, `baseMix`, `rockSolid`, `paneSolid`, `bottom` / `ceiling`, `reliefHeight` (0), as the others'.
+
 **Tile generator "layout"** (`LayoutTileGenerator.ATTRS`; see [Map components](map-components.md)): `baseSolid` (earth), `baseMix` (none), `bottom` / `ceiling` (−6.3 / 6.3), as the others'. What it lays is its file's `layout` and `streams`.
 
 **Spawn generator "none"**: no attrs, no enemies.

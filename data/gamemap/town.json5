@@ -38,9 +38,9 @@
 				// meadow, a tree here and there
 				"t":{"fixture":"tree", "chance":10},
 				// the forest, where it's dense: its clumps
-				"T":{"fixture":"tree", "chance":60},
+				"T":{"fixture":"tree", "chance":40},
 				// the forest, thinner
-				"f":{"fixture":"tree", "chance":25},
+				"f":{"fixture":"tree", "chance":20},
 				// rock, the mountains' feet and the ridges
 				"g":{"solid":"granite_boulder"},
 				// rock with trees, part way up

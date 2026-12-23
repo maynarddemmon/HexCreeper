@@ -50,6 +50,7 @@
                 case 'harm': text = i18n('log-harm', d, e.dmg); break;
                 case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;
                 case 'heat': text = i18n('log-heat', d, e.dmg, e.from.map(([k, name]) => i18n('log-heat-' + k, name)).join(i18n('log-heat-and'))); break;
+                case 'cut': text = i18n('log-cut', d, e.dmg, e.on); break;
                 case 'shrug': text = i18n('log-shrug', a, pkg.Damage.namesOf(e.type).name); break;
                 case 'destroyed': text = e.linked ? i18n('log-destroyed-linked', d, e.linked) : i18n('log-destroyed', d); break;
                 case VAR_XP:

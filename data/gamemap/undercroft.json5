@@ -36,20 +36,24 @@
 				"c":{"height":-6.1, "place":"altar_caverns_3"},
 				"d":{"height":-6.1, "place":"altar_basalt_caverns_1"},
 				"e":{"height":-6.1, "place":"altar_basalt_caverns_2"},
-				"f":{"height":-6.1, "place":"altar_basalt_caverns_3"}
+				"f":{"height":-6.1, "place":"altar_basalt_caverns_3"},
+				// ...and the three Obsidian Passages' (Maynard, 12-23)
+				"g":{"height":-6.1, "place":"altar_obsidian_passages_1"},
+				"i":{"height":-6.1, "place":"altar_obsidian_passages_2"},
+				"j":{"height":-6.1, "place":"altar_obsidian_passages_3"}
 			},
 			"rows":[
 				"# # # # # # # # # # # # # # # # # # # # # # # # # #",
 				" # # # # # # # # # # . . . . # # # # # . . # # # # #",
 				"# # K . . . . . # # . . . . # # # # # . # . # d # #",
 				" # # . . . . . T # # . . . h # # # . . . . . * , e #",
-				"# # . . . . . . # # . . . . # # # . . . # . * , , #",
+				"# # . . . . . . # # . . . . # # # . . . # . * , g #",
 				" # # . . . . # # # # # . # # # # # . . . . . * , f #",
 				"# # # # # . # . . . # . # # # # # . # . # . * , # #",
-				" S . . . . . . # # . . # # # # . . . . . @ . * , , #",
+				" S . . . . . . # # . . # # # # . . . . . @ . * , i #",
 				"# # # # . # # # # # # . # # # . # . # . # . * , # #",
 				" # # # # . # # # # # # . . . . # # . . . . . * , c #",
-				"# # . . . . . . # # # # # . # # # . . . # . * , , #",
+				"# # . . . . . . # # # # # . # # # . . . # . * , j #",
 				" # # . . . . . h # # . . # . # # # . . . . . * , b #",
 				"# # # K . . . . . . . . . . . . # # # . # . # a # #",
 				" # # # # # # # # # # # . . . . K # # # . . # # # # #",
@@ -73,6 +77,12 @@
 		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_2"}, "god":"pyron", "sanctified":true,
 			"to":{"map":"basalt_caverns_2", "place":"altar"}},
 		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_3"}, "god":"titanea_na_talos", "sanctified":true,
-			"to":{"map":"basalt_caverns_3", "place":"altar"}}
+			"to":{"map":"basalt_caverns_3", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_obsidian_passages_1"}, "god":"moander", "sanctified":true,
+			"to":{"map":"obsidian_passages_1", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_obsidian_passages_2"}, "god":"hecate", "sanctified":true,
+			"to":{"map":"obsidian_passages_2", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_obsidian_passages_3"}, "god":"yarbazaphor", "sanctified":true,
+			"to":{"map":"obsidian_passages_3", "place":"altar"}}
 	]
 }
