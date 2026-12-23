@@ -311,6 +311,14 @@
                 }
             } else if (d.end) {
                 self._chooseEnd(d.end, e.shiftKey);
+            } else if (self._endAt(d)) {
+                // (Lit up, for what's being done: Maynard, 12-22, chosen; a hex is selected
+                // too, its rows showing what's there after)
+                if (d.hex != null) {
+                    if (+d.hex !== self._hexSel) self._selB = null;
+                    self._hexSel = +d.hex;
+                }
+                self._chooseEnd(self._endAt(d), e.shiftKey);
             } else if (d.box) {
                 // (What's in it, if anything is, its row shown, opened: Maynard, 12-16; again,
                 // closed, Maynard, 12-19)

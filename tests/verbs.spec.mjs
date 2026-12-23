@@ -97,6 +97,7 @@ test('the sentence tells two of a kind apart by where they are, or what\'s in th
         return {canteen:canteen.id, other:other.id, held:held.id, vial:vial.id, lying:lying.id};
     }, RIGHT);
     await page.keyboard.press('i');
+    await hexBtn(page, 0).click();
     await pick(page, ids.canteen);
     await verbBtn(page, 'pour').click();
     const points = async (key, words) => {
@@ -109,16 +110,16 @@ test('the sentence tells two of a kind apart by where they are, or what\'s in th
     await points(ids.held, 'into the flask in your right hand.');
     await page.locator(`[data-toggle="${await page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.find(it => it.kind === 'small_backpack').id)}"]`).click();
     await points(ids.vial, 'Pour 0.05 L of water from your canteen (0.9 L water) into the vial in your small backpack.');
-    await hexBtn(page, 0).click();
     await points(ids.lying, 'into the flask on the ground north-east of you.');
     await points('cell:1,-1', 'Pour 0.9 L of water from your canteen (0.9 L water) onto the ground north-east of you.');
     // (Marked, as where something dragged could go is: the held flask's box, and every hex)
     const marked = await page.evaluate(() => [...document.querySelector('.hc-rag').model._endFb.keys()].sort());
     expect(marked).toEqual(['slot:' + RIGHT, ...[-1, 0, 1, 2, 3, 4, 5].map(dir => 'hex:' + dir)].sort());
-    // (A row, a box or a hex clicked while it's being done only selects: it goes on)
-    await page.locator(`[data-box="${RIGHT}"]`).click();
+    // (A row clicked while it's being done only selects, it goes on; a box or a hex that's
+    // marked is chosen: Maynard, 12-22)
+    await invRow(page, ids.held).click();
     await expect(said(page)).toContainText('[somewhere]');
-    await endBtn(page, ids.held).click();
+    await page.locator(`[data-box="${RIGHT}"]`).click();
     expect(await page.evaluate(id => hc.app.game.liquidIn(hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item)?.count, ids.held)).toBe(250);
 });
 
@@ -521,4 +522,97 @@ test('how much is a field in the sentence\'s words (Maynard, 12-20: was a slider
     await expect(field).toHaveValue('1');
     await doIt.click();
     await expect.poll(inFlask).toBe(230);
+});
+
+// The Inventory open, your core with these flasks of blood or water in its pack or a hand,
+// and an altar (defiled, Charthex's) east of it, a shut door west; the flasks' ids
+const byAltar = async page => {
+    await putFixture(page, 1, 0, 'altar', {god:'charthex', to:{map:'endless', place:'x'}});
+    await putFixture(page, -1, 0, 'town_door');
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), blood = g.makeItem('flask'), water = g.makeItem('flask');
+        g.addItem(blood, g.makeItem('blood', 200), true);
+        g.addItem(water, g.makeItem('water', 200), true);
+        g.addItem(c, blood, true);
+        g.addItem(c, water, true);
+        c.ap = 1000;
+        return {blood:blood.id, water:water.id};
+    });
+    await page.keyboard.press('i');
+    return ids;
+};
+
+test('a fixture in the way can be poured onto, by its name: an altar, which takes in the blood, a shut door (Maynard, 12-22: an altar wasn\'t a place to pour)', async ({page}) => {
+    const ids = await byAltar(page);
+    // (Its hex: its row, named for it, with Pour onto…, though nothing can be put there)
+    await hexBtn(page, 1).click();
+    await expect(page.locator('.hc-rag-lrow.cell.sel[data-side="b"]')).toHaveText('Altar of Charthex (east)');
+    await expect(verbBtn(page, 'pour', 'hex-item')).toHaveText(T('btn-verb-pour-tgt'));
+    await expect(verbBtn(page, 'pour', 'hex-item')).toHaveAttribute('title', T('tip-verb-pour-tgt', 'altar of Charthex'));
+    // (The door's: its row, what's there to Use under it, with no other title)
+    await hexBtn(page, 4).click();
+    await expect(page.locator('.hc-rag-lrow[data-side="b"]')).toHaveText(['Door (west)', T('rag-use-row', 'Door', 'shut')]);
+    await expect(page.locator('.hc-rag-sech[data-side="b"], [data-side="b"] h3')).toHaveCount(0);
+    // The blood poured, the altar's hex clicked for where: as it would be, pointed at
+    await pick(page, ids.blood);
+    await verbBtn(page, 'pour').click();
+    await expect(said(page)).toContainText('[somewhere]');
+    await hexBtn(page, 4).hover();
+    await expect.poll(() => said(page).textContent()).toContain('onto the door west of you.');
+    await hexBtn(page, 1).hover();
+    await expect.poll(() => said(page).textContent()).toContain('onto the altar of Charthex east of you.');
+    await hexBtn(page, 1).click();
+    await sayClosed(page);
+    expect(await page.evaluate(() => {
+        const f = hc.app.game.fixtureAt(1, 0);
+        return [f.offered, f.state.sanctified, hc.app.game.mixAt(1, 0)];
+    })).toEqual([{blood:200}, true, {}]);
+});
+
+test('a hex or a box lit for what\'s being done, clicked, is chosen for it (Maynard, 12-22: it did nothing); not one there\'s more than one in, which is shown', async ({page}) => {
+    const ids = await byAltar(page), ground = () => page.evaluate(() => hc.app.game.mixAt(0, 1));
+    await atOnce(page, false);
+    // Where to: the hex south-east, ground
+    await pick(page, ids.water);
+    await verbBtn(page, 'pour').click();
+    await hexBtn(page, 2).click();
+    await expect(said(page)).toContainText('onto the ground south-east of you.');
+    expect(await ground()).toEqual({});
+    await page.locator('[data-say="do"]').click();
+    await sayClosed(page);
+    expect(await ground()).toEqual({water:200});
+    // What into: two flasks in the pack on its back, one in a hand (its box)
+    await page.keyboard.press('i');
+    await page.evaluate(() => hc.app.game.addToMix(0, 1, {water:50000}));
+    const put = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), pack = g.makeItem('backpack'), held = g.makeItem('canteen');
+        c.inventory.items.length = 0;
+        c.ap = 1000;
+        g.addItem(c, pack, true);
+        g.playerEquip(c, pack.id);
+        for (let i = 0; i < 2; i++) g.addItem(pack, g.makeItem('flask'), true);
+        g.stow(c, held, {hold:true});
+        return {held:held.id, hand:held.at?.[0], pack:pack.at?.[0]};
+    });
+    await page.keyboard.press('i');
+    await hexBtn(page, 2).click();
+    await verbBtn(page, 'fill', 'hex-item').click();
+    await expect(said(page)).toContainText('[something]');
+    // (The pack's box: more than one there, so it's opened, to choose from; the hand's, that)
+    await page.locator(`[data-box="${put.pack}"]`).click();
+    await expect(said(page)).toContainText('[something]');
+    await expect(page.locator('.hc-rag-lrow.sel[data-side="a"]')).toHaveAttribute('data-pick', 'a');
+    await page.locator(`[data-box="${put.hand}"]`).hover();
+    await expect.poll(() => said(page).textContent()).toContain('canteen');
+    await page.locator(`[data-box="${put.hand}"]`).click();
+    await expect(said(page)).not.toContainText('[something]');
+    await page.locator('[data-say="do"]').click();
+    await sayClosed(page);
+    expect(await page.evaluate(id => {
+        const g = hc.app.game;
+        return g.liquidIn(g.findItem(g.getPlayerCore(), id).item)?.count;
+    }, put.held)).toBeGreaterThan(0);
+    // Nothing being done, a hex is only looked at
+    await hexBtn(page, 1).click();
+    await expect(page.locator('.hc-rag-lrow.cell.sel[data-side="b"]')).toHaveText('Altar of Charthex (east)');
 });

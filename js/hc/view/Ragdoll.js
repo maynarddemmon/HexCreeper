@@ -195,7 +195,9 @@
                 if (!self._isOpen || !self._doing || self._drag || self._menuOpen) return;
                 const own = e.target.closest?.(`.hc-rag-card, .hc-rag-lrow[data-item="${self._moving}"]`);
                 const key = e.target.closest?.('.hc-rag-abtn:not(.disabled)')?.dataset.end ??
-                    (self._moving != null && !own ? self._dropAt(e.target) : null);
+                    (self._moving != null ? own ? null : self._dropAt(e.target) :
+                        // (A box or hex that could be: a click chooses it, Maynard, 12-22)
+                        self._endAt(e.target.closest?.('.hc-rag-hit')?.dataset ?? {}));
                 if (key !== self._sayPre) {
                     self._sayPre = key;
                     self._renderSay();
@@ -408,6 +410,8 @@
             self._sayPre = null;
             self._ends = d ? verbs.ends(d) : null;
             self._endFb = null;
+            // (And which they are, by the box or hex: see _endAt)
+            self._endKeys = new Map();
             if (self._ends && self._moving == null) {
                 self._endFb = new Map();
                 for (const [key, end] of self._ends.map) {
@@ -415,7 +419,10 @@
                     const info = key.startsWith('item:') ? snap.items.get(+key.slice(5)) : null,
                         at = info ? (info.mine ? info.at.find(ref => rects.has(ref)) : snap.holders.get(info.top)?.dir) :
                             snap.hexes.find(h => snap.cells.get(h.dir)?.key === key)?.dir;
-                    if (at != null) self._endFb.set(typeof at === 'string' ? 'slot:' + at : 'hex:' + at, {ok:true});
+                    if (at == null) continue;
+                    const place = typeof at === 'string' ? 'slot:' + at : 'hex:' + at;
+                    self._endFb.set(place, {ok:true});
+                    self._endKeys.set(place, [...self._endKeys.get(place) ?? [], key]);
                 }
             }
             // (Focus, kept: on what's there again, else the dialog, so its keys still work)

@@ -399,12 +399,12 @@ test('the Inventory fills a flask from what\'s chosen, a button on each source, 
     // Nothing being done, the sentence says what to do
     await sayClosed(page);
     // Fill: begun from what's filled, its sentence lacking what from; each source's hex
-    // outlined, a button on it there (pointed at, the sentence as it would be, and what it
+    // outlined (clicked, it's chosen: Maynard, 12-22), a button on its row (pointed at, the sentence as it would be, and what it
     // costs); Esc doesn't fill it
+    await hexBtn(page, 4).click();
     await verbBtn(page, 'fill').click();
     await expect(said(page)).toContainText('Fill your flask with [something].');
     await expect(verbBtn(page, 'fill')).toHaveClass(/lit/);
-    await hexBtn(page, 4).click();
     await expect(endBtn(page, 'cell:-1,0')).toHaveText(T('btn-end-fill-src'));
     await endBtn(page, 'cell:-1,0').hover();
     await expect(said(page)).toContainText('Fill your flask with 0.25 L of water from the stream west of you.');
@@ -415,7 +415,6 @@ test('the Inventory fills a flask from what\'s chosen, a button on each source, 
     // (Chosen, it's done at once: see hc.cfg.ACT_AT_ONCE)
     await verbBtn(page, 'fill').click();
     await hexBtn(page, 1).click();
-    await endBtn(page, 'cell:1,0').click();
     await expect(water).toBeVisible();
     await sayClosed(page);
     // Pour: begun from what's poured, lacking where; again, it stops
@@ -425,9 +424,9 @@ test('the Inventory fills a flask from what\'s chosen, a button on each source, 
     await verbBtn(page, 'pour').click();
     await sayClosed(page);
     await expect(water).toBeVisible();
-    // (South-east, (0, 1): its ground)
-    await verbBtn(page, 'pour').click();
+    // (South-east, (0, 1): its ground, by its row's button)
     await hexBtn(page, 2).click();
+    await verbBtn(page, 'pour').click();
     await expect(endBtn(page, 'cell:0,1')).toHaveText(T('btn-end-pour-tgt-cell'));
     await endBtn(page, 'cell:0,1').click();
     await expect(water).toBeHidden();
@@ -487,11 +486,10 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     await expect(endBtn(page, ids.flask)).toHaveAttribute('title', T('inv-why-volume'));
     await endBtn(page, ids.flask).click({force:true});
     await expect(said(page)).toContainText('[somewhere]');
-    await hexBtn(page, 1).click();
-    await endBtn(page, 'cell:1,0').hover();
+    await hexBtn(page, 1).hover();
     await expect(said(page)).toContainText('Pour 0.65 L of water from your canteen onto the ground east of you.');
     await expect(said(page)).toContainText(T('say-cost', 0.5));
-    await endBtn(page, 'cell:1,0').click();
+    await hexBtn(page, 1).click();
     expect(await page.evaluate(({canteen}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.liquidIn(g.findItem(c, canteen).item)?.count ?? 0, g.mixAt(1, 0), c.ap];
@@ -509,7 +507,6 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     expect(await page.evaluate(() => hc.cfg.ACT_AT_ONCE)).toBe(false);
     await pour.click();
     await hexBtn(page, -1).click();
-    await endBtn(page, 'cell:0,0').click();
     const doIt = page.locator('[data-say="do"]');
     await expect(doIt).toHaveText(T('btn-say-do', 0.5));
     // (How much, in mL, in the words: Maynard, 12-20)

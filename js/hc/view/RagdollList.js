@@ -109,15 +109,16 @@
                 title = (text, acts = '', key = null) => wide(`<div class="hc-rag-sech"><h3>${esc(text)}</h3>${acts}</div>`, key);
             if (!hex) return rows;
             // (Nothing to get at there: why; its cell under that, if it can be poured onto,
-            // a shut door's)
+            // an altar's or a shut door's)
             if (!hex.sections.length) {
                 wide(note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out'));
             }
             // (Its cell, where nothing can be put: its row alone, "Ground (north-west)")
             if (cell && !cell.section) rows.push(...this._cellRow(cell));
+            // (What's there to Use, under its cell's row if that's named for it: "Door (east)")
             if (use && !use.section) {
-                title(use.title);
-                rows.push(...this._useRow(use));
+                if (!cell?.fixture) title(use.title);
+                rows.push(...this._useRow(use, cell?.fixture ? 1 : 0));
             }
             for (const ref of hex.sections) {
                 const h = snap.holders.get(ref), src = h.source,
@@ -311,7 +312,7 @@
                 attrs:{'data-pick':'b', 'data-cell':cell.key, tabindex:0, 'aria-current':lit ? 'true' : null},
                 cells:{
                     name:toggle +
-                        `<span class="label" title="${esc(cap(cell.where))}">${itemIcon(cell.liquid ? 'droplet' : 'granules', i18n('inv-ground-name'))}` +
+                        `<span class="label" title="${esc(cap(cell.where))}">${itemIcon(cell.icon, cell.label)}` +
                         `${esc(cell.title)}</span>${cell.liquid ? `<span class="count">${SEP}${esc(cell.liquid)}</span>` : ''}`,
                     volume:esc(cell.volumeText),
                     action:this._endBtn(cell.key) || this._endBtn('hex:' + cell.dir)

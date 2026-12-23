@@ -139,16 +139,38 @@
                 return (at ? at.name : i18n('inv-ground-name')).toLowerCase();
             },
             
+            /*  The fixture on hex h that's what's poured or wrung out there, by name (Maynard,
+                12-22: an altar, "fixtures should be valid targets for pour"), or null, its
+                ground: one you know of in the way there, or that takes offerings (see
+                Fixtures.offerAt); not one that holds things, a section of its own. */
+            pourOnto = h => {
+                const f = game.fixtureAt(h.x, h.y);
+                return f && !h.sections.includes('fixture:' + h.x + ',' + h.y) &&
+                    (game.fixtureBlocks(h.x, h.y) || game.fixtureType(f).offerings) ? f : null;
+            },
+            
+            /*  A name as it's said in a sentence: "altar of Charthex". */
+            said = name => name.charAt(0).toLowerCase() + name.slice(1),
+            
+            /*  What the cell key names is called, as something to pour onto: a fixture there
+                (see pourOnto), or "ground". */
+            ontoName = key => {
+                const h = hexOf(key), f = h ? pourOnto(h) : null;
+                return f ? said(game.fixtureName(f)) : i18n('inv-ground-name').toLowerCase();
+            },
+            
             /*  The thing key names, as its sentence says it, which tells two of a kind apart
                 (Maynard, 12-19: two canteens): an item, where it is ("the canteen in your
                 backpack", "the flask in your right hand", "the flask on the goblin corpse
                 north-east of you", "the vial in the chest west of you"); a cell, what's
                 there to take from, as a source ("the stream east of you"), or its ground,
-                as a target ("the ground east of you"). */
+                as a target ("the ground east of you"), or a fixture there ("the altar of
+                Charthex east of you": see pourOnto). */
             phrase = (key, role) => {
                 if (key.startsWith('cell:')) {
                     const h = hexOf(key), where = h ? ofYou(h.dir) : '';
-                    return role === 'src' ? i18n('say-the', cellName(key), where) : i18n('say-ground', where);
+                    return role === 'src' ? i18n('say-the', cellName(key), where) :
+                        h && pourOnto(h) ? i18n('say-the', ontoName(key), where) : i18n('say-ground', where);
                 }
                 const info = snap?.items.get(+key.slice(5));
                 if (!info) return '';
@@ -296,8 +318,9 @@
                 snap = {doll, hexes, items, holders, sources, cells:new Map(), uses:new Map()};
                 // Each hex's cell, as a thing (Maynard, 12-19: its ground, to pour onto, and
                 // what lies there or a font there holds, to take from; see Verbs.verbThings),
-                // by its hex's dir: {key, dir, label ("Ground", or what's there to take from:
-                // "Stream"), title (that and which way it is: Maynard, 12-20, its row's, over
+                // by its hex's dir: {key, dir, label ("Ground", a fixture's there to pour onto,
+                // Maynard, 12-22: "Altar of Charthex", see pourOnto, or what's there to take
+                // from: "Stream"), icon, fixture (whether it's named for one), title (that and which way it is: Maynard, 12-20, its row's, over
                 // what's on its ground, "Ground (east)", "Stream (here)"), liquid (that, in
                 // words: "water"), volumeText (how much), where (as its sentence says it: see
                 // phrase), section (the ref of the hex's section it's shown in: its ground's,
@@ -305,16 +328,20 @@
                 const things = opts.viewOnly ? [] : game.verbThings(p);
                 for (const h of hexes) {
                     const key = cellKey(h.x, h.y);
-                    // (Not where nothing's to be got at: a door that's shut, in the way)
-                    if (!h.reach || !things.some(t => t.key === key)) continue;
+                    const onto = pourOnto(h);
+                    // (Not where nothing's to be got at, unless there's a fixture to pour onto)
+                    if (!(h.reach || onto) || !things.some(t => t.key === key)) continue;
                     const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink') : null,
                         ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
-                        label = at ? at.name : i18n('inv-ground-name');
+                        label = onto ? game.fixtureName(onto) : at ? at.name : i18n('inv-ground-name');
                     snap.cells.set(h.dir, {
-                        key, dir:h.dir, label, title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
+                        key, dir:h.dir, label, fixture:!!onto,
+                        icon:!onto ? at ? 'droplet' : 'granules' : game.isAltar(onto) ? 'sparkles' :
+                            Object.keys(game.fixtureType(onto).actions ?? {}).length ? 'door-closed' : at ? 'droplet' : 'package',
+                        title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
                         liquid:at ? game.liquidName(game.liquidOfShares(at.shares, 1)) : null,
                         volumeText:at ? pkg.formatVolume(at.ml) : '',
-                        where:phrase(key, at ? 'src' : 'tgt'), section:h.sections.includes(ref) ? ref : null
+                        where:phrase(key, at && !onto ? 'src' : 'tgt'), section:h.sections.includes(ref) ? ref : null
                     });
                 }
                 // What's there to Use, by its hex's dir (Maynard, 12-19: a row of its own, its
@@ -1052,9 +1079,10 @@
                     const thing = key.startsWith('item:') || key.startsWith('cell:') ? game.verbThing(p, key) : null;
                     return [...!thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
                         .map(([verb, role]) => {
-                            // (A cell, to pour onto: its ground; to take from, what's there)
+                            // (A cell, to pour onto: its ground, or a fixture there; to take from,
+                            // what's there)
                             const name = thing.item ? game.itemName(thing.item) :
-                                    role === 'tgt' ? i18n('inv-ground-name').toLowerCase() : cellName(key),
+                                    role === 'tgt' ? ontoName(key) : cellName(key),
                                 tip = verb === 'eat' ? opts.tips.eat(name, thing.item.id) :
                                     verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}`, name) :
                                     thing.kind === 'flask' || thing.kind === 'liquid' ? opts.tips.drink(name, thing.item.id) :

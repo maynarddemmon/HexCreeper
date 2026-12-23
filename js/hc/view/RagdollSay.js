@@ -180,6 +180,18 @@
             this._settle();
         },
         
+        /** @private What would be the end what's being done lacks, the box or hex d (a hit
+            button's dataset: see _renderHits) clicked, lit up (Maynard, 12-22: a hex with a
+            green outline did nothing), its key: a hex's own cell, or what's in the box;
+            else the only thing there that could be. With several (flasks in a pack), null:
+            the click shows them, to choose from. Putting, null: see _putTo. */
+        _endAt: function(d) {
+            const keys = d.hex != null ? this._endKeys.get('hex:' + d.hex) : d.box ? this._endKeys.get('slot:' + d.box) : null;
+            if (!keys) return null;
+            const own = d.hex != null ? this._snap.cells.get(+d.hex)?.key : 'item:' + this._snap.doll.use.get(d.box);
+            return keys.includes(own) ? own : keys.length === 1 ? keys[0] : null;
+        },
+        
         /** @private Opens the menu under the sentence's [something] or [somewhere] (btn;
             Maynard, 12-19): everything that could be the end it lacks, and only what could
             (see RagdollControl's verbs, ends), each said as the sentence would say it,

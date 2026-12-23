@@ -612,7 +612,7 @@ myt.I18N.setDictionary({
 "rag-hex-here":"here",
 "rag-hex-wall":"A wall: nothing can go there.",
 "rag-hex-out":"Out of reach.",
-"rag-hex-blocked":"$0, in the way: nothing can go there.",
+"rag-hex-blocked":"$0, in the way: nothing can be put down there.",
 "rag-dir-0":"NE",
 "rag-dir-1":"E",
 "rag-dir-2":"SE",

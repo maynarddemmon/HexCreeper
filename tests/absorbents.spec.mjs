@@ -201,10 +201,9 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
     await fromPuddle();
     // Onto the ground, south-east, (0, 1)
     await rag('wring').click();
-    await hexBtn(page, 2).click();
-    await endBtn(page, 'cell:0,1').hover();
+    await hexBtn(page, 2).hover();
     await expect(said(page)).toContainText('onto the ground south-east of you.');
-    await endBtn(page, 'cell:0,1').click();
+    await hexBtn(page, 2).click();
     expect(await page.evaluate(() => Math.round(hc.app.game.mixAt(0, 1).water))).toBe(80);
 });
 
