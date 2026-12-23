@@ -1,4 +1,6 @@
 {
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.7,
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream from a spring or two down to a drain (see

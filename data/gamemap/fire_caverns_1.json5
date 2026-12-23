@@ -3,6 +3,8 @@
 	// Basalt Caverns, basalt_caverns_2): red rock, and most of its caverns' floors lakes of
 	// lava, with ways through them a cell to three wide. Standing by lava hurts a little (see
 	// js/hc/model/Heat.js).
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.5,
 	"tileGenerator":{
 		"type":"caverns",
 		// Lakes of lava in most caverns (see js/hc/model/map/tile/CavernsLakes.js), and stone

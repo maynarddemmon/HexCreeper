@@ -91,13 +91,14 @@
       It can't be done if it would put the fixture in the way of a piece on it.
     - describe: [{when, text}]: words for its state, shown when you point at it (a door's
       "shut", "barred"): each text whose when (a formula of its state) isn't 0.
-    - glow: [{when, color, radius, strength, restless}]: the light it gives off (Maynard,
+    - glow: [{when, color, radius, strength, restless, steady}]: the light it gives off (Maynard,
       12-22: an altar), the first of them whose when (a formula of its state; always, if
       not given) isn't 0, if any: color, any CSS color, or "god", its god's (see
       Prayer.js); radius, how far it reaches (meters: a cell's one across; 2 if not given);
       strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
-      unevenly, in place of a steady, slow swell. Only to see by how it looks: it doesn't
-      light up what's dark, nor count for sight (see glowOf, RenderGL.js).
+      unevenly, in place of a slow swell; steady, whether it does neither (so the board
+      isn't drawn over and over for it). It pushes back the dark on a dark map (see
+      GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
     - inventory: if things can be put in it (a container: a chest, a table): {capacity,
       weight, volume}, the most it can hold, each without limit if not given (see
       Items.js). Your pieces can get at what's in one on their cell or next to it.
@@ -312,10 +313,10 @@
         // sense.
         parseGlow = (v, names) => {
             const list = (v === undefined ? [] : Array.isArray(v) ? v : [v]).map(g => {
-                const {color, radius = 2, strength = 0.6, restless = false} = pkg.isObj(g) ? g : {},
+                const {color, radius = 2, strength = 0.6, restless = false, steady = false} = pkg.isObj(g) ? g : {},
                     when = pkg.isObj(g) ? parseFormula(g.when, 1, names) : undefined;
                 return when !== undefined && optString(color) && !!color && num(radius) && radius > 0 && num(strength) && strength >= 0 &&
-                    typeof restless === 'boolean' ? {when, color, radius, strength, restless} : null;
+                    typeof restless === 'boolean' && typeof steady === 'boolean' ? {when, color, radius, strength, restless, steady} : null;
             });
             return list.includes(null) ? null : list;
         },
@@ -497,7 +498,7 @@
                         'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],
                     ['describe', !!own.describe, `should be a list of {when (a formula of ${names.join(', ')}), text}`],
                     ['glow', !!own.glow, `should be a list of {when (a formula of ${names.join(', ')}), color, radius (above 0), ` +
-                        'strength (at least 0), restless (true or false)}'],
+                        'strength (at least 0), restless, steady (true or false)}'],
                     ['inventory', own.inventory !== undefined,
                         'should be its limits: {capacity, weight, volume, fluids, withstands}'],
                     ['contents', !!own.contents, ITEM_LIST],

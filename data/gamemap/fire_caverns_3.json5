@@ -2,6 +2,8 @@
 	// The Lower Fire Caverns (Maynard, 12-22: the last of the three in the fire, below the
 	// Fire Caverns, fire_caverns_2; generated for now, to be mostly built by hand, with its
 	// boss and goals): the biggest, great halls of lava crossed by causeways.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.4,
 	"tileGenerator":{
 		"type":"caverns",
 		// Lakes of lava in most caverns (see js/hc/model/map/tile/CavernsLakes.js), and stone

@@ -47,6 +47,11 @@
 	//              held, to carry it, as anything can be (Maynard, 12-15: of no use there,
 	//              a helm in a hand). What's held and attacks (or digs) is a weapon, one at
 	//              a time; else it's in the off hand (a shield, a sack)
+	//   glow:      the light it gives off (Maynard, 12-22), {"color" (any CSS color),
+	//              "radius" (meters it reaches: 2 if not given), "strength" (0.6 if not
+	//              given; 1 is bright)}: worn or held, or lying on the ground (a lantern); a
+	//              fluid's, where it's spilled (lava). It pushes back the dark of a dark map
+	//              (its file's "light"). Only for looks.
 	//   slots:     the slots it exposes for other things to equip into, while it's equipped
 	//              (or a doll's part): {"<id>":how many}. An id is a part's ("arm": no
 	//              dot), "chest.strap" (only that), or "chest.*" (one slot for anything
@@ -1155,6 +1160,7 @@
 			"plural":"lava",
 			"description":"Molten rock: only a ceramic vessel holds it.",
 			"spill":{"color":"#e0520f", "full":5},
+			"glow":{"color":"#ff5a14", "radius":4, "strength":0.8},
 			"material":"lava",
 			"volume":1,
 			"stack":1000000,
@@ -1577,6 +1583,20 @@
 			"weight":300,
 			"stack":10,
 			"repairKit":"armorsmithing"
+		},
+		// A light to carry (Maynard, 12-22): on a belt or a strap across the chest, or in a
+		// hand; it burns without oil, so far, and only for looks
+		"lantern":{
+			"category":"tool",
+			"name":"lantern",
+			"inventoryIcon":"lantern",
+			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't.",
+			"value":5,
+			"material":"brass",
+			"volume":900,
+			"weight":600,
+			"equipsInto":["[hang|chest].strap"],
+			"glow":{"color":"#ffc074", "radius":7, "strength":0.55}
 		},
 		"tinker_kit":{
 			"category":"tool",

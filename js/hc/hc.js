@@ -315,6 +315,10 @@
                 FRAME_MS:80
             },
             
+            // How dark dark maps are drawn, % (a preference: Maynard, 12-22): 100, as their files
+            // say (see GameMap: light), 0, as light as the rest.
+            DARKNESS:100,
+            
             // Look //
             PIECE_R:0.25, // piece radius as a fraction of a cell
             CORE_BORDER:0.08, // your core's thick border; the core is bigger by this much

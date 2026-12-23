@@ -1,4 +1,6 @@
 {
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.75,
 	"tileGenerator":{
 		"type":"caverns",
 		"baseMix":"frost",

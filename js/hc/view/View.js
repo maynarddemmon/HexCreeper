@@ -504,6 +504,25 @@
             marks:null,
             addCellPath,
             
+            /*  The pieces' tokens as they were drawn last, the last drawn on top (see
+                Render.js), for the pointer: [{p, through (the id of the bridge it was drawn
+                through, or null), x, y, r (its top, on the screen), fx, fy, fr (its foot)}]. */
+            tokens:[],
+            
+            /*  The piece whose token's drawn at (sx, sy) on the screen, its top or its side,
+                or null. */
+            tokenAt: (sx, sy) => {
+                for (let i = V.tokens.length - 1; i >= 0; i--) {
+                    const {p, x, y, r, fx, fy, fr} = V.tokens[i],
+                        // (The nearest point to it on the line from its foot to its top, and
+                        // how far round that it is)
+                        dx = x - fx, dy = y - fy, l2 = dx * dx + dy * dy,
+                        t = l2 ? mathMax(0, mathMin(1, ((sx - fx) * dx + (sy - fy) * dy) / l2)) : 1;
+                    if (mathHypot(sx - fx - t * dx, sy - fy - t * dy) <= fr + (r - fr) * t) return p;
+                }
+                return null;
+            },
+            
             // Is the cell's center on (or near) the screen?
             inView: (x, y, margin = cam.size) => {
                 const [sx, sy] = cellCenter(x, y);
@@ -523,10 +542,14 @@
                     worldToScreen(...pkg.hex.center(...through), cellZ(x, y)) : [sx, sy];
             },
             
-            // The cell at (sx, sy) on the screen: the one drawn there (its top or a side, or what
-            // stands on it: see RenderGL.pick), else the one there at 0 (one you don't know, say); where the other side
-            // of a bridge is drawn (see Render.drawWindows), the cell over there.
+            // The cell at (sx, sy) on the screen: that of the piece drawn there, if one is (see
+            // tokenAt: it may stand up over the next cell); else the one drawn there (its top or
+            // a side, or what stands on it: see RenderGL.pick), else the one there at 0 (one you
+            // don't know, say); where the other side of a bridge is drawn (see
+            // Render.drawWindows), the cell over there.
             cellAt: (sx, sy) => {
+                const token = V.tokenAt(sx, sy);
+                if (token) return {x:token.x, y:token.y};
                 const drawn = pkg.glBoard?.pick(sx, sy),
                     c = drawn ?? pkg.hex.cellAtWorld(...screenToWorld(sx, sy)),
                     there = drawn?.over ? null : V.portalCells?.get(pkg.cellKey(c.x, c.y));

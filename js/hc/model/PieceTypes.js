@@ -44,6 +44,31 @@
                 ctx.closePath();
                 ctx.fill();
             }
+        },
+        
+        /*  Draws the side of a piece's token, a cylinder as tall as it is (Maynard, 12-22), as
+            much of it as shows: its top round (cx, cy), radius r, its foot off that by
+            (foot.dx, foot.dy), foot.k times as big, both on the screen (see
+            Render.bodyOf). In color (any CSS color), lit all round as the board's sides are. */
+        drawSide = (ctx, cx, cy, r, {dx, dy, k}, color) => {
+            const d = Math.hypot(dx, dy), rf = r * k;
+            if (d + rf <= r + 0.25 || d <= Math.abs(r - rf)) return;
+            // (Toward its foot; and how far either way from that the lines that touch both
+            // circles meet them)
+            const a = Math.atan2(dy, dx), half = Math.acos((r - rf) / d),
+                across = [-mathSin(a), mathCos(a)],
+                fill = ctx.createLinearGradient(cx - across[0] * r, cy - across[1] * r, cx + across[0] * r, cy + across[1] * r);
+            for (let i = 0; i <= 6; i++) {
+                const b = (i / 6 - 0.5) * PI;
+                fill.addColorStop((mathSin(b) + 1) / 2, pkg.renderKit.sideColor(color, mathCos(a + b), mathSin(a + b)));
+            }
+            // (Not under its top, which may be see-through)
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, a + half, a - half, true);
+            ctx.arc(cx + dx, cy + dy, rf, a - half, a + half);
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
         };
     
     /*  Piece types: movement (steps) and how each is drawn.
@@ -80,6 +105,7 @@
                     path = imageOf(piece),
                     face = path ? pkg.sprites?.get(path, 2 * r * Math.hypot(t.a, t.b)) : null;
                 ctx.globalAlpha = alpha;
+                if (opts.foot) drawSide(ctx, cx, cy, r, opts.foot, pkg.view.css(o.fill));
                 ctx.fillStyle = pkg.view.css(inv ? '--bg' : o.fill);
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, TWO_PI); ctx.fill();
                 

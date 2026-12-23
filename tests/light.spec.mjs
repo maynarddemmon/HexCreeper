@@ -1,0 +1,155 @@
+// How the board's lit (Maynard, 12-22): dark maps, what gives off light (fixtures, lava, a
+// carried lantern: see RenderGL.js, GLOW_LIGHT), and the pieces' tokens as tall as they are.
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, putFixture, readData} from './helpers.mjs';
+
+// How bright the board is drawn at each of these cells, 0 to 765, the view on (0, 0)
+const bright = (page, cells, {light = 1, darkness = 100} = {}) => page.evaluate(([cells, light, darkness]) => {
+    const g = hc.app.game, V = hc.view;
+    g.gameMap.light = light;
+    hc.cfg.DARKNESS = darkness;
+    V.follow(false);
+    V.panTo(...hc.hex.center(0, 0), false, 60);
+    V.stopPan();
+    V.hover = null;
+    g.world.changed();
+    V.draw();
+    V.render(1000);
+    V.render(1000);
+    return cells.map(([x, y]) => {
+        const [sx, sy] = V.cellCenter(x, y), d = V.ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
+        return d[0] + d[1] + d[2];
+    });
+}, [cells, light, darkness]);
+
+test('a dark map is drawn darker, as dark as its light says and the darkness preference has it', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const at = [[4, 0], [-2, 3]],
+        day = await bright(page, at), dark = await bright(page, at, {light:0.5}), half = await bright(page, at, {light:0.5, darkness:50}),
+        off = await bright(page, at, {light:0.5, darkness:0});
+    dark.forEach((v, i) => {
+        expect(v / day[i]).toBeGreaterThan(0.42);
+        expect(v / day[i]).toBeLessThan(0.58);
+        expect(half[i]).toBeGreaterThan(v);
+        expect(half[i]).toBeLessThan(day[i]);
+    });
+    expect(off).toEqual(day);
+});
+
+test('a lantern a piece of yours wears or holds lights the dark round it, not one packed away', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const worn = async on => page.evaluate(on => {
+            const g = hc.app.game, c = g.getPlayerCore();
+            c.inventory.items = [];
+            if (on === null) return null;
+            const it = g.makeItem('lantern');
+            c.inventory.items.push(it);
+            if (on) {
+                it.equipped = true;
+                it.at = {hold:1};
+            }
+            return g.lightOf(c)?.radius ?? null;
+        }, on),
+        at = [[2, 0], [5, 0], [9, 0]];
+    await worn(null);
+    const without = await bright(page, at, {light:0.4});
+    expect(await worn(false)).toBe(null);
+    expect(await bright(page, at, {light:0.4})).toEqual(without);
+    expect(await worn(true)).toBe(readData('items.json5', {real:true}).items.lantern.glow.radius);
+    const lit = await bright(page, at, {light:0.4});
+    expect(lit[0]).toBeGreaterThan(without[0] + 40);
+    expect(lit[1]).toBeGreaterThan(without[1] + 5);
+    expect(lit[0] - without[0]).toBeGreaterThan(lit[1] - without[1]);
+    expect(lit[2]).toBe(without[2]);
+    // (Steady: the board isn't drawn again and again for it)
+    expect(await page.evaluate(() => {
+        hc.cfg.ANIM.on = true;
+        hc.view.render(2000);
+        return hc.renderKit.turning.glow;
+    })).toBe(false);
+});
+
+test('lava isn\'t dark itself, and lights what\'s round it, less further off', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const at = [[4, 0], [6, 0], [-6, 0]],
+        // (So much of it that it covers its cell)
+        pour = () => page.evaluate(() => {
+            const g = hc.app.game;
+            for (const {x, y} of hc.hex.disk(4, 0, 1)) {
+                g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{lava:50000}, still:true, top:0}));
+            }
+        }),
+        before = await bright(page, at, {light:0.4});
+    await pour();
+    const day = await bright(page, at), dark = await bright(page, at, {light:0.4});
+    expect(Math.abs(dark[0] - day[0])).toBeLessThan(6);
+    expect(dark[1]).toBeGreaterThan(before[1] + 30);
+    expect(dark[2]).toBe(before[2]);
+});
+
+test('every map\'s light is from 0 to 1, the town\'s day', () => {
+    for (const {id} of readData('init.json5', {real:true}).maps) {
+        const {light = 1} = readData('gamemap/' + id + '.json5', {real:true});
+        expect(light, id).toBeGreaterThan(0);
+        expect(light, id).toBeLessThanOrEqual(1);
+        if (id === 'town') expect(light).toBe(1);
+    }
+});
+
+test('a brazier glows; a fixture\'s glow can be steady', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await putFixture(page, 2, 0, 'brazier');
+    await putFixture(page, 3, 0, 'font');
+    await putFixture(page, 4, 0, 'choking_puffball');
+    const r = await page.evaluate(() => [2, 3, 4].map(x => {
+        const g = hc.app.game, glow = g.glowOf(g.fixtureAt(x, 0));
+        return glow && glow.steady;
+    }));
+    expect(r).toEqual([false, true, null]);
+});
+
+test('a piece\'s token stands as tall as it is, leaning away from the middle of the view, lower prone; the pointer finds the piece on all of it', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, out = {},
+            token = p => {
+                const {x, y, r, fx, fy, fr} = V.tokens.find(q => q.p === p);
+                return {x, y, r, fx, fy, fr, lean:Math.hypot(x - fx, y - fy)};
+            },
+            show = () => {
+                g.world.changed();
+                V.render(1000);
+            };
+        V.follow(false);
+        V.panTo(...hc.hex.center(0, 0), false, 60);
+        V.stopPan();
+        const ogre = g.addPiece('core', 'enemy', 7, 0, null, 'ogre'), kobold = g.addPiece('core', 'enemy', -7, 0, null, 'kobold');
+        g.piecesMoved();
+        show();
+        const a = token(ogre), b = token(kobold);
+        out.heights = [g.heightOf(ogre), g.heightOf(kobold)];
+        out.leans = [a.lean, b.lean];
+        out.away = [a.x > a.fx, b.x < b.fx, a.r > a.fr];
+        // (Its foot's in the middle of its cell; its top reaches over the next one)
+        const [cx, cy] = V.cellCenter(7, 0);
+        out.foot = [a.fx - cx, a.fy - cy].map(Math.abs);
+        out.found = [[a.x + a.r * 0.9, a.y], [(a.x + a.fx) / 2, a.y], [a.fx, a.fy]].map(p => V.cellAt(...p)).map(c => [c.x, c.y]);
+        out.past = V.tokenAt(a.x + a.r + 2, a.y);
+        g.goProne(ogre);
+        show();
+        out.prone = token(ogre).lean;
+        return out;
+    });
+    expect(r.heights[0]).toBeGreaterThan(r.heights[1]);
+    expect(r.leans[0]).toBeGreaterThan(2 * r.leans[1]);
+    expect(r.away).toEqual([true, true, true]);
+    for (const d of r.foot) expect(d).toBeLessThan(0.5);
+    expect(r.found).toEqual([[7, 0], [7, 0], [7, 0]]);
+    expect(r.past).toBe(null);
+    expect(r.prone).toBeLessThan(r.leans[0] / 2);
+});

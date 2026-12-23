@@ -303,6 +303,16 @@
                 (deep === null || (nonNeg(deep) && deep > full)) ? {color, opacity, full, deep} : undefined;
         },
         
+        /*  The light an item gives off as the data has it (see items.json5: glow), {color (any
+            CSS color), radius (m, above 0), strength}; null for none; or undefined if it isn't
+            one. */
+        parseGlow = v => {
+            if (v === undefined || v === null) return null;
+            if (!isObj(v)) return undefined;
+            const {color, radius = 2, strength = 0.6} = v;
+            return isText(color) && !!color && nonNeg(radius) && radius > 0 && nonNeg(strength) ? {color, radius, strength} : undefined;
+        },
+        
         /*  An item kind as the data has it, made usable ({plural, material, volume,
             weight, capacity, stack, inventory}: inventory null if it holds nothing; for a
             fluid, flow, film and evaporates, and a loose material, soaks: see Flow.js; for a
@@ -350,6 +360,7 @@
                 percent = n => Number.isFinite(n) && n >= 0 && n <= 100,
                 decay = parseDecay(entry.decay),
                 spill = parseSpill(entry.spill, entry.fluid === true),
+                glow = parseGlow(entry.glow),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
@@ -445,6 +456,7 @@
                     ['evaporates', nonNeg(evaporates), 'should be ' + nonNeg.says],
                     ['soaks', nonNeg(soaks) && soaks >= 0 && soaks <= 1, 'should be a number from 0 to 1'],
                     ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid'],
+                    ['glow', glow !== undefined, 'should be {color, radius (m, above 0), strength}'],
                     ['value', value === null || nonNeg(value), 'should be ' + nonNeg.says],
                     ['slip', percent(slip) && (!slip || fluid === true), 'should be a chance (0 to 100), on a fluid'],
                     ...[['wetSlip', wetSlip, percent], ['slipDepth', slipDepth, nonNeg]].map(([k, v, ok]) =>
@@ -461,7 +473,7 @@
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                flow, film, evaporates, soaks, spill, value, slip, wetSlip, slipDepth, solubility, crust,
+                flow, film, evaporates, soaks, spill, glow, value, slip, wetSlip, slipDepth, solubility, crust,
                 residue:residue && {kind:residue.kind, share:residue.share}, innate,
                 equipsInto, slots:slots && {...slots}, sizes:sizes && [...sizes], role, parts:parts ?? [],
                 hands:equipsInto.filter(alts => alts.includes(pkg.Slots.HOLD)).length

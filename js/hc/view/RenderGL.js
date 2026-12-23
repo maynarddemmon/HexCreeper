@@ -56,6 +56,13 @@
         // how far above what gives it off one is, and how wide its haze is, of its radius
         GLOWS_MOST = 16,
         GLOW_UP = 0.35,
+        // The same for one lying on the ground, m; and how far up a piece it carries one, of
+        // its height
+        GLOW_LYING = 0.2, GLOW_CARRIED = 0.6,
+        HALF_SQRT3 = Math.sqrt(3) / 2, // (how far apart the rows of cells are)
+        // How far up (or down) from lava its light reaches, m; and how fast more of it's more
+        // light (see layWarmth)
+        WARM_UP = 3, WARM_MUCH = 0.35,
         HALO_WIDE = 0.8,
         
         // How many cells past the edges of the view the scene has, at least, and as a share
@@ -168,9 +175,23 @@
                 // (Even right over it, where they'd all meet in a point)
                 return mix(0.6, 0.15 + 1.1 * smoothstep(-0.5, 1.4, s), smoothstep(0.05, 0.5, length(d)));
             }
-            // What they add to color c at p, facing the way n
-            vec3 glowOn(vec3 c, vec3 p, vec3 n) {
-                vec3 sum = vec3(0.0);
+            // The lava's (see layWarmth): each cell's light there, and how high up what gives it
+            // is; where the first is, from the scene's middle, and how many there are each way
+            uniform sampler2D u_warm;
+            uniform vec4 u_warmAt;
+            vec3 warmthAt(vec3 p, vec3 n) {
+                if (u_warmAt.z < 1.0) return vec3(0.0);
+                vec2 d = p.xy + n.xy * 0.3 - u_warmAt.xy;
+                float r = d.y / ${HALF_SQRT3.toFixed(6)};
+                vec4 m = texture(u_warm, (vec2(d.x - r * 0.5, r) + 0.5) / u_warmAt.zw);
+                float up = clamp(abs(p.z - m.a) / ${WARM_UP.toFixed(2)}, 0.0, 1.0);
+                return m.rgb * (1.0 - up * up) * (1.0 - up * up);
+            }
+            // Color c at p, facing the way n, where the light there is anyway is ambient (0 to 1:
+            // its map's, see GameMap.light), in that and theirs: they bring back what the dark
+            // hides, and add their own color
+            vec3 glowOn(vec3 c, vec3 p, vec3 n, float ambient) {
+                vec3 sum = warmthAt(p, n);
                 for (int i = 0; i < u_glows; i++) {
                     vec3 d = u_glowAt[i].xyz - p;
                     float l = length(d), far = l / u_glowAt[i].w;
@@ -179,7 +200,8 @@
                     if (u_glowColor[i].a > 0.5) a *= restless(-d.xy, far);
                     sum += u_glowColor[i].rgb * a;
                 }
-                return c + sum * (0.35 + c) * (1.0 - 0.75 * c); // (less where it's light already, so it keeps its color)
+                // (Less where it's light already, so it keeps its color)
+                return c * min(vec3(1.0), ambient + 1.2 * sum) + sum * (0.35 + c) * (1.0 - 0.75 * c);
             }`,
         // The haze round a light itself: a point, as wide as it's to look, always over what's
         // behind it
@@ -227,7 +249,7 @@
             precision highp float;
             ${CAMERA}
             ${CELL_POINT.replace('CUT', 'u_eye.z')}
-            layout(location=4) in vec4 i_side;   // the color its sides are lit from; how dim it is
+            layout(location=4) in vec4 i_side;   // the color its sides are lit from; how light it is there, and whether it's out of sight (see darkByte)
             layout(location=5) in vec4 i_top;    // its top's; whether shadows fall on it
             layout(location=6) in vec4 i_line;   // its outline's
             layout(location=7) in uvec4 i_mask;  // the edges outlined, the ledges (covered by liquid: its edges highlighted, and shadowed), 1 if it has grid lines, 2 if it's covered by liquid and 4 << e if that runs on across edge e, (its shadow's strength)
@@ -314,9 +336,11 @@
                     c = mix(c, u_ledge.rgb, u_ledge.a * ledge);
                     c = mix(c, v_line.rgb, v_line.a * line);
                 }
-                c = glowOn(c, v_at, v_normal != vec2(0.0) ? vec3(v_normal, 0.0) : vec3(0.0, 0.0, 1.0));
+                // (How dark it is there, and whether it's out of sight: see darkByte)
+                float dim = step(0.5, v_side.a), ambient = (v_side.a * 255.0 - 128.0 * dim) / 127.0;
+                c = glowOn(c, v_at, v_normal != vec2(0.0) ? vec3(v_normal, 0.0) : vec3(0.0, 0.0, 1.0), ambient);
                 if (v_normal == vec2(0.0)) c = mix(c, v_mark.rgb, v_mark.a);
-                color = vec4(mix(c, u_fog.rgb, u_fog.a * v_side.a), 1.0);
+                color = vec4(mix(c, u_fog.rgb, u_fog.a * dim), 1.0);
             }`,
         CELL_SHADOW_VS = `#version 300 es
             precision highp float;
@@ -338,7 +362,7 @@
             precision highp float;
             ${CAMERA}
             layout(location=0) in vec3 a_at;
-            layout(location=1) in vec4 a_normal; // the way out of its face (x, y; z 1: a top), and how dim it is
+            layout(location=1) in vec4 a_normal; // the way out of its face (x, y; z 1: a top), and how light it is there (below 0: out of sight)
             layout(location=2) in vec4 a_color;
             layout(location=3) in vec4 a_mark;
             layout(location=4) in vec2 a_tile;   // where in the atlas (below 0: none)
@@ -383,9 +407,9 @@
                         c.rgb = mix(c.rgb, u_shadow.rgb, u_shadow.a * shadowAt(v_at + vec3(v_normal.xy * 0.02, 0.0), u_sides));
                     }
                 }
-                c.rgb = glowOn(c.rgb, v_at, v_normal.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(v_normal.xy, 0.0));
+                c.rgb = glowOn(c.rgb, v_at, v_normal.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(v_normal.xy, 0.0), abs(v_normal.w));
                 c.rgb = mix(c.rgb, v_mark.rgb, v_mark.a);
-                c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * v_normal.w);
+                c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * step(v_normal.w, 0.0));
                 color = vec4(c.rgb * c.a, c.a);
             }`,
         MESH_SHADOW_VS = `#version 300 es
@@ -593,8 +617,8 @@
                 }
                 gl.vertexAttribDivisor(at, each);
             };
-        const parts = P.parts = {it, shadowSize:0, cellBuffer:buffer(), meshBuffer:buffer(), dotBuffer:buffer(), cellShape:gl.createVertexArray(),
-            meshShape:gl.createVertexArray(), dotShape:gl.createVertexArray(), lineBuffer:buffer(), lineShape:gl.createVertexArray()};
+        const parts = P.parts = {it, shadowSize:0, warm:gl.createTexture(), cellBuffer:buffer(), meshBuffer:buffer(), tokenBuffer:buffer(), dotBuffer:buffer(), cellShape:gl.createVertexArray(),
+            meshShape:gl.createVertexArray(), tokenShape:gl.createVertexArray(), dotShape:gl.createVertexArray(), lineBuffer:buffer(), lineShape:gl.createVertexArray()};
         // (Nothing's on it yet)
         scene.key = null;
         scene.stale = true;
@@ -616,14 +640,16 @@
         attr(8, 2, gl.FLOAT, n, 56, {each});
         attr(9, 4, gl.UNSIGNED_BYTE, n, 64, {each, normal});
         
-        gl.bindVertexArray(parts.meshShape);
-        gl.bindBuffer(gl.ARRAY_BUFFER, parts.meshBuffer);
-        attr(0, 3, gl.FLOAT, MESH_BYTES, 0);
-        attr(1, 4, gl.BYTE, MESH_BYTES, 12, {normal});
-        attr(2, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 16, {normal});
-        attr(3, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 20, {normal});
-        attr(4, 2, gl.FLOAT, MESH_BYTES, 24);
-        attr(5, 1, gl.FLOAT, MESH_BYTES, 32);
+        for (const [shape, from] of [[parts.meshShape, parts.meshBuffer], [parts.tokenShape, parts.tokenBuffer]]) {
+            gl.bindVertexArray(shape);
+            gl.bindBuffer(gl.ARRAY_BUFFER, from);
+            attr(0, 3, gl.FLOAT, MESH_BYTES, 0);
+            attr(1, 4, gl.BYTE, MESH_BYTES, 12, {normal});
+            attr(2, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 16, {normal});
+            attr(3, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 20, {normal});
+            attr(4, 2, gl.FLOAT, MESH_BYTES, 24);
+            attr(5, 1, gl.FLOAT, MESH_BYTES, 32);
+        }
         
         gl.bindVertexArray(parts.dotShape);
         gl.bindBuffer(gl.ARRAY_BUFFER, parts.dotBuffer);
@@ -811,12 +837,20 @@
         solidPoints = new Points(MESH_BYTES),
         clearPoints = new Points(MESH_BYTES),
         dotPoints = new Points(DOT_BYTES),
-        linePoints = new Points(LINE_BYTES);
+        linePoints = new Points(LINE_BYTES),
+        tokenPoints = new Points(MESH_BYTES);
     
     // How strong the shadows of what the scene has are (see shadowLevels)
     const cellStrengths = new Set(), meshStrengths = new Set();
     
     // Adds triangles to a mesh: pts, [[x, y, z]...], three each, from the scene's middle
+    // How light it is where what's being added to the scene is, 0 to 1 (its map's: see build);
+    // and out of sight (dim), where the fog's over it too, not as dark
+    let ambient = 1;
+    const lightAt = dim => dim ? (1 + ambient) / 2 : ambient,
+        // Map m's (see GameMap.light), as dark as the darkness preference has it
+        ambientOf = m => 1 - (1 - (m?.light ?? 1)) * cfg.DARKNESS / 100;
+    
     const addFaces = (points, pts, {normal:[nx, ny, nz], dim, color, mark, strength = 0, at = null}) => {
         meshStrengths.add(Math.round(strength * 255));
         pts.forEach((p, i) => {
@@ -827,7 +861,7 @@
             i8[o + 12] = Math.round(nx * 127);
             i8[o + 13] = Math.round(ny * 127);
             i8[o + 14] = Math.round(nz * 127);
-            i8[o + 15] = dim ? 127 : 0;
+            i8[o + 15] = Math.max(1, Math.round(127 * lightAt(dim))) * (dim ? -1 : 1);
             for (let k = 0; k < 4; k++) {
                 b[o + 16 + k] = color[k];
                 b[o + 20 + k] = mark[k];
@@ -924,7 +958,7 @@
         const glow = game.glowOf(f);
         if (glow) {
             const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
-            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, dim, seed:f.x * 1.7 + f.y * 2.9});
+            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
     };
@@ -1064,7 +1098,68 @@
     };
     
     // (Where what's on a cell that's only there for its shadow puts what isn't drawn)
-    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[]};
+    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[]};
+    
+    // An item's light (glow: see items.json5), its own cell's middle at (x, y, z), from the
+    // scene's, where it's so light anyway (light: see ambientOf): by day, it hardly shows.
+    // Steady (a lantern's flame), so the board isn't drawn over and over for it
+    const glowAt = ({color, radius, strength}, light, x, y, z, dim = false) => ({
+        x, y, z, radius, color:rgb(dataColor(color, '--solid')).slice(0, 3).map(v => v * strength * Math.min(1, 0.2 + 2.5 * (1 - light))), restless:false, steady:true, dim, seed:0
+    });
+    
+    /*  Lays the light the lava in the scene gives off (Maynard, 12-22; or any fluid with a
+        glow: see items.json5) on a small picture, a pixel a cell, for the shaders (see
+        GLOW_LIGHT: warmthAt), however much of it there is: warm, its cells ([{x, y, z,
+        share (how much of it it covers), glow}]). Each lights those within its radius, less
+        further off, more of it more, up to its strength (so a lake's shore isn't many times
+        a pool's). From about (mx, my), world. Returns where the picture is: [x, y (its first
+        pixel, from there), how many across, down], 0 across without any. */
+    const layWarmth = (warm, mx, my) => {
+        if (!warm.length) return [0, 0, 0, 0];
+        const past = Math.ceil(Math.max(...warm.map(q => q.glow.radius))) + 2,
+            [x0, x1, y0, y1] = ['x', 'y'].flatMap(k => [Math.min(...warm.map(q => q[k])) - past, Math.max(...warm.map(q => q[k])) + past]),
+            w = x1 - x0 + 1, h = y1 - y0 + 1, it = new Float32Array(4 * w * h), sums = new Float32Array(2 * w * h),
+            // (How much each cell round one gets, by its kind)
+            rounds = new Map(), {gl} = S.it;
+        for (const {x, y, z, share, glow} of warm) {
+            let round = rounds.get(glow);
+            if (!round) {
+                const n = Math.ceil(glow.radius) + 1;
+                rounds.set(glow, round = {
+                    color:rgb(dataColor(glow.color, '--solid')).map(v => v * glow.strength),
+                    cells:pkg.hex.disk(0, 0, n).map(c => {
+                        const far = Math.min(1, Math.hypot(...pkg.hex.center(c.x, c.y)) / glow.radius);
+                        return [c.x, c.y, (1 - far * far) ** 2];
+                    })
+                });
+            }
+            for (const [dx, dy, near] of round.cells) {
+                const i = (y + dy - y0) * w + x + dx - x0, much = near * share,
+                    // (How high it is counts just past where it reaches too: it's read between
+                    // pixels)
+                    counts = much + 1e-4;
+                for (let c = 0; c < 3; c++) it[4 * i + c] += much * round.color[c];
+                it[4 * i + 3] += counts * z;
+                sums[2 * i] += much;
+                sums[2 * i + 1] += counts;
+            }
+        }
+        for (let i = 0; i < w * h; i++) {
+            const much = sums[2 * i], k = much ? (1 - Math.exp(-WARM_MUCH * much)) / much : 0;
+            for (let c = 0; c < 3; c++) it[4 * i + c] *= k;
+            if (sums[2 * i + 1]) it[4 * i + 3] /= sums[2 * i + 1];
+        }
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, partsOf().warm);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, it);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        for (const [name, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
+            gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + name], gl[v]);
+        }
+        const [ox, oy] = pkg.hex.center(x0, y0);
+        return [ox - mx, oy - my, w, h];
+    };
     
     /*  Makes the scene: those of cells ([{x, y}]) you know of, each where it's seen (through a
         bridge, where that is: portal, see Render.windowsNow), with what's on it and its marks
@@ -1080,7 +1175,7 @@
         const sight = game.cellsInSight(),
             seen = game.gameMap.seenCells,
             fogOn = !!sight,
-            out = {prisms:[], bars:[], flows:[], turning:[], glows:[]},
+            out = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[]},
             grid = cam.size >= GRID_MIN_SIZE,
             stepper = game.getPlayerCore() ?? null,
             stepHeight = game.stepHeightOf(stepper),
@@ -1094,7 +1189,7 @@
                 if (!v) {
                     const plain = game.baseSurface(map), {visitedQuads:visited, quads} = map.tileGenerator, [fx, fy] = map.origin;
                     maps.set(map, v = {
-                        plain, floor:dataColor(plain?.fillColor, '--bg'),
+                        light:ambientOf(map), plain, floor:dataColor(plain?.fillColor, '--bg'),
                         tinted:(x, y) => !!visited?.size && visited.has(K.quadKey(quads, x - fx, y - fy))
                     });
                 }
@@ -1137,7 +1232,7 @@
                 k = pkg.cellKey(x, y);
             if (fogOn && !seen.has(k)) continue;
             const map = mapOf(x, y),
-                {plain, floor, tinted:visited} = shared(map),
+                {light, plain, floor, tinted:visited} = shared(map),
                 t = game.seenTerrainAt(x, y),
                 kind = t ? map.classOf(t) : 'ground',
                 wall = kind === 'wall',
@@ -1169,6 +1264,14 @@
                 side = rgbaOf(K.topColor(under ? floor : '', tinted, own, alpha, lies, 0)),
                 bare = K.topColor(under ? floor : '', tinted, own, alpha, lies, tint),
                 top = full ? layered([[bare, 1], [spill.color, 1]]) : rgbaOf(bare);
+            // (What gives off light isn't dark itself; and what lies there that does)
+            const hot = spill && pkg.items.get(spill.main)?.glow;
+            ambient = hot ? Math.max(light, spill.cover) : light;
+            if (hot) out.warm.push({x:dx0, y:dy0, z:zTop, share:spill.cover, glow:hot});
+            if (!unseen) for (const it of lying?.inventory.items ?? []) {
+                const glow = game.itemKind(it).glow;
+                if (glow) out.glows.push(glowAt(glow, light, cx, cy, zTop + GLOW_LYING, dim));
+            }
             // Its marks: the clouds over it, then its highlights
             const list = [], gases = dim ? null : game.gasAt(x, y);
             for (const [id, n] of Object.entries(gases ?? {})) {
@@ -1235,8 +1338,8 @@
                 b[o + 44 + i] = top[i];
                 b[o + 48 + i] = outline ? outline[i] : 0;
             }
-            b[o + 43] = dim ? 255 : 0;
-            b[o + 47] = wall ? 0 : 255;
+            b[o + 43] = (dim ? 128 : 0) + Math.round(127 * lightAt(dim));
+            b[o + 47] = wall || hot && full ? 0 : 255; // (no shadows on what gives off light)
             b[o + 51] = outline ? outline[3] * 255 : 0;
             b[o + 52] = edges;
             b[o + 53] = ledges;
@@ -1271,6 +1374,7 @@
                 zHigh = Math.max(zHigh, z + Math.max(0, game.fixtureHeight(fixture) || 0));
             }
         }
+        ambient = 1;
         for (const list of Object.values(UNSEEN)) list.length = 0;
         // (The rings on open altars: each a tile on its top)
         for (const q of out.turning) if (q.f) addRings(q);
@@ -1299,6 +1403,7 @@
             gl.bufferData(gl.ARRAY_BUFFER, solidBytes.length + clearBytes.length, gl.DYNAMIC_DRAW);
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, solidBytes);
             gl.bufferSubData(gl.ARRAY_BUFFER, solidBytes.length, clearBytes);
+            out.warmAt = layWarmth(out.warm, mx, my);
         }
         Object.assign(scene, out, {
             key, x:mx, y:my, shown:before ?? shownNow(), cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n, lines:linePoints.n, portal, taken,
@@ -1310,6 +1415,25 @@
     const ringsTile = ({f, kind}) => tileFor('rings' + pkg.cellKey(f.x, f.y), f.x, f.y, cellZ(f.x, f.y), null,
             (c, sx, sy, s) => K.drawPortal([sx, sy], s, kind.size)),
         addRings = q => layTile(ringsTile(q), q.cx, q.cy, q.z, q.dim, NO_MARK);
+    
+    /*  The pieces' tokens (see Render.standing), as meshes, for the shadows they cast: they're
+        drawn over it all themselves, wherever they are, on the canvas (see Render.js), so
+        they're only in the light's picture (Maynard, 12-22). */
+    const TOKEN_SIDES = 12, TOKEN_LOOK = {dim:false, color:NO_MARK, mark:NO_MARK, strength:1},
+        layTokens = tokens => {
+            tokenPoints.n = 0;
+            for (const {x, y, z, h, r} of tokens) {
+                const round = Array.from({length:TOKEN_SIDES}, (_, i) => {
+                    const a = 2 * Math.PI * i / TOKEN_SIDES;
+                    return [x - scene.x + r * Math.cos(a), y - scene.y + r * Math.sin(a)];
+                });
+                round.forEach(([ax, ay], i) => {
+                    const [bx, by] = round[(i + 1) % TOKEN_SIDES];
+                    addFaces(tokenPoints, [[ax, ay, z + h], [ax, ay, z], [bx, by, z + h], [bx, by, z + h], [ax, ay, z], [bx, by, z],
+                        [x - scene.x, y - scene.y, z + h], [ax, ay, z + h], [bx, by, z + h]], {...TOKEN_LOOK, normal:[0, 0, 1]});
+                });
+            }
+        };
     
     /*  Bubbles drifting on running water, at time now (ms), as points, the way what runs
         through its cell goes (current: [x, y], mm a turn: see World.currents), as fast as the
@@ -1326,7 +1450,7 @@
             if (flux < BUBBLE.LEAST || z > cutZ()) continue;
             const speed = game.currentSpeed(flux, spill.depth * 1000, map);
             if (speed < BUBBLE.SLOWEST) continue;
-            const [r, g, b] = rgbaOf(spill.color).map(n => 255 + (n - 255) * BUBBLE.TINT),
+            const [r, g, b] = rgbaOf(spill.color).map(n => (255 + (n - 255) * BUBBLE.TINT) * (pkg.items.get(spill.main)?.glow ? 1 : ambientOf(map))),
                 cell = pkg.hashString(String(k)) >>> 0,
                 hash = (a, b2, c) => {
                     let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b2 + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
@@ -1359,19 +1483,21 @@
     
     /*  The scene's lights (see GLOW_LIGHT) as they are at time now (ms), those that reach
         view ([x0, y0, x1, y1], world), no more than GLOWS_MOST, the nearest the middle of
-        it first: each swelling slowly, or restless, flickering. */
-    const glowsNow = (now, [x0, y0, x1, y1]) => {
-        const near = (scene.glows ?? []).map(q => ({q, x:q.x + scene.x, y:q.y + scene.y}))
+        it first: each swelling slowly, or restless, flickering, or steady. tokens: the
+        pieces there, some with a light on them (light: see Render.standing). */
+    const glowsNow = (now, [x0, y0, x1, y1], tokens) => {
+        const carried = tokens.filter(q => q.light).map(({x, y, z, h, light, map}) => glowAt(light, ambientOf(map), x - scene.x, y - scene.y, z + h * GLOW_CARRIED)),
+            near = [...scene.glows ?? [], ...carried].map(q => ({q, x:q.x + scene.x, y:q.y + scene.y}))
             .filter(({q, x, y}) => x > x0 - q.radius && x < x1 + q.radius && y > y0 - q.radius && y < y1 + q.radius);
         if (near.length > GLOWS_MOST) {
             const far = ({x, y}) => (x - (x0 + x1) / 2) ** 2 + (y - (y0 + y1) / 2) ** 2;
             near.sort((a, b) => far(a) - far(b)).length = GLOWS_MOST;
         }
         // (What's out of sight is as it was last seen: no need to draw it again for that)
-        if (ANIM.on && P === BOARD && near.some(({q}) => !q.dim)) turning.glow = true;
+        if (ANIM.on && P === BOARD && near.some(({q}) => !q.dim && !q.steady)) turning.glow = true;
         const t = now / 1000;
         return near.map(({q}) => {
-            const k = !ANIM.on ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
+            const k = !ANIM.on || q.steady ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
                 1 + 0.13 * Math.sin(t * 1.4 + q.seed);
             return {...q, color:q.color.map(v => v * k)};
         });
@@ -1382,14 +1508,15 @@
     // one being drawn was made from the same
     const madeFrom = (...more) => [
             game.world.version, game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
-            cfg.VISION.fog, SHADOW.on, cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
+            cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
         ],
         madeSame = key => !!scene.key && key.every((q, i) => q === scene.key[i]);
     
     /*  Draws the board's terrain, what's on it and its marks at time now, on the board's
         canvas, all of it (the background too): windows, what's seen through bridges (see
-        Render.windowsNow). Returns the marks' keys it drew. */
-    const drawScene = (now, windows) => {
+        Render.windowsNow); tokens, the pieces there (see layTokens). Returns the marks' keys
+        it drew. */
+    const drawScene = (now, windows, tokens = []) => {
         if (on()) partsOf();
         const {W, H} = V,
             sight = game.cellsInSight(),
@@ -1414,14 +1541,15 @@
         if (scene.stale) V.again();
         // (Cells never seen: the background, under the fog)
         const back = rgb(dataColor(sight ? '--bg' : game.baseSurface(game.gameMap)?.fillColor || '--bg')),
-            veil = sight ? rgb(css('--fog')) : [0, 0, 0, 0];
+            veil = sight ? rgb(css('--fog')) : [0, 0, 0, 0],
+            light = ambientOf(game.gameMap);
         if (!S.it) {
             sayWhy('board-no-webgl');
             return NO_MARKS;
         }
         paint(now, {
-            view:viewRect(), w:W, h:H, texels:Math.max(W, H) * V.dpr > 1600 ? 4096 : 2048,
-            back:[...[0, 1, 2].map(i => back[i] + (veil[i] - back[i]) * veil[3]), 1]
+            tokens, view:viewRect(), w:W, h:H, texels:Math.max(W, H) * V.dpr > 1600 ? 4096 : 2048,
+            back:[...[0, 1, 2].map(i => light * (back[i] + (veil[i] - back[i]) * veil[3])), 1]
         });
         V.ctx.drawImage(S.it.canvas, 0, 0, W, H);
         drawBars(V.ctx);
@@ -1431,7 +1559,7 @@
     /*  Draws the Inventory's hexes (Maynard, 12-21): cells ([{x, y}]), their terrain and
         what's on them, on the canvas context c, the camera set over them (in View.drawInto:
         see Render.renderCells). Nothing round them, but the shadows of what's there. */
-    const drawCells = (c, cells, now) => {
+    const drawCells = (c, cells, now, tokens = []) => {
         if (!on()) return;
         try {
             drawingOf(CELLS, () => {
@@ -1457,7 +1585,7 @@
                     left = m.a * V.W / 2 + m.e - half, top = m.d * V.H / 2 + m.f - half,
                     [ax, ay] = [Math.round(left), Math.round(top)];
                 paint(now, {
-                    view:[cam.x - r, cam.y - r, cam.x + r, cam.y + r], w:px / dpr, h:px / dpr, texels:2048, back:[0, 0, 0, 0],
+                    tokens, view:[cam.x - r, cam.y - r, cam.x + r, cam.y + r], w:px / dpr, h:px / dpr, texels:2048, back:[0, 0, 0, 0],
                     shift:[(left - ax) / half, (ay - top) / half]
                 });
                 c.save();
@@ -1475,7 +1603,7 @@
         top left of the WebGL canvas, w by h px: view, the world it shows, [x0, y0, x1, y1];
         texels, how big its shadows' picture is; back, the color behind it all, [r, g, b, a];
         shift, how far off the middle of it the view's is, [x, y], of half of it, up. */
-    const paint = (now, {view, w:W, h:H, texels, back, shift = [0, 0]}) => {
+    const paint = (now, {tokens, view, w:W, h:H, texels, back, shift = [0, 0]}) => {
         const it = S.it, {gl, canvas} = it, parts = partsOf(), {dpr} = V;
         for (const q of scene.turning) {
             // (Turning: drawn on their tiles again)
@@ -1487,7 +1615,8 @@
             }
         }
         layBubbles(now);
-        const glows = glowsNow(now, view);
+        layTokens(tokens);
+        const glows = glowsNow(now, view, tokens);
         
         const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
         // (The board's as big as it is; the Inventory's hexes on a corner of it)
@@ -1498,7 +1627,8 @@
         const h = V.cameraHeight(), focus = focusZ(), cut = cutZ(),
             [ux, uy] = shadowDir(),
             shadow = rgb(SHADOW.color),
-            zLow = Math.min(scene.zLow, focus) - 1, zHigh = Math.max(Math.min(scene.zHigh, cut), focus) + 1,
+            tall = tokens.reduce((most, q) => Math.max(most, q.z + q.h), focus),
+            zLow = Math.min(scene.zLow, focus) - 1, zHigh = Math.max(Math.min(Math.max(scene.zHigh, tall), cut), focus) + 1,
             // (How far from the camera the nearest and farthest are, of the focus's)
             near = Math.max(0.05, 1 - (Math.min(zHigh, cut) - focus) / h - 0.02), far = 1 - (zLow - focus) / h + 0.02,
             // What the shadows' picture covers: the view, and what falls on it from outside
@@ -1520,7 +1650,7 @@
                     u_sides:cfg.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
                     u_fog:rgb(css('--fog')), u_grid:rgb(css('--grid')), u_ledge:rgb(css('--ledge')),
                     u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN],
-                    u_time:ANIM.on ? now / 1000 % 3600 : 0, ...more
+                    u_warmAt:scene.warmAt ?? [0, 0, 0, 0], u_time:ANIM.on ? now / 1000 % 3600 : 0, ...more
                 };
                 for (const [name, v] of Object.entries(all)) {
                     if (!(name in u)) continue;
@@ -1531,7 +1661,7 @@
                     }
                 }
                 if (u.u_normals) gl.uniform2fv(u.u_normals, NORMALS.flat());
-                ['u_atlas', 'u_depths'].forEach((name, i) => {if (u[name]) gl.uniform1i(u[name], i);});
+                ['u_atlas', 'u_depths', 'u_warm'].forEach((name, i) => {if (u[name]) gl.uniform1i(u[name], i);});
                 if (u.u_glows) {
                     gl.uniform1i(u.u_glows, glows.length);
                     if (glows.length) {
@@ -1571,6 +1701,14 @@
                     gl.bindVertexArray(parts.meshShape);
                     gl.drawArrays(gl.TRIANGLES, 0, scene.solids + scene.clears);
                 }
+                // (The tokens, in the strongest: the ground's there, if nothing else is)
+                if (!i && tokenPoints.n) {
+                    set(it.meshShadow, {u_level:[0, 255]});
+                    gl.bindVertexArray(parts.tokenShape);
+                    gl.bindBuffer(gl.ARRAY_BUFFER, parts.tokenBuffer);
+                    gl.bufferData(gl.ARRAY_BUFFER, tokenPoints.used(), gl.STREAM_DRAW);
+                    gl.drawArrays(gl.TRIANGLES, 0, tokenPoints.n);
+                }
             });
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         }
@@ -1578,6 +1716,8 @@
         gl.viewport(0, canvas.height - ph, pw, ph);
         gl.clearColor(...back);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, parts.warm);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, parts.depths);
         gl.activeTexture(gl.TEXTURE0);
@@ -1702,9 +1842,9 @@
         },
         
         // drawScene; if it goes wrong, the board says so, and it's made afresh next time
-        drawOrSay = (now, windows) => {
+        drawOrSay = (now, windows, tokens) => {
             try {
-                const drew = drawScene(now, windows);
+                const drew = drawScene(now, windows, tokens);
                 S.error = null;
                 return drew;
             } catch (err) {

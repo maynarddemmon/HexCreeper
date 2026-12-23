@@ -2,6 +2,8 @@
 	// The Basalt Caverns (Maynard, 12-22: the second of the three in basalt, below the Upper
 	// Basalt Caverns, basalt_caverns_1): more lava, in two streams, and more chasms. Off it,
 	// by two bridges, the Fire Caverns (fire_caverns_1).
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.5,
 	"tileGenerator":{
 		"type":"caverns",
 		// Two streams of lava, and stone bridges over them and the chasms

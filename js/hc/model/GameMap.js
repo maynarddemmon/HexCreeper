@@ -1,6 +1,6 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
     tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-    fixtures, safe}: a
+    fixtures, safe, light}: a
     map as Maps.js loads it, the parts a game keeps; or null, for a game not in one: see
     Game.NO_MAP), and what's in it now, kept with it:
         slot, origin    where it is in the world (see World, below): its cell (0, 0) is at
@@ -12,6 +12,10 @@
                         its file's over their defaults: see Settings.js, Game.rules)
         safe            its file's "safe": true, and no enemy steps or jumps into it, or
                         goes after what's there (see Movement.keptOut): the town
+        light           how light it is, 0 (dark) to 1 (daylight), its file's "light" (1 if
+                        not given): how it's drawn (see RenderGL.js, GLOW_LIGHT), what gives
+                        off light pushing back the dark. Only for looks, so far (Maynard,
+                        12-22)
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
         terrain, fixtures, ground, board, seenCells   the world's (see World): every map's
@@ -222,6 +226,7 @@
             this.id = def?.id ?? null;
             this.name = def?.name ?? null;
             this.safe = def?.safe === true; // (enemies kept out: see Movement.keptOut)
+            this.light = def?.light ?? 1;     // (how light it is)
             this.seed = null; // its own seed, or null for the game's (see Game.Maps in play)
             this.world = world;
             this.slot = slot;

@@ -473,6 +473,9 @@ test.describe('on a screen with 2 px to a CSS px', () => {
                 };
             for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
             g.world.fixtures?.clear?.();
+            // (By day, with no lantern: its light's a warm one)
+            g.gameMap.light = 1;
+            c.inventory.items = [];
             V.follow(false);
             V.panTo(...hc.hex.center(c.x, c.y), false, 135);
             V.stopPan();

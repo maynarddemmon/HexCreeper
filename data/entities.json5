@@ -536,6 +536,7 @@
 				{"kind":"mushroom_jerky", "count":3},
 				"belt_pouch",
 				{"kind":"rag", "count":[1, 3]},
+				"lantern",
 				{"kind":"gold_coin", "count":[30, 50]}
 			]
 		},

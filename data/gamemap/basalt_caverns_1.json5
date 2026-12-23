@@ -2,6 +2,8 @@
 	// The Upper Basalt Caverns (Maynard, 12-22: the fourth of the caverns under the town, below
 	// the Lower Caverns, caverns_3; the first of three in basalt): old lava, cooled into
 	// columns, with a river of it still running through.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.55,
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream of lava, down to a chasm, and stone bridges over it and the chasms (wood

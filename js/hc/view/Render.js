@@ -366,6 +366,36 @@
             }
         };
     
+    /*  Piece p's token (Maynard, 12-22: a cylinder as tall as the piece is) standing at cell
+        (x, y) (fractional, on its way), where that is on the screen: {x, y, s (its top's
+        middle, and a hex's size there), foot (its foot from that: {dx, dy, k (its size, of
+        its top's)}, see PieceTypes.drawSide)}. [wx, wy], if given, is where in the world it's
+        seen (through a bridge). None of it higher than where the board's cut off. */
+    const bodyOf = (p, x, y, [wx, wy] = pkg.hex.center(x, y)) => {
+        const z = V.pointZ(x, y), zt = Math.max(z, Math.min(cutZ(), z + game.heightOf(p))),
+            [fx, fy] = worldToScreen(wx, wy, z), [tx, ty] = worldToScreen(wx, wy, zt);
+        return {x:tx, y:ty, s:cam.size * scaleAt(zt), foot:{dx:fx - tx, dy:fy - ty, k:scaleAt(z) / scaleAt(zt)}};
+    };
+    
+    /*  Piece p's token as the WebGL board has it (see RenderGL.js, for its shadow), standing
+        at cell (x, y), seen (dx, dy) cells from there (through a bridge): {x, y (world), z,
+        h (meters), r, light (what it carries gives off: see Equipment.lightOf), map (the
+        one it's in)}. */
+    const standing = (p, x, y, dx = 0, dy = 0) => {
+        const [wx, wy] = pkg.hex.center(x + dx, y + dy);
+        return {x:wx, y:wy, z:V.pointZ(x, y), h:game.heightOf(p), r:tokenRadius(p), light:game.lightOf(p), map:game.mapAt(p.x, p.y)};
+    };
+    
+    // How big piece p's token is round, of a cell
+    const tokenRadius = p => PIECE_R + (p.id === game.playerCoreId ? CORE_BORDER : 0);
+    
+    // Pieces (by place(p), {x, y}), those furthest from the middle of the view first: a token
+    // leans out from there, over what's behind it
+    const farFirst = (pieces, place) => pieces.map(p => {
+        const [wx, wy] = pkg.hex.center(place(p).x, place(p).y);
+        return {p, d:(wx - cam.x) ** 2 + (wy - cam.y) ** 2};
+    }).sort((a, b) => b.d - a.d).map(({p}) => p);
+    
     /*  How far cell c, at (sx, sy) on the screen, is from the board as you see it (see
         BOARD_INSET_TOP...), in hexes, give or take: from the cell at the edge of it nearest
         (sx, sy) on the screen, some of which you can see; where the other side of a bridge
@@ -386,6 +416,7 @@
         V.rafPending = false;
         turning.on = turning.bubbles = turning.glow = false;
         V.effectHits = []; // (see drawEffects)
+        V.tokens = [];     // (see View.tokenAt)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
         // map (see Game.getSelected); and on the piece, if it's following it (see follow)
         V.reframe();
@@ -439,12 +470,14 @@
             const marks = V.marks;
             V.marks = new Map();
             try {
-                pkg.glBoard.drawCells(c, cells.filter(q => !sight || game.gameMap.seenCells.has(game.key(q.x, q.y))), now);
-                for (const p of game.nearPieces()) {
-                    if (!there.has(game.key(p.x, p.y)) || (p.owner !== 'player' && !game.over && !inSight(p.x, p.y))) continue;
-                    const [sx, sy] = cellCenter(p.x, p.y);
-                    PIECE_TYPES[p.type].draw(c, sx, sy, size * V.pointScale(p.x, p.y), p, {
-                        root:p.id === game.playerCoreId, spent:p.owner === 'player' && !game.canMove(p)
+                const pieces = farFirst(game.nearPieces().filter(p => there.has(game.key(p.x, p.y)) &&
+                    (p.owner === 'player' || game.over || inSight(p.x, p.y))), p => p);
+                pkg.glBoard.drawCells(c, cells.filter(q => !sight || game.gameMap.seenCells.has(game.key(q.x, q.y))), now,
+                    pieces.map(p => standing(p, p.x, p.y)));
+                for (const p of pieces) {
+                    const b = bodyOf(p, p.x, p.y);
+                    PIECE_TYPES[p.type].draw(c, b.x, b.y, b.s, p, {
+                        foot:b.foot, root:p.id === game.playerCoreId, spent:p.owner === 'player' && !game.canMove(p)
                     });
                 }
             } finally {
@@ -646,7 +679,18 @@
         }
         
         // The terrain, with what's on each cell and its marks, that seen through bridges too
-        if (!win) glMarks = pkg.glBoard.drawScene(now, windowsNow());
+        if (!win) {
+            const {portal, portalFrom} = windowsNow(), tokens = [];
+            for (const p of game.nearPieces()) {
+                const place = placeOf(p), k = game.key(p.x, p.y), here = portalFrom.get(k);
+                if (!place.seen || !here && (portal.has(k) || game.mapAt(p.x, p.y) !== game.gameMap)) continue;
+                const [x, y] = place.cross ? [p.x, p.y] : [place.x, place.y],
+                    token = standing(p, x, y, here ? here[0] - p.x : 0, here ? here[1] - p.y : 0);
+                // (Going through a bridge, its light's there already, but no shadow)
+                tokens.push(place.cross ? {...token, r:0} : token);
+            }
+            glMarks = pkg.glBoard.drawScene(now, windowsNow(), tokens);
+        }
         for (const k of glMarks) V.marks.delete(k);
         // (The marks on cells it didn't draw, as they are)
         const unmarked = V.marks;
@@ -798,14 +842,13 @@
         
         // Ghost preview of a group move
         // (Pieces, ghosts and what's drawn on them are as big as a hex is on the top they're
-        // on, and between two cells, between: see View.pointScale. Over everything, so a
-        // wall in front doesn't hide them: sight says what's seen.)
+        // on, and between two cells, between: see bodyOf. Over everything, so a wall in front
+        // doesn't hide them: sight says what's seen.)
         if (ghost) {
             for (const [id, x, y] of ghost) {
-                const g = game.pieces.get(id),
-                    [sx, sy] = cellCenter(x, y);
-                PIECE_TYPES[g.type].draw(ctx, sx, sy, s * V.pointScale(x, y), g,
-                    {ghost:true, hl:true, root:g.id === game.playerCoreId});
+                const g = game.pieces.get(id), b = bodyOf(g, x, y);
+                PIECE_TYPES[g.type].draw(ctx, b.x, b.y, b.s, g,
+                    {foot:b.foot, ghost:true, hl:true, root:g.id === game.playerCoreId});
             }
         }
         
@@ -813,14 +856,14 @@
         for (const f of game.effects) {
             const p = f.piece;
             if (p && now < f.t0 && !game.pieces.has(p.id) && inView(p.x, p.y) && (p.owner === 'player' || inSight(p.x, p.y))) {
-                const [sx, sy] = cellCenter(p.x, p.y);
-                PIECE_TYPES[p.type].draw(ctx, sx, sy, s * V.pointScale(p.x, p.y), p, {root:p.id === game.playerCoreId});
+                const b = bodyOf(p, p.x, p.y);
+                PIECE_TYPES[p.type].draw(ctx, b.x, b.y, b.s, p, {foot:b.foot, root:p.id === game.playerCoreId});
             }
         }
         
         // Pieces, where placeOf says. (One going through a bridge, over everything after: see
         // drawCrossings.)
-        for (const p of game.nearPieces()) {
+        for (const p of farFirst(game.nearPieces(), placeOf)) {
             const place = placeOf(p);
             if (place.cross) {
                 if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{
@@ -833,10 +876,9 @@
                 continue;
             }
             if (!inView(place.x, place.y) || !place.seen) continue;
-            let [sx, sy] = cellCenter(place.x, place.y);
-            const ps = s * V.pointScale(place.x, place.y),
+            const body = bodyOf(p, place.x, place.y), {foot, s:ps} = body,
                 sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
-            let scale = place.scale;
+            let {x:sx, y:sy} = body, scale = place.scale;
             if (sp) { const a = clamp((now - sp.t0) / 250, 0, 1); scale *= 0.3 + 0.7 * a; }
             for (const f of game.effects) {
                 if (!f.bump || f.bump.from !== p) continue;
@@ -848,7 +890,7 @@
                     const k = Math.sin(age * Math.PI) * 0.28 * ps,
                         to = f.bump.to ?? f,
                         [tx, ty] = cellCenter(to.x, to.y),
-                        dx = tx - sx, dy = ty - sy,
+                        dx = tx - sx - foot.dx, dy = ty - sy - foot.dy,
                         len = Math.hypot(dx, dy) || 1;
                     sx += dx / len * k; sy += dy / len * k;
                 }
@@ -856,6 +898,7 @@
             ctx.save();
             ctx.translate(sx, sy); ctx.scale(scale, scale);
             PIECE_TYPES[p.type].draw(ctx, 0, 0, ps, p, {
+                foot,
                 selected: !placing && p.id === game.selectedId,
                 hl: !placing && selGroupIds.has(p.id),
                 root: p.id === game.playerCoreId,
@@ -863,11 +906,14 @@
                 spent: p.owner === 'player' && !game.canMove(p),
             });
             ctx.restore();
+            // (For the pointer: see View.tokenAt)
+            const r = ps * tokenRadius(p);
+            V.tokens.push({p, through:through?.id ?? null, x:sx, y:sy, r, fx:sx + foot.dx, fy:sy + foot.dy, fr:r * foot.k});
             
             const fl = flashAt.get(game.key(p.x, p.y));
             if (fl) {
                 ctx.globalAlpha = fl * 0.7; ctx.fillStyle = css('--dmg');
-                ctx.beginPath(); ctx.arc(sx, sy, ps * (PIECE_R + (p.id === game.playerCoreId ? CORE_BORDER : 0)), 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
                 ctx.globalAlpha = 1;
             }
             // (Its bars and effect icons, which reach out of its cell, after what's drawn
@@ -885,8 +931,7 @@
                     weapon && !game.isUnusable(sel, weapon) ?
                         i18n(shooting ? 'mode-shooting' : 'mode-attacking-with', game.itemName(weapon)) :
                         i18n('mode-attacking'),
-                [sx, sy] = cellCenter(sel.x, sel.y),
-                ss = s * V.pointScale(sel.x, sel.y),
+                {x:sx, y:sy, s:ss} = bodyOf(sel, sel.x, sel.y),
                 size = Math.max(12, ss * 0.28);
             ctx.font = `600 ${size}px ui-sans-serif, system-ui, sans-serif`;
             ctx.textAlign = 'center';
@@ -907,8 +952,10 @@
             const m = f.missile,
                 age = m ? (now - f.t0) / f.dur : -1;
             if (age < 0 || age >= 1 || !(inSight(f.x, f.y) || inSight(...m.from))) continue;
-            const [ax, ay] = cellCenter(...m.from),
-                [bx, by] = cellCenter(f.x, f.y),
+            // (From a hand's height, or so, to the middle of what it's at)
+            const over = ([x, y], up) => worldToScreen(...pkg.hex.center(x, y), Math.min(cutZ(), V.pointZ(x, y) + up)),
+                [ax, ay] = over(m.from, 1.2),
+                [bx, by] = over([f.x, f.y], 0.6),
                 spin = m.spin ? 2 * Math.PI * MISSILE.SPIN * age * f.dur / 1000 : 0;
             ctx.save();
             ctx.translate(ax + (bx - ax) * age, ay + (by - ay) * age);
@@ -936,11 +983,12 @@
         for (const f of game.effects) {
             const age = (now - f.t0) / (f.dur ?? FX_MS);
             if (age < 0 || age >= 1 || !inSight(f.x, f.y)) continue;
-            // (On the piece it follows, if it's still there, as it's drawn.)
-            const follow = game.pieces.get(f.follow),
+            // (On the piece it follows, if it's still there, as it's drawn; else over the one
+            // there, if there is one.)
+            const follow = game.pieces.get(f.follow), p = follow ?? game.pieceAt(f.x, f.y),
                 at = follow ? placeOf(follow) : f,
-                [sx, sy] = cellCenter(at.x, at.y),
-                s = cam.size * V.pointScale(at.x, at.y);
+                {x:sx, y:sy, s} = p ? bodyOf(p, at.x, at.y) :
+                    (([x, y]) => ({x, y, s:cam.size * V.pointScale(at.x, at.y)}))(cellCenter(at.x, at.y));
             if (f.text) {
                 ctx.globalAlpha = 1 - age;
                 ctx.fillStyle = css(f.color);
@@ -1156,20 +1204,16 @@
         (through a bridge, if it's seen through one: V.portalFrom) to where the one it's
         going to is, eased. */
     const drawCrossings = () => {
-        // (Where a cell is drawn, and a hex's size there: through a bridge, on the screen
-        // where it's seen, as high as it is)
-        const shownAt = ([x, y]) => {
-            const here = V.portalFrom?.get(game.key(x, y)),
-                z = cellZ(x, y);
-            return here ? [...worldToScreen(...pkg.hex.center(...here), z), cam.size * scaleAt(z)] :
-                [...cellCenter(x, y), cam.size * scaleAt(z)];
+        // (Its token at a cell: through a bridge, where that's seen, as high as it is)
+        const shownAt = (p, [x, y]) => {
+            const here = V.portalFrom?.get(game.key(x, y));
+            return bodyOf(p, x, y, pkg.hex.center(...here ?? [x, y]));
         };
         for (const {p, place:{cross:{from, to, e}}, opts} of crossings.values()) {
-            const [ax, ay, as] = shownAt(from), [bx, by, bs] = shownAt(to),
-                sx = ax + (bx - ax) * e,
-                sy = ay + (by - ay) * e,
-                s = as + (bs - as) * e;
-            PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p, opts);
+            const a = shownAt(p, from), b = shownAt(p, to), mix = (v, w) => v + (w - v) * e,
+                sx = mix(a.x, b.x), sy = mix(a.y, b.y), s = mix(a.s, b.s);
+            PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p,
+                {...opts, foot:{dx:mix(a.foot.dx, b.foot.dx), dy:mix(a.foot.dy, b.foot.dy), k:mix(a.foot.k, b.foot.k)}});
             if (s >= 22) {
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
@@ -1187,6 +1231,11 @@
         drawn on the board (not on a cell the other side of a bridge is drawn over) or
         through a bridge (on a cell drawn there). */
     const drawOverlays = () => {
+        // (Only the tokens that show, for the pointer: see View.tokenAt)
+        V.tokens = V.tokens.filter(({p, through}) => {
+            const k = game.key(p.x, p.y);
+            return through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
+        });
         for (const {p, sx, sy, s, through} of overlays) {
             const k = game.key(p.x, p.y),
                 shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);

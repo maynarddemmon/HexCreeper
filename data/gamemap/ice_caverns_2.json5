@@ -2,6 +2,8 @@
 	// The Ice Caverns (Maynard, 12-20: the second of the three in the ice, below the Upper
 	// Ice Caverns, ice_caverns_1): bigger, with more frozen streams and more chasms. Its
 	// tables are a first pass, to be made its own.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.7,
 	"tileGenerator":{
 		"type":"caverns",
 		"baseMix":"frost",

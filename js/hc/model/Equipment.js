@@ -25,6 +25,16 @@
             return out;
         },
         
+        /*  The light what piece p wears or holds gives off (Maynard, 12-22: a lantern on its
+            belt, or in its hand; none packed away), its kind's glow (see items.json5), the
+            furthest reaching if there's more than one, or null. Only for looks, so far. */
+        lightOf: function(p) {
+            return this.wornItems(p).reduce((most, it) => {
+                const {glow} = this.itemKind(it);
+                return glow && !(most?.radius >= glow.radius) ? glow : most;
+            }, null);
+        },
+        
         // ---- Carrying (Maynard, 12-15) ----
         // A piece has no room of its own to carry things (only the most it can carry, by
         // weight and volume: see Items.inventoryLimits): what it has it wears or holds, or

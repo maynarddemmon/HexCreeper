@@ -231,24 +231,28 @@ test('in perspective, the range\'s lines and a link range\'s outline go up and d
     expect(await lines()).toEqual({range:{loose:0, rising:2}, link:{loose:0, rising:2}});
 });
 
-test('in perspective, a piece is drawn as big as a hex is on the top it stands on', async ({page}) => {
+test('in perspective, a piece\'s top is drawn as big as a hex is that high, its foot as one is where it stands (Maynard, 12-22: tokens as tall as they are)', async ({page}) => {
     await perspective(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, core = g.getPlayerCore(),
-            type = hc.PIECE_TYPES[core.type], draw = type.draw, sizes = [];
+            type = hc.PIECE_TYPES[core.type], draw = type.draw, sizes = [], feet = [];
         // Your core 3 m up
         g.gameMap.terrain.set(g.key(core.x, core.y), g.makeTerrain(core.x, core.y, {top:30}));
         type.draw = (ctx, x, y, s, p, opts) => {
-            if (p.id === core.id) sizes.push(s);
+            if (p.id === core.id) {
+                sizes.push(s);
+                feet.push(s * opts.foot.k);
+            }
             return draw(ctx, x, y, s, p, opts);
         };
         V.render(performance.now());
         type.draw = draw;
-        return {sizes, size:V.cam.size, scale:V.scaleAt(3)};
+        return {sizes, feet, size:V.cam.size, scale:V.scaleAt(3), top:V.scaleAt(3 + g.heightOf(core))};
     });
     expect(r.scale).toBeGreaterThan(1.1);
     expect(r.sizes).toHaveLength(1);
-    expect(r.sizes[0]).toBeCloseTo(r.size * r.scale, 6);
+    expect(r.sizes[0]).toBeCloseTo(r.size * r.top, 6);
+    expect(r.feet[0]).toBeCloseTo(r.size * r.scale, 6);
 });
 
 test('in perspective, walls go up to the ceiling, cut off a fifth of the camera\'s height above the focus, lower zoomed in', async ({page}) => {

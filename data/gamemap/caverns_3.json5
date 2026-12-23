@@ -2,6 +2,8 @@
 	// The Lower Caverns (Maynard, 12-20: the third of the caverns under the town, below the
 	// Caverns, caverns_2): bigger caverns, more of them cut by chasms, the rock hot in
 	// places. Its tables are a first pass, to be made its own.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.55,
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream from up to three springs down to a chasm, or a drain (see

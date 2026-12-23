@@ -1,6 +1,8 @@
 {
 	// The Fire Caverns (Maynard, 12-22: the second of the three in the fire, below the Upper
 	// Fire Caverns, fire_caverns_1): bigger, with more lava and narrower paths.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.45,
 	"tileGenerator":{
 		"type":"caverns",
 		// Lakes of lava in most caverns (see js/hc/model/map/tile/CavernsLakes.js), and stone

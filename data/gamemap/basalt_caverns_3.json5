@@ -1,6 +1,8 @@
 {
 	// The Lower Basalt Caverns (Maynard, 12-22: the last of the three in basalt, below the
 	// Basalt Caverns, basalt_caverns_2): the widest, split by chasms, lava in most of them.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.45,
 	"tileGenerator":{
 		"type":"caverns",
 		// Two streams of lava, wider, and stone bridges over them and the chasms

@@ -8,6 +8,8 @@
 	// caverns to another, through here. Laid out by hand (see
 	// js/hc/model/map/tile/LayoutTileGenerator.js), its floor as high as the door at the
 	// stair's foot in the town (-6.9 m), its ceiling 3 m over that.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.5,
 	"tileGenerator":{
 		"type":"layout", "baseSolid":"stone_wall", "bottom":-13, "ceiling":-3.9,
 		"layout":{

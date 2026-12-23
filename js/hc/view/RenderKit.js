@@ -173,6 +173,16 @@
             return v;
         },
         
+        /*  Color c (any CSS color) as a side facing the way (nx, ny) (a unit vector on the
+            board) is in the light: as RenderGL.js's sideOf has the board's. */
+        sideColor = (c, nx, ny) => {
+            const [r, g, b, a] = rgbaOf(c), [ux, uy] = shadowDir(),
+                lit = -(nx * ux + ny * uy),
+                [to, f] = lit > 0 ? [255, 0.3 * lit] : [0, 0.45 * -lit],
+                tone = v => Math.round(v * 0.85 + (to - v * 0.85) * f);
+            return `rgba(${tone(r)},${tone(g)},${tone(b)},${a})`;
+        },
+        
         // A hex's size, in px, on cell (x, y)'s top, as it's drawn (bigger the higher, in
         // perspective: see View.scaleAt), for what's drawn on it.
         sizeAt = (x, y) => cam.size * scaleAt(cellZ(x, y)),
@@ -208,6 +218,6 @@
     // (What the other files of the board's drawing use: see pkg.renderKit)
     pkg.renderKit = {
         FOG_DIM, dataColor, iconPath, solidFillAlpha, shadowDir, CORNERS, NORMALS, HEX_RADIUS,
-        HEX_APOTHEM, HEX_AREA, hullOf, polyArea, cutToHex, rgbaOf, sizeAt, turning, addPoly
+        HEX_APOTHEM, HEX_AREA, hullOf, polyArea, cutToHex, rgbaOf, sideColor, sizeAt, turning, addPoly
     };
 })(hc);

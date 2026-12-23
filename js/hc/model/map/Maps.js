@@ -596,6 +596,9 @@
                     // (Whether enemies are kept out: see GameMap.safe)
                     safe:data.safe === undefined ? false :
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
+                    // (How light it is: see GameMap.light)
+                    light:data.light === undefined ? 1 : Number.isFinite(data.light) && data.light >= 0 && data.light <= 1 ? data.light :
+                        (console.warn(where, 'light should be a number from 0 to 1'), 1),
                     // (Its own background block for characters, if it has one: else the data's)
                     character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                 };

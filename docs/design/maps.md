@@ -8,6 +8,7 @@
 - A map file has:
   - `"tileGenerator":{"type":..., ...attrs}`, `"spawnGenerator":{"type":..., ...attrs}` and `"enemyAI":{"type":..., ...attrs}` (all required): the components that make its tiles and its enemies and play the enemies' turn (see [Map components](map-components.md)), by the names they're registered under, and values for their attrs. A map naming a type that isn't registered, or without one of them, isn't loaded ("Bad map" in the console; the Maps dialog says it couldn't be loaded).
   - `"rules":{id:value}` (optional): gameplay values in place of their defaults (see [Settings](settings.md)), for a game that starts in it: every map in a game has the game's rules, its first map's (Maynard, 12-11); a map reached from it that has its own, they're left out, with a warning (`Game.makeMap`).
+  - `"light"` (optional, 1): how light it is, 0 to 1 (see [The board in WebGL](webgl-board.md), Darkness; Maynard, 12-22): the caverns 0.7 down to 0.55, the ice's 0.75 to 0.65, the basalt's 0.55 to 0.45, the fire's 0.5 to 0.4, the undercroft 0.5.
   - `"goals"` and `"penalties"`, and a `"seed"` (all optional).
   
   Rules and attrs it doesn't give are at their defaults; ones that can't be used are skipped with a warning. The player never sees or changes them. A game remembers its map (its `def`: its rules and components, with the attrs the file gave) and saves it, so a saved game plays the same even if the map file changes; a saved game also keeps each component's full attrs.

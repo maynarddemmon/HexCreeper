@@ -296,6 +296,7 @@ myt.I18N.setDictionary({
 "setting-actAtOnce":"Inventory: do an action as soon as it's chosen",
 "setting-otherMapsGoals":"Show the goals of maps the selected piece isn't on",
 "setting-shadows":"Shadows",
+"setting-darkness":"Darkness of the caves (%)",
 "setting-bubbles":"Bubbles on running water",
 "setting-units":"Weights and volumes in",
 "units-metric":"kg and liters",

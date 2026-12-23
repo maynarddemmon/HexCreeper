@@ -9,7 +9,7 @@
 {
 	"rows":[
 		"# # # # # # # # # # # # #",
-		" # c . # . _ _ . # . o #",
+		" # c . # B _ _ B # . o #",
 		"# . . . # _ A _ # . . . #",
 		" # . . # . _ _ . # . . #",
 		"# . . . # . h . # . . . #",
@@ -30,6 +30,8 @@
 		// The dais, a step up, and the altar on it
 		"_":{"solid":"marble_wall", "height":0.3},
 		"A":{"solid":"marble_wall", "height":0.3, "fixture":"altar", "place":"altar"},
+		// A brazier either side of it
+		"B":{"solid":"marble_wall", "fixture":"brazier"},
 		// Hidden traps, on half of them
 		"^":{"solid":"marble_wall", "fixture":"trap", "chance":50},
 		// Its keepers: goblins in the hall, and, more often than not, a hobgoblin before the
