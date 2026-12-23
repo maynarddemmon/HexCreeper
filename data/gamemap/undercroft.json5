@@ -21,6 +21,7 @@
 				".":{"height":-6.9},
 				"*":{"height":-6.5},
 				",":{"height":-6.1},
+				"~":{"surface":"pool", "height":-7.3},
 				// the way in from the town, at the stair's foot: a level bridge, 1 long
 				"S":{"height":-6.9, "place":"stair"},
 				// where a game played here starts (for testing), in the hall of altars
@@ -28,7 +29,6 @@
 				// cabinets and tables, in the cellars and the store room
 				"K":{"height":-6.9, "fixture":"cabinet"},
 				"T":{"height":-6.9, "fixture":"table"},
-				"h":{"height":-6.9, "fixture":"table"},
 				// where the altars are (see fixtures): the Upper Caverns', the Caverns' and the
 				// Lower Caverns', then the three Basalt Caverns' (Maynard, 12-22)
 				"a":{"height":-6.1, "place":"altar_caverns_1"},
@@ -40,24 +40,25 @@
 				// ...and the three Obsidian Passages' (Maynard, 12-23)
 				"g":{"height":-6.1, "place":"altar_obsidian_passages_1"},
 				"i":{"height":-6.1, "place":"altar_obsidian_passages_2"},
-				"j":{"height":-6.1, "place":"altar_obsidian_passages_3"}
+				"j":{"height":-6.1, "place":"altar_obsidian_passages_3"},
+				"X":{"height":-6.1, "fixture":"creeper_fissure", "chance":100}
 			},
 			"rows":[
-				"# # # # # # # # # # # # # # # # # # # # # # # # # #",
-				" # # # # # # # # # # . . . . # # # # # . . # # # # #",
-				"# # K . . . . . # # . . . . # # # # # . # . # d # #",
-				" # # . . . . . T # # . . . h # # # . . . . . * , e #",
-				"# # . . . . . . # # . . . . # # # . . . # . * , g #",
-				" # # . . . . # # # # # . # # # # # . . . . . * , f #",
-				"# # # # # . # . . . # . # # # # # . # . # . * , # #",
-				" S . . . . . . # # . . # # # # . . . . . @ . * , i #",
-				"# # # # . # # # # # # . # # # . # . # . # . * , # #",
-				" # # # # . # # # # # # . . . . # # . . . . . * , c #",
-				"# # . . . . . . # # # # # . # # # . . . # . * , j #",
-				" # # . . . . . h # # . . # . # # # . . . . . * , b #",
-				"# # # K . . . . . . . . . . . . # # # . # . # a # #",
-				" # # # # # # # # # # # . . . . K # # # . . # # # # #",
-				"# # # # # # # # # # # # # # # # # # # # # # # # # #"
+				"# # # # # # # # # # # # # # # # # # # # # #",
+				" # # # # # # # # # # . . . . # # # # # ~ ~ # # # # # # # #",
+				"# # . . . . . . # # . . T . # # * * # ~ ~ ~ # d # # # # , # #",
+				" # # . . . T . . # # . . . . # . # * . ~ # * , , e # , , , , #",
+				"# # . . . . . . # # . . . . # . # * . . * # , , , # # , * , #",
+				" # # . . . . # # # # # . # # # # # . . . # * , , f # , , . , #",
+				"# # # # # . # . . . # . # # # # # . # . . # * * # # # # . # #",
+				" S . . . . . . # # . . # # # # . . . . . @ * * * . . . . #",
+				"# # # # . # # # # # # . # # # . # ~ # . . # * * # # # # . # #",
+				" # # # # . # # # # # # . . . . # # ~ ~ . # * , , c # g , . , #",
+				"# # # . . . . . # # # # # . # # # * . . * # , , , # # , * , #",
+				" # # . . . . . . # # . . # . # # # * . ~ # * , , b # i , , , #",
+				"# # # . . T . . . . . # . . . . # # # . ~ ~ # a # # # # j # #",
+				" # # # . . . . . . # # . . . . K # X . ~ ~ # # # # # # # #",
+				"# # # # # # # # # # # # # # # # # # # # # #"
 			]
 		}
 	},
