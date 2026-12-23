@@ -27,7 +27,12 @@
                    weapon's (it replaces the piece's own too; 0 if not given); armor: what
                    it adds to the piece's (0 if not given); cost: the action points
                    equipping it (or unequipping it) takes, in place of the equipCost
-                   rule's (at least 0.1). One that's equipped doesn't stack.
+                   rule's (at least 0.1); skills: what it adds to the value of each of its
+                   piece's skills, by id (see Skills.gearBonus); grip: how it holds the
+                   ground (crampons: Maynard, 12-22; see Prone.gripOf), {slip (what it
+                   multiplies the chance to slip by), moveCost (what it multiplies a step's
+                   cost by, but onto ice: a surface that's icy)}. One that's equipped
+                   doesn't stack.
         quench, satiates, rests  if it can be drunk or eaten: what a dose of it adds
                    to thirst, hunger and fatigue (in points: below 0 takes away; see
                    Needs.js). Each a number (for any species), or by species: {"goblin":100,
@@ -60,6 +65,10 @@
         immersion  for a fluid, what it does to a piece in it, by damage type ({"fire":[1,
                    10]}: dice, rolled once for each tenth of the piece's height in it, a part
                    of a tenth as much of a roll: see Swimming.immerse), or null
+        touch      for a fluid with an immersion, the least of a roll of it a piece on it
+                   takes at each turn's end, however thin it lies, so long as it covers its
+                   cell (its spill's full; less of it, as much less): ichor's, 0.25
+                   (Maynard, 12-22; see Heat.js); 0 if not given
         radiates   for a fluid, what it does each turn to a piece beside it, for each cell
                    of it round the piece, by damage type ({"fire":0.1}: lava's heat; see
                    Heat.js), or null
@@ -345,6 +354,7 @@
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
                 immersion = entry.immersion ?? null,
+                touch = entry.touch ?? 0,
                 radiates = entry.radiates ?? null,
                 swimmable = entry.swimmable ?? true,
                 shatters = entry.shatters ?? null,
@@ -382,6 +392,7 @@
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && pkg.Damage.isHarm(immersion)),
                         'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
+                    ['touch', nonNeg(touch) && (!touch || immersion !== null), 'should be how much of a roll, on a fluid with an immersion'],
                     ['radiates', radiates === null || (fluid === true && pkg.Damage.isHarm(radiates)),
                         'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
                     ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
@@ -446,7 +457,7 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), immersion:structuredClone(immersion), radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
+                hurts:structuredClone(hurts), immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -544,15 +555,22 @@
         isDice = v => pkg.Damage.isMap(v, natRange, {types:true}),
         isAmounts = v => pkg.Damage.isMap(v, Number.isFinite, {number:true}),
         
+        // How it holds the ground (see equip, above): {slip, moveCost}, or null for nothing
+        parseGrip = v => {
+            if (v === undefined) return null;
+            const {slip = 1, moveCost = 1} = isObj(v) ? v : {slip:null};
+            return nonNeg(slip) && slip <= 1 && nonNeg(moveCost) && moveCost >= 0.1 ? {slip, moveCost} : undefined;
+        },
+        
         /*  An item kind's equip as the data has it, made usable ({damage (or null),
-            penetration, armor, cost (or null), attacks}), or undefined if it isn't,
+            penetration, armor, cost (or null), attacks, skills (or null), grip (or null)}), or undefined if it isn't,
             saying why in at (a Problems: see Check.js). Where it's equipped is its kind's
             equipsInto (Maynard, 12-15: its old slot and hands are errors). */
         parseEquip = (v, at = check.problems()) => {
             const equip = isObj(v) ? {
                     damage:v.damage ?? null, penetration:v.penetration ?? 0,
                     armor:v.armor ?? 0, resistance:v.resistance ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
-                    requires:parseRequires(v.requires)
+                    requires:parseRequires(v.requires), skills:v.skills ?? null, grip:parseGrip(v.grip)
                 } : null;
             if (!equip) return at.bad('should be an object ({damage, armor, ...})', v), undefined;
             // (Without its kind's equipsInto, it can't be equipped, but it has what it does:
@@ -566,6 +584,9 @@
                 ['penetration', isAmounts(equip.penetration), 'should be a number, or {damage type:number}'],
                 ['armor', isAmounts(equip.armor), 'should be a number, or {damage type:number}'],
                 ['resistance', isAmounts(equip.resistance), 'should be a number, or {damage type:number}'],
+                ['skills', equip.skills === null || (isObj(equip.skills) && Object.values(equip.skills).every(Number.isFinite)),
+                    'should be {skill id:number}'],
+                ['grip', equip.grip !== undefined, 'should be {slip (0 to 1), moveCost (at least 0.1)}'],
                 ['cost', equip.cost === null || (nonNeg(equip.cost) && equip.cost > 0), 'should be a number above 0']
             ]) ? structuredClone(equip) : undefined;
         },
@@ -662,7 +683,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
@@ -1106,11 +1127,23 @@
             }
         },
         
+        /*  What item it will melt to in holder (Maynard, 12-22: ice in a flask), a liquid
+            ({kind, parts}) of so much of its decay's into: something that decays to a fluid
+            in what holds fluids (see Decayable.decaysIn, which goes in beside the liquid
+            there, if any, till it does); null if it won't. */
+        meltsTo: function(it, holder) {
+            const {decay} = this.itemKind(it),
+                fluid = decay?.into ? pkg.items.get(decay.into) : null;
+            return fluid?.fluid && !fluid.loose && this.inventoryLimits(holder).fluids && this.decaysIn(decay, holder) ?
+                {kind:pkg.liquids.LIQUID, parts:{[decay.into]:this.itemVolume(it) * decay.share}} : null;
+        },
+        
         /** @private Why item it can't go in holder whatever its limits: 'kind' (holder
             takes only some things, and it isn't one: see only, above), 'fluid' (it's a
             liquid, and holder doesn't hold fluids), 'solid' (holder holds only fluids, and
-            it isn't a liquid, nor something that dissolves in the one there), or why it
-            can't be in or join the liquid there (see Liquids.mixProblem: 'unmixable', or a
+            it isn't a liquid, nor something that dissolves in the one there, nor melts:
+            see meltsTo), or why it can't be in or join the liquid there, or what's to melt
+            there (see Liquids.mixProblem: 'unmixable', or a
             trait holder doesn't withstand, 'hot'), or ''. */
         _misfit: function(holder, it) {
             const k = this.itemKind(it),
@@ -1125,16 +1158,20 @@
             } else if (k.fluid && !limits.fluids) {
                 retval = 'fluid';
             } else if (!k.fluid && limits.fluids) {
-                retval = k.dissolves && there ? this.mixProblem(there, it, limits.withstands ?? []) : 'solid';
+                const melted = this.meltsTo(it, holder);
+                retval = melted || (k.dissolves && there) ? this.mixProblem(there, melted ?? it, limits.withstands ?? []) : 'solid';
             } else if (k.fluid) {
-                retval = this.mixProblem(there, it, limits.withstands ?? []);
+                const melting = (holder.inventory?.items ?? []).map(i => this.meltsTo(i, holder)).find(Boolean);
+                retval = this.mixProblem(there, it, limits.withstands ?? []) ||
+                    (melting ? this.mixProblem(melting, it, limits.withstands ?? []) : '');
             }
             return retval;
         },
         
         /*  How many of item it fit in holder, by each limit: {capacity, weight, volume}.
             None, if it would go in itself, or can't (see _misfit). What joins the liquid
-            there (see _joins) takes no more capacity. In a piece, by capacity, as many as
+            there (see _joins), or goes in what holds fluids at all (its liquid, and what's to
+            melt there), takes no more capacity. In a piece, by capacity, as many as
             it has room for in what it wears or holds, or hands for (Maynard, 12-15: see
             stowCount). (See fitCount, for how many fit.) */
         fitsByLimit: function(holder, it) {
@@ -1150,7 +1187,7 @@
                 loop = holder.kind !== undefined && this.holdsItem(it, holder);
             return loop || this._misfit(holder, it) ? {capacity:0, weight:0, volume:0} : {
                 capacity:piece ? this.stowCount(holder, it) :
-                    joins ? Infinity : room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
+                    joins || limits.fluids ? Infinity : room + howMany(limits.capacity - totals.capacity, k.capacity) * k.stack,
                 weight:howMany(limits.weight - totals.weight, each),
                 volume:howMany(limits.volume - totals.volume, bulk)
             };
@@ -1529,9 +1566,11 @@
             on the ground under it what it can't carry (see giveItem). What it makes may lie
             on the ground (dust, dirt, slime: a loose material or a fluid, so it only decays
             on the ground): its decay's share of its volume of that joins what lies on its
-            cell (see Terrain.addToMix; Maynard, 12-13). Says so if you can see it. */
+            cell (see Terrain.addToMix; Maynard, 12-13), or, in what holds fluids, the liquid
+            there (ice in a flask, melting: see meltsTo). Says so if you can see it. */
         decayItem: function(it, decay) {
             const {holder, top} = this.whereItem(it),
+                melted = this.meltsTo(it, holder),
                 kind = decay.into ? pkg.items.get(decay.into) : null,
                 // (What lies on the ground, a loose material or a fluid: so much of it on
                 // its cell, if it's on the ground, as it only decays there: see decaysIn)
@@ -1559,10 +1598,14 @@
                 this.unequip(thing);
                 put(thing);
             }
+            if (melted) {
+                // (Whole milliliters: at least one)
+                this.addItem(holder, this.makeLiquid(decay.into, Math.max(1, Math.round(pkg.Parts.total(melted.parts)))), true);
+            }
             if (lies > 0) this.addToMix(top.x, top.y, {[decay.into]:lies});
             if (this.gameMap.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
             if (this.inSight(top.x, top.y)) {
-                const text = into ? i18n('fx-decay-into', label, this.itemLabel(into)) :
+                const text = melted ? i18n('fx-melt', label, kind.name) : into ? i18n('fx-decay-into', label, this.itemLabel(into)) :
                     lies > 0 ? i18n('fx-decay-into', label, kind.name) : i18n('fx-decay', label);
                 this.fx(top.x, top.y, text, '--place-ink', {});
             }

@@ -224,7 +224,7 @@
                     glyph:{color:colorOf(it), icon:row.icon, text:abbr(kind.name ?? it.kind), count:it.count > 1 ? it.count : null},
                     description:kind.description ?? '',
                     // (What it resists, worn: a ring of fire)
-                    resists:pkg.Damage.describe(kind.equip?.resistance ?? null), where:whereOf(it, top, parent, title),
+                    resists:pkg.Damage.describe(kind.equip?.resistance ?? null), gear:gearText(kind.equip), where:whereOf(it, top, parent, title),
                     at:mine && it.at?.length ? [...it.at] : [], parent:parent?.id ?? top, top, mine,
                     worn:mine && !!it.equipped && !it.held && !game.inHand(it), held:mine && !!it.held,
                     inHand:mine && game.inHand(it), corpse:!mine && !!it.equipped,
@@ -235,6 +235,15 @@
                     contents:row.rows.filter(r => r.item && !(mine && r.item.at)).map(r => r.id)
                 };
             },
+            
+            /*  What equip (an item kind's) does for skills and footing, worn (crampons), in
+                words, or ''. */
+            gearText = equip => [
+                ...Object.entries(equip?.skills ?? {}).map(([id, n]) =>
+                    i18n('rag-gear-skill', pkg.skills.get(id)?.name ?? id, (n > 0 ? '+' : '') + n)),
+                equip?.grip && equip.grip.slip !== 1 ? i18n('rag-grip-slip', Math.round(100 * (1 - equip.grip.slip))) : '',
+                equip?.grip && equip.grip.moveCost !== 1 ? i18n('rag-grip-cost', equip.grip.moveCost) : ''
+            ].filter(Boolean).join(' · '),
             
             /*  What there is to show (see Ragdoll's open): {doll, hexes, items
                 (by id: see infoOf), holders (by ref: what's in each thing, each section's:

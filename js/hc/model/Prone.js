@@ -12,7 +12,8 @@
                           slipDepth deep (ice, 20 mm: the ice surface, not frost), its slip,
                           or with such a film on it too, its wetSlip;
     whichever's the more. Over a ramp's deck (a bridge), only what stands over it (see
-    Swimming.liquidOn). A piece already prone doesn't slip.
+    Swimming.liquidOn). A piece already prone doesn't slip. What it has on its feet can
+    hold better (crampons: see gripOf), for dearer steps where there's no ice.
     
     Prone (the prone effect, which lasts till the piece stands up: see Effects.js):
         - it stands up (playerStandUp) for the standUpCost rule's action points, if
@@ -64,10 +65,33 @@
         },
         
         /*  The chance (%) piece p slips stepping onto (x, y): the slipChance rule's, of its
-            slip (see slipAt) and p's stats, rounded, from 0 to 100; 0 if it's prone already. */
+            slip (see slipAt) and p's stats, times its grip's (see gripOf), rounded, from 0
+            to 100; 0 if it's prone already. */
         slipChanceAt: function(p, x, y) {
             const slip = this.isProne(p) ? 0 : this.slipAt(x, y);
-            return slip > 0 ? clamp(Math.round(this.rule('slipChance', {...this.statVars(p), slip}) || 0), 0, 100) : 0;
+            return slip > 0 ? clamp(Math.round((this.rule('slipChance', {...this.statVars(p), slip}) || 0) * this.gripOf(p).slip), 0, 100) : 0;
+        },
+        
+        /*  How piece p holds the ground, by what it wears (Maynard, 12-22: crampons; see
+            Items.js, equip: grip), unless it's broken: {slip, moveCost}, each what all it
+            wears multiplies its chance to slip, and what a step not onto ice costs it, by
+            (1, with none). */
+        gripOf: function(p) {
+            let slip = 1, moveCost = 1;
+            for (const it of p ? this.equipment(p) : []) {
+                const grip = this.itemKind(it).equip?.grip;
+                if (grip && !this.isBroken(it)) {
+                    slip *= grip.slip;
+                    moveCost *= grip.moveCost;
+                }
+            }
+            return {slip, moveCost};
+        },
+        
+        /*  What a step onto (x, y) costs a piece with grip (see gripOf) times as much for it:
+            its moveCost, but 1 onto ice (a surface that's icy), if it isn't under a bridge. */
+        gripCost: function(grip, x, y) {
+            return grip.moveCost !== 1 && !(this.surfaceAt(x, y)?.icy && !this.rampAt(x, y)) ? grip.moveCost : 1;
         },
         
         /*  Piece p has just stepped where it is (not prone before: see stepped): a roll

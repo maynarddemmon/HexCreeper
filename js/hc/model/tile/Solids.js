@@ -125,12 +125,12 @@
     }))('solid', parseSolid);
     
     // {id:{when, name, description, fillColor, moveCost, noJump, hurts, offenseAdj, defenseAdj,
-    // absorbs, tracks, mix, depth}}: when, as above (null: a hole's); noJump, whether a
+    // absorbs, icy, tracks, mix, depth}}: when, as above (null: a hole's); noJump, whether a
     // piece on it can't jump (see Movement.jumpCells); hurts, what it does each turn to a
     // piece on it, or null (ice's cold: see Heat.js); offenseAdj and defenseAdj, what a
     // piece on it adds to its accuracy and its defense (see Combat.hitChance); absorbs,
     // whether what's spilled on it soaks in, drawn as it is, not as its fluids (mud: see
-    // RenderTerrain.spillOf); tracks, a loose material a piece walking out of it carries on its
+    // RenderTerrain.spillOf); icy, whether crampons bite in it (see Prone.gripCost); tracks, a loose material a piece walking out of it carries on its
     // feet along with its liquid, as much again (mud, dirt: see Movement.pickUpTrack), or
     // null; mix and depth (meters, above 0; else null), a hole's, as above. (A when is
     // checked once the parts are known: see defineSurfaceMixes.)
@@ -138,7 +138,7 @@
         ['when', optString(f.when) && f.when !== '', 'should be a formula of the parts, if given (not "")'],
         ['fillColor', optString],
         ['moveCost', f.moveCost === undefined || (nonNeg(f.moveCost) && f.moveCost >= 0.1), 'should be a number, at least 0.1'],
-        ['noJump', optBool], ['absorbs', optBool], ['mix', optString],
+        ['noJump', optBool], ['absorbs', optBool], ['icy', optBool], ['mix', optString],
         ['tracks', pkg.check.optText],
         ['hurts', f.hurts === undefined || pkg.Damage.isHarm(f.hurts), 'should be a harm: ' + pkg.Damage.isHarm.says],
         ['offenseAdj', f.offenseAdj === undefined || Number.isFinite(f.offenseAdj), 'should be a number'],
@@ -148,7 +148,7 @@
         ? {
             when:f.when ?? null, fillColor:f.fillColor || null, moveCost:f.moveCost ?? 1,
             noJump:f.noJump ?? false, hurts:structuredClone(f.hurts ?? null), offenseAdj:f.offenseAdj ?? 0, defenseAdj:f.defenseAdj ?? 0,
-            absorbs:f.absorbs ?? false, tracks:f.tracks ?? null,
+            absorbs:f.absorbs ?? false, icy:f.icy ?? false, tracks:f.tracks ?? null,
             mix:f.mix || null, depth:f.depth ?? null
         }
         : null);

@@ -100,12 +100,12 @@
             return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
         })),
         
-        /*  How hot it is on cell (x, y), beside lava, and how cold, on ice (see Heat.js), where
+        /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor (see Heat.js), where
             a piece could stand: what each does a turn, before any resistance, a line each; ''
-            if it's neither. */
+            if it's none of them. */
         heatText = (x, y) => statusLines(...(game.isOpen(x, y) ? game.heatOn(x, y) : []).map(h => {
-            const n = h.scale * Object.values(h.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0);
-            return n > 0 ? i18n(h.cold ? 'status-cold' : 'status-heat', h.name, Math.round(n * 100) / 100) : '';
+            const n = h.scale * h.times * Object.values(h.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0);
+            return n > 0 ? i18n('status-' + h.how, h.name, Math.round(n * 100) / 100) : '';
         })),
         
         /*  What's at cell (x, y), as the status says it with the pointer over it (see
@@ -220,7 +220,9 @@
                         // (In the way, as it was seen: a door's moveCost 0 while shut)
                         onIt = fixture && game.fixtureValue(fixture, 'moveCost') > 0,
                         cost = game.climbFactor(rise) * (onIt ?
-                            floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost),
+                            floor.moveCost * game.fixtureValue(fixture, 'moveCost') : floor.moveCost) *
+                            // (And in crampons)
+                            (sel?.owner === 'player' ? game.gripCost(game.gripOf(sel), hx, hy) : 1),
                         top = game.standingTop(hx, hy) / TERRAIN_STEPS_PER_METER,
                         high = top ? i18n(top > 0 ? 'status-height-up' : 'status-height-down',
                             formatHeight(Math.abs(top))) : '',

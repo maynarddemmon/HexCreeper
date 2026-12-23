@@ -49,7 +49,7 @@
         SIZES = ['tiny', 'small', 'medium', 'large', 'huge'],
         // The slots (what's before their dot) there are names for (see slotLabel: slot-<it>)
         NAMED = ['hold', 'chest', 'back', 'neck', 'head', 'face', 'arm', 'wrist', 'hand', 'finger', 'waist',
-            'leg', 'ankle', 'foot', 'floating', 'hang', 'brooch', 'body_fluid'],
+            'leg', 'ankle', 'foot', 'floating', 'hang', 'brooch', 'crampons', 'body_fluid'],
         
         // What's wrong with dolls, by doll (see dollTable): for the loading's warnings
         tables = new WeakMap(), // items' table (its Map) → doll → its table

@@ -165,3 +165,55 @@ test('ice hurts a piece on it a little each turn, a frozen stream too; not one b
     await page.mouse.move(...await cellOnPage(page, 0, 1));
     await expect(status(page, /Cold, on the ice: 0\.2 damage a turn/)).toBeVisible();
 });
+
+test('a creeper\'s ichor hurts a piece standing in its puddle, however thin, about half a point a turn; not a creeper; deep, its immersion alone; routes go round it if it\'s no further, but through it (Maynard, 12-22)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            two = n => Math.round(100 * n) / 100,
+            turn = () => {
+                const was = c.vitals.hp.value;
+                g.tickBodies();
+                return Math.round(was - c.vitals.hp.value) / hc.VITAL_UNIT;
+            };
+        g.rollRange = (min, max) => max;
+        // Killed next to you, you advance into what it spills: 0.8 L
+        const e = g.addPiece('core', 'enemy', 1, 0, null, 'creeper');
+        g.gameMap.rules.bloodLoss = 'hp / maxHp * blood * 0.4';
+        g.setHp(e, 1);
+        g.damage(e, 1000, c);
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{ichor:800}}));
+        g.gameMap.board.delete(g.key(0, 0));
+        Object.assign(c, {x:1, y:0});
+        g.gameMap.board.set(g.key(1, 0), c.id);
+        out.risk = g.riskAt(c, 1, 0);
+        out.stands = [g.hurtsAt(c, 1, 0), g.hurtsAt(c, 1, 0, true)];
+        out.took = turn();
+        out.creeper = g.riskAt(g.probeOf('creeper'), 1, 0).heat;
+        // What's walked on out of it is too little to; a half and half film, half as much
+        const on = parts => {
+            wet(1, 0, parts);
+            return two(g.riskAt(c, 1, 0).heat);
+        };
+        out.tracked = on({ichor:80});
+        out.half = on({ichor:1000, water:1000});
+        out.full = on({ichor:1000});
+        // Deeper than a quarter of a roll (a fortieth of its height), its immersion
+        const deep = (on({ichor:100000}), g.riskAt(c, 1, 0));
+        out.deep = [deep.heat, deep.stay > 0.5];
+        out.water = on({water:1000});
+        on({ichor:800});
+        hc.view.draw();
+        return out;
+    });
+    // (0.8 of a quarter of a roll of 1 to 3)
+    expect(r.risk.enter + r.risk.stay).toBe(0);
+    expect(r.risk.heat).toBeGreaterThan(0.35);
+    expect(r.risk.heat).toBeLessThan(0.45);
+    expect(r.stands).toEqual([false, true]);
+    expect(r.took).toBeCloseTo(0.59, 1);
+    expect(r).toMatchObject({creeper:0, tracked:0, deep:[0, true], water:0});
+    expect(r.half / r.full).toBeCloseTo(0.5, 1);
+    await expect(page.getByText(/takes 0\.\d+ damage from the ichor underfoot\./).first()).toBeVisible();
+    await page.mouse.move(...await cellOnPage(page, 1, 0));
+    await expect(status(page, /Foul underfoot, the ichor: up to 0\.\d+ damage a turn/)).toBeVisible();
+});

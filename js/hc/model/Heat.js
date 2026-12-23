@@ -1,4 +1,4 @@
-/*  Heat and cold (a module included in Game; Maynard, 12-22).
+/*  Heat, cold and foul footing (a module included in Game; Maynard, 12-22).
     Heat is what a hot liquid does to a piece beside it, not in it. A fluid that radiates (data/items.json5: lava) hurts a piece at
     each turn's end for each cell of it on the six round the piece's, and for its own, if
     it's on a bridge over some: enough of it to cover the cell, its level no more than
@@ -6,8 +6,14 @@
     Swimming.liquidHarms) has that to bear, not this.
     Cold is what a surface that hurts (data/environs.json5: ice, a frozen stream; not
     frost) does to a piece on it, not beside it, nor on a bridge over it.
-    Both are a harm as any other (see Harms.js): all of it together, less the piece's
-    resistance. What follows, and "heat" in the code, is of either.
+    Foul footing is what a film of a liquid too thin to wade in does to a piece on it: a
+    fluid with a touch (data/items.json5: ichor; "not hazardous enough in practice", a
+    creeper's spilling to 0.8 mm, where its immersion came to nothing) does at least that
+    much of a roll of its immersion, its share of the liquid's, where the liquid covers the
+    cell, and as much less as it covers less; what its immersion does already, by its depth
+    (see Swimming.immersionRolls), is taken off that, so deeper it's the immersion alone.
+    All three are a harm as any other (see Harms.js): all of it together, less the piece's
+    resistance. What follows, and "heat" in the code, is of any of them.
     
     A piece knows it's hot, and puts up with a little: heat is kept apart from a cell's
     other harm (see Risks.riskAt), so routes go round by a cooler way if it isn't much
@@ -25,14 +31,20 @@
     const {TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         REACH = 2 * STEPS, // how far above or below a liquid's level its heat is felt, steps
+        HEIGHT = 1.7,      // how tall what's on a cell is taken to be, with no piece (a human's), meters
         NONE = Object.freeze([]);
     
     pkg.Heat = new JS.Module('Heat', {
-        /*  The heat and cold on cell (x, y), as a harm (see Harms.js, for harmParts and
-            expectedHarm): [{by (the fluid's or surface's id), name (its name), cold (whether
-            it's the surface's), hurts, scale (how many cells of it: see above)}], one for
-            each fluid that radiates there, and the surface there if it hurts; none, []. */
-        heatOn: function(x, y) {
+        /*  The heat, cold and foul footing on cell (x, y) for piece p (a human, if not given),
+            as a harm (see Harms.js, for harmParts and expectedHarm): [{by (the fluid's or
+            surface's id), name (its name), how ('heat', 'cold' or 'touch'), hurts, scale (how
+            many cells of it: see above; or its share of the liquid), times (how much of a
+            roll)}], one for each fluid that radiates there, the surface there if it hurts,
+            and each fluid with a touch; none, []. */
+        heatOn: function(x, y, p = null) {
+            const foul = this._foulOn(x, y, p);
+            // (In a liquid that hurts, deeper than a film: that's what it has to bear)
+            if (!foul.length && this.liquidHarms(x, y)) return NONE;
             let out = NONE, at = null;
             const from = (cx, cy) => {
                 const t = this.terrainAt(cx, cy);
@@ -45,7 +57,7 @@
                     at ??= this.standingTop(x, y);
                     if (Math.abs((t.top ?? 0) + mm * STEPS / 1000 - at) > REACH) continue;
                     const had = out.find(h => h.by === id);
-                    if (had) had.scale++; else out = [...out, {by:id, name:kind.name, cold:false, hurts:kind.radiates, scale:1}];
+                    if (had) had.scale++; else out = [...out, {by:id, name:kind.name, how:'heat', hurts:kind.radiates, scale:1, times:1}];
                 }
             };
             for (const [nx, ny] of this.neighbors(x, y)) from(nx, ny);
@@ -53,21 +65,36 @@
                 from(x, y);
             } else {
                 const s = this.surfaceAt(x, y);
-                if (s?.hurts) out = [...out, {by:s.id, name:s.name.toLowerCase(), cold:true, hurts:s.hurts, scale:1}];
+                if (s?.hurts) out = [...out, {by:s.id, name:s.name.toLowerCase(), how:'cold', hurts:s.hurts, scale:1, times:1}];
             }
-            return out.length && this.liquidHarms(x, y) ? NONE : out;
+            return foul.length ? [...out, ...foul] : out;
         },
         
-        /*  Piece p takes the heat and cold on its cell (see above), at a turn's end. Logged, unless
+        /** @private The foul footing on cell (x, y), as heatOn gives it. */
+        _foulOn: function(x, y, p) {
+            const liquid = this.liquidOn(x, y);
+            if (!liquid || !this.liquidHarms(x, y)) return NONE;
+            const all = pkg.Parts.total(liquid.fluids),
+                rolls = p ? this.immersionRolls(p, liquid.mm) : Math.min(10, 10 * liquid.mm / 1000 / HEIGHT);
+            return Object.entries(liquid.fluids).map(([id, ml]) => {
+                const kind = pkg.items.get(id);
+                return kind?.touch && {
+                    by:id, name:kind.name, how:'touch', hurts:kind.immersion, scale:ml / all,
+                    times:kind.touch * Math.min(1, liquid.mm / (kind.spill?.full ?? 1)) - rolls
+                };
+            }).filter(h => h?.times > 0);
+        },
+        
+        /*  Piece p takes the heat, cold and foul footing on its cell (see above), at a turn's end. Logged, unless
             it's too little to (see Harms.harmParts: the minHarm rule). Returns the HP it
             took, and adds them to heatTaken (see AutoPilot). */
         feelHeat: function(p) {
-            const heat = this.pieces.has(p.id) && !this.over ? this.heatOn(p.x, p.y) : NONE;
+            const heat = this.pieces.has(p.id) && !this.over ? this.heatOn(p.x, p.y, p) : NONE;
             if (!heat.length) return 0;
             const harm = this.harmParts(p, heat);
             if (!(harm.total > 0)) return 0;
             this.logCombat({kind:'heat', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100,
-                from:heat.map(h => [h.cold ? 'cold' : 'heat', h.name])});
+                from:heat.map(h => [h.how, h.name])});
             (this.heatTaken ??= new Map()).set(p.id, (this.heatTaken.get(p.id) ?? 0) + harm.total);
             // (A burn or frostbite, not a cut: it doesn't bleed)
             this.dealHarm(p, harm, {bleeds:false});

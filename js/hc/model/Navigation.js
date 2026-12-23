@@ -79,7 +79,7 @@
             costOf(x, y, nk, fx, fy, fk), nk its key from keysNear(p.x, p.y), from (fx, fy)
             (fk its key; with neither, before any climb), worked out once for each cell
             (and the climb from there, if you've seen both: see Terrain.stepCost; a cell you
-            haven't seen may be anything): its moveCost (see Game.moveCostAt) for a cell
+            haven't seen may be anything): its moveCost (see Game.moveCostAt, and Prone.gripCost: in crampons) for a cell
             you've seen that's open, that wouldn't hurt p (see Risks.riskStepCost: what it
             would cost in action points added), and no piece on it (swarmCost times that if
             one of p's swarm is: its whole tree, which makes way for it in Follow), or a door
@@ -92,9 +92,10 @@
                 },
                 top = topOf(p),
                 height = this.heightOf(p),
+                grip = this.gripOf(p),
                 pieceCost = (k, x, y) => {
                     const id = this.gameMap.board.get(k),
-                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height)));
+                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height) * this.gripCost(grip, x, y)));
                     return id === undefined ? step : topOf(this.pieces.get(id)) === top ? swarmCost * step : 0;
                 },
                 costs = new Map(),

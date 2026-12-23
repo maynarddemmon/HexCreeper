@@ -463,7 +463,7 @@
 		// slipMaxDepth: deeper, it wades; or ice) slips at slipChance's chance (%), of slip,
 		// the cell's (its fluids'
 		// "slip" by their shares, or the ice's: see items.json5), and the piece's stats:
-		// agility helps (a quarter less at 10, half at 20). Slipping, it falls prone. Prone,
+		// agility helps (a quarter less at 10, half at 20), and so do crampons. Slipping, it falls prone. Prone,
 		// it's proneHeight as tall (so it sees and reaches less, fits under lower ceilings,
 		// and is deeper in any liquid), and crawls: a turn it steps while prone, it gets back
 		// crawlAPRecovery of its apRecovery. Standing up costs standUpCost action points (with

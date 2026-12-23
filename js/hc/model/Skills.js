@@ -504,11 +504,20 @@
             return s ? evaluate(s.abilityExpr, STAT_VARS, this.statVars(p)) || 0 : 0;
         },
         
+        /*  What piece p has equipped adds to the value of its skill with this id (its equip's
+            skills: crampons to Climbing, Maynard, 12-22), but what's broken. */
+        gearBonus: function(p, id) {
+            return this.equipment(p).reduce((n, it) => {
+                const adds = this.itemKind(it).equip?.skills?.[id];
+                return adds && !this.isBroken(it) ? n + adds : n;
+            }, 0);
+        },
+        
         /*  The value of piece p's skill with this id, with modifiers (what the situation
-            adds): the baseSkillValue rule's. */
+            adds) and what it wears (see gearBonus): the baseSkillValue rule's. */
         skillValue: function(p, id, modifiers = 0) {
             return this.rule('baseSkillValue', {
-                skill:this.skillLevel(p, id), ability:this.skillAbility(p, id), modifiers
+                skill:this.skillLevel(p, id), ability:this.skillAbility(p, id), modifiers:modifiers + this.gearBonus(p, id)
             }) || 0;
         },
         

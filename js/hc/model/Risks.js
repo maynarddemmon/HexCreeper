@@ -21,15 +21,15 @@
                     those you know of as they always have)
         a current   one that could sweep it over the brink of a hole (see
                     Swimming.currentOn): lethal
-        heat        what a hot liquid beside it does, or ice it's on (see Heat.js): at the turn's end, and
-                    kept apart (heat), since it's little enough to go through for a while:
+        heat        what a hot liquid beside it does, or ice it's on, or a film of ichor
+                    (see Heat.js): at the turn's end, and kept apart (heat), since it's little enough to go through for a while:
                     your pieces' routes go round it if that isn't much further (HEAT_STEPS),
                     and it doesn't stop them, nor followers
         slipping    the chance it slips there (see Prone.slipChanceAt) times what standing
                     up costs (action points)
     Each harm goes by what it does on average (see Harms.expectedHarm: nothing under the
-    minHarm rule's), so a thin film of ichor is nothing, and nothing at all to a creeper,
-    which is immune to it. A cell whose HP risk is as much as the piece has left is
+    minHarm rule's), so a thin film of acid is nothing, and ichor nothing at all to a
+    creeper, which is immune to it. A cell whose HP risk is as much as the piece has left is
     lethal too. A climb is the step's, not the cell's (see Terrain.climbFactor,
     SkillUses.climbChance). */
 (pkg => {
@@ -81,7 +81,7 @@
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});
             const slip = this.slipChanceAt(p, x, y);
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
-            const hot = this.heatOn(x, y),
+            const hot = this.heatOn(x, y, p),
                 heat = hot.length ? this.expectedHarm(p, hot) : 0;
             if (enter + stay + heat >= this.hpOf(p)) lethal = true;
             return enter || stay || heat || ap || lethal ? {enter, stay, heat, ap, lethal} : NONE;
@@ -130,8 +130,9 @@
             asked). */
         riskOf: function(pieces) {
             const seen = new Set(),
+                // (Nor alike if one has crampons on: see Prone.gripOf)
                 some = [].concat(pieces).filter(p => {
-                    const k = p.species + '|' + this.heightOf(p) + '|' + p.owner;
+                    const k = p.species + '|' + this.heightOf(p) + '|' + p.owner + '|' + this.gripOf(p).slip;
                     return !seen.has(k) && seen.add(k);
                 }),
                 memo = new Map();

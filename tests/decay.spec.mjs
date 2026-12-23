@@ -244,3 +244,54 @@ test('parsing places: a sort, or item or fixture with what after a dot; nothing 
         undefined, undefined, undefined, undefined
     ]);
 });
+
+test('ice shavings go in what holds drink, and melt to water there after a while; not in a pack, nor on the ground (Maynard, 12-22)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            pack = g.makeItem('backpack'), can = g.makeItem('canteen'), pot = g.makeItem('ceramic_flask'), ice = g.makeItem('ice_shavings', 50),
+            turns = n => {
+                for (let i = 0; i < n; i++) {
+                    g.turn++;
+                    g.tickSchedule();
+                }
+            },
+            inside = it => it.inventory.items.map(i => g.isLiquid(i) ? {...i.parts} : [i.kind, i.count]);
+        g.gameMap.rules.apPool = '10';
+        for (const it of [pack, can, pot, ice]) g.addItem(c, it, true);
+        g.playerEquip(c, pack.id);
+        const move = (it, to, n) => {
+            c.ap = g.apMax(c);
+            return g.playerTransfer(c, it.id, to.id, n);
+        };
+        // In the pack it keeps; so does what's on the ground
+        const left = g.makeItem('ice_shavings', 3);
+        g.addItem(g.groundAt(1, 0, true), left, true);
+        out.pack = move(ice, pack);
+        turns(200);
+        out.kept = [ice.count, left.count, g.mixAt(1, 0).water ?? 0];
+        // Some into an empty canteen, a full stack at a time; not yet water to drink
+        out.into = [g.addProblem(can, ice), move(ice, can, 20), inside(can), g.consumeProblem(c, can.id)];
+        turns(39);
+        out.yet = inside(can);
+        // (Water can be put in with it)
+        g.addItem(can, g.makeLiquid('water', 100));
+        out.both = [inside(can).length, g.liquidIn(can).count];
+        turns(21);
+        out.melted = [inside(can), g.consumeProblem(c, can.id), g.itemName(g.liquidIn(can))];
+        // No more than there's room for; none with what doesn't mix with water
+        const more = g.makeItem('ice_shavings', 50);
+        out.fits = [g.fitCount(can, more), g.fitCount(pot, more)];
+        g.addItem(pot, g.makeLiquid('lava', 50), true);
+        out.lava = g.addProblem(pot, more);
+        const cold = g.makeItem('ceramic_flask');
+        g.addItem(cold, g.makeItem('ice_shavings', 5));
+        out.onIce = g.addProblem(cold, g.makeLiquid('lava', 50));
+        // Other solids, as ever
+        out.rock = g.addProblem(can, g.makeItem('pebble'));
+        return out;
+    });
+    expect(r).toEqual({
+        pack:true, kept:[50, 3, 0], into:['', true, [['ice_shavings', 20]], 'empty'], yet:[['ice_shavings', 20]],
+        both:[2, 100], melted:[[{water:284}], '', 'water'], fits:[50, 25], lava:'unmixable', onIce:'unmixable', rock:'solid'
+    });
+});

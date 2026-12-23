@@ -196,3 +196,54 @@ test('an enemy lying prone stands up as its turn starts, if it has the points; p
     });
     expect(r).toEqual({saved:[true, true], up:[false, true]});
 });
+
+test('crampons, strapped under boots: a quarter the chance to slip, steps a quarter dearer but onto ice or frost, routes and all; a little better at climbing (Maynard, 12-22)', async ({page}) => {
+    const {items} = readData('items.json5', {real:true}), {surfaces} = readData('environs.json5', {real:true});
+    expect([items.crampons.equipsInto, items.crampons.equip, items.leather_boots.slots])
+        .toEqual([['crampons'], {grip:{slip:0.25, moveCost:1.25}, skills:{climbing:5}, cost:1}, {crampons:1}]);
+    expect(Object.keys(surfaces).filter(id => surfaces[id].icy)).toEqual(['ice', 'frozen_floor']);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            lay = (x, y, mix) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix})),
+            now = () => ({
+                slip:[g.slipChanceAt(c, 1, 0), g.slipChanceAt(c, 0, 1)],
+                // (Ice, blood on stone, frost, bare stone, as so many actions)
+                cost:[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => g.moveCost(c, {moves:[[c.id, x, y]]}) / g.actionCost(c)),
+                climb:g.skillValue(c, 'climbing'),
+                // (By itself, a route's step onto each: as a step costs)
+                route:[[1, 0], [0, -1]].map(([x, y]) => g._stepCosts(c, false, 1)(x, y, 1))
+            });
+        g.gameMap.rules.slipChance = 'slip';
+        g.gameMap.rules.apPool = '10';
+        lay(1, 0, {ice:30000});
+        lay(0, 1, {blood:1000});
+        lay(-1, 0, {ice:2000});
+        for (const q of hc.hex.disk(0, 0, 3)) g.gameMap.seenCells.add(g.key(q.x, q.y));
+        out.bare = now();
+        const boots = g.makeItem('leather_boots'), crampons = g.makeItem('crampons'),
+            put = it => {
+                c.ap = g.apMax(c);
+                return g.playerEquip(c, it.id);
+            };
+        for (const it of [boots, crampons]) g.addItem(c, it, true);
+        // (Nowhere for them without boots)
+        out.barefoot = put(crampons);
+        out.on = [put(boots), put(crampons), crampons.at];
+        out.worn = now();
+        out.boots = boots.id;
+        // Broken, they do nothing
+        crampons.durability = 0;
+        out.broken = [g.isBroken(crampons), g.slipChanceAt(c, 1, 0), g.skillValue(c, 'climbing') === out.bare.climb];
+        return out;
+    });
+    expect(r.barefoot).toBe(false);
+    expect(r.on).toEqual([true, true, [`item:${r.boots}|crampons|0`]]);
+    expect([r.bare.slip, r.worn.slip]).toEqual([[30, 15], [8, 4]]);
+    expect([r.bare.cost, r.worn.cost]).toEqual([[1.5, 1, 1, 1], [1.5, 1.25, 1, 1.25]]);
+    expect(r.worn.climb - r.bare.climb).toBe(5);
+    // (Onto ice a route counts less now: it's less likely to slip)
+    expect(r.worn.route[0]).toBeLessThan(r.bare.route[0]);
+    // (In tenths of a step)
+    expect([r.bare.route[1], r.worn.route[1]]).toEqual([10, 13]);
+    expect(r.broken).toEqual([true, 30, true]);
+});

@@ -137,7 +137,8 @@
         
         /*  What piece p spends on move m (from legalMoves or resolveStep): an action for an
             attack; for a step, an action times the dearest step of the pieces it moves (see
-            Terrain.stepCost: onto dear going, and climbing; a group goes at its slowest), but
+            Terrain.stepCost: onto dear going, and climbing, and Prone.gripCost: in crampons;
+            a group goes at its slowest), but
             never more than its pool, so dear going and climbs are slow but never a wall.
             posOf(id): where each piece steps from, [x, y] (where it is, if not given: the
             enemies' planning gives where it would be). */
@@ -148,8 +149,10 @@
             const action = this.actionCost(p);
             if (m.attack || !m.moves?.length) return action;
             // (Each by its own height, for wading: see Swimming.wadeFactor)
-            const mult = Math.max(...m.moves.map(([id, x, y]) => this.stepCost(...posOf(id), x, y,
-                this.heightOf(this.pieces.get(id)))));
+            const mult = Math.max(...m.moves.map(([id, x, y]) => {
+                const q = this.pieces.get(id);
+                return this.stepCost(...posOf(id), x, y, this.heightOf(q)) * this.gripCost(this.gripOf(q), x, y);
+            }));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
         

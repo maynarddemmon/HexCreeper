@@ -1,15 +1,17 @@
 /*  Decay (a module included in Game): things that, some turns after they're made, become
     something else, or are gone. A corpse becomes bones, bones dust, a mold cake dust; raw
     meat goes rotten, and rotten meat rots into the dirt (Maynard, 12-13).
-
+    
     A kind of thing that decays has a "decay" (see parseDecay):
         byCountdown  how many turns after it's made it decays: n, or [min, max] (rolled)
         into         what it becomes (a kind of the same sort of thing: an item kind for
                      an item, a fixture kind for a fixture); if not given, it's gone. An
                      item's into can be a loose material or a fluid (dust, dirt, slime):
                      it lies on the ground, so it decays only on the ground ("hex": see
-                     decaysIn), joining what lies on its cell (see Items.decayItem)
-        share        for an into that lies on the ground, how many mL of it each mL of
+                     decaysIn), joining what lies on its cell (see Items.decayItem); or, a
+                     fluid, in what holds fluids (Maynard, 12-22: ice shavings in a flask
+                     melt to water), joining the liquid there (see Items.meltsTo)
+        share        for an into that's a loose material or a fluid, how many mL of it each mL of
                      the thing's volume becomes (1 if not given)
         contentsPreserved  for a container, whether what's in it goes into what held it
                      (the ground under a corpse, the piece carrying a pouch); else it's
@@ -171,10 +173,11 @@
         /*  Whether a thing whose kind's decay is decay can decay in container (see
             insideOf): what becomes something that lies on the ground (a loose material or
             a fluid: dust, dirt) only on the ground, in a bag staying as it is (Maynard,
-            12-13). */
+            12-13), or a fluid, in what holds fluids (12-22: ice in a flask). */
         decaysIn: function(decay, container) {
             const place = this.placeOf(container);
-            if (decay.into && pkg.items.get(decay.into)?.fluid && place.sort !== 'hex') return false;
+            const into = decay.into ? pkg.items.get(decay.into) : null;
+            if (into?.fluid && place.sort !== 'hex' && (into.loose || !(place.sort === 'item' && this.itemKind(container).inventory?.fluids))) return false;
             return (!decay.insideOf || isAmong(place, decay.insideOf)) &&
                 !(decay.notInsideOf && isAmong(place, decay.notInsideOf));
         },
@@ -191,6 +194,9 @@
                     thing.decayLeft = this.decayTurnsLeft(thing);
                     delete thing.decayAt; // (its entry in decaying is passed over: see tickDecay)
                 }
+            } else if (decay && this.decaysIn(decay, container)) {
+                // (From a game saved before its kind did: from now)
+                this.setDecayAt(thing, this.turn + rollBetween(decay.min, decay.max));
             }
         },
         

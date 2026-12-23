@@ -477,6 +477,7 @@
                 on = x => x.action === 'collect' ? !!info.autocollect : !!x.on,
                 facts = [info.liquidText ? i18n('rag-holds', info.liquidText) : null,
                     info.resists ? i18n('rag-resists', info.resists) : null,
+                    info.gear || null,
                     info.durability != null ? cap(i18n('rag-durability', info.durability, pkg.durability.WHOLE)) : null];
             return card({'data-card':id}, depth,
                 (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, acts.collect, acts.move].filter(Boolean)

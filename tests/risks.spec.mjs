@@ -30,7 +30,8 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
         // on the step in and at the turn's end
         wet(1, 0, {water:85000, acid_powder:85000});
         out.acid = [risk(1, 0), g.hurtsAt(c, 1, 0)];
-        // Ichor (necrotic 1-3): a 0.8 mm film is nothing to a human (under minHarm); 170 mm
+        // Ichor (necrotic 1-3): a 0.8 mm film doesn't count as hurting a human (but see
+        // heat.spec); 170 mm
         // is a roll's worth, 2; to a creeper (immune to necrotic), nothing at all
         wet(2, 0, {ichor:800});
         wet(3, 0, {ichor:170000});
@@ -74,7 +75,7 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
     expect(r.low).toBe(true);
 });
 
-test('Go to keeps off where it would hurt the piece (it halts rather than take damage), but not a thin film; slipping costs', async ({page}) => {
+test('Go to keeps off where it would hurt the piece (it halts rather than take damage), but goes through a thin film of ichor if it must; slipping costs', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
             route = (x, y) => g.routeTo(c, x, y)?.map(([cx, cy]) => cx + ',' + cy) ?? null;
@@ -84,16 +85,19 @@ test('Go to keeps off where it would hurt the piece (it halts rather than take d
         // Acid all round: no route at all
         for (const [x, y] of g.neighbors(0, 0)) wet(x, y, {water:85000, acid_powder:85000});
         out.none = route(2, 0);
-        // A thin film of ichor (nothing to it): straight through
+        // A thin film of ichor hurts a little: round it if that's a step more, else straight
+        // through (walls either side of it)
         for (const [x, y] of g.neighbors(0, 0)) g.gameMap.terrain.delete(g.key(x, y));
         wet(1, 0, {ichor:800});
-        out.film = route(2, 0);
+        out.film = [route(2, 0).includes('1,0')];
+        for (const [x, y] of g.neighbors(0, 0)) if (x !== 1 || y) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
+        out.film.push(route(2, 0));
         return out;
     });
     expect(r.round).not.toContain('1,0');
     expect(r.round.at(-1)).toBe('2,0');
     expect(r.none).toBe(null);
-    expect(r.film).toEqual(['1,0', '2,0']);
+    expect(r.film).toEqual([false, ['1,0', '2,0']]);
 });
 
 test('after a kill your piece advances unless the cell would hurt it: not into acid, but over a thin film of ichor', async ({page}) => {
