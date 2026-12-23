@@ -91,6 +91,13 @@
       It can't be done if it would put the fixture in the way of a piece on it.
     - describe: [{when, text}]: words for its state, shown when you point at it (a door's
       "shut", "barred"): each text whose when (a formula of its state) isn't 0.
+    - glow: [{when, color, radius, strength, restless}]: the light it gives off (Maynard,
+      12-22: an altar), the first of them whose when (a formula of its state; always, if
+      not given) isn't 0, if any: color, any CSS color, or "god", its god's (see
+      Prayer.js); radius, how far it reaches (meters: a cell's one across; 2 if not given);
+      strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
+      unevenly, in place of a steady, slow swell. Only to see by how it looks: it doesn't
+      light up what's dark, nor count for sight (see glowOf, RenderGL.js).
     - inventory: if things can be put in it (a container: a chest, a table): {capacity,
       weight, volume}, the most it can hold, each without limit if not given (see
       Items.js). Your pieces can get at what's in one on their cell or next to it.
@@ -301,6 +308,18 @@
             v.every(d => d !== null && typeof d === 'object' && typeof d.text === 'string' && d.text && parseFormula(d.when, 1, names) !== undefined) ?
             v.map(d => ({when:parseFormula(d.when, 1, names), text:d.text})) : null,
         
+        // [{when, color, radius, strength, restless}], as above, or null if any doesn't make
+        // sense.
+        parseGlow = (v, names) => {
+            const list = (v === undefined ? [] : Array.isArray(v) ? v : [v]).map(g => {
+                const {color, radius = 2, strength = 0.6, restless = false} = pkg.isObj(g) ? g : {},
+                    when = pkg.isObj(g) ? parseFormula(g.when, 1, names) : undefined;
+                return when !== undefined && optString(color) && !!color && num(radius) && radius > 0 && num(strength) && strength >= 0 &&
+                    typeof restless === 'boolean' ? {when, color, radius, strength, restless} : null;
+            });
+            return list.includes(null) ? null : list;
+        },
+        
         /*  A kind's lock (see lock), {chance, difficulty:{min, max}}: null without one,
             undefined if it doesn't make sense. */
         parseLock = v => v === undefined ? null : isNatNum(v?.chance) && optPercent(v.chance) && parseSpan(v.difficulty) ?
@@ -421,6 +440,7 @@
                     orientable:e.orientable ?? false,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
+                    glow:parseGlow(e.glow, names),
                     inventory:e.inventory === undefined ? null : parseLimits(e.inventory) ?? undefined,
                     contents:parseItemList(e.contents),
                     access:parseFormula(e.access, 1, names),
@@ -476,6 +496,8 @@
                     ['actions', !state || !!own.actions,
                         'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],
                     ['describe', !!own.describe, `should be a list of {when (a formula of ${names.join(', ')}), text}`],
+                    ['glow', !!own.glow, `should be a list of {when (a formula of ${names.join(', ')}), color, radius (above 0), ` +
+                        'strength (at least 0), restless (true or false)}'],
                     ['inventory', own.inventory !== undefined,
                         'should be its limits: {capacity, weight, volume, fluids, withstands}'],
                     ['contents', !!own.contents, ITEM_LIST],
@@ -837,6 +859,14 @@
             const kind = this.fixtureType(f),
                 vars = {...kind.state, ...f.state, hp:f.hp ?? 0};
             return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text);
+        },
+        
+        /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS
+            color), radius, strength, restless}, or null for none. */
+        glowOf: function(f) {
+            const kind = this.fixtureType(f), vars = kind.glow.length ? {...kind.state, ...f.state, hp:f.hp ?? 0} : null,
+                glow = kind.glow.find(g => g.strength > 0 && pkg.attrs.evaluate(String(g.when), kind.names, vars));
+            return glow ? {...glow, color:glow.color === 'god' ? pkg.gods.get(f.god)?.color ?? '#ffffff' : glow.color} : null;
         },
         
         // ---- Ramps and bridges (see ramp, above) ----
@@ -1312,6 +1342,7 @@
                     Object.entries(portal.sanctify).every(([fluid, need]) => (f.offered[fluid] ?? 0) >= need)) {
                     this.rememberFixture(f.x, f.y);
                     f.state = {...f.state, sanctified:true};
+                    this.world.changed(); // (it glows its god's color now)
                     this.fx(x, y, i18n('fx-sanctified', this.fixtureName(f)), '--place-ink', {delay:400});
                     this.logCombat({kind:'sanctified', a:null, altar:this.fixtureName(f)});
                 }

@@ -200,9 +200,10 @@
         
         // Whether a teleporter's turning in this frame (see RenderCells.js: drawTeleporter),
         // whether bubbles are drifting on running water in it (bubbles: see
-        // RenderGL.layBubbles), and the timer to draw the next, if one's set (see
+        // RenderGL.layBubbles), whether a light's swelling or writhing (glow: see
+        // RenderGL.glowsNow), and the timer to draw the next, if one's set (see
         // Render.js: render)
-        turning = {on:false, bubbles:false, timer:null};
+        turning = {on:false, bubbles:false, glow:false, timer:null};
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     pkg.renderKit = {

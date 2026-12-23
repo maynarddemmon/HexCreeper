@@ -308,6 +308,13 @@
                 FRAME_MS:80
             },
             
+            // Lights that swell or writhe (an altar's: see RenderGL.js, GLOW_LIGHT), with moves
+            // animated (see ANIM.on): how often the board's drawn again while one's on the
+            // screen, ms.
+            GLOW:{
+                FRAME_MS:80
+            },
+            
             // Look //
             PIECE_R:0.25, // piece radius as a fraction of a cell
             CORE_BORDER:0.08, // your core's thick border; the core is bigger by this much

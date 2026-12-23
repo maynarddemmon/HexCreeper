@@ -362,6 +362,10 @@
 	//     it does, when it's in the way.
 	//   describe: [{"when":formula, "text":"..."}]: words for its state, shown when you
 	//     point at it (each whose when holds).
+	//   glow: [{"when":formula, "color", "radius", "strength", "restless"}]: the light it gives
+	//     off, the first whose when holds (always, without one): a color ("god": its god's,
+	//     an altar's), how many meters it reaches (2), how strong it is (0.6; 1 is bright),
+	//     and "restless":true if it writhes rather than slowly swelling. Only for looks.
 	//   lock: {"chance":n, "difficulty":[min, max]}: n% of them are made locked (their
 	//     "locked" state, which it must have, true), each with a difficulty rolled from the
 	//     range: a piece of yours trained in Lockpicking, with a lock pick, can pick it (Use;
@@ -866,6 +870,13 @@
 			"describe":[
 				{"when":"sanctified", "text":"sanctified"}, {"when":"!sanctified", "text":"defiled"},
 				{"when":"open", "text":"open"}
+			],
+			// (Maynard, 12-22: its god's color, brighter open; defiled, a sickly green that
+			// writhes)
+			"glow":[
+				{"when":"open", "color":"god", "radius":3.5, "strength":1},
+				{"when":"sanctified", "color":"god", "radius":2.8, "strength":0.7},
+				{"when":"!sanctified", "color":"#a6c22a", "radius":2.6, "strength":0.75, "restless":true}
 			],
 			"fillColor":"#3e3a38",
 			"borderColor":"#5a5450"

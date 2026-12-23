@@ -52,6 +52,12 @@
         // The most layers the shadows' picture has (see shadowPicture)
         SHADOW_LEVELS = 6,
         
+        // The most lights drawn at once (the nearest the middle of the view: see glowsNow), and
+        // how far above what gives it off one is, and how wide its haze is, of its radius
+        GLOWS_MOST = 16,
+        GLOW_UP = 0.35,
+        HALO_WIDE = 0.8,
+        
         // How many cells past the edges of the view the scene has, at least, and as a share
         // of the view: how far it can be panned before it's made again
         MARGIN = 4,
@@ -145,6 +151,62 @@
                 vec3 dark = c * 0.85;
                 return lit > 0.0 ? mix(dark, vec3(1.0), 0.3 * lit) : mix(dark, vec3(0.0), -0.45 * lit);
             }`,
+        /*  Lights (Maynard, 12-22: what an altar gives off; any fixture's glow: see
+            Fixtures.glowOf): each a point, its light falling off to nothing at its radius,
+            stronger on what faces it. They only add color: nothing's darker without them, and
+            nothing stops their light (a wall's far side is lit as well, if it's near enough). */
+        GLOW_LIGHT = `
+            uniform int u_glows;                      // how many there are
+            uniform vec4 u_glowAt[${GLOWS_MOST}];     // each: where it is, and how far it reaches (m)
+            uniform vec4 u_glowColor[${GLOWS_MOST}];  // its color, times how strong it is, and whether it's restless
+            uniform float u_time;                     // s
+            // How much of a restless one's light goes the way d (from it), far of the way out:
+            // tongues of it, turning, and never twice alike
+            float restless(vec2 d, float far) {
+                float a = atan(d.y, d.x);
+                float s = sin(a * 3.0 + u_time * 0.7 + far * 5.0) + 0.7 * sin(a * 5.0 - u_time * 1.1 - far * 8.0) + 0.4 * sin(a * 2.0 + u_time * 1.9);
+                // (Even right over it, where they'd all meet in a point)
+                return mix(0.6, 0.15 + 1.1 * smoothstep(-0.5, 1.4, s), smoothstep(0.05, 0.5, length(d)));
+            }
+            // What they add to color c at p, facing the way n
+            vec3 glowOn(vec3 c, vec3 p, vec3 n) {
+                vec3 sum = vec3(0.0);
+                for (int i = 0; i < u_glows; i++) {
+                    vec3 d = u_glowAt[i].xyz - p;
+                    float l = length(d), far = l / u_glowAt[i].w;
+                    if (far >= 1.0) continue;
+                    float a = (1.0 - far * far) * (1.0 - far * far) * (0.4 + 0.6 * max(0.0, dot(n, d) / max(l, 0.001)));
+                    if (u_glowColor[i].a > 0.5) a *= restless(-d.xy, far);
+                    sum += u_glowColor[i].rgb * a;
+                }
+                return c + sum * (0.35 + c) * (1.0 - 0.75 * c); // (less where it's light already, so it keeps its color)
+            }`,
+        // The haze round a light itself: a point, as wide as it's to look, always over what's
+        // behind it
+        HALO_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            uniform vec4 u_at;           // where, and how far across (m)
+            uniform float u_px, u_dpr;
+            void main() {
+                gl_Position = project(u_at.xyz);
+                gl_PointSize = max(1.0, u_at.w * u_px * u_dpr / gl_Position.w);
+            }`,
+        HALO_FS = `#version 300 es
+            precision highp float;
+            uniform vec4 u_color;        // its color, times how strong it is, and whether it's restless
+            uniform float u_time;
+            out vec4 color;
+            void main() {
+                vec2 d = (gl_PointCoord - 0.5) * 2.0;
+                float l = length(d), a = max(0.0, 1.0 - l);
+                a *= a;
+                if (u_color.a > 0.5) {
+                    float w = atan(d.y, d.x);
+                    a *= mix(0.8, 0.45 + 0.75 * smoothstep(-0.8, 1.4, sin(w * 4.0 + u_time * 1.3 + l * 6.0) + 0.6 * sin(w * 7.0 - u_time * 1.7)), smoothstep(0.0, 0.5, l));
+                }
+                color = vec4(u_color.rgb * a, 0.0); // (added to what's there)
+            }`,
         
         // A cell's column: a_v, a corner of the hex (from its middle), the part it's of (0 its
         // top, 1 a side's top, 2 a side's foot) and which side
@@ -194,6 +256,7 @@
             precision highp int;
             ${LIGHT}
             ${SHADE}
+            ${GLOW_LIGHT}
             in vec3 v_at;
             in vec2 v_local;
             flat in vec4 v_side, v_top, v_line, v_mark;
@@ -250,8 +313,9 @@
                     if ((v_mask.z & 1u) != 0u) c = mix(c, u_grid.rgb, u_grid.a * grid);
                     c = mix(c, u_ledge.rgb, u_ledge.a * ledge);
                     c = mix(c, v_line.rgb, v_line.a * line);
-                    c = mix(c, v_mark.rgb, v_mark.a);
                 }
+                c = glowOn(c, v_at, v_normal != vec2(0.0) ? vec3(v_normal, 0.0) : vec3(0.0, 0.0, 1.0));
+                if (v_normal == vec2(0.0)) c = mix(c, v_mark.rgb, v_mark.a);
                 color = vec4(mix(c, u_fog.rgb, u_fog.a * v_side.a), 1.0);
             }`,
         CELL_SHADOW_VS = `#version 300 es
@@ -293,6 +357,7 @@
             precision highp int;
             ${LIGHT}
             ${SHADE}
+            ${GLOW_LIGHT}
             in vec3 v_at;
             in vec2 v_tile;
             flat in vec4 v_normal, v_color, v_mark;
@@ -318,6 +383,7 @@
                         c.rgb = mix(c.rgb, u_shadow.rgb, u_shadow.a * shadowAt(v_at + vec3(v_normal.xy * 0.02, 0.0), u_sides));
                     }
                 }
+                c.rgb = glowOn(c.rgb, v_at, v_normal.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(v_normal.xy, 0.0));
                 c.rgb = mix(c.rgb, v_mark.rgb, v_mark.a);
                 c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * v_normal.w);
                 color = vec4(c.rgb * c.a, c.a);
@@ -490,6 +556,8 @@
             it.meshShadow = compile(gl, MESH_SHADOW_VS, SHADOW_FS);
             it.dot = compile(gl, DOT_VS, DOT_FS);
             it.line = compile(gl, LINE_VS, LINE_FS);
+            it.halo = compile(gl, HALO_VS, HALO_FS);
+            it.nothing = gl.createVertexArray(); // (a halo's point has no buffer)
         } catch (err) {
             console.error('WebGL board', err);
             return false;
@@ -796,6 +864,12 @@
             return [r, g, b, a * alpha * 255];
         };
     
+    // A color as the shaders have it
+    const rgb = c => {
+        const [r, g, b, a] = rgbaOf(c);
+        return [r / 255, g / 255, b / 255, a];
+    };
+    
     // Fixture f (its kind's, kind), standing at (cx, cy) from the scene's middle, z0 up
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
@@ -847,6 +921,11 @@
         }
         if (f.state?.locked) disc(0.07, edge, 1, top + 0.01);
         if (kind.portal && f.state?.open) out.turning.push({f, kind, cx, cy, z:top + 0.02, dim});
+        const glow = game.glowOf(f);
+        if (glow) {
+            const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
+            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, dim, seed:f.x * 1.7 + f.y * 2.9});
+        }
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
     };
     
@@ -985,7 +1064,7 @@
     };
     
     // (Where what's on a cell that's only there for its shadow puts what isn't drawn)
-    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[]};
+    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[]};
     
     /*  Makes the scene: those of cells ([{x, y}]) you know of, each where it's seen (through a
         bridge, where that is: portal, see Render.windowsNow), with what's on it and its marks
@@ -1001,7 +1080,7 @@
         const sight = game.cellsInSight(),
             seen = game.gameMap.seenCells,
             fogOn = !!sight,
-            out = {prisms:[], bars:[], flows:[], turning:[]},
+            out = {prisms:[], bars:[], flows:[], turning:[], glows:[]},
             grid = cam.size >= GRID_MIN_SIZE,
             stepper = game.getPlayerCore() ?? null,
             stepHeight = game.stepHeightOf(stepper),
@@ -1278,12 +1357,27 @@
         }
     };
     
-    // ---- Drawing ----
-    const rgb = c => {
-        const [r, g, b, a] = rgbaOf(c);
-        return [r / 255, g / 255, b / 255, a];
+    /*  The scene's lights (see GLOW_LIGHT) as they are at time now (ms), those that reach
+        view ([x0, y0, x1, y1], world), no more than GLOWS_MOST, the nearest the middle of
+        it first: each swelling slowly, or restless, flickering. */
+    const glowsNow = (now, [x0, y0, x1, y1]) => {
+        const near = (scene.glows ?? []).map(q => ({q, x:q.x + scene.x, y:q.y + scene.y}))
+            .filter(({q, x, y}) => x > x0 - q.radius && x < x1 + q.radius && y > y0 - q.radius && y < y1 + q.radius);
+        if (near.length > GLOWS_MOST) {
+            const far = ({x, y}) => (x - (x0 + x1) / 2) ** 2 + (y - (y0 + y1) / 2) ** 2;
+            near.sort((a, b) => far(a) - far(b)).length = GLOWS_MOST;
+        }
+        // (What's out of sight is as it was last seen: no need to draw it again for that)
+        if (ANIM.on && P === BOARD && near.some(({q}) => !q.dim)) turning.glow = true;
+        const t = now / 1000;
+        return near.map(({q}) => {
+            const k = !ANIM.on ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
+                1 + 0.13 * Math.sin(t * 1.4 + q.seed);
+            return {...q, color:q.color.map(v => v * k)};
+        });
     };
     
+    // ---- Drawing ----
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
     // one being drawn was made from the same
     const madeFrom = (...more) => [
@@ -1393,6 +1487,7 @@
             }
         }
         layBubbles(now);
+        const glows = glowsNow(now, view);
         
         const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
         // (The board's as big as it is; the Inventory's hexes on a corner of it)
@@ -1424,7 +1519,8 @@
                     // picture's px along the light)
                     u_sides:cfg.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
                     u_fog:rgb(css('--fog')), u_grid:rgb(css('--grid')), u_ledge:rgb(css('--ledge')),
-                    u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN], ...more
+                    u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN],
+                    u_time:ANIM.on ? now / 1000 % 3600 : 0, ...more
                 };
                 for (const [name, v] of Object.entries(all)) {
                     if (!(name in u)) continue;
@@ -1436,6 +1532,13 @@
                 }
                 if (u.u_normals) gl.uniform2fv(u.u_normals, NORMALS.flat());
                 ['u_atlas', 'u_depths'].forEach((name, i) => {if (u[name]) gl.uniform1i(u[name], i);});
+                if (u.u_glows) {
+                    gl.uniform1i(u.u_glows, glows.length);
+                    if (glows.length) {
+                        gl.uniform4fv(u.u_glowAt, glows.flatMap(q => [q.x, q.y, q.z, q.radius]));
+                        gl.uniform4fv(u.u_glowColor, glows.flatMap(q => [...q.color, q.restless ? 1 : 0]));
+                    }
+                }
                 if (u.u_count) {
                     gl.uniform1i(u.u_count, levels.length);
                     if (levels.length) gl.uniform1fv(u.u_levels, levels.map(v => v.to / 255));
@@ -1514,6 +1617,18 @@
             set(it.line);
             gl.bindVertexArray(parts.lineShape);
             gl.drawArrays(gl.TRIANGLES, 0, scene.lines);
+        }
+        // (The lights' own haze, over it all but what's in front)
+        if (glows.length) {
+            gl.bindVertexArray(it.nothing);
+            gl.depthMask(false);
+            for (const q of glows) {
+                if (q.z > cut) continue;
+                const k = q.dim ? 0.2 : 0.5;
+                set(it.halo, {u_at:[q.x, q.y, q.z, q.radius * HALO_WIDE], u_color:[...q.color.map(v => v * k), q.restless ? 1 : 0]});
+                gl.drawArrays(gl.POINTS, 0, 1);
+            }
+            gl.depthMask(true);
         }
         gl.bindVertexArray(null);
     };

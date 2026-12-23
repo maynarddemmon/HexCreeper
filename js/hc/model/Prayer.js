@@ -17,7 +17,9 @@
     sanctified too (one on a map not in play yet, as its file says it starts); else the way's
     closed. Prayed at unsanctified, it says it's defiled, and nothing opens. The undercroft,
     under the town, has an altar for each of the caverns' (one per destination: a hub), so
-    any two altars, both sanctified, are two steps apart. */
+    any two altars, both sanctified, are two steps apart. A sanctified altar glows in its
+    god's color, brighter open; a defiled one a restless, sickly green (its kind's glow: see
+    Fixtures.glowOf; Maynard, 12-22). */
 (pkg => {
     'use strict';
     
@@ -36,12 +38,13 @@
         ['power', POWERS.includes(g.power), 'should be one of ' + POWERS.join(', ')],
         ['order', ORDERS.includes(g.order), 'should be one of ' + ORDERS.join(', ')],
         ['ethos', ETHOSES.includes(g.ethos), 'should be one of ' + ETHOSES.join(', ')],
+        ['color', g.color === undefined || isText(g.color), 'should be a CSS color'],
         ['locus', g.locus === undefined || isText(g.locus), 'should be text'],
         ['origin', g.origin === undefined || isText(g.origin), 'should be text'],
         ['domains', g.domains === undefined || (Array.isArray(g.domains) && g.domains.every(isText)), 'should be a list of text'],
         ['known', g.known === undefined || typeof g.known === 'boolean', 'should be true or false']
     ]) ? {
-        power:g.power, order:g.order, ethos:g.ethos, locus:g.locus ?? '', origin:g.origin ?? '',
+        power:g.power, order:g.order, ethos:g.ethos, color:g.color ?? '#ffffff', locus:g.locus ?? '', origin:g.origin ?? '',
         domains:[...g.domains ?? []], known:g.known === true
     } : null);
     

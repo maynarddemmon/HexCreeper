@@ -38,6 +38,72 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
     }
 });
 
+test('an altar glows its god\'s color once sanctified, brighter open; defiled, a sickly green that writhes (Maynard, 12-22); every god has a color of its own', async ({page}) => {
+    const gods = readData('gods.json5', {real:true}).gods, colors = Object.values(gods).map(g => g.color);
+    expect(colors.every(c => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+    expect(new Set(colors).size).toBe(colors.length);
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await putFixture(page, 1, 0, 'altar', {god:'charthex'});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, f = g.fixtureAt(1, 0), now = () => (q => q && [q.color, q.restless, q.strength])(g.glowOf(f)), out = {},
+            version = g.world.version;
+        out.defiled = now();
+        g.offerAt(1, 0, {blood:60});
+        out.sanctified = now();
+        // (Drawn again for it)
+        out.changed = g.world.version !== version;
+        g.openAltar(f);
+        out.open = now();
+        out.none = g.glowOf(g.makeFixture(3, 0, 'chest'));
+        return out;
+    });
+    expect(r.defiled.slice(0, 2)).toEqual(['#a6c22a', true]);
+    expect(r.sanctified.slice(0, 2)).toEqual([gods.charthex.color, false]);
+    expect(r.open.slice(0, 2)).toEqual([gods.charthex.color, false]);
+    expect(r.open[2]).toBeGreaterThan(r.sanctified[2]);
+    expect([r.changed, r.none]).toEqual([true, null]);
+});
+
+test('an altar\'s glow lights the ground round it in its color, less further off, none past its reach; the board\'s drawn again for it only with animation on', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await putFixture(page, 0, -3, 'altar', {god:'pyron', state:{sanctified:true, open:false}, revealedAt:0});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, f = g.fixtureAt(0, -3), out = {},
+            // How much redder than blue the ground is 1, 2 and 4 cells west of it
+            look = () => {
+                g.world.changed();
+                V.draw();
+                V.render(1000);
+                V.render(1000);
+                return [1, 2, 4].map(n => {
+                    const [sx, sy] = V.cellCenter(-n, -3), d = V.ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data;
+                    return d[0] - d[2];
+                });
+            };
+        V.follow(false);
+        V.panTo(...hc.hex.center(-2, -3), false, 70);
+        V.stopPan();
+        const strength = g.fixtureType(f).glow[1].strength;
+        g.fixtureType(f).glow[1].strength = 0;
+        out.off = look();
+        g.fixtureType(f).glow[1].strength = strength;
+        out.on = look();
+        out.still = hc.renderKit.turning.glow;
+        hc.cfg.ANIM.on = true;
+        look();
+        out.moving = hc.renderKit.turning.glow;
+        return out;
+    });
+    const more = r.on.map((v, i) => v - r.off[i]);
+    expect(more[0]).toBeGreaterThan(15);
+    expect(more[1]).toBeGreaterThan(1);
+    expect(more[0]).toBeGreaterThan(more[1]);
+    expect(Math.abs(more[2])).toBeLessThan(2);
+    expect([r.still, r.moving]).toEqual([false, true]);
+});
+
 test('praying: an action point, then focusing for 5 turns, fatigue going faster; with none, it can\'t', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
