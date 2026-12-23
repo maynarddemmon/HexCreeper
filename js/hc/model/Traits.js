@@ -39,6 +39,15 @@
         once (each on its own: whole numbers if both ends are, else to the hundredth),
         and kept (p.traitRolls, {id:the trait's values rolled}, saved): one fire-born
         kobold 3 against fire, another 5.
+      - More damage when it strikes in melee, with a weapon or without ("strikes", dice
+        by damage type: Maynard, 12-23, a storm orc's {"shock":[1, 2]}), each stopped as
+        that type is (see Attacks.attackDamage).
+      - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
+        howling orc's), {name, damage (dice by damage type), increment, minRange (2),
+        close (null: it can't), apCost (1), cooldown ([least, most] turns), color}: aimed
+        and ranged as a dart is (thrown: see Attacks.js, innate), adding nothing for its
+        stats, for apCost's points, and not again till it's ready (p.cooldowns, {trait
+        id:the turn it is}, saved).
     
       - Items ("items", as an enemy's: Maynard, 12-14): a creature made with it is
         given what isn't innate (its gear, carried, equipped if it can be: see
@@ -69,7 +78,7 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, STATS, isObj, rollBetween, check:{nat, pos, natRange}} = pkg,
+    const {Subtypes, STATS, AP_UNIT, isObj, rollBetween, check:{nat, pos, natRange}} = pkg,
         
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
@@ -129,16 +138,28 @@
                 Math.round((v[0] + rng() * (v[1] - v[0])) * 100) / 100 :
             isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, roll(x, rng)])) : v,
         
+        /*  A trait's attack as the data has it (see above), made usable, or null if it
+            isn't. */
+        parseAttack = v => {
+            if (!isObj(v)) return null;
+            const {name, damage, increment, minRange = 2, close = null, apCost = 1, cooldown = [1, 1], color = null} = v;
+            return typeof name === 'string' && !!name && pkg.Damage.isMap(damage, natRange, {types:true}) && pos(increment) &&
+                nat(minRange) && minRange >= 1 && (close === null || Number.isFinite(close)) && pos(apCost) &&
+                natRange(cooldown) && cooldown[0] >= 1 && (color === null || typeof color === 'string') ?
+                {name, damage:structuredClone(damage), increment, minRange, close, apCost, cooldown:[...cooldown], color} : null;
+        },
+        
         // Whether v is a list of skill ids, if given
         isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
         
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes and attack (see above), each or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
+                attack = entry.attack === undefined ? null : parseAttack(entry.attack),
                 items = pkg.Items.parseItemList(entry.items),
                 ok = at.all(entry, [
                     ['items', !!items, 'should be ' + pkg.Items.parseItemList.says],
@@ -154,6 +175,10 @@
                     ['armor', isTypeMap(armor, Number.isFinite), 'should be {damage type:n, or [min, max]}'],
                     ['immunities', isTypeMap(immunities, n => n >= 0 && n <= 100),
                         'should be {damage type:% (0 to 100), or [min, max]}'],
+                    ['strikes', entry.strikes === undefined || pkg.Damage.isMap(entry.strikes, natRange, {types:true}),
+                        'should be dice by damage type ({"shock":[1, 2]})'],
+                    ['attack', entry.attack === undefined || !!attack,
+                        'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ...attrChecks(entry)
                 ]);
             return ok ? {
@@ -161,6 +186,7 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
+                strikes:structuredClone(entry.strikes ?? null), attack,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;
@@ -443,6 +469,24 @@
                 }
             }
             return {trained, favored};
+        },
+        
+        /*  The attacks of its own piece p has past the cells next to it, its traits' (see
+            above): [{id (the trait's), cost (what it costs: its apCost's points, in
+            hundredths, see Combat.costing), name, damage...}]. */
+        innateAttacks: function(p) {
+            return this.traitIds(p).map(id => [id, pkg.traitById(id).attack]).filter(([, a]) => a)
+                .map(([id, a]) => ({id, cost:this.costing(a.apCost * AP_UNIT), ...a}));
+        },
+        
+        /*  Whether piece p's own attack with this id (see innateAttacks) is ready: it hasn't
+            used it, or it has been its cooldown's turns. */
+        innateReady: function(p, id) {return !(this.turn < (p.cooldowns?.[id] ?? 0));},
+        
+        /*  Piece p has used its own attack a (see innateAttacks): it isn't ready again for
+            some of its cooldown's turns. */
+        useInnate: function(p, a) {
+            (p.cooldowns ??= {})[a.id] = this.turn + rollBetween(...a.cooldown, () => this.combatRoll());
         },
         
         /*  What piece p's traits give, by damage type, for field (resistance, armor,

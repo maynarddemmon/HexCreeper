@@ -32,6 +32,7 @@
             const a = this.attrs,
                 full = a.lakeChance > 0 ? this.poolSteps(a.lakeMix) : 0;
             if (!full || !this.network) return;
+            if (this.shelving) this.shelfAt('0,0'); // (worked out now: this.lowest, this.ramps)
             const mix = pkg.surfaceMix(a.lakeMix),
                 cellOf = k => k.split(',').map(Number),
                 round = k => {
@@ -65,7 +66,10 @@
                 const path = new Set(),
                     onPath = k => path.has(k);
                 for (const t of this.around(i, j).tunnels) for (const p of t.path ?? []) sweep(p.x, p.y, MIN_REACH, path);
-                const floor = [...cavern].filter(k => !lake.has(k) && !onPath(k) && !dry(k)),
+                // (With shelves, only its lowest, off the ramp down to it: see
+                // CavernsShelves.js)
+                const floor = [...cavern].filter(k => !lake.has(k) && !onPath(k) && !dry(k) &&
+                        (!this.shelving || this.lowest.has(k) && !this.ramps.has(k))),
                     shore = most(floor.filter(k => round(k).some(onPath)), 'cave-shore', SHORE_SCALE, a.lakeShore),
                     rest = floor.filter(k => !shore.has(k)),
                     islands = new Set(clumps(most(rest, 'cave-island', ISLAND_SCALE, a.lakeIslands))

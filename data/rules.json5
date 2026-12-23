@@ -476,6 +476,13 @@
 		"standUpCost":"1",
 		"layDownCost":"0.5",
 		
+		// Knocked back (see js/hc/model/Knockback.js; Maynard, 12-23): how many cells a piece
+		// goes, rounded, of those its damage type knocks (below: "knock"; cells, rolled) and
+		// how much it weighs with what it carries (kg: a human about 75, an ogre some 280), and
+		// the chance (%) it ends up prone, of the cells it went and how far it fell (m).
+		"knockBack":"cells * min(1, 100 / weight)",
+		"knockProne":"25 + 10 * cells + 15 * drop",
+		
 		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
 		// so multiple jumps can exhaust for a while.
 		"jumpExhaustion":"2",
@@ -698,7 +705,8 @@
 	// not as it is, not treated (First Aid ends it), if that was last hurt no more than so
 	// many turns ago, rather than being one of its own (standing in acid: one burn;
 	// another pool, later: another); true, always (the needs); false or not given, never
-	// (each cut its own). A subtype is its type's id, ".", and anything ("poison.mold": a
+	// (each cut its own). "knock": [min, max], how many cells what it hurts is knocked back
+	// (Maynard, 12-23; see the knockBack rule). A subtype is its type's id, ".", and anything ("poison.mold": a
 	// poison of its own, apart from the others), here to name it, and its aggregates, if
 	// not its type's. What does each: weapons' and creatures' "damage", what hurts
 	// ("hurts"), falls bludgeoning, each need its own; what stops or heals each: "armor",
@@ -709,8 +717,8 @@
 		"piercing":{"name":"piercing", "wound":"puncture"},
 		"bludgeoning":{"name":"bludgeoning", "wound":"crush"},
 		
-		"blast":{"name":"blast", "wound":"crush"},
-		"sonic":{"name":"sonic", "wound":"crush"},
+		"blast":{"name":"blast", "wound":"crush", "knock":[1, 3]},
+		"sonic":{"name":"sonic", "wound":"crush", "knock":[1, 1]},
 		
 		// Energetic: material elements, then immaterial ones
 		"fire":{"name":"fire", "wound":"burn", "aggregates":10},

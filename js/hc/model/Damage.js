@@ -3,17 +3,18 @@
     its damage type (see Vitals.js, Wounds), which decides what heals it (see heals maps,
     below), and whether a wound of it adds to the one of its type a piece has (aggregates:
     within so many turns of that one's last, or always, see aggregates below).
-
+    
     A damage type: {name, wound (what a wound of it is called: slashing's a cut),
-    aggregates}. A subtype is the type's id, a ".", and anything ("poison.mold"): it's the
+    aggregates, knock ([min, max]: the cells it knocks what it hurts back, if any: see
+    Knockback.js)}. A subtype is the type's id, a ".", and anything ("poison.mold"): it's the
     type, but its own (its wounds apart from the type's other subtypes'), named as the
     data has it if it's there ("poison.mold":{"name":..., "wound":...}), else for its
     type ("poison (mold)").
-
+    
     A category is a name in capitals for a set of types: its types, or categories whose
     types are in it ("KINETIC":["PHYSICAL", "CONCUSSIVE"]). A type is in at most one of
     the smallest ones, as the data has them; the larger ones hold the smaller ones.
-
+    
     Maps, by damage type: what something does or stops of each type, {key:value}, a key a
     type, a subtype or a category. What a map gives a type (see valueOf) is its key for it,
     most specific first: the subtype, then the type, then the smallest category it's in,
@@ -49,9 +50,12 @@
         at.all(e, [
             ['aggregates', pkg.check.says(v => v === undefined || typeof v === 'boolean' || pkg.check.nonNeg(v),
                 'true or false, or turns (at least 0), if given')],
-            ['wound', pkg.check.optText]
+            ['wound', pkg.check.optText],
+            ['knock', pkg.check.says(v => v === undefined || (Array.isArray(v) && v.length === 2 && pkg.isNatNum(v[0]) &&
+                pkg.isIntOfAtLeast(v[1], v[0])), '[min, max], whole numbers, if given')]
         ]) ? {
             wound:e.wound ?? null,
+            knock:e.knock ?? null,
             aggregates:e.aggregates === undefined ? null : e.aggregates === true ? Infinity : e.aggregates || 0
         } : null);
     
@@ -179,6 +183,10 @@
             new damage of it adds to it (see Vitals.addWound; Maynard, 12-12): its own
             aggregates, a subtype's else its type's (0, never; Infinity, always). */
         aggregates: type => pkg.damageTypes.get(type)?.aggregates ?? pkg.damageTypes.get(base(type))?.aggregates ?? 0,
+        
+        /*  How many cells harm of a damage type (or subtype) knocks back what it hurts
+            ([min, max]: see Knockback.js), or null for none. */
+        knockOf: type => pkg.damageTypes.get(type)?.knock ?? pkg.damageTypes.get(base(type))?.knock ?? null,
         
         /*  What a damage type (or subtype) is called, and what a wound of it is: {name,
             wound}. */

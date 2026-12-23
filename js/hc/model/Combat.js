@@ -342,7 +342,7 @@
         damageParts: function(a, attack) {
             const [dice, rule] = this.attackDamage(a, attack),
                 // (And what its weapon's condition adds: see Durability.js)
-                bonus = this.attackRule(rule, a, attack) + (this.conditionOf(this.attackingWith(a, attack))?.damage ?? 0);
+                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(this.attackingWith(a, attack))?.damage ?? 0);
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
             }));
@@ -734,6 +734,7 @@
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
                         lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack));
+                        this.knockBack(d, a, hit.parts); // (blast, sonic: see Knockback.js)
                     } else {
                         this.logCombat({kind:'soak', ...entry});
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});

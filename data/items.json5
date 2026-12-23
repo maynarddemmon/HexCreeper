@@ -365,6 +365,9 @@
 	// and "adjective", what something soaked with it is ("rag (beery)": its main fluid's
 	// adjective, if not given; see js/hc/model/Absorbents.js).
 	"liquidNames":[
+		{"when":"vitriol > 0.4", "name":"vitriol", "adjective":"acid-burnt", "dose":250, "description":"Vitriol, thinned. Not enough."},
+		{"when":"vitriol > 0.2", "name":"acid", "adjective":"acid-burnt", "dose":250, "description":"A caustic liquid that eats at what it touches."},
+		{"when":"vitriol > 0.005", "name":"acidic water", "adjective":"acid-stained", "description":"Water with a little acid in it: it stings."},
 		{"when":"acid_powder > 0.25", "name":"acid", "adjective":"acid-burnt", "dose":250, "description":"A caustic liquid that eats at what it touches."},
 		{"when":"acid_powder > 0.01", "name":"acidic water", "adjective":"acid-stained", "description":"Water with a little acid in it: it stings."},
 		{"when":"vinegar_powder > 0.03", "name":"vinegar", "adjective":"sour", "description":"Sour vinegar, for preserving and cooking (later)."},
@@ -717,6 +720,15 @@
 			"equipsInto":["head.armor"],
 			"equip":{"armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
 		},
+		// (The crystal caverns' three: Maynard, 12-23, sold in the general store)
+		"helm_of_sonic_resistance":{
+			"extends":"iron_helm",
+			"name":"helm of sonic resistance",
+			"plural":"helms of sonic resistance",
+			"description":"An iron helm lined with felt that no sound gets through, or no loud one. Its wearer hears what's said to it, and not much else.",
+			"value":355,
+			"equip":{"armor":{"PHYSICAL":2}, "resistance":{"sonic":3}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
+		},
 		"leather_gloves":{
 			"category":"armor",
 			"subcategory":"light_armor",
@@ -743,6 +755,15 @@
 			"equipsInto":["foot.armor", "foot.armor"],
 			"slots":{"crampons":1},
 			"equip":{"armor":{"PHYSICAL":1}, "cost":0.5}
+		},
+		
+		"boots_of_shock_resistance":{
+			"extends":"leather_boots",
+			"name":"boots of shock resistance",
+			"plural":"pairs of boots of shock resistance",
+			"description":"Leather boots with a copper wire stitched down each to the sole. Lightning goes through them and into the floor.",
+			"value":346,
+			"equip":{"armor":{"PHYSICAL":1}, "resistance":{"shock":3}, "cost":0.5}
 		},
 		
 		// (Maynard, 12-22: strapped under boots. Three quarters less likely to slip, on
@@ -1195,6 +1216,27 @@
 			"immersion":{"acid":[2, 8]},
 			"dose":250,
 			"hurts":{"acid":[2, 12]}
+		},
+		// The crystal caverns' acid (Maynard, 12-23: "extra intense", "sickly orange", glowing a
+		// little green), twice what acid does; not a powder in water, but thinned by it
+		"vitriol":{
+			"category":"material",
+			"name":"vitriol",
+			"adjective":"acid-burnt",
+			"plural":"vitriol",
+			"description":"A thick orange acid that fumes, and shines a faint, sick green. It goes through leather, flesh and bone alike.",
+			"value":0.04,
+			"spill":{"color":"#c85a16", "opacity":0.95},
+			"glow":{"color":"#7dff4a", "radius":3, "strength":0.4},
+			"material":"acid",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"slip":6,
+			"immersion":{"acid":[2, 8]},
+			"touch":0.25,
+			"dose":250,
+			"hurts":{"acid":[10, 40, "crit"]}
 		},
 		// What a liquid is, as an item: what holds fluids holds one, a mix of them (see
 		// js/hc/model/Liquids.js). Its name, description, weight and dose are its fluids'.
@@ -2063,6 +2105,18 @@
 			"volume":1,
 			"equipsInto":["finger.ring"],
 			"equip":{"resistance":{"cold":3}}
+		},
+		"necklace_of_acid_resistance":{
+			"category":"jewelry",
+			"name":"necklace of acid resistance",
+			"plural":"necklaces of acid resistance",
+			"inventoryIcon":"necklace",
+			"description":"A chain of clear glass beads that never cloud. Acid runs off its wearer's skin like rain.",
+			"value":340,
+			"material":"glass",
+			"volume":4,
+			"equipsInto":["neck.necklace"],
+			"equip":{"resistance":{"acid":3}}
 		},
 		"brooch":{
 			"category":"jewelry",

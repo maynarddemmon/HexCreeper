@@ -36,7 +36,7 @@
     'use strict';
     
     const {
-            EFFECT_EXHAUSTED, VITAL_UNIT, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp, Parts, liquids:{LIQUID}
+            EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp, Parts, liquids:{LIQUID}
         } = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         TRACE = Parts.TRACE,   // less of a fluid than this (in milliliters) is none (see Parts.js)
@@ -267,14 +267,7 @@
                 if (this.isHole(x, y)) {
                     this.logCombat({kind:'swept-in', a:this.whoOf(p), liquid:name,
                         hole:this.surfaceOf(t)?.name?.toLowerCase() ?? ''});
-                    this.motionFx(p, [p.x, p.y], [x, y]);
-                    this.gameMap.board.delete(this.key(p.x, p.y));
-                    p.x = x;
-                    p.y = y;
-                    this.placed(p);
-                    this.gameMap.board.set(this.key(x, y), p.id);
-                    const hp = p.vitals.hp;
-                    this.damage(p, Math.ceil((hp.value - hp.min) / VITAL_UNIT) + 1, null);
+                    this.fallInto(p, x, y); // (see Knockback.js)
                     return true;
                 }
                 const rise = this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p));

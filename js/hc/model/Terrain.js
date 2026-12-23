@@ -490,8 +490,9 @@
         
         /*  How high piece p's eyes are (anything with a species, where it is: {x, y}), in
             meters from its map's base: the ground it stands on (see standingTop), and its
-            eyes above that (see eyeHeightOf). */
-        eyeOf: function(p) {return this.standingTop(p.x, p.y) / STEPS + this.eyeHeightOf(p);},
+            eyes above that (see eyeHeightOf; or eyes, how high they are, given: what a
+            fixture throws comes from there, see Discharges.js). */
+        eyeOf: function(p) {return this.standingTop(p.x, p.y) / STEPS + (p.eyes ?? this.eyeHeightOf(p));},
         
         /*  How much room there is above the ground on (x, y), in meters: from its top up to
             its map's ceiling (see GameMap.frame); none on a wall. And whether piece p

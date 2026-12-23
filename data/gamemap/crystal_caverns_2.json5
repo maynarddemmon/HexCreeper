@@ -1,0 +1,57 @@
+{
+	// The Crystal Caverns (Maynard, 12-23: the second of the three in the crystal, below the
+	// Upper Crystal Caverns, crystal_caverns_1): bigger, deeper bowls.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.42,
+	"tileGenerator":{
+		"type":"caverns",
+		// Each cavern a bowl, down in shelves to its middle, with causeways across and a ramp
+		// down (see js/hc/model/map/tile/CavernsShelves.js), and a deep pool of vitriol on its
+		// lowest shelf (see CavernsLakes.js)
+		"bowlDepth":7, "shelfMin":2, "shelfMax":3.5,
+		"lakeChance":90, "lakeMix":"vitriol_lake", "lakeDrop":0.4, "lakeShore":10, "lakeIslands":6,
+		"bridgeCount":3, "bridgeTable":{"stone_bridge":1},
+		"loops":60, "junctionChance":10, "tangle":45, "crowding":75, "sprawl":20,
+		"cavernSizeMin":130, "cavernSizeMax":360, "tunnelWidthMin":3, "tunnelWidthMax":5,
+		// Tall crystals, only to look at; and among what's on the floor, the four that strike
+		// at what comes near (see js/hc/model/Discharges.js)
+		"stalagmiteFrequency":32, "stalagmiteFixture":"tall_crystal",
+		"featureFrequency":50,
+		"featureTable":{"sonic_crystal":6, "shock_crystal":6, "acid_crystal":4, "blast_crystal":6, "chest":2, "healing_puffball":1, "choking_puffball":1},
+		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
+		"holeFrequency":0, "collapseChance":0, "doorChance":0,
+		// Each cavern at its own level too, up to 4 m above or below the start's; with room for
+		// it, up and down
+		"reliefHeight":4, "reliefRoughness":0.3, "bottom":-22, "ceiling":14,
+		"baseSolid":"geode_wall", "rockSolid":"geode_wall", "rubbleSolid":"rubble",
+		// No heal or harm tiles, as in the caverns above
+		"healFrequency":0, "harmFrequency":0,
+		"maxSize":2000,
+		"places":{
+			// Where the Upper Crystal Caverns' two bridges come out, near the start
+			"bridge_up_a":{"cavern":"next", "when":"size >= 350", "surfaces":["geode_floor"]},
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["geode_floor"]},
+			// The ways on down
+			"down_a":{"cavern":"next", "when":"size >= 700"},
+			"down_b":{"cavern":"next", "when":"size >= 1200"}
+		}
+	},
+	// What's waiting: the crystals' own orcs and ogres (Maynard, 12-23), that acid's nothing
+	// to, harder all through (enemyChallenge: 10 more than the generator's own)
+	"spawnGenerator":{
+		"type":"caverns",
+		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 10",
+		"challengeTable":[
+			{"min":0,  "max":10, "table":{"shock_orc":20, "sonic_orc":20, "shock_orc_archer":15, "sonic_orc_archer":15, "shock_orc_reaver":15, "sonic_orc_reaver":15}},
+			{"min":11, "max":14, "table":{"shock_orc_band":30, "sonic_orc_band":30, "shock_orc_reaver":15, "sonic_orc_reaver":15, "shock_ogre":5, "sonic_ogre":5}},
+			{"min":15, "max":18, "table":{"shock_orc_band":30, "sonic_orc_band":30, "shock_ogre":20, "sonic_ogre":20}},
+			{"min":19, "max":22, "table":{"shock_orc_band":15, "sonic_orc_band":15, "shock_orc_warband":15, "sonic_orc_warband":15, "shock_ogre_band":20, "sonic_ogre_band":20}},
+			{"min":23,           "table":{"shock_orc_warband":30, "sonic_orc_warband":30, "shock_ogre_band":20, "sonic_ogre_band":20}}
+		]
+	},
+	"enemyAI":{"type":"squad"},
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"crystal_caverns_3", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"crystal_caverns_3", "place":"bridge_up_b"}}
+	]
+}

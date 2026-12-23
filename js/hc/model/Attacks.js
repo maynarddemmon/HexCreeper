@@ -15,6 +15,9 @@
                 ammo the piece carries (anywhere: a quiver too) of one of its ammo types
                 (an ammo kind's ammo.type), which lands by the target unless it breaks
                 (the ammoBreak rule's %)
+        innate  a piece's own (a trait's attack: see Traits.js, attack; Maynard, 12-23, a
+                howling orc's): as a throw, out to its increment times the throwIncrements
+                rule's, but nothing's used up: it isn't ready again for some turns
     Thrown and ranged attacks have a minRange (2) inside which their close accuracy goes
     (none: they can't), and lose the rangePenalty rule's accuracy (-2 for each increment
     past the first: rangeIncrement is which increment the target is in, from 1).
@@ -32,10 +35,10 @@
     see everything, but don't strike from out of your sight: you see who strikes you).
     
     Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy, ranged's
-    rangedAccuracy, each of the attack's skill (its weapon's, Throwing, its bow's or
+    rangedAccuracy, an innate one's thrownAccuracy, each of the attack's skill (its weapon's, Throwing for an innate one's too, its bow's or
     sling's: see Skills.attackRule). Damage: melee's the weapon's (or the piece's own) with
-    damageBonus (str); thrown, what's thrown with thrownDamageBonus (str and dex); ranged,
-    the ammo's with rangedDamageBonus (dex), each with what the attack's skill
+    damageBonus (str), and what its traits add to a strike (Traits.js, strikes); thrown, what's thrown with thrownDamageBonus (str and dex); ranged,
+    the ammo's with rangedDamageBonus (dex); innate, its own, nothing added; each with what the attack's skill
     adds. Penetration: melee's and thrown's the
     weapon's (or what's thrown) with penetrationBonus; ranged's the ammo's.
     
@@ -51,7 +54,7 @@
         {I18N:{get:i18n}} = myt,
         
         // The accuracy rule each kind of attack has
-        ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy'},
+        ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy', innate:'thrownAccuracy'},
         
         // What's thrown does, if it isn't a weapon (a rock): nothing but its damage bonus
         THROWN_DAMAGE = {bludgeoning:[0, 0]};
@@ -101,8 +104,9 @@
         },
         
         /*  How piece p would attack d (an enemy, a solid or a fixture, or a cell: where it
-            is): {kind ('melee', 'thrown' or 'ranged'), dist, adj (what's added to its
-            accuracy: see above), item (what's thrown), ammo ({item, holder}: what's shot)},
+            is): {kind ('melee', 'thrown', 'ranged' or 'innate'), dist, adj (what's added to its
+            accuracy: see above), item (what's thrown), ammo ({item, holder}: what's shot), innate (its own
+            attack: see Traits.innateAttacks)},
             or null if it can't. With throwing (an item it has to throw: see throwables),
             only a throw of that. kit: see attackKit. */
         attackOption: function(p, d, throwing = null, kit = this.attackKit(p, throwing)) {
@@ -119,7 +123,7 @@
                     return dist > increment * max || near === null ? null : near + kit.rangePenalty(Math.ceil(dist / increment));
                 },
                 options = [],
-                {melee, shot, ammo, item, thrown} = kit;
+                {melee, shot, ammo, item, thrown, innate} = kit;
             if (melee && dist <= melee.range[1]) {
                 const near = within(melee.range[0], melee.close),
                     // (Not too far up or down to reach: see meleeReaches)
@@ -134,6 +138,10 @@
                 const adj = ranged(thrown.increment, kit.throwIncrements, thrown.minRange, thrown.close);
                 if (adj !== null) options.push({kind:'thrown', dist, adj, item});
             }
+            if (innate) {
+                const adj = ranged(innate.increment, kit.throwIncrements, innate.minRange, innate.close);
+                if (adj !== null) options.push({kind:'innate', dist, adj, innate});
+            }
             // (Past the cells next to it, the line of fire: last, as it's the most work)
             const option = options[0] ?? null,
                 line = option && dist > 1 ? this.lineOfFire(p, d, way) : {pieces:0, cover:0};
@@ -147,23 +155,24 @@
             weapon's reach, or its own: none if it can't use its weapon, or
             throwing), meleeHeight (how far up or down it reaches: see meleeHeightReachOf),
             shot and ammo (with what's shot, if it has any), item and thrown
-            (throwing: what), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
+            (throwing: what), innate (given one of its own attacks, only that: see
+            Traits.innateAttacks), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
             (the rule's, for range increment n)}. Worked out once for many targets (see
             Game.attackTargets). */
-        attackKit: function(p, throwing = null) {
+        attackKit: function(p, throwing = null, innate = null) {
             const penalties = new Map(),
                 {melee, ranged:shot} = this.weaponAttacks(p),
                 // (With a weapon its stats are past the hard limits of, it can't attack but
                 // by throwing: see Items.isUnusable)
-                armed = !throwing && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
+                armed = !throwing && !innate && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
                 item = throwing && this.throwables(p).includes(throwing) ? throwing : null;
             return {
                 sight:this.cellsInSight(), // (null with fog of war off)
                 melee:armed ? melee ?? {range:[1, 1], close:null} : null,
                 meleeHeight:armed ? this.meleeHeightReachOf(p, melee?.range[1] ?? 1) : 0,
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
-                item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null,
-                throwIncrements:item ? this.throwIncrements(p) : 0,
+                item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null, innate,
+                throwIncrements:item || innate ? this.throwIncrements(p) : 0,
                 pieceInLine:this.rule('pieceInLine', this.statVars(p)) || 0,
                 rangePenalty:n => {
                     if (!penalties.has(n)) penalties.set(n, this.rule('rangePenalty', {rangeIncrement:n}) || 0);
@@ -258,30 +267,40 @@
             const weapon = this.equippedIn(p, 'weapon'),
                 // (A broken one is swung, whatever it was: see Durability.js)
                 attacks = weapon && (this.isBroken(weapon) ? null : this.itemKind(weapon).equip.attacks);
-            return attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? weapon :
+            return attack?.kind === 'thrown' ? attack.item : attack?.kind === 'innate' ? null : attack?.kind === 'ranged' ? weapon :
                 weapon && (!attacks || attacks.melee || !attacks.ranged) ? weapon : null;
         },
         
         /*  Piece p's attack's damage, before armor, and its damage bonus rule: [dice (by
-            damage type: {type:[min, max]}, see Damage.js), rule] (see Combat.damageParts). */
+            damage type: {type:[min, max]}, see Damage.js), rule (null: no bonus)] (see
+            Combat.damageParts). In melee, what its traits add to its strikes too (see
+            Traits.js, strikes). */
         attackDamage: function(p, attack) {
             let retval;
             if (attack?.kind === 'thrown') {
                 retval = [this.itemKind(attack.item).equip.damage ?? THROWN_DAMAGE, 'thrownDamageBonus'];
             } else if (attack?.kind === 'ranged') {
                 retval = [this.itemKind(attack.ammo.item).ammo.damage, 'rangedDamageBonus'];
+            } else if (attack?.kind === 'innate') {
+                retval = [attack.innate.damage, null];
             } else {
-                retval = [this.weaponOf(p)?.damage ?? p.damage, 'damageBonus'];
+                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.traitMaps(p, 'strikes');
+                retval = [more.length && own ? more.reduce((dice, m) => {
+                    const sum = {...dice};
+                    for (const [type, [lo, hi]] of Object.entries(m)) sum[type] = [(dice[type]?.[0] ?? 0) + lo, (dice[type]?.[1] ?? 0) + hi];
+                    return sum;
+                }, own) : own, 'damageBonus'];
             }
             return retval;
         },
         
         /*  Piece p's attack's penetration (see Combat.penetrationFor): [its own (by damage
             type: see Damage.js), what it adds to each type (its penetrationBonus, if more
-            than 0; a shot's, nothing)]. */
+            than 0; a shot's, and an innate attack's, nothing)]. */
         attackPenetration: function(p, attack) {
             const bonus = Math.max(0, this.statRule('penetrationBonus', p));
-            return attack?.kind === 'thrown' ? [this.itemKind(attack.item).equip.penetration, bonus] :
+            return attack?.kind === 'innate' ? [0, 0] :
+                attack?.kind === 'thrown' ? [this.itemKind(attack.item).equip.penetration, bonus] :
                 attack?.kind === 'ranged' ? [this.itemKind(attack.ammo.item).ammo.penetration, 0] :
                 [this.weaponOf(p) ? this.weaponOf(p).penetration : p.penetration, bonus];
         },
@@ -327,13 +346,18 @@
         
         /*  The ways enemy p can attack past the cells next to it, in the order it would use
             them: [{kit (see attackKit), src (what it uses up: 'ammo', a thrown item's id,
-            'weapon', or null for a reach), count (how many it has: Infinity for a reach),
-            item (what's thrown), weaponThrow (it's its weapon), reach (the most hexes
-            off)}]: its weapon's shot (with the ammo for it) or reach, what it has to throw
+            'weapon', 'innate:' and its trait's id, or null for a reach), count (how many it has: Infinity for a reach),
+            item (what's thrown), weaponThrow (it's its weapon), innate (its own attack),
+            cost (its points, if not an action's), reach (the most hexes
+            off)}]: its own attacks that are ready (see Traits.innateReady: cheap, and
+            soon ready again, so first), its weapon's shot (with the ammo for it) or reach, what it has to throw
             (but what holds things, a flask, unless it's a bomb: see isBomb; Maynard, 12-13: a
             goblin threw its flask of water), then its weapon thrown (a spear), last. */
         enemyKits: function(p) {
-            const out = [],
+            const out = this.innateAttacks(p).filter(a => this.innateReady(p, a.id)).map(a => {
+                    const own = this.attackKit(p, null, a);
+                    return {kit:own, src:'innate:' + a.id, count:1, innate:a, cost:a.cost, weaponThrow:false, reach:a.increment * own.throwIncrements};
+                }),
                 kit = this.attackKit(p),
                 weapon = this.equippedIn(p, 'weapon');
             if (kit.ammo) {
@@ -357,18 +381,25 @@
         },
         
         /*  Enemy p attacks your piece at (x, y) past the cells next to it, for an action:
-            with its weapon (a reach or a shot), or by throwing item itemId, if it can (see
-            attackOption). Returns whether it did. */
-        enemyAttack: function(p, x, y, itemId = null) {
+            with its weapon (a reach or a shot), or by throwing item itemId, or with its own
+            attack innateId (for its points, if it's ready: see Traits.js, attack), if it can
+            (see attackOption). Returns whether it did. */
+        enemyAttack: function(p, x, y, itemId = null, innateId = null) {
             const d = this.pieceAt(x, y),
                 // (What it carries, or has to hand: a bandolier's flask, Maynard, 12-15)
                 throwing = itemId != null ? this.throwables(p).find(it => it.id === itemId) ?? null : null,
-                can = d && (itemId == null || throwing) && this.canAfford(p),
-                attack = can ? this.attackOption(p, d, throwing) : null,
+                innate = innateId != null ? this.innateAttacks(p).find(a => a.id === innateId && this.innateReady(p, a.id)) ?? null : null,
+                cost = innate?.cost,
+                can = d && (itemId == null || throwing) && (innateId == null || innate) && this.canAfford(p, cost),
+                attack = can ? this.attackOption(p, d, throwing, ...innate ? [this.attackKit(p, null, innate)] : []) : null,
                 done = !!attack && attack.dist > 1;
             if (done) {
+                if (innate) {
+                    this.useInnate(p, innate);
+                    this.fx(p.x, p.y, innate.name, '--place-ink', {follow:p.id});
+                }
                 this.applyHits(p, [{attacker:p, target:d, attack}]);
-                if (this.pieces.has(p.id)) this.spend(p);
+                if (this.pieces.has(p.id)) this.spend(p, cost);
             }
             return done;
         },

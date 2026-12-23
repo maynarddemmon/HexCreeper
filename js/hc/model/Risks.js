@@ -18,6 +18,8 @@
         a gas       a cloud thick enough to hurt (see Gases.js): at the turn's end
         sharp footing   what cuts underfoot (broken obsidian: see Heat.cutsAt), less its
                     armor: on the step in
+        crystals    those it'd set off, stepping in, by what they do; and for the enemies,
+                    those about to burst, staying (see Discharges.dischargeRisk)
         a harm      a harm fixture you know of: its magnitude, on the step in (only your
                     pieces set one off, see Fixtures.useFixture, but the enemies keep off
                     those you know of as they always have)
@@ -83,6 +85,9 @@
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});
             const cuts = this.cutsAt(x, y);
             if (cuts) enter += this.expectedHarm(p, cuts, {armor:true});
+            const near = this.dischargeRisk(p, x, y);
+            enter += near.enter;
+            stay += near.stay;
             const slip = this.slipChanceAt(p, x, y);
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
             const hot = this.heatOn(x, y, p),

@@ -947,7 +947,8 @@
         
         // What's thrown or shot, in flight (see Animation.missileFx): from where it was
         // thrown to where it lands, if either is in sight; a line along its flight, a dot
-        // or a cross, spinning if it spins.
+        // or a cross, spinning if it spins, or a wave: arcs, one behind another, widening as
+        // they go.
         for (const f of game.effects) {
             const m = f.missile,
                 age = m ? (now - f.t0) / f.dur : -1;
@@ -960,13 +961,20 @@
             ctx.save();
             ctx.translate(ax + (bx - ax) * age, ay + (by - ay) * age);
             ctx.rotate(Math.atan2(by - ay, bx - ax) + spin);
-            ctx.strokeStyle = ctx.fillStyle = css(f.color);
+            ctx.strokeStyle = ctx.fillStyle = m.color ?? css(f.color);
             ctx.lineWidth = Math.max(1, m.width * s);
             ctx.lineCap = 'round';
             ctx.beginPath();
             if (m.shape === 'dot') {
                 ctx.arc(0, 0, Math.max(1.5, m.size * s), 0, Math.PI * 2);
                 ctx.fill();
+            } else if (m.shape === 'wave') {
+                for (let i = 0; i < 3; i++) {
+                    const r = m.size * s * (0.5 + age) * (1 - i * 0.25), back = -i * 0.22 * s;
+                    ctx.moveTo(back + r * Math.cos(0.7) - r, -r * Math.sin(0.7));
+                    ctx.arc(back - r, 0, r, -0.7, 0.7);
+                }
+                ctx.stroke();
             } else {
                 const r = (m.shape === 'cross' ? m.size : m.length / 2) * s;
                 ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
@@ -975,6 +983,28 @@
                 }
                 ctx.stroke();
             }
+            ctx.restore();
+        }
+        
+        // A crystal's burst (see Discharges.burstFixture): a ring over the ground, spreading
+        // from it as far as it reaches, and what's inside it lit up, fading as it goes
+        for (const f of game.effects) {
+            const b = f.blast, age = b ? (now - f.t0) / f.dur : -1;
+            if (age < 0 || age >= 1 || !inSight(f.x, f.y)) continue;
+            const [cx, cy] = pkg.hex.center(f.x, f.y), z = Math.min(cutZ(), V.pointZ(f.x, f.y) + 0.3),
+                r = b.radius * (1 - (1 - age) ** 3);
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i <= 48; i++) {
+                const a = i / 48 * Math.PI * 2, [sx, sy] = worldToScreen(cx + r * Math.cos(a), cy + r * Math.sin(a), z);
+                if (i) {ctx.lineTo(sx, sy);} else {ctx.moveTo(sx, sy);}
+            }
+            ctx.fillStyle = ctx.strokeStyle = b.color;
+            ctx.globalAlpha = 0.45 * (1 - age);
+            ctx.fill();
+            ctx.globalAlpha = 1 - age;
+            ctx.lineWidth = Math.max(2, 0.14 * cam.size * (1 - age));
+            ctx.stroke();
             ctx.restore();
         }
         

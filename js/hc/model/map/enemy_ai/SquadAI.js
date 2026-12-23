@@ -256,7 +256,13 @@
                     mapId = this.game.gameMap.id,
                     roots = this.game.piecesOf('enemy').filter(e => !this.game.parent(e) && e.mapId === mapId),
                     // the most actions a squad has the points for
-                    budgetOf = squad => squad.reduce((n, g) => n + Math.floor(g.ap / this.game.actionCost(g)), 0);
+                    // (How many actions a squad has the points for: with an attack of its own ready
+                    // that costs less than an action, that one too; see Traits.js, attack)
+                    budgetOf = squad => squad.reduce((n, g) => {
+                        const cost = this.game.actionCost(g), all = Math.floor(g.ap / cost),
+                            cheap = this.game.innateAttacks(g).filter(a => a.cost <= g.ap && this.game.innateReady(g, a.id)).map(a => a.cost);
+                        return n + (cheap.length ? Math.max(all, 1 + Math.floor((g.ap - Math.min(...cheap)) / cost)) : all);
+                    }, 0);
                 roots.sort((a, b) => front(this.game.group(a)) - front(this.game.group(b)));
                 for (const root of roots) {
                     if (this.game.over) return;
@@ -322,15 +328,17 @@
                                         fresh = true;
                                     }
                                 } else {
+                                    const knocks = this.game.knocks ?? 0;
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
                                     if (ok) this.game.endAction();
                                     if (ok && (a.attack || a.ranged)) struck.add(a.id);
                                     // (A climb failed, so the piece isn't where the plan has it;
                                     // or a flask was thrown, so what's on the ground isn't what
-                                    // the plan had: the rest of the turn is planned again, from
-                                    // here)
-                                    if (ok && this.game.pieces.has(root.id) && (a.splash ||
+                                    // the plan had; or somebody's been knocked back, so isn't
+                                    // where the plan had them, see Knockback.js: the rest of the
+                                    // turn is planned again, from here)
+                                    if (ok && this.game.pieces.has(root.id) && (a.splash || (this.game.knocks ?? 0) !== knocks ||
                                         (m && !m.attack && this.game.pieces.has(pc.id) && (pc.x !== m.x || pc.y !== m.y)))) {
                                         const rest = this.game.group(root);
                                         plan = this.planSquad(rest, budgetOf(rest), sf, caution, flee);
@@ -399,7 +407,7 @@
             } else if (a.break) {
                 done = !!pc && this.game.enemyBreak(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy));
             } else if (a.ranged) {
-                done = !!pc && this.game.enemyAttack(pc, a.x, a.y, a.item ?? null);
+                done = !!pc && this.game.enemyAttack(pc, a.x, a.y, a.item ?? null, a.innate ?? null);
             } else if (a.pick) {
                 done = !!pc && this.game.enemyPickUp(pc) > 0;
             } else if (m) {
@@ -434,7 +442,7 @@
             now, with what it has (see Attacks.enemyKits; not by throwing its weapon). */
         canShoot: function(squad, players) {
             const g = this.game;
-            return squad.some(p => g.canAfford(p) && g.enemyKits(p).some(k => !k.weaponThrow && k.count > 0 &&
+            return squad.some(p => g.enemyKits(p).some(k => !k.weaponThrow && k.count > 0 && g.canAfford(p, k.cost) &&
                 players.some(t => g.cellDist(p, t) <= k.reach &&
                     g.attackOption(p, t, k.item ?? null, k.kit)?.dist > 1)));
         },
@@ -632,7 +640,8 @@
         // open the door there (see Fixtures.stepAction; the plan's steps after go through
         // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, x, y,
         // ranged:true, item} to strike the player piece at (x, y) past the cells next to it
-        // (throwing item, an item id, if given: see Attacks.enemyAttack), or {id,
+        // (throwing item, an item id, if given, or with its own attack, innate, its trait's id: see
+        // Attacks.enemyAttack), or {id,
         // pick:true} to pick up missiles (see Attacks.enemyPickUp). Each spends the piece's action points
         // (both pieces', for a swap: see Combat.js), so a piece acts only with the points
         // for it, and may act more than once.
@@ -849,7 +858,7 @@
                 // (with attack, a reach, throw or shot: see Attacks.js)
                 oddsOf = (a, d, attack) => {
                     const kind = attack?.kind ?? '',
-                        what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : '',
+                        what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : kind === 'innate' ? attack.innate.id : '',
                         k = a.id + '>' + d.id + ':' + kind + what;
                     if (!odds.has(k)) {
                         // (Some of its hits critical, as they'd be from where they stand now:
@@ -1023,19 +1032,22 @@
                     return shots.get(k);
                 },
                 // piece id's strike on player piece t past the cells next to it, from (x, y) in
-                // st: with the first kit it would use that can (see usable), or null.
-                shotOn = (st, id, x, y, t) => {
+                // st: with the first kit it would use that can (see usable), or null; now, only
+                // with one it has the points left for in st; else (for where it's best to stand)
+                // not with an attack of its own, which won't be ready again next turn.
+                shotOn = (st, id, x, y, t, now = false) => {
                     const flank = flankOf(st, t);
                     for (const kit of usable(st, id)) {
+                        if (now ? !can(st, id, kit.cost) : kit.innate) continue;
                         const s = shotWith(id, kit, x, y, t, flank);
                         if (s) return s;
                     }
                     return null;
                 },
                 // The most hexes off piece id could strike from in st (not throwing its
-                // weapon), 1 if none past the cells next to it.
+                // weapon, nor with an attack of its own: see shotOn), 1 if none past the cells next to it.
                 reachIn = (st, id) => [...usable(st, id), ...bombsLeft(st, id)]
-                    .reduce((r, kit) => (kit.weaponThrow ? r : Math.max(r, kit.reach)), 1),
+                    .reduce((r, kit) => (kit.weaponThrow || kit.innate ? r : Math.max(r, kit.reach)), 1),
                 // The best expected damage (chance times mean) of piece id's strikes past the
                 // cells next to it from (x, y) in st, on player pieces as likely as they're
                 // still there (not throwing its weapon).
@@ -1211,8 +1223,40 @@
                                 return t && reaches(byId.get(id), ...st.pos.get(id), t, x, y) ? t : null;
                             }
                         };
+                    // Striking a player piece past the cells next to it (see shotOn), piece id
+                    // at (x0, y0), unless it can get away: worth what a strike is (below), less
+                    // throwWeapon for throwing its weapon.
+                    const strikePast = (id, x0, y0, away) => {
+                        for (const t of away ? [] : players) {
+                            const dist = this.game.cellDist({x:x0, y:y0}, t),
+                                s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t, true) : null;
+                            if (s) {
+                                const src = s.kit.src,
+                                    n = {
+                                        ...st,
+                                        ap:spent(st, id, s.kit.cost),
+                                        hp:new Map(st.hp),
+                                        used:src === null ? st.used :
+                                            new Map(st.used).set(id + ':' + src, usedOf(st, id, src) + 1),
+                                        gain:st.gain - killValue(st) - (s.kit.weaponThrow ? A.throwWeapon : 0),
+                                        actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:s.kit.item?.id, innate:s.kit.innate?.id}]
+                                    },
+                                    h = hpOdds(n, t.id),
+                                    after = struck(h, s);
+                                n.hp.set(t.id, after);
+                                n.gain += killValue(n) + (meanOf(h) - meanOf(after)) *
+                                    (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0));
+                                out.push(n);
+                            }
+                        }
+                    };
                     for (const id of ids) {
-                        if (!can(st, id)) continue;
+                        if (!can(st, id)) {
+                            // (Not the points for an action, but maybe for an attack of its own:
+                            // see Traits.js, attack)
+                            if (usable(st, id).some(kit => kit.cost)) strikePast(id, ...st.pos.get(id), flee);
+                            continue;
+                        }
                         const pc = byId.get(id),
                             // (Fleeing, it strikes only if it can't get further from your
                             // pieces: cornered)
@@ -1354,30 +1398,7 @@
                                 actions:[...st.actions, {id, jump:[x, y]}]
                             });
                         }
-                        // Striking a player piece past the cells next to it (see shotOn): worth
-                        // what a strike is (above), less throwWeapon for throwing its weapon.
-                        for (const t of away ? [] : players) {
-                            const dist = this.game.cellDist({x:x0, y:y0}, t),
-                                s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t) : null;
-                            if (s) {
-                                const src = s.kit.src,
-                                    n = {
-                                        ...st,
-                                        ap:spent(st, id),
-                                        hp:new Map(st.hp),
-                                        used:src === null ? st.used :
-                                            new Map(st.used).set(id + ':' + src, usedOf(st, id, src) + 1),
-                                        gain:st.gain - killValue(st) - (s.kit.weaponThrow ? A.throwWeapon : 0),
-                                        actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:s.kit.item?.id}]
-                                    },
-                                    h = hpOdds(n, t.id),
-                                    after = struck(h, s);
-                                n.hp.set(t.id, after);
-                                n.gain += killValue(n) + (meanOf(h) - meanOf(after)) *
-                                    (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0));
-                                out.push(n);
-                            }
-                        }
+                        strikePast(id, x0, y0, away);
                         // Throwing a bomb at a player piece (see bombOn): worth what its
                         // splash can be expected to do, to your pieces and the enemies', and
                         // the hit's damage, less the flask.

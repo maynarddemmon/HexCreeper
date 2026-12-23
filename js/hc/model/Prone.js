@@ -110,8 +110,9 @@
         
         /*  The pieces of moves ([[id, x, y]]: see Game.act) have just stepped there; those
             prone (by id) were before: each of those has crawled this turn (see
-            Combat.recoverAp), and each of the rest may slip (see slipStep); and what's sharp
-            where each is now cuts it (see Heat.cutStep). */
+            Combat.recoverAp), and each of the rest may slip (see slipStep); what's sharp
+            where each is now cuts it (see Heat.cutStep); and then what's near notices it (a
+            crystal: see Discharges.steppedNear). */
         stepped: function(moves, prone) {
             for (const [id] of moves) {
                 const q = this.pieces.get(id);
@@ -122,6 +123,10 @@
                     this.slipStep(q);
                 }
                 this.cutStep(q);
+            }
+            for (const [id] of moves) {
+                const q = this.pieces.get(id);
+                if (q) this.steppedNear(q);
             }
         },
         
@@ -220,7 +225,8 @@
             accuracy otherwise); 0 if it isn't prone, or the attack can be made prone (its
             prone: a crossbow's, see Items.js). */
         proneAttackAdj: function(a, attack, skill) {
-            if (!this.isProne(a)) return 0;
+            // (An attack of its own, a howl: as well lying down; Maynard, 12-23)
+            if (!this.isProne(a) || attack?.kind === 'innate') return 0;
             const kind = attack?.kind ?? 'melee',
                 spec = kind === 'thrown' ? this.itemKind(attack.item)?.equip?.attacks?.thrown : this.weaponAttacks(a)[kind];
             return spec?.prone ? 0 : this.rule('proneAttackPenalty', {skill}) || 0;

@@ -40,20 +40,21 @@
             }
         },
         
-        /*  What's thrown or shot in piece a's attack flies from it to (x, y), white, a
+        /*  What's thrown or shot in piece a's attack (or the arcs of an attack of its own: see
+            Traits.js, attack) flies from it to (x, y), white, a
             missile effect: {from, shape, length, width, size, spin} (see missileLook), for
             HEX_MS a hex (cfg.MISSILE). Not with animation off, or if neither end is in
             sight, or for a melee attack. Returns how long it flies (ms), or 0. */
         missileFx: function(a, attack, x, y) {
             const it = attack?.kind === 'thrown' ? attack.item : attack?.kind === 'ranged' ? attack.ammo.item : null;
-            if (!it || !ANIM.on || this.offView || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
+            if (!(it || attack?.innate) || !ANIM.on || this.offView || !(this.inSight(a.x, a.y) || this.inSight(x, y))) return 0;
             // (Through a bridge, it comes out of the twin's face: from where a is, as seen
             // from there)
             const way = this.wayTo(a, {x, y}),
                 from = way.bridge ? [a.x + way.bridge.move[0], a.y + way.bridge.move[1]] : [a.x, a.y],
                 ms = way.dist * MISSILE.HEX_MS,
                 dur = pkg.animMs(Math.min(MISSILE.MAX_MS, Math.max(MISSILE.MIN_MS, ms)));
-            this.fx(x, y, '', '--missile', {missile:{from, ...this.missileLook(it)}, dur, bump:{from:a}});
+            this.fx(x, y, '', '--missile', {missile:{from, ...it ? this.missileLook(it) : {shape:'wave', size:0.45, width:0.06, color:attack.innate.color}}, dur, bump:{from:a}});
             this.actionTakes(dur + pkg.animMs(ANIM.BUMP_MS));
             return dur;
         },
@@ -110,7 +111,8 @@
         // Piece p moved from one cell to another (by a jump, or a step). Nothing to animate
         // with animation off, or for an enemy that's out of your sight before and after.
         // Through a bridge, it moves out of the twin's face: from where it was, as seen
-        // from where it goes.
+        // from where it goes. Knocked back by what a missile brings, it goes once that's
+        // landed (see flight).
         motionFx: function(p, from, to, jump = false) {
             const now = performance.now(),
                 dur = pkg.animMs(jump ? ANIM.JUMP_MS : ANIM.MOVE_MS),
@@ -120,10 +122,10 @@
             if (ANIM.on && !this.offView && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
                 // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
                 this.motions.push({
-                    id:p.id, from:start, to, jump, t0:this.actionStart(), dur,
+                    id:p.id, from:start, to, jump, t0:this.actionStart() + this.fxDelay, dur,
                     ...(way?.bridge ? {cross:from} : {})
                 });
-                this.actionTakes(dur);
+                this.actionTakes(this.fxDelay + dur);
             }
         },
         

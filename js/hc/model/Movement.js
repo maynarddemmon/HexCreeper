@@ -569,6 +569,7 @@
                     this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
                 }
                 this.cutStep(p);
+                this.steppedNear(p); // (see Discharges.js)
                 done = true;
             }
             return done;

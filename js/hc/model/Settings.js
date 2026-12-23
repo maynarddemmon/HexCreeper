@@ -313,6 +313,11 @@
             rnum('slipMaxDepth', 0, 1000, 0.1),
             rexpr('slipChance', [...STAT_VARS, 'slip']),
             rnum('proneHeight', 0.05, 1, 0.01),
+            // Knocked back (see Knockback.js): how many cells (rounded), of those its damage
+            // type knocks (cells, rolled) and how much it weighs (kg, with what it carries),
+            // and the chance (%) it ends up prone, of how many it went, and how far it fell (m)
+            rexpr('knockBack', ['cells', 'weight']),
+            rexpr('knockProne', ['cells', 'drop']),
             rnum('crawlAPRecovery', 0, 1, 0.01),
             rexpr('standUpCost', STAT_VARS),
             rexpr('layDownCost', STAT_VARS),

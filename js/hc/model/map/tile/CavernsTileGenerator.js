@@ -66,6 +66,9 @@
     bridge's row: its two sides level), it's level, rising to its height a few cells off
     (see reliefAt).
     
+    Shelves (with a maxSize; bowlDepth): each cavern a bowl, down in shelves to its middle, the
+    ways through it causeways across them (see CavernsShelves.js).
+    
     Bridges over streams and chasms (a fixture kind that's a ramp: see Fixtures.js, ramp;
     not the level bridges at places), with a maxSize, once the whole map's made (see
     layBridges): bridgeCount of them, each a row of bridgeSpan cells at the most, straight
@@ -128,7 +131,7 @@
     
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
         // (Its layout, its streams, its lakes, its cells, and the layouts at its places: see each file)
-        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsCells, pkg.CavernsLayouts],
+        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsShelves, pkg.CavernsCells, pkg.CavernsLayouts],
         
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
@@ -398,7 +401,13 @@
                 // Relief (see reliefAt): the most a site's level is above or below the
                 // start's, and how much open ground undulates on that, in meters (0: flat)
                 num('reliefHeight', 0, 0, 10, 0.1),
-                num('reliefRoughness', 0, 0, 2, 0.1)
+                num('reliefRoughness', 0, 0, 2, 0.1),
+                // Shelves (see CavernsShelves.js), with a maxSize: how far down, at the most, a
+                // cavern's middle is from its rim, and how high each shelf is, in meters (0:
+                // none)
+                num('bowlDepth', 0, 0, 12, 0.1),
+                num('shelfMin', 2, 0.5, 6, 0.1),
+                num('shelfMax', 3.5, 0.5, 6, 0.1)
             ],
             
             // The key of the tunnel between two sites ("i,j" keys), the same either way
@@ -462,6 +471,8 @@
             this.valley = new Map();      // cell key -> [a stream's line near it (steps), how far past its bed] (see bedOf)
             this.doorways = new Map();    // tunnel key + '>' + site key -> its doorway there, or null (see doorway)
             this.levels = new Map();      // site key -> its level from the seed, in meters (see levelOf)
+            this.shelving = false;        // whether it has shelves, and they can be worked out now (see CavernsShelves.shelfAt)
+            this.shelves = null;          // ...cell key -> how high it is (steps), once they are
             this.spots = null;            // where open ground is level, till another place is found (see levelSpots)
             
             // With a maxSize, the network grown so far (see grow).
@@ -495,6 +506,7 @@
                 this.lateSpots.clear();
                 // (The layouts, now the streams are laid: see placePending)
                 this.placePending(true);
+                this.shelving = this.attrs.bowlDepth > 0;
                 this.layLakes();
                 this.makeAll();
                 this.layBridges();
@@ -1120,6 +1132,7 @@
                 saved.edges.forEach(tk => n.edges.add(tk));
                 saved.wetEdges.forEach(tk => n.wetEdges.add(tk));
                 for (const key of n.order) this.addCells(...key.split(',').map(Number));
+                this.shelving = this.attrs.bowlDepth > 0;
             }
         },
         

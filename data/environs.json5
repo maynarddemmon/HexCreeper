@@ -87,6 +87,8 @@
 		"scoria":      {"name":"scoria",     "color":"#5e3a32", "hardness":7,  "density":10,   "description":"Rust-red rock, light and full of holes, thrown up by lava and cooled in the air", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		// The Obsidian Passages' (Maynard, 12-23): black glass, and what's thin enough to see through
 		"obsidian":    {"name":"obsidian",   "color":"#1d1828", "hardness":6,  "density":2.5,  "description":"Black volcanic glass, breaking to edges sharper than any blade", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
+		// (The crystal caverns' rock, not crystal itself: Maynard, 12-23)
+		"geode":       {"name":"geode rock", "color":"#4a5a62", "hardness":7, "density":2.7, "description":"Blue-gray rock shot through with fine crystal", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"thin_obsidian":{"name":"thin obsidian", "color":"#2c2346", "hardness":4, "density":2.5, "opacity":60, "description":"Obsidian so thin that shapes show through it", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
 		"serpentine":  {"name":"serpentine", "color":"#4e6a50", "hardness":7,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"calcite":     {"name":"calcite",    "color":"#9a8f7e", "hardness":3,  "density":2.7,  "description":"Calcite is the mineral stalagmites are made of", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
@@ -174,6 +176,7 @@
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1},
 		// The Obsidian Passages' rock (Maynard, 12-23), and the panes between their tubes: broken,
 		// either leaves its edges on the floor
+		"geode_wall":      {"name":"Geode wall",         "composition":"geode",     "hp":35, "fillColor":"#2c3a42", "borderColor":"#7fa6ac", "leaves":"loose_stone"},
 		"obsidian_wall":   {"name":"Obsidian wall",      "composition":"obsidian",  "hp":40, "fillColor":"#241b40", "borderColor":"#6a52b0", "leaves":"broken_obsidian"},
 		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"}
 	},
@@ -216,6 +219,7 @@
 		// Pools of liquids (see "surfaceMixes" for how deep: a pool is 400 mm; drawn in their
 		// fluids' colors, see items.json5's "spill")
 		"lava_pool":    {"when":"lava >= 50", "name":"Lava pool", "extends":"pool", "description":"A pool of molten rock."},
+		"vitriol_pool": {"when":"vitriol >= 50 && vitriol > water", "name":"Vitriol pool", "extends":"pool", "description":"A pool of thick orange acid, fuming, faintly alight."},
 		"acid_pool":    {"when":"acid_powder >= 25 && acid_powder * 3 > water", "name":"Acid pool", "extends":"pool", "description":"A pool of fuming acid."},
 		"tar_pool":     {"when":"tar >= 50", "name":"Tar pit", "extends":"pool", "description":"Thick, sticky tar.", "moveCost":3.0},
 		"oil_pool":     {"when":"oil >= 50", "name":"Oil seep", "extends":"pool", "description":"Black oil welling up."},
@@ -253,6 +257,7 @@
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
 		"scoria_floor": {"when":"on_scoria", "name":"Scoria floor", "description":"Rough red rock, warm underfoot.", "fillColor":"#45302b"},
+		"geode_floor":  {"when":"on_geode", "name":"Geode floor", "description":"Blue-gray rock, glittering where the light catches it.", "fillColor":"#425760"},
 		"obsidian_floor":{"when":"on_obsidian", "name":"Obsidian floor", "description":"Black glass, smooth and cold, your own shape dim in it.", "fillColor":"#393065"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
@@ -289,7 +294,9 @@
 		"slime_pool":{"slime":400},
 		"tar_pool":{"tar":200},
 		"lava_pool":{"lava":1000},
-		"acid_pool":{"acid":300}
+		"acid_pool":{"acid":300},
+		"vitriol_pool":{"vitriol":300},
+		"vitriol_lake":{"vitriol":1500}
 	},
 	
 	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, a cloud of it,
@@ -390,6 +397,14 @@
 	//     harvest it (Use, on it or next to it) while its "grown" state (which it must
 	//     have) is true: a Harvesting check, items (as contents) on a success; then it
 	//     isn't grown till it regrows, min to max turns later.
+	//   discharge: what it does to what comes near it (Maynard, 12-23; see
+	//     js/hc/model/Discharges.js): {"damage" (a harm: {"sonic":[3, 6]}), "within" (cells: a
+	//     step that near sets it off), "range" (how far it reaches), "by" ("anyone" or
+	//     "player"), and either "accuracy" (of its attack; none, it can't miss), "cooldown"
+	//     ([min, max] turns; it needs a state "spent":false) and "pours" ({"<fluid>":[min, max]
+	//     mL} on the cell it strikes); or "fuse" (turns after the one it's set off in, then it
+	//     bursts, over its range, less further out; it needs a state "lit":false, and hp);
+	//     "color", of what it throws}. Spent, its glow goes, and comes back as it's ready.
 	//   spores: {"gas":"<gas>", "perDamage":n}: each blow that damages it releases n of the
 	//     gas (see gases, below) for each point of damage it does (no more than it had
 	//     left), round its cell: a puffball fungus.
@@ -791,6 +806,10 @@
 				{"kind":"brooch", "chance":30},
 				{"kind":"ring_of_fire"},
 				{"kind":"ring_of_ice"},
+				// (Maynard, 12-23: for the crystal caverns)
+				{"kind":"necklace_of_acid_resistance"},
+				{"kind":"helm_of_sonic_resistance"},
+				{"kind":"boots_of_shock_resistance"},
 				{"kind":"weaponsmith_kit"},
 				{"kind":"armorsmith_kit"},
 				{"kind":"tinker_kit"}
@@ -1168,6 +1187,101 @@
 			"name":"Broken glass bridge",
 			"description":"What's left of a span of black glass: its middle has fallen in. There's a jump in it.",
 			"overhang":true
+		},
+		
+		// The Crystal Caverns' (Maynard, 12-23): four that strike at what comes near (see
+		// discharge, above), and how bright each is says how near ready it is; and tall ones,
+		// only to look at. Those that strike once and again reach further awake than what
+		// wakes them; the red one goes once, at the end of the turn after it flares.
+		"tall_crystal":{
+			"type":"feature",
+			"name":"Tall crystal",
+			"description":"A pale crystal, taller than an ogre, that has grown here longer than anything has had a name.",
+			"height":[2.4, 4.5],
+			"shape":"hex", "size":0.62, "taper":0.7,
+			"composition":"crystal",
+			"hp":40,
+			"coverage":60,
+			"cover":5,
+			"moveCost":0,
+			"glow":{"color":"#bfe8e0", "radius":2.5, "strength":0.35, "steady":true},
+			"fillColor":"#a9c9c6",
+			"borderColor":"#e2f6f2"
+		},
+		"sonic_crystal":{
+			"type":"feature",
+			"name":"Singing crystal",
+			"description":"A violet crystal that hums. Come near it and it screams, then goes dark till its light has filled it again.",
+			"state":{"spent":false},
+			"describe":[{"when":"spent", "text":"spent"}],
+			"height":[0.9, 1.6],
+			"shape":"hex", "size":0.5, "taper":0.8,
+			"composition":"crystal",
+			"hp":12,
+			"coverage":40,
+			"cover":3,
+			"moveCost":0,
+			"discharge":{"damage":{"sonic":[3, 6]}, "within":2, "range":5, "accuracy":40, "cooldown":[3, 5], "color":"#c890ff"},
+			"glow":{"color":"#b45cff", "radius":4, "strength":1, "steady":true},
+			"fillColor":"#9a5cd8",
+			"borderColor":"#d6a8ff"
+		},
+		"shock_crystal":{
+			"type":"feature",
+			"name":"Storm crystal",
+			"description":"An electric blue crystal, sparks crawling up its edges. Come near it and they jump.",
+			"state":{"spent":false},
+			"describe":[{"when":"spent", "text":"spent"}],
+			"height":[1, 1.8],
+			"shape":"hex", "size":0.5, "taper":0.8,
+			"composition":"crystal",
+			"hp":12,
+			"coverage":40,
+			"cover":3,
+			"moveCost":0,
+			"discharge":{"damage":{"shock":[3, 6]}, "within":2, "range":4, "accuracy":40, "cooldown":[3, 5], "color":"#9af0ff"},
+			"glow":{"color":"#38c8ff", "radius":4, "strength":1, "steady":true},
+			"fillColor":"#3fa8d8",
+			"borderColor":"#a4ecff"
+		},
+		"acid_crystal":{
+			"type":"feature",
+			"name":"Weeping crystal",
+			"description":"A hollow crystal the color of a bad orange, brimming with vitriol. Come near it and it spits.",
+			"state":{"spent":false},
+			"describe":[{"when":"spent", "text":"spent"}],
+			"height":[0.7, 1.3],
+			"shape":"hex", "size":0.5, "taper":0.8,
+			"composition":"crystal",
+			"hp":12,
+			"coverage":40,
+			"cover":3,
+			"moveCost":0,
+			"discharge":{"damage":{"acid":[2, 5]}, "within":2, "range":3, "accuracy":40, "cooldown":[10, 15], "pours":{"vitriol":[1000, 4000]}, "color":"#e0962c"},
+			"glow":{"color":"#c8d430", "radius":3.5, "strength":0.9, "steady":true},
+			"fillColor":"#c08a2c",
+			"borderColor":"#d8e060"
+		},
+		"blast_crystal":{
+			"type":"feature",
+			"name":"Blast crystal",
+			"description":"A red crystal under some terrible strain. Step beside it and it flares; at the end of the turn after, it bursts.",
+			"state":{"lit":false},
+			"describe":[{"when":"lit", "text":"about to burst"}],
+			"height":[0.8, 1.4],
+			"shape":"hex", "size":0.55, "taper":0.75,
+			"composition":"crystal",
+			"hp":12,
+			"coverage":40,
+			"cover":3,
+			"moveCost":0,
+			"discharge":{"damage":{"blast":[12, 18]}, "within":1, "range":4, "by":"player", "fuse":1, "color":"#ff7a4a"},
+			"glow":[
+				{"when":"lit", "color":"#ff5a30", "radius":7, "strength":2, "restless":true},
+				{"when":"!lit", "color":"#ff3a2a", "radius":3.5, "strength":0.8}
+			],
+			"fillColor":"#c8382c",
+			"borderColor":"#ff8a70"
 		}
 	}
 }

@@ -51,6 +51,17 @@
                 case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;
                 case 'heat': text = i18n('log-heat', d, e.dmg, e.from.map(([k, name]) => i18n('log-heat-' + k, name)).join(i18n('log-heat-and'))); break;
                 case 'cut': text = i18n('log-cut', d, e.dmg, e.on); break;
+                // (A crystal's: see Discharges.js; and knocked back, see Knockback.js)
+                case 'discharge': text = i18n('log-discharge', d, e.dmg, lowerFirst(e.what)); break;
+                case 'discharge-miss': text = i18n('log-discharge-miss', d, lowerFirst(e.what), e.roll, e.chance); break;
+                case 'flares': text = i18n('log-flares', lowerFirst(e.what)); break;
+                case 'bursts': text = i18n('log-bursts', lowerFirst(e.what)); break;
+                case 'knocked':
+                    text = e.height > 0 ? i18n(e.hp ? 'log-knocked-off' : 'log-knocked-off-unhurt', a, formatHeight(e.height), e.hp) :
+                        i18n(e.cells === 1 ? 'log-knocked-one' : 'log-knocked', a, e.cells);
+                    break;
+                case 'knocked-in': text = i18n('log-knocked-in', a, e.hole); break;
+                case 'knocked-down': text = i18n('log-knocked-down', a); break;
                 case 'shrug': text = i18n('log-shrug', a, pkg.Damage.namesOf(e.type).name); break;
                 case 'destroyed': text = e.linked ? i18n('log-destroyed-linked', d, e.linked) : i18n('log-destroyed', d); break;
                 case VAR_XP:

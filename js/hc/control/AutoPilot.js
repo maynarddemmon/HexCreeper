@@ -102,12 +102,15 @@
                     hurt = [...nav.hp].some(([id, was]) => isHurt(id, was, hp.get(id))),
                     seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
                     // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
-                    left = (game.leftBehind ?? 0) !== nav.leftBehind;
+                    left = (game.leftBehind ?? 0) !== nav.leftBehind,
+                    // (A crystal's about to burst: see Discharges.lightFuse)
+                    lit = (game.fusesLit ?? 0) !== nav.fusesLit;
                 nav.enemies = enemies;
                 nav.hp = hp;
                 nav.heat = new Map(game.heatTaken);
                 nav.leftBehind = game.leftBehind ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : left ? 'nav-left-behind' :
+                nav.fusesLit = game.fusesLit ?? 0;
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : left ? 'nav-left-behind' :
                     seen ? 'nav-enemy' : '';
             },
             
@@ -197,7 +200,7 @@
                 } else {
                     const route = navRoute(p);
                     if (!route) {
-                        stop = nav.kind === 'goto' ? 'nav-no-route' : 'nav-explored';
+                        stop = game.unafraid(() => navRoute(p)) ? 'nav-crystal' : nav.kind === 'goto' ? 'nav-no-route' : 'nav-explored';
                     } else {
                         // The step on, if it can make it, points or not (dear going costs more:
                         // see Combat.moveCost). Without the points (an action's too, for a
@@ -294,7 +297,7 @@
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
                     nav = {
                         kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
-                        leftBehind:game.leftBehind ?? 0,
+                        leftBehind:game.leftBehind ?? 0, fusesLit:game.fusesLit ?? 0,
                         timer:null, visited:new Set(), root:root.id, ids
                     };
                     if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};

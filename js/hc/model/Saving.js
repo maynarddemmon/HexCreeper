@@ -269,7 +269,7 @@
                 !isArr(o.ground) || !o.ground.every(g => isNum(g?.x) && isNum(g.y) && isInventory(g.inventory)) ||
                 !isArr(o.fixtures) || !o.fixtures.every(f => isNum(f?.x) && isNum(f.y) && FIXTURE_TYPES.includes(f.type) &&
                     (f.inventory === undefined || isInventory(f.inventory)) &&
-                    [f.lockDifficulty, f.regrowAt].every(v => v === undefined || Number.isInteger(v)) &&
+                    [f.lockDifficulty, f.regrowAt, f.readyAt, f.spentAt, f.burstAt].every(v => v === undefined || Number.isInteger(v)) &&
                     (f.harvested === undefined || typeof f.harvested === 'boolean') &&
                     // (What's been offered on it: see Fixtures.offerAt)
                     (f.offered === undefined || (pkg.isObj(f.offered) &&

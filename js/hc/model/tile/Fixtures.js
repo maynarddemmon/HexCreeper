@@ -102,6 +102,11 @@
       back, over a number of turns between those, each one's its own, from its cell, as is
       where it starts (see pkg.glowLevel). It pushes back the dark on a dark map (see
       GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
+      One with a discharge (below) that's spent is dark, its light coming back as it's
+      nearer ready.
+    - discharge: what it does to what comes near it (Maynard, 12-23: the Crystal Caverns'
+      crystals), {damage, within, range, by, accuracy, cooldown, pours, fuse, color}: see
+      Discharges.js. It needs a state "spent" (false), or with a fuse, "lit" and hp.
     - inventory: if things can be put in it (a container: a chest, a table): {capacity,
       weight, volume}, the most it can hold, each without limit if not given (see
       Items.js). Your pieces can get at what's in one on their cell or next to it.
@@ -467,6 +472,7 @@
                     deckLines:e.deckLines ?? 4,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
+                    discharge:pkg.parseDischarge(e.discharge),
                     spawner:parseSpawner(e.spawner),
                     damage:e.damage ?? (e.type === FIXTURE_HARM ? {[DAMAGE_BLUDGEONING]:1} : null),
                     height:Array.isArray(e.height) ? e.height[1] : e.height ?? 0,
@@ -528,6 +534,10 @@
                         'needs a state "sanctified" and "open" (true or false)'],
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],
                     ['drain', own.drain !== undefined, 'should be {rate (mL a turn, at least 0)}'],
+                    ['discharge', own.discharge !== undefined, 'should be {damage (a harm), within, range (whole numbers), ' +
+                        'by ("anyone" or "player"), accuracy, cooldown ([min, max] turns) or fuse (turns), pours ({fluid:[min, max]}), color}'],
+                    ['discharge', !own.discharge || !state || typeof state[own.discharge.fuse === null ? 'spent' : 'lit'] === 'boolean',
+                        'needs a state "spent", or with a fuse, "lit" (true or false)'],
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
                         'spawnRate (turns, or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
                         '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
@@ -559,8 +569,8 @@
         first if none is true. */
     /*  How bright a light with wave (see glowOf) is on turn turn, 0 (dark) to 1 (its full
         strength): rising, holding, falling and dark in turn, about a quarter of its turns
-        each. */
-    pkg.glowLevel = (wave, turn) =>
+        each; or with at and to (turns), coming back from the one to the other. */
+    pkg.glowLevel = (wave, turn) => wave.to !== undefined ? clamp((turn - wave.at) / (wave.to - wave.at), 0, 1) :
         clamp(0.5 - 0.75 * Math.cos(2 * Math.PI * (turn / wave.turns + wave.from)), 0, 1);
     
     pkg.fixtureOptions = (type, none = false) => () => [...none ? [{value:'', label:'none'}] : [],
@@ -797,9 +807,7 @@
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
             damage roll less its DR (a critical hit's, crit true, its critical part through
-            it: see Combat.hitDamage),
-            knocking off its material's debris (see
-            Terrain.dropDebris: on its cell). Returns whether that broke it (then it's gone:
+            it: see Combat.hitDamage; and see hurtFixture). Returns whether that broke it (then it's gone:
             see removeFixture, leaving what its kind breaksInto on the ground there). A
             creature generator struck by a piece of yours keeps which, and when (f.hitBy,
             f.hitAt: what it spawns guards it, see Spawners.js); broken by one, that piece
@@ -808,19 +816,27 @@
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
                 this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
-            let broken = false;
-            if (dmg > 0) this.rememberFixture(f.x, f.y);
             if (this.fixtureType(f).spawner && attacker?.owner === 'player') {
                 f.hitBy = attacker.id;
                 f.hitAt = this.turn;
             }
+            return this.hurtFixture(f, dmg, attacker, attack);
+        },
+        
+        /*  Fixture f loses dmg HP (what got through its DR; whole), to attacker's attack if
+            it's one's (see damageFixture), else to a burst (see Discharges.js), knocking off
+            its material's debris (see Terrain.dropDebris: on its cell). Returns whether that
+            broke it. One that goes off (a discharge with a fuse) does, broken. */
+        hurtFixture: function(f, dmg, attacker = null, attack = null) {
+            let broken = false;
+            if (dmg > 0) this.rememberFixture(f.x, f.y);
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
                 const spores = this.fixtureType(f).spores;
                 if (spores) this.releaseGas(f.x, f.y, spores.gas, spores.perDamage * Math.min(dmg, f.hp));
                 f.hp -= dmg;
                 this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false, attack);
-                this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
+                this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:attacker ? {from:attacker} : null});
                 if (f.hp <= 0) {
                     const kind = this.fixtureType(f);
                     if (kind.breaksInto?.length) {
@@ -837,6 +853,7 @@
                                 Math.round(kind.spawner.destroyXp * pkg.XP_UNIT));
                         }
                     }
+                    if (kind.discharge && kind.discharge.fuse !== null) this.burstFixture(f, true);
                 }
             }
             return broken;
@@ -880,7 +897,8 @@
         /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS
             color), radius, strength, restless, steady, wave (with a cycle, its own: {turns, how
             many it takes, from (0 to 1, how far through it it was at turn 0)}, for
-            pkg.glowLevel; else null)}, or null for none. */
+            pkg.glowLevel; or spent, {at, to}: from when it was to when it's ready, see
+            Discharges.js; else null)}, or null for none. */
         glowOf: function(f) {
             const kind = this.fixtureType(f), vars = kind.glow.length ? {...kind.state, ...f.state, hp:f.hp ?? 0} : null,
                 glow = kind.glow.find(g => g.strength > 0 && pkg.attrs.evaluate(String(g.when), kind.names, vars));
@@ -888,7 +906,7 @@
             const {cycle, ...rest} = glow, rng = cycle ? pkg.makeRng(pkg.hashString('glow|' + f.x + ',' + f.y)) : null;
             return {
                 ...rest, color:glow.color === 'god' ? pkg.gods.get(f.god)?.color ?? '#ffffff' : glow.color,
-                wave:cycle ? {turns:pkg.rollBetween(...cycle, rng), from:rng()} : null
+                wave:f.state?.spent && Number.isFinite(f.readyAt) ? {at:f.spentAt ?? f.readyAt - 1, to:f.readyAt} : cycle ? {turns:pkg.rollBetween(...cycle, rng), from:rng()} : null
             };
         },
         
@@ -1277,6 +1295,7 @@
                 this.logCombat({kind:'harm', d:this.whoOf(p), dmg:harm.total});
                 if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
                 this.dealHarm(p, harm);
+                this.knockBack(p, t, harm.parts); // (a blast: see Knockback.js)
             }
             return used;
         },
@@ -1284,19 +1303,21 @@
         /*  The fixtures of map m (the current one) that need looking at every turn (see
             tickFixtures, Spawners.tickSpawners): {ticking (what holds a liquid that fills
             back up, and what goes after a countdown: see holds, duration), spawners (the
-            creature generators)}, found again only when its fixtures have changed (see
+            creature generators), discharges (what strikes at what comes near: see
+            Discharges.js)}, found again only when its fixtures have changed (see
             World.fixturesVersion: Maynard, 12-13, so a turn needn't look at every one, the
             town's trees and all). */
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], spawners = [];
+                const ticking = [], spawners = [], discharges = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
                     if (kind.spawner) spawners.push(f);
+                    if (kind.discharge) discharges.push(f);
                 }
-                m._toTick = {v, ticking, spawners};
+                m._toTick = {v, ticking, spawners, discharges};
             }
             return m._toTick;
         },

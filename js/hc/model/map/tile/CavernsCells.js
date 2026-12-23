@@ -15,6 +15,12 @@
         
         {sin, cos, atan2, hypot, floor, max} = Math,
         
+        // The most a roll of a fluid's immersion does, from which it's deadly to go into (see
+        // isDeadly): up to ten rolls a turn, in over its head
+        DEADLY_HARM = 8,
+        LAKE_CLEAR = 3,          // how far from a lake what knocks things back is kept, cells (see canStrikeFrom)
+        BY_THE_WAY = 20,         // the % chance of a crystal where it could strike at who's on a way (see canStrikeFrom)
+        mostOf = hurts => Object.values(hurts).reduce((n, v) => n + pkg.Damage.amountOf(v).max, 0),
         BASIN_LIQUID = 50,       // the least liquid (mm) a patch of a surface has to be a pool in a basin (see basinTop)
         DOOR_SETBACK = 6,        // how far past a cavern's edge a doorway is, in steps along the tunnel's path (MAX_STEP each)
         DOOR_WALL_MAX = 8,       // the most cells of wall either side of a door
@@ -264,7 +270,7 @@
                 open:open && !near.doorWalls.has(k),
                 cavern,
                 rubble:!cavern && !water && near.tunnels.some(t => t.plug?.has(k) && !this.isWetTunnel(t.tk)),
-                clear:start || near.tunnels.some(t => t.spine.has(k)),
+                clear:start || near.tunnels.some(t => t.spine.has(k)) || !!this.ramps?.has(k),
                 water
             };
         },
@@ -338,11 +344,15 @@
         },
         
         // Whether surface mix (its id, or {part:mL}) has a fluid that's deadly to go into: one
-        // that hurts what's in it and can't be swum (lava).
-        isDeadly: mix => Object.keys((typeof mix === 'string' ? pkg.surfaceMix(mix) : mix) ?? {}).some(part => {
-            const kind = pkg.items.get(part);
-            return !!kind?.immersion && kind.swimmable === false;
-        }),
+        // that hurts what's in it and can't be swum (lava), or hurts it so much that swimming's no
+        // help (vitriol: DEADLY_HARM).
+        isDeadly: mix => {
+            const parts = (typeof mix === 'string' ? pkg.surfaceMix(mix) : mix) ?? {}, all = Parts.total(parts);
+            return Object.entries(parts).some(([part, ml]) => {
+                const kind = pkg.items.get(part);
+                return !!kind?.immersion && (kind.swimmable === false || mostOf(kind.immersion) * ml / all >= DEADLY_HARM);
+            });
+        },
         
         // Whether it has a stream of one (see CavernsStreams).
         hasDeadlyStream: function() {return !!this.streams?.some(s => s.liquid && this.isDeadly({[s.liquid]:1}));},
@@ -446,6 +456,21 @@
                     roll < a.healFrequency + a.harmFrequency + a.goldFrequency + a.featureFrequency ? FIXTURE_FEATURE : null,
                 subtype = type && type !== ITEM_GOLD ? pick(a[type + 'Table'], rng) : undefined;
             return (type === ITEM_GOLD || subtype !== undefined) && !(x === 0 && y === 0) ? [type, subtype] : null;
+        },
+        
+        /*  Whether a fixture that strikes at what comes near it (a crystal: see Discharges.js)
+            can be on cell (x, y), if subtype's one (else, yes): not so near the start or a
+            place found that it could reach there; not where it would knock what it hurts
+            (see Knockback.js) into a lake, near one; and near enough to one of the ways on
+            foot across the shelves to strike at who's on it (see CavernsShelves.js) only
+            BY_THE_WAY% of the time, so most of what they guard is off it. */
+        canStrikeFrom: function(x, y, subtype) {
+            const d = pkg.fixtures.get(subtype)?.discharge;
+            if (!d) return true;
+            const within = (n, has) => hex.disk(x, y, n).some(c => has(c.x + ',' + c.y));
+            return ![{x:0, y:0}, ...this.placesFound.values()].some(p => hexDist({x, y}, p) <= d.range + 1) &&
+                !(Object.keys(d.damage).some(type => pkg.Damage.knockOf(type)) && within(LAKE_CLEAR, k => this.water.get(k)?.lake)) &&
+                (!this.ways || !within(d.within, k => this.ways.has(k)) || this.game.rngFor('cave-strike', x + ',' + y)() * 100 < BY_THE_WAY);
         },
         
         // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
@@ -555,6 +580,9 @@
             // (A layout's cell: as high as it says; see CavernsLayouts.js)
             const laid = this.laid.get(x + ',' + y);
             if (laid) return pkg.layoutKit.heightOf(laid.e);
+            // (On a shelf, or a way across them: see CavernsShelves.js; no streams there)
+            const shelf = this.shelfAt(x + ',' + y);
+            if (shelf !== undefined) return shelf;
             const a = this.attrs,
                 valley = this.valley.get(x + ',' + y),
                 base = a.reliefHeight > 0 || a.reliefRoughness > 0 ? this.siteRelief(x, y) : 0;
@@ -665,7 +693,7 @@
                             if (type === ITEM_GOLD) {
                                 const count = rollBetween(a.goldMin, a.goldMax, game.rngFor('rolls', k));
                                 cells.putItems(x, y, ITEM_GOLD, count);
-                            } else if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near))) {
+                            } else if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near) && this.canStrikeFrom(x, y, fixture))) {
                                 cells.setFixture(x, y, fixture, game.rngFor('rolls', k), type);
                             }
                         }

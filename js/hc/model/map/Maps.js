@@ -224,6 +224,9 @@
                         // Liquids (see Liquids.js: after the items, their fluids)
                         for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
                         for (const f of pkg.fixtures.list()) {
+                            for (const fluid of Object.keys(f.discharge?.pours ?? {})) {
+                                if (!pkg.items.get(fluid)?.fluid) console.warn('Fixture', f.id, 'pours', fluid, 'which is no fluid');
+                            }
                             if (f.holds && !pkg.items.get(f.holds.fluid)?.fluid) {
                                 console.warn('Fixture', f.id, 'holds', f.holds.fluid, 'which is no fluid');
                             }

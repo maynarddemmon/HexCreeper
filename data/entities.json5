@@ -140,6 +140,26 @@
 			"name":"Ice-born",
 			"description":"Bred in the ice, this creature hardly feels the cold.",
 			"resistance":{"cold":[2, 4]}
+		},
+		// What lives in the crystal caverns (Maynard, 12-23): acid's nothing to any of it; and
+		// it's one with the shock crystals, or the sonic ones ("strikes" and "attack": see
+		// js/hc/model/Traits.js)
+		"crystal_born":{
+			"name":"Crystal-born",
+			"description":"Bred beside pools of vitriol, this creature isn't hurt by acid.",
+			"immunities":{"acid":100}
+		},
+		"storm_born":{
+			"name":"Storm-born",
+			"description":"Lightning lives in this creature. It hardly feels a shock, and gives one with every blow it strikes.",
+			"resistance":{"shock":3},
+			"strikes":{"shock":[1, 2]}
+		},
+		"howler":{
+			"name":"Howler",
+			"description":"This creature's howl hurts what it's aimed at, and it hardly hears anyone else's.",
+			"resistance":{"sonic":3},
+			"attack":{"name":"howl", "damage":{"sonic":[1, 4]}, "increment":2, "close":-2, "apCost":0.5, "cooldown":[3, 6], "color":"#c890ff"}
 		}
 	},
 	
@@ -478,6 +498,35 @@
 			"description":"An ogre grown thick and pale in the cold, rimed with frost.",
 			"traits":["ice_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#58b0ff"}
+		},
+		// Those of the crystal caverns (Maynard, 12-23), shock and sonic: see "crystal_born"
+		"shock_orc":{
+			"extends":"orc",
+			"name":"Storm Orc",
+			"description":"Orcs bred among the crystals, their hair on end and sparks between their teeth.",
+			"traits":["crystal_born", "storm_born"],
+			"image":{"name":"orc", "count":4, "tint":"#38e0ff"}
+		},
+		"shock_ogre":{
+			"extends":"ogre",
+			"name":"Storm Ogre",
+			"description":"An ogre that sleeps against the blue crystals. The air snaps when it moves.",
+			"traits":["crystal_born", "storm_born"],
+			"image":{"name":"ogre", "count":5, "tint":"#38e0ff"}
+		},
+		"sonic_orc":{
+			"extends":"orc",
+			"name":"Howling Orc",
+			"description":"Orcs bred among the singing crystals, who have learned to sing back.",
+			"traits":["crystal_born", "howler"],
+			"image":{"name":"orc", "count":4, "tint":"#b45cff"}
+		},
+		"sonic_ogre":{
+			"extends":"ogre",
+			"name":"Howling Ogre",
+			"description":"An ogre with a chest like a cave, and a howl that cracks stone.",
+			"traits":["crystal_born", "howler"],
+			"image":{"name":"ogre", "count":5, "tint":"#b45cff"}
 		},
 		"creeper":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":2000}]}],
@@ -1255,6 +1304,67 @@
 			"name":"Ice Ogre",
 			"description":"A huge, pale brute rimed with frost, with a club the size of a tree.",
 			"species":"ice_ogre"
+		},
+		// Those of the crystal caverns (Maynard, 12-23), likewise
+		"shock_orc":{
+			"extends":"orc",
+			"name":"Storm Orc",
+			"description":"A brutal raider in leather, with a short sword that spits sparks.",
+			"species":"shock_orc"
+		},
+		"shock_orc_reaver":{
+			"extends":"orc_reaver",
+			"name":"Storm Orc Reaver",
+			"description":"A crackling orc with a greatsword and a taste for blood.",
+			"species":"shock_orc"
+		},
+		"shock_orc_archer":{
+			"extends":"orc_archer",
+			"name":"Storm Orc Archer",
+			"description":"A crackling orc with a short bow.",
+			"species":"shock_orc"
+		},
+		"shock_orc_spearman":{
+			"extends":"orc_spearman",
+			"name":"Storm Orc Spearman",
+			"description":"A crackling orc with a spear and a fistful of darts.",
+			"species":"shock_orc"
+		},
+		"shock_ogre":{
+			"extends":"ogre",
+			"name":"Storm Ogre",
+			"description":"A huge brute, lightning crawling over its hide, with a club the size of a tree.",
+			"species":"shock_ogre"
+		},
+		"sonic_orc":{
+			"extends":"orc",
+			"name":"Howling Orc",
+			"description":"A brutal raider in leather, with a short sword and a howl that hurts.",
+			"species":"sonic_orc"
+		},
+		"sonic_orc_reaver":{
+			"extends":"orc_reaver",
+			"name":"Howling Orc Reaver",
+			"description":"A howling orc with a greatsword and a taste for blood.",
+			"species":"sonic_orc"
+		},
+		"sonic_orc_archer":{
+			"extends":"orc_archer",
+			"name":"Howling Orc Archer",
+			"description":"A howling orc with a short bow.",
+			"species":"sonic_orc"
+		},
+		"sonic_orc_spearman":{
+			"extends":"orc_spearman",
+			"name":"Howling Orc Spearman",
+			"description":"A howling orc with a spear and a fistful of darts.",
+			"species":"sonic_orc"
+		},
+		"sonic_ogre":{
+			"extends":"ogre",
+			"name":"Howling Ogre",
+			"description":"A huge, howling brute with a club the size of a tree.",
+			"species":"sonic_ogre"
 		}
 	},
 	
@@ -1376,6 +1486,36 @@
 			"name":"Ice Ogre Band",
 			"description":"An ice ogre with two ice hobgoblin spearmen.",
 			"members":[{"ice_ogre":["ice_hobgoblin_spearman", "ice_hobgoblin_spearman"]}]
+		},
+		"shock_orc_band":{
+			"name":"Storm Orc Band",
+			"description":"A storm orc with a spearman and an archer.",
+			"members":[{"shock_orc":["shock_orc_spearman", "shock_orc_archer"]}]
+		},
+		"shock_orc_warband":{
+			"name":"Storm Orc Warband",
+			"description":"A storm orc reaver leading two bands and an archer.",
+			"members":[{"shock_orc_reaver":["shock_orc_band", "shock_orc_band", "shock_orc_archer"]}]
+		},
+		"shock_ogre_band":{
+			"name":"Storm Ogre Band",
+			"description":"A storm ogre with two storm orc spearmen.",
+			"members":[{"shock_ogre":["shock_orc_spearman", "shock_orc_spearman"]}]
+		},
+		"sonic_orc_band":{
+			"name":"Howling Orc Band",
+			"description":"A howling orc with a spearman and an archer.",
+			"members":[{"sonic_orc":["sonic_orc_spearman", "sonic_orc_archer"]}]
+		},
+		"sonic_orc_warband":{
+			"name":"Howling Orc Warband",
+			"description":"A howling orc reaver leading two bands and an archer.",
+			"members":[{"sonic_orc_reaver":["sonic_orc_band", "sonic_orc_band", "sonic_orc_archer"]}]
+		},
+		"sonic_ogre_band":{
+			"name":"Howling Ogre Band",
+			"description":"A howling ogre with two howling orc spearmen.",
+			"members":[{"sonic_ogre":["sonic_orc_spearman", "sonic_orc_spearman"]}]
 		},
 		"goblin_horde":{
 			"name":"Goblin Horde",

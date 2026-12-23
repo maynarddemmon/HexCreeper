@@ -533,11 +533,11 @@
         itemSkill: function(it) {return pkg.subcategorySkill(this.itemKind(it).subcategory);},
         
         /*  The id of the skill piece p attacks with in attack (see Attacks.attackOption; melee
-            if none): Throwing for a throw, else what it attacks with's (see
+            if none): Throwing for a throw, or an attack of its own (see Traits.js, attack), else what it attacks with's (see
             Attacks.attackingWith), or with nothing (or nothing with a skill), its species'
             attackSkill (Bite, say), or Unarmed. */
         attackSkill: function(p, attack) {
-            if (attack?.kind === 'thrown') return SKILL_THROWING;
+            if (attack?.kind === 'thrown' || attack?.kind === 'innate') return SKILL_THROWING;
             const it = this.attackingWith(p, attack),
                 // (A broken weapon's improvised's: see Durability.js)
                 skill = it && (this.isBroken(it) ? pkg.subcategorySkill(pkg.durability.brokenWeapon()?.subcategory) :
