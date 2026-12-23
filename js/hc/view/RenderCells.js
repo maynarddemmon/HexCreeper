@@ -5,30 +5,18 @@
     let ctx = pkg.view.ctx;
     pkg.view.retarget.add(c => {ctx = c;});
     
-    /*  What stands on a cell, drawn (see RenderTerrain.js: drawTerrain draws each with its cell):
-        features as prisms, doors, heal and harm tiles, teleporters and ground markers. */
-    let shadeCanvas = null; // (Where fillShades merges shadows of more than one strength)
+    /*  What's on a cell, for the WebGL board (see RenderGL.js): the shapes of what stands
+        there (features' and doors' footprints, coins, pyramids), and what lies flat, drawn
+        (on tiles): heal and harm tiles, teleporters, what lies on the ground. */
     
     const V = pkg.view,
-        {game, cam, css, worldToScreen, scaleAt, cellZ, cutZ, cellCenter, addCellPath} = V,
+        {game, css, worldToScreen, cellCenter, addCellPath} = V,
         
-        {cfg:{ANIM, TELEPORTER, SHADOW}, FIXTURE_HEAL, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
+        {cfg:{ANIM, TELEPORTER, SHADOW}, FIXTURE_HEAL} = pkg,
         
         {
-            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutColor, cutToHex, dataColor, drawDamage, hullOf, litColor, rgbaOf,
-            shadowDir, sizeAt, turning
+            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutToHex, dataColor, hullOf, rgbaOf, shadowDir, sizeAt, turning
         } = pkg.renderKit,
-        
-        /*  Clips what's drawn next to faces ([x0, y0, ...] each, on the screen; undone by
-            ctx.restore()): so the strokes along their edges, out of sight, don't reach past
-            them, where the fog's dimming over them wouldn't cover them (see
-            RenderTerrain.drawTerrain). */
-        clipTo = faces => {
-            ctx.save();
-            ctx.beginPath();
-            for (const q of faces) addPoly(q);
-            ctx.clip();
-        },
         
         // Where a heal or harm tile's magnitude goes, from its center, in cells (and
         // its other numbers, mirrored; see drawTileLabels).
@@ -38,7 +26,7 @@
         // position (1 to 6) is, of the way; how far apart what's in a row is, of a cell; how
         // long the shadow of what stands up there is for each meter it stands, of a cell
         // (see shadowShape); the coins' radius, of a cell, how much higher each of their icons
-        // stands them (meters), and how many sides they're drawn with (see drawCoins); a
+        // stands them (meters), and how many sides they're drawn with (see coinsShape); a
         // pyramid's edge, of a cell, at the least and (all but) the most; how far clear of
         // each other a cluster of them is kept, foot and shadow, and how far from the
         // cell's middle they may reach, of a cell, how many ways round each is tried, and
@@ -74,15 +62,9 @@
         HEAP_MIN_SIZE = 28,
         
         // How thick what lies on a cell is outlined, of a cell (at least ITEM_LINE_MIN px):
-        // thin, all of it, so it's told from a fixture at a glance, outlined thicker (see
-        // drawPrism: Maynard, 12-13)
+        // thin, all of it, so it's told from a fixture at a glance (Maynard, 12-13)
         ITEM_LINE = 0.008,
         ITEM_LINE_MIN = 0.75,
-        
-        // What a fixture holds (see drawFeature): its pool, full, this much of its top across,
-        // and at least this strong (a see-through fluid's too, so it shows on stone)
-        HELD_SIZE = 0.85,
-        HELD_MIN_ALPHA = 0.7,
         
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
@@ -91,8 +73,7 @@
         // crackOf).
         CRACK_POINTS = 7,
         CRACK_GLOW = 0.35,
-        // How thick a ramp's or a bridge's deck is drawn (see drawDeck), in meters
-        DECK_THICK = 0.15,
+        
         // The angle (radians, on the board) of the way from a cell toward the one next to it
         // in direction d (see hex.dirs)
         dirAngle = d => {
@@ -218,132 +199,6 @@
             }
         },
         
-        /*  Draws a prism on cell (x, y): footprint foot (points round it, world units from its
-            middle) on the cell's top, z0 (meters) up, standing h meters (none: flat), its top
-            taper smaller (see Fixtures.js); cut off where the board is (see View.cutZ), its
-            top then a cut face; its sides toward the camera (over the middle of the view)
-            lit or shaded as the light has them (see litColor), its top in fill (no outline).
-            Each top and side drawn kept for the pointer, as the cell's (see
-            View.drawn), and put in faces, if given ([x0, y0, ...] on the screen: the cell's out
-            of sight; then nothing's drawn past them, see clipTo). Returns its top's middle, on
-            the screen, and a hex's size there. */
-        drawPrism = (x, y, foot, z0, h, taper, fill, faces) => {
-            const [wx, wy] = pkg.hex.center(x, y),
-                full = z0 + h,
-                z1 = Math.min(full, cutZ()),
-                k = h > 0 ? 1 - taper * Math.max(0, z1 - z0) / h : 1,
-                base = foot.map(([px, py]) => worldToScreen(wx + px, wy + py, z0)),
-                top = foot.map(([px, py]) => worldToScreen(wx + px * k, wy + py * k, z1)),
-                path = pts => {
-                    ctx.beginPath();
-                    pts.forEach(([sx, sy], i) => {
-                        if (i) {
-                            ctx.lineTo(sx, sy);
-                        } else {
-                            ctx.moveTo(sx, sy);
-                        }
-                    });
-                    ctx.closePath();
-                };
-            // (A side shows if it turns the same way round on the screen as its footprint does
-            // on the board, as its top does: a tapered one's, leaning back, can show from
-            // above. Each edged in its own color, when it's drawn solid, so no seams show
-            // between them.)
-            const n = foot.length,
-                turns = pts => pts.reduce((v, [ax, ay], i) => {
-                    const [bx, by] = pts[(i + 1) % pts.length];
-                    return v + ax * by - bx * ay;
-                }, 0),
-                way = Math.sign(turns(foot)),
-                sides = [];
-            if (z1 - z0 > 0.01) {
-                for (let i = 0; i < n; i++) {
-                    const quad = [base[i], base[(i + 1) % n], top[(i + 1) % n], top[i]];
-                    if (turns(quad) * way > 0) sides.push([i, quad]);
-                }
-            }
-            if (faces) {
-                faces.push(...sides.map(([, quad]) => quad.flat()), top.flat());
-                clipTo(faces.slice(-sides.length - 1));
-            }
-            if (sides.length) {
-                const seams = ctx.globalAlpha === 1;
-                for (const [i, quad] of sides) {
-                    const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % n],
-                        l = Math.hypot(bx - ax, by - ay) || 1,
-                        // (Outward)
-                        nx = (by - ay) / l * way,
-                        ny = (ax - bx) / l * way;
-                    path(quad);
-                    ctx.fillStyle = litColor(fill, nx, ny);
-                    ctx.fill();
-                    if (seams) {
-                        ctx.lineWidth = 1;
-                        ctx.strokeStyle = ctx.fillStyle;
-                        ctx.stroke();
-                    }
-                    V.addDrawn(x, y, quad.flat());
-                }
-            }
-            path(top);
-            ctx.fillStyle = full > z1 + 1e-9 ? cutColor(fill) : fill;
-            ctx.fill();
-            V.addDrawn(x, y, top.flat());
-            if (faces) ctx.restore();
-            return [worldToScreen(wx, wy, z1), cam.size * scaleAt(z1)];
-        },
-        
-        // A feature (a fixture that does nothing when entered: see Fixtures.js) standing on
-        // its cell, as high as its kind's height, in its kind's colors (else a solid's): each
-        // of its footprints (see footprintsOf) a prism (see drawPrism); faint if it isn't in
-        // the way (fainter still if it's been harvested, till it grows back: see
-        // SkillUses.js); a keyhole (a dot in its edge color) on its top if it's locked; what
-        // it holds, if it holds a liquid (a font: see Fixtures.js, holds), a round pool on its
-        // top, as much of it as it's full, in its main fluid's spill color (see
-        // items.json5); with its HP bar once it's damaged. Each top and side drawn put in
-        // faces, if given (see drawPrism).
-        drawFeature = (t, faces) => {
-            const kind = game.fixtureType(t),
-                fill = dataColor(kind.fillColor, '--solid'),
-                edge = dataColor(kind.borderColor, '--solid-edge'),
-                s = sizeAt(t.x, t.y),
-                z0 = cellZ(t.x, t.y);
-            ctx.globalAlpha = kind.shape === 'door' || game.fixtureBlocks(t.x, t.y) ? 1 :
-                kind.harvest && !t.state?.grown ? 0.25 : 0.6;
-            let topAt = null;
-            for (const [foot, h, color] of footprintsOf(t, kind)) {
-                const drawn = drawPrism(t.x, t.y, foot, z0, h, kind.taper, color === 'edge' ? edge : fill, faces);
-                topAt ??= drawn;
-            }
-            ctx.globalAlpha = 1;
-            const holds = kind.holds, held = holds ? game.heldMl(t) : 0;
-            if (held > 0 && topAt) {
-                const [[cx, cy], ts] = topAt,
-                    main = pkg.Parts.main(t.liquid),
-                    spill = pkg.items.get(main)?.spill,
-                    full = Math.sqrt(Math.min(1, held / holds.capacity)),
-                    r = ts * kind.size * HEX_APOTHEM * (1 - kind.taper) * HELD_SIZE * full;
-                ctx.beginPath();
-                ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-                ctx.globalAlpha = Math.max(HELD_MIN_ALPHA, spill?.opacity ?? 1);
-                ctx.fillStyle = spill?.color ?? css('--solid');
-                ctx.fill();
-                ctx.globalAlpha = 1;
-            }
-            if (t.state?.locked && topAt) {
-                const [[cx, cy], ts] = topAt;
-                ctx.beginPath();
-                ctx.arc(cx, cy, Math.max(1.5, ts * 0.07), 0, 2 * Math.PI);
-                ctx.fillStyle = edge;
-                ctx.fill();
-            }
-            // An open altar (Maynard, 12-20: see Prayer.js): a teleporter's rings over its top,
-            // turning
-            if (kind.portal && t.state?.open && topAt) drawPortal(...topAt, kind.size);
-            // (A creature generator's, from the first: Maynard, 12-11, it's an enemy)
-            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s, !!kind.spawner);
-        },
-        
         /*  A teleporter's rings (see drawTeleporter), turning, on the top of an open altar,
             its middle (cx, cy) on the screen, ts the scale there, size its kind's. */
         drawPortal = ([cx, cy], ts, size) => {
@@ -361,89 +216,6 @@
             ctx.restore();
         },
         
-        /*  Ramp or bridge t's deck (see Fixtures.js, ramp), on the screen: [[sx, sy, z]...],
-            its corners, from its low end's edge's (at its low height) to its high end's (the
-            opposite edge, at its high: a skewed rectangle across its cell, edge to edge), cut
-            off where the board is (see View.cutZ). */
-        deckCorners = t => {
-            const [wx, wy] = pkg.hex.center(t.x, t.y),
-                e = t.facing ?? 0,
-                low = Math.min(t.low / STEPS, cutZ()), high = Math.min(t.high / STEPS, cutZ());
-            return [[e, low], [e + 1, low], [e + 3, high], [e + 4, high]].map(([c, z]) => {
-                const [cx, cy] = CORNERS[c % 6];
-                return [wx + cx, wy + cy, z];
-            });
-        },
-        
-        /*  Ramp or bridge t's deck (see Fixtures.js, ramp; deckCorners), in its kind's
-            colors: DECK_THICK thick below its top, its long sides that face the camera lit or
-            shaded as the light has them (see litColor); deckLines lines across it, planks or
-            blocks, in its edge color; with its HP bar once it's damaged. Its top kept for the
-            pointer (see View.drawn), as its cell's; its top and the sides drawn put in faces,
-            if given ([x0, y0, ...] on the screen: the cell's out of sight; then nothing's
-            drawn past them, see clipTo). Returns its top's corners on the screen
-            ([[sx, sy]...]). */
-        drawDeck = (t, faces) => {
-            const kind = game.fixtureType(t),
-                fill = dataColor(kind.fillColor, '--solid'),
-                edge = dataColor(kind.borderColor, '--solid-edge'),
-                s = sizeAt(t.x, t.y),
-                [wx, wy] = pkg.hex.center(t.x, t.y),
-                corners = deckCorners(t),
-                screen = ([x, y, z]) => worldToScreen(x, y, z),
-                top = corners.map(screen),
-                path = pts => {
-                    ctx.beginPath();
-                    pts.forEach(([sx, sy], i) => i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy));
-                    ctx.closePath();
-                };
-            // Its long sides, down DECK_THICK, those facing the camera
-            const sides = [];
-            for (const [a, b] of [[1, 2], [3, 0]]) {
-                const [ax, ay, az] = corners[a], [bx, by, bz] = corners[b],
-                    mx = (ax + bx) / 2 - wx, my = (ay + by) / 2 - wy,
-                    l = Math.hypot(mx, my) || 1;
-                if (mx * (cam.x - wx - mx) + my * (cam.y - wy - my) <= 0) continue;
-                sides.push([[screen(corners[a]), screen(corners[b]), screen([bx, by, bz - DECK_THICK]), screen([ax, ay, az - DECK_THICK])],
-                    litColor(fill, mx / l, my / l)]);
-            }
-            // (Out of sight, nothing drawn past them: see clipTo)
-            if (faces) {
-                faces.push(...sides.map(([side]) => side.flat()), top.flat());
-                clipTo(faces.slice(-sides.length - 1));
-            }
-            for (const [side, color] of sides) {
-                path(side);
-                ctx.fillStyle = color;
-                ctx.fill();
-            }
-            path(top);
-            ctx.fillStyle = fill;
-            ctx.fill();
-            // (Across it, from one long side to the other)
-            const n = kind.deckLines;
-            ctx.beginPath();
-            for (let i = 1; i < n; i++) {
-                const u = i / n,
-                    at = (p, q) => screen(corners[p].map((v, j) => v + (corners[q][j] - v) * u));
-                ctx.moveTo(...at(0, 3));
-                ctx.lineTo(...at(1, 2));
-            }
-            ctx.lineWidth = Math.max(0.5, s * 0.015);
-            ctx.strokeStyle = edge;
-            ctx.stroke();
-            path(top);
-            ctx.lineWidth = Math.max(1, s * 0.03);
-            ctx.stroke();
-            V.addDrawn(t.x, t.y, top.flat());
-            if (faces) ctx.restore();
-            if (t.hp != null) drawDamage(t, t.hp, kind.hp ?? t.hp, s);
-            return top;
-        },
-        
-        // A fixture (Fixtures.js): heal, harm or a feature, once it's revealed. Over its
-        // tile. A feature's tops and sides drawn are put in faces, if given (see drawPrism):
-        // seen in perspective, they can reach past its cell.
         // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
         // each smaller; on, they turn (at the time now), each the other way from the next,
         // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
@@ -470,51 +242,48 @@
             ctx.restore();
         },
         
-        drawFixture = (t, faces) => {
-            if (t.revealedAt != null && t.type === FIXTURE_FEATURE) {
-                drawFeature(t, faces);
-            } else if (t.revealedAt != null) {
-                const s = sizeAt(t.x, t.y),
-                    [cx, cy] = cellCenter(t.x, t.y),
-                    heal = t.type === FIXTURE_HEAL,
-                    ink = css(heal ? '--heal' : '--harm');
+        // A heal or harm tile (a fixture: see Fixtures.js), revealed: its cell tinted, a heart
+        // or a drop of blood in it, and its numbers.
+        drawTile = t => {
+            const s = sizeAt(t.x, t.y),
+                [cx, cy] = cellCenter(t.x, t.y),
+                heal = t.type === FIXTURE_HEAL,
+                ink = css(heal ? '--heal' : '--harm');
+            ctx.beginPath();
+            addCellPath(t.x, t.y, 1);
+            ctx.fillStyle = css(heal ? '--heal-bg' : '--harm-bg');
+            ctx.fill();
+            ctx.fillStyle = ink;
+            if (heal) {
+                // A heart: two lobes meeting at a point below.
+                const w = s * 0.22 * 1.05;
                 ctx.beginPath();
-                addCellPath(t.x, t.y, 1);
-                ctx.fillStyle = css(heal ? '--heal-bg' : '--harm-bg');
+                ctx.moveTo(cx, cy + w * 0.95);
+                ctx.bezierCurveTo(cx - w * 1.45, cy + w * 0.1, cx - w * 0.95, cy - w * 1.1, cx, cy - w * 0.35);
+                ctx.bezierCurveTo(cx + w * 0.95, cy - w * 1.1, cx + w * 1.45, cy + w * 0.1, cx, cy + w * 0.95);
                 ctx.fill();
-                ctx.fillStyle = ink;
-                if (heal) {
-                    // A heart: two lobes meeting at a point below.
-                    const w = s * 0.22 * 1.05;
-                    ctx.beginPath();
-                    ctx.moveTo(cx, cy + w * 0.95);
-                    ctx.bezierCurveTo(cx - w * 1.45, cy + w * 0.1, cx - w * 0.95, cy - w * 1.1, cx, cy - w * 0.35);
-                    ctx.bezierCurveTo(cx + w * 0.95, cy - w * 1.1, cx + w * 1.45, cy + w * 0.1, cx, cy + w * 0.95);
-                    ctx.fill();
-                } else {
-                    // Harm: a drop of blood, pointed at the top and round below.
-                    const arm = s * 0.22,
-                        r = arm * 0.68,
-                        by = cy + arm * 0.3,
-                        tip = cy - arm * 1.1;
-                    ctx.beginPath();
-                    ctx.moveTo(cx, tip);
-                    ctx.bezierCurveTo(cx + r * 0.3, by - r * 1.5, cx + r, by - r * 0.85, cx + r, by);
-                    ctx.arc(cx, by, r, 0, Math.PI);
-                    ctx.bezierCurveTo(cx - r, by - r * 0.85, cx - r * 0.3, by - r * 1.5, cx, tip);
-                    ctx.fill();
-                }
-                if (s >= 22) drawFixtureLabels(t, cx, cy, s, ink);
+            } else {
+                // Harm: a drop of blood, pointed at the top and round below.
+                const arm = s * 0.22,
+                    r = arm * 0.68,
+                    by = cy + arm * 0.3,
+                    tip = cy - arm * 1.1;
+                ctx.beginPath();
+                ctx.moveTo(cx, tip);
+                ctx.bezierCurveTo(cx + r * 0.3, by - r * 1.5, cx + r, by - r * 0.85, cx + r, by);
+                ctx.arc(cx, by, r, 0, Math.PI);
+                ctx.bezierCurveTo(cx - r, by - r * 0.85, cx - r * 0.3, by - r * 1.5, cx, tip);
+                ctx.fill();
             }
+            if (s >= 22) drawFixtureLabels(t, cx, cy, s, ink);
         },
         
         /*  How what lies on a cell's ground (g: see Items.js) is drawn (Maynard, 12-13):
-            {shadows ([{alpha, points}]: what casts them, see shadowShape, and how strong,
-            of 1), under (draws what lies flat, the heap, once: the shadows fall on it,
-            Maynard, 12-18), draw (draws the rest, but not its shadows: see drawGround; with
-            true, only what lies flat), stands (what stands up, coins and pyramids,
-            for the WebGL board to make: see RenderGL.addStands: {coins ({h, foot}), color},
-            or {pyramids (see pyramidsShape)})}.
+            {shadows ([points]: what casts them, see shadowShape), under (draws the heap: the
+            shadows fall on it, Maynard, 12-18), draw (draws the rest that lies flat, but not
+            its shadows: see drawGround), stands (what stands up, coins and pyramids, for
+            RenderGL.addStands to make: {coins (see coinsShape), color}, or {pyramids (see
+            pyramidsShape)})}.
             What has no groundIcon is a heap of its icons lying flat (see drawHeap) at the
             first of HEAP_SPOTS nothing else is at: as many of each icon as
             groundIconCount of how many have it (see Items.groundIcons' flat), the most
@@ -525,7 +294,7 @@
             its middle, 1 to 6 GROUND_REACH of the way to each of its corners, from the
             top round to the right): its one picture, once it's loaded; else its shape,
             each icon its own picture once that's loaded. Coins are one cylinder there, as
-            high as there are icons (see drawCoins), and debris pyramids (see drawPyramids),
+            high as there are icons (see coinsShape), and debris pyramids (see pyramidsShape),
             each with its shadow; the rest a row from
             there toward the cell's middle (ROW_STEP apart, the first on top: what has
             only a picture). If anything there has none, a diamond in its top left. */
@@ -537,7 +306,8 @@
                 {icons, flat, plain} = game.groundIcons(g.inventory.items),
                 rng = pkg.makeRng((Math.imul(g.x, 73856093) ^ Math.imul(g.y, 19349663)) >>> 0),
                 rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
-                stacks = [];        // [() => {...}]
+                flats = [],         // [() => {...}] (the pictures of coins and debris)
+                stands = [];
             for (const {shape, position, picture, marks, piles} of icons) {
                 const [px, py] = groundSpot(position),
                     [dx, dy] = rowStep(position),
@@ -555,31 +325,30 @@
                     own = !pic && (shape === 'coins' || shape === 'pyramid') && m?.sprite &&
                         spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
                 if (shape === 'coins' && !pic) {
-                    const coins = own ? null : coinsShape([px, py], marks);
-                    if (coins) shadows.push({alpha:1, points:coins.foot.map(([fx, fy]) => [wx + fx, wy + fy, coins.h])});
-                    stacks.push(Object.assign(() => drawCoins(g.x, g.y, [px, py], marks, s),
-                        {stands:coins && {coins, color:dataColor(m.color, '--coin')}}));
+                    if (own) {
+                        flats.push(() => drawSprite(own, cx + px * s, cy + py * s));
+                    } else {
+                        const coins = coinsShape([px, py], marks);
+                        shadows.push(coins.foot.map(([fx, fy]) => [wx + fx, wy + fy, coins.h]));
+                        stands.push({coins, color:dataColor(m.color, '--coin')});
+                    }
                     continue;
                 }
                 if (shape === 'pyramid' && !pic) {
                     const turn = rng();
                     if (own) {
-                        stacks.push(() => drawSprite(own, cx + px * s, cy + py * s));
+                        flats.push(() => drawSprite(own, cx + px * s, cy + py * s));
                         continue;
                     }
                     const laid = pyramidsShape(piles, [px, py], turn);
-                    // (As strong as any, what's clear too, so the cell's shadows are all as
-                    // strong as each other, as a rule, and filled as one: see fillShades)
-                    for (const q of laid) {
-                        shadows.push({alpha:1, points:[...q.foot.map(([fx, fy]) => [wx + fx, wy + fy, 0]), [wx + q.x, wy + q.y, q.h]]});
-                    }
-                    stacks.push(Object.assign(() => drawPyramids(g.x, g.y, laid, s), {stands:{pyramids:laid}}));
+                    for (const q of laid) shadows.push([...q.foot.map(([fx, fy]) => [wx + fx, wy + fy, 0]), [wx + q.x, wy + q.y, q.h]]);
+                    stands.push({pyramids:laid});
                     continue;
                 }
                 if (pic) {
                     const heap = shape === 'coins' || shape === 'pyramid',
                         [x, y] = heap ? [cx + px * s, cy + py * s] : along(1);
-                    (heap ? stacks : row.draws).push(() => drawSprite(pic, x, y));
+                    (heap ? flats : row.draws).push(() => drawSprite(pic, x, y));
                     continue;
                 }
                 // (No shape, only pictures: each its own, once it's loaded, in a row)
@@ -595,20 +364,18 @@
                     .map(icon => ({
                         icon, dx:(rng() - 0.5) * HEAP_SPREAD, dy:(rng() - 0.5) * HEAP_SPREAD, turn:(rng() - 0.5) * HEAP_TURN
                     }));
-            let heaped = false;
             const under = () => {
-                    if (!heaped && heap.length) drawHeap(g.x, g.y, spot, heap);
-                    heaped = true;
+                    if (heap.length) drawHeap(g.x, g.y, spot, heap);
                 },
-                draw = (lying = false) => {
+                draw = () => {
                     ctx.lineWidth = itemLine(s);
                     for (const {draws} of rows.values()) {
                         for (let i = draws.length - 1; i >= 0; i--) draws[i]();
                     }
-                    for (const d of stacks) if (!lying || !d.stands) d();
+                    for (const d of flats) d();
                     if (plain || (small && flat.length)) drawDiamond(cx, cy, s);
                 };
-            return {shadows, under, draw, stands:stacks.map(d => d.stands).filter(Boolean)};
+            return {shadows, under, draw, stands};
         },
         
         /*  The diamond on a cell's ground, drawn s px across, its middle at (cx, cy), for
@@ -631,39 +398,29 @@
             ctx.stroke();
         },
         
-        /*  What lies on a cell's ground (g), drawn (as plan has it, if it's planned: see
-            planGround), with its shadows on the
-            ground under it first, merged (see fillShades), unless shaded (they're drawn
-            already, with the cell's: see RenderTerrain.drawTerrain); none if shadows are
-            off, or the cell's drawn smaller than SHADOW.minSize. flat: only what lies flat,
-            not the coins and debris (the WebGL board has those as meshes). */
-        drawGround = (g, shaded = false, plan = planGround(g), flat = false) => {
-            // (What lies flat first, if it isn't yet: the shadows fall on it)
+        /*  What lies flat on a cell's ground (g), drawn as plan has it (see planGround): the
+            heap, then the shadows of all that lies there, merged (all as strong), so they
+            fall on it, then the rest. (What stands up, coins and debris, is meshes: see
+            RenderGL.addStands.) */
+        drawGround = (g, plan) => {
             plan.under();
-            if (!shaded) {
-                const shapes = groundShadows(g, plan);
-                if (shapes.size) {
-                    const z = V.pointZ(g.x, g.y);
-                    fillShades(shapes, ([px, py]) => worldToScreen(px, py, z), SHADOW.color);
-                }
+            const shapes = groundShadows(g, plan);
+            if (shapes.length) {
+                const z = V.pointZ(g.x, g.y);
+                // (Each all the same way round, so where they overlap they're filled once: by
+                // the nonzero rule)
+                ctx.beginPath();
+                for (const shape of shapes) addPoly(shape.flatMap(([px, py]) => worldToScreen(px, py, z)));
+                ctx.fillStyle = SHADOW.color;
+                ctx.fill();
             }
-            plan.draw(flat);
+            plan.draw();
         },
         
-        /*  The shadows of what lies on a cell's ground (g; plan, if it's planned: see
-            planGround), each kept to the cell: alpha -> [shapes ([[x, y]...], world units)];
-            none if shadows are off, or the cell's drawn smaller than SHADOW.minSize. */
-        groundShadows = (g, plan = planGround(g)) => {
-            const out = new Map();
-            if (!SHADOW.on || sizeAt(g.x, g.y) < SHADOW.minSize) return out;
-            for (const {alpha, points} of plan.shadows) {
-                const shape = shadowShape(g.x, g.y, points);
-                if (!shape) continue;
-                if (!out.has(alpha)) out.set(alpha, []);
-                out.get(alpha).push(shape);
-            }
-            return out;
-        },
+        /*  The shadows of what lies on a cell's ground (g; plan: see planGround), each kept to
+            the cell: [[[x, y]...], ...], world units; none if shadows are off. */
+        groundShadows = (g, plan) => !SHADOW.on ? [] :
+            plan.shadows.map(points => shadowShape(g.x, g.y, points)).filter(Boolean),
         
         /*  How thick what lies on a cell drawn s px across is outlined, px (see ITEM_LINE). */
         itemLine = s => Math.max(ITEM_LINE_MIN, s * ITEM_LINE),
@@ -719,8 +476,11 @@
         /*  A picture (see spriteOf: {img, w, h}) drawn with its middle at (x, y). */
         drawSprite = ({img, w, h}, x, y) => ctx.drawImage(img, x - w / 2, y - h / 2, w, h),
         
-        /*  The cylinder coins (marks: see Items.groundIcons) are drawn as at foot (see
-            drawCoins): {h (meters), foot ([[x, y]...], from its cell's middle, in cells)}. */
+        /*  Coins (marks: see Items.groundIcons, one each) at foot (from their cell's middle, in
+            cells: see groundSpot), one cylinder (Maynard, 12-13), COIN_THICK meters high for
+            each mark (so 1 + log2 of how many there are, at most 10), the first mark's size
+            (COIN_RADIUS across at 1): {h (meters), foot ([[x, y]...], from its cell's
+            middle, in cells)}. */
         coinsShape = ([fx, fy], marks) => {
             const r = COIN_RADIUS * marks[0].size;
             return {
@@ -730,60 +490,6 @@
                     return [fx + r * Math.cos(a), fy + r * Math.sin(a)];
                 })
             };
-        },
-        
-        /*  Coins on cell (x, y) (marks: see Items.groundIcons, one each) at foot (from its
-            middle, in cells: see groundSpot): one cylinder (Maynard, 12-13), COIN_THICK
-            meters high for each mark (so 1 + log2 of how many there are, at most 10), a
-            little prism as a fixture is (see drawPrism: its side darker, lit or shaded as
-            the light has it, seen in perspective), outlined thin, all round and its top (see
-            ITEM_LINE); the first mark's color and size (COIN_RADIUS across at 1) (its
-            shadow's drawn first, with the cell's: see planGround). Or the first mark's own picture
-            there, once it's loaded (s: how big the cell is drawn, px across). */
-        drawCoins = (x, y, [fx, fy], marks, s) => {
-            const [wx, wy] = pkg.hex.center(x, y),
-                z = V.pointZ(x, y),
-                m = marks[0],
-                pic = m.sprite && spriteOf(m.sprite, s * SPRITE_ACROSS * m.size, m.color);
-            if (pic) {
-                drawSprite(pic, ...worldToScreen(wx + fx, wy + fy, z));
-                return;
-            }
-            const {h, foot} = coinsShape([fx, fy], marks),
-                fill = dataColor(m.color, '--coin'),
-                // (A shape of world points, [[x, y]...], at height zt, as a path on the screen)
-                path = (shape, zt) => {
-                    ctx.beginPath();
-                    shape.forEach(([px, py], k) => {
-                        const [sx, sy] = worldToScreen(px, py, zt);
-                        if (k) {
-                            ctx.lineTo(sx, sy);
-                        } else {
-                            ctx.moveTo(sx, sy);
-                        }
-                    });
-                    ctx.closePath();
-                },
-                world = foot.map(([px, py]) => [wx + px, wy + py]);
-            drawPrism(x, y, foot, z, h, 0, toward(fill, -0.35), null);
-            // (All round it, on the screen: its foot and its top together)
-            const round = hullOf([z, z + h].flatMap(zt => world.map(([px, py]) => worldToScreen(px, py, zt))));
-            ctx.lineWidth = itemLine(s);
-            ctx.strokeStyle = css('--coin-ink');
-            ctx.beginPath();
-            round.forEach(([sx, sy], k) => {
-                if (k) {
-                    ctx.lineTo(sx, sy);
-                } else {
-                    ctx.moveTo(sx, sy);
-                }
-            });
-            ctx.closePath();
-            ctx.stroke();
-            path(world, z + h);
-            ctx.fillStyle = fill;
-            ctx.fill();
-            ctx.stroke();
         },
         
         /*  The shadow on cell (x, y)'s ground of what stands on it: points ([[x, y, h]...],
@@ -800,79 +506,7 @@
             return shade.length < 3 ? null : shade;
         },
         
-        /*  Shadows drawn (shades: alpha, how strong, of 1 -> [shapes, [[x, y]...]], each a
-            point as project ([x, y] -> [sx, sy]) puts it on the screen) in color, merged
-            (Maynard, 12-13: what's in one shadow casts none darker there): where they
-            overlap, as strong as the strongest, not stronger. Those as strong as each other
-            are filled as one; if they aren't all as strong, they're merged on a canvas of
-            their own (the weakest first, each cutting out what's under it), then put on the
-            board as one. */
-        fillShades = (shades, project, color) => {
-            const groups = [...shades].filter(([, shapes]) => shapes.length).sort(([a], [b]) => a - b);
-            if (!groups.length) return;
-            // (Each shape onto c's path, all the same way round, so where they overlap
-            // they're filled once: by the nonzero rule)
-            const trace = (c, shapes) => {
-                c.beginPath();
-                for (const shape of shapes) {
-                    const pts = shape.map(project),
-                        area = pts.reduce((v, [ax, ay], i) => {
-                            const [bx, by] = pts[(i + 1) % pts.length];
-                            return v + ax * by - bx * ay;
-                        }, 0);
-                    if (area < 0) pts.reverse();
-                    pts.forEach(([sx, sy], i) => i ? c.lineTo(sx, sy) : c.moveTo(sx, sy));
-                    c.closePath();
-                }
-            };
-            if (groups.length === 1) {
-                trace(ctx, groups[0][1]);
-                ctx.globalAlpha = groups[0][0];
-                ctx.fillStyle = color;
-                ctx.fill();
-                ctx.globalAlpha = 1;
-                return;
-            }
-            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-            for (const [, shapes] of groups) {
-                for (const shape of shapes) {
-                    for (const [sx, sy] of shape.map(project)) {
-                        x0 = Math.min(x0, sx);
-                        y0 = Math.min(y0, sy);
-                        x1 = Math.max(x1, sx);
-                        y1 = Math.max(y1, sy);
-                    }
-                }
-            }
-            x0 = Math.floor(x0) - 1;
-            y0 = Math.floor(y0) - 1;
-            const dpr = V.dpr,
-                w = Math.max(1, Math.ceil((x1 - x0 + 2) * dpr)),
-                h = Math.max(1, Math.ceil((y1 - y0 + 2) * dpr));
-            shadeCanvas ??= document.createElement('canvas');
-            if (shadeCanvas.width < w || shadeCanvas.height < h) {
-                shadeCanvas.width = Math.max(shadeCanvas.width, w);
-                shadeCanvas.height = Math.max(shadeCanvas.height, h);
-            }
-            const c = shadeCanvas.getContext('2d');
-            c.setTransform(1, 0, 0, 1, 0, 0);
-            c.clearRect(0, 0, w, h);
-            c.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
-            c.fillStyle = color;
-            for (const [a, shapes] of groups) {
-                trace(c, shapes);
-                c.globalCompositeOperation = 'destination-out';
-                c.globalAlpha = 1;
-                c.fill();
-                c.globalCompositeOperation = 'source-over';
-                c.globalAlpha = a;
-                c.fill();
-            }
-            c.globalAlpha = 1;
-            ctx.drawImage(shadeCanvas, 0, 0, w, h, x0, y0, w / dpr, h / dpr);
-        },
-        
-        /*  How big a pyramid of volume mL is drawn (see drawPyramids): its edge, of a cell.
+        /*  How big a pyramid of volume mL is drawn (see pyramidsShape): its edge, of a cell.
             The edge a tetrahedron that big would have (a cell's a meter across), shrunk
             toward PYRAMID_MAX as it nears it, never past it, and grown to at least about
             PYRAMID_MIN, so a pebble shows and a heap stays in its cell (a pebble 0.11, a rock
@@ -959,61 +593,6 @@
             opacity:(p.pile.material?.opacity ?? 100) / 100
         })),
         
-        /*  What lies on cell (x, y) drawn as pyramids (laid: see pyramidsShape), the cell
-            drawn s px across (Maynard, 12-13):
-            each a tetrahedron (see pyramidEdge), its point up, a corner of its foot toward
-            the bottom of the screen, in its material's color (grey without one) as solid as
-            its opacity says, lit as a fixture is (see drawPrism), outlined thin and solid,
-            darker (see ITEM_LINE: so what's nearly clear still shows); the biggest first.
-            laid: as pyramidsShape has them. (Their shadows are drawn first, with the cell's:
-            see planGround.) */
-        drawPyramids = (x, y, laid, s) => {
-            const [wx, wy] = pkg.hex.center(x, y),
-                z = V.pointZ(x, y);
-            for (const p of laid) {
-                const corners = p.foot.map(([px, py]) => worldToScreen(wx + px, wy + py, z)),
-                    tip = worldToScreen(wx + p.x, wy + p.y, z + p.h);
-                // (Each side that faces the camera, lit as the light has it, as a fixture's:
-                // see drawPrism, which leans its top toward the cell's middle)
-                ctx.globalAlpha = p.opacity;
-                corners.forEach((c, i) => {
-                    const d = corners[(i + 1) % 3],
-                        [ax, ay] = p.foot[i], [bx, by] = p.foot[(i + 1) % 3],
-                        l = Math.hypot(bx - ax, by - ay);
-                    // (The foot's corners go round clockwise on the board, as must a side on
-                    // the screen that shows)
-                    if ((d[0] - c[0]) * (tip[1] - c[1]) - (d[1] - c[1]) * (tip[0] - c[0]) <= 0) return;
-                    ctx.beginPath();
-                    ctx.moveTo(...c);
-                    ctx.lineTo(...d);
-                    ctx.lineTo(...tip);
-                    ctx.closePath();
-                    ctx.fillStyle = litColor(p.color, (by - ay) / l, (ax - bx) / l);
-                    ctx.fill();
-                    V.addDrawn(x, y, [...c, ...d, ...tip]);
-                });
-                ctx.globalAlpha = 1;
-                ctx.beginPath();
-                hullOf([...corners, tip]).forEach(([sx, sy], k) => {
-                    if (k) {
-                        ctx.lineTo(sx, sy);
-                    } else {
-                        ctx.moveTo(sx, sy);
-                    }
-                });
-                ctx.closePath();
-                for (const [sx, sy] of corners) {
-                    ctx.moveTo(...tip);
-                    ctx.lineTo(sx, sy);
-                }
-                ctx.lineWidth = itemLine(s);
-                ctx.lineJoin = 'round';
-                ctx.strokeStyle = toward(p.color, -0.6);
-                ctx.stroke();
-                ctx.lineJoin = 'miter';
-            }
-        },
-        
         /*  CSS color c lighter (k more than 0: toward white, by k of the way) or darker
             (less: toward black). */
         toward = (c, k) => {
@@ -1052,7 +631,7 @@
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     Object.assign(pkg.renderKit, {
-        footprintsOf, drawTeleporter, drawFixture, drawGround, planGround, groundShadows, fillShades, deckCorners, drawDeck,
+        footprintsOf, drawTeleporter, drawTile, drawGround, planGround,
         pyramidLayout, axisOf, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
     });
 })(hc);

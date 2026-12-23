@@ -5,7 +5,7 @@
     a density (not used yet), an opacity (0-100, default 100: how much it blocks sight,
     and how solid what's made of it is drawn), a color (any CSS color, or a --variable
     from index.html; null if not given: what's made of it is drawn in, a solid's fill and
-    what lies on the ground: see RenderCells.drawPyramids) and its debris: what a blow that damages a solid or fixture made of it knocks off,
+    what lies on the ground: see RenderGL.addStands) and its debris: what a blow that damages a solid or fixture made of it knocks off,
     [{kind (an item kind), perDamage (how many a point of damage, above 0)}] (none if not
     given: see Terrain.dropDebris).
     
@@ -223,12 +223,12 @@
         return null;
     };
     
-    /*  Sets the light shadows come from (cfg.SHADOW: angle, color, length, minSize) from
+    /*  Sets the light shadows come from (cfg.SHADOW: angle, color, length) from
         environs.json5's "shadow", {id:value}: those given that are usable, with a warning for
         any that aren't. */
     pkg.defineShadow = data => {
         const shadow = pkg.cfg.SHADOW,
-            ok = {angle:nonNeg, color:text, length:nonNeg, minSize:nonNeg};
+            ok = {angle:nonNeg, color:text, length:nonNeg};
         for (const [id, value] of Object.entries(data ?? {})) {
             if (ok[id]?.(value)) {
                 shadow[id] = value;

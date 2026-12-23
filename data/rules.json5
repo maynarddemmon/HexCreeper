@@ -405,7 +405,7 @@
 		// turn, is currentSpeed, of rate, how fast the flow moves its liquid (what runs
 		// through a cell over how deep it is: the flow moves deep water slowly, a seventh of
 		// the difference in level a turn however deep it is, so this makes it more of it);
-		// the bubbles on it drift that many cells a second (see RenderTerrain.drawBubbles).
+		// the bubbles on it drift that many cells a second (see RenderGL.layBubbles).
 		// At each turn's end, a piece in liquid that's running is pushed a cell the way it
 		// runs at currentPush's chance, of depth (as above), speed (currentSpeed), density (the liquid's:
 		// water 1, honey 1.42, lava 3.1), flow (how runny it is: water 1, oil 0.5, honey 0.1:

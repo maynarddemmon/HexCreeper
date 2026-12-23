@@ -265,22 +265,6 @@ test('shadows merge: what lies in a wall\'s shadow casts none darker there; out 
     expect(near(inShadow.lying, inShadow.bare)).toBe(true);
 });
 
-test('shadows of different strengths merge: as strong as the strongest where they overlap', {tag:'@webgl'}, async ({page}) => {
-    const r = await page.evaluate(() => {
-        const V = hc.view, ctx = V.canvas.getContext('2d'), {fillShades} = hc.renderKit,
-            px = (x, y) => [...ctx.getImageData(Math.round(x * V.dpr), Math.round(y * V.dpr), 1, 1).data].slice(0, 3);
-        V.render(performance.now());
-        const before = [px(110, 110), px(150, 110), px(190, 110)];
-        // (Two squares, a weak one and a strong one, overlapping in the middle)
-        fillShades(new Map([[1, [[[130, 90], [210, 90], [210, 130], [130, 130]]]], [0.4, [[[90, 90], [170, 90], [170, 130], [90, 130]]]]]),
-            p => p, '#000');
-        return {before, after:[px(110, 110), px(150, 110), px(190, 110)]};
-    });
-    // (The weak alone lighter than the strong; where they overlap, as the strong alone)
-    expect(r.after[0][0]).toBeGreaterThan(r.after[2][0]);
-    expect(r.after[1]).toEqual(r.after[2]);
-});
-
 test('drawn: a rock\'s pyramid in the middle of its cell, its material\'s color', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(async () => {
         // (Drawn: the middle of a rock's pyramid is its material's color, more or less)

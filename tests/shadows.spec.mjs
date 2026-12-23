@@ -35,13 +35,13 @@ test('the light comes from init.json5\'s "shadow"', async ({page}) => {
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadIndex(data => {
         const {on, ...light} = hc.cfg.SHADOW;
         done([on, Object.keys(light).sort(), Object.keys(light).every(k => light[k] === data.shadow[k])]);
-    })))).toEqual([true, ['angle', 'color', 'length', 'minSize'], true]);
+    })))).toEqual([true, ['angle', 'color', 'length'], true]);
 });
 
-test('shadows at any zoom (past minSize too, which is the canvas\'s: Maynard, 12-21); none on a cell that isn\'t known', {tag:'@webgl'}, async ({page}) => {
+test('shadows at any zoom (Maynard, 12-21); none on a cell that isn\'t known', {tag:'@webgl'}, async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;
-        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2, minSize:12});
+        Object.assign(hc.cfg.SHADOW, {angle:90, color:'#0003', length:0.2});
         // Fog of war, and two solids far out of sight, known, one with what's below it
         // known and the other not
         hc.cfg.VISION.fog = true;

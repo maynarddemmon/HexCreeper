@@ -62,7 +62,7 @@
     - height: how tall it stands, meters (0 if not given), or [min, max]: each its own
       (f.height, saved), rolled when it's made, to the nearest 10 cm (a tree; see
       fixtureHeight). The kind's height is then its max.
-    - shape: how a feature is drawn (see RenderCells.drawFeature), standing on its cell's top as
+    - shape: how a feature is drawn (see RenderGL.addFixture), standing on its cell's top as
       high as its height, its sides lit and shaded as a wall's: its footprint "hex" (the
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
@@ -124,7 +124,7 @@
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
       fluid source your pieces next to it can drink from and fill flasks from (see
-      Flasks.fluidAt), drawn on its top (see RenderCells.drawFeature).
+      Flasks.fluidAt), drawn on its top (see RenderGL.addFixture).
     - offerings: [fluid ids]: what it takes in, poured out or wrung out onto its cell by
       one of your pieces (an altar, blood: Maynard, 12-12): each of those fluids goes into
       it (its offered, {fluid:mL}, saved), not onto the ground, where the rest of what's
@@ -178,7 +178,7 @@
       something to rest on at both ends of its row (see rampSupported): when one of a row's
       is gone, broken or burnt, any of the rest left without is gone too, and a piece on one
       that's gone falls to what's under it (see rampFell), into a hole to its death.
-      Drawn as a deck across its cell (see RenderCells.drawDeck), deckLines lines across
+      Drawn as a deck across its cell (see RenderGL.addDeck), deckLines lines across
       it (planks, blocks: default 4).
     
     Heals heal your pieces (what the piece doesn't need flows along its links, and what

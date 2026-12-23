@@ -394,6 +394,8 @@
                 i18n('tip-last-saved', lastSavedDate.toLocaleString(M.I18N.getLocale(), {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})) :
                 i18n('tip-not-saved')) + locked);
             exportBtn.setTooltip(i18n('tip-export') + locked);
+            // (They're turned off and on as the board's drawn: see update)
+            V.again();
         },
         
         /*  Ends the turn: not while what's moving on the board is still moving (so holding

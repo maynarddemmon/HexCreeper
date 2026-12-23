@@ -1,5 +1,5 @@
-// The WebGL board (see js/hc/view/RenderGL.js: Maynard, 12-21): it draws what the board's
-// canvas does, the pointer finds the same cells, and the canvas takes over if it can't.
+// The WebGL board (see js/hc/view/RenderGL.js: Maynard, 12-21; the only way the board's
+// drawn since 12-22): the pointer finds what it draws, and it does what it can without WebGL.
 import {test, expect} from '@playwright/test';
 import {startGame} from './helpers.mjs';
 
@@ -16,47 +16,77 @@ const start = async (page, map) => {
     return page.evaluate(() => hc.glBoard.on());
 };
 
-test('it\'s on; Shift+G turns it off and on, and then how long frames take shows', async ({page}) => {
-    const has = await start(page, 'caverns_1');
-    test.skip(!has, 'no WebGL2');
-    const now = () => page.evaluate(() => [hc.cfg.GL_BOARD.on, hc.cfg.GL_BOARD.readout]);
-    expect(await now()).toEqual([true, false]);
-    await expect.poll(() => page.evaluate(() => hc.glBoard.scene.cells)).toBeGreaterThan(50);
-    await page.keyboard.press('Shift+G');
-    expect(await now()).toEqual([false, true]);
-    await page.keyboard.press('Shift+G');
-    expect(await now()).toEqual([true, true]);
+test('without WebGL2 the board says so, the pieces are drawn, and the pointer finds the cells all the same', async ({page}) => {
+    await page.setViewportSize({width:1000, height:700});
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), said = [], {fillText} = V.ctx;
+        V.ctx.fillText = function(text, ...at) {
+            said.push(text);
+            fillText.call(this, text, ...at);
+        };
+        V.render(performance.now());
+        V.ctx.fillText = fillText;
+        const [sx, sy] = V.cellCenter(c.x, c.y), at = V.cellAt(sx, sy), next = V.cellAt(...V.cellCenter(c.x + 2, c.y));
+        return {on:hc.glBoard.on(), said:said.some(text => text.includes('WebGL2')), core:g.key(at.x, at.y) === g.key(c.x, c.y), next:next.x === c.x + 2 && next.y === c.y};
+    });
+    expect(r).toEqual({on:false, said:true, core:true, next:true});
 });
 
 for (const map of ['caverns_1', 'caverns_2', 'town']) {
-    test(`${map}: the pointer finds the same cells on it as on the canvas`, async ({page}) => {
+    test(`${map}: the pointer finds the cell that's drawn there`, async ({page}) => {
         const has = await start(page, map);
         test.skip(!has, 'no WebGL2');
         const r = await page.evaluate(() => {
-            const V = hc.view, out = {}, points = [];
+            const V = hc.view, g = hc.app.game, {pick} = hc.glBoard, out = {},
+                // (Each cell red, green or blue, so none next to each other are the same)
+                TINTS = ['#f00', '#0f0', '#00f'], tintOf = ({x, y}) => (((x - y) % 3) + 3) % 3,
+                {drawScene} = hc.glBoard,
+                points = [];
             for (let y = 60; y < 690; y += 13) for (let x = 5; x < 1000; x += 13) points.push([x, y]);
+            // Only the terrain and what stands on it, marked so
+            for (const p of g.allPiecesOf('enemy')) g.removePiece(p);
+            hc.cfg.SHADOW.on = false;
+            let data = null;
+            hc.glBoard.drawScene = (now, windows) => {
+                for (const k of g.gameMap.seenCells) {
+                    const [x, y] = hc.keyCell(k);
+                    V.marks.set(k, [[TINTS[tintOf({x, y})], 1, 0]]);
+                }
+                for (const q of hc.hex.disk(...Object.values(hc.hex.cellAtWorld(V.cam.x, V.cam.y)), 40)) {
+                    V.marks.set(g.key(q.x, q.y), [[TINTS[tintOf(q)], 1, 0]]);
+                }
+                const drew = drawScene(now, windows);
+                data = V.ctx.getImageData(0, 0, V.canvas.width, V.canvas.height);
+                return drew;
+            };
             for (const fog of [true, false]) {
                 hc.cfg.VISION.fog = fog;
-                const [canvas, gl] = [false, true].map(on => {
-                    hc.cfg.GL_BOARD.on = on;
-                    V.stopPan();
+                V.stopPan();
+                g.world.changed();
+                for (let i = 0; i < 2; i++) {
                     V.asked = true;
                     V.render(performance.now());
-                    V.asked = true;
-                    V.render(performance.now());
-                    return points.map(p => V.cellAt(...p));
-                });
-                // (One off at a border: the side of a column there is a pixel wide)
-                out[fog] = {
-                    off:canvas.filter((c, i) => c.x !== gl[i].x || c.y !== gl[i].y).length / points.length,
-                    far:canvas.filter((c, i) => hc.hexDist(c, gl[i]) > 1).length
-                };
+                }
+                let of = 0, off = 0;
+                for (const [x, y] of points) {
+                    const at = pick(x, y);
+                    if (!at) continue;
+                    const i = 4 * (Math.round(y * V.dpr) * data.width + Math.round(x * V.dpr)), rgb = [...data.data.slice(i, i + 3)],
+                        most = Math.max(...rgb), tint = rgb.indexOf(most);
+                    // (What's drawn flat on a cell, or lit nearly white, isn't its mark's color)
+                    if (most < 20 || rgb.filter(v => v > most * 0.8).length > 1) continue;
+                    of++;
+                    if (tint !== tintOf(at)) off++;
+                }
+                out[fog] = {of, off:off / of};
             }
             return out;
         });
-        for (const {off, far} of Object.values(r)) {
+        for (const {of, off} of Object.values(r)) {
+            expect(of).toBeGreaterThan(200);
+            // (One off at a border: the side of a column there is a pixel wide)
             expect(off).toBeLessThan(0.03);
-            expect(far).toBe(0);
         }
     });
 }
@@ -118,35 +148,42 @@ test('coins and debris on the ground stand up in the scene; icons lie flat on it
     expect(r).toEqual({coins:24 * 3 * 6, rock:6 * 6});
 });
 
-test('without its context, or if it fails, the canvas draws the board', async ({page}) => {
-    const has = await start(page, 'caverns_1');
+test('without its context the board waits for it, then draws again; if drawing goes wrong, it says so, once, and goes on when it can', async ({page}) => {
+    const has = await start(page, 'caverns_1'), errors = [];
     test.skip(!has, 'no WebGL2');
+    page.on('console', msg => {if (msg.type() === 'error') errors.push(msg.text());});
     const drawn = () => page.evaluate(() => {
-        // (Whether the cell the core stands by is drawn: not the fog's color)
+        // (Whether the cell 2 from the core, past those it can step to, highlighted all the
+        // same, is drawn: not the fog's color; and its own found)
         const V = hc.view, c = hc.app.game.getPlayerCore(), at = (x, y) => [...V.ctx.getImageData(Math.round(x * V.dpr), Math.round(y * V.dpr), 1, 1).data].join();
         V.panTo(...hc.hex.center(c.x, c.y), false, 60);
         V.stopPan();
         V.render(performance.now());
         V.render(performance.now());
-        const [x, y] = V.cellCenter(c.x, c.y);
-        return {gl:hc.glBoard.on(), floor:at(x + 60, y + 8) !== at(3, V.H - 60)};
+        const [x, y] = V.cellCenter(c.x, c.y), found = V.cellAt(x, y);
+        return {gl:hc.glBoard.on(), floor:at(x + 120, y + 8) !== at(3, V.H - 60), found:found.x === c.x && found.y === c.y};
     });
-    expect(await drawn()).toEqual({gl:true, floor:true});
+    expect(await drawn()).toEqual({gl:true, floor:true, found:true});
     // Lost, then given back
     await page.evaluate(() => {
         window.lose = hc.glBoard.state.it.gl.getExtension('WEBGL_lose_context');
         window.lose.loseContext();
     });
     await expect.poll(() => page.evaluate(() => hc.glBoard.on())).toBe(false);
-    expect(await drawn()).toEqual({gl:false, floor:true});
+    expect(await drawn()).toEqual({gl:false, floor:false, found:true});
     await page.evaluate(() => window.lose.restoreContext());
     await expect.poll(() => page.evaluate(() => hc.glBoard.on())).toBe(true);
-    expect(await drawn()).toEqual({gl:true, floor:true});
-    // Failing: the canvas from then on
+    expect(await drawn()).toEqual({gl:true, floor:true, found:true});
+    // Going wrong, then right
+    expect(errors).toEqual([]);
     await page.evaluate(() => {
-        hc.glBoard.state.it.gl.drawArraysInstanced = () => {throw new Error('no');};
+        const {gl} = hc.glBoard.state.it;
+        gl.drawArraysInstanced = () => {throw new Error('no');};
     });
-    expect(await drawn()).toEqual({gl:false, floor:true});
+    expect(await drawn()).toMatchObject({gl:true, floor:false});
+    await page.evaluate(() => {delete hc.glBoard.state.it.gl.drawArraysInstanced;});
+    expect(await drawn()).toEqual({gl:true, floor:true, found:true});
+    expect(errors.length).toBe(1);
 });
 
 test('the stair\'s open door is whole where it reaches over the bridge, what\'s through it behind it', async ({page}) => {
@@ -182,7 +219,7 @@ test('the stair\'s open door is whole where it reaches over the bridge, what\'s 
     expect(r.color[0] - r.color[2]).toBeGreaterThan(40);
 });
 
-test('the Inventory\'s hexes are drawn with WebGL too, as on the canvas, and only their scene made again (Maynard, 12-21)', async ({page}) => {
+test('the Inventory\'s hexes are drawn with WebGL too, and only their scene made again (Maynard, 12-21)', async ({page}) => {
     const has = await start(page, 'caverns_1');
     test.skip(!has, 'no WebGL2');
     const r = await page.evaluate(() => {
@@ -195,11 +232,10 @@ test('the Inventory\'s hexes are drawn with WebGL too, as on the canvas, and onl
             },
             size = 60, w = 400,
             // Drawn alone in the middle of a canvas, see-through round them
-            drawn = gl => {
+            drawn = () => {
                 const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
                 cv.width = cv.height = w;
                 ctx.translate(w / 2 - V.W / 2, w / 2 - V.H / 2);
-                hc.cfg.GL_BOARD.on = gl;
                 V.renderCells(ctx, {x:c.x, y:c.y, cells:hc.hex.disk(c.x, c.y, 1), size, dpr:1, now});
                 return ctx.getImageData(0, 0, w, w).data;
             };
@@ -218,23 +254,24 @@ test('the Inventory\'s hexes are drawn with WebGL too, as on the canvas, and onl
         V.draw();
         V.render(now);
         V.render(now);
-        const builds = scene.builds, was = cells.scene.builds ?? 0, gl = drawn(true), made = cells.scene.builds - was;
-        drawn(true);
-        const again = cells.scene.builds - was - made, canvas = drawn(false);
-        let off = 0, of = 0, out = 0;
-        for (let i = 0; i < gl.length; i += 4) {
-            if (canvas[i + 3] < 128 !== gl[i + 3] < 128) out++;
-            if (canvas[i + 3] < 128) continue;
-            of++;
-            if ([0, 1, 2].some(j => Math.abs(gl[i + j] - canvas[i + j]) > 30)) off++;
-        }
-        return {of, off:off / of, out:out / of, corner:gl[3], again, board:scene.builds - builds};
+        const builds = scene.builds, was = cells.scene.builds ?? 0, data = drawn(), made = cells.scene.builds - was;
+        drawn();
+        const again = cells.scene.builds - was - made,
+            // (The color in the middle of the hex on the i'th side)
+            at = i => {
+                const [wx, wy] = hc.hex.center(ring[i][0] - c.x, ring[i][1] - c.y), o = 4 * (Math.round(w / 2 + wy * size) * w + Math.round(w / 2 + wx * size));
+                return [...data.slice(o, o + 3)];
+            };
+        let of = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) of++;
+        return {of:of / (7 * Math.sqrt(3) / 2 * size * size), corner:data[3], again, board:scene.builds - builds, made, water:at(2), floor:at(5)};
     });
-    expect(r.of).toBeGreaterThan(20000);
-    expect(r.off).toBeLessThan(0.05);
-    expect(r.out).toBeLessThan(0.02);
+    // (Seven hexes' worth, and a little for what stands up; the water bluer than the floor)
+    expect(r.of).toBeGreaterThan(0.95);
+    expect(r.of).toBeLessThan(1.3);
+    expect(r.water[2] - r.water[0]).toBeGreaterThan(r.floor[2] - r.floor[0] + 20);
     // (Nothing round them; neither scene made again for nothing)
-    expect(r).toMatchObject({corner:0, again:0, board:0});
+    expect(r).toMatchObject({corner:0, made:1, again:0, board:0});
 });
 
 test('a liquid\'s light and dark edges meet round an outside corner, where its cells run on into each other (Maynard, 12-22: there were gaps)', async ({page}) => {
@@ -252,8 +289,7 @@ test('a liquid\'s light and dark edges meet round an outside corner, where its c
                     a = at(px, py), b = at(wx + 1, wy);
                 return Math.max(...[0, 1, 2].map(i => Math.abs(a[i] - b[i])));
             },
-            draw = gl => {
-                hc.cfg.GL_BOARD.on = gl;
+            draw = () => {
                 V.draw();
                 V.render(performance.now());
                 V.render(performance.now());
@@ -278,12 +314,10 @@ test('a liquid\'s light and dark edges meet round an outside corner, where its c
         V.follow(false);
         V.panTo(wx, wy, false, 140);
         V.stopPan();
-        return {gl:draw(true), canvas:draw(false)};
+        return draw();
     });
-    for (const kind of ['gl', 'canvas']) {
-        expect(r[kind].length).toBe(12);
-        expect(Math.min(...r[kind])).toBeGreaterThan(12);
-    }
+    expect(r.length).toBe(12);
+    expect(Math.min(...r)).toBeGreaterThan(12);
 });
 
 test('where a weaker shadow falls on a stronger one, the stronger shows: a tree on a bank makes no part of the bank\'s shadow lighter (Maynard, 12-21)', async ({page}) => {
@@ -344,9 +378,8 @@ test('a fixture on a cell you point at to step there is tinted, not black (Mayna
     const r = await page.evaluate(() => {
         const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), out = {},
             [x, y] = [c.x + 1, c.y],
-            // The color a little off the middle of the cell, as WebGL or the canvas has it
-            seen = (gl, hover) => {
-                hc.cfg.GL_BOARD.on = gl;
+            // The color a little off the middle of the cell
+            seen = hover => {
                 V.hover = hover ? {x, y} : null;
                 V.draw();
                 V.render(performance.now());
@@ -364,13 +397,13 @@ test('a fixture on a cell you point at to step there is tinted, not black (Mayna
         V.follow(false);
         V.panTo(...hc.hex.center(c.x, c.y), false, 120);
         V.stopPan();
-        const still = seen(true, false), hover = seen(true, true), canvas = seen(false, true);
+        const still = seen(false), hover = seen(true), sum = a => a[0] + a[1] + a[2];
         out.step = g.legalMoves(c).some(m => m.x === x && m.y === y);
         out.tinted = apart(still, hover) > 5;
-        out.asCanvas = apart(hover, canvas) < 12;
-        return {...out, hover, canvas, still};
+        out.dark = sum(hover) < sum(still) / 2;
+        return {...out, hover, still};
     });
-    expect(r).toMatchObject({step:true, tinted:true, asCanvas:true});
+    expect(r).toMatchObject({step:true, tinted:true, dark:false});
 });
 
 test('spills that change are drawn as they\'d be afresh, run together or not (Maynard, 12-21: it failed, a cell next to a new one taken as alone)', async ({page}) => {

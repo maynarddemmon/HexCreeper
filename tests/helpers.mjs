@@ -88,8 +88,9 @@ const hashString = str => {
     used by myt) are answered with an empty response so the tests never depend on the
     network. The game starts on the endless map whatever init.json5's defaultMap is, so
     the tests don't change with it; and the maps are flat (no relief) unless realData.
-    WebGL draws the board only for tests tagged @webgl (those that look at it: Maynard,
-    12-21), or with webgl: without a graphics card it's slow; for the rest the canvas does. */
+    The board's terrain is drawn only for tests tagged @webgl (those that look at it:
+    Maynard, 12-21), or with webgl: it's drawn with WebGL, which is slow without a graphics
+    card. For the rest there's none, though the pointer finds the cells as ever. */
 export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false, webgl = test.info().tags.includes('@webgl')} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
@@ -149,7 +150,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
     }, hashString(test.info().titlePath.join(' > ')));
-    // Without WebGL2, so the canvas draws the board (as for a browser without it), unless webgl
+    // Without WebGL2 (as for a browser without it), so no terrain's drawn, unless webgl
     if (!webgl) {
         await page.addInitScript(() => {
             const {getContext} = HTMLCanvasElement.prototype;

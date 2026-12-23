@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, putFixture, steepPerspective, readData} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, putFixture, steepPerspective} from './helpers.mjs';
 
 /*  The board in perspective (a preference): drawn as a camera over the middle of the view
     sees it, what's higher bigger and out from the middle, what's lower smaller and in
@@ -335,7 +335,7 @@ test('in perspective, the camera\'s over the open ground you know of in the 7 ce
     expect(r[4]).toBe(true);
 });
 
-test('the camera as it is: twice the view\'s diagonal over the focus, the board cut off just under it (walls whole, the town\'s mountains cut zoomed in); zoomed out to 16 px a hex at most, shadows gone past 24', async ({page}) => {
+test('the camera as it is: twice the view\'s diagonal over the focus, the board cut off just under it (walls whole, the town\'s mountains cut zoomed in); zoomed out to 8 px a hex at most', async ({page}) => {
     await page.evaluate(() => Object.assign(hc.cfg.PERSPECTIVE, {CAMERA:2, CUT:0.85}));
     await putTerrain(page, 4, 0, 'wall', 'stone_wall');
     // A column 20 m up, out of the 7 cells round the middle (so the focus stays at 0)
@@ -349,10 +349,8 @@ test('the camera as it is: twice the view\'s diagonal over the focus, the board 
             out.push([Math.abs(V.cameraHeight() - h) < 1e-9, Math.abs(V.cutZ() - 0.85 * h) < 1e-9, V.cellZ(4, 0) === ceiling,
                 V.cellZ(-4, 0) === Math.min(20, 0.85 * h)]);
         }
-        return {out, cutIn:V.cutZ() > 20, zoom:[hc.cfg.ZOOM_MIN, hc.cfg.ZOOM_MAX], minSize:hc.cfg.SHADOW.minSize,
+        return {out, cutIn:V.cutZ() > 20, zoom:[hc.cfg.ZOOM_MIN, hc.cfg.ZOOM_MAX],
             whole:20 > 0.85 * 2 * Math.hypot(V.W, V.H) / hc.cfg.ZOOM_MAX};
     });
-    expect(r).toEqual({out:[[true, true, true, true], [true, true, true, true]], cutIn:true, zoom:[16, 140], minSize:24, whole:true});
-    expect(readData('environs.json5', {real:true}).shadow.minSize).toBe(24);
-    expect(readData('environs.json5', {real:true}).shadow.minSize).toBeGreaterThan(16);
+    expect(r).toEqual({out:[[true, true, true, true], [true, true, true, true]], cutIn:true, zoom:[8, 140], whole:true});
 });

@@ -193,7 +193,7 @@
             FOLLOW_MARGIN:30,
             PAN_MS:250,
             FRAME_MS:500,
-            ZOOM_MIN:16,    // (Maynard, 12-11: 8 before; no further out, where drawing gets slow)
+            ZOOM_MIN:8,
             ZOOM_MAX:140,
             
             // What's spilled (see RenderTerrain.drawSpill, pieceOf): cells next to each other
@@ -207,14 +207,11 @@
                 drawnTogetherFluidCoverageBand:0.15
             },
             
-            // The board's terrain and fixtures drawn with WebGL (Maynard, 12-21: see
-            // view/RenderGL.js), a preference (off, or without WebGL2, on the canvas);
-            // SIDE_SHADOWS, whether shadows fall on the sides of things; ZOOM_MIN, how far
-            // out it lets the board be zoomed; readout, whether how long frames take shows
-            // (once Shift+G's been pressed).
-            GL_BOARD:{on:true, SIDE_SHADOWS:true, ZOOM_MIN:8, readout:false},
+            // Whether shadows fall on the sides of things too (see view/RenderGL.js: the
+            // board's terrain and fixtures, drawn with WebGL: Maynard, 12-21).
+            SIDE_SHADOWS:true,
             
-            // Open ground's grid lines (see RenderTerrain.drawTerrain): only in sight, and none zoomed
+            // Open ground's grid lines (see RenderGL.js): only in sight, and none zoomed
             // out past this (a hex this many px across), where they'd crowd the board.
             GRID_MIN_SIZE:12,
             
@@ -239,17 +236,14 @@
             // and cubic centimeters.
             UNITS:'metric',
             
-            // Shadows (see RenderTerrain.drawTerrain), from one light: angle (degrees clockwise from
+            // Shadows (see RenderGL.js), from one light: angle (degrees clockwise from
             // pointing right, so 90 is straight down), color, and length: how far a shadow
             // reaches, in hexes for each meter what casts it stands above where it falls (a
             // wall or a hole as high or as deep as it's drawn: see PERSPECTIVE).
             // data/environs.json5's "shadow" goes over these. on: whether they're drawn (a
-            // preference); minSize: zoomed out past this (a hex this many px across), they
-            // aren't (they'd hardly show; and it saves drawing them, zoomed out, where the most
-            // is drawn: past ZOOM_MIN by half again).
+            // preference).
             SHADOW:{
                 on:true,
-                minSize:24,
                 angle:90,
                 color:'#0003',
                 length:0.35
@@ -306,7 +300,7 @@
                 FRAME_MS:50
             },
             
-            // Bubbles drifting on running water (see RenderTerrain.drawBubbles): whether
+            // Bubbles drifting on running water (see RenderGL.layBubbles): whether
             // they're drawn (a preference), and how often the board's drawn again while
             // they're on the screen (ms; teleporters turning, the oftener).
             BUBBLES:{

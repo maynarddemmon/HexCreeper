@@ -527,11 +527,11 @@ test('through the Lower Caverns\' bridge, what you haven\'t seen of the Ice Cave
         };
         // Drawn as never seen, where those are at the ground (those with nothing seen over
         // there within 2, which might stand over it, nor a wall on this side by its middle,
-        // in front of it: see Render.drawWithNear)
+        // in front of it)
         const inFront = q => {
             const [sx, sy] = V.worldToScreen(...hc.hex.center(q.x, q.y));
             return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([ox, oy]) => {
-                const d = V.drawnAt(sx + ox, sy + oy);
+                const d = hc.glBoard.pick(sx + ox, sy + oy);
                 return d && !d.over && !V.portalCells.has(g.key(d.x, d.y));
             });
         };
@@ -579,7 +579,7 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
                     [wx, wy] = hc.hex.center(...here);
                 return (wx - V.cam.x) ** 2 + (wy - V.cam.y) ** 2;
             },
-            out = {kept:0, covered:0, unordered:0};
+            out = {kept:0, covered:0};
         for (const [dx, dy, zoom] of [[0, 0, 56], [-4, 3, 80], [6, 2, 40]]) {
             V.panTo(...hc.hex.center(x + dx, y + dy), false, zoom);
             V.stopPan();
@@ -591,7 +591,7 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
             V.render(performance.now());
             const alone = [];
             for (let sx = 60; sx < V.W - 60; sx += 8) {
-                for (let sy = 60; sy < V.H - 60; sy += 8) alone.push([sx, sy, V.drawnAt(sx, sy)]);
+                for (let sy = 60; sy < V.H - 60; sy += 8) alone.push([sx, sy, hc.glBoard.pick(sx, sy)]);
             }
             g.seenThrough = seenThrough;
             V.render(performance.now());
@@ -600,7 +600,7 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
             // on top is nearer
             for (const [sx, sy, h] of alone) {
                 if (!h || V.portalCells.has(g.key(h.x, h.y)) || !(V.heightOf(h.x, h.y) > 0)) continue;
-                const top = V.drawnAt(sx, sy),
+                const top = hc.glBoard.pick(sx, sy),
                     ground = hc.hex.cellAtWorld(...V.screenToWorld(sx, sy));
                 if (top?.over) {
                     if (far(top) >= far(h)) out.covered++;
@@ -608,23 +608,11 @@ test('in perspective, through the Lower Caverns\' bridge, a wall on this side ne
                     out.kept++;
                 }
             }
-            // And where what's over there is drawn, what is, from both sides, is drawn far to
-            // near (see View.drawn: its tag, the window it's drawn in, below 0 for this side's)
-            const {buf, off, n} = V.drawn;
-            let last = Infinity;
-            for (let i = 0; i < n; i++) {
-                const o = off[i], tag = buf[o + 2];
-                if (!tag) continue;
-                const d = far({x:buf[o], y:buf[o + 1], over:tag > 0});
-                if (d > last + 1e-6) out.unordered++;
-                last = d;
-            }
         }
         done(out);
     })));
     expect(r.kept).toBeGreaterThan(100);
     expect(r.covered).toBe(0);
-    expect(r.unordered).toBe(0);
 });
 
 test('in perspective, through the Lower Caverns\' bridge, only what\'s seen through it is drawn there, and nothing of this side: walls behind or beside a row don\'t lean into it, or out of it', async ({page}) => {
@@ -652,16 +640,17 @@ test('in perspective, through the Lower Caverns\' bridge, only what\'s seen thro
             V.panTo(...hc.hex.center(x + dx, y + dy), false, zoom);
             V.stopPan();
             V.render(performance.now());
-            // Each top and side drawn (see View.drawn): through it, of a cell seen through it
-            // (not a stray); on this side, not one it's drawn in (under it)
-            const {buf, off, n} = V.drawn;
-            for (let i = 0; i < n; i++) {
-                const o = off[i], tag = buf[o + 2], k = g.key(buf[o], buf[o + 1]);
-                if (tag > 0) {
-                    out.over++;
-                    if (!V.portalFrom.has(k)) out.stray++;
-                } else if (V.portalCells.has(k)) {
-                    out.under++;
+            // What's at each point (see RenderGL.pick): through it, a cell seen through it (not
+            // a stray); on this side, not one it's drawn in (under it)
+            for (let sx = 4; sx < V.W; sx += 8) {
+                for (let sy = 4; sy < V.H; sy += 8) {
+                    const at = hc.glBoard.pick(sx, sy), k = at && g.key(at.x, at.y);
+                    if (at?.over) {
+                        out.over++;
+                        if (!V.portalFrom.has(k)) out.stray++;
+                    } else if (at && V.portalCells.has(k)) {
+                        out.under++;
+                    }
                 }
             }
         }

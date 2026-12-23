@@ -14,14 +14,14 @@
         
         {
             cfg:{
-                PIECE_R, CORE_BORDER, RING_GAP, ANIM, SHADOW, PERSPECTIVE, HEADER_HEIGHT,
+                PIECE_R, CORE_BORDER, RING_GAP, ANIM, HEADER_HEIGHT,
                 MISSILE, TELEPORTER
             },
             PIECE_TYPES,
             AP_UNIT, VITAL_UNIT, hexDist, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
         
-        {FOG_DIM, dataColor, drawTerrain, iconPath, turning} = pkg.renderKit,
+        {FOG_DIM, iconPath, turning} = pkg.renderKit,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
@@ -384,7 +384,6 @@
         path, links, pieces and effects. */
     V.render = (now) => {
         V.rafPending = false;
-        const t0 = performance.now();
         turning.on = turning.bubbles = false;
         V.effectHits = []; // (see drawEffects)
         // The camera on the selected piece's side of the level bridges (see reframe), in its
@@ -416,8 +415,6 @@
             }, turning.on ? TELEPORTER.FRAME_MS : pkg.cfg.BUBBLES.FRAME_MS);
         }
         
-        pkg.glBoard?.measure(t0, now);
-        
         // (What's copied from it, again: see View.rendered)
         for (const f of V.rendered) f(now);
         
@@ -425,26 +422,6 @@
         pkg.app?.update();
     };
     
-    /*  The cells on the screen, as the camera sees them now, [{x, y}]: a few more round
-        the edges, since what's below the focus is drawn in toward the middle,
-        from off the screen, by up to a hole's depth, with the most relief either way, over
-        twice the camera's height, in cells (see View.scaleAt). */
-    const screenCells = () => {
-        const [x0, y0] = screenToWorld(0, 0, focusZ()),
-            [x1, y1] = screenToWorld(V.W, V.H, focusZ()),
-            m = (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1;
-        return [...pkg.hex.visibleCells(x0 - m, y0 - m, x1 + m, y1 + m)];
-    };
-    
-    /*  Draws the board as the camera sees it: floor and fog, quadrant tint, tiles, grid
-        lines, highlights, the golden path, links, pieces and effects. win: drawing the
-        other side of a bridge (through) where it's seen through it, the window it's drawn
-        in (see drawWindows, windowsNow): the terrain there only that of the cells seen
-        through it, with the cells on this side that lean over them drawn among them (see
-        drawWithNear), and the selected piece's range moved by the bridge's offset (shift),
-        if it's in front of it (see drawRange). This side's terrain isn't drawn where the
-        other side of a bridge is, so neither side's shows where the other's is drawn (a
-        wall leaning in or out of it, from behind or beside a row). */
     /*  Draws the cells (cells, [{x, y}]) round world cell (x, y) on canvas context c, as
         the board draws them (Maynard, 12-19: the Inventory's seven hexes, see Ragdoll.js):
         their terrain, what's on them and the pieces there, with none of the board's marks
@@ -456,17 +433,13 @@
     V.renderCells = (c, {x, y, cells, size, dpr, now = performance.now()}) => {
         const sight = game.cellsInSight(),
             inSight = (cx, cy) => !sight || sight.has(game.key(cx, cy)),
-            isKnown = (cx, cy) => !sight || game.gameMap.seenCells.has(game.key(cx, cy)),
             there = new Set(cells.map(q => game.key(q.x, q.y))),
             [wx, wy] = pkg.hex.center(x, y);
         V.drawInto(c, {x:wx, y:wy, size, z:cellZ(x, y), dpr}, () => {
             const marks = V.marks;
             V.marks = new Map();
             try {
-                const known = cells.filter(q => isKnown(q.x, q.y));
-                if (!pkg.glBoard?.drawCells(c, known, now)) {
-                    drawTerrain(known, isKnown, inSight, game.gameMap, SHADOW.on && size >= SHADOW.minSize, false, now);
-                }
+                pkg.glBoard.drawCells(c, cells.filter(q => !sight || game.gameMap.seenCells.has(game.key(q.x, q.y))), now);
                 for (const p of game.nearPieces()) {
                     if (!there.has(game.key(p.x, p.y)) || (p.owner !== 'player' && !game.over && !inSight(p.x, p.y))) continue;
                     const [sx, sy] = cellCenter(p.x, p.y);
@@ -480,47 +453,21 @@
         });
     };
     
+    /*  Draws the board as the camera sees it: its terrain, what's on it and its highlights
+        (see RenderGL.js), then the golden path, links, pieces and effects. win: drawing the
+        other side of a bridge (through) where it's seen through it, the window it's drawn
+        in (see drawWindows, windowsNow): what's over the terrain there (that's drawn
+        already), and the selected piece's range moved by the bridge's offset (shift), if
+        it's in front of it (see drawRange). */
     const drawBoard = (now, win = null) => {
         const through = win?.b ?? null,
             shift = through?.move ?? [0, 0],
             {W , H}= V,
             s = cam.size,
-            // (With the WebGL board, the terrain, and that seen through bridges, is drawn by
-            // it: see RenderGL.js)
-            gl = pkg.glBoard?.on(),
-            visible = gl ? [] : screenCells(),
-            
             // Fog of war: sight is null when it's off. Enemies show only on cells in sight,
             // until the game is over, when they all show, to see what came for you.
-            // Cells never seen show only as fog, so the board below is drawn only on cells
-            // that have been seen ("known"); the ones out of sight now are dimmed after.
             sight = game.cellsInSight(),
             inSight = (x, y) => !sight || sight.has(game.key(x, y)),
-            // (Whether each cell on screen is known, worked out once into a grid by its
-            // coordinates: making a cell's key to look it up, for every cell and its
-            // neighbors, as the grid lines ask, took a lot of the frame zoomed out.)
-            vx = visible.length ? visible.reduce((m, c) => Math.min(m, c.x), Infinity) : 0,
-            vy = visible.length ? visible[0].y : 0,
-            vw = visible.length ? visible.reduce((m, c) => Math.max(m, c.x), -Infinity) - vx + 1 : 0,
-            vh = visible.length ? visible[visible.length - 1].y - vy + 1 : 0,
-            knownGrid = sight ? new Uint8Array(vw * vh) : null,
-            isKnown = (x, y) => {
-                if (!sight) return true;
-                // (1 known, 2 not; 0, off screen: looked up)
-                const i = x - vx, j = y - vy,
-                    v = i >= 0 && i < vw && j >= 0 && j < vh ? knownGrid[j * vw + i] : 0;
-                return v ? v === 1 : game.gameMap.seenCells.has(game.key(x, y));
-            };
-        if (knownGrid) {
-            for (const c of visible) {
-                knownGrid[(c.y - vy) * vw + c.x - vx] = game.gameMap.seenCells.has(game.key(c.x, c.y)) ? 1 : 2;
-            }
-        }
-        const portal = win ? null : windowsNow().portal,
-            // (The cells whose terrain's drawn: known ones; through a bridge, those seen
-            // through it, else not those the other side of one is drawn in)
-            known = visible.filter(c => (!sight || isKnown(c.x, c.y)) &&
-                (win ? win.shows.has(game.key(c.x, c.y)) : !portal.size || !portal.has(game.key(c.x, c.y)))),
             // The map drawn: the current one, or through a bridge, its twin's (see
             // drawWindows)
             src = (through ? game.mapAt(through.twin.cells[0].x, through.twin.cells[0].y) : null) ?? game.gameMap;
@@ -571,7 +518,7 @@
         }
         
         // The marks on cells (highlights, the range's tints: see View.marks), kept to be
-        // drawn with each cell (see drawTerrain), and what's drawn over the board, after
+        // drawn with each cell (see RenderGL.build), and what's drawn over the board, after
         // it (later)
         V.marks = new Map();
         const later = [];
@@ -698,35 +645,9 @@
             }
         }
         
-        // Background: the base surface's color (the map's, or plain), or with fog of war,
-        // the fog, with the cells you know drawn over it (see drawTerrain)
-        const floorColor = game.baseSurface(src)?.fillColor || '--bg';
-        if (!gl) {
-            ctx.fillStyle = dataColor(sight ? '--bg' : floorColor);
-            ctx.fillRect(0, 0, W, H);
-            if (sight) {
-                ctx.fillStyle = css('--fog');
-                ctx.fillRect(0, 0, W, H);
-            }
-        }
-        
-        // The terrain, far to near, with what's on each cell and its marks, with shadows
-        // unless zoomed out past SHADOW.minSize, where they'd hardly show; each top and side
-        // drawn kept for the pointer (through a bridge too, with the window it's drawn in:
-        // see View.drawn, drawWindows)
-        if (!through) Object.assign(V.drawn, {n:0, len:0, windows:[], tag:0});
-        // (This side's marks kept, for its cells drawn again through a bridge: see
-        // drawWithNear)
-        if (!through) marksHere = new Map(V.marks);
-        const shadows = SHADOW.on && s >= SHADOW.minSize;
-        if (gl) {
-            if (!win) glMarks = pkg.glBoard.drawScene(now, windowsNow());
-            for (const k of glMarks) V.marks.delete(k);
-        } else if (win?.near.length) {
-            drawWithNear(known, win.near, through, isKnown, inSight, src, shadows, now);
-        } else {
-            drawTerrain(known, isKnown, inSight, src, shadows, true, now);
-        }
+        // The terrain, with what's on each cell and its marks, that seen through bridges too
+        if (!win) glMarks = pkg.glBoard.drawScene(now, windowsNow());
+        for (const k of glMarks) V.marks.delete(k);
         // (The marks on cells it didn't draw, as they are)
         const unmarked = V.marks;
         V.marks = null;
@@ -1058,54 +979,37 @@
         row past its face's ends only through rock: see CavernsTileGenerator.placeBridge),
         so from in front it only shows as the way through. So you see through it as if the
         places met, and what's over there that you haven't seen (or not since) shows as it
-        would there: fogged, or dimmed, not what's behind the row here. Only the terrain of
-        the cells over there drawn in them is drawn (what's behind or beside the twin's row
-        isn't, which would lean into them), and this side's isn't drawn in them (see
-        drawBoard), which would lean out. In perspective, each such cell as the column of
-        the cell over there is drawn, from the bridge's level (its row's ground, the floor
-        either side of it: Maynard, 12-21, the undercroft's is 6.9 m down, and at 0, the
-        window spilled over the cell in front of it, hiding a piece there) to its top (see
-        columnPath), so what's higher or lower there shows whole, and the walls and rises
-        on this side that lean over them
-        are drawn there again, among what's over there, far to near (see nearWindow,
-        drawWithNear). (The canvas is clipped to their outline, a path round them all (see
-        outlineOf), and to those columns that aren't at the ground: clipping to a hexagon
-        each took it far longer, zoomed out.) V.portalCells: the key of each such cell on
-        the screen -> [x, y], the cell over there that's drawn in it, for the pointer (see
-        View.cellAt). */
+        would there: fogged, or dimmed, not what's behind the row here. The terrain over
+        there is in the WebGL board's scene, where it's seen (see RenderGL.js); what's over
+        it (pieces, links, effects) is drawn here, clipped to those cells: each as the column
+        of the cell over there, from the bridge's level (its row's ground, the floor either
+        side of it: Maynard, 12-21, the undercroft's is 6.9 m down, and at 0, the window
+        spilled over the cell in front of it, hiding a piece there) to its top (see
+        columnPath), so what's higher or lower there shows whole. (The canvas is clipped to
+        their outline, a path round them all (see outlineOf), and to those columns that
+        aren't at the ground: clipping to a hexagon each took it far longer, zoomed out.)
+        V.portalCells: the key of each such cell on the screen -> [x, y], the cell over there
+        that's drawn in it, for the pointer (see View.cellAt). */
     const drawWindows = now => {
         const {windows, portal, portalFrom} = windowsNow();
         for (const w of windows) {
             const {b, loops, raised} = w,
                 base = Math.min(w.base, cutZ()),
                 [mx, my] = b.move,
-                [ox, oy] = pkg.hex.center(mx, my),
-                // (The shapes it's drawn in on the screen, each [x0, y0, x1, y1...])
-                win = {loops:[], hulls:[]};
+                [ox, oy] = pkg.hex.center(mx, my);
             ctx.save();
             ctx.beginPath();
             for (const loop of loops) {
-                const pts = loop.flatMap(([wx, wy]) => worldToScreen(wx, wy, base));
-                for (let i = 0; i < pts.length; i += 2) {
-                    if (i) {
-                        ctx.lineTo(pts[i], pts[i + 1]);
-                    } else {
-                        ctx.moveTo(pts[i], pts[i + 1]);
-                    }
-                }
+                loop.forEach(([wx, wy], i) => ctx[i ? 'lineTo' : 'moveTo'](...worldToScreen(wx, wy, base)));
                 ctx.closePath();
-                win.loops.push(pts);
             }
-            for (const [x, y] of raised) win.hulls.push(columnPath(x, y, cellZ(x + mx, y + my), base));
+            for (const [x, y] of raised) columnPath(x, y, cellZ(x + mx, y + my), base);
             ctx.clip();
             cam.x += ox;
             cam.y += oy;
-            // (What's drawn in it kept for the pointer, as drawn there)
-            V.drawn.tag = V.drawn.windows.push(win);
             try {
                 drawBoard(now, w);
             } finally {
-                V.drawn.tag = 0;
                 cam.x -= ox;
                 cam.y -= oy;
                 ctx.restore();
@@ -1115,109 +1019,17 @@
         V.portalFrom = portalFrom;
     };
     
-    /*  Where the other side of each bridge is drawn (see drawWindows): {windows:[{b, cells
-        (on the screen, [[x, y], ...]), loops (their outline: see outlineOf), base (the
-        bridge's level, in meters: see levelOf), raised (those whose cell over there isn't
-        at it), shows (the keys of the cells over there
-        drawn in them), near (in perspective, the cells on this side that lean over them:
-        see nearWindow)}], portal (see V.portalCells), portalFrom (the other way round: the
-        key of each cell over there drawn -> [x, y])}. Worked out again only when the cells
-        on the screen, what your pieces see (Sight.seenThrough), the current map or the
-        world changes (not each frame of a move, say). */
+    /*  Where the other side of each bridge is drawn (see drawWindows): {windows:[{b, loops
+        (the outline of the cells it's drawn in: see outlineOf), base (the bridge's level, in
+        meters: see levelOf), raised (those whose cell over there isn't at it, [[x, y],
+        ...])}], portal (see V.portalCells), portalFrom (the other way round: the key of each
+        cell over there drawn -> [x, y])}. Worked out again only when what the WebGL board's
+        scene covers, what your pieces see (Sight.seenThrough), the current map or the world
+        changes (not each frame of a move, say). */
     let windowsKept = {};
-    
-    // The marks on this side's cells as its board was drawn (see drawBoard), for those
-    // drawn again through a bridge (see drawWithNear)
-    let marksHere = null;
     
     // The keys of the cells whose marks the WebGL board drew (see RenderGL.js)
     let glMarks = new Set();
-    
-    /*  The cells on this side that may lean over where the other side of a bridge is drawn,
-        in cells (see windowsNow), in perspective, to draw among what's drawn there (see
-        drawWithNear), [[x, y], ...]: those not where the other side of a bridge is drawn
-        (in portal), known and higher than the bridge's level (base), whose columns lean
-        over one of them. A column leans out from the middle of the view, its top drawn
-        scaleAt(z) / scaleAt(base) times as far from it as its foot there (see
-        View.scaleAt), at most scaleAt(cutZ) (see View.cutZ);
-        so only cells that near their edge, and only those whose lean (the cells it's over,
-        and those round them, for the pan of a frame) has one of them in it. */
-    const nearWindow = (cells, portal, base) => {
-        const cut = cutZ(),
-            at = scaleAt(Math.min(base, cut)),
-            reach = Math.min(8, Math.ceil((scaleAt(cut) / at - 1) * Math.hypot(V.W, V.H) / (2 * cam.size)) + 1),
-            sight = game.cellsInSight(),
-            known = (x, y) => !sight || game.gameMap.seenCells.has(game.key(x, y)),
-            inside = new Set(cells.map(([x, y]) => game.key(x, y))),
-            around = list => {
-                const out = new Map();
-                for (const [x, y] of list) {
-                    for (const q of pkg.hex.disk(x, y, reach)) out.set(game.key(q.x, q.y), [q.x, q.y]);
-                }
-                return [...out.values()];
-            },
-            // Whether the column on cell (x, y) z high leans over a cell in keys (where it's
-            // drawn, half way out and at its top, or next to those)
-            leansOver = (x, y, z, keys) => {
-                const [wx, wy] = pkg.hex.center(x, y),
-                    k = scaleAt(Math.min(z, cut)) / at - 1;
-                for (const f of [0.5, 1]) {
-                    const c = pkg.hex.cellAtWorld(wx + f * k * (wx - cam.x), wy + f * k * (wy - cam.y));
-                    if (keys.has(game.key(c.x, c.y)) ||
-                        pkg.hex.dirs.some(([dx, dy]) => keys.has(game.key(c.x + dx, c.y + dy)))) return true;
-                }
-                return false;
-            },
-            edge = cells.filter(([x, y]) => pkg.hex.dirs.some(([dx, dy]) => !inside.has(game.key(x + dx, y + dy))));
-        return around(edge).filter(([x, y]) => !portal.has(game.key(x, y)) && known(x, y) &&
-            heightOf(x, y) > base && leansOver(x, y, heightOf(x, y), inside));
-    };
-    
-    /*  Through bridge b (see drawWindows), in perspective: the terrain over there (cells,
-        as drawTerrain takes them), with the cells on this side that may lean over where
-        it's drawn (near, [[x, y], ...]: see nearWindow) drawn among them, all far to near,
-        as if the two sides were one board; so a wall here covers what's behind it over
-        there, and what's nearer over there covers it. (As far off, the one here's drawn
-        after, in front.) The rest of this side is drawn before, under all of it. The cells
-        here have this side's marks (see marksHere), and for the pointer, are kept as drawn
-        on this side, in the window (see View.drawn). */
-    const drawWithNear = (cells, near, b, isKnown, inSight, src, shadows, now) => {
-        const [ox, oy] = pkg.hex.center(...b.move),
-            // (How far from the camera each is, as drawTerrain sorts them, those here moved by
-            // the bridge's offset too, as it is; rounded, so as far off either side is as far)
-            far = (wx, wy) => Math.round(((wx - cam.x) ** 2 + (wy - cam.y) ** 2) * 1e6),
-            all = [
-                ...cells.map(c => ({c, here:false, d:far(...pkg.hex.center(c.x, c.y))})),
-                ...near.map(([x, y]) => {
-                    const [wx, wy] = pkg.hex.center(x, y);
-                    return {c:{x, y}, here:true, d:far(wx + ox, wy + oy)};
-                })
-            ].sort((p, q) => q.d - p.d || p.here - q.here),
-            marks = V.marks,
-            tag = V.drawn.tag,
-            hereMarks = new Map(marksHere ?? []);
-        for (let i = 0; i < all.length;) {
-            const here = all[i].here, run = [];
-            for (; i < all.length && all[i].here === here; i++) run.push(all[i].c);
-            if (!here) {
-                drawTerrain(run, isKnown, inSight, src, shadows, true, now);
-                continue;
-            }
-            cam.x -= ox;
-            cam.y -= oy;
-            V.marks = hereMarks;
-            // (For the pointer, only inside the window: see View.drawnAt)
-            V.drawn.tag = -tag;
-            try {
-                drawTerrain(run, isKnown, inSight, game.gameMap, shadows, true, now);
-            } finally {
-                cam.x += ox;
-                cam.y += oy;
-                V.marks = marks;
-                V.drawn.tag = tag;
-            }
-        }
-    };
     
     const windowsNow = () => {
         const {route, acrossOf} = pkg.bridges,
@@ -1229,27 +1041,25 @@
             bridges = [...game.gameMap.bridges.byId.values()].filter(b => b.twin)
                 .map(b => ({b, seers:from.get(b) ?? [], front:players.some(p => acrossOf(b, p.x, p.y) >= 1)}))
                 .filter(w => w.seers.length || w.front),
-            // (With the WebGL board, over what its scene covers, the same while the view's in
-            // it: listing every cell on the screen each time the camera moved was most of a
-            // frame zoomed out, Maynard's times, 12-21)
-            region = pkg.glBoard?.on() ? pkg.glBoard.region() : null,
+            // (Over what the WebGL board's scene covers, the same while the view's in it:
+            // listing every cell on the screen each time the camera moved was most of a frame
+            // zoomed out, Maynard's times, 12-21)
+            region = pkg.glBoard.region(),
             seen = game.gameMap.seenCells,
-            onScreen = !bridges.length || region ? [] : screenCells(),
-            key = [region?.join(), bridges.length, onScreen.length, onScreen[0]?.x, onScreen[0]?.y, onScreen.at(-1)?.x, onScreen.at(-1)?.y,
-                game.gameMap.id, game.world.version].join();
+            key = [...region, bridges.length, game.gameMap.id, game.world.version].join();
         if (from !== windowsKept.from || direct !== windowsKept.direct || key !== windowsKept.key) {
             const portal = new Map(),
-                windows = [];
-            if (region && bridges.length) onScreen.push(...pkg.hex.visibleCells(...region));
+                windows = [],
+                around = bridges.length ? [...pkg.hex.visibleCells(...region)] : [];
             for (const {b, seers, front} of bridges) {
                 const [mx, my] = b.move,
                     row = new Set(b.cells.map(c => game.key(c.x, c.y))),
                     cells = [];
-                for (const {x, y} of onScreen) {
+                for (const {x, y} of around) {
                     const here = game.key(x, y),
                         there = {x:x + mx, y:y + my};
                     if (acrossOf(b, x, y) <= 0 && !portal.has(here) && (row.has(here) ?
-                        front && (!sight || game.gameMap.seenCells.has(here)) :
+                        front && (!sight || seen.has(here)) :
                         !direct?.has(here) && seers.some(a => route(b, a, there)))) {
                         portal.set(here, [there.x, there.y]);
                         cells.push([x, y]);
@@ -1258,11 +1068,9 @@
                 if (cells.length) {
                     const base = levelOf(b);
                     windows.push({
-                        b, cells, loops:outlineOf(cells), base,
+                        b, loops:outlineOf(cells), base,
                         raised:cells.filter(([x, y]) => heightOf(x + mx, y + my) !== base &&
-                            (!region || !sight || seen.has(game.key(x + mx, y + my)))),
-                        shows:new Set(cells.map(([x, y]) => game.key(x + mx, y + my))),
-                        near:region ? [] : nearWindow(cells, portal, base)
+                            (!sight || seen.has(game.key(x + mx, y + my))))
                     });
                 }
             }
@@ -1311,7 +1119,7 @@
     
     /*  Adds to the path the column cell (x, y) would be on the screen if it went from
         base meters (the ground, by default) up to z meters (or down: see View.scaleAt),
-        the hull of its hex there and at base. Returns it, [x0, y0, x1, y1...]. */
+        the hull of its hex there and at base. */
     const columnPath = (x, y, z, base = 0) => {
         const corners = pkg.hex.corners(x, y),
             pts = corners.map(([wx, wy]) => worldToScreen(wx, wy, base));
@@ -1336,7 +1144,6 @@
             }
         });
         ctx.closePath();
-        return hull.flat();
     };
     
     /*  The pieces going through a bridge (see Animation.motionFx: cross), this frame: id ->

@@ -25,7 +25,7 @@
         isPoints = v => Number.isFinite(v) && v >= 0;
     
     /*  The kinds of gas: {id:{name, description, color, heals, hurts, fade, spread}}:
-        color, how it's drawn (any CSS color; see RenderTerrain.drawTerrain); heals, HP a
+        color, how it's drawn (any CSS color; see RenderGL.build); heals, HP a
         turn to each piece in it (0 if not given; a heals map by damage type: see
         Vitals.healMap), hurts, what it does to each piece in it a turn by damage type
         (amounts: points, [min, max], "crit" and a save, as any harm: see Harms.js; null if

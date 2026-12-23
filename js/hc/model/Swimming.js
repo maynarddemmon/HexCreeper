@@ -203,7 +203,7 @@
             how fast the flow moves the liquid (what runs through a cell, flux, mm a turn,
             over how deep it is, mm, a millimeter at the least: see World.currents), 0 for
             none; on map m (the current one, if not given). The bubbles on it drift as fast,
-            cells a second (see RenderTerrain.drawBubbles). */
+            cells a second (see RenderGL.layBubbles). */
         currentSpeed: function(flux, mm, m = this.gameMap) {
             if (!(flux > 0)) return 0;
             const v = this.rule('currentSpeed', {rate:flux / Math.max(1, mm)}, m);

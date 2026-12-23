@@ -132,12 +132,13 @@ test('drawn: a deck across its cell from its low end\'s edge to its high end\'s,
         draw();
         // (Its deck's corners, in the scene as it was made: four, at 1 m; and where they're on
         // the screen, a little in from each, they're the deck's to the pointer)
-        const corners = hc.renderKit.deckCorners(g.rampAt(x, y)), {scene} = hc.glBoard,
+        const {facing} = g.rampAt(x, y), {scene} = hc.glBoard,
+            corners = [0, 1, 3, 4].map(i => [...hc.hex.corners(x, y)[(facing + i) % 6], 1]),
             decks = scene.prisms.filter(p => p.x === x && p.y === y).map(p => p.foot.map(([fx, fy]) => [fx + scene.x, fy + scene.y])),
             [mx, my] = hc.hex.center(x, y),
             seen = corners.map(([cx, cy, z]) => {
                 const [px, py] = V.worldToScreen(mx + (cx - mx) * 0.85, my + (cy - my) * 0.85, z);
-                return V.drawnAt(px, py);
+                return hc.glBoard.pick(px, py);
             }),
             [sx, sy] = V.cellCenter(x, y),
             // (Just past its side the light's way, on the water under the other: shaded, with
@@ -153,7 +154,7 @@ test('drawn: a deck across its cell from its low end\'s edge to its high end\'s,
             stands:[V.standZ(x, y), V.cellZ(x, y) < 0],
             deck:decks.some(dk => dk.every(([dx, dy], i) => Math.hypot(dx - corners[i][0], dy - corners[i][1]) < 0.01)) &&
                 seen.every(q => q?.x === x && q.y === y),
-            pointer:V.drawnAt(sx, sy)?.x === x,
+            pointer:hc.glBoard.pick(sx, sy)?.x === x,
             shadow:shaded < lit
         };
     });

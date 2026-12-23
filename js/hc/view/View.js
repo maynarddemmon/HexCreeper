@@ -186,7 +186,7 @@
             way in, 54 m at the default zoom, so the cut's about 18 m and 46 m up, over walls
             (up to their map's ceiling, 6.3 m by default: see GameMap.frame); the town's
             mountains are cut zoomed in. Flat too, for the shadows (see
-            RenderTerrain.drawTerrain). */
+            RenderGL.js). */
         cutZ = () => focus.z + cfg.PERSPECTIVE.CUT * cameraHeight(),
         
         /*  The ground its map makes under wall or hole t, in meters (see GameMap.reliefAt),
@@ -277,18 +277,6 @@
         cellCenter = (x, y) => {
             const [wx, wy] = pkg.hex.center(x, y);
             return worldToScreen(wx, wy, pointZ(x, y));
-        },
-        
-        // Whether screen point (sx, sy) is inside the shape with count corners at buf[at]...
-        // ([x0, y0, x1, y1...]).
-        insideShape = (buf, at, count, sx, sy) => {
-            let inside = false;
-            for (let a = 0, b = count - 1; a < count; b = a++) {
-                const ax = buf[at + 2 * a], ay = buf[at + 2 * a + 1],
-                    bx = buf[at + 2 * b], by = buf[at + 2 * b + 1];
-                if ((ay > sy) !== (by > sy) && sx < (bx - ax) * (sy - ay) / (by - ay) + ax) inside = !inside;
-            }
-            return inside;
         },
         
         // Screen positions of a cell's corners, on its top.
@@ -511,62 +499,10 @@
             pointScale: (x, y) => scaleAt(pointZ(x, y)),
             
             /*  While the board's being drawn, the marks on cells (highlights: see fillCell),
-                kept to be drawn with each cell (see RenderTerrain.drawTerrain), by its key: [color,
+                kept to be drawn with each cell (see RenderGL.build), by its key: [color,
                 alpha, inset (px)]... null between frames, when a mark is drawn as it's made. */
             marks:null,
             addCellPath,
-            
-            /*  What the board was drawn as, last frame, for the pointer (see cellAt): each
-                cell's top and sides, as drawn, in the order drawn (see RenderTerrain.drawTerrain):
-                n shapes, the ith from buf[off[i]]: x, y (the cell), the window it was drawn
-                through (0: none; below 0, a cell on this side drawn again inside that window,
-                among what's drawn through it: see Render.drawWithNear), its number of corners,
-                then their screen positions. A window is the other side of a bridge, drawn
-                through it (see Render.drawWindows): windows[w - 1], the shapes it's drawn in
-                on the screen ({loops, hulls}, each [x0, y0, x1, y1...]); tag, the window being
-                drawn (0: none). */
-            drawn:{buf:new Float64Array(1 << 15), off:new Int32Array(1 << 12), n:0, len:0, windows:[], tag:0},
-            
-            /*  Adds a shape the board was drawn as (see drawn): cell (x, y)'s, with corners
-                pts, [x0, y0, x1, y1...] on the screen. */
-            addDrawn: (x, y, pts) => {
-                const d = V.drawn, need = d.len + 4 + pts.length;
-                if (need > d.buf.length) {
-                    const buf = new Float64Array(Math.max(need, d.buf.length * 2));
-                    buf.set(d.buf);
-                    d.buf = buf;
-                }
-                if (d.n === d.off.length) {
-                    const off = new Int32Array(d.off.length * 2);
-                    off.set(d.off);
-                    d.off = off;
-                }
-                d.off[d.n++] = d.len;
-                d.buf[d.len++] = x;
-                d.buf[d.len++] = y;
-                d.buf[d.len++] = d.tag;
-                d.buf[d.len++] = pts.length / 2;
-                for (let i = 0; i < pts.length; i++) d.buf[d.len++] = pts[i];
-            },
-            
-            /*  The cell drawn at (sx, sy) on the screen last frame (the last shape drawn
-                there: see drawn; one drawn through a bridge, or drawn again among that, only
-                inside the shapes the other side is drawn in), {x, y, over (whether it was
-                drawn through a bridge: it's the cell over there)}, or null if none was. */
-            drawnAt: (sx, sy) => {
-                const {buf, off, n, windows} = V.drawn,
-                    // (Inside the other side's shapes: its outline, a loop inside another a
-                    // hole in it, or a column over there: see Render.drawWindows)
-                    inside = w => insideShape(w, 0, w.length / 2, sx, sy),
-                    inWindow = ({loops, hulls}) => loops.filter(inside).length % 2 === 1 || hulls.some(inside);
-                for (let i = n - 1; i >= 0; i--) {
-                    const o = off[i], tag = buf[o + 2];
-                    if (insideShape(buf, o + 4, buf[o + 3], sx, sy) && (!tag || inWindow(windows[Math.abs(tag) - 1]))) {
-                        return {x:buf[o], y:buf[o + 1], over:tag > 0};
-                    }
-                }
-                return null;
-            },
             
             // Is the cell's center on (or near) the screen?
             inView: (x, y, margin = cam.size) => {
@@ -587,11 +523,11 @@
                     worldToScreen(...pkg.hex.center(...through), cellZ(x, y)) : [sx, sy];
             },
             
-            // The cell at (sx, sy) on the screen: the one drawn there (its top or a side: see
-            // drawnAt), else the one there at 0 (one you don't know, say); where the other side
+            // The cell at (sx, sy) on the screen: the one drawn there (its top or a side, or what
+            // stands on it: see RenderGL.pick), else the one there at 0 (one you don't know, say); where the other side
             // of a bridge is drawn (see Render.drawWindows), the cell over there.
             cellAt: (sx, sy) => {
-                const drawn = V.drawnAt(sx, sy),
+                const drawn = pkg.glBoard?.pick(sx, sy),
                     c = drawn ?? pkg.hex.cellAtWorld(...screenToWorld(sx, sy)),
                     there = drawn?.over ? null : V.portalCells?.get(pkg.cellKey(c.x, c.y));
                 return there ? {x:there[0], y:there[1]} : {x:c.x, y:c.y};

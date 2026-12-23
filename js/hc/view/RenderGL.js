@@ -1,11 +1,11 @@
 (pkg => {
     'use strict';
     
-    /*  The board's terrain and fixtures drawn with WebGL2 (Maynard, 12-21), in place of
-        RenderTerrain.drawTerrain, unless the "WebGL board" preference is off
-        (cfg.GL_BOARD.on; Shift+G flips it) or there's no WebGL2, or it fails: then the
-        canvas draws them, as it did. Everything else (pieces, links, lines, effects, text)
-        is drawn on the board's canvas over it.
+    /*  The board's terrain and fixtures, drawn with WebGL2 (Maynard, 12-21; since 12-22 the
+        only way they're drawn: the canvas's own was taken out). Everything else (pieces,
+        links, lines, effects, text) is drawn on the board's canvas over it. Without WebGL2,
+        the board says so in their place (see sayWhy); the scene's still made, so the
+        pointer finds what's there.
         
         The board is a scene: each cell a column (one hex prism, drawn many times over with
         each cell's own heights and colors), each fixture a mesh, and a camera over the
@@ -22,10 +22,10 @@
         is), looked up as each pixel's drawn, so they fall on fixtures and sides too.
         
         What's fiddly to draw and flat (spills, icons lying on the ground, heal and harm
-        tiles, teleporters) is drawn by the canvas's code, once, onto a tile of a big picture
-        (the atlas), and put on the cell's top. Coins and debris stand up, so they're meshes,
-        and lean as the camera moves; their outlines are lines, as wide on the screen as the
-        canvas draws them.
+        tiles, teleporters) is drawn on a canvas (see RenderCells.js and RenderTerrain.js),
+        once, onto a tile of a big picture (the atlas), and put on the cell's top. Coins and
+        debris stand up, so they're meshes, and lean as the camera moves; their outlines are
+        lines, as wide on the screen at any zoom (see LINE_VS).
         
         The Inventory's hexes are a small scene of their own, drawn the same way (see
         drawCells). */
@@ -34,14 +34,12 @@
         {
             cfg, FIXTURE_FEATURE, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
-        {SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES, ANIM, GL_BOARD} = cfg,
+        {SHADOW, PERSPECTIVE, GRID_MIN_SIZE, BUBBLES, ANIM} = cfg,
         K = pkg.renderKit,
         {
             CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, solidFillAlpha,
             footprintsOf, turning
         } = K,
-        
-        ZOOM_MIN_WAS = cfg.ZOOM_MIN,
         
         // The atlas (see tileFor): how big it is, px; how much of the board a tile covers, in
         // hexes; and the least and most a hex on one is drawn at, px
@@ -65,13 +63,27 @@
         CASTERS_REACH = 9,
         NO_PORTAL = new Map(),
         
-        // Bubbles on running water: as RenderTerrain.drawBubbles has them
+        // Bubbles on running water (see layBubbles): SIZE, how big one is at its biggest,
+        // across (world units: a cell is one across; none drawn where that's less than a
+        // pixel); LIFE, how long one lasts (s, give or take a quarter), and DRIFT, how far it
+        // drifts in that at the most (a share of a cell: faster, it lasts less); SLOWEST, the
+        // slowest it drifts (cells a second: slower, none, as in a pool); SPREAD, how far from
+        // the middle of its cell, at the most, the middle of its drift is; COUNT, how many
+        // there are on a cell, and MORE, with at least MORE_MM a turn running through it;
+        // LEAST, the least running through a cell that has them (mm a turn); TINT, how much
+        // of the liquid's color they are (the rest white), and ALPHA, how strong at their
+        // biggest
         BUBBLE = {
             SIZE:0.06, LIFE:2, DRIFT:0.5, SLOWEST:0.03, SPREAD:0.18, COUNT:2, MORE:3, MORE_MM:1, LEAST:0.05, TINT:0.35, ALPHA:0.8
         },
+        // A cloud's haze: how strong it is, at the least, and more for each unit of it there,
+        // up to the most
         GAS = {ALPHA:0.06, PER:0.14, MAX:0.5},
+        // What a fixture holds (see addFixture): its pool, full, this much of its top across,
+        // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
         HELD_MIN_ALPHA = 0.7,
+        // How thick a ramp's or a bridge's deck is (see addDeck), in meters
         DECK_THICK = 0.15,
         
         /*  Shared by the shaders: the camera. A point (x, y, z) (world units from the
@@ -125,7 +137,9 @@
                 }
                 return s;
             }
-            // A side facing the way n, under a top of color c, in the light: as RenderKit.litColor
+            // A side facing the way n, under a top of color c, in the light: darker than its
+            // top, then lit, toward white, where it faces the light, or shaded, toward black,
+            // where it faces away, the more the more squarely
             vec3 sideOf(vec3 c, vec2 n) {
                 float lit = -dot(n, u_facing);
                 vec3 dark = c * 0.85;
@@ -352,7 +366,7 @@
             }`,
         
         // Lines (what's on the ground outlined): each a quad along it, as wide on the screen as
-        // RenderCells.itemLine has it. One between two sides (their ways out given) shows only
+        // RenderCells.itemLine says. One between two sides (their ways out given) shows only
         // where one's seen and the other isn't: the edge of a round thing, wherever it's seen
         // from.
         LINE_VS = `#version 300 es
@@ -396,8 +410,10 @@
         LINE_BYTES = 12 + 12 + 4 + 4 + 4,
         
         // ---- State ----
-        // {gl, canvas, programs, buffers...}; null till it's first asked for, false if it can't be
-        S = {it:null},
+        // it: {gl, canvas, programs, buffers...}; null till it's first asked for, false if it
+        // can't be, or while it's lost (see setUp). error: what went wrong the last time it
+        // was drawn, if anything did (see drawOrSay)
+        S = {it:null, error:null},
         /*  What's drawn, each its own scene and tiles: the board, and the Inventory's hexes (see
             drawCells). P is the one being drawn (see drawingOf), scene and tiles its own:
             the scene as it was made: {key, x, y (its middle), rect ([x0, y0, x1, y1], world),
@@ -413,8 +429,8 @@
         }),
         BOARD = pictureOf(BOARD_ATLAS),
         CELLS = pictureOf(CELLS_ATLAS),
-        // What the readout says
-        meter = {frames:[], times:[], last:0, built:0, builds:0};
+        // How long the board's scene took to make, last time, ms (see bench)
+        meter = {built:0};
     let P = BOARD, {scene, tiles} = P;
     
     // Runs fn drawing picture p (see pictureOf), and returns what it does
@@ -481,7 +497,7 @@
         it.scratchCtx = it.scratch.getContext('2d');
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         canvas.addEventListener('webglcontextlost', e => {
-            // (Drawn the old way till it's back)
+            // (The board goes without till it's back, as a rule at once)
             e.preventDefault();
             S.it = false;
             V.draw();
@@ -629,8 +645,9 @@
     /*  Where the tile for cell (x, y) is in the atlas, [u, v], what draw(c, cx, cy, s) draws on
         it (c: its context, (cx, cy) the cell's middle, s px a hex; the view's camera over
         the cell, at height z) put there, unless it's there already and same (a list of
-        what it was drawn from) is as it was; [-1, -1] if there's no room. */
+        what it was drawn from) is as it was; [-1, -1] if there's no room, or no WebGL2. */
     const tileFor = (key, x, y, z, same, draw) => {
+        if (!S.it) return [-1, -1];
         let tile = tiles.at.get(key);
         if (!tile) {
             const slot = tiles.free.pop() ?? tiles.next++;
@@ -819,7 +836,9 @@
             }
             addFaces(clearPoints, pts, {normal:[0, 0, 1], dim, color:colorOf(color, a), mark});
         };
-        // What it holds, and its keyhole, as RenderCells.drawFeature
+        // What it holds, a disc on its top, as wide as it's full (its size, seen from above,
+        // goes as how much: a full one HELD_SIZE of its top across); and its keyhole, if it's
+        // locked
         const holds = kind.holds, held = holds ? game.heldMl(f) : 0;
         if (held > 0) {
             const spill = pkg.items.get(pkg.Parts.main(f.liquid))?.spill;
@@ -831,8 +850,9 @@
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
     };
     
-    // Ramp or bridge f's deck (see RenderCells.drawDeck), its cell's middle moved (ox, oy) to
-    // where it's drawn, from the scene's middle; tile, where what's on it is in the atlas
+    // Ramp or bridge f's deck: across its cell, from its low end (at its facing) to its high,
+    // with its kind's deckLines lines across it; its cell's middle moved (ox, oy) to where
+    // it's drawn, from the scene's middle; tile, where what's on it is in the atlas
     const addDeck = (f, ox, oy, dim, mark, tile, out) => {
         const kind = game.fixtureType(f),
             fill = colorOf(dataColor(kind.fillColor, '--solid')),
@@ -871,9 +891,10 @@
     
     /*  What stands up of what lies on a cell's ground (stands: see RenderCells.planGround),
         its cell's middle at (cx, cy) from the scene's, zAt(px, py) how high it stands
-        there (from the cell's middle): coins as one cylinder, debris as pyramids, lit and
-        outlined as RenderCells.drawCoins and drawPyramids do. (Their shadows are on the
-        cell's tile, longer than others.) */
+        there (from the cell's middle): coins as one cylinder, its side darker, debris as
+        pyramids, in its material's color, as solid as its opacity says, both outlined thin
+        and darker (so what's nearly clear still shows). (Their shadows are on the cell's
+        tile, longer than others, so how high they are shows at a glance.) */
     const addStands = (stands, cx, cy, zAt, dim, mark) => {
         for (const {coins, color, pyramids} of stands) {
             if (coins) {
@@ -912,8 +933,9 @@
         }
     };
     
-    // The world the view sees, at the focus, with what's lower drawn in from past its edges
-    // (see Render.screenCells): [x0, y0, x1, y1]
+    // The world the view sees, at the focus, and a little more: what's below the focus is
+    // drawn in toward the middle, from off the screen, by up to a hole's depth, with the most
+    // relief either way, over twice the camera's height (see View.scaleAt): [x0, y0, x1, y1]
     const viewRect = () => {
         const [x0, y0] = screenToWorld(0, 0, focusZ()), [x1, y1] = screenToWorld(V.W, V.H, focusZ()),
             m = (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1;
@@ -948,8 +970,8 @@
     /*  Draws what's flat on cell key's top (at (x, y)) on its tile (see tileFor): what's
         spilled on it, a heal or harm tile, a teleporter (at time now). */
     const drawFlat = ({key, x, y, spill, flat, port}, now, sx, sy, s) => {
-        if (spill) K.drawSpill(spill, key, x, y, CORNERS.flatMap(([px, py]) => [sx + px * s, sy + py * s]), sx, sy, s, 1);
-        if (flat) K.drawFixture(flat, null);
+        if (spill) K.drawSpill(spill, key, x, y, sx, sy, s);
+        if (flat) K.drawTile(flat);
         if (port) K.drawTeleporter(port, now);
     };
     
@@ -958,7 +980,7 @@
     // it, for addStands
     const drawLying = (lying, seen) => {
         const plan = K.planGround(lying, seen);
-        K.drawGround(lying, false, plan, true);
+        K.drawGround(lying, plan);
         return plan.stands;
     };
     
@@ -1002,8 +1024,7 @@
             mapOf = (x, y) => game.mapAt(x, y) ?? game.gameMap,
             // The cell seen where (x, y) is
             sourceOf = (x, y) => portal.size ? portal.get(pkg.cellKey(x, y)) ?? null : null,
-            // (How high the cell seen at (x, y) is, or the liquid that covers it: see
-            // RenderTerrain.drawTerrain's surfaceZ)
+            // (How high the cell seen at (x, y) is, or the liquid that covers it)
             surfaces = new Map(),
             surfaceZ = (x, y) => {
                 const k = pkg.cellKey(x, y);
@@ -1188,16 +1209,18 @@
             return;
         }
         for (const k of taken) marks.delete(k);
-        const {gl} = S.it, {cellBuffer, meshBuffer, lineBuffer} = partsOf();
-        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, linePoints.used(), gl.DYNAMIC_DRAW);
-        gl.bindBuffer(gl.ARRAY_BUFFER, cellBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, cellPoints.used(), gl.DYNAMIC_DRAW);
-        const solidBytes = solidPoints.used(), clearBytes = clearPoints.used();
-        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, solidBytes.length + clearBytes.length, gl.DYNAMIC_DRAW);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, solidBytes);
-        gl.bufferSubData(gl.ARRAY_BUFFER, solidBytes.length, clearBytes);
+        if (S.it) {
+            const {gl} = S.it, {cellBuffer, meshBuffer, lineBuffer} = partsOf(),
+                solidBytes = solidPoints.used(), clearBytes = clearPoints.used();
+            gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, linePoints.used(), gl.DYNAMIC_DRAW);
+            gl.bindBuffer(gl.ARRAY_BUFFER, cellBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, cellPoints.used(), gl.DYNAMIC_DRAW);
+            gl.bindBuffer(gl.ARRAY_BUFFER, meshBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, solidBytes.length + clearBytes.length, gl.DYNAMIC_DRAW);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, solidBytes);
+            gl.bufferSubData(gl.ARRAY_BUFFER, solidBytes.length, clearBytes);
+        }
         Object.assign(scene, out, {
             key, x:mx, y:my, shown:before ?? shownNow(), cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n, lines:linePoints.n, portal, taken,
             levels:shadowLevels(cellStrengths, meshStrengths),
@@ -1209,8 +1232,13 @@
             (c, sx, sy, s) => K.drawPortal([sx, sy], s, kind.size)),
         addRings = q => layTile(ringsTile(q), q.cx, q.cy, q.z, q.dim, NO_MARK);
     
-    /*  Bubbles drifting on running water, at time now (see RenderTerrain.drawBubbles, whose
-        sums these are), as points. */
+    /*  Bubbles drifting on running water, at time now (ms), as points, the way what runs
+        through its cell goes (current: [x, y], mm a turn: see World.currents), as fast as the
+        current runs, as many cells a second as it does a turn (see Swimming.currentSpeed:
+        what a current can push at most). Each grows and fades in, drifts, then shrinks and
+        fades out, its drift somewhere about the cell's middle, somewhere else each time
+        round. Where it is and how big is all of the time and the cell, so nothing's kept.
+        Pale in the liquid's color, and only where the liquid is (see DOT_FS). */
     const layBubbles = now => {
         dotPoints.n = 0;
         if (BUBBLE.SIZE * cam.size < 1) return;
@@ -1268,7 +1296,7 @@
         canvas, all of it (the background too): windows, what's seen through bridges (see
         Render.windowsNow). Returns the marks' keys it drew. */
     const drawScene = (now, windows) => {
-        partsOf();
+        if (on()) partsOf();
         const {W, H} = V,
             sight = game.cellsInSight(),
             at = [cam.x, cam.y, cam.size].join(),
@@ -1293,6 +1321,10 @@
         // (Cells never seen: the background, under the fog)
         const back = rgb(dataColor(sight ? '--bg' : game.baseSurface(game.gameMap)?.fillColor || '--bg')),
             veil = sight ? rgb(css('--fog')) : [0, 0, 0, 0];
+        if (!S.it) {
+            sayWhy('board-no-webgl');
+            return NO_MARKS;
+        }
         paint(now, {
             view:viewRect(), w:W, h:H, texels:Math.max(W, H) * V.dpr > 1600 ? 4096 : 2048,
             back:[...[0, 1, 2].map(i => back[i] + (veil[i] - back[i]) * veil[3]), 1]
@@ -1303,11 +1335,10 @@
     };
     
     /*  Draws the Inventory's hexes (Maynard, 12-21): cells ([{x, y}]), their terrain and
-        what's on them, on the canvas context c, as RenderTerrain.drawTerrain would, the
-        camera set over them (in View.drawInto: see Render.renderCells). Nothing round them,
-        but the shadows of what's there. Returns whether it did: if not, the canvas is to. */
+        what's on them, on the canvas context c, the camera set over them (in View.drawInto:
+        see Render.renderCells). Nothing round them, but the shadows of what's there. */
     const drawCells = (c, cells, now) => {
-        if (!on()) return false;
+        if (!on()) return;
         try {
             drawingOf(CELLS, () => {
                 partsOf();
@@ -1341,10 +1372,8 @@
                 c.restore();
                 drawBars(c);
             });
-            return true;
         } catch (err) {
             failed(err);
-            return false;
         }
     };
     
@@ -1393,7 +1422,7 @@
                     u_grow:0.5 / (cam.size * HEX_RADIUS), u_px:cam.size, u_dpr:dpr,
                     // (How far above a side what shades it has to be, m: a couple of the
                     // picture's px along the light)
-                    u_sides:GL_BOARD.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
+                    u_sides:cfg.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
                     u_fog:rgb(css('--fog')), u_grid:rgb(css('--grid')), u_ledge:rgb(css('--ledge')),
                     u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN], ...more
                 };
@@ -1489,7 +1518,8 @@
         gl.bindVertexArray(null);
     };
     
-    // What's left of what's damaged in the scene (as RenderKit.drawDamage), over it, on c
+    // Bars across the middle of what's damaged in the scene (or always has one), how much it
+    // has left, over it, on c
     const drawBars = c => {
         const cut = cutZ();
         for (const {x, y, z, hp, of, always} of scene.bars) {
@@ -1503,9 +1533,12 @@
         }
     };
     
-    /*  The cell seen at (sx, sy) on the screen, as View.drawnAt gives it: down the line from
-        the camera through it, the first cell's top (or side), or fixture, it meets. */
+    /*  The cell seen at (sx, sy) on the screen (see View.cellAt), as the board was last drawn:
+        down the line from the camera through it, the first cell's top (or side), or
+        fixture, it meets: {x, y, over (whether it's seen through a bridge: it's the cell
+        over there)}, or null if there's none (you know of). */
     const pick = (sx, sy) => {
+        if (!BOARD.scene.key) return null;
         const cut = cutZ(), seen = game.gameMap.seenCells, fog = cfg.VISION.fog,
             low = scene.zLow - 0.1, high = Math.min(cut, scene.zHigh + 0.05), STEP = 0.05;
         let best = null;
@@ -1531,107 +1564,79 @@
         return best && {x:best.x, y:best.y, over:best.over};
     };
     
-    // It failed: the canvas draws the board from then on (till the page is loaded again):
-    // better slower than not at all
-    const failed = err => {
-        console.error('WebGL board: it failed, so the board is drawn on the canvas', err);
-        S.it = false;
-        V.draw();
-    };
-    
-    // drawScene; if it fails, the canvas is to
-    const drawOrNot = (now, windows) => {
-        try {
-            return drawScene(now, windows);
-        } catch (err) {
-            failed(err);
-            return new Set();
-        }
-    };
-    
-    // ---- Turning it on, and seeing how it does ----
-    const on = () => {
-            if (!GL_BOARD.on) return false;
-            if (S.it === null) {
-                S.it = setUp();
-                if (!S.it) console.info('WebGL board: no WebGL2 here, so the board is drawn on the canvas');
-            }
-            return !!S.it;
-        },
-        drawnBefore = V.drawnAt,
-        
-        /*  Keeps how long a frame took (ms: what the page did, not the graphics card), and, if
-            the readout's on, says it, with how many a second there are while they follow on. */
-        measure = (t0, now) => {
-            const {frames, times} = meter, t = performance.now();
-            frames.push(t - t0);
-            if (now > meter.last && now - meter.last < 100) times.push(now - meter.last);
-            meter.last = now;
-            while (frames.length > 40) frames.shift();
-            while (times.length > 40) times.shift();
-            // (As far out as it goes: twice as far, with this)
-            cfg.ZOOM_MIN = on() ? Math.min(ZOOM_MIN_WAS, GL_BOARD.ZOOM_MIN) : ZOOM_MIN_WAS;
-            if (!GL_BOARD.readout) return;
-            const mean = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0,
-                {ctx} = V,
-                text = (on() ? 'WebGL' : 'Canvas') + ' (Shift+G)  ' + mean(frames).toFixed(1) + ' ms a frame' +
-                    (times.length ? ', ' + Math.round(1000 / mean(times)) + ' a second' : '') + ', ' + Math.round(cam.size) + ' px a hex' +
-                    (on() ? ', ' + scene.cells + ' cells, made in ' + meter.built.toFixed(1) + ' ms' : '');
+    // Puts what's said by text key (i18n; vars, what's in it) where the board would be drawn,
+    // on its background
+    const NO_MARKS = new Set(),
+        sayWhy = (key, vars = {}) => {
+            const {ctx, W, H} = V;
             ctx.save();
-            ctx.font = '12px sans-serif';
+            ctx.fillStyle = css('--bg');
+            ctx.fillRect(0, 0, W, H);
+            ctx.font = '14px ui-sans-serif, system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            const w = ctx.measureText(text).width + 16;
-            ctx.fillStyle = 'rgba(0,0,0,0.7)';
-            ctx.fillRect(V.W - w - 8, V.H - 28, w, 20);
-            ctx.fillStyle = '#fff';
-            ctx.fillText(text, V.W - w / 2 - 8, V.H - 18);
+            ctx.fillStyle = css('--ink');
+            myt.I18N.get(key, vars).split('\n').forEach((text, i) => ctx.fillText(text, W / 2, H / 4 + 22 * i, W - 40));
             ctx.restore();
         },
         
-        /*  From the console, hc.glBoard.bench(): how long a frame takes each way, ms, panning
-            about at each zoom, the graphics card's work waited for. */
+        // It went wrong: said in the console, once if it goes on
+        failed = err => {
+            if (String(err) !== S.error) console.error('The board could not be drawn', err);
+            S.error = String(err);
+        },
+        
+        // drawScene; if it goes wrong, the board says so, and it's made afresh next time
+        drawOrSay = (now, windows) => {
+            try {
+                const drew = drawScene(now, windows);
+                S.error = null;
+                return drew;
+            } catch (err) {
+                failed(err);
+                scene.key = null;
+                sayWhy('board-failed', {error:S.error});
+                return NO_MARKS;
+            }
+        },
+        
+        // ---- Starting it, and seeing how it does ----
+        // Whether there's WebGL2 to draw with (started the first time it's asked)
+        on = () => {
+            if (S.it === null) {
+                S.it = setUp();
+                if (!S.it) console.info('No WebGL2 here, so the board\'s terrain can\'t be drawn');
+            }
+            return !!S.it;
+        },
+        
+        /*  From the console, hc.glBoard.bench(): how long a frame takes, ms, panning about at
+            each zoom, the graphics card's work waited for. */
         bench = ({zooms = [140, 56, 30, 16, 8], frames = 40} = {}) => {
-            const was = {on:GL_BOARD.on, x:cam.x, y:cam.y, size:cam.size, following:V.following()}, out = [],
+            const was = {x:cam.x, y:cam.y, size:cam.size, following:V.following()},
                 // (What waits for it: a bit of the board copied to a canvas that's read. Not
                 // the board's read itself: read often, a canvas is kept off the graphics card)
                 bit = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
             V.follow(false);
-            for (const size of zooms) {
-                const row = {'px a hex':size};
-                for (const gl of [false, true]) {
-                    GL_BOARD.on = gl;
-                    const took = [];
-                    for (let i = -5; i < frames; i++) {
-                        V.panTo(was.x + 2 * Math.sin(i / 6), was.y + 2 * Math.cos(i / 6), false, size);
-                        V.asked = false;
-                        const t0 = performance.now();
-                        V.render(t0);
-                        bit.drawImage(V.canvas, 0, 0, 1, 1);
-                        bit.getImageData(0, 0, 1, 1);
-                        if (i >= 0) took.push(performance.now() - t0);
-                    }
-                    took.sort((a, b) => a - b);
-                    row[gl ? 'WebGL' : 'Canvas'] = Number(took[took.length >> 1].toFixed(1));
-                    if (gl) Object.assign(row, {cells:scene.cells, 'made in':Number(meter.built.toFixed(1))});
+            const out = zooms.map(size => {
+                const took = [];
+                for (let i = -5; i < frames; i++) {
+                    V.panTo(was.x + 2 * Math.sin(i / 6), was.y + 2 * Math.cos(i / 6), false, size);
+                    V.asked = false;
+                    const t0 = performance.now();
+                    V.render(t0);
+                    bit.drawImage(V.canvas, 0, 0, 1, 1);
+                    bit.getImageData(0, 0, 1, 1);
+                    if (i >= 0) took.push(performance.now() - t0);
                 }
-                out.push(row);
-            }
-            GL_BOARD.on = was.on;
+                took.sort((a, b) => a - b);
+                return {'px a hex':size, frame:Number(took[took.length >> 1].toFixed(1)), cells:scene.cells, 'made in':Number(meter.built.toFixed(1))};
+            });
             V.panTo(was.x, was.y, false, was.size);
             V.follow(was.following);
             console.table(out);
             return out;
         };
     
-    V.drawnAt = (sx, sy) => on() && scene.key ? pick(sx, sy) : drawnBefore(sx, sy);
-    window.addEventListener('keydown', e => {
-        if (e.key !== 'G' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input, textarea, select, [contenteditable]')) return;
-        GL_BOARD.readout = true;
-        pkg.settings.set('webglBoard', !GL_BOARD.on);
-        meter.frames.length = meter.times.length = 0;
-        V.draw();
-    }, true); // (Capture phase: before the app's own keys, see App.js)
-    
-    pkg.glBoard = {on, drawScene:drawOrNot, drawCells, region, measure, bench, scene, tiles, cells:CELLS, state:S};
+    pkg.glBoard = {on, drawScene:drawOrSay, drawCells, region, pick, bench, scene, tiles, cells:CELLS, state:S};
 })(hc);

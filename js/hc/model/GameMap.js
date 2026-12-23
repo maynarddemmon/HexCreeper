@@ -114,7 +114,7 @@
                         the way it went (world units: half of what it gave each cell round
                         it and what each gave it, each the way from the one to the other);
                         a quiet stream's as it was when it went quiet (see Flow.flowStep),
-                        for the view (see RenderTerrain.drawBubbles)
+                        for the view (see RenderGL.layBubbles)
             remembered  key -> the terrain record of a cell as your pieces last saw it (null:
                         plain ground), for one out of sight what lies on which has changed
                         since, or its wall (Maynard, 12-20: struck or broken; see
