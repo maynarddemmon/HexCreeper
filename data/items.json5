@@ -584,6 +584,23 @@
 				"attacks":{"thrown":{"increment":2, "close":-2}}
 			}
 		},
+		// (What a gale ogre throws: Maynard, 12-23, "good ranged attacks")
+		"hurling_stone":{
+			"category":"weapon",
+			"subcategory":"dart",
+			"name":"hurling stone",
+			"description":"A rounded stone the size of a head. It takes an ogre to throw one any distance.",
+			"value":0.2,
+			"material":"rubble",
+			"volume":1500,
+			"stack":10,
+			"inventoryIcon":"stone",
+			"missile":{"shape":"dot", "size":0.16},
+			"equip":{
+				"damage":{"bludgeoning":[2, 8]}, "requires":{"str":{"min":14}},
+				"attacks":{"thrown":{"increment":2, "close":-2}}
+			}
+		},
 		"sling":{
 			"category":"weapon",
 			"subcategory":"sling",
@@ -1265,6 +1282,19 @@
 			"soaks":0.1,
 			"loose":true
 		},
+		// (The eolian caves': Maynard, 12-23)
+		"sand":{
+			"category":"material",
+			"name":"sand",
+			"plural":"sand",
+			"description":"Fine, dry sand, the color of the rock it was.",
+			"material":"eolianite",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"soaks":0.1,
+			"loose":true
+		},
 		"obsidian_chips":{
 			"category":"material",
 			"name":"broken obsidian",
@@ -1869,6 +1899,15 @@
 			"equipsInto":["[hang|back].quiver"],
 			// (Stiff leather: as big full as empty)
 			"inventory":{"capacity":2, "volume":1200, "only":["ammo", "dart"], "quick":true, "volumeFactor":0}
+		},
+		"stone_pouch":{
+			"extends":"quiver",
+			"name":"stone bag",
+			"inventoryIcon":"sack",
+			"description":"A bag of thick hide, slung on the back, for stones to throw.",
+			"volume":3000,
+			"weight":900,
+			"inventory":{"capacity":1, "volume":14000, "only":["hurling_stone"]}
 		},
 		"belt_pouch":{
 			"category":"container",

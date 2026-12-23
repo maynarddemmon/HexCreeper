@@ -25,6 +25,9 @@
 			// Where the two bridges from the map above come out, near the start
 			"bridge_up_a":{"along":0},
 			"bridge_up_b":{"along":0.04},
+			// Two on, by the far end, to the Eolian Caves
+			"down_a":{"along":0.93},
+			"down_b":{"along":0.99},
 			// An altar at the end of a tube, opening onto the undercroft's for this map (see
 			// fixtures)
 			"altar":{"along":0.95, "deadEnd":true}
@@ -53,5 +56,9 @@
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
 		{"fixture":"altar", "at":{"place":"altar"}, "god":"yarbazaphor", "to":{"map":"undercroft", "place":"altar_obsidian_passages_3"}}
+	],
+	"bridges":[
+		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"eolian_caves_1", "place":"bridge_up_a"}},
+		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 4], "to":{"map":"eolian_caves_1", "place":"bridge_up_b"}}
 	]
 }

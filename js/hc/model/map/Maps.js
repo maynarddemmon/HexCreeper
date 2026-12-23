@@ -599,6 +599,9 @@
                     // (Whether enemies are kept out: see GameMap.safe)
                     safe:data.safe === undefined ? false :
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
+                    // (Its gusts of wind: see Gusts.js)
+                    gusts:pkg.parseGusts(data.gusts) === undefined ?
+                        (console.warn(where, 'gusts should be {every:[least, most]} (turns, 2 at the least)'), null) : pkg.parseGusts(data.gusts),
                     // (How light it is: see GameMap.light)
                     light:data.light === undefined ? 1 : Number.isFinite(data.light) && data.light >= 0 && data.light <= 1 ? data.light :
                         (console.warn(where, 'light should be a number from 0 to 1'), 1),

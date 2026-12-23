@@ -425,6 +425,9 @@
 		// density, flow and weight, as above), never more than speed. So a human there, in
 		// a current at 0.4 cells a turn, goes over 4 turns in 10.
 		"currentBrinkPush":"density * (2 - flow) * 80 / weight",
+		// ...if at least this much runs over there, mm a turn: a spill of blood trickling into
+		// a chasm takes nobody with it (12-23)
+		"currentBrinkLeast":5,
 		
 		// Spills (see js/hc/model/Flow.js): liquid on a cell holds, toward each cell round it,
 		// as much as covers it all as it's drawn (its spill's full: items.json5) when that

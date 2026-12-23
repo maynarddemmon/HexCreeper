@@ -41,15 +41,19 @@
 				"g":{"height":-6.1, "place":"altar_obsidian_passages_1"},
 				"i":{"height":-6.1, "place":"altar_obsidian_passages_2"},
 				"j":{"height":-6.1, "place":"altar_obsidian_passages_3"},
+				// ...and the three Eolian Caves' (Maynard, 12-23), across from those
+				"k":{"height":-6.1, "place":"altar_eolian_caves_1"},
+				"l":{"height":-6.1, "place":"altar_eolian_caves_2"},
+				"m":{"height":-6.1, "place":"altar_eolian_caves_3"},
 				"X":{"height":-6.1, "fixture":"creeper_fissure", "chance":100}
 			},
 			"rows":[
 				"# # # # # # # # # # # # # # # # # # # # # #",
 				" # # # # # # # # # # . . . . # # # # # ~ ~ # # # # # # # #",
-				"# # . . . . . . # # . . T . # # * * # ~ ~ ~ # d # # # # , # #",
-				" # # . . . T . . # # . . . . # . # * . ~ # * , , e # , , , , #",
+				"# # . . . . . . # # . . T . # # * * # ~ ~ ~ # d # # # # m # #",
+				" # # . . . T . . # # . . . . # . # * . ~ # * , , e # l , , , #",
 				"# # . . . . . . # # . . . . # . # * . . * # , , , # # , * , #",
-				" # # . . . . # # # # # . # # # # # . . . # * , , f # , , . , #",
+				" # # . . . . # # # # # . # # # # # . . . # * , , f # k , . , #",
 				"# # # # # . # . . . # . # # # # # . # . . # * * # # # # . # #",
 				" S . . . . . . # # . . # # # # . . . . . @ * * * . . . . #",
 				"# # # # . # # # # # # . # # # . # ~ # . . # * * # # # # . # #",
@@ -84,6 +88,12 @@
 		{"fixture":"altar", "at":{"place":"altar_obsidian_passages_2"}, "god":"hecate", "sanctified":true,
 			"to":{"map":"obsidian_passages_2", "place":"altar"}},
 		{"fixture":"altar", "at":{"place":"altar_obsidian_passages_3"}, "god":"yarbazaphor", "sanctified":true,
-			"to":{"map":"obsidian_passages_3", "place":"altar"}}
+			"to":{"map":"obsidian_passages_3", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_eolian_caves_1"}, "god":"vorthalith", "sanctified":true,
+			"to":{"map":"eolian_caves_1", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_eolian_caves_2"}, "god":"akemi_ra_mora", "sanctified":true,
+			"to":{"map":"eolian_caves_2", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_eolian_caves_3"}, "god":"ourea", "sanctified":true,
+			"to":{"map":"eolian_caves_3", "place":"altar"}}
 	]
 }

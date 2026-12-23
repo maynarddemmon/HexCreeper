@@ -160,6 +160,13 @@
 			"description":"This creature's howl hurts what it's aimed at, and it hardly hears anyone else's.",
 			"resistance":{"sonic":3},
 			"attack":{"name":"howl", "damage":{"sonic":[1, 4]}, "increment":2, "close":-2, "apCost":0.5, "cooldown":[3, 6], "color":"#c890ff"}
+		},
+		// What lives in the eolian caves (Maynard, 12-23): it rides the wind ("leap": see
+		// js/hc/model/Traits.js), till there's flight proper
+		"wind_born":{
+			"name":"Wind-born",
+			"description":"This creature rides the wind: it leaps a long way, over anything but a wall, and comes down light as a leaf. A gust doesn't move it.",
+			"leap":{"name":"leap", "range":3, "apCost":0.5, "cooldown":[5, 8]}
 		}
 	},
 	
@@ -527,6 +534,35 @@
 			"description":"An ogre with a chest like a cave, and a howl that cracks stone.",
 			"traits":["crystal_born", "howler"],
 			"image":{"name":"ogre", "count":5, "tint":"#b45cff"}
+		},
+		// Those of the eolian caves (Maynard, 12-23): see "wind_born"
+		"wind_goblin":{
+			"extends":"goblin",
+			"name":"Gale Goblin",
+			"description":"Goblins all skin and sinew, with webs under their arms that catch the wind.",
+			"traits":["wind_born"],
+			"image":{"name":"goblin", "count":4, "tint":"#a8f0c0"}
+		},
+		"wind_hobgoblin":{
+			"extends":"hobgoblin",
+			"name":"Gale Hobgoblin",
+			"description":"Lean hobgoblins that learned to fall before they learned to walk.",
+			"traits":["wind_born"],
+			"image":{"name":"hobgoblin", "count":4, "tint":"#a8f0c0"}
+		},
+		"wind_orc":{
+			"extends":"orc",
+			"name":"Gale Orc",
+			"description":"Orcs that live on the high ledges, and come down only to eat.",
+			"traits":["wind_born"],
+			"image":{"name":"orc", "count":4, "tint":"#a8f0c0"}
+		},
+		"wind_ogre":{
+			"extends":"ogre",
+			"name":"Gale Ogre",
+			"description":"An ogre that weighs less than it should. Nobody's asked it how.",
+			"traits":["wind_born"],
+			"image":{"name":"ogre", "count":5, "tint":"#a8f0c0"}
 		},
 		"creeper":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":2000}]}],
@@ -1365,6 +1401,94 @@
 			"name":"Howling Ogre",
 			"description":"A huge, howling brute with a club the size of a tree.",
 			"species":"sonic_ogre"
+		},
+		// Those of the eolian caves (Maynard, 12-23): all of them good shots, and each on its
+		// own (none linked), so it can leap to where it likes
+		"wind_goblin_archer":{
+			"extends":"goblin_archer",
+			"name":"Gale Goblin Archer",
+			"description":"A wiry goblin with a short bow and webs under its arms, never where it was.",
+			"species":"wind_goblin",
+			"stats":{"dex":14},
+			"level":2,
+			"hp":9,
+			"xp":14
+		},
+		"wind_goblin_bomber":{
+			"extends":"goblin_bomber",
+			"name":"Gale Goblin Bomber",
+			"description":"A wiry goblin with flasks of acid, which it likes to drop from above.",
+			"species":"wind_goblin",
+			"stats":{"str":12, "dex":14},
+			"level":2,
+			"hp":9,
+			"xp":14,
+			"items":[
+				"small_sack",
+				"dagger",
+				{"kind":"bandolier", "contents":[{"kind":"glass_flask", "count":[2, 3], "contents":[{"kind":"acid", "count":250}]}]},
+				{"kind":"gold_coin", "count":[0, 8]}
+			]
+		},
+		"wind_hobgoblin_crossbowman":{
+			"name":"Gale Hobgoblin Crossbowman",
+			"description":"A lean hobgoblin with a crossbow, shooting from wherever's highest.",
+			"species":"wind_hobgoblin",
+			"backgrounds":[[1, ["denizen", "pit_fighter"]]],
+			"stats":{"dex":13},
+			"level":3,
+			"hp":14,
+			"xp":20,
+			"trained":["dodge", "light_armor"],
+			"favored":["bows"],
+			"items":[
+				"belt_pouch",
+				"crossbow",
+				{"kind":"quiver", "contents":[{"kind":"bolt", "count":[12, 18]}]},
+				{"kind":"mushroom_jerky", "count":[0, 1]},
+				{"kind":"gold_coin", "count":[0, 10]}
+			]
+		},
+		"wind_orc_archer":{
+			"extends":"orc_archer",
+			"name":"Gale Orc Archer",
+			"description":"A hollow-eyed orc with a short bow, perched where nothing can reach it.",
+			"species":"wind_orc",
+			"stats":{"dex":15},
+			"level":4,
+			"hp":16,
+			"xp":28
+		},
+		"wind_orc_spearman":{
+			"extends":"orc_spearman",
+			"name":"Gale Orc Spearman",
+			"description":"An orc with a spear and a quiver full of darts, who throws them on the way down.",
+			"species":"wind_orc",
+			"stats":{"dex":13},
+			"level":4,
+			"hp":18,
+			"xp":28,
+			"trained":["light_armor", "dodge", "polearms"],
+			"favored":["throwing"],
+			"items":[
+				{"kind":"quiver", "contents":[{"kind":"dart", "count":[8, 12]}]},
+				{"kind":"gold_coin", "count":[0, 10]}
+			]
+		},
+		"wind_ogre":{
+			"extends":"ogre",
+			"name":"Gale Ogre",
+			"description":"A huge brute that drifts from ledge to ledge with a sack of stones to throw.",
+			"species":"wind_ogre",
+			"trained":["dodge", "unarmed", "clubs"],
+			"favored":["throwing"],
+			"items":[
+				"belt_pouch",
+				"great_club",
+				{"kind":"stone_pouch", "contents":[{"kind":"hurling_stone", "count":[6, 9]}]},
+				{"kind":"centipede_jerky", "count":[1, 3]},
+				{"kind":"gold_coin", "count":[0, 25]}
+			]
 		}
 	},
 	
@@ -1516,6 +1640,37 @@
 			"name":"Howling Ogre Band",
 			"description":"A howling ogre with two howling orc spearmen.",
 			"members":[{"sonic_ogre":["sonic_orc_spearman", "sonic_orc_spearman"]}]
+		},
+		// (None of these linked: see "wind_goblin_archer")
+		"wind_goblin_flight":{
+			"name":"Gale Goblin Flight",
+			"description":"Three gale goblins with bows.",
+			"members":["wind_goblin_archer", "wind_goblin_archer", "wind_goblin_archer"]
+		},
+		"wind_bomber_flight":{
+			"name":"Gale Bomber Flight",
+			"description":"Two gale goblins with acid to drop, and one with a bow.",
+			"members":["wind_goblin_bomber", "wind_goblin_bomber", "wind_goblin_archer"]
+		},
+		"wind_hobgoblin_flight":{
+			"name":"Gale Hobgoblin Flight",
+			"description":"Two gale hobgoblins with crossbows, and a goblin with a bow.",
+			"members":["wind_hobgoblin_crossbowman", "wind_hobgoblin_crossbowman", "wind_goblin_archer"]
+		},
+		"wind_orc_flight":{
+			"name":"Gale Orc Flight",
+			"description":"A gale orc spearman and two archers.",
+			"members":["wind_orc_spearman", "wind_orc_archer", "wind_orc_archer"]
+		},
+		"wind_orc_warflight":{
+			"name":"Gale Orc Warflight",
+			"description":"Two gale orc spearmen, two archers and two hobgoblins with crossbows.",
+			"members":["wind_orc_spearman", "wind_orc_spearman", "wind_orc_archer", "wind_orc_archer", "wind_hobgoblin_crossbowman", "wind_hobgoblin_crossbowman"]
+		},
+		"wind_ogre_flight":{
+			"name":"Gale Ogre Flight",
+			"description":"A gale ogre with stones to throw, and two orcs with bows.",
+			"members":["wind_ogre", "wind_orc_archer", "wind_orc_archer"]
 		},
 		"goblin_horde":{
 			"name":"Goblin Horde",

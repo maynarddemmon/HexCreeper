@@ -195,6 +195,7 @@
                 buffers:Object.fromEntries([...m.buffers].map(([name, b]) => [name, {...b}])),
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
+                ...m.gust ? {gust:{...m.gust}} : {}, // (its wind: see Gusts.js)
                 // (Whether each switchable teleporter is on: the rest is its file's)
                 teleportersOn:Object.fromEntries([...m.teleporters.byId.values()].filter(t => t.switchable)
                     .map(t => [t.id, t.on]))
@@ -332,6 +333,7 @@
                 } : pkg.goals.initialState(obj);
             });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
+            m.gust = Number.isInteger(o.gust?.at) && (o.gust.from === null || pkg.hex.dirs[o.gust.from]) ? {at:o.gust.at, from:o.gust.from} : null;
             for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {
                 if (typeof b?.fluid === 'string' && Number.isFinite(b.ml) && b.ml >= 0) m.buffers.set(name, {fluid:b.fluid, ml:b.ml});
             }

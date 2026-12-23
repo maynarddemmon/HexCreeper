@@ -61,6 +61,11 @@
                     text = e.height > 0 ? i18n(e.hp ? 'log-knocked-off' : 'log-knocked-off-unhurt', a, formatHeight(e.height), e.hp) :
                         i18n(e.cells === 1 ? 'log-knocked-one' : 'log-knocked', a, e.cells);
                     break;
+                case 'blown':
+                    text = e.height > 0 ? i18n(e.hp ? 'log-blown-off' : 'log-blown-off-unhurt', a, formatHeight(e.height), e.hp) : i18n('log-blown', a);
+                    break;
+                case 'gust-rising': text = i18n('log-gust-rising', i18n('way-' + pkg.bridges.DIR_NAMES[e.from])); break;
+                case 'gust': text = i18n('log-gust', i18n('way-' + pkg.bridges.DIR_NAMES[e.from])); break;
                 case 'knocked-in': text = i18n('log-knocked-in', a, e.hole); break;
                 case 'knocked-down': text = i18n('log-knocked-down', a); break;
                 case 'shrug': text = i18n('log-shrug', a, pkg.Damage.namesOf(e.type).name); break;
@@ -124,6 +129,7 @@
                     text = e.hp ? i18n('log-fall', a, formatHeight(e.height), e.hp, e.roll, e.chance) :
                         i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
                     break;
+                case 'leap': text = i18n('log-leap', a); break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;

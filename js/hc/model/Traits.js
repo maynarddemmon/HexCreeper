@@ -48,6 +48,12 @@
         and ranged as a dart is (thrown: see Attacks.js, innate), adding nothing for its
         stats, for apCost's points, and not again till it's ready (p.cooldowns, {trait
         id:the turn it is}, saved).
+      - A leap ("leap": Maynard, 12-23, "some sort of flight ability", the wind-born's),
+        {name, range (hexes), apCost (1), cooldown}: a jump up to that far, over anything
+        but a solid (a wall), up onto anything it has room to stand on or down to anything
+        it could, unhurt and not exhausted; then not again till it's ready, as an attack
+        (see leapOf, Movement.leapCells, leapPiece). The wind doesn't push one that has
+        one (see Gusts.js).
     
       - Items ("items", as an enemy's: Maynard, 12-14): a creature made with it is
         given what isn't innate (its gear, carried, equipped if it can be: see
@@ -149,17 +155,26 @@
                 {name, damage:structuredClone(damage), increment, minRange, close, apCost, cooldown:[...cooldown], color} : null;
         },
         
+        /*  A trait's leap as the data has it (see above), made usable, or null if it isn't. */
+        parseLeap = v => {
+            if (!isObj(v)) return null;
+            const {name = 'leap', range, apCost = 1, cooldown = [1, 1]} = v;
+            return typeof name === 'string' && !!name && nat(range) && range >= 1 && range <= 10 && pos(apCost) &&
+                natRange(cooldown) && cooldown[0] >= 1 ? {name, range, apCost, cooldown:[...cooldown]} : null;
+        },
+        
         // Whether v is a list of skill ids, if given
         isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
         
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes and attack (see above), each or null; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes, attack and leap (see above), each or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
                 attack = entry.attack === undefined ? null : parseAttack(entry.attack),
+                leap = entry.leap === undefined ? null : parseLeap(entry.leap),
                 items = pkg.Items.parseItemList(entry.items),
                 ok = at.all(entry, [
                     ['items', !!items, 'should be ' + pkg.Items.parseItemList.says],
@@ -179,6 +194,7 @@
                         'should be dice by damage type ({"shock":[1, 2]})'],
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
+                    ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
                     ...attrChecks(entry)
                 ]);
             return ok ? {
@@ -186,7 +202,7 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null), attack,
+                strikes:structuredClone(entry.strikes ?? null), attack, leap,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;
@@ -487,6 +503,18 @@
             some of its cooldown's turns. */
         useInnate: function(p, a) {
             (p.cooldowns ??= {})[a.id] = this.turn + rollBetween(...a.cooldown, () => this.combatRoll());
+        },
+        
+        /*  Piece p's leap (see above), {id (for its cooldown: see innateReady, useInnate), cost
+            (in hundredths), name, range, cooldown...}: its traits' that goes furthest; null
+            without one. */
+        leapOf: function(p) {
+            let best = null;
+            for (const id of this.traitIds(p)) {
+                const leap = pkg.traitById(id).leap;
+                if (leap && !(best?.range >= leap.range)) best = {id:id + ':leap', cost:this.costing(leap.apCost * AP_UNIT), ...leap};
+            }
+            return best;
         },
         
         /*  What piece p's traits give, by damage type, for field (resistance, armor,

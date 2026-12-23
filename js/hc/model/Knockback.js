@@ -47,6 +47,14 @@
                 this.logCombat({kind:'stands-firm', a:this.whoOf(p), roll, chance});
                 return false;
             }
+            this.thrown(p, way);
+            return true;
+        },
+        
+        /*  Piece p goes where way says (see knockWay), and what happens there happens (see
+            above). blown: by the wind (see Gusts.js), so it isn't knocked down unless it falls,
+            and what it's linked to is seen to once they've all been. */
+        thrown: function(p, way, {blown = false} = {}) {
             // (How many times anyone has been: the enemies' plans are made again then, see SquadAI)
             this.knocks = (this.knocks ?? 0) + 1;
             const {x, y, cells, drop, hole} = way,
@@ -55,22 +63,21 @@
             if (hole) {
                 this.logCombat({kind:'knocked-in', a:this.whoOf(p, seen), hole:this.surfaceOf(this.terrainAt(x, y))?.name?.toLowerCase() ?? ''});
                 this.fallInto(p, x, y);
-                return true;
+                return;
             }
             const hp = drop > 0 ? this.fallDamage(drop, x, y) : 0;
             this.applyMoves(p, [[p.id, x, y]]);
-            this.logCombat({kind:'knocked', a:this.whoOf(p, seen), cells, height:drop, hp});
+            this.logCombat({kind:blown ? 'blown' : 'knocked', a:this.whoOf(p, seen), cells, height:drop, hp});
             if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
-            if (!this.pieces.has(p.id) || this.over) return true;
-            this.sweptApart(p);
-            if (!this.isProne(p) && rollD100(() => this.combatRoll()) <= this.rule('knockProne', {cells, drop})) {
+            if (!this.pieces.has(p.id) || this.over) return;
+            if (!blown) this.sweptApart(p);
+            if (!this.isProne(p) && (!blown || drop > 0) && rollD100(() => this.combatRoll()) <= this.rule('knockProne', {cells, drop})) {
                 this.goProne(p);
                 this.fx(p.x, p.y, i18n('fx-knocked-down'), '--miss', {});
                 this.logCombat({kind:'knocked-down', a:this.whoOf(p, seen)});
             }
             this.cutStep(p);
             this.steppedNear(p);
-            return true;
         },
         
         /*  How likely (%, whole, 0 to 100) piece p is to stand firm, about to be knocked cells
@@ -82,8 +89,8 @@
         
         /*  Where piece p goes, knocked n cells away from from (at random, if that's where it
             is): {x, y, cells (how far), drop (m, 0 for none), hole (whether it's one)}, or null
-            if it can't move at all. */
-        knockWay: function(p, from, n) {
+            if it can't move at all. straight: not to either side of straight away (the wind). */
+        knockWay: function(p, from, n, straight = false) {
             const {dirs, center} = pkg.hex,
                 // (As seen from there: through a bridge, see Terrain.wayTo)
                 to = this.wayTo(from, p).to,
@@ -95,7 +102,7 @@
                     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
                 },
                 // (The nearest to straight away, then those within a cell's side of it)
-                ways = dirs.map(d => ({d, off:off(d)})).filter(w => w.off <= Math.PI / 3 + 1e-6).sort((a, b) => a.off - b.off).slice(0, 3),
+                ways = dirs.map(d => ({d, off:off(d)})).filter(w => w.off <= Math.PI / 3 + 1e-6).sort((a, b) => a.off - b.off).slice(0, straight ? 1 : 3),
                 height = this.heightOf(p);
             let {x, y} = p, cells = 0;
             for (let i = 0; i < n; i++) {

@@ -498,6 +498,59 @@
             return out;
         },
         
+        /*  The cells piece id could come down on on view with leap (see Traits.leapOf; range,
+            how many hexes), [{x, y}]: by any way through the air no longer than that, over
+            anything but a wall (or what's too near its map's ceiling to go over), and it
+            has to be able to stand there: open, with no piece, and room for it; however
+            high or low that is. As with a jump, what it's linked to must stay in range, and
+            not lying prone. */
+        leapCells: function(view, id, leap) {
+            const {posOf, kidsOf, parentOf, occupant, open} = view,
+                piece = this.pieces.get(id), from = posOf(id),
+                range = this.gameMap.rules.linkRange,
+                par = parentOf(id),
+                linked = [...kidsOf(id), ...(par != null ? [par] : [])].map(posOf),
+                seen = new Set([this.key(...from)]), out = [];
+            if (view.pinned?.(id) || this.isProne(piece)) return out;
+            let ring = [from];
+            for (let n = 0; n < leap.range; n++) {
+                const next = [];
+                for (const [ax, ay] of ring) {
+                    for (const [x, y] of this.neighbors(ax, ay)) {
+                        const k = this.key(x, y);
+                        if (seen.has(k)) continue;
+                        seen.add(k);
+                        if (!this.isAiry(x, y) || !this.isHole(x, y) && !this.roomFor(piece, x, y)) continue;
+                        next.push([x, y]);
+                        if (open(x, y) && occupant(x, y) === undefined && !this.keptOut(piece, x, y) &&
+                            linked.every(q => this._dist([x, y], q) <= range)) out.push({x, y});
+                    }
+                }
+                ring = next;
+            }
+            return out;
+        },
+        
+        /*  Piece p leaps to (x, y) (see leapCells), if it can: it has a leap, ready, and the
+            points for it, which it spends. It lands as softly as it likes: no fall, not
+            exhausted; but what's there is there (a slick floor, broken glass, a crystal). An
+            enemy won't where it could well die. Returns whether it did. */
+        leapPiece: function(p, x, y) {
+            const leap = this.leapOf(p);
+            if (!leap || !this.innateReady(p, leap.id) || !this.canAfford(p, leap.cost) ||
+                !this.leapCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, leap).some(c => c.x === x && c.y === y)) return false;
+            this.useInnate(p, leap);
+            this.spend(p, leap.cost);
+            const seen = this.inSight(p.x, p.y);
+            this.applyMoves(p, [[p.id, x, y]], true);
+            this.fx(x, y, leap.name, '--place-ink', {});
+            this.logCombat({kind:'leap', a:this.whoOf(p, seen)});
+            this.slipStep(p);
+            this.cutStep(p);
+            this.steppedNear(p); // (see Discharges.js)
+            return true;
+        },
+        
         /*  The twelve jumps from a cell, [{dx, dy, over}]: two steps away, straight over one
             cell or between two, with the offsets of the cells passed over. */
         jumpOffsets: function() {

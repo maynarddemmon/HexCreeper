@@ -26,11 +26,15 @@
             Cells of it that touch are one lake (caverns can overlap), lying level, lakeDrop
             below the lowest ground round it, so the paths stand above it, by more where
             the ground's higher; as deep as its mix, less toward its edge (see poolDepth).
+            With a lakeHole (Maynard, 12-23, the Eolian Caves), it's a hole of that surface
+            in place of a liquid (a chasm), the bridges joining what it cuts off as they do
+            over what's deadly.
             Each of its cells is in this.water, as a stream's pool's is (see
             CavernsStreams.bedOf). */
         layLakes: function() {
             const a = this.attrs,
-                full = a.lakeChance > 0 ? this.poolSteps(a.lakeMix) : 0;
+                hole = a.lakeHole || null,
+                full = a.lakeChance > 0 ? hole ? 1 : this.poolSteps(a.lakeMix) : 0;
             if (!full || !this.network) return;
             if (this.shelving) this.shelfAt('0,0'); // (worked out now: this.lowest, this.ramps)
             const mix = pkg.surfaceMix(a.lakeMix),
@@ -79,6 +83,10 @@
             const lakes = clumps(lake).filter(cells => cells.length >= LAKE_LEAST),
                 within = new Set(lakes.flat());
             for (const cells of lakes) {
+                if (hole) {
+                    for (const k of cells) this.water.set(k, {hole, lake:true});
+                    continue;
+                }
                 // (The lowest ground it's on or next to)
                 const lowest = Math.min(...new Set(cells.flatMap(k => [k, ...round(k)])
                         .filter(k => this.network.cells.has(k)).map(k => this.reliefAt(...cellOf(k))))),
@@ -95,7 +103,7 @@
         
         // Whether its lakes are of what's deadly to go into (see CavernsCells.isDeadly).
         hasDeadlyLakes: function() {
-            return this.attrs.lakeChance > 0 && this.isDeadly(this.attrs.lakeMix) && [...this.water.values()].some(w => w.lake);
+            return this.attrs.lakeChance > 0 && (!!this.attrs.lakeHole || this.isDeadly(this.attrs.lakeMix)) && [...this.water.values()].some(w => w.lake);
         }
     });
 })(hc);

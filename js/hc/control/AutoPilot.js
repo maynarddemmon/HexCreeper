@@ -104,13 +104,15 @@
                     // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
                     left = (game.leftBehind ?? 0) !== nav.leftBehind,
                     // (A crystal's about to burst: see Discharges.lightFuse)
-                    lit = (game.fusesLit ?? 0) !== nav.fusesLit;
+                    lit = (game.fusesLit ?? 0) !== nav.fusesLit,
+                    // (The wind rising, where it would put one over a ledge, say: see Gusts.js)
+                    windy = [nav.id, ...nav.ids].some(id => game.pieces.has(id) && game.windThreatens(game.pieces.get(id)));
                 nav.enemies = enemies;
                 nav.hp = hp;
                 nav.heat = new Map(game.heatTaken);
                 nav.leftBehind = game.leftBehind ?? 0;
                 nav.fusesLit = game.fusesLit ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : left ? 'nav-left-behind' :
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : windy ? 'nav-wind' : left ? 'nav-left-behind' :
                     seen ? 'nav-enemy' : '';
             },
             

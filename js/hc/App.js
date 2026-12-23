@@ -1044,7 +1044,10 @@
                 const self = this,
                     sel = game.getSelected(),
                     bars = self.bars;
-                self.mapInfo.update(game.gameMap.def ? game.gameMap.name : i18n('info-none'));
+                // (And the wind, when it's rising: see Gusts.js)
+                const {name:mapName, def:mapDef, origin} = game.gameMap, wind = game.windRising(...origin);
+                self.mapInfo.update(!mapDef ? i18n('info-none') : wind === null ? mapName :
+                    i18n('info-map-wind', mapName, i18n('way-' + pkg.bridges.DIR_NAMES[wind])));
                 // (Each bar not shown now hidden: see HudBar.show)
                 const showing = new Set(),
                     show = (bar, ...args) => {
@@ -1595,11 +1598,11 @@
         startMap: (gameMap, seed, ch) => {
             const {
                 id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-                fixtures, safe, light
+                fixtures, safe, light, gusts
             } = gameMap;
             game.mapDef = {
                 id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-                fixtures, safe, light
+                fixtures, safe, light, gusts
             };
             // (The maps it may go to: see Maps.loadMap)
             game.mapDefs = {...gameMap.linked ?? {}};

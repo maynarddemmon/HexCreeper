@@ -216,7 +216,8 @@
             into a hole)}, or null if there's none, or it can't push p. At the brink (the
             way nearest the way it runs from p's cell is a hole: a river pouring into a
             chasm), the water's shallow, running off as fast as it comes, so the
-            currentBrinkPush rule's chance is its own, at any depth. */
+            currentBrinkPush rule's chance is its own, at any depth; but if less than the
+            currentBrinkLeast rule's mm a turn runs there, it takes nobody. */
         currentOn: function(p, x = p.x, y = p.y) {
             const liquid = this.liquidOn(x, y), current = this.world.currents.get(this.key(x, y));
             if (!liquid || !current) return null;
@@ -235,6 +236,8 @@
                 all += ml;
                 flow += ml * (pkg.items.get(f)?.flow ?? 1);
             }
+            // (A trickle over the edge, blood say, takes nobody with it: 12-23)
+            if (brink && flux < (rules.currentBrinkLeast ?? 0)) return null;
             const values = {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)},
                 v = brink ? this.rule('currentBrinkPush', values) : this.rule('currentPush', values),
                 chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);

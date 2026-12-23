@@ -69,6 +69,9 @@
     Shelves (with a maxSize; bowlDepth): each cavern a bowl, down in shelves to its middle, the
     ways through it causeways across them (see CavernsShelves.js).
     
+    Perches (with a maxSize; perchMax): high ledges and tables of rock in the caverns (see
+    CavernsPerches.js).
+    
     Bridges over streams and chasms (a fixture kind that's a ramp: see Fixtures.js, ramp;
     not the level bridges at places), with a maxSize, once the whole map's made (see
     layBridges): bridgeCount of them, each a row of bridgeSpan cells at the most, straight
@@ -131,7 +134,7 @@
     
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
         // (Its layout, its streams, its lakes, its cells, and the layouts at its places: see each file)
-        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsShelves, pkg.CavernsCells, pkg.CavernsLayouts],
+        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsShelves, pkg.CavernsPerches, pkg.CavernsCells, pkg.CavernsLayouts],
         
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
@@ -391,6 +394,7 @@
                 // % of the rest that's islands.
                 num('lakeChance', 0, 0, 100),
                 choice('lakeMix', 'pool', pkg.surfaceMixOptions()),
+                choice('lakeHole', '', () => [{value:'', label:'none'}, ...optionsOf(pkg.surfaces)()]), // ...or the hole it is in place of that
                 num('lakeDrop', 0.3, 0, 5, 0.1),
                 num('lakeShore', 50, 0, 100),
                 num('lakeIslands', 15, 0, 100),
@@ -407,7 +411,14 @@
                 // none)
                 num('bowlDepth', 0, 0, 12, 0.1),
                 num('shelfMin', 2, 0.5, 6, 0.1),
-                num('shelfMax', 3.5, 0.5, 6, 0.1)
+                num('shelfMax', 3.5, 0.5, 6, 0.1),
+                // Perches (see CavernsPerches.js), with a maxSize: how high they stand over the
+                // floor, in meters (0 for perchMax: none), and the % of the cells by a cavern's
+                // walls that ledges are, and of those further out that tables are
+                num('perchMin', 3, 0, 10, 0.1),
+                num('perchMax', 0, 0, 10, 0.1),
+                num('ledgeShare', 35, 0, 100),
+                num('tableShare', 12, 0, 100)
             ],
             
             // The key of the tunnel between two sites ("i,j" keys), the same either way
@@ -473,6 +484,8 @@
             this.levels = new Map();      // site key -> its level from the seed, in meters (see levelOf)
             this.shelving = false;        // whether it has shelves, and they can be worked out now (see CavernsShelves.shelfAt)
             this.shelves = null;          // ...cell key -> how high it is (steps), once they are
+            this.perching = false;        // whether it has perches, and they can be worked out now (see CavernsPerches.perchAt)
+            this.perches = null;          // ...cell key -> how much higher it is (steps), once they are
             this.spots = null;            // where open ground is level, till another place is found (see levelSpots)
             
             // With a maxSize, the network grown so far (see grow).
@@ -508,6 +521,7 @@
                 this.placePending(true);
                 this.shelving = this.attrs.bowlDepth > 0;
                 this.layLakes();
+                this.perching = this.attrs.perchMax > 0;
                 this.makeAll();
                 this.layBridges();
             }
@@ -1133,6 +1147,7 @@
                 saved.wetEdges.forEach(tk => n.wetEdges.add(tk));
                 for (const key of n.order) this.addCells(...key.split(',').map(Number));
                 this.shelving = this.attrs.bowlDepth > 0;
+                this.perching = this.attrs.perchMax > 0;
             }
         },
         

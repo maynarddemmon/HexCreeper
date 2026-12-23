@@ -274,7 +274,8 @@
                 JUMP_MS:500,
                 JUMP_GROW:0.35,
                 BUMP_MS:250,
-                BLAST_MS:600 // (a crystal's burst: see Discharges.js)
+                BLAST_MS:600, // (a crystal's burst: see Discharges.js)
+                GUST_MS:1400  // (a gust of wind: see Gusts.js)
             },
             
             // A thrown or shot item's flight (see Animation.missileFx): HEX_MS a hex, from

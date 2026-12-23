@@ -114,7 +114,11 @@
                     id = Number.isFinite(challenge) ? pickTier(a.challengeTable, challenge, rng) : undefined;
                 if (id) {
                     this.mapCells.map.tileGenerator.makeRegion(region);
-                    pieces = this.spawnGroup(id, this.spots(region, p));
+                    // (What can leap, on a perch, if there's one: see CavernsPerches.js)
+                    const spots = this.spots(region, p), tg = this.mapCells.map.tileGenerator,
+                        leaps = !!tg.perchAt && (pkg.enemyTrees(id) ?? []).every(t => game.leapOf(game.probeOf(t.enemyId))),
+                        high = ([x, y]) => tg.perchAt(x + ',' + y) > 0;
+                    pieces = this.spawnGroup(id, leaps ? [...spots.filter(high), ...spots.filter(s => !high(s))] : spots);
                 }
             }
             const change = a[kind + 'SpawnChanceModifierOn' + (pieces ? 'Success' : 'Failure')];

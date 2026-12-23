@@ -33,6 +33,12 @@
     be expected to do wherever it may land, to your pieces and theirs (see planSquad: flasks
     that splash).
     
+    A piece with a leap (Maynard, 12-23: see Traits.js, leap) plans it as any other action,
+    once, when it's ready: to get out of reach, or to somewhere higher to shoot from, which
+    is worth perch for each meter it stands over the nearest of your pieces (up to
+    PERCH_MOST) while it has a shot from there. Marching, it leaps to get nearer only where
+    it can't step.
+    
     A climb (see SkillUses.climbCheck) can fail, so a step that climbs costs a plan the
     chance of failing it times climbFail (the step lost), and going down, the fall's HP
     too, at exposeHit (see climbRisk).
@@ -76,6 +82,8 @@
         // (Maynard, 12-13: else a goblin with a flask of water hung back to throw it).
         STANDOFF_SHARE = 0.5,
         
+        PERCH_MOST = 4, // the most meters over your pieces that standing higher's worth more for (see perch)
+        
         // How a squad stands (see stanceOf: Maynard, 12-13, fight or flight)
         WARY = 'wary', FIGHT = 'fight', FLIGHT = 'flight';
     
@@ -112,6 +120,8 @@
                 num('jump', 0.5, 0, 10, 0.1),      // cost of a jump: the piece is exhausted (no points back next turn), worth a step of approach
                 num('climbFail', 1, 0, 10, 0.1),   // cost of failing a climb, times the chance (see climbRisk)
                 num('exhaustTurn', 0.25, 0, 10, 0.05), // cost of each turn a climb exhausts a piece for (see climbRisk)
+                num('leap', 1, 0, 20, 0.1),      // cost of a leap (see Traits.js): it isn't ready again for some turns
+                num('perch', 2.5, 0, 10, 0.1),     // for each meter a leaper with a shot stands over the nearest player piece, at the end
                 num('jumpClose', 1, 0, 10),        // pieces this close (steps) to a player piece don't jump
                 // a share of the best strike past the cells next to it that a piece out of
                 // reach could make next turn, from where it ends
@@ -260,8 +270,16 @@
                     // that costs less than an action, that one too; see Traits.js, attack)
                     budgetOf = squad => squad.reduce((n, g) => {
                         const cost = this.game.actionCost(g), all = Math.floor(g.ap / cost),
-                            cheap = this.game.innateAttacks(g).filter(a => a.cost <= g.ap && this.game.innateReady(g, a.id)).map(a => a.cost);
-                        return n + (cheap.length ? Math.max(all, 1 + Math.floor((g.ap - Math.min(...cheap)) / cost)) : all);
+                            leap = this.game.leapOf(g);
+                        // (The cheapest first, as many as it has the points for)
+                        let most = all, spent = 0, extra = 0;
+                        for (const c of [...this.game.innateAttacks(g), ...leap ? [leap] : []]
+                            .filter(a => this.game.innateReady(g, a.id)).map(a => a.cost).sort((p, q) => p - q)) {
+                            spent += c;
+                            extra++;
+                            if (spent <= g.ap) most = Math.max(most, extra + Math.floor((g.ap - spent) / cost));
+                        }
+                        return n + most;
                     }, 0);
                 roots.sort((a, b) => front(this.game.group(a)) - front(this.game.group(b)));
                 for (const root of roots) {
@@ -312,7 +330,7 @@
                             while (ok && next < plan.length && !this.game.over) {
                                 const a = plan[next++],
                                     pc = this.game.pieces.get(a.id),
-                                    planned = a.swap || a.jump || a.open || a.break || a.ranged || a.pick,
+                                    planned = a.swap || a.jump || a.leap || a.open || a.break || a.ranged || a.pick,
                                     m = pc && !planned ?
                                         this.game.findMove(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy), a.mode) : null,
                                     // (a strike past the cells next to it, with its target gone)
@@ -402,6 +420,8 @@
             } else if (a.jump) {
                 done = this.game.canAfford(pc) && this.game.jumpPiece(pc, ...a.jump);
                 if (done) this.game.spend(pc);
+            } else if (a.leap) {
+                done = !!pc && this.game.leapPiece(pc, ...a.leap);
             } else if (a.open) {
                 done = !!pc && this.game.enemyStepAction(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy));
             } else if (a.break) {
@@ -520,7 +540,7 @@
             }
             // Nor a jump (below), but breaking a barrier on the way would: a piece with the
             // points next to it strikes it (see Game.barrierAt).
-            let broke = false;
+            let broke = false, jumped = false;
             const breakOnWay = () => {
                 for (const g of members) {
                     for (const [x, y] of this.game.neighbors(g.x, g.y)) {
@@ -555,16 +575,31 @@
                     best = null;
                     if (this.game.jumpPiece(jump[0], jump[1].x, jump[1].y)) {
                         this.game.spend(jump[0]);
+                        jumped = true;
                     }
                 } else {
                     breakOnWay();
                     if (broke) best = null;
                 }
             }
+            // Nor does any of that: one that can leaps, if it comes down nearer (see
+            // Traits.js, leap)
+            let leapt = false;
+            if (!opened && !broke && !jumped && !best) {
+                for (const g of members) {
+                    const leap = this.game.leapOf(g);
+                    if (!leap || !this.game.innateReady(g, leap.id) || !this.game.canAfford(g, leap.cost)) continue;
+                    const far = ({x, y}) => [at(x, y), Math.min(...targets.map(q => game.cellDist(q, {x, y})))],
+                        nearer = (p, q) => p[0] < q[0] || p[0] === q[0] && p[1] < q[1],
+                        to = this.game.leapCells(this.game.boardView(g, true), g.id, leap)
+                            .reduce((b, c) => (k => nearer(k, b.k) ? {c, k} : b)(far(c)), {c:null, k:far(g)}).c;
+                    if (to) leapt = this.game.leapPiece(g, to.x, to.y) || leapt;
+                }
+            }
             if (best) {
                 const cost = this.game.moveCost(root, best);
                 if (this.game.act(root, best.x, best.y, best.mode)) this.game.spend(root, cost);
-            } else if (cur === Infinity) {
+            } else if (cur === Infinity && !leapt) {
                 this.coolOff(root);
             }
         },
@@ -638,7 +673,7 @@
         // Plan a squad's turn. Returns the actions to carry out in order: {id, dx, dy, mode}
         // to step ({id, dx, dy, mode, attack:true} to attack), {id, dx, dy, open:true} to
         // open the door there (see Fixtures.stepAction; the plan's steps after go through
-        // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, x, y,
+        // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, leap:[x, y]}, {id, x, y,
         // ranged:true, item} to strike the player piece at (x, y) past the cells next to it
         // (throwing item, an item id, if given, or with its own attack, innate, its trait's id: see
         // Attacks.enemyAttack), or {id,
@@ -751,6 +786,7 @@
                     opened:new Set(), // the keys of the doors the plan has opened
                     used:new Map(),   // id + ':' + src -> how many of each piece's kits it has used (see kitsOf)
                     picked:new Set(), // the ids of the pieces that have picked up missiles
+                    leapt:new Set(),  // ...and of those that have leapt
                     gain:0,
                     actions:[]
                 },
@@ -1106,6 +1142,14 @@
                     }
                     return pickups.get(k);
                 },
+                // Each piece's leap, if it has one that's ready (see Traits.leapOf)
+                leaps = new Map(squad.map(p => [p.id, this.game.leapOf(p)]).filter(([id, l]) => l && this.game.innateReady(byId.get(id), l.id))),
+                leapers = new Set(squad.filter(p => this.game.leapOf(p)).map(p => p.id)),
+                // How far (m) (x, y) is over the nearest of your pieces, from 0 to PERCH_MOST
+                perchAt = (x, y) => {
+                    const t = players.reduce((b, q) => this.game.cellDist(q, {x, y}) < this.game.cellDist(b, {x, y}) ? q : b);
+                    return Math.max(0, Math.min(PERCH_MOST, (this.game.standingTop(x, y) - this.game.standingTop(t.x, t.y)) / pkg.TERRAIN_STEPS_PER_METER));
+                },
                 takeCosts = new Map(squad.map(p => [p.id, this.game.takeCost(p)])),
                 // The damage the player pieces next to squad piece id at (x, y) in state st
                 // (those that could reach it) could be expected to do to it next turn (each
@@ -1181,6 +1225,7 @@
                                 // would do next to its target, STANDOFF_SHARE, it closes in, as
                                 // any piece.)
                                 v += A.standoff * A.hit * shot - A.approach * Math.min(Math.max(0, d - r), 30);
+                                if (leapers.has(id)) v += A.perch * perchAt(x, y);
                             } else {
                                 v += (d === 2 ? care.get(id) * A.poise : 0) - A.approach * Math.min(d, 30);
                             }
@@ -1251,6 +1296,20 @@
                         }
                     };
                     for (const id of ids) {
+                        // Leaping, once, if it has one that's ready, wherever it can come down
+                        const leap = leaps.get(id);
+                        if (leap && !st.leapt.has(id) && can(st, id, leap.cost)) {
+                            for (const {x, y} of this.game.leapCells(view, id, leap)) {
+                                out.push({
+                                    ...st,
+                                    pos:new Map(st.pos).set(id, [x, y]),
+                                    ap:spent(st, id, leap.cost),
+                                    leapt:new Set(st.leapt).add(id),
+                                    gain:st.gain - A.leap - stepRisk(id, x, y, fdist(x, y) <= 2),
+                                    actions:[...st.actions, {id, leap:[x, y]}]
+                                });
+                            }
+                        }
                         if (!can(st, id)) {
                             // (Not the points for an action, but maybe for an attack of its own:
                             // see Traits.js, attack)
@@ -1278,7 +1337,7 @@
                                     hp:st.hp,
                                     opened:st.opened,
                                     used:st.used,
-                                    picked:st.picked,
+                                    picked:st.picked, leapt:st.leapt,
                                     gain:st.gain,
                                     actions:[...st.actions, {id, swap:other}]
                                 });
@@ -1305,7 +1364,7 @@
                                             hp:new Map(st.hp),
                                             opened:st.opened,
                                             used:st.used,
-                                            picked:st.picked,
+                                            picked:st.picked, leapt:st.leapt,
                                             gain:st.gain - killValue(st),
                                             actions:[...st.actions, {...action, attack:true}]
                                         };
@@ -1330,7 +1389,7 @@
                                             hp:st.hp,
                                             opened:st.opened,
                                             used:st.used,
-                                            picked:st.picked,
+                                            picked:st.picked, leapt:st.leapt,
                                             // (Less what a climb risks, see climbRisk, and what
                                             // where it steps would cost it, see stepRisk)
                                             gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - hazard,
@@ -1354,7 +1413,7 @@
                                     hp:st.hp,
                                     opened:new Set(st.opened).add(k),
                                     used:st.used,
-                                    picked:st.picked,
+                                    picked:st.picked, leapt:st.leapt,
                                     gain:st.gain + A.approach,
                                     actions:[...st.actions, {id, dx, dy, open:true}]
                                 });
@@ -1370,7 +1429,7 @@
                                     hp:st.hp,
                                     opened:st.opened,
                                     used:st.used,
-                                    picked:st.picked,
+                                    picked:st.picked, leapt:st.leapt,
                                     gain:st.gain + A.approach,
                                     actions:[...st.actions, {id, dx, dy, break:true}]
                                 });
@@ -1393,7 +1452,7 @@
                                 hp:st.hp,
                                 opened:st.opened,
                                 used:st.used,
-                                picked:st.picked,
+                                picked:st.picked, leapt:st.leapt,
                                 gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2),
                                 actions:[...st.actions, {id, jump:[x, y]}]
                             });

@@ -87,6 +87,8 @@
 		"scoria":      {"name":"scoria",     "color":"#5e3a32", "hardness":7,  "density":10,   "description":"Rust-red rock, light and full of holes, thrown up by lava and cooled in the air", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		// The Obsidian Passages' (Maynard, 12-23): black glass, and what's thin enough to see through
 		"obsidian":    {"name":"obsidian",   "color":"#1d1828", "hardness":6,  "density":2.5,  "description":"Black volcanic glass, breaking to edges sharper than any blade", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
+		// (The eolian caves', not "sandstone", which would get their floor: Maynard, 12-23)
+		"eolianite":   {"name":"wind-carved sandstone", "color":"#a8845a", "hardness":5, "density":2.3, "description":"Sandstone worn smooth by the wind, its layers showing like the grain in wood", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		// (The crystal caverns' rock, not crystal itself: Maynard, 12-23)
 		"geode":       {"name":"geode rock", "color":"#4a5a62", "hardness":7, "density":2.7, "description":"Blue-gray rock shot through with fine crystal", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"thin_obsidian":{"name":"thin obsidian", "color":"#2c2346", "hardness":4, "density":2.5, "opacity":60, "description":"Obsidian so thin that shapes show through it", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
@@ -176,6 +178,7 @@
 		"ice_boulder":     {"name":"Ice Boulder", "extends":"ice_wall", "height":1},
 		// The Obsidian Passages' rock (Maynard, 12-23), and the panes between their tubes: broken,
 		// either leaves its edges on the floor
+		"eolian_wall":     {"name":"Sandstone wall",     "composition":"eolianite", "hp":25, "fillColor":"#5c4630", "borderColor":"#c79a62", "leaves":"loose_stone"},
 		"geode_wall":      {"name":"Geode wall",         "composition":"geode",     "hp":35, "fillColor":"#2c3a42", "borderColor":"#7fa6ac", "leaves":"loose_stone"},
 		"obsidian_wall":   {"name":"Obsidian wall",      "composition":"obsidian",  "hp":40, "fillColor":"#241b40", "borderColor":"#6a52b0", "leaves":"broken_obsidian"},
 		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"}
@@ -237,6 +240,7 @@
 		"mud":          {"when":"water >= 0.5 && (dirt > 0 || on_dirt)", "name":"Mud", "description":"Thick mud that sucks at your feet.", "moveCost":1.75, "fillColor":"#4a3f33", "offenseAdj":-3, "defenseAdj":-3, "noJump":true, "absorbs":true, "tracks":"dirt"},
 		// Sharp underfoot (Maynard, 12-23): a cut each step, for what isn't armored against it
 		"broken_obsidian":{"when":"obsidian_chips >= 5", "name":"Broken obsidian", "description":"Black glass broken to razor edges: each step cuts, but for good boots and armor.", "cuts":{"slashing":[0.5, 1.5]}, "fillColor":"#5e4c9c", "offenseAdj":-1, "defenseAdj":-1},
+		"sand_drift":   {"when":"sand >= 20", "name":"Drifted sand", "description":"Fine sand, blown into drifts. It gives underfoot.", "moveCost":1.5, "fillColor":"#a88a58", "offenseAdj":-1, "defenseAdj":-1},
 		"loose_stone":  {"when":"gravel >= 10", "name":"Loose stone", "description":"Rocks that shift underfoot.", "moveCost":1.5, "fillColor":"#4e4b47", "offenseAdj":-1, "defenseAdj":-1},
 		"frozen_floor": {"when":"ice > 0", "name":"Frozen floor", "description":"Rock under a crust of frost.", "icy":true, "fillColor":"#678", "offenseAdj":-1, "defenseAdj":-1},
 		// Spilled on bare ground (what a wound bleeds: see the bloodLoss rule; a creeper's is
@@ -257,6 +261,7 @@
 		"cave_floor":   {"when":"on_limestone", "name":"Cave floor", "description":"The rock floor of the caves.", "fillColor":"#46423e"},
 		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
 		"scoria_floor": {"when":"on_scoria", "name":"Scoria floor", "description":"Rough red rock, warm underfoot.", "fillColor":"#45302b"},
+		"eolian_floor": {"when":"on_eolianite", "name":"Sandstone floor", "description":"Sandstone swept bare, in long smooth ripples.", "fillColor":"#735a3e"},
 		"geode_floor":  {"when":"on_geode", "name":"Geode floor", "description":"Blue-gray rock, glittering where the light catches it.", "fillColor":"#425760"},
 		"obsidian_floor":{"when":"on_obsidian", "name":"Obsidian floor", "description":"Black glass, smooth and cold, your own shape dim in it.", "fillColor":"#393065"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
@@ -280,6 +285,7 @@
 	// js/hc/model/map/tile/CavernsCells.js: basinTop).
 	"surfaceMixes":{
 		"loose_stone":{"gravel":30},
+		"sand_drift":{"sand":60},
 		"broken_obsidian":{"obsidian_chips":10},
 		"mud":{"dirt":40, "water":8},
 		"ice":{"ice":30},
@@ -1187,6 +1193,34 @@
 			"name":"Broken glass bridge",
 			"description":"What's left of a span of black glass: its middle has fallen in. There's a jump in it.",
 			"overhang":true
+		},
+		
+		// The Eolian Caves' (Maynard, 12-23): pillars the wind has left, to stand behind when
+		// it blows (see js/hc/model/Gusts.js), and arches over the chasms
+		"sandstone_pillar":{
+			"type":"feature",
+			"name":"Sandstone pillar",
+			"description":"A pillar the wind has cut out of the rock, narrow in the waist. Stand behind it when a gust blows.",
+			"height":[2.6, 5],
+			"shape":"circle", "size":0.7, "taper":0.25,
+			"composition":"eolianite",
+			"hp":25,
+			"coverage":70,
+			"cover":6,
+			"moveCost":0,
+			"leaves":"loose_stone",
+			"fillColor":"#9a7850",
+			"borderColor":"#d8b07c"
+		},
+		"sandstone_arch":{
+			"extends":"stone_bridge",
+			"name":"Sandstone arch",
+			"description":"A span of rock the wind has cut the rest away from. There's nothing to hold on to.",
+			"composition":"eolianite",
+			"hp":50,
+			"deckLines":1,
+			"fillColor":"#8c6e4a",
+			"borderColor":"#c79a62"
 		},
 		
 		// The Crystal Caverns' (Maynard, 12-23): four that strike at what comes near (see

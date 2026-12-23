@@ -248,6 +248,7 @@
             this.objectives = (def?.objectives ?? []).map(o => pkg.goals.initialState(o));
             this.corePath = [[...this.origin]];
             this.initiativeTurn = null;
+            this.gust = null; // when it blows next, and where from: {at, from} (see Gusts.js)
         },
         
         // Methods /////////////////////////////////////////////////////////////

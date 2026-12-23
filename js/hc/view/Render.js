@@ -27,6 +27,8 @@
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
         UNARMED_ICON = 'hand-fist',           // and with no weapon in hand (see drawEffects)
         LEVEL_UP_RINGS = 3,
+        GUST_STREAKS = 90,           // a gust's streaks (see Gusts.js), and how far across what they blow over is, cells
+        GUST_ACROSS = 34,
         ENEMY_ARROW_SIZE = 0.75,     // an off-board enemy squad's arrow, of your core's
         ORIGIN_ARROW_SIZE = 0.75,    // and the map's origin's
         // The board as you see it, in pixels in from each edge of the canvas: the header
@@ -981,6 +983,38 @@
                 if (m.shape === 'cross') {
                     ctx.moveTo(0, -r); ctx.lineTo(0, r);
                 }
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+        
+        // A gust of wind (see Gusts.js), or the wind rising: streaks blowing over the ground
+        // you can see, as fast as it's strong (till gases can show it: Maynard, 12-23)
+        for (const f of game.effects) {
+            const w = f.gust, age = w ? (now - f.t0) / f.dur : -1;
+            if (age < 0 || age >= 1) continue;
+            const [ox, oy] = pkg.hex.center(0, 0), [tx, ty] = pkg.hex.center(...pkg.hex.dirs[w.to]),
+                ux = (tx - ox) / Math.hypot(tx - ox, ty - oy), uy = (ty - oy) / Math.hypot(tx - ox, ty - oy),
+                [fx, fy] = pkg.hex.center(f.x, f.y), far = w.strong ? 14 : 5, length = w.strong ? 1.6 : 0.8;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#eef4f2';
+            for (let i = 0; i < GUST_STREAKS; i++) {
+                // (Each its own place, start and pace, from its number)
+                const r = n => {
+                        const v = Math.sin((i + 1) * n) * 43758.5453;
+                        return v - Math.floor(v);
+                    },
+                    at = Math.min(1, Math.max(0, age * 1.5 - 0.5 * r(37.7))),
+                    along = (at - 0.5) * far, x = fx + (r(12.9) - 0.5) * GUST_ACROSS + ux * along, y = fy + (r(78.2) - 0.5) * GUST_ACROSS + uy * along,
+                    c = pkg.hex.cellAtWorld(x, y);
+                if (at <= 0 || at >= 1 || !inSight(c.x, c.y) || game.isWall(c.x, c.y)) continue;
+                const z = Math.min(cutZ(), V.pointZ(c.x, c.y) + 0.4 + r(5.3));
+                ctx.globalAlpha = (w.strong ? 0.6 : 0.35) * Math.sin(Math.PI * at);
+                ctx.lineWidth = Math.max(1, 0.035 * cam.size);
+                ctx.beginPath();
+                ctx.moveTo(...worldToScreen(x, y, z));
+                ctx.lineTo(...worldToScreen(x - ux * length, y - uy * length, z));
                 ctx.stroke();
             }
             ctx.restore();

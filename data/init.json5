@@ -85,6 +85,18 @@
 			"name":"Lower Obsidian Passages",
 			"description":"The deepest of the black glass, more chasm than floor in places. Something is waiting at the ends of it."
 		},{
+			"id":"eolian_caves_1",
+			"name":"Upper Eolian Caves",
+			"description":"Smooth, winding caves of sandstone, carved by the wind that still blows through them. Something leaps from ledge to ledge."
+		},{
+			"id":"eolian_caves_2",
+			"name":"Eolian Caves",
+			"description":"Round chambers with too many ways in, arches over chasms, and archers on the high ledges."
+		},{
+			"id":"eolian_caves_3",
+			"name":"Lower Eolian Caves",
+			"description":"The end of the way down. The wind comes from somewhere further on."
+		},{
 			"id":"crystal_caverns_1",
 			"name":"Upper Crystal Caverns",
 			"description":"Caverns that fall away in shelves to pools of orange acid. The brighter a crystal is, the nearer it is to striking."

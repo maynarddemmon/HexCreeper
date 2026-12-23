@@ -276,10 +276,10 @@
         },
         
         // Whether cell (x, y) can have a stalagmite or hole: it's in a cavern,
-        // not kept clear, and dry, and not a stream's bank (see isBank).
+        // not kept clear, and dry, and not a stream's bank (see isBank), nor a perch (see CavernsPerches.js).
         isCavernFloor: function(x, y, near) {
             const c = this.cellOf(x, y, near);
-            return c.cavern && !c.clear && !c.water && !this.isBank(x, y);
+            return c.cavern && !c.clear && !c.water && !this.isBank(x, y) && !this.perchAt(x + ',' + y);
         },
         
         // Whether cell (x, y) is a stream's bank (within a world unit of its bed: see
@@ -586,7 +586,7 @@
             const a = this.attrs,
                 valley = this.valley.get(x + ',' + y),
                 base = a.reliefHeight > 0 || a.reliefRoughness > 0 ? this.siteRelief(x, y) : 0;
-            if (!valley) return Math.round(base);
+            if (!valley) return Math.round(base) + this.perchAt(x + ',' + y);
             // (Drawn to a stream's line near it, all the way within a world unit of its bed:
             // see bedOf)
             const t = clamp(1 - (valley[1] - 1) / VALLEY, 0, 1), w = t * t * (3 - 2 * t);
