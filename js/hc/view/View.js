@@ -506,17 +506,22 @@
             
             /*  The pieces' tokens as they were drawn last, the last drawn on top (see
                 Render.js), for the pointer: [{p, through (the id of the bridge it was drawn
-                through, or null), x, y, r (its top, on the screen), fx, fy, fr (its foot)}]. */
+                through, or null), x, y, r (its top, on the screen), fx, fy, fr (its foot), at ([x, y],
+                the cell it's drawn on, fractional on its way)}]. */
             tokens:[],
             
             /*  The piece whose token's drawn at (sx, sy) on the screen, its top or its side,
-                or null. */
+                or null: not one drawn anywhere but where it is now (it's moved since, or is
+                on its way), so the cell there's what's under the pointer (a click where a
+                piece had just swapped from chose it, not the one there now: Maynard, 12-22). */
             tokenAt: (sx, sy) => {
                 for (let i = V.tokens.length - 1; i >= 0; i--) {
-                    const {p, x, y, r, fx, fy, fr} = V.tokens[i],
-                        // (The nearest point to it on the line from its foot to its top, and
-                        // how far round that it is)
-                        dx = x - fx, dy = y - fy, l2 = dx * dx + dy * dy,
+                    const {p, x, y, r, fx, fy, fr, at} = V.tokens[i];
+                    // (Drawn somewhere else)
+                    if (at[0] !== p.x || at[1] !== p.y) continue;
+                    // (The nearest point to it on the line from its foot to its top, and
+                    // how far round that it is)
+                    const dx = x - fx, dy = y - fy, l2 = dx * dx + dy * dy,
                         t = l2 ? mathMax(0, mathMin(1, ((sx - fx) * dx + (sy - fy) * dy) / l2)) : 1;
                     if (mathHypot(sx - fx - t * dx, sy - fy - t * dy) <= fr + (r - fr) * t) return p;
                 }

@@ -908,7 +908,7 @@
             ctx.restore();
             // (For the pointer: see View.tokenAt)
             const r = ps * tokenRadius(p);
-            V.tokens.push({p, through:through?.id ?? null, x:sx, y:sy, r, fx:sx + foot.dx, fy:sy + foot.dy, fr:r * foot.k});
+            V.tokens.push({p, through:through?.id ?? null, x:sx, y:sy, r, fx:sx + foot.dx, fy:sy + foot.dy, fr:r * foot.k, at:[place.x, place.y]});
             
             const fl = flashAt.get(game.key(p.x, p.y));
             if (fl) {

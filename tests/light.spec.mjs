@@ -153,3 +153,36 @@ test('a piece\'s token stands as tall as it is, leaning away from the middle of 
     expect(r.past).toBe(null);
     expect(r.prone).toBeLessThan(r.leans[0] / 2);
 });
+
+test('the pointer finds the cell, not a piece still drawn where it was, or on its way (Maynard, 12-22: a click after a swap chose the wrong one)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), out = {},
+            // The cell found at the middle of each of these
+            found = cells => cells.map(q => V.cellAt(...V.cellCenter(...q))).map(q => [q.x, q.y]),
+            both = [[0, 0], [1, 0]];
+        g.setGold(100);
+        g.playerPlace(1, 0, c);
+        g.playerWait();
+        V.follow(false);
+        V.panTo(...hc.hex.center(0, 0), false, 60);
+        V.stopPan();
+        V.render(performance.now());
+        out.before = found(both);
+        hc.cfg.ANIM.on = true;
+        g.motions = [];
+        out.swapped = g.playerSwap(c, g.pieceAt(1, 0));
+        // Not drawn again yet; then half way
+        out.stale = found(both);
+        const m = g.motions[0];
+        out.moving = !!m;
+        if (m) V.render(m.t0 + m.dur / 2);
+        out.half = found(both);
+        V.render(performance.now() + 60000);
+        out.after = found(both);
+        return out;
+    });
+    const cells = [[0, 0], [1, 0]];
+    expect(r).toEqual({before:cells, swapped:true, stale:cells, moving:true, half:cells, after:cells});
+});
