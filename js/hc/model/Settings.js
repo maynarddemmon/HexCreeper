@@ -315,8 +315,10 @@
             rnum('proneHeight', 0.05, 1, 0.01),
             // Knocked back (see Knockback.js): how many cells (rounded), of those its damage
             // type knocks (cells, rolled) and how much it weighs (kg, with what it carries),
+            // the chance (%) it stands firm instead, of its stats and how far it would go (cells),
             // and the chance (%) it ends up prone, of how many it went, and how far it fell (m)
             rexpr('knockBack', ['cells', 'weight']),
+            rexpr('knockResist', [...STAT_VARS, 'cells']),
             rexpr('knockProne', ['cells', 'drop']),
             rnum('crawlAPRecovery', 0, 1, 0.01),
             rexpr('standUpCost', STAT_VARS),

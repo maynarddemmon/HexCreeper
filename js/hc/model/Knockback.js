@@ -5,7 +5,10 @@
     or an attack, to anyone (see Combat.strike, Fixtures.fixtureEffect, Discharges.js).
     
     How far is the knockBack rule's, of cells (rolled) and weight (kg, with what it
-    carries), rounded: the heavy go less far, an ogre hardly at all. It goes as through the
+    carries), rounded: the heavy go less far, an ogre hardly at all. First it may stand firm
+    (Maynard, 12-23): the knockResist rule's chance (%), of its stats as they are now (its
+    strength and agility; see Needs.statVars) and cells, how far it would go, that it isn't
+    moved, nor knocked down. It goes as through the
     air: nothing on the way matters but where it comes down. What it can't go onto stops
     it (a wall, a piece, a fixture in the way, a climb up, too low a ceiling), after trying
     the way either side; a drop of more than a step, it falls, and stays where it lands,
@@ -38,6 +41,12 @@
             const n = Math.round(this.rule('knockBack', {cells:this.rollRange(...span), weight:this.weightOf(p)})) || 0,
                 way = n > 0 ? this.knockWay(p, from, n) : null;
             if (!way) return false;
+            const roll = rollD100(() => this.combatRoll()), chance = this.knockResistChance(p, n);
+            if (roll <= chance) {
+                this.fx(p.x, p.y, i18n('fx-stands-firm'), '--miss', {});
+                this.logCombat({kind:'stands-firm', a:this.whoOf(p), roll, chance});
+                return false;
+            }
             // (How many times anyone has been: the enemies' plans are made again then, see SquadAI)
             this.knocks = (this.knocks ?? 0) + 1;
             const {x, y, cells, drop, hole} = way,
@@ -62,6 +71,13 @@
             this.cutStep(p);
             this.steppedNear(p);
             return true;
+        },
+        
+        /*  How likely (%, whole, 0 to 100) piece p is to stand firm, about to be knocked cells
+            cells (see above). */
+        knockResistChance: function(p, cells) {
+            const n = Math.floor(this.rule('knockResist', {...this.statVars(p), cells}));
+            return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
         },
         
         /*  Where piece p goes, knocked n cells away from from (at random, if that's where it

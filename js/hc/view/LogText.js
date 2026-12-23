@@ -56,6 +56,7 @@
                 case 'discharge-miss': text = i18n('log-discharge-miss', d, lowerFirst(e.what), e.roll, e.chance); break;
                 case 'flares': text = i18n('log-flares', lowerFirst(e.what)); break;
                 case 'bursts': text = i18n('log-bursts', lowerFirst(e.what)); break;
+                case 'stands-firm': text = i18n('log-stands-firm', a, e.roll, e.chance); break;
                 case 'knocked':
                     text = e.height > 0 ? i18n(e.hp ? 'log-knocked-off' : 'log-knocked-off-unhurt', a, formatHeight(e.height), e.hp) :
                         i18n(e.cells === 1 ? 'log-knocked-one' : 'log-knocked', a, e.cells);

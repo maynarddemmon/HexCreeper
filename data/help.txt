@@ -127,7 +127,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Doors open as you step into them, unless barred or locked. Use opens, shuts and bars them. Barricades stand in the way until broken.
 - Bright crystals in the Crystal Caverns strike at whatever comes near, then go dark; how bright they are is how near they are to striking again. A violet one screams, a blue one throws lightning, an orange one spits acid. A red one flares when you step beside it, and bursts at the end of your next turn: get away from it, or leave something else beside it.
 - In the Crystal Caverns every chamber falls away in shelves to a pool of vitriol, an acid nearly as deadly as lava: keep off the edges. The ways across and the ramps down need no climbing. Orcs and ogres there aren't hurt by it, and come straight through.
-- A blast or a scream can knock you back, off a ledge or into a pit. It does the same to enemies.
+- A blast or a scream can knock you back, off a ledge or into a pit. It does the same to enemies. Strength and agility help you stand firm (tired, hungry or overloaded, you have less of both), and so does weight.
 - Broken obsidian (the Obsidian Passages) cuts whatever steps on it, unless its armor stops it. The crystals there brighten and fade as the turns go by. A bridge whose middle has fallen in has to be jumped, from what's left of it.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke.
 - Fonts hold holy water, which heals, critical wounds too.

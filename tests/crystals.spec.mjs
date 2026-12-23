@@ -151,7 +151,7 @@ test('knocked back: straight away, as far as rolled, stopped by a wall; off a le
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {}, at = p => [p.x, p.y],
             blow = (p, type, from = {x:0, y:0}) => g.knockBack(p, from, [{type, crit:0, dmg:3}]);
-        g.gameMap.rules.knockProne = '0';
+        g.gameMap.rules.knockProne = g.gameMap.rules.knockResist = '0';
         out.none = [blow(c, 'fire'), blow(c, 'slashing')];
         to(c, 1, 0);
         blow(c, 'sonic');
@@ -192,6 +192,37 @@ test('knocked back: straight away, as far as rolled, stopped by a wall; off a le
     expect(r.ledge).toEqual([[2, 0], 6, true, [['knocked', 4, 6], ['knocked-down', null, null]]]);
     expect(r.ogre).toEqual([false, [-1, 0]]);
     expect(r.hole).toEqual([true, false]);
+});
+
+test('it may stand firm, by its strength and agility, less the further it would go: then it isn\'t moved or knocked down', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            chance = (str, agl, cells) => {
+                Object.assign(c.stats, {str, agl});
+                return g.knockResistChance(c, cells);
+            };
+        // (Its own stats, without what its needs add)
+        g.statVars = p => ({level:p.level, ...p.stats});
+        out.chances = [[10, 10, 1], [10, 10, 3], [16, 16, 1], [1, 1, 3], [40, 40, 1]].map(a => chance(...a));
+        // (At 10 and 10, a shove of one hex: about 4 in 10 stand)
+        Object.assign(c.stats, {str:10, agl:10});
+        g.gameMap.rules.knockProne = '100';
+        let stood = 0, bad = 0;
+        for (let i = 0; i < 400; i++) {
+            to(c, 1, 0);
+            g.standUp(c);
+            const moved = g.knockBack(c, {x:0, y:0}, [{type:'sonic', crit:0, dmg:3}]), log = g.combatLog.at(-1).kind;
+            if (!moved) stood++;
+            if (moved ? c.x !== 2 || !g.isProne(c) : c.x !== 1 || g.isProne(c) || log !== 'stands-firm') bad++;
+        }
+        out.stood = stood / 400;
+        out.bad = bad;
+        return out;
+    });
+    expect(r.chances).toEqual([40, 20, 70, 0, 95]);
+    expect(r.stood).toBeGreaterThan(0.32);
+    expect(r.stood).toBeLessThan(0.48);
+    expect(r.bad).toBe(0);
 });
 
 test('they\'re kept off: by the ways your pieces go by themselves, and by the enemies, who leave one that\'s flaring; and saved as they are', async ({page}) => {

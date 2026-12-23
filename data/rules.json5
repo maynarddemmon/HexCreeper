@@ -478,9 +478,13 @@
 		
 		// Knocked back (see js/hc/model/Knockback.js; Maynard, 12-23): how many cells a piece
 		// goes, rounded, of those its damage type knocks (below: "knock"; cells, rolled) and
-		// how much it weighs with what it carries (kg: a human about 75, an ogre some 280), and
+		// how much it weighs with what it carries (kg: a human about 75, an ogre some 280); the
+		// chance (%) it stands firm instead, not moved or knocked down, of its strength and
+		// agility, less the further it would go (at 10 and 10, 40% against 1 cell and 20% against
+		// 3; at 16 and 16, 70% and 50%); and
 		// the chance (%) it ends up prone, of the cells it went and how far it fell (m).
 		"knockBack":"cells * min(1, 100 / weight)",
+		"knockResist":"min(95, 2.5 * (str + agl) - 10 * cells)",
 		"knockProne":"25 + 10 * cells + 15 * drop",
 		
 		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
