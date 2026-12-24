@@ -59,7 +59,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg','hc.parseBurnable');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
-        'hc.parseDischarge','hc.parseBlows','hc.parseLifts','hc.Parts','hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
+        'hc.parseDischarge','hc.parseBlows','hc.parseLifts','hc.signs','hc.Parts','hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
     );
     
     // Map
@@ -180,6 +180,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Knockback.js').provides('hc.Knockback').requires('hc.hex','hc.Damage');
     file(MODEL_ROOT + 'Lamps.js').provides('hc.Lamps','hc.parseBurns').requires('hc.check');
     file(MODEL_ROOT + 'Gusts.js').provides('hc.Gusts','hc.parseGusts').requires('hc.hex','hc.TERRAIN_STEPS_PER_METER');
+    file(MODEL_ROOT + 'Signs.js').provides('hc.signs','hc.Signs').requires('hc.check');
     file(MODEL_ROOT + 'Winds.js').provides('hc.Winds','hc.parseBlows','hc.parseLifts').requires('hc.hex','hc.check');
     file(MODEL_ROOT + 'Discharges.js').provides('hc.Discharges','hc.parseDischarge').requires('hc.check','hc.Damage','hc.Schedule');
     file(MODEL_ROOT + 'Harms.js').provides('hc.Harms').requires('hc.Damage','hc.attrs','hc.STAT_VARS');
@@ -197,7 +198,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
     file(MODEL_ROOT + 'Spawners.js').provides('hc.Spawners').requires('hc.LocalizedSpawnGenerator');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Risks','hc.Durability','hc.Repair','hc.Prayer','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Signs','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Risks','hc.Durability','hc.Repair','hc.Prayer','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Formation','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.NEEDS','hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS'
     );

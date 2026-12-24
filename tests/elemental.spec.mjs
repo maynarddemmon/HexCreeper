@@ -221,11 +221,13 @@ test('the AI howls as it comes, and strikes or moves with the rest of its points
 
 test('the necklace, helm and boots in the store: 3 resistance to acid, sonic or shock, the helm and boots armored as the plain ones', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), store = g.makeFixture(1, 0, 'store_counter');
+        const g = hc.app.game, c = g.getPlayerCore(),
+            // (Each at the shop for its kind: Maynard, 12-24)
+            stock = ['store_counter', 'blacksmith_counter', 'leather_counter'].flatMap(k => g.makeFixture(1, 0, k).inventory.items);
         c.ap = 900;
         c.stats.str = 14;
         return ['necklace_of_acid_resistance', 'helm_of_sonic_resistance', 'boots_of_shock_resistance'].map((id, i) => {
-            const it = store.inventory.items.find(s => s.kind === id), type = ['acid', 'sonic', 'shock'][i], price = it && g.tradePrice(c, it, 1, 'buy'),
+            const it = stock.find(s => s.kind === id), type = ['acid', 'sonic', 'shock'][i], price = it && g.tradePrice(c, it, 1, 'buy'),
                 plain = [null, 'iron_helm', 'leather_boots'][i], armor = k => k && JSON.stringify(hc.items.get(k).equip.armor);
             const mine = g.makeItem(id);
             c.inventory.items.push(mine);

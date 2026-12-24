@@ -295,6 +295,11 @@ GDIRS = [(1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1)]   # the game's ways
 # Wormwood, along the road south-east to the chasm (Maynard, 12-23): (row, column)
 WORMWOOD = [(71, 60), (73, 60), (75, 65), (76, 64), (78, 69), (80, 69), (81, 73), (82, 72)]
 APOTHECARY = 3        # which of the houses is it (see main): the one north-east of the store
+LEATHER = 2           # ...and the leather shop: the one north-west of the smithy (Maynard, 12-24)
+# The signpost at the edge of the square, by the bridge (Maynard, 12-24): (row, column), and its signs
+SIGNPOST = (65, 46)
+SIGNS = [{'text': 'cave', 'orientation': 'n', 'height': 2.2}, {'text': 'undercroft', 'orientation': 'ne', 'height': 1.9},
+         {'text': 'lake', 'orientation': 'ene', 'height': 1.6}]
 SQUARE_RADIUS = 3.2   # the town square's size (world units, about)
 CAVE_PATH_BENDS = [(0.3, 3.5), (0.62, -3.5)]   # the points the path to the cave mouth goes by: how far along, how far to one side
 PATH_WANDER = 6.0     # how much dearer a path's step out of the town can be, by where it is (so paths wind)
@@ -854,13 +859,17 @@ def main(out):
     store = buildings[0]
     for k in square:
         cells[k]['h'] = store['level']
-    place(tx + 8, ty - 4, 5, 6, middle('F'), 'smithy', sq)
+    # (The blacksmith's counter by its forge: Maynard, 12-24)
+    smithy = lambda r0, c0, h, w, door, f: [*middle('F')(r0, c0, h, w, door, f), (r0 + 1, c0 + w // 2, 'B')]
+    place(tx + 8, ty - 4, 5, 6, smithy, 'smithy', sq)
     place(tx - 2, ty + 6, 4, 5, middle('O'), 'shrine', sq)
     for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
                                   (tx + 6, ty + 11), (tx - 8, ty + 10), (tx + 13, ty - 9), (tx - 14, ty - 5)]):
-        # (The one north-east of the store is the apothecary: Maynard, 12-23. Its counter is in
-        # the back row, clear of the door)
-        place(hx, hy, 4, 5, (lambda r0, c0, h, w, door, f: [(r0 + 1, c0 + w // 2, 'A')]) if i == APOTHECARY else lambda *a: [],
+        # (The one north-east of the store is the apothecary: Maynard, 12-23; and the one
+        # north-west of the smithy the leather shop: 12-24. Their counters are in the back row,
+        # clear of the door)
+        counter = {APOTHECARY: 'A', LEATHER: 'H'}.get(i)
+        place(hx, hy, 4, 5, (lambda r0, c0, h, w, door, f: [(r0 + 1, c0 + w // 2, counter)]) if counter else lambda *a: [],
               'house %d' % (i + 1), sq)
     stair['by'] = undercroft_stair(['shrine', 'smithy'] + ['house %d' % i for i in range(1, 9)])
     print('undercroft stair by the', stair['by'], file=sys.stderr)
@@ -1054,6 +1063,9 @@ def main(out):
         'I': ({'solid': 'path', 'fixture': 'fire_pit', 'chance': 100}, 'the fire in the middle of the square, that\'s never let go out'),
         'Y': ({'fixture': 'wormwood_patch', 'chance': 100}, 'wormwood, along the road south-east to the chasm'),
         'A': ({'solid': 'stone_wall', 'fixture': 'apothecary_counter', 'chance': 100}, 'the apothecary\'s counter'),
+        'B': ({'solid': 'stone_wall', 'fixture': 'blacksmith_counter', 'chance': 100}, 'the blacksmith\'s counter, in the smithy'),
+        'H': ({'solid': 'stone_wall', 'fixture': 'leather_counter', 'chance': 100}, 'the leather shop\'s counter'),
+        '!': ({'fixture': 'signpost', 'chance': 100, 'signs': SIGNS}, 'the signpost at the edge of the square, by the bridge'),
         'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
         'O': ({'solid': 'stone_wall', 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
         'X': ({'hole': 'chasm', 'stream': 'river'}, 'the chasm: where the river runs out'),
@@ -1173,6 +1185,10 @@ def main(out):
             grid[k] = 'Y'
         else:
             print('wormwood left out, on', grid[k], k, file=sys.stderr)
+    if grid[SIGNPOST] in 'tfT.':
+        grid[SIGNPOST] = '!'
+    else:
+        print('the signpost left out, on', grid[SIGNPOST], file=sys.stderr)
     # The canyon (Maynard, 12-11): a stone bridge across it, high over where the river
     # starts, from a landing cut in the rock on either side; and a trail up to each, from
     # the cove in front of the cave mouth and from the forest, rising evenly, no more than a

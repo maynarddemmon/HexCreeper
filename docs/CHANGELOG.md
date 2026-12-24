@@ -2,6 +2,11 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-24
+
+- **A blacksmith and a leather shop in the town** (Maynard, 12-24). The blacksmith, by the forge, sells the metal weapons and armor: what the general store had of them, and long swords, greatswords, pikes, iron helms, chain shirts, pickaxes and sledgehammers besides. The leather shop, in the building north-west of it, sells leather armor, gloves, boots and belts. The general store no longer has any of it; it keeps the wooden weapons and shield, bows, slings and ammunition, cloth, packs, pouches and sheaths.
+- **Signposts** (Maynard, 12-24): a tall pole with signs on it, any number, each with its text (100 characters at the most), the way it points (twelve of them), its height on the pole and its color. Pointed at, what each says shows past its end, in bold, in its color. One stands at the edge of the town's square, by the bridge: cave, undercroft, lake.
+
 ## 2026-12-23
 
 - **The Wind Caverns and the Lower Wind Caverns** (Maynard, 12-23), below the Upper: wider shafts, less to stand on, more wind. From the second on some updrafts are fitful: they blow 5 turns and stop for 3, their rings fading the turn before; in the last, gusts throw you two hexes. (The last is to be mostly built by hand later, with its boss.)

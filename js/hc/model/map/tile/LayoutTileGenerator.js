@@ -200,8 +200,7 @@
                     const rng = this.rngAt(k, seed);
                     if (e.jitter) rng();
                     if (!(rng() * 100 < e.chance)) continue;
-                    const f = this.mapCells.newFixture(x, y, e.fixture, rng, FIXTURE_FEATURE,
-                        e.facing === undefined ? null : {facing:e.facing});
+                    const f = this.mapCells.newFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, pkg.layoutKit.ownOf(e));
                     out.set(pkg.cellKey(f.x, f.y), {f, json:JSON.stringify(f)});
                 }
                 this._laidFixtures = {seed, out};

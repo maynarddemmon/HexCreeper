@@ -23,6 +23,7 @@
                 fixture  a fixture of this kind on it, on chance % of them (100 if not
                          given), facing this way (0 to 5, an orientable one's; at random if
                          not given)
+                signs    what its fixture's signs say, a signpost's (see Signs.js)
                 place    a place by this name is here (where its file's bridges,
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
@@ -59,15 +60,19 @@
         HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'start',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'place', 'start',
             'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
         PLACED_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'place', 'entrance',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'place', 'entrance',
             'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
         ],
         WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
         AGGRO = [8, 12], // ...and how far from it one of your pieces can be for it to go after it
+        
+        // (See ownOf, below)
+        ownOf = e => e.facing === undefined && !e.signs ? null :
+            {...e.facing === undefined ? {} : {facing:e.facing}, ...e.signs ? {signs:structuredClone(e.signs)} : {}},
         
         // A whole number of cells, or [min, max], as [min, max]; or null if it isn't.
         spanOf = v => Number.isInteger(v) && v >= 0 ? [v, v] :
@@ -111,6 +116,13 @@
             }
             if (e.place !== undefined && !(typeof e.place === 'string' && !!e.place)) bad('place', 'should be a name');
             let extra = {};
+            if (e.signs !== undefined) {
+                if (typeof e.fixture !== 'string' || !pkg.fixtures.get(e.fixture)?.signs) {
+                    bad('signs', 'needs a fixture that has signs (a signpost)');
+                } else {
+                    extra.signs = pkg.signs.parse(e.signs, why => bad('signs', why));
+                }
+            }
             if (placed) {
                 if (e.place?.includes?.('/')) bad('place', 'can\'t have a "/" in it');
                 if (e.entrance !== undefined && !(typeof e.entrance === 'boolean' && !e.wall && !e.hole)) {
@@ -357,13 +369,17 @@
                     top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
                 if (terrain && (top || e.solid)) cells.setGround(x, y, e.solid ?? null, top);
                 if (fixture && e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
-                    const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, e.facing === undefined ? null : {facing:e.facing});
+                    const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, ownOf(e));
                     // (Its own contents and lock: see above)
                     if (e.contents) cells.fillFixture(f, e.contents, rng);
                     if (e.locked !== undefined) cells.lockFixture(f, e.locked, rng);
                 }
             }
         },
+        
+        /*  What entry e gives its fixture of its own (see Fixtures.makeFixture): the way it
+            faces, and its signs; null for nothing. */
+        ownOf,
         
         /*  How high open ground is made by entry e, in steps, before any jitter (0 for a wall
             or a hole). */

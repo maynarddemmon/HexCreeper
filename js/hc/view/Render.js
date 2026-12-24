@@ -25,6 +25,10 @@
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
+        // What a sign says (see drawSigns): its text's size (px), at the least and the most, how
+        // many characters wide it is before it goes on to another line, how far out from its
+        // pole its board ends (world units: RenderGL's SIGN), and how far past that it starts (px)
+        SIGN_TEXT = {LEAST:14, MOST:22, WIDE:26, FROM:0.56, GAP:6},
         COOKING_ICON = 'cooking-pot',         // over food on a fire (see drawFood)
         UNARMED_ICON = 'hand-fist',           // and with no weapon in hand (see drawEffects)
         LEVEL_UP_RINGS = 3,
@@ -433,6 +437,7 @@
         drawWindows(now);
         drawCrossings();
         drawFood();
+        drawSigns();
         drawOverlays();
         drawIndicators();
         // (The tooltip of the icon under the pointer, as drawn now: see GameView)
@@ -1339,6 +1344,61 @@
             }
             ctx.restore();
         }
+    };
+    
+    /*  What the signs on the fixture under the pointer say (Maynard, 12-24: see
+        Signs.js), each from the end of its board on, the way it points, bold and in its color,
+        outlined to stand out from what's under it; those that would overlap, moved up and
+        down apart. */
+    const drawSigns = () => {
+        const f = V.hover && game.seenFixtureAt(V.hover.x, V.hover.y),
+            signs = f ? game.signsOf(f) : [];
+        if (!signs.length) return;
+        const at = V.portalFrom?.get(game.key(f.x, f.y)) ?? [f.x, f.y],
+            [wx, wy] = pkg.hex.center(...at), ground = V.pointZ(f.x, f.y),
+            size = clamp(cam.size * 0.3, SIGN_TEXT.LEAST, SIGN_TEXT.MOST), high = size * 1.2;
+        ctx.save();
+        ctx.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(3, size * 0.25);
+        // (Each one's lines, and the box round them: its middle, x and y, and half its size)
+        const texts = signs.map(s => {
+            const [ux, uy] = pkg.signs.wayOf(s.orientation), side = Math.round(ux * 2) && Math.sign(ux), lines = [''];
+            for (const word of s.text.split(/\s+/)) {
+                const last = lines.length - 1, joined = lines[last] ? lines[last] + ' ' + word : word;
+                if (lines[last] && joined.length > SIGN_TEXT.WIDE) lines.push(word); else lines[last] = joined;
+            }
+            const [sx, sy] = worldToScreen(wx + SIGN_TEXT.FROM * ux, wy + SIGN_TEXT.FROM * uy, ground + s.height),
+                w = Math.max(...lines.map(line => ctx.measureText(line).width)) / 2 + 3, h = lines.length * high / 2;
+            return {s, lines, w, h, x:sx + ux * SIGN_TEXT.GAP + side * w, y:sy + uy * SIGN_TEXT.GAP + (side ? 0 : Math.sign(uy) * h)};
+        }).sort((a, b) => a.y - b.y || b.s.height - a.s.height); // (from the top down)
+        for (let n = 0, moved = true; moved && n < 50; n++) {
+            moved = false;
+            texts.forEach((a, i) => {
+                for (const b of texts.slice(i + 1)) {
+                    const over = a.h + b.h - (b.y - a.y);
+                    if (Math.abs(a.x - b.x) >= a.w + b.w || over <= 0.5) continue;
+                    a.y -= over / 2;
+                    b.y += over / 2;
+                    moved = true;
+                }
+            });
+        }
+        for (const {s, lines, w, h, x, y} of texts) {
+            const color = pkg.renderKit.dataColor(s.color, '--text'), [r, g, b] = pkg.renderKit.rgbaOf(color),
+                // (On the board, all of it)
+                tx = clamp(x, w, Math.max(w, V.W - w)), ty = clamp(y, h, Math.max(h, V.H - h));
+            ctx.strokeStyle = 0.3 * r + 0.59 * g + 0.11 * b > 110 ? '#000c' : '#fffc';
+            ctx.fillStyle = color;
+            lines.forEach((line, i) => {
+                const ly = ty + (i - (lines.length - 1) / 2) * high;
+                ctx.strokeText(line, tx, ly);
+                ctx.fillText(line, tx, ly);
+            });
+        }
+        ctx.restore();
     };
     
     /*  The off-screen indicators (see below). */

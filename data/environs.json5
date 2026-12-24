@@ -431,6 +431,12 @@
 	//     "lasts" turns (1 if not given) of each so many, each one its own (a steam vent), a
 	//     little of it the turn before. With "upTo":n, only what makes it n % there, and it's
 	//     that from the start (a fire that's never let go out).
+	//   signs: [{"text", "orientation", "height", "color"}, ...]: a post with signs on it, each
+	//     100 characters or so at the most, sticking out one of twelve ways (e, ene, ne, n, nw,
+	//     wnw, w, wsw, sw, s, se, ese: "ne" if not given), its top height meters up (2 if not
+	//     given), of any CSS color ("white" if not given). It's as tall as the tallest, and what
+	//     they say is shown when it's pointed at. Each one's own go with it, in a layout's legend or a
+	//     map file's "fixtures" (see js/hc/model/Signs.js); [], none but those.
 	//   blows: {"push":n}: a steady wind, blowing the way it faces ("orientable":true), that
 	//     pushes what ends a turn in it n hexes (1 if not given); lifts: {"every":[on, off]}: an
 	//     updraft, over a hole, that holds up what's on it for a turn, always blowing, or with
@@ -854,7 +860,6 @@
 				{"kind":"rag", "count":[3, 6]},
 				{"kind":"belt_pouch", "count":[1, 2]},
 				// (What's worn to carry things in: Maynard, 12-15)
-				{"kind":"leather_belt", "count":[1, 2]},
 				{"kind":"breeches", "count":[1, 2]},
 				{"kind":"robe", "chance":50},
 				{"kind":"backpack"},
@@ -867,17 +872,12 @@
 				{"kind":"arrow", "count":[10, 20]},
 				{"kind":"crossbow", "chance":50},
 				{"kind":"bolt", "count":[10, 20]},
-				{"kind":"dart", "count":[5, 10]},
-				{"kind":"dagger", "count":[1, 2]},
-				{"kind":"short_sword"},
+				// (What's metal is at the blacksmith's, and leather armor and clothing at the
+				// leather shop: Maynard, 12-24)
 				{"kind":"club"},
-				{"kind":"spear"},
 				{"kind":"sling"},
 				{"kind":"short_bow", "chance":50},
 				{"kind":"wooden_shield"},
-				{"kind":"leather_armor"},
-				{"kind":"leather_gloves"},
-				{"kind":"leather_boots"},
 				{"kind":"crampons"},
 				{"kind":"lantern", "count":[1, 2], "contents":[{"kind":"oil", "count":500}]},
 				// (Fire: Maynard, 12-23)
@@ -897,8 +897,6 @@
 				{"kind":"ring_of_ice"},
 				// (Maynard, 12-23: for the crystal caverns)
 				{"kind":"necklace_of_acid_resistance"},
-				{"kind":"helm_of_sonic_resistance"},
-				{"kind":"boots_of_shock_resistance"},
 				{"kind":"weaponsmith_kit"},
 				{"kind":"armorsmith_kit"},
 				{"kind":"tinker_kit"}
@@ -909,6 +907,67 @@
 			},
 			"fillColor":"#8a6a44",
 			"borderColor":"#4a3420"
+		},
+		
+		// Metal armor and weapons (Maynard, 12-24), by the forge
+		"blacksmith_counter":{
+			"type":"feature",
+			"name":"Blacksmith",
+			"description":"A blacksmith's counter, scarred and black with soot: blades, spears, helms and mail. Buy and sell here (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"oakwood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"dagger", "count":[1, 3]},
+				{"kind":"dart", "count":[5, 10]},
+				{"kind":"short_sword", "count":[1, 2]},
+				{"kind":"long_sword"},
+				{"kind":"greatsword", "chance":50},
+				{"kind":"spear", "count":[1, 2]},
+				{"kind":"pike", "chance":50},
+				{"kind":"sledgehammer", "chance":50},
+				{"kind":"pickaxe", "chance":50},
+				{"kind":"iron_helm"},
+				{"kind":"chain_shirt"},
+				{"kind":"helm_of_sonic_resistance"}
+			],
+			"shop":{
+				"restock":500,
+				"buys":["weapon", "armor", "ammo"]
+			},
+			"fillColor":"#5b5f66",
+			"borderColor":"#2c2f35"
+		},
+		
+		// Leather armor and clothing (Maynard, 12-24)
+		"leather_counter":{
+			"type":"feature",
+			"name":"Leather shop",
+			"description":"A leatherworker's counter, hides hung behind it: armor, gloves, boots and belts. Buy and sell here (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"leather_armor", "count":[1, 2]},
+				{"kind":"leather_gloves", "count":[1, 2]},
+				{"kind":"leather_boots", "count":[1, 2]},
+				{"kind":"leather_belt", "count":[2, 4]},
+				{"kind":"boots_of_shock_resistance"}
+			],
+			"shop":{
+				"restock":500,
+				"buys":["armor", "clothing"]
+			},
+			"fillColor":"#8a5a3a",
+			"borderColor":"#4a2d1a"
 		},
 		
 		// Medicine (Maynard, 12-23: "anything medical related that's more complex than a bandage
@@ -938,6 +997,23 @@
 			},
 			"fillColor":"#6f7f5a",
 			"borderColor":"#35422c"
+		},
+		
+		// A pole with signs on it (Maynard, 12-24): each one's own, from its map's file
+		"signpost":{
+			"type":"feature",
+			"name":"Signpost",
+			"description":"A tall pole with boards nailed to it, pointing the way.",
+			"height":2,
+			"shape":"circle", "size":0.12,
+			"composition":"oakwood",
+			"hp":12,
+			"coverage":5,
+			"defense":0,
+			"moveCost":0,
+			"signs":[],
+			"fillColor":"#7a5c3e",
+			"borderColor":"#4a3724"
 		},
 		
 		// What grows (to harvest: see "harvest" above)

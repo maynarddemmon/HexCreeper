@@ -163,6 +163,62 @@ test('the apothecary, in the building north-east of the general store: its count
         steps:2, buys:['medical', 'drink'], core:'town'});
 });
 
+test('the blacksmith, by the forge, has the metal armor and weapons, the leather shop, in the building north-west of it, the leather; the general store none of them; each counter\'s reached from its door (Maynard, 12-24)', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await inTown(page, g => {
+        const map = g.gameMap, all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)), of = kind => all.filter(f => f.subtype === kind),
+            [smith, leather, store, forge] = ['blacksmith_counter', 'leather_counter', 'store_counter', 'forge'].map(k => of(k)[0]),
+            kinds = f => hc.fixtures.get(f.subtype).contents.map(c => c.kind),
+            made = (list, ...materials) => list.filter(k => materials.includes(hc.items.get(k).material)),
+            arms = list => list.filter(k => ['weapon', 'armor', 'clothing'].includes(hc.items.get(k).category)),
+            METAL = ['steel', 'iron', 'bronze'], [sx, sy] = hc.hex.center(smith.x, smith.y), [lx, ly] = hc.hex.center(leather.x, leather.y),
+            // (On foot from where you start, through its door)
+            core = g.getPlayerCore(), seen = new Set([g.key(core.x, core.y)]), queue = [[core.x, core.y]];
+        for (const [x, y] of queue) {
+            for (const [nx, ny] of g.neighbors(x, y)) {
+                const k = g.key(nx, ny), f = map.fixtures.get(k);
+                if (seen.has(k) || !(g.isOpen(nx, ny) || f?.subtype === 'town_door') || seen.size > 6000) continue;
+                seen.add(k);
+                queue.push([nx, ny]);
+            }
+        }
+        return {
+            one:[of('blacksmith_counter').length, of('leather_counter').length], byForge:g.cellDist(smith, forge), way:[lx < sx, ly < sy, g.cellDist(smith, leather) < 16],
+            reached:[smith, leather].map(f => g.neighbors(f.x, f.y).some(([x, y]) => seen.has(g.key(x, y)))),
+            smith:kinds(smith).every(k => METAL.includes(hc.items.get(k).material) || ['spear', 'pike'].includes(k)),
+            has:['dagger', 'short_sword', 'long_sword', 'spear', 'iron_helm', 'chain_shirt'].every(k => kinds(smith).includes(k)),
+            leather:kinds(leather).every(k => hc.items.get(k).material === 'leather'), hides:['leather_armor', 'leather_gloves', 'leather_boots', 'leather_belt'].every(k => kinds(leather).includes(k)),
+            store:[made(arms(kinds(store)), ...METAL), made(arms(kinds(store)), 'leather').filter(k => hc.items.get(k).category !== 'weapon'), kinds(store).includes('spear')]
+        };
+    });
+    expect(r).toEqual({one:[1, 1], byForge:1, way:[true, true, true], reached:[true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
+});
+
+test('a signpost at the edge of the square, by the bridge: the cave, the undercroft and the lake, each the way it is (Maynard, 12-24)', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await inTown(page, (g, town) => {
+        const map = g.gameMap, all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)), posts = all.filter(f => f.subtype === 'signpost'), [post] = posts,
+            at = (x, y) => hc.hex.center(x, y), [px, py] = at(post.x, post.y), pit = all.find(f => f.subtype === 'fire_pit'),
+            lake = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && g.cellDist(t, post) > 15 && at(t.x, t.y)[0] > px + 15 && t.mix && Object.keys(t.mix).includes('water')),
+            mean = list => list.reduce(([a, b], [x, y]) => [a + x / list.length, b + y / list.length], [0, 0]),
+            under = g.world.bridges.byId.get('town/undercroft').cells[0], cave = town.front[0],
+            to = {cave:at(...cave), undercroft:at(under.x, under.y), ...lake.length ? {lake:mean(lake.map(t => at(t.x, t.y)))} : {}};
+        return {
+            posts:posts.length, path:g.neighbors(post.x, post.y).some(([x, y]) => g.surfaceAt(x, y)?.id === 'dirt_path'), square:g.cellDist(post, pit) <= 6,
+            bridge:Math.min(...all.filter(f => f.subtype === 'wooden_bridge').map(f => g.cellDist(f, post))) <= 4,
+            signs:g.signsOf(post).map(s => [s.text, s.orientation]),
+            // (No more than half way to the next way round, or a little)
+            off:g.signsOf(post).filter(s => to[s.text]).map(s => {
+                const [ux, uy] = hc.signs.wayOf(s.orientation), [x, y] = to[s.text], l = Math.hypot(x - px, y - py);
+                return ((x - px) * ux + (y - py) * uy) / l > Math.cos(Math.PI / 9);
+            })
+        };
+    });
+    expect(r).toMatchObject({posts:1, path:true, square:true, bridge:true, signs:[['cave', 'n'], ['undercroft', 'ne'], ['lake', 'ene']]});
+    expect(r.off.every(Boolean)).toBe(true);
+    expect(r.off.length).toBeGreaterThan(1);
+});
+
 test('a fire in the middle of the square, that never goes out, hot enough to cook on and not to spread; wormwood along the road to the chasm (Maynard, 12-23)', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await inTown(page, g => {

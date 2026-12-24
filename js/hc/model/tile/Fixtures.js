@@ -138,6 +138,9 @@
       refilled").
     - blows: {"push":n}: a steady wind, blowing the way it faces (it must be orientable), and
       lifts: {"every":[on, off]}: an updraft, over a hole (Maynard, 12-23): see Winds.js.
+    - signs: [{"text", "orientation", "height", "color"}]: it's a post with signs on it
+      (Maynard, 12-24), these, or each fixture's own in their place ([]: only those); it's as
+      tall as the tallest: see Signs.js.
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
     - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
@@ -488,6 +491,7 @@
                     emits:parseEmits(e.emits),
                     blows:pkg.parseBlows(e.blows),
                     lifts:pkg.parseLifts(e.lifts),
+                    signs:e.signs === undefined ? null : pkg.signs.parse(e.signs) ?? undefined,
                     holds:parseHolds(e.holds),
                     offerings:parseOfferings(e.offerings),
                     portal:parsePortal(e.portal),
@@ -559,6 +563,8 @@
                     ['blows', own.blows !== undefined, 'should be {push (hexes, 1 or more)}'],
                     ['blows', !own.blows || own.orientable, 'should be on something orientable'],
                     ['lifts', own.lifts !== undefined, 'should be {every ([on, off], turns)}, or {}'],
+                    ['signs', own.signs !== undefined, 'should be a list of {text, orientation (' + pkg.signs.ORIENTATIONS.join(', ') +
+                        '), height (meters), color}, or []'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
                     ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
@@ -615,7 +621,8 @@
         drain's own (see spring, drain), as {fixture, place, own:{buffer, rate}}; with
         "facing" (0 to 5, an index into hex.dirs), the way it faces, any kind's (Maynard,
         12-22, for the altars; without it, one that's orientable faces a way at random, and
-        one that isn't is drawn along the walls round it: see RenderCells.axisOf). One that
+        one that isn't is drawn along the walls round it: see RenderCells.axisOf); with "signs",
+        a signpost's own (Maynard, 12-24: see Signs.js). One that
         doesn't make sense (a kind that isn't known) is left out, with a warning (where
         says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
@@ -635,7 +642,8 @@
                     (f.to === undefined || (!!kind.portal && pkg.isObj(f.to) && typeof f.to.map === 'string' &&
                         !!f.to.map && typeof f.to.place === 'string' && !!f.to.place)) &&
                     (f.sanctified === undefined || (!!kind.portal && typeof f.sanctified === 'boolean')) &&
-                    (f.facing === undefined || (Number.isInteger(f.facing) && f.facing >= 0 && f.facing <= 5));
+                    (f.facing === undefined || (Number.isInteger(f.facing) && f.facing >= 0 && f.facing <= 5)) &&
+                    (f.signs === undefined || (!!kind.signs && !!pkg.signs.parse(f.signs, why => console.warn(where, 'signs', why))));
             if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
             return ok;
         }).map(f => {
@@ -644,7 +652,8 @@
             const own = {
                 ...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate},
                 ...f.god === undefined ? {} : {god:f.god}, ...f.to === undefined ? {} : {to:{map:f.to.map, place:f.to.place}},
-                ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}, ...f.facing === undefined ? {} : {facing:f.facing}
+                ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}, ...f.facing === undefined ? {} : {facing:f.facing},
+                ...f.signs === undefined ? {} : {signs:pkg.signs.parse(f.signs)}
             };
             return {fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {}};
         });
@@ -773,7 +782,7 @@
         },
         
         /*  How tall fixture f stands, meters: its own height, or its kind's (see height). */
-        fixtureHeight: function(f) {return f.height ?? this.fixtureType(f).height;},
+        fixtureHeight: function(f) {return this.postHeight(f) ?? f.height ?? this.fixtureType(f).height;},
         
         // ---- Features: in the way, seen through, broken ----
         
@@ -923,7 +932,7 @@
         fixtureDescription: function(f) {
             const kind = this.fixtureType(f),
                 vars = {...kind.state, ...f.state, hp:f.hp ?? 0};
-            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text).concat(this.windWords(f));
+            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text).concat(this.windWords(f), this.signWords(f));
         },
         
         /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS

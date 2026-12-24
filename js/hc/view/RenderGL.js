@@ -119,6 +119,9 @@
         WIND = {STREAKS:2, LONG:1.15, PACE:0.55, LOW:0.15, HIGH:1.1, DENSE:0.42, COLOR:[0.9, 0.95, 0.97],
             RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5,
             SHAFT:6, SHAFT_TO:3.4, SHAFT_WIDE:[0.95, 0.6], SHAFT_PACE:0.28, SHAFT_BRIGHT:0.36, UP:[0.72, 0.95, 0.78], DOWN:[0.62, 0.74, 1], AS_STREAK:3, AS_RING:4, AS_HEX:5},
+        // A signpost's boards (see addFixture, Signs.js; Maynard, 12-24): how far each reaches
+        // out from the pole's middle (world units), how high it is (m), and how thick
+        SIGN = {LONG:0.56, HIGH:0.24, THICK:0.075},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -1087,6 +1090,22 @@
             addFaces(points, ears.map(i => high[i]), {...look, normal:[0, 0, 1]});
             top ??= z1;
             out.prisms.push({x:f.x, y:f.y, foot:low.map(([px, py]) => [px, py]), z0, z1});
+        }
+        // Its signs' boards, each sticking out the way it points, its top at its height
+        for (const s of game.signsOf(f)) {
+            const [ux, uy] = pkg.signs.wayOf(s.orientation), t = SIGN.THICK / 2, z1 = z0 + s.height,
+                zs = Math.max(z0, z1 - SIGN.HIGH),
+                look = {dim, color:colorOf(dataColor(s.color, '--solid')), mark, strength:1},
+                // (Round it, the way its faces are seen from outside: as a cell's corners go)
+                foot = [[0, -t], [SIGN.LONG, -t], [SIGN.LONG, t], [0, t]].map(([a, b]) => [cx + a * ux - b * uy, cy + a * uy + b * ux]),
+                at = (i, z) => [...foot[i % 4], z];
+            for (let i = 0; i < 4; i++) {
+                const [ax, ay] = foot[i], [bx, by] = foot[(i + 1) % 4], l = Math.hypot(bx - ax, by - ay);
+                addFaces(solidPoints, [at(i, z1), at(i, zs), at(i + 1, z1), at(i + 1, z1), at(i, zs), at(i + 1, zs)],
+                    {...look, normal:[(by - ay) / l, -(bx - ax) / l, 0]});
+            }
+            addFaces(solidPoints, [at(0, z1), at(1, z1), at(2, z1), at(0, z1), at(2, z1), at(3, z1)], {...look, normal:[0, 0, 1]});
+            out.prisms.push({x:f.x, y:f.y, foot, z0:zs, z1});
         }
         const disc = (r, color, a, z) => {
             const pts = [];
