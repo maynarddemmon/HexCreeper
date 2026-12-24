@@ -277,6 +277,13 @@
                             if (it.decay?.into && !pkg.items.get(it.decay.into)) {
                                 console.warn('Item', it.id, 'decays into', it.decay.into, 'which there is none of');
                             }
+                            // (A torch, lit and put out: see Lighting.js)
+                            if (it.lights && !pkg.items.get(it.lights.into)?.lit) {
+                                console.warn('Item', it.id, 'lights into', it.lights.into, 'which isn\'t something lit');
+                            }
+                            if (it.lit && !pkg.items.get(it.lit.out)?.lights) {
+                                console.warn('Item', it.id, 'goes out into', it.lit.out, 'which isn\'t something to light');
+                            }
                             if (it.category && !pkg.Items.categories().includes(it.category)) {
                                 console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
                             } else if (it.subcategory && pkg.Items.subcategoryCategory(it.subcategory) !== it.category) {

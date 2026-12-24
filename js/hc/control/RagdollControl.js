@@ -18,7 +18,7 @@
         
         // What can be begun with a kind of thing (see Verbs.verbThing), on its card: each
         // [verb, the end it would be] (Maynard, 12-19)
-        CELL_STARTS = [['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt']],
+        CELL_STARTS = [['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt'], ['light', 'tgt'], ['light', 'src']],
         STARTS = {
             flask:[['pour', 'src'], ['fill', 'tgt'], ['drink', 'src']],
             absorbent:[['soak', 'tgt'], ['wring', 'src'], ['drink', 'src']],
@@ -26,6 +26,8 @@
             fixture:CELL_STARTS,
             // (Maynard, 12-19: done to the piece itself, at once)
             food:[['eat', 'src']],
+            // (Maynard, 12-23: see Lighting.js)
+            lighter:[['light', 'src']], torch:[['light', 'tgt']], flame:[['light', 'src'], ['snuff', 'src']],
             liquid:[['drink', 'src']]
         },
         
@@ -154,6 +156,27 @@
                 return f ? said(game.fixtureName(f)) : (at ? at.name : i18n('inv-ground-name')).toLowerCase();
             },
             
+            /*  What's to be lit where key names, as cellName and phrase say it (Maynard, 12-23:
+                "the 5 wood scraps east of you"), or null if there's nothing. */
+            litName = key => {
+                const h = hexOf(key), fuel = h ? game.lightable(h.x, h.y, key.startsWith('use:') ? 'fixture' : null) : null;
+                return fuel ? game.fuelName(fuel) : null;
+            },
+            
+            /*  Light… on the card of what lies on a hex and burns, or of a chest that does
+                (Maynard, 12-23): its cell's, as the verbs' starts says (see them). */
+            litStarts = key => {
+                const info = key.startsWith('item:') ? snap?.items.get(+key.slice(5)) : null,
+                    h = info ? snap.hexes.find(x => x.ground !== null && x.ground === info.top && info.parent === info.top) :
+                        key.startsWith('use:') && !game.verbThing(p, key) ? hexOf(key) : null,
+                    burns = h && game.fuelOn(h.x, h.y).some(({it}) => it === (info?.item ?? game.fixtureAt(h.x, h.y))),
+                    cell = burns ? cellKey(h.x, h.y) : null;
+                return cell && game.verbFits(p, 'light', 'tgt', game.verbThing(p, cell)) ? [{
+                    verb:'light', role:'tgt', key:cell, label:i18n('btn-verb-light-tgt'), tip:i18n('tip-verb-light-tgt', litName(cell)),
+                    problem:why(game.verbProblem(p, 'light', null, cell))
+                }] : [];
+            },
+            
             /*  A name as it's said in a sentence: "altar of Charthex". */
             said = name => name.charAt(0).toLowerCase() + name.slice(1),
             
@@ -164,9 +187,11 @@
                 there to take from, as a source ("the stream east of you"), or its ground,
                 as a target ("the ground east of you"), and a fixture there (Maynard,
                 12-22), itself ("the altar of Charthex east of you"). */
-            phrase = (key, role) => {
+            phrase = (key, role, verb = null) => {
                 if (key.startsWith('cell:') || key.startsWith('use:')) {
-                    const h = hexOf(key), where = h ? ofYou(h.dir) : '';
+                    const h = hexOf(key), where = h ? ofYou(h.dir) : '',
+                        lit = verb === 'light' ? role === 'src' ? i18n('say-fire') : litName(key) : null;
+                    if (lit) return i18n('say-the', lit, where);
                     return role === 'src' || key.startsWith('use:') ? i18n('say-the', cellName(key), where) : i18n('say-ground', where);
                 }
                 const info = snap?.items.get(+key.slice(5));
@@ -232,7 +257,8 @@
                 something: it's unequipped there first), stores (it holds things: a
                 container, or something with pockets), stackable (more of its kind can join
                 it, Maynard, 12-20: see stackPlan), innate, isLiquid (it's a liquid),
-                liquidText (what's in a flask, in words, if anything), and contents (what's
+                liquidText (what's in a flask, in words, if anything), burns (a torch's turns
+                left, or null), and contents (what's
                 in it: [ids], not what's on it, if p wears it). */
             infoOf = (row, top, parent, title) => {
                 const it = row.item, kind = game.itemKind(it), mine = top === 'piece',
@@ -251,6 +277,7 @@
                     stackable:kind.stack > 1 && !kind.fluid,
                     isLiquid:!!kind.fluid,
                     liquidText:liquid ? game.itemLabel(liquid) : null,
+                    burns:kind.lights || kind.lit ? game.decayTurnsLeft(it) : null,
                     contents:row.rows.filter(r => r.item && !(mine && r.item.at)).map(r => r.id)
                 };
             },
@@ -1124,6 +1151,7 @@
                             // (A cell, to pour onto: its ground; to take from, what's there; or
                             // a fixture, itself)
                             const name = thing.item ? game.itemName(thing.item) :
+                                    verb === 'light' ? role === 'src' ? i18n('say-fire') : litName(key) :
                                     thing.kind === 'cell' && role === 'tgt' ? i18n('inv-ground-name').toLowerCase() : cellName(key),
                                 tip = verb === 'eat' ? opts.tips.eat(name, thing.item.id) :
                                     verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}`, name) :
@@ -1134,7 +1162,7 @@
                                 verb, role, key, label:i18n(`btn-verb-${verb}-${role}`), tip,
                                 problem:why(game.verbProblem(p, verb, role === 'src' ? key : null, role === 'tgt' ? key : null))
                             };
-                        }), ...putStarts(key), ...treatStarts(key)];
+                        }), ...litStarts(key), ...putStarts(key), ...treatStarts(key)];
                 },
                 
                 /*  What could be the end act still lacks: {role ('src' or 'tgt'), map (each
@@ -1150,7 +1178,7 @@
                     for (const e of game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)) {
                         map.set(e.key, {
                             ok:!e.problem, text:why(e.problem),
-                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && !e.thing.item ? '-cell' : ''))
+                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && !e.thing.item && act.verb !== 'light' ? '-cell' : ''))
                         });
                     }
                     return {role:ask, map};
@@ -1176,10 +1204,12 @@
                         gone = key => !!key && !game.verbThing(p, key);
                     if (!def || gone(a.src) || gone(a.tgt)) return null;
                     const complete = !!a.src && (!def.tgt || !!a.tgt),
+                        odds = a.verb === 'light' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ?
+                            game.lightChance(p, game.verbThing(p, a.src), game.verbThing(p, a.tgt)) : null,
                         amount = a.src ? game.verbAmount(p, a.verb, a.src, a.tgt) : null,
                         most = amount?.most ?? 0, ml = Math.max(0, Math.min(most, a.ml ?? most)),
                         slot = (role, hole) => a[role] ?
-                            {slot:role, text:phrase(a[role], role), filled:true, pre:!!pre && ask === role} :
+                            {slot:role, text:phrase(a[role], role, a.verb), filled:true, pre:!!pre && ask === role} :
                             {slot:role, text:i18n(hole), filled:false, ask:ask === role},
                         unit = amount ? game.itemKind(amount.liquid).volume : 1, fine = pkg.fineVolume(),
                         fills = {
@@ -1190,6 +1220,8 @@
                                 null},
                             src:slot('src', 'say-something'),
                             tgt:slot('tgt', a.verb === 'pour' || a.verb === 'wring' ? 'say-somewhere' : 'say-something'),
+                            // (How likely, with flint and steel: Maynard, 12-23, see Lighting.js)
+                            odds:{text:odds === null ? '' : i18n('say-light-odds', odds)},
                             prep:{text:i18n(!a.tgt ? 'say-prep' : !a.tgt.startsWith('item:') ? 'say-onto' : 'say-into')}
                         },
                         // (Its words, by what's known: without a source, or a rag's without

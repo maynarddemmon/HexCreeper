@@ -132,6 +132,15 @@
                     break;
                 case 'lamp-low': text = i18n('log-lamp-low', a, e.what, e.fuel); break;
                 case 'lamp-out': text = i18n('log-lamp-out', a, e.what, e.fuel); break;
+                // (Lighting something, and torches: see Lighting.js)
+                case 'light':
+                    text = e.chance === undefined ? i18n('log-light-sure', a, e.what) :
+                        i18n(e.success ? 'log-light' : 'log-light-fail', a, e.what, e.roll, e.chance);
+                    break;
+                case 'torch-low':
+                case 'torch-out':
+                case 'torch-doused':
+                case 'torch-airless': text = i18n('log-' + e.kind, a, e.what); break;
                 case 'leap': text = i18n('log-leap', a); break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)

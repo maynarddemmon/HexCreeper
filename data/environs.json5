@@ -869,6 +869,9 @@
 				{"kind":"leather_boots"},
 				{"kind":"crampons"},
 				{"kind":"lantern", "count":[1, 2], "contents":[{"kind":"oil", "count":500}]},
+				// (Fire: Maynard, 12-23)
+				{"kind":"flint_and_steel", "count":[1, 2]},
+				{"kind":"torch", "count":[4, 8]},
 				// (Oil to fill it with: Maynard, 12-23)
 				{"kind":"canteen", "contents":[{"kind":"oil", "count":1000}]},
 				{"kind":"flask", "count":[1, 3], "contents":[{"kind":"oil", "count":250}]},

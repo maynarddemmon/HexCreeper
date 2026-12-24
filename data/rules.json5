@@ -137,7 +137,9 @@
 		// skill not here). An untrained skill's level is this, not 0, plus what it's earned.
 		"untrainedPenalties":{
 			"short_blades":-3, "long_blades":-3, "axes":-3, "clubs":-2, "staves":-3, "polearms":-3, "unarmed":-3,
-			"bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3
+			"bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
+			// (For lighting a fire, all it does untrained: Maynard, 12-23)
+			"camping":-20
 		},
 		
 		// What a skill with something worn adds (see skills.json5: "worn"), of skill (its
@@ -184,6 +186,13 @@
 		// likely (%) the pick is to break each try, success or not, of skill (Lockpicking's
 		// level). Locks' difficulties are their fixtures' (see environs.json5: lock).
 		"lockPickBreak":"Math.max(5, 30 - skill)",
+		
+		// Lighting a fire, or a torch, with flint and steel (Maynard, 12-23; see
+		// js/hc/model/Lighting.js): a Camping check against lightDifficulty, of how readily
+		// what's lit "catches", 0 to 1 (a torch 0.7, cloth 0.6, pine 0.35, leather 0.12). Trained,
+		// a fresh character (a value of 11) lights a torch 62% of the time, pine 44%;
+		// untrained (untrainedPenalties: 20 off, "you can still try but it's hard"), 27% and 15%.
+		"lightDifficulty":"25 - 30 * catches",
 		
 		// Buying and selling (at a shop: see js/hc/model/Trade.js), of value (what's
 		// bought or sold is worth: see items.json5, value) and haggle (Haggle's value, of

@@ -627,6 +627,7 @@
 				"belt_pouch",
 				{"kind":"rag", "count":[1, 3]},
 				{"kind":"lantern", "contents":[{"kind":"oil", "count":500}]},
+				"flint_and_steel",
 				{"kind":"gold_coin", "count":[30, 50]}
 			]
 		},

@@ -182,7 +182,7 @@
 		},
 		"camping":{
 			"name":"Camping",
-			"description":"Making a safe, dry place to rest.",
+			"description":"Making a safe, dry place to rest, and lighting a fire: that anyone can try, but untrained it's hard.",
 			"group":"survival",
 			"abilityExpr":"wis"
 		},

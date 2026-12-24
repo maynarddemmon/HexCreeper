@@ -36,7 +36,9 @@
             it was: see Items.rememberGround.) */
         itemGlow: function(it) {
             if (it.glowSeen !== undefined) return it.glowSeen;
-            const {glow, burns} = this.itemKind(it);
+            const {glow, burns, lit} = this.itemKind(it);
+            // (A torch, dimmer as it burns out: see Lighting.js)
+            if (glow && lit) return this.flameGlow(it, glow);
             if (!glow || !burns) return glow ?? null;
             const left = this.fuelIn(it);
             // (Nor one worn out: see Durability.js)

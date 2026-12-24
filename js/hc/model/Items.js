@@ -82,6 +82,13 @@
                    given: see Attacks.splash)
         burns      for what gives light (glow) by burning a fluid held in it (a lantern's
                    oil): {fluid, rate, low} (see Lamps.js), or null
+        lighter    whether it lights fires (flint and steel: Maynard, 12-23, see Lighting.js;
+                   false if not given)
+        lights     for what can be lit and carried (a torch): {into, the id of the kind it is
+                   lit; catches, how readily it does, from 0 to 1}, or null
+        lit        for that, lit (a burning torch): {out, the id of what it is put out; low,
+                   with fewer turns than this left (see decay), it dims}, or null. It goes in
+                   nothing, only in a hand or on the ground
         combusts   for a fluid, how it burns: {catches, heat, smoke, share} (see Fires.js), or
                    null
         fire       for a fluid, how hot a fire what covers its cell is (lava: 150; %), or 0
@@ -377,6 +384,9 @@
                 spill = parseSpill(entry.spill, entry.fluid === true),
                 glow = parseGlow(entry.glow),
                 burns = pkg.parseBurns(entry.burns),
+                lights = pkg.parseLights(entry.lights),
+                lit = pkg.parseLit(entry.lit),
+                lighter = entry.lighter ?? false,
                 blows = entry.blows ?? null,
                 boils = entry.boils ?? null,
                 combusts = pkg.parseBurnable(entry.combusts),
@@ -480,6 +490,11 @@
                     ['glow', glow !== undefined, 'should be {color, radius (m, above 0), strength}'],
                     ['burns', burns !== undefined && (!burns || (!!glow && entry.inventory?.fluids === true)),
                         'should be {fluid (an id), rate (mL a turn, above 0), low (mL)}, on what glows and holds fluids'],
+                    ['lighter', typeof lighter === 'boolean', 'should be true or false'],
+                    ['lights', lights !== undefined && (!lights || stack === 1),
+                        'should be {into (an id), catches (0 to 1)}, on what doesn\'t stack'],
+                    ['lit', lit !== undefined && (!lit || (stack === 1 && !!glow)),
+                        'should be {out (an id), low (turns)}, on what glows and doesn\'t stack'],
                     ['blows', blows === null || (entry.loose === true && isText(blows.gas) && nonNeg(blows.amount)), 'should be {gas, amount (%)}, on a loose material'],
                     ['combusts', combusts !== undefined && (!combusts || (fluid === true && !loose)), 'should be {catches (above 0, at most 1), heat, smoke, share}, on a fluid'],
                     ['fire', nonNeg(fire) && fire <= 200 && (!fire || fluid === true), 'should be a % (0 to 200), on a fluid'],
@@ -502,7 +517,7 @@
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                flow, film, evaporates, soaks, spill, glow, burns, blows:blows && {gas:blows.gas, amount:blows.amount},
+                flow, film, evaporates, soaks, spill, glow, burns, lights, lit, lighter, blows:blows && {gas:blows.gas, amount:blows.amount},
                 combusts, fire, boils:boils && {gas:boils.gas, ml:boils.ml}, sears:sears && {boils:sears.boils, into:sears.into}, value, slip, wetSlip, slipDepth, solubility, crust,
                 residue:residue && {kind:residue.kind, share:residue.share}, innate,
                 equipsInto, slots:slots && {...slots}, sizes:sizes && [...sizes], role, parts:parts ?? [],
@@ -1189,7 +1204,12 @@
                 {kind:pkg.liquids.LIQUID, parts:{[decay.into]:this.itemVolume(it) * decay.share}} : null;
         },
         
-        /** @private Why item it can't go in holder whatever its limits: 'kind' (holder
+        /** @private Whether holder is something things are put in (an item, a chest), not a
+            piece or a cell's ground. */
+        _isInside: holder => holder.kind !== undefined || holder.subtype !== undefined,
+        
+        /** @private Why item it can't go in holder whatever its limits: 'lit' (it's burning),
+            'kind' (holder
             takes only some things, and it isn't one: see only, above), 'fluid' (it's a
             liquid, and holder doesn't hold fluids), 'solid' (holder holds only fluids, and
             it isn't a liquid, nor something that dissolves in the one there, nor melts:
@@ -1207,6 +1227,8 @@
             // (A lamp takes what it burns, and nothing else: Maynard, 12-23, see Lamps.js)
             // (Nor does what leaks take any more: worn out, see Durability.js)
             if (main && holder.kind !== undefined && limits.fluids && this.isWornOut(holder)) return 'leaks';
+            // (Nor does anything take a burning torch: Maynard, 12-23, see Lighting.js)
+            if (k.lit && this._isInside(holder)) return 'lit';
             const {burns = null} = holder.kind !== undefined ? this.itemKind(holder) : {};
             if (burns && (!main || Object.keys(it.parts).some(f => f !== burns.fluid))) {
                 retval = 'kind';
@@ -1276,6 +1298,8 @@
                 const k = this.itemKind(it),
                     items = (holder.inventory ??= {items:[]}).items;
                 let left = it.count;
+                // (A burning torch, put in something all the same, goes out)
+                if (k.lit && this._isInside(holder)) this.snuff(it);
                 this.decayIn(it, holder); // (its countdown pauses or goes on there: see Decayable.js)
                 for (const i of items) {
                     if (left > 0 && this.stacksWith(i, it) && i.count < k.stack) {
@@ -1503,7 +1527,7 @@
                 // (A lamp there, lit as it was: see Lamps.js)
                 inventory:{items:holder.inventory.items.map(item => {
                     const {inventory:_inside, ...it} = item;
-                    return structuredClone(this.itemKind(item).burns ? {...it, glowSeen:this.itemGlow(item)} : it);
+                    return structuredClone(this.itemKind(item).burns || this.isLit(item) ? {...it, glowSeen:this.itemGlow(item)} : it);
                 })}
             });
         },
@@ -1581,7 +1605,9 @@
                 if (p.body) c.body = p.body; // (see Bodies.js)
                 // (What it only held, to carry it, it let go of: Maynard, 12-15)
                 for (const it of had) if (it.held) this.unequip(it);
-                for (const it of had) this.addItem(into, it, true);
+                // (A burning torch falls beside it, still lit: see Lighting.js)
+                for (const it of had) if (this.isLit(it)) this.unequip(it);
+                for (const it of had) this.addItem(this.isLit(it) ? ground : into, it, true);
                 const open = it => {
                     if (!it.inventory) return;
                     it.expanded = true;
@@ -1648,7 +1674,9 @@
                         this.addItem(holder, thing, true);
                     }
                 },
-                label = this.itemLabel(it);
+                label = this.itemLabel(it), wasLit = this.isLit(it);
+            // (One of yours holding a torch as it burns out is told so)
+            if (wasLit && top.owner === 'player') this.logCombat({kind:'torch-out', a:this.whoOf(top), what:label});
             this.takeOut(holder, it);
             if (into) {
                 if (it.remainsOf) {
@@ -1671,7 +1699,7 @@
             if (this.gameMap.ground.get(this.key(top.x, top.y)) === top) this.tidyGround(top.x, top.y);
             if (this.inSight(top.x, top.y)) {
                 const text = melted ? i18n('fx-melt', label, kind.name) : into ? i18n('fx-decay-into', label, this.itemLabel(into)) :
-                    lies > 0 ? i18n('fx-decay-into', label, kind.name) : i18n('fx-decay', label);
+                    lies > 0 ? i18n('fx-decay-into', label, kind.name) : i18n(wasLit ? 'fx-burnt-out' : 'fx-decay', label);
                 this.fx(top.x, top.y, text, '--place-ink', {});
             }
         },

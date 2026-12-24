@@ -173,6 +173,8 @@
                 if (this.over) break;
                 if (own > STRONG) for (const [nx, ny] of this.neighbors(x, y)) this._maybeLight(nx, ny, own, lit);
             }
+            // (By a burning torch lying on it: see Lighting.js)
+            this.flamesLie(lit);
             // (By lava: what lies on the ground beside it, and fixtures)
             for (const {x, y} of [...m.own(m.ground)].filter(g => g.inventory.items.length).concat(this.fixturesToTick().burnable)) {
                 if (this.fireOn(x, y) > STRONG) continue;

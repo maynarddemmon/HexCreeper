@@ -71,12 +71,13 @@ The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or p
 
 <span style="font-size:16px;">SKILLS</span>
 Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows, Throwing, Unarmed, Dodge, Light Armor, Shields...), survival (Harvesting, Butchering, Cooking, First Aid, Swimming, Climbing...), Lockpicking, Stealth, Haggle and Luck. Each goes from 0 to 100, and all your XP comes from using them.
-- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills can't be used at all untrained: Harvesting, Butchering, Camping, Cooking, Fletching, First Aid, Weaponsmithing, Armorsmithing, Tinkering and Lockpicking. Untrained, what they do isn't offered.
+- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills can't be used at all untrained: Harvesting, Butchering, Camping, Cooking, Fletching, First Aid, Weaponsmithing, Armorsmithing, Tinkering and Lockpicking. Untrained, what they do isn't offered (but anyone can try to light a fire).
 - Skill points buy levels in skills you're trained in, or train a new one (4 points). Every 10 levels you can favor one more.
 - Light and Heavy Armor add armor while you wear their kind; Shields adds defense while you carry one.
 - Outside a fight, a skill is a roll against how hard the job is, and you learn from it, more when it goes well:
   - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid.
   - Lockpicking: some doors and chests are locked (a dot on them). With a lock pick, Use it to try; a pick may break.
+  - Camping: lighting a fire, or a torch, with a flint and steel.
   - Harvesting: Use on a mushroom patch or a crawler-stalk clump to pick it. It grows back.
   - Butchering: Use on a corpse of something that can be butchered for raw meat. Raw meat rots.
   - Climbing and Swimming: see The Map.
@@ -102,6 +103,7 @@ Click a row or a box to select what's in it: its row opens, with everything you 
 - Auto-collect (the magnet; gold has it on): while no enemy is in sight, more of that stack on or next to you, loose or in a corpse, is picked up as you go. When the stack (or what it's in) is full, a new one is started in your pack, if there's room.
 - Stepping into a chest or cabinet opens it (an action, if it's shut) and the Inventory at its hex. Click a font or an altar next to you, and the Inventory opens at it: drink, fill a flask, pour blood on it, pray. Whatever dies leaves a corpse holding what it had: unequip what it wore before taking it.
 - The caves are dark. A lantern, on a belt, strapped to your chest or in your hand, lights the way; in a pack, it doesn't. It burns oil, a milliliter a turn of the half liter it holds, and flickers when it's low: fill it as you would a flask (the general store sells oil). Lava, altars and fires give light too. It changes how things look, not what you can see.
+- A torch, in a hand, lights the way for 300 turns; put out, it keeps what it has left. Light it with a flint and steel (Light…, in the Inventory), or at a fire. It can't be packed while it's lit, and deep water puts it out.
 - Shops: the general store in the town sells and buys. Drag what you want onto your list, or straight onto a box to wear it; Sell is on your things, opened. Haggle improves your prices.
 - Things lying on the ground show as a heap of their icons. Some things don't last: food goes bad, corpses rot to bones, bones crumble.
 
@@ -132,6 +134,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Broken obsidian (the Obsidian Passages) cuts whatever steps on it, unless its armor stops it. The crystals there brighten and fade as the turns go by. A bridge whose middle has fallen in has to be jumped, from what's left of it.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke. A shut door keeps a cloud out, and a gust of wind carries it off.
 - Fire burns what's organic: wood, cloth, leather, corpses, doors, chests, spilled oil. A strong one spreads to the next hex. Metal in it wears. Water puts it out, and so does having no air. What you drop on lava, or beside it, burns too, and metal on it melts in time, coins one by one; oil on it flares up.
+- To start a fire: Light… something that burns on a hex next to you, in the Inventory, with a flint and steel (a Camping roll, hard untrained; cloth and dry wood catch best, and oil better still) or a burning torch, which never fails. A burning torch dropped or thrown on it does it too. Fires hurt whoever stands in them, and enemies go round.
 - Steam vents, in the Fire Caverns, blow every 12 to 20 turns: a little steam comes first, for a turn's warning. Steam scalds, the thicker the more. Fumaroles smoke all the time. Water poured on lava goes up as steam too.
 - Thick smoke or steam hides what's in it and behind it, from you and from enemies, but doesn't stop a shot. Smoke makes you cough (clumsier), and where less than 40% of the air is left, you choke. Point at a hex to see what's in its air.
 - Fonts hold holy water, which heals, critical wounds too.

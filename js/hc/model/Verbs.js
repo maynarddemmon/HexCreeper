@@ -10,14 +10,16 @@
     RagdollControl). What kind of thing it is (see verbThing)
     comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
     piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
-    'cell', 'fixture'.
+    'cell', 'fixture', and for fire (Maynard, 12-23; see Lighting.js) 'lighter' (flint and
+    steel), 'torch' (one that isn't lit) and 'flame' (one that is).
     
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
     to, so they're done at once). Each pair of kinds is a rule there already was, which
     this only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
-    Absorbents.js's and Eating.js's. So far the liquids' (pour, fill, soak, wring, drink)
-    and eat: the rest (putting things, using fixtures) are to come.
+    Absorbents.js's, Eating.js's and Lighting.js's. So far the liquids' (pour, fill, soak,
+    wring, drink), eat, and fire's (light, snuff: put out): the rest (putting things, using
+    fixtures) are to come.
     
     Pour and Fill between two flasks are one rule, named for the end it's begun from. */
 (pkg => {
@@ -33,25 +35,30 @@
             soak:{src:['flask', 'cell', 'fixture'], tgt:['absorbent']},
             wring:{src:['absorbent'], tgt:['flask', 'cell', 'fixture']},
             drink:{src:['flask', 'cell', 'fixture', 'absorbent', 'liquid'], tgt:null},
-            eat:{src:['food'], tgt:null}
+            eat:{src:['food'], tgt:null},
+            // (A cell's fire, or lava, only a torch is lit at: see _paired)
+            light:{src:['lighter', 'flame', 'cell'], tgt:['torch', 'cell', 'fixture']},
+            snuff:{src:['flame'], tgt:null}
         },
         
         // Why it can't, when no other end would do: which of the reasons says most (the
         // first there is of these, else the first given)
-        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'ap'];
+        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'ap', 'hands', 'airless', 'alight', 'here'];
     
     pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y, useKey:(x, y) => USE + x + ',' + y};
     
     pkg.Verbs = new JS.Module('Verbs', {
         /*  The things piece p (a player's) could do a verb with or to: the flasks it can
-            get at (see Absorbents._flasksInReach), the rags and sponges it carries, what it
+            get at (see Absorbents._flasksInReach), the rags and sponges it carries, and what
+            makes fire (see Lighting.js), what it
             can get at that can be eaten, and what's in each of those flasks, itself (Maynard,
             12-19: to drink it from its own row), and its own cell and those next to it that
             its hands reach, or reach down to (see Terrain.cellsAround), and the fixture you
             know of on each that's in the way, or takes offerings, or holds a liquid, but
             not one that holds things (a chest: what's poured on it is on its ground): each
             {key, kind ('flask', 'absorbent', 'food', 'liquid', 'cell', 'fixture'), item (an
-            item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. */
+            item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. And 'lighter',
+            'torch', 'flame'. */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
@@ -61,7 +68,9 @@
                 if (liquid) out.push({key:ITEM + liquid.id, kind:'liquid', item:liquid});
             }
             this.eachItem(p, item => {
-                if (this.absorbsOf(item)) out.push({key:ITEM + item.id, kind:'absorbent', item});
+                const {lighter, lights, lit} = this.itemKind(item),
+                    kind = this.absorbsOf(item) ? 'absorbent' : lighter ? 'lighter' : lights ? 'torch' : lit ? 'flame' : null;
+                if (kind) out.push({key:ITEM + item.id, kind, item});
             });
             // (What can be eaten, wherever it can get at it, as Eat's always been: not a
             // shop's stock, not your other pieces')
@@ -74,13 +83,17 @@
                 });
             }
             for (const {x, y} of this.cellsAround(p, 'down')) {
-                const f = this.fixtureAt(x, y), type = f ? this.fixtureType(f) : null;
-                if (f && !f.inventory && (type.offerings || type.holds || this.fixtureBlocks(x, y))) {
-                    out.push({key:USE + x + ',' + y, kind:'fixture', x, y, fixture:f});
-                }
+                const f = this.verbFixtureAt(x, y);
+                if (f) out.push({key:USE + x + ',' + y, kind:'fixture', x, y, fixture:f});
                 out.push({key:CELL + x + ',' + y, kind:'cell', x, y});
             }
             return out;
+        },
+        
+        /*  The fixture at (x, y) that's a thing of its own (see verbThings), or null. */
+        verbFixtureAt: function(x, y) {
+            const f = this.fixtureAt(x, y), type = f ? this.fixtureType(f) : null;
+            return f && !f.inventory && (type.offerings || type.holds || this.fixtureBlocks(x, y)) ? f : null;
         },
         
         /*  The thing key names, for piece p (see verbThings), or null if it's none. */
@@ -95,6 +108,12 @@
             Flasks.fluidAt). */
         verbFits: function(p, verb, role, thing) {
             const fits = !!thing && !!VERBS[verb]?.[role]?.includes(thing.kind);
+            // (Something to light there, with something to light it; a fire there, with a torch
+            // to light at it: Maynard, 12-23, see Lighting.js)
+            if (fits && verb === 'light' && !thing.item) {
+                return this.inReach(p, thing.x, thing.y) && (role === 'src' ? this.isFlameAt(thing.x, thing.y) && this.hasTorch(p) :
+                    this.canStrike(p) && !!this.lightable(thing.x, thing.y, this._litPart(thing)));
+            }
             return fits && role === 'src' && (thing.kind === 'cell' || thing.kind === 'fixture') ?
                 this.inReach(p, thing.x, thing.y) && !!this.verbFluid(thing, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
         },
@@ -189,6 +208,17 @@
                     run:own ? () => g.playerConsume(p, s.item.id) :
                         there(s) ? () => g.playerDrink(p, from(s)) : () => g.playerSuck(p, s.item.id)
                 };
+            } else if (verb === 'light' && t && this._paired(verb, s, t)) {
+                const to = {...t, kind:this._litPart(t)};
+                rule = {
+                    problem:() => g.lightProblem(p, s, to), cost:() => g.actionCost(p),
+                    liquid:() => null, most:() => 0, run:() => g.playerLight(p, s, to)
+                };
+            } else if (verb === 'snuff' && !t) {
+                rule = {
+                    problem:() => g.snuffProblem(p, s.item), cost:() => g.transferCost(p),
+                    liquid:() => null, most:() => 0, run:() => g.playerSnuff(p, s.item)
+                };
             } else if (verb === 'eat' && !t) {
                 // (A bite of it: see Eating.js)
                 rule = {
@@ -197,6 +227,17 @@
                 };
             }
             return rule;
+        },
+        
+        /** @private Whether verb is ever done from thing s to thing t, each of which it can be
+            done with: a fire on a cell only lights a torch. */
+        _paired: (verb, s, t) => verb !== 'light' || !s || !t || !!s.item || t.kind === 'torch',
+        
+        /** @private What of what's there is lit as thing t is (see Lighting.lightable): a
+            cell's fixture, if it's no thing of its own (a chest), too. */
+        _litPart: function(t) {
+            const own = t.kind === 'cell' && this.verbFixtureAt(t.x, t.y);
+            return t.kind === 'cell' && !own ? 'any' : t.kind;
         },
         
         /** @private The rule for verb between the things src and tgt name (see _verbCase),
@@ -212,7 +253,9 @@
             [{key, thing, problem (why it can't be, with that other end; '' if it can, or
             if there's no other end yet)}]. */
         verbEnds: function(p, verb, role, other = null) {
-            return this.verbThings(p).filter(t => t.key !== other && this.verbFits(p, verb, role, t)).map(thing => {
+            const end = this.verbThing(p, other);
+            return this.verbThings(p).filter(t => t.key !== other && this.verbFits(p, verb, role, t) &&
+                this._paired(verb, ...role === 'src' ? [t, end] : [end, t])).map(thing => {
                 const [src, tgt] = role === 'src' ? [thing.key, other] : [other, thing.key];
                 return {key:thing.key, thing, problem:other || !VERBS[verb].tgt ? this.verbProblem(p, verb, src, tgt) : ''};
             });
