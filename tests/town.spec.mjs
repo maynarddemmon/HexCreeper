@@ -133,6 +133,36 @@ test('a new game in the town: your core at the general store\'s counter; no enem
     expect(r).toEqual({map:'town', safe:false, near:['store_counter'], enemies:0, forge:true, font:true, trees:true, bridge:true});
 });
 
+test('the apothecary, in the building north-east of the general store: its counter, reached from the door; it has the medicine, the store only bandages (Maynard, 12-23)', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await inTown(page, g => {
+        const map = g.gameMap, c = g.getPlayerCore(), all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)),
+            of = kind => all.filter(f => f.subtype === kind), [apothecary] = of('apothecary_counter'), [store] = of('store_counter'),
+            [ax, ay] = hc.hex.center(apothecary.x, apothecary.y), [sx, sy] = hc.hex.center(store.x, store.y),
+            // (What's in each vial, or the thing)
+            stock = f => [...new Set(f.inventory.items.map(it => Object.keys(g.liquidIn(it)?.parts ?? {})[0] ?? it.kind))].sort(),
+            medical = ['bandage', 'holy_water', 'wormwood_tonic'];
+        // (From the door, over open floor, to beside it)
+        const door = of('town_door').sort((a, b) => g.cellDist(a, apothecary) - g.cellDist(b, apothecary))[0],
+            walked = new Map([[g.key(door.x, door.y), 0]]), queue = [[door.x, door.y]];
+        for (const [x, y] of queue) {
+            for (const [nx, ny] of g.neighbors(x, y)) {
+                if (walked.has(g.key(nx, ny)) || !g.isOpen(nx, ny) || walked.get(g.key(x, y)) > 3) continue;
+                walked.set(g.key(nx, ny), walked.get(g.key(x, y)) + 1);
+                queue.push([nx, ny]);
+            }
+        }
+        return {
+            one:of('apothecary_counter').length, way:[ax > sx, ay < sy], near:g.cellDist(apothecary, store) < 15,
+            sells:stock(apothecary), store:stock(store).filter(id => medical.includes(id)),
+            steps:Math.min(...g.neighbors(apothecary.x, apothecary.y).map(([x, y]) => walked.get(g.key(x, y)) ?? Infinity)),
+            buys:g.fixtureType(apothecary).shop.buys, core:c.mapId
+        };
+    });
+    expect(r).toEqual({one:1, way:[true, true], near:true, sells:['bandage', 'holy_water', 'vial', 'wormwood_tonic'], store:['bandage'],
+        steps:2, buys:['medical', 'drink'], core:'town'});
+});
+
 test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out from their start down a winding tunnel; your core walks through it', async ({page}) => {
     const r = await inTown(page, (g, town, caverns) => {
         const c = g.getPlayerCore(), [x, y] = town.front[0], cav = g.maps.get('caverns_1'), [ox, oy] = cav.origin,

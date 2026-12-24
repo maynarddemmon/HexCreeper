@@ -106,7 +106,7 @@ test('parasites take a point off hunger\'s most every 3 turns, saved, till it st
     expect(r.told).toEqual([75, 50, 25]);
 });
 
-test('the Inventory says how likely raw meat is to give them, and what the tonic cures; the general store sells it', async ({page}) => {
+test('the Inventory says how likely raw meat is to give them, and what the tonic cures', async ({page}) => {
     const ids = await page.evaluate(() => {
         const g = hc.app.game, p = g.getPlayerCore(), meat = g.makeItem('raw_meat'), vial = g.makeItem('vial');
         g.addItem(vial, g.makeLiquid('wormwood_tonic', 50), true);
@@ -122,5 +122,4 @@ test('the Inventory says how likely raw meat is to give them, and what the tonic
     };
     expect(await tip(ids.meat, 'eat')).toMatch(/15% chance of parasites/);
     expect(await tip(ids.vial, 'drink')).toMatch(/cures parasites/);
-    expect(await page.evaluate(() => hc.fixtures.list().some(f => f.shop && f.contents.some(c => c.contents?.some(i => i.kind === 'wormwood_tonic'))))).toBe(true);
 });

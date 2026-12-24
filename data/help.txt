@@ -105,7 +105,7 @@ Click a row or a box to select what's in it: its row opens, with everything you 
 - Stepping into a chest or cabinet opens it (an action, if it's shut) and the Inventory at its hex. Click a font or an altar next to you, and the Inventory opens at it: drink, fill a flask, pour blood on it, pray. Whatever dies leaves a corpse holding what it had: unequip what it wore before taking it.
 - The caves are dark. A lantern, on a belt, strapped to your chest or in your hand, lights the way; in a pack, it doesn't. It burns oil, a milliliter a turn of the half liter it holds, and flickers when it's low: fill it as you would a flask (the general store sells oil). Lava, altars and fires give light too. It changes how things look, not what you can see.
 - A torch, in a hand, lights the way for 300 turns; put out, it keeps what it has left. Light it with a flint and steel (Light…, in the Inventory), or at a fire. It can't be packed while it's lit, and deep water puts it out.
-- Shops: the general store in the town sells and buys. Drag what you want onto your list, or straight onto a box to wear it; Sell is on your things, opened. Haggle improves your prices.
+- Shops: the general store in the town sells and buys, and so does the apothecary, in the building north-east of it, for medicine: tonics, holy water, bandages. Drag what you want onto your list, or straight onto a box to wear it; Sell is on your things, opened. Haggle improves your prices.
 - Things lying on the ground show as a heap of their icons. Some things don't last: food goes bad, corpses rot to bones, bones crumble.
 
 <span style="font-size:16px;">THIRST, HUNGER AND FATIGUE</span>
@@ -118,7 +118,7 @@ Drink from a canteen or flask, or from a stream, pool or font next to you, and f
 Liquids mix when poured together. Brine makes you thirstier; holy water heals. Ale, wine, mead and whisky make you tipsy, then drunk, then smashed; drink enough and you pass out, and past that it can kill.
 - Rest (Shift+R): settle for 10 turns, then rest for up to 50, getting fatigue back. Doing anything, being moved or being hurt ends it.
 - Cook… (the Inventory) puts raw meat, mushrooms or crawler stalks on a fire next to you, up to 5 at a time. It takes 10 to 20 turns; the log and a bright pot over the fire say when it's ready. Take it off within 15 turns or it burns up. Cooked food fills you more and keeps longer. A small fire does it better than a blaze.
-- Raw meat may give you parasites: they take a little off the most you can eat, every few turns, till you starve. A vial of wormwood tonic, from the general store, cures them and gives it back. Goblins needn't worry.
+- Raw meat may give you parasites: they take a little off the most you can eat, every few turns, till you starve. A vial of wormwood tonic, from the apothecary in the town, cures them and gives it back. Goblins needn't worry.
 - Sleep (Shift+S): as fatigue wears down, weariness builds up, lowering how rested you can get (the dimmer part of the bar), and only sleep lifts it. Asleep you see nothing, thirst and hunger slow, wounds heal, and you wake when rested, when hurt, or when a piece of yours rouses you (Use). An enemy coming into sight wakes a piece still nodding off.
 - After resting or sleeping you can't again for a while (the hourglass). Hover over an effect's icon to see what it is and how long it lasts.
 - While every piece of yours rests or sleeps, the turns go by by themselves until one is up or an enemy appears.

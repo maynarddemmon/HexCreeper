@@ -69,6 +69,8 @@
 				"@":{"start":true, "solid":"stone_wall"},
 				// the general store's counter
 				"C":{"solid":"stone_wall", "fixture":"store_counter", "chance":100},
+				// the apothecary's counter
+				"A":{"solid":"stone_wall", "fixture":"apothecary_counter", "chance":100},
 				// the smithy's forge
 				"F":{"solid":"stone_wall", "fixture":"forge", "chance":100},
 				// the shrine's font
@@ -168,7 +170,7 @@
 				"N N M M M M g g g g G T T T T T T T T T T f T T f f f f f t t t t . # # # # # . , , , r q ~ r r r r q q r r . . . . . . t t t t f f T L L L L L L L L L q r f f f f T T T T g g G g g M M M M M M g",
 				" N N M M M M M M g g G T T T T T T T T T T T T f f f f f f t t t t . . . . . . . . . , r ^ q q q q q r r . . . . . . . . . . t f f T T T L L L L L L L q r T T T T T T T T g g G g M M M M M M M g g",
 				"N N M M M M M M M g G G T T T T T T T T T T T T f f f f f f t t t t . . . . . . . . . , , r r r r r . . . . . . . # # # # # . f f f T T T L L L T T T r q r T T T T T T T T G G g M M M M M M M g g",
-				" N N M M M M M M M g G T T T T T T T T T T T T f f f f f f t t t t t . . . . . . . . . , , , . . . . . . . . . . . # _ _ _ # . f f T T T f T T T T T r q r T T T T T T T G G G g M M M M M M M M g g",
+				" N N M M M M M M M g G T T T T T T T T T T T T f f f f f f t t t t t . . . . . . . . . , , , . . . . . . . . . . . # _ A _ # . f f T T T f T T T T T r q r T T T T T T T G G G g M M M M M M M M g g",
 				"N N M M M M M M M g g G T T T T T T T T T T T T f f f f f f t t t t . . . . . . . . , , , , , , , , , , , , , , , W _ _ _ # . f f f T T f f f T T T r q q r T T T T T T G G G g g M M M M M M M M N",
 				" N N M M M M M M M g G G G G G G G M M M M M f f f f f f f f t t t t . . . . . . . , , , , , . . # # # # # # # , # # # # # # . f f f T f f f f T T r q q r T T T T T T T G G g g M M M M M M M M M N",
 				"N N M M M M M M M g g G G G G M M M M M M f f f f f f f f f f t t t t t . . . . . , , , , , , . # _ _ _ _ _ # . , , . . . . . f f f f f f T f f f r q r T T T T T T T T T G G g g M M M M M M M M N",

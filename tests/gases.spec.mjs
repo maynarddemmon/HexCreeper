@@ -315,7 +315,7 @@ test('smoke sets what breathes coughing, a turn past it; under 40% air it chokes
     expect(r.none).toEqual([0, 1, null]);
 });
 
-test('creepers are undead: neither ichor nor drowning hurts them; gases must make sense', async ({page}) => {
+test('creepers are undead: neither ichor, drowning nor poison hurts them; gases must make sense', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 4, 0), o = g.addPiece('core', 'enemy', -4, 0, null, 'orc');
         g.fixMaxHp(e, 20);
@@ -326,5 +326,5 @@ test('creepers are undead: neither ichor nor drowning hurts them; gases must mak
                 .map(e => !!hc.gases.parse({name:'g', color:'#fff', ...e}, 'g'))
         };
     });
-    expect(r).toEqual({has:true, harms:[[false, false, true], [true, true, true]], bad:[...Array(9).fill(false), true]});
+    expect(r).toEqual({has:true, harms:[[false, false, false], [true, true, true]], bad:[...Array(9).fill(false), true]});
 });

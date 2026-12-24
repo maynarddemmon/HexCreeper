@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture, framing, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, cameraStill, putFixture, framing, T} from './helpers.mjs';
 
 // The status line, saying this.
 const status = (page, text) => page.getByText(text, {exact:typeof text === 'string'}).filter({visible:true});
@@ -116,6 +116,7 @@ test('a double click on a cell is Go to there (Maynard, 12-20), the camera follo
     expect(await page.evaluate(() => hc.view.following())).toBe(true);
     // (Not following before: not after)
     await page.evaluate(() => hc.view.follow(false));
+    await cameraStill(page);
     await page.mouse.dblclick(...await cellOnPage(page, 3, 2));
     await expect.poll(at, {timeout:10000}).toEqual([3, 2]);
     expect(await page.evaluate(() => hc.view.following())).toBe(false);

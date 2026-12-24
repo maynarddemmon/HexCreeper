@@ -836,12 +836,10 @@
 				{"kind":"mushroom_jerky", "count":[4, 8]},
 				{"kind":"centipede_jerky", "count":[3, 6]},
 				{"kind":"flask", "count":[1, 2], "contents":[{"kind":"ale", "count":250}]},
-				{"kind":"vial", "count":[1, 3], "contents":[{"kind":"holy_water", "count":50}]},
 				{"kind":"canteen", "count":[1, 2], "contents":[{"kind":"water", "count":1000}]},
 				{"kind":"water_skin", "chance":50},
+				// (All it has that's medical: Maynard, 12-23, the rest's at the apothecary)
 				{"kind":"bandage", "count":[3, 6]},
-				// (For parasites: Maynard, 12-23)
-				{"kind":"vial", "count":[1, 2], "contents":[{"kind":"wormwood_tonic", "count":50}]},
 				{"kind":"lock_pick", "count":[2, 4]},
 				{"kind":"rag", "count":[3, 6]},
 				{"kind":"belt_pouch", "count":[1, 2]},
@@ -901,6 +899,33 @@
 			},
 			"fillColor":"#8a6a44",
 			"borderColor":"#4a3420"
+		},
+		
+		// Medicine (Maynard, 12-23: "anything medical related that's more complex than a bandage
+		// will be in the apothecary"), and later what it's made from
+		"apothecary_counter":{
+			"type":"feature",
+			"name":"Apothecary",
+			"description":"An apothecary's counter, stained and smelling of herbs: tonics, holy water and bandages. Buy and sell here (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"bandage", "count":[4, 8]},
+				{"kind":"vial", "count":[2, 3], "contents":[{"kind":"wormwood_tonic", "count":50}]},
+				{"kind":"vial", "count":[2, 4], "contents":[{"kind":"holy_water", "count":50}]},
+				{"kind":"vial", "count":[2, 4]}
+			],
+			"shop":{
+				"restock":500,
+				"buys":["medical", "drink"]
+			},
+			"fillColor":"#6f7f5a",
+			"borderColor":"#35422c"
 		},
 		
 		// What grows (to harvest: see "harvest" above)

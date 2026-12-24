@@ -418,6 +418,13 @@ export const cellOnPage = (page, x, y) => page.evaluate(([x, y]) => {
     return [r.left + sx, r.top + sy];
 }, [x, y]);
 
+/*  Once the camera's still, any pan done (it follows a piece a little after it's got there):
+    before cellOnPage for a click, or where the cell was may be another by then. */
+export const cameraStill = page => page.waitForFunction(() => {
+    const [x, y, size] = hc.view.camTarget(), {cam} = hc.view;
+    return cam.x === x && cam.y === y && cam.size === size;
+});
+
 /*  A visible button by its exact text. */
 export const button = (page, text) => page.getByRole('button', {name:text, exact:true}).filter({visible:true});
 

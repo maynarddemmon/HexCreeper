@@ -27,7 +27,7 @@
 			"id":"town",
 			"origin":true,
 			"name":"The Town",
-			"description":"A town beside the mountains, where the caves begin. Buy what you need at the general store, then head for the cave mouth."
+			"description":"A town beside the mountains, where the caves begin. Buy what you need at the general store, and medicine at the apothecary, then head for the cave mouth."
 		},{
 			"id":"endless",
 			"origin":true,

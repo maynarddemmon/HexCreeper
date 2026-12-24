@@ -919,7 +919,7 @@
 		// its max) every so many turns, till it's cured (see items.json5: "cures")
 		"parasites":{
 			"name":"Parasites",
-			"description":"Something's living in its gut: a point off the most it can eat every 3 turns, till it starves. Wormwood tonic cures it, and gives back what it's lost.",
+			"description":"Something's living in its gut: a point off the most it can eat every 3 turns, till it starves. Wormwood tonic, from an apothecary, cures it, and gives back what it's lost.",
 			"muted":true,
 			"lasts":true,
 			"type":"disease.parasite",

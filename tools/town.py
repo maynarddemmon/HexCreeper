@@ -292,6 +292,7 @@ MOUNTAIN_RUN = 15.0   # how far along it the river comes down the mountains
 BANK_OVER = 0.1       # how much higher than the river a cell beside it is, at least (its water stands lower)
 DOORS = 'AEDYWV'      # a door's character, by which way it faces (the game's order, GDIRS: ne, e, se, sw, w, nw)
 GDIRS = [(1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1)]   # the game's ways, hc.hex.dirs (axial q, r)
+APOTHECARY = 3        # which of the houses is it (see main): the one north-east of the store
 SQUARE_RADIUS = 3.2   # the town square's size (world units, about)
 CAVE_PATH_BENDS = [(0.3, 3.5), (0.62, -3.5)]   # the points the path to the cave mouth goes by: how far along, how far to one side
 PATH_WANDER = 6.0     # how much dearer a path's step out of the town can be, by where it is (so paths wind)
@@ -853,7 +854,10 @@ def main(out):
     place(tx - 2, ty + 6, 4, 5, middle('O'), 'shrine', sq)
     for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
                                   (tx + 6, ty + 11), (tx - 8, ty + 10), (tx + 13, ty - 9), (tx - 14, ty - 5)]):
-        place(hx, hy, 4, 5, lambda *a: [], 'house %d' % (i + 1), sq)
+        # (The one north-east of the store is the apothecary: Maynard, 12-23. Its counter is in
+        # the back row, clear of the door)
+        place(hx, hy, 4, 5, (lambda r0, c0, h, w, door, f: [(r0 + 1, c0 + w // 2, 'A')]) if i == APOTHECARY else lambda *a: [],
+              'house %d' % (i + 1), sq)
     stair['by'] = undercroft_stair(['shrine', 'smithy'] + ['house %d' % i for i in range(1, 9)])
     print('undercroft stair by the', stair['by'], file=sys.stderr)
 
@@ -1043,6 +1047,7 @@ def main(out):
            for f, ch in enumerate(DOORS)},
         '@': ({'start': True, 'solid': 'stone_wall'}, 'where you start, at the store\'s counter'),
         'C': ({'solid': 'stone_wall', 'fixture': 'store_counter', 'chance': 100}, 'the general store\'s counter'),
+        'A': ({'solid': 'stone_wall', 'fixture': 'apothecary_counter', 'chance': 100}, 'the apothecary\'s counter'),
         'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
         'O': ({'solid': 'stone_wall', 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
         'X': ({'hole': 'chasm', 'stream': 'river'}, 'the chasm: where the river runs out'),
@@ -1193,7 +1198,7 @@ def main(out):
     for k in queue:
         for n in neighbors(*k):
             ch = grid.get(n)
-            if n in walked or ch is None or ch in 'MN#XrqLwS%=CFOQRP':
+            if n in walked or ch is None or ch in 'MN#XrqLwS%=ACFOQRP':
                 continue
             if ch not in '^~b' and grid[k] not in '^~b' and abs(written_h(n) - written_h(k)) > 0.43:
                 continue

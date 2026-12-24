@@ -39,7 +39,7 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
         ['heal', 'salve'], ['harm', 'trap', 'mine'],
         ['barricade', 'broken_barricade', 'iron_bars', 'net', 'hedge', 'wooden_door', 'town_door', 'broken_door', 'chest', 'cabinet',
-            'forge', 'brazier', 'table', 'store_counter', 'mushroom_patch', 'stalk_clump', 'tree', 'stump', 'font', 'basin', 'altar', 'spring', 'drain', 'creeper_fissure', 'wooden_bridge', 'stone_bridge', 'healing_puffball',
+            'forge', 'brazier', 'table', 'store_counter', 'apothecary_counter', 'mushroom_patch', 'stalk_clump', 'tree', 'stump', 'font', 'basin', 'altar', 'spring', 'drain', 'creeper_fissure', 'wooden_bridge', 'stone_bridge', 'healing_puffball',
             'healing_puffball_spent', 'choking_puffball', 'choking_puffball_spent', 'steam_vent', 'fumarole', 'stalagmite', 'ice_spike', 'basalt_column', 'spatter_spire',
             'purple_crystal', 'blue_crystal', 'glass_bridge', 'broken_glass_bridge', 'sandstone_pillar', 'sandstone_arch', 'tall_crystal', 'sonic_crystal', 'shock_crystal', 'acid_crystal', 'blast_crystal']
     ]);
