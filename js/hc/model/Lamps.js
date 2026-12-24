@@ -39,7 +39,8 @@
             const {glow, burns} = this.itemKind(it);
             if (!glow || !burns) return glow ?? null;
             const left = this.fuelIn(it);
-            if (left < DREGS) return null;
+            // (Nor one worn out: see Durability.js)
+            if (left < DREGS || this.isBroken(it)) return null;
             if (left >= burns.low) return glow;
             const share = left / burns.low;
             return {
@@ -67,7 +68,7 @@
         /** @private Lamp it, piece p's if given, burns a turn's worth. */
         _burn: function(it, p = null) {
             const {fluid, rate, low} = this.itemKind(it).burns, was = this.fuelIn(it);
-            if (was < DREGS) return;
+            if (was < DREGS || this.isBroken(it)) return;
             const liquid = this.liquidIn(it), left = was - Math.min(was, rate);
             if (left < DREGS) {
                 delete liquid.parts[fluid];

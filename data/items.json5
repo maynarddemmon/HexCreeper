@@ -328,7 +328,8 @@
 		{"id":"clothing", "inventoryIcon":"shirt"},
 		// (Rings and brooches: worn, to nothing but their worth, Maynard, 12-16, but those
 		// with an "equip")
-		{"id":"jewelry", "inventoryIcon":"ring", "durability":null},
+		// (Only a fire wears it: Maynard, 12-23)
+		{"id":"jewelry", "inventoryIcon":"ring", "durability":{"chance":0, "loss":[1, 1]}},
 		// (A stack of coins in a cell's top right)
 		{"id":"money", "inventoryIcon":"coins", "groundIcon":{"shape":"coins", "position":2}},
 		// (Corpses and bones lie as their icons, in the heap, Maynard, 12-20: no skull or bone
@@ -346,9 +347,12 @@
 	// is (1 if not given). Shown in its name ("long
 	// sword (fair)"), but for the first. One at "broken" is an improvised weapon
 	// ("brokenWeapon": its damage and the subcategory, so the skill, it's used with), its
-	// armor gone, a digging tool no longer one. How a kind wears is its "durability"
+	// armor gone, a digging tool no longer one. One that's neither a weapon nor armor (a lantern, a
+	// flask, a ring) has none of those, but is no use, and can't be equipped, at an "unusable"
+	// one, or broken, till it's repaired (Maynard, 12-23). How a kind wears is its "durability"
 	// ({"chance":% a hit (or a blow its armor stops), "loss":[min, max]}: 3% and [1, 3]
-	// if not given; null: it doesn't wear), by the wearChance and wearLoss rules. "repair":
+	// if not given; what else is metal and doesn't stack, 0%: only a fire wears it; null: it
+	// doesn't wear), by the wearChance and wearLoss rules. "repair":
 	// how hard it is to repair something up to it (see js/hc/model/Repair.js), "difficulty"
 	// (a skill check's), and "workshop":true if that takes a workshop (a forge), not a kit:
 	// from broken, and to perfect.
@@ -356,8 +360,8 @@
 		{"name":"perfect",  "min":100, "accuracy":1,  "damage":0,  "armor":1.1,  "value":1,    "repair":{"difficulty":22, "workshop":true}},
 		{"name":"good",     "min":75,  "accuracy":-1, "damage":0,  "armor":1,    "value":0.85, "repair":{"difficulty":14}},
 		{"name":"fair",     "min":50,  "accuracy":-2, "damage":-1, "armor":0.75, "value":0.6,  "repair":{"difficulty":10}},
-		{"name":"poor",     "min":25,  "accuracy":-4, "damage":-2, "armor":0.5,  "value":0.4,  "repair":{"difficulty":8}},
-		{"name":"battered", "min":1,   "accuracy":-6, "damage":-3, "armor":0.25, "value":0.25, "repair":{"difficulty":18, "workshop":true}},
+		{"name":"poor",     "min":25,  "accuracy":-4, "damage":-2, "armor":0.5,  "value":0.4,  "unusable":true, "repair":{"difficulty":8}},
+		{"name":"battered", "min":1,   "accuracy":-6, "damage":-3, "armor":0.25, "value":0.25, "unusable":true, "repair":{"difficulty":18, "workshop":true}},
 		{"name":"broken",   "min":0,   "accuracy":0,  "damage":0,  "armor":0,    "value":0,    "broken":true}
 	],
 	"brokenWeapon":{"damage":{"bludgeoning":[1, 3]}, "subcategory":"club"},
@@ -1765,7 +1769,7 @@
 		"tinker_kit":{
 			"category":"tool",
 			"name":"tinker's kit",
-			"description":"Pins, wedges, glue and odd bits: enough to fix one tool (Repair, Tinkering, in the Inventory), as far as good.",
+			"description":"Pins, wedges, glue and odd bits: enough to fix one tool, or a lantern, a flask, a ring (Repair, Tinkering, in the Inventory), as far as good.",
 			"value":6,
 			"material":"iron",
 			"volume":150,

@@ -488,6 +488,8 @@ myt.I18N.setDictionary({
 "inv-source-shallow":"There's $0 here to drink, too thin to fill a flask from.",
 "inv-source-film":"There's a film of $0 here, too thin to drink or fill a flask from: soak a rag or sponge in it.",
 "inv-why-stats":"Can't be equipped: needs $0.",
+"inv-why-worn-out":"Can't be equipped: it's too worn. Repair it first.",
+"inv-why-leaks":"It leaks: it's too worn. Repair it first.",
 "inv-why-size":"Can't be equipped: it's the wrong size.",
 "inv-why-slots":"Can't be equipped: nowhere to put it.",
 "inv-why-covered":"Something worn over it has to come off first.",

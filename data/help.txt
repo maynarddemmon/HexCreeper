@@ -55,7 +55,7 @@ Step onto an enemy to attack it. If it dies (or a wall breaks), you step into it
 - Lying down (Shift+L): prone, you're harder to shoot and easier to hit up close, you attack worse (but for a crossbow), and you crawl, getting back half your points. Standing up costs an action. A step onto a slick film (oil, slime, blood, water) or ice can slip and knock you down; agility helps, and so do crampons.
 - Unarmed: a fist over a piece means it has no weapon in hand. Equip one in the Inventory.
 - Wounds: every loss of HP is a wound (a cut, a crush, a burn...). The character sheet lists them. Food, sleep and rallying heal ordinary wounds; only First Aid and holy water close critical ones.
-- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Repair, in the Inventory, mends it a step at a time (trained in Weaponsmithing, Armorsmithing or Tinkering), with a repair kit, or better at a forge.
+- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Other things (lanterns, flasks, rings) are no use once they're poor or worse, until they're repaired. Repair, in the Inventory, mends it a step at a time (trained in Weaponsmithing, Armorsmithing or Tinkering), with a repair kit, or better at a forge.
 - Killing an enemy earns XP, and killing several with one move or attack earns more.
 
 <span style="font-size:16px;">ENEMIES</span>
@@ -131,7 +131,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - A blast or a scream can knock you back, off a ledge or into a pit. It does the same to enemies. Strength and agility help you stand firm (tired, hungry or overloaded, you have less of both), and so does weight.
 - Broken obsidian (the Obsidian Passages) cuts whatever steps on it, unless its armor stops it. The crystals there brighten and fade as the turns go by. A bridge whose middle has fallen in has to be jumped, from what's left of it.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke. A shut door keeps a cloud out, and a gust of wind carries it off.
-- Fire burns what's organic: wood, cloth, leather, corpses, doors, chests, spilled oil. A strong one spreads to the next hex. Metal in it wears. Water puts it out, and so does having no air. What you drop on lava, or beside it, burns too, and metal on it melts in time; oil on it flares up.
+- Fire burns what's organic: wood, cloth, leather, corpses, doors, chests, spilled oil. A strong one spreads to the next hex. Metal in it wears. Water puts it out, and so does having no air. What you drop on lava, or beside it, burns too, and metal on it melts in time, coins one by one; oil on it flares up.
 - Steam vents, in the Fire Caverns, blow every 12 to 20 turns: a little steam comes first, for a turn's warning. Steam scalds, the thicker the more. Fumaroles smoke all the time. Water poured on lava goes up as steam too.
 - Thick smoke or steam hides what's in it and behind it, from you and from enemies, but doesn't stop a shot. Smoke makes you cough (clumsier), and where less than 40% of the air is left, you choke. Point at a hex to see what's in its air.
 - Fonts hold holy water, which heals, critical wounds too.

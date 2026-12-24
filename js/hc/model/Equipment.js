@@ -185,7 +185,7 @@
             // (A copy: what goes on something goes into it)
             const items = [...p.inventory?.items ?? []], room = it => this.itemKind(it).slots ? 0 : 1;
             for (const it of items.sort((a, b) => room(a) - room(b))) {
-                if ((it.equipped && !it.held) || !this.slotOf(it) || !pkg.Slots.fitsSize(this.itemKind(it).sizes, this.sizeOf(p))) continue;
+                if ((it.equipped && !it.held) || !this.slotOf(it) || this.isWornOut(it) || !pkg.Slots.fitsSize(this.itemKind(it).sizes, this.sizeOf(p))) continue;
                 const place = this.placeFor(p, it);
                 if (place) this.equipAt(p, it, place.slots);
             }
@@ -418,7 +418,8 @@
             else 'over', 'player' (not yours), 'missing' (it doesn't carry it, not in
             something it carries; to unequip, nor is it equipped where it can get at it),
             'unequippable' (it can't be equipped: it goes into no slots), 'equipped' (or
-            'unequipped': it already is), 'stats' (outside its hardMin or hardMax: see
+            'unequipped': it already is), 'worn-out' (its condition's unusable: see
+            Durability.isWornOut), 'stats' (outside its hardMin or hardMax: see
             statMisfit), 'size' (it doesn't fit a creature its size), 'slots' (it has
             nowhere to equip it: see Dolls.placeFor), 'covered' (to unequip: something on
             it is on something else too, and has to come off first), 'room' (to unequip,
@@ -441,6 +442,8 @@
                 retval = unequip ? 'unequipped' : 'equipped';
             } else if (!unequip && this.slotOf(it) && this.statMisfit(p, it, true).length) {
                 retval = 'stats';
+            } else if (!unequip && this.slotOf(it) && this.isWornOut(it)) {
+                retval = 'worn-out';
             } else if (!unequip && this.slotOf(it) && !pkg.Slots.fitsSize(this.itemKind(it).sizes, this.sizeOf(p))) {
                 retval = 'size';
             } else if (!unequip && (this.slotOf(it) ? !this.placeFor(p, it, true) : !this.freeHands(p).length)) {

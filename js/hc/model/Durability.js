@@ -1,7 +1,7 @@
 /*  Durability (a module included in Game): what can be equipped that doesn't stack (a
     weapon, armor, a shield, a digging tool: a kind with a durability, see
     Items.parseItem) wears with use.
-
+    
     Each such item has a durability (its durability, saved; 100 if it has none), 100 down
     to 0, and is in a condition (items.json5's itemConditions: the first whose min it's
     at least): perfect, good, fair, poor, battered, broken. A condition adds its accuracy
@@ -12,7 +12,7 @@
     its damage, no penetration, reach or shots, the skill of its subcategory: see
     weaponOf, Attacks.attackingWith, Skills.attackSkill); a broken digging tool is no
     longer one (see Combat.toolBonus, Digging.shovelOf).
-
+    
     Each hit with a weapon (what's swung, thrown or shoots: see Attacks.attackingWith) on
     a piece, a wall, a fixture or the ground (see Digging.js), and each blow its armor
     stops some of (one piece of what it wears, by how much it stops: see wearArmor), it
@@ -21,6 +21,12 @@
     digging tool's work: so a sword wears fast digging, and a pickaxe hardly at all), by
     the wearLoss rule's (of a roll of the kind's loss). A fumble may wear a weapon badly
     (see Combat.fumble). Each change of condition, and breaking, is logged.
+    
+    What's neither a weapon nor armor has none of those penalties (a lantern, a flask, a ring):
+    in a condition that's "unusable" (poor or worse; broken always is), it's no use instead
+    (Maynard, 12-23): it can't be equipped, a lantern's dark, a ring no help, a flask leaks, so
+    nothing more goes in it, till it's repaired (see isWornOut, Repair.js). Only a fire wears
+    most of those (see Fires.js): what's metal and doesn't stack.
 
     What's rolled (see Items.rollItems) starts worn: a background's [75, 100], an
     enemy's [50, 90], what's in a fixture [25, 100], or what its entry says. */
@@ -38,7 +44,7 @@
         // [min, max] of durabilities (0 to WHOLE)
         isRange = range(intBetween(0, WHOLE));
     
-    let conditions = [],        // [{name, min, accuracy, damage, armor, value, broken}], from the best
+    let conditions = [],        // [{name, min, accuracy, damage, armor, value, broken, unusable}], from the best
         brokenWeapon = null;    // {damage, subcategory}
     
     pkg.durability = {
@@ -58,15 +64,16 @@
                         ['accuracy', num(c.accuracy ?? 0), 'should be ' + num.says],
                         ['damage', num(c.damage ?? 0), 'should be ' + num.says],
                         ['armor', nonNeg(c.armor ?? 1), 'should be ' + nonNeg.says],
-                        ['value', nonNeg(c.value ?? 1), 'should be ' + nonNeg.says]
-                    ]) : at.bad('should be {name, min, accuracy, damage, armor, value, broken, repair}', c);
+                        ['value', nonNeg(c.value ?? 1), 'should be ' + nonNeg.says],
+                        ['unusable', check.optBool]
+                    ]) : at.bad('should be {name, min, accuracy, damage, armor, value, broken, unusable, repair}', c);
                 if (!ok) {
                     problems.push(...at.list);
                 } else {
                     const r = c.repair;
                     conditions.push({
                         name:c.name, min:c.min, accuracy:c.accuracy ?? 0, damage:c.damage ?? 0, armor:c.armor ?? 1,
-                        value:c.value ?? 1, broken:!!c.broken,
+                        value:c.value ?? 1, broken:!!c.broken, unusable:!!c.unusable || !!c.broken,
                         // (How hard it is to repair something up to it: see Repair.js)
                         repair:isObj(r) && Number.isFinite(r.difficulty) ? {difficulty:r.difficulty, workshop:!!r.workshop} :
                             {difficulty:10, workshop:false}
@@ -111,8 +118,16 @@
             return d === null ? null : pkg.durability.conditionAt(d);
         },
         
-        /*  Whether item it is broken (see above). */
-        isBroken: function(it) {return !!this.conditionOf(it)?.broken;},
+        /*  Whether item it is no use, for its condition (unusable: see above): no weapon or
+            armor, which have its penalties instead. */
+        isWornOut: function(it) {
+            const c = this.conditionOf(it), {role, category} = c?.unusable ? this.itemKind(it) : {};
+            return !!c?.unusable && role !== 'weapon' && category !== 'armor';
+        },
+        
+        /*  Whether item it is broken (see above), or as good as: worn out. */
+        isBroken: function(it) {return !!this.conditionOf(it)?.broken || this.isWornOut(it);},
+        
         
         /*  What item it's condition adds to its name, or null: none for the best (see
             Items.itemName). */

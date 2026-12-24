@@ -122,7 +122,8 @@
                    to a critical wound ([1, 6] if not given)}
         durability how it wears, if it does (see Durability.js): {chance, % a use; loss,
                    [min, max]}; what can be equipped (has a slot) and doesn't stack wears
-                   (3% and [1, 3]) if it doesn't say; null, it doesn't
+                   (3% and [1, 3]) if it doesn't say, and so does what else is metal and
+                   doesn't stack, but only in a fire (0%: a lantern, a flask); null, it doesn't
         repairKit  a repair kit's: the id of the skill it's for (Weaponsmithing...), a try
                    at a repair using one up (see Repair.js)
         innate     whether it's part of what it's equipped into, not carried (Maynard,
@@ -355,7 +356,9 @@
                     equip && (equip.damage || entry.equip?.attacks) || tool ? 'weapon' : 'offhand',
                 durability = entry.durability === undefined ?
                     (equip && entry.equipsInto?.length && stack === 1 ?
-                        {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} : null) :
+                        {...DEFAULT_DURABILITY, loss:[...DEFAULT_DURABILITY.loss]} :
+                        // (What else is metal, a fire wears: Maynard, 12-23, see Durability.js)
+                        material?.metal && stack === 1 && !entry.innate ? {chance:0, loss:[1, 1]} : null) :
                     entry.durability === null ? null : parseDurability(entry.durability),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
@@ -1202,6 +1205,8 @@
             const main = this.isLiquid(it) ? Object.entries(it.parts).sort((a, b) => b[1] - a[1])[0]?.[0] : null,
                 of = main ? pkg.items.get(main) ?? {id:main} : k;
             // (A lamp takes what it burns, and nothing else: Maynard, 12-23, see Lamps.js)
+            // (Nor does what leaks take any more: worn out, see Durability.js)
+            if (main && holder.kind !== undefined && limits.fluids && this.isWornOut(holder)) return 'leaks';
             const {burns = null} = holder.kind !== undefined ? this.itemKind(holder) : {};
             if (burns && (!main || Object.keys(it.parts).some(f => f !== burns.fluid))) {
                 retval = 'kind';
@@ -1369,7 +1374,8 @@
                 return this.rollItems(holder, list, rng, worn);
             }
             const wearIn = (it, range) => {
-                if (range && this.isDurable(it)) {
+                // (Not what only fire wears: a flask)
+                if (range && this.isDurable(it) && this.itemKind(it).durability.chance > 0) {
                     this.setDurability(it, rollBetween(...range, this.rngFor('durability', it.id)));
                 }
                 return it;

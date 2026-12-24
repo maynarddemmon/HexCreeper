@@ -168,7 +168,8 @@ test('what\'s rolled starts worn: your background\'s good or better, an enemy\'s
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = {};
         const e = g.addPiece('core', 'enemy', 3, 0, null, 'goblin_reaver');
-        out.enemy = e.inventory.items.filter(it => g.isDurable(it)).map(it => g.durabilityOf(it));
+        // (Not a flask: only fire wears one)
+        out.enemy = e.inventory.items.filter(it => g.isDurable(it) && g.itemKind(it).durability.chance > 0).map(it => g.durabilityOf(it));
         const you = g.groundAt(6, 6, true);
         g.rollItems(you, [{kind:'long_sword', count:[3, 3], contents:[]}], () => 0.5, [75, 100]);
         out.yours = you.inventory.items.map(it => g.durabilityOf(it));
@@ -185,4 +186,57 @@ test('what\'s rolled starts worn: your background\'s good or better, an enemy\'s
     expect(r.chest.length).toBeGreaterThan(0);
     expect(r.chest.every(d => d >= 25 && d <= 100)).toBe(true);
     expect(r.said).toBe(40);
+});
+
+test('what\'s neither a weapon nor armor is no use in an unusable condition, poor or worse, and isn\'t equipped, till it\'s repaired (Maynard, 12-23)', async ({page}) => {
+    // (The conditions as they are: see above)
+    expect(readData('items.json5', {real:true}).itemConditions.filter(c => c.unusable || c.broken).map(c => c.name)).toEqual(['poor', 'battered', 'broken']);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, set = (kind, d) => {
+            const it = g.makeItem(kind);
+            g.setDurability(it, d);
+            g.addItem(c, it);
+            return it;
+        };
+        c.inventory.items = [];
+        // (A weapon and armor: only their conditions)
+        const sword = set('long_sword', 60), helm = set('iron_helm', 60);
+        g.equipAll(c);
+        const whole = g.weaponOf(c).damage;
+        for (const it of [sword, helm]) g.setDurability(it, 30);
+        out.gear = [g.isWornOut(sword), g.isWornOut(helm), g.weaponOf(c).damage === whole, g.itemName(sword), g.isBroken(sword)];
+        g.unequip(sword);
+        out.gear.push(g.equipProblem(c, sword.id), g.bestWeapon(c)?.kind);
+        c.inventory.items = [];
+        const ring = set('ring_of_fire', 60), lamp = g.makeItem('lantern');
+        g.addItem(lamp, g.makeItem('oil', 200), true);
+        g.addItem(c, lamp);
+        g.equipAll(c);
+        const now = () => [g.resistanceFor(c, 'fire'), !!g.lightOf(c)];
+        out.good = now();
+        for (const it of [ring, lamp]) g.setDurability(it, 40);
+        out.bad = now();
+        const oil = g.fuelIn(lamp);
+        g.burnLamps();
+        out.oil = g.fuelIn(lamp) === oil;
+        g.unequip(ring);
+        out.equip = g.equipProblem(c, ring.id);
+        g.setDurability(ring, 50);
+        out.mended = g.equipProblem(c, ring.id);
+        // A flask: it leaks, but what's in it can be got out
+        const flask = set('flask', 100);
+        g.addItem(flask, g.makeItem('water', 100), true);
+        out.flask = [g.addProblem(flask, g.makeItem('water', 50))];
+        g.setDurability(flask, 30);
+        out.flask.push(g.addProblem(flask, g.makeItem('water', 50)), g.liquidIn(flask).count);
+        out.skills = ['lantern', 'flask', 'ring_of_fire', 'iron_helm', 'long_sword', 'pickaxe', 'wooden_shield'].map(k => g.repairSkillOf(g.makeItem(k)));
+        return out;
+    });
+    expect(r.gear).toEqual([false, false, true, 'long sword (poor)', false, '', 'long_sword']);
+    expect(r.good).toEqual([3, true]);
+    expect(r.bad).toEqual([0, false]);
+    expect(r.oil).toBe(true);
+    expect([r.equip, r.mended]).toEqual(['worn-out', '']);
+    expect(r.flask).toEqual(['', 'leaks', 100]);
+    expect(r.skills).toEqual(['tinkering', 'tinkering', 'tinkering', 'armorsmithing', 'weaponsmithing', 'tinkering', 'armorsmithing']);
 });

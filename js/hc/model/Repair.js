@@ -1,9 +1,10 @@
 /*  Repair (a module included in Game): mending what wears (see Durability.js).
-
+    
     A piece of yours repairs something it carries that's worn (anywhere in what it carries,
     equipped or not: playerRepair, for the repairCost rule's action points), with the
     skill for it (repairSkillOf): Weaponsmithing for a weapon, Armorsmithing for armor or a
-    shield, Tinkering for a digging tool; only if it can use that skill (Maynard, 12-20:
+    shield, Tinkering for a digging tool, and all the rest (Maynard, 12-23: a lantern, a
+    flask, a ring, a pack); only if it can use that skill (Maynard, 12-20:
     they can't be used untrained, see skills.json5; untrained, it isn't offered it: see
     InventoryControl). A try is a check (see SkillUses.skillCheck)
     against the repair's difficulty: the next condition up's (items.json5's
@@ -25,7 +26,7 @@
         repairSkillOf: function(it) {
             const kind = this.isDurable(it) ? this.itemKind(it) : null;
             return !kind ? null : kind.tool ? SKILL_TINKERING : kind.role === 'weapon' ? SKILL_WEAPONSMITHING :
-                SKILL_ARMORSMITHING;
+                kind.category === 'armor' ? SKILL_ARMORSMITHING : SKILL_TINKERING;
         },
         
         /*  The condition repairing item it would bring it up to (the next up: see

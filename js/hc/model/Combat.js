@@ -391,7 +391,7 @@
             fire), added up. */
         resistanceFor: function(p, type) {
             return pkg.Damage.sumOf([pkg.species.get(p.species)?.resistance, p.resistance, ...this.traitMaps(p, 'resistance'),
-                ...this.equipment(p).map(it => this.itemKind(it).equip?.resistance).filter(Boolean)], type);
+                ...this.equipment(p).filter(it => !this.isWornOut(it)).map(it => this.itemKind(it).equip?.resistance).filter(Boolean)], type);
         },
         
         /*  Piece p's resistance, by damage type, for each it has any to: {type:n} (see

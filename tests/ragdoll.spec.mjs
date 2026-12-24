@@ -1117,7 +1117,7 @@ test('what\'s selected, opened in its row (Maynard, 12-19): its buttons, then wh
     await pick(page, whole);
     await expect(card(whole).locator('.hc-rag-note')).toHaveText('D' + T('rag-durability', 100, 100).slice(1));
     await pick(page, canteen);
-    await expect(card(canteen).locator('.hc-rag-note')).toHaveText(T('rag-holds', '0.9 L water'));
+    await expect(card(canteen).locator('.hc-rag-note')).toHaveText(T('rag-holds', '0.9 L water') + ' · ' + 'D' + T('rag-durability', 100, 100).slice(1));
 });
 
 test('the arrow keys (Maynard, 12-19): up and down, the row before or after, whatever its depth, selected; your list and the hex\'s one loop; right opens a shut container, else the next; left shuts an open one, else goes to what holds it, at the top the row before', async ({page}) => {

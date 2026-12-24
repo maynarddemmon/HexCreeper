@@ -21,7 +21,7 @@
     heap of wood scraps will, and a door blazes; and smoke, and ash. What metal there is wears
     in it, more the hotter (Maynard: "metal will lose durability each turn it is in the
     fire"); stone, glass and the like don't. In one over MELTS %, as only lava is, what's worn to
-    nothing has melted, and is gone.
+    nothing has melted, and is gone, and of what stacks (coins, darts), one a turn.
     
     A strong fire (over STRONG %) sets light to what's next to it, by chance, the hotter and
     the more readily it catches the likelier.
@@ -253,7 +253,13 @@
             }
             // (Metal, in it)
             for (const it of [...this.gameMap.ground.get(k)?.inventory.items ?? []]) {
-                if (!this.isDurable(it) || !pkg.solids.getMaterial(this.itemKind(it).material)?.metal) continue;
+                if (!pkg.solids.getMaterial(this.itemKind(it).material)?.metal) continue;
+                // (What stacks, coins above all: one of it a turn, melted, only in so hot a fire:
+                // Maynard, 12-23)
+                if (!this.isDurable(it)) {
+                    if (hot >= MELTS) this._burnUp(x, y, it, 1, 'fx-melted');
+                    continue;
+                }
                 const lost = some(WEARS * hot / FULL);
                 if (!lost) continue;
                 const left = this.durabilityOf(it) - lost;

@@ -196,7 +196,8 @@ test('what lies on lava, or beside it, burns; metal on it wears faster than in a
         lava(4, 0);
         g.setDurability(sword, 100);
         lay('rag', 3);
-        lay('gold_coin', 5);
+        lay('gold_coin', 200);
+        lay('metal_scraps', 5);
         lay('rag', 3, 3, 0);
         lay('wood_scraps', 8, 4, -1);
         const near = lay('long_sword', 1, 5, -1);
@@ -207,6 +208,8 @@ test('what lies on lava, or beside it, burns; metal on it wears faster than in a
         turns(20);
         const worn = 100 - g.durabilityOf(sword);
         out.worn = worn >= 25 && worn <= 35;
+        // (Of what stacks, one a turn)
+        out.stacks = [there('gold_coin'), there('metal_scraps')];
         turns(120);
         out.on = [there('rag'), there('long_sword'), there('gold_coin')];
         out.beside = [there('rag', 3, 0), there('wood_scraps', 4, -1) < 3, hot(5, 0) > 60 || !g.fixtureAt(5, 0), there('rag', 2, 0)];
@@ -220,21 +223,24 @@ test('what lies on lava, or beside it, burns; metal on it wears faster than in a
         // Metal worn to nothing in a lesser fire: broken, there still
         const helm = lay('iron_helm', 1, -4, 0);
         g.setDurability(helm, 1);
+        lay('gold_coin', 5, -4, 0);
+        const flask = lay('flask', 1, -4, 0);
         for (let i = 0; i < 10; i++) {
             g.world.gases.clear();
             g.addGas(-4, 0, 'fire', 100);
             g.burnFires();
         }
-        out.broken = [there('iron_helm', -4, 0), g.durabilityOf(helm)];
+        out.broken = [there('iron_helm', -4, 0), g.durabilityOf(helm), there('gold_coin', -4, 0), g.durabilityOf(flask)];
         return out;
     });
     expect(r.hot).toBe(150);
     expect(r.worn).toBe(true);
-    expect(r.on).toEqual([0, 0, 5]);
+    expect(r.stacks).toEqual([180, 0]);
+    expect(r.on).toEqual([0, 0, 60]);
     expect(r.beside).toEqual([0, true, true, 3]);
     expect(r.metal).toEqual([1, true]);
     expect(r.oil).toEqual([true, true, 0, 1000000]);
-    expect(r.broken).toEqual([1, 0]);
+    expect(r.broken).toEqual([1, 0, 5, 90]);
 });
 
 test('a map made has nothing by its lava that would have burned: chests are moved off, the rest is gone', async ({page}) => {
