@@ -69,7 +69,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
+            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
             pkg.Traits, pkg.Dolls
         ],
         
@@ -817,6 +817,8 @@
             this.tickSchedule(); // (what's due: see Schedule.js)
             this.drySoaked(live); // (see Absorbents.js)
             if (each(() => this.tickGusts())) return; // (see Gusts.js)
+            // (The winds that always blow, then the updrafts: see Winds.js)
+            if (each(() => this.tickWinds()) || each(() => this.tickLifts())) return;
             each(() => this.burnLamps()); // (see Lamps.js)
             each(() => this.tendFlames()); // (torches: see Lighting.js)
             if (each(() => {

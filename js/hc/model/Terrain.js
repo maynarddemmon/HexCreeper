@@ -164,7 +164,8 @@
         
         /*  Whether (x, y) is a wall, or a hole (see isWallRecord). */
         isWall: function(x, y) {return this.isWallRecord(this.terrainAt(x, y));},
-        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y)) && !this.rampAt(x, y);},
+        // (Not under a ramp's deck, nor where an updraft would hold you up: see Winds.js)
+        isHole: function(x, y) {return this.isHoleRecord(this.terrainAt(x, y)) && !this.rampAt(x, y) && !this.liftAt(x, y);},
         
         /*  The wall on (x, y): its terrain record (what an attack on it hits: see
             Attacks.thingAt), or null. */
@@ -230,7 +231,10 @@
             if (!m) return null;
             const t = this.terrainAt(x, y),
                 // (A ramp's deck, over ground or a hole: see Fixtures.js, ramp)
-                ramp = this.rampAt(x, y);
+                ramp = this.rampAt(x, y),
+                // (An updraft, over a hole: see Winds.js)
+                lift = !ramp && t && m.classOf(t) === 'hole' ? this.liftAt(x, y) : null;
+            if (lift) return this.liftTop(lift);
             return (ramp ? !this.isWallRecord(t) : !t || m.classOf(t) === 'ground') &&
                 !this.teleporterAt(x, y) && !this.fixtureBlocks(x, y) ? ramp ? this.rampTop(ramp) : t?.top ?? 0 : null;
         },
@@ -280,17 +284,20 @@
             (a human's, if not given: see Swimming.wadeFactor). */
         moveCostAt: function(x, y, height) {
             // (On a ramp, its deck's, not what's under it: see Fixtures.js, ramp)
-            return (this.rampAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) *
+            return (this.rampAt(x, y) || this.liftAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) *
                 this.wadeFactor(x, y, height);
         },
         
         // ---- Heights (see above) ----
         /*  How high a piece stands on (x, y), in steps from its map's base: open ground's
             top (plain ground's, 0), or a ramp's deck there, halfway along it (see
-            Fixtures.rampTop); 0 on a wall or a hole, which nothing stands on. */
+            Fixtures.rampTop), or where an updraft holds it; 0 on a wall or a hole, which nothing
+            stands on. */
         standingTop: function(x, y) {
             const ramp = this.rampAt(x, y);
             if (ramp) return this.rampTop(ramp);
+            const lift = this.liftAt(x, y);
+            if (lift) return this.liftTop(lift);
             const t = this.terrainAt(x, y);
             return t?.top && this.isGroundRecord(t) ? t.top : 0;
         },
@@ -430,9 +437,9 @@
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
             (moveCostAt: its wading for a piece height meters tall, a human if not given: see
             Swimming.wadeFactor) times its climb (climbFactor, of its climb in a liquid: see
-            Swimming.climbRiseOf). */
+            Swimming.climbRiseOf), and the wind's (see Winds.windStepOf). */
         stepCost: function(ax, ay, bx, by, height) {
-            return this.moveCostAt(bx, by, height) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height));
+            return this.moveCostAt(bx, by, height) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height)) * this.windStepOf(ax, ay, bx, by);
         },
         
         /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each

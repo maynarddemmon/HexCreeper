@@ -242,8 +242,9 @@
             passes as its opacity lets it (see seeThrough). */
         sightTop: function(x, y) {
             // (A ramp's deck: see Fixtures.js, ramp)
-            const ramp = this.rampAt(x, y);
+            const ramp = this.rampAt(x, y), lift = ramp ? null : this.liftAt(x, y);
             if (ramp) return this.rampTop(ramp) / STEPS;
+            if (lift && this.pieceAt(x, y)) return this.liftTop(lift) / STEPS; // (what's on an updraft: see Winds.js)
             const t = this.terrainAt(x, y);
             if (!t) return 0;
             return (this.mapAt(x, y) ?? this.gameMap).classOf(t) === 'ground' ? (t.top ?? 0) / STEPS : -Infinity;
@@ -256,7 +257,7 @@
         lineEnd: function(a, b, way, ground) {
             const top = ground(b.x, b.y);
             if (top > -Infinity) return top;
-            if (!this.isHole(b.x, b.y)) return Infinity;
+            if (!this.isBottomless(b.x, b.y)) return Infinity;
             lineCell(way, a, way.dist - 1, 1, LEFT);
             lineCell(way, a, way.dist - 1, -1, RIGHT);
             return Math.min(...[ground(LEFT[0], LEFT[1]), ground(RIGHT[0], RIGHT[1])].filter(v => v > -Infinity));
@@ -294,6 +295,8 @@
                 },
                 worse = c => c ? c.pieces * 1000 + c.cover : Infinity;
             let pieces = 0, cover = 0;
+            // (The steady winds it goes through, for a shot: see Winds.windOnShot)
+            let winds = this.windAt(b.x, b.y) ? [[b.x, b.y]] : null;
             for (let i = 1; i < dist; i++) {
                 const over = eye + (aim - eye) * i / dist;
                 lineCell(way, a, i, 1, LEFT);
@@ -302,8 +305,10 @@
                 if (!c) return null;
                 pieces += c.pieces;
                 cover += c.cover;
+                const [x, y] = c === l ? LEFT : RIGHT;
+                if (this.windAt(x, y)) (winds ??= []).push([x, y]);
             }
-            return {pieces, cover};
+            return winds ? {pieces, cover, winds} : {pieces, cover};
         },
         
         // The share of sight that gets through (x, y): 1, or for a wall, 1 less its solid's

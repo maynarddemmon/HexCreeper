@@ -312,14 +312,17 @@
                     const gas = pkg.gases.get(id);
                     if (!gas || !(n > 0)) continue;
                     if (gas.leaves) fallen[gas.leaves.kind] = (fallen[gas.leaves.kind] ?? 0) + n * gas.fade * gas.leaves.ml;
-                    const spread = open.length ? Math.max(0, n - gas.above) * gas.spread : 0,
-                        stays = n - spread - n * gas.fade,
+                    // (What a steady wind there carries off: see Winds.js)
+                    const wind = this.carriedGas(c.x, c.y, gas, n), left = n - (wind?.n ?? 0),
+                        spread = open.length ? Math.max(0, left - gas.above) * gas.spread : 0,
+                        stays = left - spread - left * gas.fade,
                         add = (x, y, key, v) => {
                             const d = next.get(key) ?? {x, y, parts:{}};
                             d.parts[id] = (d.parts[id] ?? 0) + v;
                             next.set(key, d);
                         };
                     if (stays > 0) add(c.x, c.y, k, stays);
+                    if (wind) add(...wind.to, this.key(...wind.to), wind.n * (1 - gas.fade));
                     for (const [x, y] of open) add(x, y, this.key(x, y), spread / open.length);
                 }
                 gases.delete(k);

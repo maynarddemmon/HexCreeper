@@ -72,6 +72,9 @@
     Perches (with a maxSize; perchMax): high ledges and tables of rock in the caverns (see
     CavernsPerches.js).
     
+    Winds (with a maxSize; windLanes, updraftRows): lanes of steady wind, and updrafts over
+    chasms (see CavernsWinds.js).
+    
     Bridges over streams and chasms (a fixture kind that's a ramp: see Fixtures.js, ramp;
     not the level bridges at places), with a maxSize, once the whole map's made (see
     layBridges): bridgeCount of them, each a row of bridgeSpan cells at the most, straight
@@ -134,7 +137,7 @@
     
     pkg.CavernsTileGenerator = new JS.Class('CavernsTileGenerator', pkg.TileGenerator, {
         // (Its layout, its streams, its lakes, its cells, and the layouts at its places: see each file)
-        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsShelves, pkg.CavernsPerches, pkg.CavernsCells, pkg.CavernsLayouts],
+        include:[pkg.CavernsLayout, pkg.CavernsStreams, pkg.CavernsLakes, pkg.CavernsShelves, pkg.CavernsPerches, pkg.CavernsWinds, pkg.CavernsCells, pkg.CavernsLayouts],
         
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {
@@ -418,7 +421,18 @@
                 num('perchMin', 3, 0, 10, 0.1),
                 num('perchMax', 0, 0, 10, 0.1),
                 num('ledgeShare', 35, 0, 100),
-                num('tableShare', 12, 0, 100)
+                num('tableShare', 12, 0, 100),
+                // Winds (see CavernsWinds.js), with a maxSize: how many lanes of steady wind
+                // there are, how long and wide each is at the most, in cells, and the kind of
+                // fixture; how many rows of updrafts over holes, how many cells across one can
+                // be, and which kinds, by weight
+                num('windLanes', 0, 0, 80),
+                num('windLength', 10, 3, 30),
+                num('windWidth', 2, 1, 5),
+                choice('windFixture', 'steady_wind', fixtureOptions(FIXTURE_FEATURE)),
+                num('updraftRows', 0, 0, 80),
+                num('updraftSpan', 3, 1, 8),
+                table('updraftTable', {updraft:1}, fixtureOptions(FIXTURE_FEATURE))
             ],
             
             // The key of the tunnel between two sites ("i,j" keys), the same either way
@@ -524,6 +538,7 @@
                 this.perching = this.attrs.perchMax > 0;
                 this.makeAll();
                 this.layBridges();
+                this.layWinds();
             }
             this.piecesMoved();
         },

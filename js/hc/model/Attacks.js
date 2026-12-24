@@ -148,6 +148,11 @@
             // (An enemy that can't see it for the smoke; yours go by what's in your sight, above)
             if (!line || (option && p.owner === 'enemy' && this.isHiddenByAir(p, d, way))) return null;
             if (option && dist > 1) option.adj += kit.pieceInLine * line.pieces - line.cover;
+            // (And the steady winds a shot or a throw goes through: see Winds.js)
+            if (option && line.winds && (option.kind === 'ranged' || option.kind === 'thrown')) {
+                const [ax, ay] = pkg.hex.center(p.x, p.y), [bx, by] = pkg.hex.center(way.to.x, way.to.y);
+                option.adj += this.windOnShot(line.winds, [bx - ax, by - ay]);
+            }
             return option;
         },
         
@@ -769,7 +774,7 @@
                 this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
                 one = null;
             }
-            if (one && attack.kind === 'thrown' && !this.isHole(x, y)) {
+            if (one && attack.kind === 'thrown' && !this.isBottomless(x, y)) {
                 const chance = this.shatterChance(one, this.hardnessAt(x, y, struck));
                 if (chance > 0 && this.combatRoll() * 100 < chance) {
                     this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
@@ -778,7 +783,7 @@
                 }
             }
             // (Into a hole, it's lost: for now, gone)
-            if (one && this.isHole(x, y)) {
+            if (one && this.isBottomless(x, y)) {
                 this.fx(x, y, i18n('fx-lost', this.itemLabel(one)), '--miss', {});
             } else if (one) {
                 this.addItem(this.groundAt(x, y, true), one, true);

@@ -243,10 +243,11 @@
         
         /*  How high what stands on cell (x, y) is drawn, in meters: on a ramp or a bridge you
             know of (see Fixtures.js, ramp), on its deck, halfway along it (see
-            Fixtures.rampTop); else on the cell's top (see cellZ). Cut off as cellZ is. */
+            Fixtures.rampTop); on an updraft, where it holds it (see Winds.js); else on the cell's top (see cellZ). Cut off as cellZ is. */
         standZ = (x, y) => {
-            const game = V.game, f = game.rampAt(x, y);
-            return f && f.revealedAt != null ? mathMin(game.rampTop(f) / STEPS, cutZ()) : cellZ(x, y);
+            const game = V.game, f = game.rampAt(x, y), lift = f ? null : game.liftAt(x, y);
+            return f && f.revealedAt != null ? mathMin(game.rampTop(f) / STEPS, cutZ()) :
+                lift && lift.revealedAt != null ? mathMin(game.liftTop(lift) / STEPS, cutZ()) : cellZ(x, y);
         },
         
         /*  How high a point is drawn, given as a cell's fractional (x, y) (a piece on its

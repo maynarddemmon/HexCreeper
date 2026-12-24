@@ -168,6 +168,8 @@
                 retval = 'there';
             } else if (!this.canAfford(p, cost)) {
                 retval = 'ap';
+            } else if (ref === 'ground' && this.liftAt(p.x, p.y)) {
+                retval = 'lift'; // (it'd fall: see Winds.js)
             } else {
                 retval = this.addProblem(to, found.item, 1) || (this.carrierRoom(p, found, ref) < 1 ? 'weight' : '');
             }

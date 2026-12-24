@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-23
 
+- **The Upper Wind Caverns** (Maynard, 12-23), the first of three, off the Eolian Caves by two bridges: great shafts over a gulf, crossed by ledges, islands and arches of pale rock. The gale kinds, harder; gusts every 6 to 10 turns; and two new things, for any map:
+  - **Steady winds**: lanes of wind that always blow the same way. One pushes what ends its turn in it a hex; walking with it costs less, against it more; shots and throws through it go astray; it carries smoke, spores and fire. It may push you over an edge, but never on the main way through.
+  - **Updrafts**: air rushing up out of a chasm that holds you up, for one turn ("you jump or step on and if you can't step onto another or solid ground you fall"). A step onto one or off it costs half, and takes you to a ledge however high. They're shortcuts, never the only way.
+  - Gusts can push more than a hex (`gusts`' `cells`), and a kind of updraft comes and goes, for the maps below.
 - Fire's flames move about half as fast, and leap, sway and swell less (Maynard, 12-23). The town's fire pit doesn't hide its own.
 - **Making wormwood tonic** (Maynard, 12-23), the first recipe: steep a sprig of wormwood in a vial of water on a fire next to you (Steep…, in the Inventory). It takes First Aid, trained, and 15 to 20 turns; the pot over the fire and the log say when it's done. 55% of the time at first it's the tonic, more on a small fire and with more skill; else, or taken off too soon, a bitter brew, no use to anyone; left too long, it boils dry. A flask takes a sprig for each 50 mL. Wormwood grows along the road from the town to the chasm (Harvesting), and dries as it's kept; the apothecary sells it dried, 5 gold a sprig. Recipes are data (`data/recipes.json5`), for more medicine, and special food, later.
 - **A fire in the middle of the town's square** (Maynard, 12-23), always burning, to cook on: hot enough, never spreading, and back in a turn if it's put out. A fixture's `emits` can keep a gas `upTo` so much.

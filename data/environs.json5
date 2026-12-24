@@ -94,6 +94,8 @@
 		"obsidian":    {"name":"obsidian",   "color":"#1d1828", "hardness":6,  "density":2.5,  "description":"Black volcanic glass, breaking to edges sharper than any blade", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
 		// (The eolian caves', not "sandstone", which would get their floor: Maynard, 12-23)
 		"eolianite":   {"name":"wind-carved sandstone", "color":"#a8845a", "hardness":5, "density":2.3, "description":"Sandstone worn smooth by the wind, its layers showing like the grain in wood", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		// (The wind caverns' rock: Maynard, 12-23)
+		"scoured_stone":{"name":"scoured stone", "color":"#a9b0b2", "hardness":6, "density":2.6, "description":"Pale rock, scoured down to the hardest of it, fluted like bone", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		// (The crystal caverns' rock, not crystal itself: Maynard, 12-23)
 		"geode":       {"name":"geode rock", "color":"#4a5a62", "hardness":7, "density":2.7, "description":"Blue-gray rock shot through with fine crystal", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"thin_obsidian":{"name":"thin obsidian", "color":"#2c2346", "hardness":4, "density":2.5, "opacity":60, "description":"Obsidian so thin that shapes show through it", "debris":[{"kind":"obsidian_shards", "perDamage":0.25}, {"kind":"obsidian_splinters", "perDamage":1}]},
@@ -184,6 +186,7 @@
 		// The Obsidian Passages' rock (Maynard, 12-23), and the panes between their tubes: broken,
 		// either leaves its edges on the floor
 		"eolian_wall":     {"name":"Sandstone wall",     "composition":"eolianite", "hp":25, "fillColor":"#5c4630", "borderColor":"#c79a62", "leaves":"loose_stone"},
+		"scoured_wall":    {"name":"Scoured wall",       "composition":"scoured_stone", "hp":35, "fillColor":"#4a5357", "borderColor":"#b4bfc2", "leaves":"loose_stone"},
 		"geode_wall":      {"name":"Geode wall",         "composition":"geode",     "hp":35, "fillColor":"#2c3a42", "borderColor":"#7fa6ac", "leaves":"loose_stone"},
 		"obsidian_wall":   {"name":"Obsidian wall",      "composition":"obsidian",  "hp":40, "fillColor":"#241b40", "borderColor":"#6a52b0", "leaves":"broken_obsidian"},
 		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"}
@@ -268,6 +271,7 @@
 		"basalt_floor": {"when":"on_flood_basalt", "name":"Basalt floor", "description":"Black rock, cracked into six-sided slabs.", "fillColor":"#3b3736"},
 		"scoria_floor": {"when":"on_scoria", "name":"Scoria floor", "description":"Rough red rock, warm underfoot.", "fillColor":"#45302b"},
 		"eolian_floor": {"when":"on_eolianite", "name":"Sandstone floor", "description":"Sandstone swept bare, in long smooth ripples.", "fillColor":"#735a3e"},
+		"scoured_floor":{"when":"on_scoured_stone", "name":"Scoured floor", "description":"Pale rock, scoured smooth, not a grain of dust on it.", "fillColor":"#6a7376"},
 		"geode_floor":  {"when":"on_geode", "name":"Geode floor", "description":"Blue-gray rock, glittering where the light catches it.", "fillColor":"#425760"},
 		"obsidian_floor":{"when":"on_obsidian", "name":"Obsidian floor", "description":"Black glass, smooth and cold, your own shape dim in it.", "fillColor":"#393065"},
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
@@ -279,6 +283,7 @@
 		"pit":     {"name":"Pit",      "description":"A deep pit.",                             "fillColor":"#333", "depth":2},
 		"chasm":   {"name":"Chasm",    "description":"A crack in the ground with no bottom in sight.", "fillColor":"#282828"},
 		"glass_chasm":{"extends":"chasm", "description":"A crack straight down through the black glass, with no bottom in sight, only a deep blue dark.", "fillColor":"#101a66"},
+		"wind_chasm":{"extends":"chasm", "name":"Gulf", "description":"A gulf with no bottom in sight, the wind roaring up out of it.", "fillColor":"#1c2c36"},
 		"sinkhole":{"name":"Sinkhole", "description":"The ground has fallen away here.",        "fillColor":"#383838", "depth":1.5}
 	},
 	// Surface mixes: what's put down on a cell, by name (a tile generator's surfaceType,
@@ -426,6 +431,10 @@
 	//     "lasts" turns (1 if not given) of each so many, each one its own (a steam vent), a
 	//     little of it the turn before. With "upTo":n, only what makes it n % there, and it's
 	//     that from the start (a fire that's never let go out).
+	//   blows: {"push":n}: a steady wind, blowing the way it faces ("orientable":true), that
+	//     pushes what ends a turn in it n hexes (1 if not given); lifts: {"every":[on, off]}: an
+	//     updraft, over a hole, that holds up what's on it for a turn, always blowing, or with
+	//     "every", for "on" turns of each so many (see js/hc/model/Winds.js).
 	//   stopsGas: whether gas can't get past it (a shut door): a number, above 0 for yes, or
 	//     a formula (0 if not given).
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
@@ -1384,6 +1393,51 @@
 			"deckLines":1,
 			"fillColor":"#8c6e4a",
 			"borderColor":"#c79a62"
+		},
+		
+		// The Wind Caverns' (Maynard, 12-23): winds that never stop, and air that holds you up
+		// for a turn (see js/hc/model/Winds.js); and what the wind has left standing
+		"steady_wind":{
+			"type":"feature",
+			"name":"Steady wind",
+			"description":"The wind never stops here, and always blows the same way. It pushes whatever ends its turn in it, and carries arrows astray.",
+			"orientable":true,
+			"coverage":0,
+			"moveCost":1,
+			"blows":{"push":1}
+		},
+		"updraft":{
+			"type":"feature",
+			"name":"Updraft",
+			"description":"Air roars up out of the depths, strong enough to stand on, for a turn. End a second on the same one, and you fall.",
+			"coverage":0,
+			"moveCost":1,
+			"lifts":{}
+		},
+		"fitful_updraft":{
+			"extends":"updraft",
+			"name":"Fitful updraft",
+			"description":"Air roars up out of the depths, then dies away, then comes again. While it blows it holds you up, for a turn. End a second on the same one, and you fall.",
+			"lifts":{"every":[5, 3]}
+		},
+		"scoured_pillar":{
+			"extends":"sandstone_pillar",
+			"name":"Scoured pillar",
+			"description":"A pillar of pale rock, worn thin on the side the wind comes from. Stand behind it when a gust blows.",
+			"composition":"scoured_stone",
+			"hp":35,
+			"fillColor":"#8b979b",
+			"borderColor":"#d3dcde"
+		},
+		"scoured_arch":{
+			"extends":"stone_bridge",
+			"name":"Scoured arch",
+			"description":"All the wind has left of a wall of rock: a span of it, over nothing.",
+			"composition":"scoured_stone",
+			"hp":60,
+			"deckLines":1,
+			"fillColor":"#78848a",
+			"borderColor":"#b4bfc2"
 		},
 		
 		// The Crystal Caverns' (Maynard, 12-23): four that strike at what comes near (see

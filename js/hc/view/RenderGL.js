@@ -107,6 +107,15 @@
         // it slower and less than it was: Maynard, 12-23); AS, what a puff's light
         // is to say it's a flame, and gives its own; LEAST, the least there is of it to be seen, %
         FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.07, PACE:0.6, SWAY:0.03, PULSE:0.07, CHURN:0.55, AS:2, LEAST:6},
+        // Winds (see layPuffs, Winds.js; Maynard, 12-23): a steady one's STREAKS a cell, each LONG
+        // cells long, crossing it PACE times a second or so, LOW to HIGH m over it, as strong as
+        // DENSE; an updraft's RINGS, each rising from DEEP m under where it holds you to OVER m
+        // above, RISE times a second or so, growing as it goes, as strong as BRIGHT; one dying down, or still, DYING
+        // or STILL of that; and its hex, as strong as HEX, or with a mark on it (a step you could
+        // take), MARKED, in the mark's color. AS, what a puff's light is to say it's a streak, a
+        // ring, or a hex
+        WIND = {STREAKS:2, LONG:1.15, PACE:0.55, LOW:0.15, HIGH:1.1, DENSE:0.42, COLOR:[0.9, 0.95, 0.97],
+            RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5, AS_STREAK:3, AS_RING:4, AS_HEX:5},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -285,6 +294,27 @@
             void main() {
                 float l = length(v_from);
                 if (l >= 1.0) discard;
+                if (v_more.y > 4.5) {
+                    // Where an updraft holds you: its hex (its quad HEX_RADIUS each way)
+                    vec2 q = abs(v_from) * ${HEX_RADIUS.toFixed(6)};
+                    float a = v_color.a * (1.0 - smoothstep(${(HEX_APOTHEM * 0.95).toFixed(6)}, ${(HEX_APOTHEM * 0.99).toFixed(6)}, max(q.x, q.x * 0.5 + q.y * 0.866025)));
+                    color = vec4(v_color.rgb * a, a);
+                    return;
+                }
+                if (v_more.y > 3.5) {
+                    // An updraft's ring
+                    float a = v_color.a * smoothstep(0.45, 0.8, l) * (1.0 - smoothstep(0.8, 1.0, l));
+                    color = vec4(v_color.rgb * a, a * 0.5);
+                    return;
+                }
+                if (v_more.y > 2.5) {
+                    // A streak of wind, the way v_more.x is, thinning to its ends
+                    vec2 u = vec2(cos(v_more.x), sin(v_more.x));
+                    float along = dot(v_from, u), off = abs(dot(v_from, vec2(-u.y, u.x))),
+                        a = v_color.a * (1.0 - smoothstep(0.012, 0.05, off)) * (1.0 - along * along) * smoothstep(-1.0, 0.6, along);
+                    color = vec4(v_color.rgb * a, a * 0.5);
+                    return;
+                }
                 if (v_more.y > 1.5) {
                     // A flame: ragged, quick, its heart the brightest, and lit by nothing but itself
                     vec2 q = v_from * 1.9 + v_more.x * vec2(23.0, 41.0);
@@ -1006,6 +1036,23 @@
         return turns.get(k) ?? null;
     };
     
+    /*  Fixture f (its kind's, kind), a steady wind or an updraft (see Winds.js), on the cell with
+        its middle at (cx, cy) from the scene's middle, (wx, wy) in the world, whose top is z
+        up (hole: it's one): what moves is laid each time (see layPuffs); an updraft's marks lie
+        where it holds you, faintly there. */
+    const addWind = (f, kind, cx, cy, wx, wy, hole, z, dim, mark, out) => {
+        const seed = f.x * 1.7 + f.y * 2.9;
+        if (kind.blows) {
+            const [ax, ay] = NORMALS[(f.facing ?? 0) % 6];
+            // (Over a hole, about level with what's round it: its rim's height)
+            out.winds.push({x:wx, y:wy, z:hole ? z + cfg.PERSPECTIVE.HOLE_DEPTH : z, ux:ax, uy:ay, seed, dim});
+            return;
+        }
+        const top = Math.min(game.liftTop(f) / STEPS, cutZ()), blows = game.liftBlows(f);
+        out.winds.push({x:wx, y:wy, z:top, lift:!blows ? WIND.STILL : game.liftBlows(f, game.turn + 1) ? 1 : WIND.DYING, moves:blows, seed, dim, mark:[...mark]});
+        if (blows) out.prisms.push({x:f.x, y:f.y, foot:CORNERS.map(([px, py]) => [cx + px, cy + py]), z0:top - 0.01, z1:top});
+    };
+    
     // Fixture f (its kind's, kind), standing at (cx, cy) from the scene's middle, z0 up
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
@@ -1200,7 +1247,7 @@
     };
     
     // (Where what's on a cell that's only there for its shadow puts what isn't drawn)
-    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[]};
+    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[], winds:[]};
     
     // An item's light (glow: see items.json5), its own cell's middle at (x, y, z), from the
     // scene's, where it's so light anyway (light: see ambientOf): by day, it hardly shows.
@@ -1278,7 +1325,7 @@
         const sight = game.cellsInSight(),
             seen = game.gameMap.seenCells,
             fogOn = !!sight,
-            out = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[]},
+            out = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[], winds:[]},
             grid = cam.size >= GRID_MIN_SIZE,
             stepper = game.getPlayerCore() ?? null,
             stepHeight = game.stepHeightOf(stepper),
@@ -1461,7 +1508,8 @@
             cellStrengths.add(b[o + 55]);
             fs[f + 14] = tile[0];
             fs[f + 15] = tile[1];
-            for (let i = 0; i < 4; i++) b[o + 64 + i] = ramp ? 0 : mark[i];
+            // (A deck's, and an updraft's, where they hold you: see addDeck, addWind)
+            for (let i = 0; i < 4; i++) b[o + 64 + i] = ramp || shown && type.lifts ? 0 : mark[i];
             zLow = Math.min(zLow, zTop, ...line);
             zHigh = Math.max(zHigh, zTop);
             if (!unseen && wall && t.hp < (solid?.hp ?? t.hp)) out.bars.push({x:cx, y:cy, z, hp:t.hp, of:solid.hp, always:false});
@@ -1482,6 +1530,8 @@
                 addDeck(fixture, cx - sx, cy - sy, dim, mark, on, unseen ? UNSEEN : out);
                 addStands(standing, cx, cy, (px, py) => middle + (px * ax + py * ay) * slope + 0.02, dim, mark);
                 zHigh = Math.max(zHigh, fixture.high / STEPS);
+            } else if (feature && (type.blows || type.lifts)) {
+                addWind(fixture, type, cx, cy, wx, wy, hole, z, dim, mark, unseen ? UNSEEN : out);
             } else if (feature) {
                 addFixture(fixture, type, cx, cy, z, dim, mark, unseen ? UNSEEN : out);
                 zHigh = Math.max(zHigh, z + Math.max(0, game.fixtureHeight(fixture) || 0));
@@ -1654,8 +1704,8 @@
         them), data}, or null if there are none. Each cell's thickens or thins to what this
         turn made of it, and stirs, with moves animated. */
     const layPuffs = (now, [x0, y0, x1, y1]) => {
-        const {clouds, cloudsWere:were} = scene;
-        if (!clouds?.size && !were?.size) return null;
+        const {clouds, cloudsWere:were, winds = []} = scene;
+        if (!clouds?.size && !were?.size && !winds.length) return null;
         const u = ANIM.on && were ? clamp((performance.now() - scene.turnAt) / PUFF.TURN_MS, 0, 1) : 1, t = ANIM.on ? now / 1000 : 0,
             under = [], over = [], past = PUFF.SIZE,
             // (Each puff's strength: how many lie over any one place hide as much as they should)
@@ -1671,6 +1721,38 @@
                         c.x - scene.x + r * Math.cos(s) + FLAME.SWAY * Math.sin(1.7 * beat), c.y - scene.y + r * Math.sin(s) + FLAME.SWAY * Math.cos(1.3 * beat),
                         c.z + Math.max(0.05, h), (FLAME.SIZE + FLAME.MORE * one) * (0.4 + 0.85 * Math.sqrt(hot)) * (1 + FLAME.PULSE * Math.sin(beat)), ...c.fire.color, high ? 0.55 : 0.9, one, FLAME.AS
                     ]);
+                }
+            },
+            // (A wind's streaks, or an updraft's rings: see WIND)
+            blow = w => {
+                if (w.x < x0 - past || w.x > x1 + past || w.y < y0 - past || w.y > y1 + past) return;
+                const rnd = n => {
+                        const v = Math.sin(w.seed * 5.71 + n * 78.233) * 43758.5453;
+                        return v - Math.floor(v);
+                    },
+                    dense = WIND.DENSE * (w.dim ? 0.5 : 1);
+                if (w.lift === undefined) {
+                    for (let i = 0; i < WIND.STREAKS; i++) {
+                        const at = (t * WIND.PACE * (0.8 + 0.5 * rnd(i + 1)) + rnd(i + 11)) % 1, along = at - 0.5, side = rnd(i + 21) - 0.5,
+                            z = WIND.LOW + (WIND.HIGH - WIND.LOW) * rnd(i + 31);
+                        (z >= PUFF.OVER ? over : under).push([
+                            w.x - scene.x + along * w.ux - 0.85 * side * w.uy, w.y - scene.y + along * w.uy + 0.85 * side * w.ux, w.z + z,
+                            WIND.LONG, ...WIND.COLOR, dense * Math.sin(Math.PI * at), Math.atan2(w.uy, w.ux), WIND.AS_STREAK
+                        ]);
+                    }
+                } else {
+                    const marked = w.mark[3] > 0;
+                    under.push([
+                        w.x - scene.x, w.y - scene.y, w.z, 2 * HEX_RADIUS, ...marked ? w.mark.slice(0, 3).map(v => v / 255) : WIND.COLOR,
+                        (marked ? WIND.MARKED : WIND.HEX * w.lift) * (w.dim ? 0.5 : 1), 0, WIND.AS_HEX
+                    ]);
+                    for (let i = 0; i < WIND.RINGS; i++) {
+                        const at = ((w.moves ? t : 0) * WIND.RISE + rnd(1) + i / WIND.RINGS) % 1, z = -WIND.DEEP + (WIND.DEEP + WIND.OVER) * at;
+                        (z > 0.2 ? over : under).push([
+                            w.x - scene.x, w.y - scene.y, w.z + z, 0.45 + 0.55 * at, ...WIND.COLOR,
+                            WIND.BRIGHT * (w.dim ? 0.5 : 1) * w.lift * Math.sin(Math.PI * at), 0, WIND.AS_RING
+                        ]);
+                    }
                 }
             },
             lay = (c, hides) => {
@@ -1698,6 +1780,7 @@
                 if (c.fire) burn(c, c.fire.hot * (1 - u));
             }
         }
+        for (const w of winds) blow(w);
         const all = [...under, ...over];
         if (ANIM.on && P === BOARD && all.length) turning.glow = true;
         return all.length ? {n:all.length, under:under.length, data:new Float32Array(all.flat())} : null;

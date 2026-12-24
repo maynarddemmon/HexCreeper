@@ -131,6 +131,8 @@
                     if (this.climbBarred(p, fx, fy, x, y)) return 0;
                     const rise = this.climbRiseOf(fx, fy, x, y, height);
                     if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
+                    const wind = this.windStepOf(fx, fy, x, y); // (see Winds.js)
+                    if (wind !== 1) v = Math.max(1, Math.round(v * wind));
                 }
                 return v;
             };

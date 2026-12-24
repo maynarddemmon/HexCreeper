@@ -121,6 +121,10 @@
 			"name":"Lower Fire Caverns",
 			"description":"Halls full of fire, crossed by causeways a stride wide."
 		},{
+			"id":"wind_caverns_1",
+			"name":"Upper Wind Caverns",
+			"description":"Ledges and islands of pale rock over a gulf with no floor. The wind never stops, and some of it will hold you up, for a moment."
+		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
 			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."

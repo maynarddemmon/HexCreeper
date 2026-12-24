@@ -29,6 +29,8 @@
                     (see Heat.js): at the turn's end, and kept apart (heat), since it's little enough to go through for a while:
                     your pieces' routes go round it if that isn't much further (HEAT_STEPS),
                     and it doesn't stop them, nor followers
+        the wind    a steady one's shove at the turn's end, over a ledge or into a hole; an updraft,
+                    which drops what stays on it: lethal (see Winds.windRisk)
         slipping    the chance it slips there (see Prone.slipChanceAt) times what standing
                     up costs (action points)
     Each harm goes by what it does on average (see Harms.expectedHarm: nothing under the
@@ -94,6 +96,11 @@
             const near = this.dischargeRisk(p, x, y);
             enter += near.enter;
             stay += near.stay;
+            const wind = this.windRisk(p, x, y);
+            if (wind) {
+                stay += wind.hp;
+                lethal ||= wind.lethal;
+            }
             const slip = this.slipChanceAt(p, x, y);
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
             const hot = this.heatOn(x, y, p),

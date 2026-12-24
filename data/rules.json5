@@ -508,6 +508,13 @@
 		"knockResist":"min(95, 2.5 * (str + agl) - 10 * cells)",
 		"knockProne":"25 + 10 * cells + 15 * drop",
 		
+		// Steady winds (see js/hc/model/Winds.js; Maynard, 12-23, the Wind Caverns): what a step
+		// costs, times what it would: along 1, straight along the wind; 0, across it; -1, straight
+		// against it. And what's added to the accuracy of a shot or a throw through one, of how many
+		// cells of wind it goes through, each by how much it blows across it, and against it
+		"windStep":"1 - 0.25 * max(0, along) + 0.5 * max(0, 0 - along)",
+		"windShot":"0 - across - against",
+		
 		// How many turns a jump exhausts a piece for (no action points back): each jump adds 
 		// so multiple jumps can exhaust for a while.
 		"jumpExhaustion":"2",

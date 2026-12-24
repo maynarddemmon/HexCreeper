@@ -136,6 +136,8 @@
       emitting, Gases.js). With upTo, only so much as makes it upTo % there, and it's that
       to begin with (Maynard, 12-23: a fire that's kept in: "it's fuel gets automatically
       refilled").
+    - blows: {"push":n}: a steady wind, blowing the way it faces (it must be orientable), and
+      lifts: {"every":[on, off]}: an updraft, over a hole (Maynard, 12-23): see Winds.js.
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
     - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
@@ -484,6 +486,8 @@
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
                     emits:parseEmits(e.emits),
+                    blows:pkg.parseBlows(e.blows),
+                    lifts:pkg.parseLifts(e.lifts),
                     holds:parseHolds(e.holds),
                     offerings:parseOfferings(e.offerings),
                     portal:parsePortal(e.portal),
@@ -552,6 +556,9 @@
                         'needs a state "grown" (true or false)'],
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
                     ['emits', own.emits !== undefined, 'should be {gas, amount (above 0), every ([least, most] turns), lasts (fewer), upTo (%, without every)}'],
+                    ['blows', own.blows !== undefined, 'should be {push (hexes, 1 or more)}'],
+                    ['blows', !own.blows || own.orientable, 'should be on something orientable'],
+                    ['lifts', own.lifts !== undefined, 'should be {every ([on, off], turns)}, or {}'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
                     ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
@@ -916,7 +923,7 @@
         fixtureDescription: function(f) {
             const kind = this.fixtureType(f),
                 vars = {...kind.state, ...f.state, hp:f.hp ?? 0};
-            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text);
+            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text).concat(this.windWords(f));
         },
         
         /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS

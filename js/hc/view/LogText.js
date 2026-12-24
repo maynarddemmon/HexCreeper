@@ -68,6 +68,9 @@
                     break;
                 case 'gust-rising': text = i18n('log-gust-rising', i18n('way-' + pkg.bridges.DIR_NAMES[e.from])); break;
                 case 'gust': text = i18n('log-gust', i18n('way-' + pkg.bridges.DIR_NAMES[e.from])); break;
+                // (Updrafts: see Winds.js)
+                case 'lifted': text = i18n('log-lifted', a); break;
+                case 'lift-fell': text = i18n('log-lift-fell', a, e.hole); break;
                 case 'knocked-in': text = i18n('log-knocked-in', a, e.hole); break;
                 case 'knocked-down': text = i18n('log-knocked-down', a); break;
                 case 'shrug': text = i18n('log-shrug', a, pkg.Damage.namesOf(e.type).name); break;

@@ -325,6 +325,12 @@
             rexpr('knockBack', ['cells', 'weight']),
             rexpr('knockResist', [...STAT_VARS, 'cells']),
             rexpr('knockProne', ['cells', 'drop']),
+            // Steady winds (see Winds.js): what a step costs, as a multiple, of how much it's
+            // along the wind (along: 1 straight along it, -1 straight against), and what's added
+            // to a shot's or a throw's accuracy, of how many cells of wind it goes through, by how
+            // much each blows across it and against it (across, against)
+            rexpr('windStep', ['along']),
+            rexpr('windShot', ['across', 'against']),
             rnum('crawlAPRecovery', 0, 1, 0.01),
             rexpr('standUpCost', STAT_VARS),
             rexpr('layDownCost', STAT_VARS),

@@ -1596,7 +1596,7 @@
             to see it). Where it was is a hole (it fell in: see Swimming.currentStep),
             they're lost with it. */
         leaveRemains: function(p) {
-            if (this.isHole(p.x, p.y)) {
+            if (this.isBottomless(p.x, p.y)) {
                 p.inventory = {items:[]};
                 return;
             }

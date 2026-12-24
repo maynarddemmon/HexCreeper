@@ -160,8 +160,9 @@
             mustSwim, anywhere up to the liquid's surface) up to the ground there, or from as
             low as it can be down to the surface of a liquid there (into a lake is to its
             surface), or 0 if it can be at the same height in both (within deep water, there's
-            no climbing). */
+            no climbing); 0 onto an updraft or off it, which carries it (see Winds.js). */
         climbRiseOf: function(ax, ay, bx, by, height = WADE_HEIGHT) {
+            if (this.liftAt(ax, ay) || this.liftAt(bx, by)) return 0;
             const rise = this.riseOf(ax, ay, bx, by),
                 da = (this.liquidOn(ax, ay)?.mm ?? 0) / 1000,
                 db = (this.liquidOn(bx, by)?.mm ?? 0) / 1000;
