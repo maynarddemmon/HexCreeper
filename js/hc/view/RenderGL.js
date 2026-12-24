@@ -101,6 +101,10 @@
             PUFFS:5, SIZE:1.45, MORE:0.4, SPREAD:0.42, LOW:0.2, HIGH:1.7, OVER:1, DRIFT:0.14, PACE:0.35, DENSE:0.88, OVERS:0.5, TURN_MS:450
         },
         PUFF_FLOATS = 10,
+        // Fire (see layPuffs; Maynard, 12-23), drawn as FLAMES small puffs of it a cell, as PUFF
+        // has them, leaping JUMP m up and down PACE times a second or so; AS, what a puff's light
+        // is to say it's a flame, and gives its own; LEAST, the least there is of it to be seen, %
+        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.12, PACE:1.1, AS:2, LEAST:6},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -279,6 +283,16 @@
             void main() {
                 float l = length(v_from);
                 if (l >= 1.0) discard;
+                if (v_more.y > 1.5) {
+                    // A flame: ragged, quick, its heart the brightest, and lit by nothing but itself
+                    vec2 q = v_from * 1.9 + v_more.x * vec2(23.0, 41.0);
+                    float n = 0.6 * noise(q + u_time * vec2(0.9, 1.7)) + 0.4 * noise(q * 2.4 - u_time * vec2(2.1, 1.3)),
+                        heart = 1.0 - l + 1.1 * (n - 0.5), a = v_color.a * smoothstep(0.12, 0.5, heart);
+                    vec3 c = mix(v_color.rgb * vec3(0.95, 0.55, 0.3), vec3(1.0, 0.78, 0.28), smoothstep(0.3, 0.85, heart));
+                    c = mix(c, vec3(1.0, 0.95, 0.75), smoothstep(0.85, 1.25, heart));
+                    color = vec4(c * a, a * 0.7); // (some of it added to what's there)
+                    return;
+                }
                 vec2 p = v_from * 1.6 + v_more.x * vec2(17.0, 31.0);
                 float n = 0.65 * noise(p + u_time * 0.12) + 0.35 * noise(p * 2.3 - u_time * 0.17),
                     soft = 1.0 - smoothstep(0.15, 1.0, l + 0.9 * (n - 0.45)),
@@ -1366,6 +1380,11 @@
             if (gases) {
                 // (Over a chasm, about level with what's round it)
                 const over = hole ? Math.max(zTop, ...pkg.hex.dirs.map(([ex, ey]) => surfaceZ(dx0 + ex, dy0 + ey))) - 0.5 : zTop;
+                // (A fire's light: as the lava's, see layWarmth)
+                for (const [id, n] of Object.entries(gases)) {
+                    const {flame} = pkg.gases.get(id) ?? {};
+                    if (flame && n >= FLAME.LEAST) out.warm.push({x:dx0, y:dy0, z:over + 0.4, share:Math.min(1, n / 100), glow:flame});
+                }
                 clouds.set(pkg.cellKey(dx0, dy0), {x:wx, y:wy, z:over, light, seed:x * 1.7 + y * 2.9, ...cloudOf(gases)});
             }
             // Its marks: its highlights
@@ -1618,11 +1637,14 @@
     // What cloud parts ({gas id:%}: see Gases.js) looks like: how much it hides (0 to 1), and
     // its color, each gas's by how much of that's its
     const cloudOf = parts => {
-        const of = Object.entries(parts).map(([id, n]) => [pkg.gases.get(id), n]).filter(([gas]) => !!gas),
+        const list = Object.entries(parts).map(([id, n]) => [pkg.gases.get(id), n]).filter(([gas]) => !!gas),
+            of = list.filter(([gas]) => !gas.flame), fire = list.find(([gas]) => gas.flame),
             all = of.reduce((n, [gas, v]) => n + gas.murk * v, 0) || 1,
             color = [0, 0, 0];
         for (const [gas, n] of of) rgb(dataColor(gas.color, '--solid')).slice(0, 3).forEach((v, i) => {color[i] += v * gas.murk * n / all;});
-        return {hides:1 - of.reduce((n, [gas, v]) => n * (1 - game.murkOf(gas, v)), 1), color};
+        return {hides:1 - of.reduce((n, [gas, v]) => n * (1 - game.murkOf(gas, v)), 1), color,
+            // (How hot a fire: see Fires.js)
+            fire:fire && fire[1] >= FLAME.LEAST ? {hot:Math.min(1, fire[1] / 100), color:rgb(dataColor(fire[0].color, '--solid')).slice(0, 3)} : null};
     };
     
     /*  Lays the scene's clouds at time now, in view ([x0, y0, x1, y1], world) as puffs (see
@@ -1636,6 +1658,19 @@
             under = [], over = [], past = PUFF.SIZE,
             // (Each puff's strength: how many lie over any one place hide as much as they should)
             strength = (hides, most) => 1 - (1 - most * hides) ** 0.42,
+            burn = (c, hot) => {
+                if (hot < 0.02 || c.x < x0 - past || c.x > x1 + past || c.y < y0 - past || c.y > y1 + past) return;
+                const many = Math.max(2, Math.round(FLAME.FLAMES * Math.min(1, 0.1 + hot)));
+                for (let i = 0; i < many; i++) {
+                    const s = c.seed * 5.71 + i * 2.399, own = Math.sin(s * 78.233) * 43758.5453, one = own - Math.floor(own),
+                        r = FLAME.SPREAD * Math.sqrt((i + 0.5) / many) * Math.min(1, 0.4 + hot), beat = 2 * Math.PI * (t * FLAME.PACE * (0.7 + 0.6 * one) + one),
+                        h = FLAME.LOW + (FLAME.HIGH * hot - FLAME.LOW) * ((i * 4) % many + 0.5) / many + FLAME.JUMP * Math.sin(beat), high = h >= FLAME.OVER;
+                    (high ? over : under).push([
+                        c.x - scene.x + r * Math.cos(s) + 0.05 * Math.sin(1.7 * beat), c.y - scene.y + r * Math.sin(s) + 0.05 * Math.cos(1.3 * beat),
+                        c.z + Math.max(0.05, h), (FLAME.SIZE + FLAME.MORE * one) * (0.4 + 0.85 * Math.sqrt(hot)) * (1 + 0.12 * Math.sin(beat)), ...c.fire.color, high ? 0.55 : 0.9, one, FLAME.AS
+                    ]);
+                }
+            },
             lay = (c, hides) => {
                 if (hides < 0.01 || c.x < x0 - past || c.x > x1 + past || c.y < y0 - past || c.y > y1 + past) return;
                 for (let i = 0; i < PUFF.PUFFS; i++) {
@@ -1650,10 +1685,17 @@
                 }
             };
         for (const [k, c] of clouds) {
-            const was = u < 1 ? were.get(k)?.hides ?? 0 : 0;
-            lay(c, was + (c.hides - was) * u);
+            const w = u < 1 ? were.get(k) : null, was = w?.hides ?? 0, hot = w?.fire?.hot ?? 0;
+            lay(c, was + (c.hides - was) * (w || u < 1 ? u : 1));
+            if (c.fire) burn(c, hot + (c.fire.hot - hot) * (w || u < 1 ? u : 1)); else if (w?.fire) burn(w, hot * (1 - u));
         }
-        if (u < 1) for (const [k, c] of were) if (!clouds.has(k)) lay(c, c.hides * (1 - u));
+        if (u < 1) {
+            for (const [k, c] of were) {
+                if (clouds.has(k)) continue;
+                lay(c, c.hides * (1 - u));
+                if (c.fire) burn(c, c.fire.hot * (1 - u));
+            }
+        }
         const all = [...under, ...over];
         if (ANIM.on && P === BOARD && all.length) turning.glow = true;
         return all.length ? {n:all.length, under:under.length, data:new Float32Array(all.flat())} : null;

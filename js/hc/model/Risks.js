@@ -79,7 +79,11 @@
             }
             for (const [id, n] of Object.entries(this.gasAt(x, y) ?? {})) {
                 const hurts = this.gasHarm(pkg.gases.get(id), n);
-                if (hurts) stay += this.expectedHarm(p, [hurts]);
+                if (!hurts) continue;
+                const e = this.expectedHarm(p, [hurts]);
+                stay += e;
+                // (Stepping into a fire, half: see Fires.burnStep)
+                if (id === 'fire') enter += e / 2;
             }
             const choking = this.chokingAt(x, y);
             if (choking) stay += this.expectedHarm(p, choking);

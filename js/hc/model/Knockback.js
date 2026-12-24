@@ -77,6 +77,7 @@
                 this.logCombat({kind:'knocked-down', a:this.whoOf(p, seen)});
             }
             this.cutStep(p);
+            this.burnStep(p);
             this.steppedNear(p);
         },
         

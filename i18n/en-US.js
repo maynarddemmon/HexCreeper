@@ -446,6 +446,7 @@ myt.I18N.setDictionary({
 "fx-take":"took $0",
 "fx-buy":"bought $0 for $1 gold",
 "fx-sell":"sold $0 for $1 gold",
+"fx-burnt":"$0 burns up",
 "fx-decay":"$0 decays away",
 "fx-decay-into":"$0 decays to $1",
 "fx-melt":"$0 melts to $1",

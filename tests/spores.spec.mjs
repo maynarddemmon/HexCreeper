@@ -23,7 +23,7 @@ test('the gases and the puffballs are in the data, and a fixture\'s spores must 
         };
     });
     expect(r).toEqual({
-        gases:[['healing_spores', 1, null], ['choking_spores', 0, {poison:1}], ['smoke', 0, null], ['steam', 0, {fire:2}], ['dust', 0, null], ['blown_sand', 0, null]],
+        gases:[['healing_spores', 1, null], ['choking_spores', 0, {poison:1}], ['smoke', 0, null], ['fire', 0, {fire:[2, 6]}], ['steam', 0, {fire:2}], ['dust', 0, null], ['blown_sand', 0, null]],
         spores:[{gas:'healing_spores', perDamage:15}, {gas:'choking_spores', perDamage:15}],
         spent:['healing_puffball', 'choking_puffball'],
         good:true, bad:[false, false, false], badGas:[false, false, false]

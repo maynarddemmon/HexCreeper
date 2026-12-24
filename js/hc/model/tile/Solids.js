@@ -63,11 +63,13 @@
             v.every(d => isObj(d) && text(d.kind) && pos(d.perDamage)) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
-        // {id:{name, hardness, density, opacity, color, debris, soaks, organic, description}}: soaks,
+        // {id:{name, hardness, density, opacity, color, debris, soaks, organic, burns, metal, description}}: soaks,
         // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
-        // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool)
+        // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool);
+        // burns, how it burns, or null; metal, whether it's metal, which wears in a fire (see
+        // Fires.js)
         materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {
-            const debris = parseDebris(m.debris),
+            const debris = parseDebris(m.debris), burns = pkg.parseBurnable(m.burns),
                 ok = at.all(m, [
                     ['hardness', nonNeg],
                     ['density', m.density === undefined || nonNeg(m.density), 'should be ' + nonNeg.says],
@@ -75,12 +77,13 @@
                     ['color', optString],
                     ['debris', !!debris, 'should be a list of {kind (an item id), perDamage (above 0)}'],
                     ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
-                    ['organic', optBool]
+                    ['organic', optBool], ['metal', optBool],
+                    ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke}']
                 ]);
             return ok ? {
                 hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, color:m.color || null, debris,
                 soaks:m.soaks ?? 0,
-                organic:!!m.organic
+                organic:!!m.organic, burns, metal:!!m.metal
             } : null;
         }),
         

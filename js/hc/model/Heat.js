@@ -1,5 +1,6 @@
 /*  Heat, cold, foul footing and sharp footing (a module included in Game; Maynard, 12-22).
-    Heat is what a hot liquid does to a piece beside it, not in it. A fluid that radiates (data/items.json5: lava) hurts a piece at
+    Heat is what a hot liquid, or a fire (Maynard, 12-23: see Fires.js; a gas that radiates, for
+    how much of it there is), does to a piece beside it, not in it. A fluid that radiates (data/items.json5: lava) hurts a piece at
     each turn's end for each cell of it on the six round the piece's, and for its own, if
     it's on a bridge over some: enough of it to cover the cell, its level no more than
     REACH above or below where the piece stands. A piece in what hurts (see
@@ -51,7 +52,16 @@
             // (In a liquid that hurts, deeper than a film: that's what it has to bear)
             if (!foul.length && this.liquidHarms(x, y)) return NONE;
             let out = NONE, at = null;
+            const add = (by, {name, radiates}, scale) => {
+                const had = out.find(h => h.by === by);
+                if (had) had.scale += scale; else out = [...out, {by, name, how:'heat', hurts:radiates, scale, times:1}];
+            };
             const from = (cx, cy) => {
+                // (A fire, for how hot it is: Maynard, 12-23, lava's and a fire's heat the same)
+                for (const [id, n] of Object.entries(this.gasAt(cx, cy) ?? {})) {
+                    const gas = pkg.gases.get(id);
+                    if (gas?.radiates && n >= gas.at) add(id, gas, n / 100);
+                }
                 const t = this.terrainAt(cx, cy);
                 if (!t?.mix || this.isWallRecord(t)) return;
                 for (const id of Object.keys(t.mix)) {
@@ -61,8 +71,7 @@
                     if (mm < (kind.spill?.full ?? 1)) continue;
                     at ??= this.standingTop(x, y);
                     if (Math.abs((t.top ?? 0) + mm * STEPS / 1000 - at) > REACH) continue;
-                    const had = out.find(h => h.by === id);
-                    if (had) had.scale++; else out = [...out, {by:id, name:kind.name, how:'heat', hurts:kind.radiates, scale:1, times:1}];
+                    add(id, kind, 1);
                 }
             };
             for (const [nx, ny] of this.neighbors(x, y)) from(nx, ny);

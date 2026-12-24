@@ -573,6 +573,8 @@
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
             this.settle(x, y);
             this.boilAway(x, y, gases);
+            // (On what's burning, it puts it out: see Fires.js)
+            if (this.world.gases.size) this.douse(x, y);
         },
         
         /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:

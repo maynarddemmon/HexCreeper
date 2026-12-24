@@ -123,6 +123,7 @@
                     this.slipStep(q);
                 }
                 this.cutStep(q);
+                this.burnStep(q);
             }
             for (const [id] of moves) {
                 const q = this.pieces.get(id);

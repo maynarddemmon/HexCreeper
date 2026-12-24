@@ -57,7 +57,7 @@ JS.Packages(file => {
     // Tile
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc','hc.check');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
-        'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg');
+        'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg','hc.parseBurnable');
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
         'hc.parseDischarge','hc.Parts','hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
     );
@@ -146,7 +146,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Dolls.js').provides('hc.Dolls','hc.dolls','hc.Slots').requires('hc.Subtypes');
     file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
         'hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.MAX_INCREMENT','hc.Decayable','hc.Slots','hc.attrs','hc.STAT_VARS',
-        'hc.parseBurns'
+        'hc.parseBurns','hc.parseBurnable'
     );
     file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items','hc.Slots','hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Reach.js').provides('hc.Reach').requires('hc.Items','hc.ITEM_GOLD');
@@ -157,6 +157,7 @@ JS.Packages(file => {
     );
     file(MODEL_ROOT + 'Terrain.js').provides('hc.Terrain').requires('hc.cfg','hc.hex','hc.hexDist','hc.Parts');
     file(MODEL_ROOT + 'Flow.js').provides('hc.Flow').requires('hc.hex','hc.keyCell','hc.Parts');
+    file(MODEL_ROOT + 'Fires.js').provides('hc.Fires','hc.parseBurnable').requires('hc.check','hc.TERRAIN_CELL_AREA');
     file(MODEL_ROOT + 'Gases.js').provides('hc.Gases','hc.gases').requires('hc.Subtypes','hc.TERRAIN_CELL_AREA','hc.Parts');
     file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist');

@@ -56,6 +56,13 @@
 	//              see js/hc/model/Lamps.js), {"fluid", "rate" (mL a turn, while it's worn,
 	//              held or lying on the ground), "low" (mL: with less, it flickers and
 	//              dims)}. It takes no other fluid.
+	//   combusts:  for a fluid that burns (Maynard, 12-23: oil; see js/hc/model/Fires.js),
+	//              {"catches" (0 to 1: how readily), "heat" (1, as hot as wood), "smoke" (1, as
+	//              much as wood), "share" (the least of the liquid it's in it has to be: strong
+	//              drink's 0.4; 0 if not given)}. What a thing's made of says how it burns: see
+	//              environs.json5's materials, "burns".
+	//   fire:      for a fluid, how hot a fire (%) what covers a cell is, for what lies on it
+	//              (lava, 100).
 	//   boils:     for a fluid, the gas it goes up as on lava (Maynard, 12-23), {"gas" (see
 	//              environs.json5: gases), "ml" (how much of it makes 1% of a cell of it)};
 	//              without it, it's only burnt away.
@@ -965,6 +972,7 @@
 			"spill":{"color":"#d8dccf", "opacity":0.25},
 			"material":"alcohol",
 			"boils":{"gas":"steam", "ml":30},
+			"combusts":{"catches":0.9, "heat":0.8, "smoke":0, "share":0.4},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1101,6 +1109,7 @@
 			"spill":{"color":"#e6d9a8", "opacity":0.95, "full":2},
 			"material":"fat",
 			"boils":{"gas":"smoke", "ml":10},
+			"combusts":{"catches":0.5, "heat":1.2, "smoke":1.5},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1133,10 +1142,11 @@
 			"name":"oil",
 			"adjective":"oily",
 			"plural":"oil",
-			"description":"Lamp oil: a lantern burns it.",
+			"description":"Lamp oil: a lantern burns it, and so does anything else that's lit.",
 			"value":4,
 			"material":"oil",
 			"boils":{"gas":"smoke", "ml":10},
+			"combusts":{"catches":0.9, "heat":1.3, "smoke":2},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1151,10 +1161,11 @@
 			"name":"tar",
 			"adjective":"tarry",
 			"plural":"tar",
-			"description":"Thick, sticky tar: it burns slowly (later).",
+			"description":"Thick, sticky tar: it burns slowly.",
 			"value":1,
 			"material":"tar",
 			"boils":{"gas":"smoke", "ml":8},
+			"combusts":{"catches":0.4, "heat":1.2, "smoke":4},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
@@ -1234,6 +1245,8 @@
 			"flow":0.1, "film":5,
 			"immersion":{"fire":[1, 10]},
 			"radiates":{"fire":0.1},
+			// (As hot a fire as there is, for what lies on it: Maynard, 12-23)
+			"fire":100,
 			"mixes":false,
 			// (Water on it goes up as steam, and what does it cools to glass: Maynard, 12-23)
 			"sears":{"boils":1.5, "into":"obsidian_chips"},

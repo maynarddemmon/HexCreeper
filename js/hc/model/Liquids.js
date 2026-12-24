@@ -39,6 +39,7 @@
     const {isObj, attrs:{evaluate, formulaProblem}, Parts} = pkg,
         
         LIQUID = 'liquid',     // the item kind a liquid is
+        FLARES = 0.3,          // how much fire what burns makes, burnt all at once, % a mL (see sear)
         TRACE = Parts.TRACE,   // less of a fluid than this (in milliliters) is none (see Parts.js)
         SOLVENT = 'water',     // what dissolves, dissolves in (see balance)
         
@@ -239,7 +240,7 @@
             see items.json5, sears; Maynard, 12-23, water poured on it) loses what else is
             liquid there: as much as so much of it can boil away (its boils, mL for each mL of
             it), each fluid in its share, going up as its gas (its boils: water's steam), if it
-            has one, and else burnt away; what did it cools, to its into. (While a map's being
+            has one, and else burnt away (what burns, oil, in a burst of fire: see Fires.js); what did it cools, to its into. (While a map's being
             made, no gas: see Flow.settleSpills.) Returns the gases, [[id, %]], for boilAway to
             put in the air once it's down. */
         sear: function(mix) {
@@ -249,8 +250,18 @@
                 wet = Object.entries(mix).filter(([f, ml]) => ml > 0 && f !== hot && !pkg.items.get(f)?.loose),
                 all = wet.reduce((n, [, ml]) => n + ml, 0), gases = [];
             if (!(all > 0)) return [];
-            const share = Math.min(1, mix[hot] * boils / all), cooled = all * share / boils;
-            for (const [f, ml] of wet) {
+            // (What burns, burns: a burst of fire, and it takes nothing from what lit it)
+            const burnt = wet.filter(([f]) => pkg.items.get(f)?.combusts), rest = wet.filter(([f]) => !pkg.items.get(f)?.combusts),
+                damp = rest.reduce((n, [, ml]) => n + ml, 0);
+            for (const [f, ml] of burnt) {
+                const {boils:up, combusts} = pkg.items.get(f);
+                gases.push(['fire', Math.min(200, FLARES * ml * combusts.heat / pkg.TERRAIN_CELL_AREA)]);
+                if (up) gases.push([up.gas, Math.min(200, ml / up.ml / pkg.TERRAIN_CELL_AREA)]);
+                delete mix[f];
+            }
+            if (!(damp > 0)) return gases;
+            const share = Math.min(1, mix[hot] * boils / damp), cooled = damp * share / boils;
+            for (const [f, ml] of rest) {
                 const kind = pkg.items.get(f);
                 if (kind?.boils) gases.push([kind.boils.gas, ml * share / kind.boils.ml / pkg.TERRAIN_CELL_AREA]);
                 if (share < 1) mix[f] = ml * (1 - share); else delete mix[f];

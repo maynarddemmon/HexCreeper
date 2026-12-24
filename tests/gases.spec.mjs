@@ -152,7 +152,7 @@ test('a steam vent blows now and then, a little the turn before; a fumarole smok
     expect(r.parse).toEqual([true, true, false, false, false, false]);
 });
 
-test('water poured on lava goes up as steam, and cools as much lava as boils it to glass; run or bled onto it too; oil as smoke; lava onto water', async ({page}) => {
+test('water poured on lava goes up as steam, and cools as much lava as boils it to glass; run or bled onto it too; oil burns; lava onto water', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {}, R = o => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, near(v)])),
             lava = (x, y, mm = 1000) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{lava:mm * 1000}, still:true})),
@@ -189,7 +189,7 @@ test('water poured on lava goes up as steam, and cools as much lava as boils it 
     expect(r.problem).toBe('');
     expect(r.poured).toBe(true);
     expect(r.after).toEqual([{lava:999200, obsidian_chips:800}, {steam:100}]);
-    expect(r.burnt).toEqual([{smoke:10, steam:10}, ['lava', 'obsidian_chips']]);
+    expect(r.burnt).toEqual([{fire:39, smoke:10, steam:10}, ['lava', 'obsidian_chips']]);
     expect(r.onWater).toEqual([{water:1500, obsidian_chips:1000}, 100]);
     expect(r.run).toEqual([true, true, true]);
 });

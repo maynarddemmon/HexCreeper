@@ -547,6 +547,7 @@
             this.logCombat({kind:'leap', a:this.whoOf(p, seen)});
             this.slipStep(p);
             this.cutStep(p);
+            this.burnStep(p);
             this.steppedNear(p); // (see Discharges.js)
             return true;
         },
@@ -622,6 +623,7 @@
                     this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
                 }
                 this.cutStep(p);
+                this.burnStep(p);
                 this.steppedNear(p); // (see Discharges.js)
                 done = true;
             }

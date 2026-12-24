@@ -62,6 +62,10 @@
         blinds, how much of its murk (below) is in the way of sight (1 if not given; 0, it's
         only for looks); gives, {effect, turns}, the effect (see Effects.js) it gives each piece
         in it that breathes, for so many turns from each it's in it (smoke: coughing), or null;
+        flame, {color, radius, strength}, for what's drawn as flames (fire), the light it gives,
+        a cell full of it (or null: it's a cloud); radiates, what a cell full of it does to a
+        piece on each beside it (see Heat.js), or null; above, how much of it there has to be
+        before any drifts off, and only what's over that does (spreadAbove; 0);
         color, how it's drawn (any CSS color; see RenderGL.build); murk, how hard it is to
         see through (5 if not given; 0, it's clear): n% of it lets exp(-murk * n / 100) of
         what's behind it through (see murkOf); heals, HP a
@@ -77,6 +81,7 @@
     pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
         const own = {
             color:e.color, murk:e.murk ?? 5, blinds:e.blinds ?? 1, gives:e.gives ? {effect:e.gives.effect, turns:e.gives.turns ?? 1} : null, heals:e.heals ?? 0, hurts:e.hurts ?? null, scales:e.scales ?? false,
+            above:e.spreadAbove ?? 0, flame:e.flame ?? null, radiates:e.radiates ?? null,
             at:e.at ?? 5, spent:e.spent ?? 0, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2,
             leaves:e.leaves ? {kind:e.leaves.kind, ml:e.leaves.ml} : null
         };
@@ -90,6 +95,9 @@
             ['murk', isPoints(own.murk), 'should be a number, at least 0'],
             ['blinds', isShare(own.blinds), 'should be a number from 0 to 1'],
             ['gives', !own.gives || (typeof own.gives.effect === 'string' && Number.isInteger(own.gives.turns) && own.gives.turns > 0), 'should be {effect (its id), turns}'],
+            ['spreadAbove', isPoints(own.above) && own.above <= FULL, 'should be a %'],
+            ['flame', !own.flame || (typeof own.flame.color === 'string' && isPoints(own.flame.radius) && isPoints(own.flame.strength)), 'should be {color, radius, strength}'],
+            ['radiates', own.radiates === null || pkg.Damage.isHarm(own.radiates), 'should be ' + pkg.Damage.isHarm.says],
             ['scales', typeof own.scales === 'boolean', 'should be true or false'],
             ['at', isPoints(own.at) && own.at > 0 && own.at <= FULL, 'should be a % above 0, at most 100'],
             ['spent', isPoints(own.spent), 'should be a %, at least 0'],
@@ -114,6 +122,10 @@
         /*  How much of what's over cell (x, y) is air, % (100 where there's nothing else). */
         airAt: function(x, y) {return Math.max(0, FULL - total(this.gasAt(x, y)));},
         
+        /*  How much of what's over cell (x, y) there is to breathe, or for a fire to burn: air,
+            % (see airAt), and what a fire takes up, which is air too. */
+        breathableAt: function(x, y) {return this.airAt(x, y) + (this.gasAt(x, y)?.fire ?? 0);},
+        
         /*  How much of the sight through cell (x, y) what's in the air there lets by, 0 to 1
             (see blinds, Sight.canSee). */
         airThrough: function(x, y) {
@@ -129,10 +141,10 @@
         breathes: function(p) {return this.immunityFor(p, 'suffocation') < 100;},
         
         /*  What there being so little air over cell (x, y) does to what breathes there a turn,
-            as a harm (see Harms.js), by the choking rule, of air (%: see airAt), or null. */
+            as a harm (see Harms.js), by the choking rule, of air (%: see breathableAt), or null. */
         chokingAt: function(x, y) {
             if (!this.gasAt(x, y)) return null;
-            const n = this.rule('choking', {air:this.airAt(x, y)}) || 0;
+            const n = this.rule('choking', {air:this.breathableAt(x, y)}) || 0;
             return n > 0 ? {suffocation:n} : null;
         },
         
@@ -140,9 +152,10 @@
         murkOf: (gas, n) => 1 - Math.exp(-gas.murk * n / FULL),
         
         /*  Puts amount (%) of gas id in the air over cell (x, y), if it can be there (see
-            isAiry), what there's no room for pushed out (see above). */
-        addGas: function(x, y, id, amount) {
-            if (!(amount > 0) || !pkg.gases.get(id) || !this.isAiry(x, y)) return;
+            isAiry), what there's no room for pushed out (see above). own: from what's shut there
+            itself (a door burning), so it is, till it drifts off. */
+        addGas: function(x, y, id, amount, own = false) {
+            if (!(amount > 0) || !pkg.gases.get(id) || !(this.isAiry(x, y) || own && !this.isWall(x, y) && !!this.mapAt(x, y)?.isMade(x, y))) return;
             const k = this.key(x, y),
                 gases = this.world.gases,
                 c = gases.get(k) ?? {x, y, parts:{}};
@@ -154,15 +167,23 @@
         
         /** @private Cloud c, if there's more than there's room for in its cell, is pushed out
             (see above): ring by ring of the cells gas can go to from it, each ring filled
-            before the next, all of it sharing what's pushed by how much room each has. */
+            before the next, all of it sharing what's pushed by how much room each has. Fire
+            (flame) stays, and pushes the rest out: but where there's nowhere for that to go, it
+            stays, and there's less fire. */
         _pushOut: function(c) {
             const all = total(c.parts);
             let over = all - FULL;
             if (!(over > 1e-9)) return;
             const {gases} = this.world,
-                mix = Object.entries(c.parts).map(([id, n]) => [id, n / all]),
+                flames = Object.keys(c.parts).filter(id => pkg.gases.get(id)?.flame),
+                // (More fire than there's room for is no more fire)
+                fire = flames.reduce((n, id) => n + (c.parts[id] = Math.min(FULL, c.parts[id])), 0),
+                rest = total(c.parts) - fire,
                 seen = new Set([this.key(c.x, c.y)]);
-            for (const [id, share] of mix) c.parts[id] = FULL * share;
+            over = fire + rest - FULL;
+            if (!(rest > 0) || !(over > 0)) return;
+            const mix = Object.entries(c.parts).filter(([id]) => !flames.includes(id)).map(([id, n]) => [id, n / rest]);
+            for (const [id, share] of mix) c.parts[id] = (rest - over) * share;
             for (let ring = [[c.x, c.y]], i = 0; i < PUSHED && over > 1e-9 && ring.length; i++) {
                 const next = [];
                 for (const [x, y] of ring) {
@@ -187,6 +208,9 @@
                 over -= goes;
                 ring = next;
             }
+            if (!(over > 1e-9) || !(fire > 0)) return;
+            for (const id of flames) c.parts[id] = Math.max(0, c.parts[id] - over * c.parts[id] / fire);
+            for (const [id, share] of mix) c.parts[id] += Math.min(over, fire) * share;
         },
         
         /*  Releases amount (%) of gas id round cell (x, y): shared between it and the cells round
@@ -214,9 +238,15 @@
         
         /*  A turn of the clouds in the maps in play, live (see above). */
         gasStep: function(live) {
-            const {gases} = this.world;
+            const {gases} = this.world, burnt = [];
+            // (What's burning, by how hot it was: see Fires.js; what it makes, once that's stirred)
+            for (const m of live) this.withMap(m, () => burnt.push(this.burnFires()));
             if (gases.size) this._stirGases(live);
             if (this.over) return;
+            for (const {made, lit} of burnt) {
+                for (const [x, y, id, n] of made) this.addGas(x, y, id, n, true);
+                for (const at of lit) this.kindle(...at);
+            }
             for (const m of live) this.withMap(m, () => this.emitGases());
         },
         
@@ -277,7 +307,7 @@
                     const gas = pkg.gases.get(id);
                     if (!gas || !(n > 0)) continue;
                     if (gas.leaves) fallen[gas.leaves.kind] = (fallen[gas.leaves.kind] ?? 0) + n * gas.fade * gas.leaves.ml;
-                    const spread = open.length ? n * gas.spread : 0,
+                    const spread = open.length ? Math.max(0, n - gas.above) * gas.spread : 0,
                         stays = n - spread - n * gas.fade,
                         add = (x, y, key, v) => {
                             const d = next.get(key) ?? {x, y, parts:{}};

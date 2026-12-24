@@ -82,6 +82,9 @@
                    given: see Attacks.splash)
         burns      for what gives light (glow) by burning a fluid held in it (a lantern's
                    oil): {fluid, rate, low} (see Lamps.js), or null
+        combusts   for a fluid, how it burns: {catches, heat, smoke, share} (see Fires.js), or
+                   null
+        fire       for a fluid, how hot a fire what covers its cell is (lava: 100; %), or 0
         boils      for a fluid, the gas it goes up as where something sears it: {gas, ml (how
                    much of it makes 1%)}, or null: it only burns away (see Liquids.sear)
         sears      for a fluid (lava), that it boils away other liquids it meets on the ground:
@@ -373,6 +376,8 @@
                 burns = pkg.parseBurns(entry.burns),
                 blows = entry.blows ?? null,
                 boils = entry.boils ?? null,
+                combusts = pkg.parseBurnable(entry.combusts),
+                fire = entry.fire ?? 0,
                 sears = entry.sears ?? null,
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 heals = entry.heals ?? 0,
@@ -473,6 +478,8 @@
                     ['burns', burns !== undefined && (!burns || (!!glow && entry.inventory?.fluids === true)),
                         'should be {fluid (an id), rate (mL a turn, above 0), low (mL)}, on what glows and holds fluids'],
                     ['blows', blows === null || (entry.loose === true && isText(blows.gas) && nonNeg(blows.amount)), 'should be {gas, amount (%)}, on a loose material'],
+                    ['combusts', combusts !== undefined && (!combusts || (fluid === true && !loose)), 'should be {catches (above 0, at most 1), heat, smoke, share}, on a fluid'],
+                    ['fire', nonNeg(fire) && fire <= 100 && (!fire || fluid === true), 'should be a % (0 to 100), on a fluid'],
                     ['boils', boils === null || (fluid === true && !loose && isText(boils.gas) && nonNeg(boils.ml) && boils.ml > 0), 'should be {gas, ml (above 0)}, on a fluid'],
                     ['sears', sears === null || (fluid === true && !loose && isText(sears.into) && nonNeg(sears.boils) && sears.boils > 0),
                         'should be {boils (mL, above 0), into}, on a fluid'],
@@ -493,7 +500,7 @@
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
                 flow, film, evaporates, soaks, spill, glow, burns, blows:blows && {gas:blows.gas, amount:blows.amount},
-                boils:boils && {gas:boils.gas, ml:boils.ml}, sears:sears && {boils:sears.boils, into:sears.into}, value, slip, wetSlip, slipDepth, solubility, crust,
+                combusts, fire, boils:boils && {gas:boils.gas, ml:boils.ml}, sears:sears && {boils:sears.boils, into:sears.into}, value, slip, wetSlip, slipDepth, solubility, crust,
                 residue:residue && {kind:residue.kind, share:residue.share}, innate,
                 equipsInto, slots:slots && {...slots}, sizes:sizes && [...sizes], role, parts:parts ?? [],
                 hands:equipsInto.filter(alts => alts.includes(pkg.Slots.HOLD)).length
