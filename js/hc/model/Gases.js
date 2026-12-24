@@ -1,40 +1,73 @@
-/*  Gases (a module included in Game): what hangs in the air over a cell, a cloud of it,
-    each kind (data/environs.json5's "gases") so much there: its density, in units. A
-    puffball fungus releases spores when it's hit (see Fixtures.js, spores; Fixtures.
-    damageFixture), the harder the more.
-
-    Each turn, in the maps in play (see gasStep): every piece on a cell where a gas is at
-    least 1 dense (thick enough to do anything) is healed (if it's hurt) or hurt by that
-    kind's heals or hurts, each time spending 1 of it there; then each cell's cloud gives
-    its kind's spread (a share) to the open cells round it, shared among them (not into a
-    wall, nor past a map's edge), and loses its fade (a share) to nothing, all from where
-    things stood at the start of the step; what's left thinner than TRACE is gone. So a
-    denser cloud (a harder hit) heals or hurts for longer, and spreads further.
-
-    The clouds (World.gases: key -> {x, y, parts:{gas id:density}}) are saved with their
-    maps. A harmful one (a gas that hurts, at least 1 dense) counts as harm to your
-    pieces' routes (see Fixtures.isHarm). */
+/*  Gases (a module included in Game): what hangs in the air over a cell: gases, and what's
+    fine enough to float (smoke, spores, dust), each kind (data/environs.json5's "gases") so
+    much of it there. It's a mixture (Maynard, 12-23: "a hex might be 10% smoke, 20% steam and
+    70% air"), as what lies on a cell is: each kind's share, in % of the air a piece breathes
+    there, the first 2 meters over the ground however high the ceiling is (so a liter of water
+    boils to about 85% of a cell of steam); what's left over is air (see airAt). A puffball
+    fungus releases spores when it's hit (see Fixtures.js, spores; Fixtures.damageFixture),
+    the harder the more.
+    
+    Never more than 100%: what's put where there's no room for it (see addGas) is pushed out,
+    the whole mixture alike, to the nearest cells with room, those nearest first; as far as
+    PUSHED cells, past which (a shut room, full) it's lost. That's all the pressure there is.
+    
+    Each turn, in the maps in play (see gasStep): every piece on a cell where there's at least
+    so much of a gas (its kind's at) is healed (if it's hurt) or hurt by that kind's heals or
+    hurts, each time using up so much of it (its spent); then each cell's cloud gives its
+    kind's spread (a share) to the open cells round it, shared among them, and loses its fade
+    (a share) to nothing, all from where things stood at the start of the step; what's left
+    thinner than TRACE is gone. So a denser cloud (a harder hit) heals or hurts for longer, and
+    spreads further. It isn't stopped by how high the ground is, nor does it rise or sink
+    (Maynard, 12-23: "for now keep it simple"); a wall stops it, and what's shut (a door: see
+    Fixtures.js, stopsGas; isAiry).
+    
+    What fades of a kind that leaves something (smoke ash, dust dust, steam water: its leaves)
+    comes down on its cell, once there's FALL mL of it there, or the cloud's gone.
+    
+    A gust of wind carries it all CARRIED cells downwind, thinning it as it goes (see
+    blowGases, Gusts.js).
+    
+    The clouds (World.gases: key -> {x, y, parts:{gas id:%}, fallen ({part:mL}, what's to
+    come down yet, if anything)}) are saved with their maps. A harmful one (enough of a gas
+    that hurts) counts as harm to your pieces' routes (see Fixtures.isHarm). */
 (pkg => {
     'use strict';
     
     const {Subtypes, isObj} = pkg,
         
-        TRACE = 0.05,   // a cloud thinner than this is gone
+        {TERRAIN_CELL_AREA:AREA} = pkg,
+        FULL = 100,     // all of a cell's air, %
+        TRACE = 0.25,   // a cloud thinner than this is gone, %
+        PUSHED = 12,    // how many cells off what there's no room for is pushed
+        FALL = 50 * AREA, // how much of what's settling comes down at once, mL
+        LEAST = AREA,   // ...and the least that does, as the last of a cloud goes
+        CARRIED = 4,    // how many cells a gust carries a cloud
+        STAYS = 0.1,    // ...and the share of it left behind where it was
+        
+        total = parts => pkg.Parts.total(parts),
         
         isShare = v => Number.isFinite(v) && v >= 0 && v <= 1,
         isPoints = v => Number.isFinite(v) && v >= 0;
     
-    /*  The kinds of gas: {id:{name, description, color, heals, hurts, fade, spread}}:
-        color, how it's drawn (any CSS color; see RenderGL.build); heals, HP a
+    /*  The kinds of gas: {id:{name, description, color, murk, heals, hurts, scales, at, spent,
+        fade, spread, leaves}}:
+        color, how it's drawn (any CSS color; see RenderGL.build); murk, how hard it is to
+        see through (5 if not given; 0, it's clear): n% of it lets exp(-murk * n / 100) of
+        what's behind it through (see murkOf); heals, HP a
         turn to each piece in it (0 if not given; a heals map by damage type: see
         Vitals.healMap), hurts, what it does to each piece in it a turn by damage type
         (amounts: points, [min, max], "crit" and a save, as any harm: see Harms.js; null if
-        nothing), less its resistance; fade and spread,
+        nothing), less its resistance; scales, whether that's what a cell full of it does,
+        less of it as much less (steam: false if not given); at, the least % of it that does
+        any of that (5), and spent, how much of it each time uses up (0); fade and spread,
         the shares of it a turn that are gone and that drift to the cells round it (0.1
-        and 0.2 if not given). */
+        and 0.2 if not given); leaves, what comes down of it as it fades: {kind (a loose
+        material's or a fluid's id), ml (for each 1% of it)}, or null. */
     pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
         const own = {
-            color:e.color, heals:e.heals ?? 0, hurts:e.hurts ?? null, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2
+            color:e.color, murk:e.murk ?? 5, heals:e.heals ?? 0, hurts:e.hurts ?? null, scales:e.scales ?? false,
+            at:e.at ?? 5, spent:e.spent ?? 0, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2,
+            leaves:e.leaves ? {kind:e.leaves.kind, ml:e.leaves.ml} : null
         };
         // (Each that's wrong, why: see Check.js)
         return at.all(e, [
@@ -42,23 +75,37 @@
             ['heals', pkg.Damage.isMap(own.heals, isPoints, {number:true}), 'should be HP, or {damage type:HP}'],
             ['hurts', own.hurts === null || pkg.Damage.isHarm(own.hurts), 'should be ' + pkg.Damage.isHarm.says],
             ['fade', isShare(own.fade), 'should be a number from 0 to 1'],
-            ['spread', isShare(own.spread), 'should be a number from 0 to 1']
+            ['spread', isShare(own.spread) && !(own.spread + own.fade > 1), 'should be a number from 0 to 1, and no more than that with fade'],
+            ['murk', isPoints(own.murk), 'should be a number, at least 0'],
+            ['scales', typeof own.scales === 'boolean', 'should be true or false'],
+            ['at', isPoints(own.at) && own.at > 0 && own.at <= FULL, 'should be a % above 0, at most 100'],
+            ['spent', isPoints(own.spent), 'should be a %, at least 0'],
+            ['leaves', !own.leaves || (typeof own.leaves.kind === 'string' && isPoints(own.leaves.ml)), 'should be {kind (an item\'s id), ml}']
         ]) ? own : null;
     });
     
     pkg.Gases = new JS.Module('Gases', {
         /*  Whether gas can be over cell (x, y): one that's made (see GameMap.isMade), and
-            not a wall (open ground, a column or a hole, whatever stands on it). */
+            not a wall (open ground, a column or a hole, whatever stands on it), nor shut (a
+            door: see Fixtures.js, stopsGas). */
         isAiry: function(x, y) {
             const m = this.mapAt(x, y);
-            return !!m?.isMade(x, y) && m.classOf(this.terrainAt(x, y)) !== 'wall';
+            if (!m?.isMade(x, y) || m.classOf(this.terrainAt(x, y)) === 'wall') return false;
+            const f = this.world.fixtures.get(this.key(x, y));
+            return !f || !(this.fixtureValue(f, 'stopsGas') > 0);
         },
         
-        /*  The gases over cell (x, y), {gas id:density}, or null if none. */
+        /*  The gases over cell (x, y), {gas id:%}, or null if none. */
         gasAt: function(x, y) {return this.world.gases.get(this.key(x, y))?.parts ?? null;},
         
-        /*  Puts amount of gas id in the air over cell (x, y), if it can be there (see
-            isAiry). */
+        /*  How much of what's over cell (x, y) is air, % (100 where there's nothing else). */
+        airAt: function(x, y) {return Math.max(0, FULL - total(this.gasAt(x, y)));},
+        
+        /*  How much of what's behind it n % of gas (a kind of gas) hides, 0 to 1 (see murk). */
+        murkOf: (gas, n) => 1 - Math.exp(-gas.murk * n / FULL),
+        
+        /*  Puts amount (%) of gas id in the air over cell (x, y), if it can be there (see
+            isAiry), what there's no room for pushed out (see above). */
         addGas: function(x, y, id, amount) {
             if (!(amount > 0) || !pkg.gases.get(id) || !this.isAiry(x, y)) return;
             const k = this.key(x, y),
@@ -66,9 +113,47 @@
                 c = gases.get(k) ?? {x, y, parts:{}};
             c.parts[id] = (c.parts[id] ?? 0) + amount;
             gases.set(k, c);
+            this._pushOut(c);
         },
         
-        /*  Releases amount of gas id round cell (x, y): shared between it and the cells round
+        /** @private Cloud c, if there's more than there's room for in its cell, is pushed out
+            (see above): ring by ring of the cells gas can go to from it, each ring filled
+            before the next, all of it sharing what's pushed by how much room each has. */
+        _pushOut: function(c) {
+            const all = total(c.parts);
+            let over = all - FULL;
+            if (!(over > 1e-9)) return;
+            const {gases} = this.world,
+                mix = Object.entries(c.parts).map(([id, n]) => [id, n / all]),
+                seen = new Set([this.key(c.x, c.y)]);
+            for (const [id, share] of mix) c.parts[id] = FULL * share;
+            for (let ring = [[c.x, c.y]], i = 0; i < PUSHED && over > 1e-9 && ring.length; i++) {
+                const next = [];
+                for (const [x, y] of ring) {
+                    for (const [nx, ny] of this.neighbors(x, y)) {
+                        const k = this.key(nx, ny);
+                        if (seen.has(k)) continue;
+                        seen.add(k);
+                        if (this.isAiry(nx, ny)) next.push([nx, ny]);
+                    }
+                }
+                const rooms = next.map(([x, y]) => this.airAt(x, y)), room = rooms.reduce((n, v) => n + v, 0),
+                    goes = Math.min(over, room);
+                if (goes > 0) {
+                    next.forEach(([x, y], j) => {
+                        const n = goes * rooms[j] / room;
+                        if (!(n > 0)) return;
+                        const k = this.key(x, y), to = gases.get(k) ?? {x, y, parts:{}};
+                        for (const [id, share] of mix) to.parts[id] = (to.parts[id] ?? 0) + n * share;
+                        gases.set(k, to);
+                    });
+                }
+                over -= goes;
+                ring = next;
+            }
+        },
+        
+        /*  Releases amount (%) of gas id round cell (x, y): shared between it and the cells round
             it that gas can be over (see isAiry). */
         releaseGas: function(x, y, id, amount) {
             const cells = [[x, y], ...this.neighbors(x, y)].filter(([cx, cy]) => this.isAiry(cx, cy));
@@ -78,10 +163,16 @@
         /*  Whether gas (a kind of gas) hurts (see above). */
         gasHurts: gas => !!gas?.hurts && Object.values(gas.hurts).some(v => pkg.Damage.amountOf(v).max > 0),
         
+        /*  What n % of gas (a kind of gas) does to a piece in it a turn, as a harm (see
+            Harms.js: {hurts, scale}), or null if it's too thin, or does none. */
+        gasHarm: function(gas, n) {
+            return gas && n >= gas.at && this.gasHurts(gas) ? {hurts:gas.hurts, scale:gas.scales ? n / FULL : 1} : null;
+        },
+        
         /*  Whether a gas that hurts is thick enough over cell (x, y) to (see above). */
         isGasHarm: function(x, y) {
             const parts = this.gasAt(x, y);
-            return !!parts && Object.entries(parts).some(([id, n]) => n >= 1 && this.gasHurts(pkg.gases.get(id)));
+            return !!parts && Object.entries(parts).some(([id, n]) => !!this.gasHarm(pkg.gases.get(id), n));
         },
         
         /*  A turn of the clouds in the maps in play, live (see above). */
@@ -95,13 +186,14 @@
                 if (!p) continue;
                 for (const [id, n] of Object.entries(c.parts)) {
                     const gas = pkg.gases.get(id);
-                    if (!gas || n < 1 || !this.pieces.has(p.id)) continue;
+                    if (!gas || n < gas.at || !this.pieces.has(p.id)) continue;
                     let used = false;
                     if (gas.heals && this.isHurt(p)) used = this.healMap(p, gas.heals) > 0 || used;
-                    if (this.gasHurts(gas)) {
+                    const hurts = this.gasHarm(gas, n);
+                    if (hurts) {
                         // (Less its resistance, or none if it's immune: see Harms.harmParts)
                         // (Too little to matter: nothing shown or logged)
-                        const harm = this.harmParts(p, gas.hurts);
+                        const harm = this.harmParts(p, [hurts]);
                         if (!harm.slight) {
                             this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100, gas:gas.name});
                             if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
@@ -109,17 +201,19 @@
                         this.dealHarm(p, harm);
                         used = true;
                     }
-                    if (used) c.parts[id] = n - 1;
+                    if (used) c.parts[id] = Math.max(0, n - gas.spent);
                     if (this.over) return;
                 }
             }
             // Drifting and fading, from where things stood
             const next = new Map();
             for (const [k, c] of mine) {
+                const fallen = c.fallen ?? {};
                 const open = this.neighbors(c.x, c.y).filter(([x, y]) => this.isAiry(x, y));
                 for (const [id, n] of Object.entries(c.parts)) {
                     const gas = pkg.gases.get(id);
                     if (!gas || !(n > 0)) continue;
+                    if (gas.leaves) fallen[gas.leaves.kind] = (fallen[gas.leaves.kind] ?? 0) + n * gas.fade * gas.leaves.ml;
                     const spread = open.length ? n * gas.spread : 0,
                         stays = n - spread - n * gas.fade,
                         add = (x, y, key, v) => {
@@ -131,28 +225,87 @@
                     for (const [x, y] of open) add(x, y, this.key(x, y), spread / open.length);
                 }
                 gases.delete(k);
+                if (total(fallen) > 0) {
+                    const d = next.get(k) ?? {x:c.x, y:c.y, parts:{}};
+                    d.fallen = fallen;
+                    next.set(k, d);
+                }
             }
+            const full = [];
             for (const [k, c] of next) {
-                const was = gases.get(k);
+                // (One there already: in a map that isn't in play, drifted into)
+                const was = gases.get(k), to = was ?? c;
                 for (const [id, n] of Object.entries(c.parts)) {
                     const v = (was?.parts[id] ?? 0) + n;
-                    if (v >= TRACE) (was ?? c).parts[id] = v; else delete (was ?? c).parts[id];
+                    if (v >= TRACE) to.parts[id] = v; else delete to.parts[id];
                 }
-                if (!was && Object.keys(c.parts).length) gases.set(k, c);
+                const gone = !Object.keys(to.parts).length;
+                if (c.fallen) this._settleGas(c, gone);
+                if (!was && !gone) gases.set(k, c);
+                if (total(to.parts) > FULL) full.push(to);
             }
+            for (const c of full) this._pushOut(c);
         },
         
-        /*  The clouds over map m's cells, as plain data, for a save: [{x, y, parts}]. */
-        gasesToObj: function(m) {return [...m.own(this.world.gases)].map(c => ({x:c.x, y:c.y, parts:{...c.parts}}));},
+        /** @private What's settling out of cloud c (its fallen: see above) comes down on its
+            cell, if there's enough of it, or gone, the cloud's gone; but not where it wouldn't
+            mix with what's there (steam's water on lava: it's lost). */
+        _settleGas: function(c, gone) {
+            const ml = total(c.fallen);
+            if (ml < FALL && !gone) return;
+            const {fallen} = c;
+            delete c.fallen;
+            if (ml >= LEAST && !this.pourAtProblem(c.x, c.y, {id:0, kind:pkg.liquids.LIQUID, count:ml, parts:fallen})) this.addToMix(c.x, c.y, fallen);
+        },
+        
+        /*  A gust from way from (an index into hex.dirs) carries the clouds of the current map
+            (see above): each straight downwind, CARRIED cells or till something's in the way,
+            left all along it alike, but for what stays where it was. */
+        blowGases: function(from) {
+            const {gases} = this.world, [dx, dy] = pkg.hex.dirs[(from + 3) % 6], next = new Map(),
+                add = (x, y, parts, share) => {
+                    const k = this.key(x, y), d = next.get(k) ?? {x, y, parts:{}};
+                    for (const [id, n] of Object.entries(parts)) d.parts[id] = (d.parts[id] ?? 0) + n * share;
+                    next.set(k, d);
+                    return d;
+                };
+            for (const c of [...this.gameMap.own(gases)]) {
+                const way = [];
+                for (let {x, y} = c; way.length < CARRIED;) {
+                    [x, y] = this.step(x, y, dx, dy);
+                    if (!this.isAiry(x, y)) break;
+                    way.push([x, y]);
+                }
+                gases.delete(this.key(c.x, c.y));
+                const d = add(c.x, c.y, c.parts, way.length ? STAYS : 1), each = (1 - STAYS) / CARRIED;
+                if (c.fallen) d.fallen = c.fallen;
+                // (Stopped short, the rest of it's piled up there)
+                way.forEach(([x, y], i) => add(x, y, c.parts, i < way.length - 1 ? each : 1 - STAYS - i * each));
+            }
+            const full = [];
+            for (const [k, c] of next) {
+                const was = gases.get(k), to = was ?? c;
+                if (was) for (const [id, n] of Object.entries(c.parts)) was.parts[id] = (was.parts[id] ?? 0) + n;
+                gases.set(k, to);
+                if (total(to.parts) > FULL) full.push(to);
+            }
+            for (const c of full) this._pushOut(c);
+        },
+        
+        /*  The clouds over map m's cells, as plain data, for a save: [{x, y, parts, fallen}]. */
+        gasesToObj: function(m) {
+            return [...m.own(this.world.gases)].map(c => ({x:c.x, y:c.y, parts:{...c.parts}, ...c.fallen ? {fallen:{...c.fallen}} : {}}));
+        },
         
         /*  Whether list is saved clouds (see gasesToObj). */
         isGasList: list => Array.isArray(list) && list.every(c => Number.isFinite(c?.x) && Number.isFinite(c.y) &&
-            isObj(c.parts) && Object.values(c.parts).every(n => Number.isFinite(n) && n > 0)),
+            [c.parts, c.fallen ?? {}].every(o => isObj(o) && Object.values(o).every(n => Number.isFinite(n) && n >= 0))),
         
         /*  Loads saved clouds (see gasesToObj, isGasList) over map m's cells into world. */
         gasesFromObj: function(list, m, world) {
             for (const c of list) {
-                if (m.has(c.x, c.y)) world.gases.set(this.key(c.x, c.y), {x:c.x, y:c.y, parts:{...c.parts}});
+                if (!m.has(c.x, c.y)) continue;
+                world.gases.set(this.key(c.x, c.y), {x:c.x, y:c.y, parts:{...c.parts}, ...c.fallen ? {fallen:{...c.fallen}} : {}});
             }
         }
     });

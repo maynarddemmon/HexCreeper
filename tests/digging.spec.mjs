@@ -44,7 +44,7 @@ test('the data: three digging tools, weapons too; organic materials; cave rock 1
             ['club', 'hold,hold', {fixtures:{penetration:2}, solids:{penetration:1.5}, debris:{large:0.5, small:2}}],
             ['staff', 'hold,hold', {organic:{damage:2}, shovel:9000}]
         ]);
-    expect(Object.keys(materials).filter(id => materials[id].organic)).toEqual(['flesh', 'fungus', 'dust', 'vegetable', 'dirt']);
+    expect(Object.keys(materials).filter(id => materials[id].organic)).toEqual(['flesh', 'fungus', 'dust', 'ash', 'vegetable', 'dirt']);
     expect([solids.cave_rock.hp, solids.cave_rock.digHp]).toEqual([40, undefined]);
     expect([kindsOf(backgrounds.farmhand.items).includes('shovel'), kindsOf(backgrounds.clan_smith.items).includes('sledgehammer'),
         backgrounds.miner.playable, kindsOf(backgrounds.miner.items).includes('pickaxe')]).toEqual([true, true, true, true]);

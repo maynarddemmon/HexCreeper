@@ -30,6 +30,7 @@
 		"fungus":   {"name":"fungus",    "color":"#6e5c7e", "hardness":0, "density":0.9,  "organic":true, "description":"", "debris":[{"kind":"fungus_shards", "perDamage":0.5}]},
 		"bone":     {"name":"bone",      "color":"#e0d8c4", "hardness":3, "density":1.9,  "description":"", "debris":[{"kind":"bone_shards", "perDamage":0.25}, {"kind":"bone_splinters", "perDamage":1}]},
 		"dust":     {"name":"dust",      "color":"#9a8f80", "hardness":0, "density":1.2,  "organic":true, "description":""},
+		"ash":      {"name":"ash",       "color":"#6f6c6a", "hardness":0, "density":0.7,  "organic":true, "description":""},
 		"vegetable":{"name":"vegetable", "color":"#4e7a3e", "hardness":0, "density":0.9,  "organic":true, "description":""},
 		"dirt":     {"name":"dirt",      "color":"#5a4a3a", "hardness":1, "density":1.3,  "organic":true, "soaks":2, "description":"Earth: soil, sand and clay"},
 		// (A path's: its floor's a dirt path, lighter, so you can see where it goes)
@@ -253,6 +254,7 @@
 		"salt_crust":   {"when":"salt_crust >= 0.005", "name":"Salt crust", "description":"A crust of salt, where salt water dried."},
 		"acid_crust":   {"when":"acid_crust >= 0.005", "name":"Acid crust", "description":"A pale crust where acid dried: it burns again if it's wet."},
 		"vinegar_crust":{"when":"vinegar_crust >= 0.005", "name":"Vinegar crust", "description":"A sticky crust where vinegar dried."},
+		"ashen_floor":  {"when":"ash >= 0.1", "name":"Ashen floor", "description":"A layer of soft grey ash."},
 		"dusty_floor":  {"when":"dust >= 0.1", "name":"Dusty floor", "description":"A layer of fine dust."},
 		// Water spilled on bare ground (see js/hc/model/Flow.js), drawn over the floor
 		"wet_floor":    {"when":"water >= 0.05", "name":"Wet floor", "description":"Bare floor, wet."},
@@ -305,26 +307,56 @@
 		"vitriol_lake":{"vitriol":1500}
 	},
 	
-	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, a cloud of it,
-	// so dense (units). Each turn every piece where one is at least 1 dense is healed (if
+	// Gases (see js/hc/model/Gases.js): what hangs in the air over a cell, gases and what
+	// floats in it (smoke, spores, dust), each so much of it, in % (Maynard, 12-23: "a hex
+	// might be 10% smoke, 20% steam and 70% air"; what's left over is air). Each turn every
+	// piece where there's at least "at" % of one (5 if not given) is healed (if
 	// hurt) "heals" HP (0 if not given), or hurt by "hurts" ({"poison":1}: HP by damage type,
 	// each points, [min, max], then "crit" and a save if it likes, as every harm: see
-	// js/hc/model/Harms.js; less the piece's resistance: see rules.json5's "damageTypes"), each time spending 1 of it
-	// there; then "spread" of it (a share: 0.2 if not given) drifts to the cells round it,
-	// and "fade" (0.1 if not given) is gone. "color": how it's drawn (any CSS color), as a
-	// haze over the cell, stronger the denser it is.
+	// js/hc/model/Harms.js; less the piece's resistance: see rules.json5's "damageTypes"), or that share of it that its % is, with
+	// "scales":true (so it's what a cell full of it does), each time using up "spent" % of it
+	// there (0 if not given); then "spread" of it (a share: 0.2 if not given) drifts to the cells round it,
+	// and "fade" (0.1 if not given) is gone, leaving on the ground what it "leaves" (nothing
+	// if not given): {"kind" (a loose material or a fluid of items.json5), "ml" (for each 1%
+	// of it)}. "color": how it's drawn (any CSS color), as a
+	// haze over the cell, thicker the more there is: "murk" (5 if not given) is how hard it
+	// is to see through (n% of it hides 1 - e^(-murk * n / 100) of what's behind it).
+	// A cell's air is 2000 liters (the first 2 meters over it), and a milliliter of water
+	// makes 1.7 of steam: so 1% of steam is about 12 mL of water.
 	"gases":{
 		"healing_spores":{
 			"name":"healing spores", 
 			"description":"Golden spores that knit wounds.", "color":"#e8d860", 
-			"heals":1,
-			"fade":0.1, "spread":0.15
+			"heals":1, "spent":5,
+			"fade":0.1, "spread":0.15,
+			"leaves":{"kind":"dust", "ml":1}
 		},
 		"choking_spores":{
 			"name":"choking spores", 
 			"description":"Brown spores that choke.", "color":"#8a8a30", 
-			"hurts":{"poison":1},
-			"fade":0.1, "spread":0.15
+			"hurts":{"poison":1}, "spent":5,
+			"fade":0.1, "spread":0.15,
+			"leaves":{"kind":"dust", "ml":1}
+		},
+		// (Maynard, 12-23. Nothing makes these yet)
+		"smoke":{
+			"name":"smoke",
+			"description":"Dark, bitter smoke.", "color":"#4c4a4a", "murk":6,
+			"fade":0.05, "spread":0.3,
+			"leaves":{"kind":"ash", "ml":0.3}
+		},
+		"steam":{
+			"name":"steam",
+			"description":"White, scalding steam.", "color":"#dfe6ea", "murk":3,
+			"hurts":{"fire":2}, "scales":true, "at":10,
+			"fade":0.2, "spread":0.25,
+			"leaves":{"kind":"water", "ml":12}
+		},
+		"dust":{
+			"name":"dust",
+			"description":"Dust, hanging in the air.", "color":"#a99a80", "murk":4,
+			"fade":0.2, "spread":0.2,
+			"leaves":{"kind":"dust", "ml":2}
 		}
 	},
 	
@@ -361,6 +393,8 @@
 	//     (see shape).
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
+	//   stopsGas: whether gas can't get past it (a shut door): a number, above 0 for yes, or
+	//     a formula (0 if not given).
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
 	//     what has more of the cell to hit is easier, roughly (100 - coverage) / 10.
 	//   moveCost: what a step onto it costs, times the floor's (default 1), or a formula; 0
@@ -411,7 +445,7 @@
 	//     mL} on the cell it strikes); or "fuse" (turns after the one it's set off in, then it
 	//     bursts, over its range, less further out; it needs a state "lit":false, and hp);
 	//     "color", of what it throws}. Spent, its glow goes, and comes back as it's ready.
-	//   spores: {"gas":"<gas>", "perDamage":n}: each blow that damages it releases n of the
+	//   spores: {"gas":"<gas>", "perDamage":n}: each blow that damages it releases n % of the
 	//     gas (see gases, below) for each point of damage it does (no more than it had
 	//     left), round its cell: a puffball fungus.
 	//   holds: {"fluid":"<fluid>", "capacity":mL, "refill":mL}: it holds a liquid, made full
@@ -578,6 +612,7 @@
 			"lock":{"chance":15, "difficulty":[10, 25]},
 			"moveCost":"open ? 1 : 0",
 			"coverage":"open ? 0 : 100",
+			"stopsGas":"!open",
 			"defense":"open ? 10 : 0",
 			"destroyInto":"broken_door",
 			"actions":{
@@ -1051,7 +1086,7 @@
 			"hp":10,
 			"coverage":0,
 			"moveCost":0,
-			"spores":{"gas":"healing_spores", "perDamage":3},
+			"spores":{"gas":"healing_spores", "perDamage":15},
 			"destroyInto":"healing_puffball_spent",
 			"glow":{"color":"#ffd84a", "radius":1.6, "strength":0.35, "steady":true},
 			"fillColor":"#c8b860",
@@ -1073,7 +1108,7 @@
 			"extends":"healing_puffball",
 			"name":"Choking puffball fungus",
 			"description":"A swollen puffball. Struck, it bursts out a cloud of brown spores that choke whatever breathes them.",
-			"spores":{"gas":"choking_spores", "perDamage":3},
+			"spores":{"gas":"choking_spores", "perDamage":15},
 			"destroyInto":"choking_puffball_spent",
 			"glow":[],
 			"fillColor":"#7a7a40",

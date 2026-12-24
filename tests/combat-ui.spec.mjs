@@ -107,7 +107,7 @@ test('pointing at an enemy with your piece selected shows how each would do agai
     // What it is, its status effects, then the odds (sure combat: see clearBoard), a line
     // each.
     await expect(page.getByText(
-        /^Creeper\nSomething .*\nExhausted \(2 more turns\)\nyou: 100% to hit, 1 damage · it: 100%, 1$/
+        /^Creeper\nSomething .*\n.*Undead\nExhausted \(2 more turns\)\nyou: 100% to hit, 1 damage · it: 100%, 1$/
     )).toBeVisible();
 });
 

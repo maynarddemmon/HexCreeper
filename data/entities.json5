@@ -163,6 +163,11 @@
 		},
 		// What lives in the eolian caves (Maynard, 12-23): it rides the wind ("leap": see
 		// js/hc/model/Traits.js), till there's flight proper
+		"undead":{
+			"name":"Undead",
+			"description":"This creature is dead already: it doesn't breathe, so it can't drown or choke, and what saps the living does nothing to it.",
+			"immunities":{"necrotic":100, "suffocation":100}
+		},
 		"wind_born":{
 			"name":"Wind-born",
 			"description":"This creature rides the wind: it leaps a long way, over anything but a wall, and comes down light as a leaf. A gust doesn't move it.",
@@ -573,7 +578,7 @@
 			"height":[0.5, 1.0],
 			"corpse":"husk",
 			"damage":{"slashing":[1, 4]},
-			"immunities":{"necrotic":100},
+			"traits":["undead"],
 			"attackSkill":"claws",
 			"stats":{
 				"str":[3, 8, 18],

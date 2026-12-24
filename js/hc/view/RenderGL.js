@@ -92,7 +92,7 @@
         },
         // A cloud's haze: how strong it is, at the least, and more for each unit of it there,
         // up to the most
-        GAS = {ALPHA:0.06, PER:0.14, MAX:0.5},
+        GAS_MAX = 0.85,
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -1296,7 +1296,7 @@
             const list = [], gases = dim ? null : game.gasAt(x, y);
             for (const [id, n] of Object.entries(gases ?? {})) {
                 const gas = pkg.gases.get(id);
-                if (gas) list.push([gas.color, Math.min(GAS.MAX, GAS.ALPHA + GAS.PER * n)]);
+                if (gas) list.push([gas.color, GAS_MAX * game.murkOf(gas, n)]);
             }
             // (A color that isn't there, '', is no mark: it'd be black)
             for (const [color, a] of marks.get(k) ?? []) if (color) list.push([color, a]);

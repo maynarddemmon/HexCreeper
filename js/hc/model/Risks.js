@@ -78,8 +78,8 @@
                 if (this.currentOn(p, x, y)?.brink) lethal = true;
             }
             for (const [id, n] of Object.entries(this.gasAt(x, y) ?? {})) {
-                const gas = pkg.gases.get(id);
-                if (n >= 1 && this.gasHurts(gas)) stay += this.expectedHarm(p, gas.hurts);
+                const hurts = this.gasHarm(pkg.gases.get(id), n);
+                if (hurts) stay += this.expectedHarm(p, [hurts]);
             }
             const harm = this.fixtureAt(x, y, FIXTURE_HARM);
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});

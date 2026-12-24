@@ -1340,6 +1340,20 @@
 			"loose":true,
 			"spill":{"color":"#9a8f80", "opacity":0.7, "full":0.5}
 		},
+		// What smoke leaves as it settles, and later what fire does (Maynard, 12-23)
+		"ash":{
+			"category":"material",
+			"name":"ash",
+			"plural":"ash",
+			"description":"Soft grey ash.",
+			"material":"ash",
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"soaks":0.2,
+			"loose":true,
+			"spill":{"color":"#5f5c5b", "opacity":0.75, "full":0.5}
+		},
 		"ice":{
 			"category":"material",
 			"name":"ice",

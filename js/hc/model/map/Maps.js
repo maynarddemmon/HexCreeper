@@ -219,6 +219,11 @@
                             console.warn('itemCategories:', problem);
                         }
                         pkg.items.define(data.items);
+                        for (const g of pkg.gases.list()) {
+                            if (g.leaves && !pkg.items.get(g.leaves.kind)?.fluid) {
+                                console.warn('Gas', g.id, 'leaves', g.leaves.kind, 'which isn\'t a loose material or a fluid');
+                            }
+                        }
                         // (What wears: see Durability.js)
                         for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
                         // Liquids (see Liquids.js: after the items, their fluids)

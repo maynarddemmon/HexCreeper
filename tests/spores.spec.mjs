@@ -23,8 +23,8 @@ test('the gases and the puffballs are in the data, and a fixture\'s spores must 
         };
     });
     expect(r).toEqual({
-        gases:[['healing_spores', 1, null], ['choking_spores', 0, {poison:1}]],
-        spores:[{gas:'healing_spores', perDamage:3}, {gas:'choking_spores', perDamage:3}],
+        gases:[['healing_spores', 1, null], ['choking_spores', 0, {poison:1}], ['smoke', 0, null], ['steam', 0, {fire:2}], ['dust', 0, null]],
+        spores:[{gas:'healing_spores', perDamage:15}, {gas:'choking_spores', perDamage:15}],
         spent:['healing_puffball', 'choking_puffball'],
         good:true, bad:[false, false, false], badGas:[false, false, false]
     });
@@ -44,17 +44,17 @@ test('a blow that damages a puffball releases its spores round it, by the damage
         const spent = g.fixtureAt(3, 0);
         return {first, total:total(), spent:spent.subtype, regrows:spent.decayAt > g.turn};
     });
-    expect({...r.first, total:Math.round(r.first.total * 1e6) / 1e6}).toEqual({cells:7, total:12, hp:6});
-    expect(r.total).toBeCloseTo(30);
+    expect({...r.first, total:Math.round(r.first.total * 1e6) / 1e6}).toEqual({cells:7, total:60, hp:6});
+    expect(r.total).toBeCloseTo(150);
     expect(r.spent).toBe('healing_puffball_spent');
     expect(r.regrows).toBe(true);
 });
 
-test('each turn a cloud at least 1 thick heals a hurt piece in it 1, spending 1; then it drifts and fades', async ({page}) => {
+test('each turn a cloud of at least 5% heals a hurt piece in it 1, using up 5%; then it drifts and fades', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.damage(c, 1, null);
-        g.addGas(c.x, c.y, 'healing_spores', 4);
+        g.addGas(c.x, c.y, 'healing_spores', 20);
         const hurt = g.hpOf(c);
         g.gasStep([g.gameMap]);
         const healed = g.hpOf(c),
@@ -67,12 +67,12 @@ test('each turn a cloud at least 1 thick heals a hurt piece in it 1, spending 1;
         return {healed:healed - hurt, here, all, round, after};
     });
     expect(r.healed).toBe(1);
-    // (3 left after the heal: 0.15 of it drifts off, 0.1 fades; the next turn, what drifts
+    // (15% left after the heal: 0.15 of it drifts off, 0.1 fades; the next turn, what drifts
     // furthest is too thin to stay)
-    expect(r.here).toBeCloseTo(3 * 0.75);
-    expect(r.all).toBeCloseTo(3 * 0.9);
+    expect(r.here).toBeCloseTo(15 * 0.75);
+    expect(r.all).toBeCloseTo(15 * 0.9);
     expect(r.round).toBe(true);
-    expect(r.after).toBeCloseTo(3 * 0.9 * 0.9, 1);
+    expect(r.after).toBeCloseTo(15 * 0.9 * 0.9, 0);
 });
 
 test('a choking cloud hurts any piece in it, enemies too, and counts as harm; a thin one does nothing', async ({page}) => {
@@ -80,10 +80,10 @@ test('a choking cloud hurts any piece in it, enemies too, and counts as harm; a 
         const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 4, 0);
         e.fixedHp = 5;
         g.fixMaxHp(e, 5);
-        g.addGas(4, 0, 'choking_spores', 2);
-        g.addGas(-4, 0, 'choking_spores', 0.5);
+        g.addGas(4, 0, 'choking_spores', 10);
+        g.addGas(-4, 0, 'choking_spores', 2.5);
         const harm = [g.isHarm(4, 0), g.isHarm(-4, 0)], before = g.hpOf(e), mine = g.hpOf(c);
-        g.addGas(c.x, c.y, 'choking_spores', 0.5);
+        g.addGas(c.x, c.y, 'choking_spores', 2.5);
         g.gasStep([g.gameMap]);
         return {harm, hurt:before - g.hpOf(e), mine:mine - g.hpOf(c), log:g.combatLog.at(-1).kind};
     });
@@ -112,8 +112,8 @@ test('a cloud in sight is drawn as a haze, and pointing at it says what it does'
         return [...V.canvas.getContext('2d').getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data];
     });
     const plain = await color();
-    await page.evaluate(() => hc.app.game.addGas(2, -1, 'healing_spores', 3));
+    await page.evaluate(() => hc.app.game.addGas(2, -1, 'healing_spores', 15));
     expect(await color()).not.toEqual(plain);
     await page.mouse.move(...await cellOnPage(page, 2, -1));
-    await expect(page.getByText('Healing spores in the air: heals 1 HP a turn')).toBeVisible();
+    await expect(page.getByText('Healing spores, 15% of the air: heals 1 HP a turn')).toBeVisible();
 });

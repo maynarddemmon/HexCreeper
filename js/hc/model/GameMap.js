@@ -130,7 +130,7 @@
             rememberedFixtures  key -> the fixture on a cell as your pieces last saw it (a
                         copy, without what's in it; null: none), for one out of sight whose
                         fixture has changed since (Maynard, 12-20: see Fixtures.seenFixtureOn)
-            gases       key -> {x, y, parts:{gas id:density}}: the clouds in the air over
+            gases       key -> {x, y, parts:{gas id:%}, fallen}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
                         (key -> {bridge, k})}, as a map's (see Bridges.index)

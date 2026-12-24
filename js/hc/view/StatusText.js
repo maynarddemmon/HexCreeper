@@ -86,18 +86,20 @@
         },
         
         /*  The clouds in the air over cell (x, y) (see Gases.js), a line each, '' if none:
-            what each is and what it does a turn ("Healing spores in the air: heals 1 HP a
-            turn"), or, too thin to do anything, that it's a trace. */
+            what each is, how much of the air there it is, and what it does a turn ("Healing
+            spores, 9% of the air: heals 1 HP a turn"), or, too thin to do it, that it is. */
         gasText = (x, y) => statusLines(...Object.entries(game.gasAt(x, y) ?? {}).map(([id, n]) => {
             const gas = pkg.gases.get(id);
             if (!gas) return '';
-            const does = n < 1 ? i18n('status-gas-thin') : [
+            const does = !gas.heals && !game.gasHurts(gas) ? '' : n < gas.at ? i18n('status-gas-thin') : [
                 // (A heals map: its most, see Vitals.healMap)
                 gas.heals ? i18n('status-gas-heals', typeof gas.heals === 'number' ? gas.heals :
                     Math.max(0, ...Object.values(gas.heals))) : '',
-                game.gasHurts(gas) ? i18n('status-gas-hurts', Object.values(gas.hurts).reduce((n, v) => n + v, 0)) : ''
+                game.gasHurts(gas) ? i18n('status-gas-hurts', Math.round(100 * game.gasHarm(gas, n).scale *
+                    Object.values(gas.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0)) / 100) : ''
             ].filter(Boolean).join(', ');
-            return i18n('status-gas', gas.name.charAt(0).toUpperCase() + gas.name.slice(1), does);
+            const name = gas.name.charAt(0).toUpperCase() + gas.name.slice(1), share = n < 1 ? '<1' : Math.round(n);
+            return does ? i18n('status-gas', name, share, does) : i18n('status-gas-only', name, share);
         })),
         
         /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor (see Heat.js), where

@@ -10,6 +10,8 @@
     how heavy it is; over a ledge, it falls), but not knocked down, unless it falls. Those
     furthest downwind go first, so each makes room for the next.
     
+    It carries what's in the air along with it (see Gases.blowGases).
+    
     What's out of it (see inWind): a piece with a wall, or anything as tall as it is (higher
     ground, a pillar), in one of the SHELTER cells next to it the way the wind's from; one
     lying prone; and one that rides it (with a leap: see Traits.js). So a tunnel the wind
@@ -134,6 +136,7 @@
                 moved.push(p);
             }
             for (const p of moved) if (this.pieces.has(p.id) && !this.over) this.sweptApart(p);
+            this.blowGases(from); // (see Gases.js)
         }
     });
 })(hc);

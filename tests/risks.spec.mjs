@@ -46,7 +46,7 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
         wet(5, 0, {tar:1500000});
         out.tar = risk(5, 0).lethal;
         // Choking spores (poison 1, at the turn's end), thick enough
-        g.addGas(0, 2, 'choking_spores', 4);
+        g.addGas(0, 2, 'choking_spores', 20);
         out.gas = risk(0, 2);
         // A harm you know of (its magnitude, less armor), on the step in; one you don't, nothing
         const f = {...g.makeFixture(0, -2, 'harm'), magnitude:3, pool:3};

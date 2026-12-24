@@ -47,6 +47,8 @@
       state.
     - cover: what it takes off the accuracy of a shot, a throw or a reach past it (0 if
       not given), or a formula of its state (see Attacks.js).
+    - stopsGas: whether what's in the air can't get past it (Maynard, 12-23: a shut door),
+      a number, above 0 for yes, or a formula of its state (0 if not given): see Gases.js.
     - defense: how hard it is to hit, as a piece's defense (0 if not given), or a formula
       of its state (see Attacks.strikeThing).
     - moveCost: what stepping onto it costs, times its surface's (default 1), or a formula of
@@ -124,7 +126,7 @@
     - harvest: {"difficulty", "items", "regrow":[min, max]}: what can be harvested from it
       while its state's "grown" (which it must have) is true: see SkillUses.js, Harvesting.
       It regrows when it's due (regrowAt, saved: on the schedule, see Schedule.js).
-    - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage of gas
+    - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage % of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
@@ -443,6 +445,7 @@
                     coverage:parseFormula(e.coverage, 100, names),
                     cover:parseFormula(e.cover, 0, names),
                     defense:parseFormula(e.defense, 0, names),
+                    stopsGas:parseFormula(e.stopsGas, 0, names),
                     moveCost:parseFormula(e.moveCost, 1, names),
                     leaves:e.leaves || null,
                     destroyInto:e.destroyInto || null,
@@ -501,6 +504,7 @@
                         formula('a percentage (0 to 100)')],
                     ['cover', own.cover !== undefined, formula('a number')],
                     ['defense', own.defense !== undefined, formula('a number')],
+                    ['stopsGas', own.stopsGas !== undefined, formula('a number')],
                     ['moveCost', own.moveCost !== undefined, formula('a number')],
                     ['leaves', optString], ['destroyInto', optString], ['fillColor', optString], ['borderColor', optString],
                     ['shape', FEATURE_SHAPES.includes(own.shape), 'should be one of ' + FEATURE_SHAPES.join(', ')],
@@ -745,7 +749,7 @@
         
         // ---- Features: in the way, seen through, broken ----
         
-        /*  What fixture f's kind's prop (moveCost, coverage, cover or defense: a number or a formula of its
+        /*  What fixture f's kind's prop (moveCost, coverage, cover, defense or stopsGas: a number or a formula of its
             state and hp) comes to for it now. */
         fixtureValue: function(f, prop) {
             const kind = this.fixtureType(f),
