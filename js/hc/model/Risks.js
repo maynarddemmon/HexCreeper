@@ -81,6 +81,8 @@
                 const hurts = this.gasHarm(pkg.gases.get(id), n);
                 if (hurts) stay += this.expectedHarm(p, [hurts]);
             }
+            const choking = this.chokingAt(x, y);
+            if (choking) stay += this.expectedHarm(p, choking);
             const harm = this.fixtureAt(x, y, FIXTURE_HARM);
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});
             const cuts = this.cutsAt(x, y);

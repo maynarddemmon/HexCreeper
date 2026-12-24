@@ -246,6 +246,75 @@ test('clouds are drawn as they are, over the board and the pieces in them, and n
     expect(r.asleep).toBe(false);
 });
 
+test('thick smoke is in the way of sight, not shots, yours and theirs; next to it, it isn\'t; blowing sand never is; what it hides is known', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, e = g.addPiece('core', 'enemy', 5, 0, null, 'fire_orc_archer'),
+            sees = (x, y) => g.cellsInSight().has(g.key(x, y)),
+            fill = (id, n, cells) => {
+                g.world.gases.clear();
+                g.world.airs++;
+                for (const [x, y] of cells) g.addGas(x, y, id, n);
+            };
+        g.fixMaxHp(e, 20);
+        out.clear = [sees(3, 0), sees(5, 0), g.canSee(e, c), g.isClouded(5, 0)];
+        const between = [[2, 0], [3, 0], [2, 1], [3, -1], [3, 1], [2, -1], [4, -1]];
+        fill('smoke', 70, between);
+        out.between = [sees(5, 0), g.canSee(e, c), g.isClouded(5, 0), !!g.lineOfFire(c, e), g.isHiddenByAir(e, c)];
+        fill('smoke', 70, [[c.x, c.y]]);
+        out.inIt = [sees(1, 0), sees(4, 0), g.canSee(e, c)];
+        fill('smoke', 70, [[5, 0]]);
+        out.itIn = [sees(5, 0), g.isClouded(5, 0), sees(4, 0)];
+        fill('smoke', 3, between);
+        out.thin = sees(5, 0);
+        fill('blown_sand', 90, between);
+        out.sand = [sees(5, 0), g.world.gases.size > 0];
+        // (An enemy's shot: not at what it can't see)
+        g.world.gases.clear();
+        g.world.airs++;
+        out.shoots = g.attackOption(e, c)?.kind;
+        fill('smoke', 70, between);
+        out.hidden = g.attackOption(e, c);
+        return out;
+    });
+    expect(r).toEqual({
+        clear:[true, true, true, false], between:[false, false, true, true, true], inIt:[true, false, false], itIn:[false, true, true],
+        thin:true, sand:[true, true], shoots:'ranged', hidden:null
+    });
+});
+
+test('smoke sets what breathes coughing, a turn past it; under 40% air it chokes, the less the more; not the undead', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, z = g.addPiece('core', 'enemy', 4, 0), step = () => g.gasStep([g.gameMap]),
+            fill = (id, n) => {
+                g.world.gases.clear();
+                for (const p of [c, z]) g.addGas(p.x, p.y, id, n);
+            };
+        g.fixMaxHp(c, 50);
+        g.fixMaxHp(z, 50);
+        const dex = g.statVars(c).dex, hp = () => [g.hpOf(c), g.hpOf(z)].map(near);
+        fill('smoke', 30);
+        out.harm = g.isHarm(c.x, c.y);
+        step();
+        out.cough = [g.effectOn(c, 'coughing')?.countdown, g.effectOn(z, 'coughing') ?? null, dex - g.statVars(c).dex, ...hp()];
+        fill('smoke', 30);
+        step();
+        out.again = g.effectOn(c, 'coughing').countdown;
+        fill('smoke', 80);
+        out.air = [g.airAt(c.x, c.y), g.chokingAt(c.x, c.y), g.isHarm(c.x, c.y), near(g.riskAt(c, c.x, c.y).stay), g.riskAt(z, z.x, z.y).stay ?? 0];
+        step();
+        out.choked = [...hp(), g.combatLog.at(-1).kind, hc.logText.logEntry(g.combatLog.at(-1)), g.woundsOf?.(c)?.at(-1)?.type ?? c.wounds.at(-1).type];
+        fill('steam', 100);
+        out.none = [g.airAt(c.x, c.y), g.chokingAt(c.x, c.y).suffocation, g.chokingAt(2, 3)];
+        return out;
+    });
+    expect(r.harm).toBe(false);
+    expect(r.cough).toEqual([2, null, 2, 50, 50]);
+    expect(r.again).toBe(2);
+    expect(r.air).toEqual([20, {suffocation:0.5}, true, 0.5, 0]);
+    expect(r.choked).toEqual([49.5, 50, 'choke', expect.stringMatching(/can't breathe: 0.5 damage/), 'suffocation']);
+    expect(r.none).toEqual([0, 1, null]);
+});
+
 test('creepers are undead: neither ichor nor drowning hurts them; gases must make sense', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 4, 0), o = g.addPiece('core', 'enemy', -4, 0, null, 'orc');
@@ -253,9 +322,9 @@ test('creepers are undead: neither ichor nor drowning hurts them; gases must mak
         return {
             has:g.traitsOf(e).map(t => t.name).includes('Undead'),
             harms:[e, o].map(p => ['necrotic', 'suffocation', 'poison'].map(t => g.expectedHarm(p, {[t]:5}) > 0)),
-            bad:[{murk:-1}, {at:0}, {at:101}, {spent:-1}, {scales:1}, {leaves:{ml:2}}, {fade:0.6, spread:0.6}, {}]
+            bad:[{murk:-1}, {at:0}, {at:101}, {spent:-1}, {scales:1}, {leaves:{ml:2}}, {fade:0.6, spread:0.6}, {blinds:2}, {gives:{turns:1}}, {}]
                 .map(e => !!hc.gases.parse({name:'g', color:'#fff', ...e}, 'g'))
         };
     });
-    expect(r).toEqual({has:true, harms:[[false, false, true], [true, true, true]], bad:[...Array(7).fill(false), true]});
+    expect(r).toEqual({has:true, harms:[[false, false, true], [true, true, true]], bad:[...Array(9).fill(false), true]});
 });

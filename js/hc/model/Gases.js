@@ -21,6 +21,10 @@
     (Maynard, 12-23: "for now keep it simple"); a wall stops it, and what's shut (a door: see
     Fixtures.js, stopsGas; isAiry).
     
+    What's in the air is in the way of sight, of yours and theirs (Maynard, 12-23: "thick
+    smoke blocks sight both ways, but not shots"; see airThrough, Sight.canSee), and what's
+    left of the air may be too little to breathe (see chokingAt).
+    
     What fades of a kind that leaves something (smoke ash, dust dust, steam water: its leaves)
     comes down on its cell, once there's FALL mL of it there, or the cloud's gone.
     
@@ -53,8 +57,11 @@
         isShare = v => Number.isFinite(v) && v >= 0 && v <= 1,
         isPoints = v => Number.isFinite(v) && v >= 0;
     
-    /*  The kinds of gas: {id:{name, description, color, murk, heals, hurts, scales, at, spent,
+    /*  The kinds of gas: {id:{name, description, color, murk, blinds, gives, heals, hurts, scales, at, spent,
         fade, spread, leaves}}:
+        blinds, how much of its murk (below) is in the way of sight (1 if not given; 0, it's
+        only for looks); gives, {effect, turns}, the effect (see Effects.js) it gives each piece
+        in it that breathes, for so many turns from each it's in it (smoke: coughing), or null;
         color, how it's drawn (any CSS color; see RenderGL.build); murk, how hard it is to
         see through (5 if not given; 0, it's clear): n% of it lets exp(-murk * n / 100) of
         what's behind it through (see murkOf); heals, HP a
@@ -69,7 +76,7 @@
         material's or a fluid's id), ml (for each 1% of it)}, or null. */
     pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
         const own = {
-            color:e.color, murk:e.murk ?? 5, heals:e.heals ?? 0, hurts:e.hurts ?? null, scales:e.scales ?? false,
+            color:e.color, murk:e.murk ?? 5, blinds:e.blinds ?? 1, gives:e.gives ? {effect:e.gives.effect, turns:e.gives.turns ?? 1} : null, heals:e.heals ?? 0, hurts:e.hurts ?? null, scales:e.scales ?? false,
             at:e.at ?? 5, spent:e.spent ?? 0, fade:e.fade ?? 0.1, spread:e.spread ?? 0.2,
             leaves:e.leaves ? {kind:e.leaves.kind, ml:e.leaves.ml} : null
         };
@@ -81,6 +88,8 @@
             ['fade', isShare(own.fade), 'should be a number from 0 to 1'],
             ['spread', isShare(own.spread) && !(own.spread + own.fade > 1), 'should be a number from 0 to 1, and no more than that with fade'],
             ['murk', isPoints(own.murk), 'should be a number, at least 0'],
+            ['blinds', isShare(own.blinds), 'should be a number from 0 to 1'],
+            ['gives', !own.gives || (typeof own.gives.effect === 'string' && Number.isInteger(own.gives.turns) && own.gives.turns > 0), 'should be {effect (its id), turns}'],
             ['scales', typeof own.scales === 'boolean', 'should be true or false'],
             ['at', isPoints(own.at) && own.at > 0 && own.at <= FULL, 'should be a % above 0, at most 100'],
             ['spent', isPoints(own.spent), 'should be a %, at least 0'],
@@ -105,6 +114,28 @@
         /*  How much of what's over cell (x, y) is air, % (100 where there's nothing else). */
         airAt: function(x, y) {return Math.max(0, FULL - total(this.gasAt(x, y)));},
         
+        /*  How much of the sight through cell (x, y) what's in the air there lets by, 0 to 1
+            (see blinds, Sight.canSee). */
+        airThrough: function(x, y) {
+            const parts = this.world.gases.size ? this.gasAt(x, y) : null;
+            return parts ? Object.entries(parts).reduce((n, [id, v]) => {
+                const gas = pkg.gases.get(id);
+                return gas ? n * Math.exp(-gas.murk * gas.blinds * v / FULL) : n;
+            }, 1) : 1;
+        },
+        
+        /*  Whether piece p breathes (Maynard, 12-23: the undead don't): what's wholly immune to
+            suffocation needn't. */
+        breathes: function(p) {return this.immunityFor(p, 'suffocation') < 100;},
+        
+        /*  What there being so little air over cell (x, y) does to what breathes there a turn,
+            as a harm (see Harms.js), by the choking rule, of air (%: see airAt), or null. */
+        chokingAt: function(x, y) {
+            if (!this.gasAt(x, y)) return null;
+            const n = this.rule('choking', {air:this.airAt(x, y)}) || 0;
+            return n > 0 ? {suffocation:n} : null;
+        },
+        
         /*  How much of what's behind it n % of gas (a kind of gas) hides, 0 to 1 (see murk). */
         murkOf: (gas, n) => 1 - Math.exp(-gas.murk * n / FULL),
         
@@ -117,6 +148,7 @@
                 c = gases.get(k) ?? {x, y, parts:{}};
             c.parts[id] = (c.parts[id] ?? 0) + amount;
             gases.set(k, c);
+            this.world.airs++;
             this._pushOut(c);
         },
         
@@ -173,10 +205,11 @@
             return gas && n >= gas.at && this.gasHurts(gas) ? {hurts:gas.hurts, scale:gas.scales ? n / FULL : 1} : null;
         },
         
-        /*  Whether a gas that hurts is thick enough over cell (x, y) to (see above). */
+        /*  Whether a gas that hurts is thick enough over cell (x, y) to (see above), or it
+            leaves too little air to breathe. */
         isGasHarm: function(x, y) {
             const parts = this.gasAt(x, y);
-            return !!parts && Object.entries(parts).some(([id, n]) => !!this.gasHarm(pkg.gases.get(id), n));
+            return !!parts && (!!this.chokingAt(x, y) || Object.entries(parts).some(([id, n]) => !!this.gasHarm(pkg.gases.get(id), n)));
         },
         
         /*  A turn of the clouds in the maps in play, live (see above). */
@@ -205,10 +238,12 @@
             for (const [k, c] of mine) {
                 const p = this.pieces.get(this.world.board.get(k));
                 if (!p) continue;
+                const breathes = this.breathes(p), choking = breathes ? this.chokingAt(c.x, c.y) : null;
                 for (const [id, n] of Object.entries(c.parts)) {
                     const gas = pkg.gases.get(id);
                     if (!gas || n < gas.at || !this.pieces.has(p.id)) continue;
                     let used = false;
+                    if (gas.gives && breathes) this.extendEffect(p, gas.gives.effect, gas.gives.turns);
                     if (gas.heals && this.isHurt(p)) used = this.healMap(p, gas.heals) > 0 || used;
                     const hurts = this.gasHarm(gas, n);
                     if (hurts) {
@@ -225,7 +260,14 @@
                     if (used) c.parts[id] = Math.max(0, n - gas.spent);
                     if (this.over) return;
                 }
+                if (choking && this.pieces.has(p.id)) {
+                    const harm = this.harmParts(p, choking);
+                    if (harm.total > 0) this.logCombat({kind:'choke', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100});
+                    this.dealHarm(p, harm, {bleeds:false});
+                    if (this.over) return;
+                }
             }
+            this.world.airs++;
             // Drifting and fading, from where things stood
             const next = new Map();
             for (const [k, c] of mine) {
@@ -301,6 +343,7 @@
             (see above): each straight downwind, CARRIED cells or till something's in the way,
             left all along it alike, but for what stays where it was. */
         blowGases: function(from) {
+            this.world.airs++;
             const {gases} = this.world, [dx, dy] = pkg.hex.dirs[(from + 3) % 6], next = new Map(),
                 add = (x, y, parts, share) => {
                     const k = this.key(x, y), d = next.get(k) ?? {x, y, parts:{}};

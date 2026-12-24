@@ -48,6 +48,7 @@
                 case 'fumble': text = i18n('log-fumble-' + e.what, a, e.item); break;
                 case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;
                 case 'harm': text = i18n('log-harm', d, e.dmg); break;
+                case 'choke': text = i18n('log-choke', d, e.dmg); break;
                 case 'gas': text = i18n('log-gas', d, e.dmg, e.gas); break;
                 case 'heat': text = i18n('log-heat', d, e.dmg, e.from.map(([k, name]) => i18n('log-heat-' + k, name)).join(i18n('log-heat-and'))); break;
                 case 'cut': text = i18n('log-cut', d, e.dmg, e.on); break;

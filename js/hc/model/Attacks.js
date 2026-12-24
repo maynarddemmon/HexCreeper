@@ -145,7 +145,8 @@
             // (Past the cells next to it, the line of fire: last, as it's the most work)
             const option = options[0] ?? null,
                 line = option && dist > 1 ? this.lineOfFire(p, d, way) : {pieces:0, cover:0};
-            if (!line) return null;
+            // (An enemy that can't see it for the smoke; yours go by what's in your sight, above)
+            if (!line || (option && p.owner === 'enemy' && this.isHiddenByAir(p, d, way))) return null;
             if (option && dist > 1) option.adj += kit.pieceInLine * line.pieces - line.cover;
             return option;
         },

@@ -175,6 +175,7 @@
             this.rememberedGround = new Map();
             this.rememberedFixtures = new Map();
             this.gases = new Map();
+            this.airs = 0; // (goes up each time what's in the air changes: see Sight.cellsInSight)
         }
         
         /*  What may change what's seen has changed (see version): a fixture's state, say. */

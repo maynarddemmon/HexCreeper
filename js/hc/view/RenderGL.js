@@ -1361,7 +1361,8 @@
                 if (glow) out.glows.push(glowAt(glow, light, cx, cy, zTop + GLOW_LYING, dim));
             }
             // (What's in the air over it: see layPuffs)
-            const gases = dim || unseen ? null : game.gasAt(x, y);
+            // (Out of sight for that alone too: it's what's seen there)
+            const gases = (dim && !game.isClouded(x, y)) || unseen ? null : game.gasAt(x, y);
             if (gases) {
                 // (Over a chasm, about level with what's round it)
                 const over = hole ? Math.max(zTop, ...pkg.hex.dirs.map(([ex, ey]) => surfaceZ(dx0 + ex, dy0 + ey))) - 0.5 : zTop;

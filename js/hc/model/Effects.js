@@ -87,6 +87,17 @@
             }
         },
         
+        /*  Piece p has effect id for turns more turns from now, at least (not added to what it has
+            left of it, as addEffect does). */
+        extendEffect: function(p, id, turns) {
+            const e = this.effectOn(p, id);
+            if (!e) {
+                this.addEffect(p, id, turns);
+            } else if (e.countdown < turns) {
+                e.countdown = turns;
+            }
+        },
+        
         /*  Piece p's effect id ends now, if it has it. */
         removeEffect: function(p, id) {
             if (this.effectOn(p, id)) p.effects = p.effects.filter(e => e.id !== id);

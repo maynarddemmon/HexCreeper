@@ -320,20 +320,23 @@
 	// if not given): {"kind" (a loose material or a fluid of items.json5), "ml" (for each 1%
 	// of it)}. "color": how it's drawn (any CSS color), as a
 	// haze over the cell, thicker the more there is: "murk" (5 if not given) is how hard it
-	// is to see through (n% of it hides 1 - e^(-murk * n / 100) of what's behind it).
+	// is to see through (n% of it hides 1 - e^(-murk * n / 100) of what's behind it), and
+	// "blinds" (0 to 1; 1 if not given), how much of that is in the way of sight. "gives":
+	// {"effect" (see rules.json5: effects), "turns" (1 if not given)}: an effect what breathes
+	// in it has, and for so many turns after (smoke: coughing).
 	// A cell's air is 2000 liters (the first 2 meters over it), and a milliliter of water
 	// makes 1.7 of steam: so 1% of steam is about 12 mL of water.
 	"gases":{
 		"healing_spores":{
 			"name":"healing spores", 
-			"description":"Golden spores that knit wounds.", "color":"#e8d860", 
+			"description":"Golden spores that knit wounds.", "color":"#e8d860", "blinds":0.4,
 			"heals":1, "spent":5,
 			"fade":0.1, "spread":0.15,
 			"leaves":{"kind":"dust", "ml":1}
 		},
 		"choking_spores":{
 			"name":"choking spores", 
-			"description":"Brown spores that choke.", "color":"#8a8a30", 
+			"description":"Brown spores that choke.", "color":"#8a8a30", "blinds":0.4,
 			"hurts":{"poison":1}, "spent":5,
 			"fade":0.1, "spread":0.15,
 			"leaves":{"kind":"dust", "ml":1}
@@ -342,6 +345,7 @@
 		"smoke":{
 			"name":"smoke",
 			"description":"Dark, bitter smoke.", "color":"#2f2d2e", "murk":6,
+			"gives":{"effect":"coughing", "turns":2}, "at":10,
 			"fade":0.05, "spread":0.3,
 			"leaves":{"kind":"ash", "ml":0.3}
 		},
@@ -355,6 +359,7 @@
 		"dust":{
 			"name":"dust",
 			"description":"Dust, hanging in the air.", "color":"#a99a80", "murk":4,
+			"gives":{"effect":"coughing", "turns":2}, "at":10,
 			"fade":0.2, "spread":0.2,
 			"leaves":{"kind":"dust", "ml":2}
 		},
@@ -362,7 +367,7 @@
 		// it came from, near enough
 		"blown_sand":{
 			"name":"blowing sand",
-			"description":"Fine sand on the wind.", "color":"#c2a06c", "murk":3,
+			"description":"Fine sand on the wind.", "color":"#c2a06c", "murk":3, "blinds":0,
 			"fade":0.35, "spread":0.2
 		}
 	},

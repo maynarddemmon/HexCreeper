@@ -91,16 +91,17 @@
         gasText = (x, y) => statusLines(...Object.entries(game.gasAt(x, y) ?? {}).map(([id, n]) => {
             const gas = pkg.gases.get(id);
             if (!gas) return '';
-            const does = !gas.heals && !game.gasHurts(gas) ? '' : n < gas.at ? i18n('status-gas-thin') : [
+            const does = !gas.heals && !game.gasHurts(gas) && !gas.gives ? '' : n < gas.at ? i18n('status-gas-thin') : [
                 // (A heals map: its most, see Vitals.healMap)
                 gas.heals ? i18n('status-gas-heals', typeof gas.heals === 'number' ? gas.heals :
                     Math.max(0, ...Object.values(gas.heals))) : '',
                 game.gasHurts(gas) ? i18n('status-gas-hurts', Math.round(100 * game.gasHarm(gas, n).scale *
-                    Object.values(gas.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0)) / 100) : ''
+                    Object.values(gas.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0)) / 100) : '',
+                gas.gives ? pkg.effects.get(gas.gives.effect)?.name.toLowerCase() : ''
             ].filter(Boolean).join(', ');
             const name = gas.name.charAt(0).toUpperCase() + gas.name.slice(1), share = n < 1 ? '<1' : Math.round(n);
             return does ? i18n('status-gas', name, share, does) : i18n('status-gas-only', name, share);
-        })),
+        }), game.chokingAt(x, y) ? i18n('status-choking', Math.round(game.airAt(x, y)), Math.round(100 * game.chokingAt(x, y).suffocation) / 100) : ''),
         
         /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor (see Heat.js), where
             a piece could stand: what each does a turn, before any resistance, a line each; ''
@@ -258,7 +259,9 @@
                     status = statusLines(status,
                         i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
                 }
-                // The clouds in the air over it, while it's in sight (see Gases.js)
+                // The clouds in the air over it, while it's in sight (see Gases.js), or they're
+                // what hides it
+                if (game.isClouded(x, y)) status = statusLines(status, gasText(x, y));
                 if (game.inSight(x, y)) status = statusLines(status, gasText(x, y), heatText(x, y));
             }
             return status;

@@ -448,6 +448,11 @@
                                 immunities:e.immunities
                             }, ['damage']);
                         }
+                        for (const g of pkg.gases.list()) {
+                            if (g.gives && !pkg.effects.get(g.gives.effect)) {
+                                console.warn('Gas', g.id, 'gives effect', g.gives.effect, 'which there is none of');
+                            }
+                        }
                         for (const g of pkg.gases.list()) damageKeys('Gas', g.id, {heals:g.heals, hurts:g.hurts}, ['hurts']);
                         for (const e of pkg.effects.list()) damageKeys('Effect', e.id, {hurts:e.hurts}, ['hurts']);
                         for (const f of pkg.fixtures.list()) damageKeys('Fixture', f.id, {damage:f.damage}, ['damage']);

@@ -698,6 +698,10 @@
 		// piece at 0 HP has lost 40% of its blood); and healing as many HP makes as much
 		// back.
 		"bloodLoss":"hp / maxHp * blood * 0.4",
+		// What too little air does to what breathes (suffocation), HP a turn, of air, how much
+		// of its cell's air it is, % (Maynard, 12-23: slowly, from about 40% down; see
+		// js/hc/model/Gases.js)
+		"choking":"air < 40 ? (40 - air) / 40 : 0",
 		// The least a harm (not an attack, nor a need: what hurts in food, drink, gas,
 		// effects and fixtures, a liquid's immersion and drowning) does, in HP, once
 		// resistance is off it: less, it does nothing, and isn't shown or logged (so a
@@ -882,6 +886,13 @@
 			"name":"Sleeping",
 			"description":"Asleep: sees nothing, can't act or be moved; fatigue eases and weariness lifts each turn. Being hurt or being roused wakes it.",
 			"icon":"zzz"
+		},
+		// In smoke, or just out of it (see environs.json5: gases, "gives")
+		"coughing":{
+			"name":"Coughing",
+			"description":"Choking on smoke: clumsier and slower.",
+			"icon":"cloud-fog",
+			"statsAdj":{"dex":-2, "agl":-1}
 		},
 		// Lying on the ground, slipped or lain down (see js/hc/model/Prone.js): it lasts
 		// ("lasts":true: no countdown) till the piece stands up

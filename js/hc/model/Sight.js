@@ -6,7 +6,10 @@
     ground passes above the ground of every cell between (see canSee). So a rise hides
     what's behind it, and what's on it; a hollow hides what's in it from afar; and high
     ground sees over lower ground. Walls (tall) are seen over it, and block by their
-    opacity as ever; holes don't block it. A line of fire goes over the ground the same
+    opacity as ever; holes don't block it. What's in the air is in the way too, smoke above
+    all (Maynard, 12-23: see Gases.airThrough): along the line, round the eyes, and round
+    what's looked at, so what's in thick smoke isn't seen but from next to it, nor sees out;
+    where it's only that that hides a cell is known (see isClouded), so the smoke's seen. A line of fire goes over the ground the same
     way, to the middle of what it's aimed at (see lineOfFire). */
 (pkg => {
     'use strict';
@@ -45,7 +48,7 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say, and how high its eyes are)
-                sightKey = [this.world.version, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) +
+                sightKey = [this.world.version, this.world.airs, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) +
                     ':' + this.eyeHeightOf(p))].join(';');
             if (sightKey !== this._sightKey) {
                 const sight = new Set(),
@@ -57,19 +60,28 @@
                         const nk = numKey(x, y);
                         let v = cells.get(nk);
                         if (v === undefined) {
-                            v = {through:this.seeThrough(x, y), ground:this.sightTop(x, y)};
+                            v = {through:this.seeThrough(x, y), ground:this.sightTop(x, y), air:this.airThrough(x, y)};
                             cells.set(nk, v);
                         }
                         return v;
-                    };
+                    },
+                    // (Where the air's what hides it, with any in it)
+                    murky = this.world.gases.size > 0, clouded = new Set();
                 for (const p of players) {
                     const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell};
                     // (Straight, and through bridges: see Terrain.cellsNear)
                     for (const c of this.cellsNear(p, look.vision)) {
                         const k = this.key(c.x, c.y);
-                        if (!sight.has(k) && this.canSee(p, c, c.way, look)) sight.add(k);
+                        if (sight.has(k)) continue;
+                        if (this.canSee(p, c, c.way, look)) {
+                            sight.add(k);
+                        } else if (murky && !clouded.has(k) && this.canSee(p, c, c.way, {...look, clear:true})) {
+                            clouded.add(k);
+                        }
                     }
                 }
+                for (const k of sight) clouded.delete(k);
+                this._clouded = clouded;
                 for (const k of sight) this.gameMap.seenCells.add(k);
                 // (What's remembered of a cell in sight is let go: see Terrain.seenTerrainAt,
                 // Items.seenGroundAt, Fixtures.seenFixtureOn)
@@ -93,7 +105,7 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.world.version,
+                key = [this.world.version, this.world.airs,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), from:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
@@ -180,32 +192,48 @@
         // from a to b (see Terrain.wayTo: through a bridge, the cells past its face are on
         // its twin's side). look: how a sees (see lookOf), given by those that ask cell
         // after cell, with what's worked out for each cell remembered (see
-        // cellsInSight).
+        // cellsInSight). What's in the air cuts it likewise: from a's own cell on, in each
+        // between, and half of b's; next to it, or with look's clear, it doesn't.
         canSee: function(a, b, way = this.wayTo(a, b), look = this.lookOf(a)) {
             const dist = way.dist,
                 {cell, eye} = look,
                 end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
             let range = look.vision;
+            const murky = dist > 1 && !look.clear;
+            if (murky) range = 0.5 + (range - 0.5) * (cell(a.x, a.y).air ?? 1);
             for (let i = 1; i < dist && range >= dist; i++) {
                 lineCell(way, a, i, 1, LEFT);
                 lineCell(way, a, i, -1, RIGHT);
                 const l = cell(LEFT[0], LEFT[1]),
                     r = LEFT[0] === RIGHT[0] && LEFT[1] === RIGHT[1] ? l : cell(RIGHT[0], RIGHT[1]),
                     line = eye + (end - eye) * i / dist,
-                    through = Math.max(l.ground > line ? 0 : l.through, r.ground > line ? 0 : r.through);
+                    through = Math.max(l.ground > line ? 0 : murky ? l.through * l.air : l.through, r.ground > line ? 0 : murky ? r.through * r.air : r.through);
                 if (through <= 0) return false;
                 range = i + (range - i) * through;
             }
+            if (murky && range >= dist) range = dist - 0.5 + (range - dist + 0.5) * cell(b.x, b.y).air;
             return range >= dist;
         },
         
+        /*  Whether what's in the air is all that keeps piece a from seeing cell b (see canSee,
+            wayTo). */
+        isHiddenByAir: function(a, b, way = this.wayTo(a, b)) {
+            if (!this.world.gases.size || way.dist < 2) return false;
+            const look = this.lookOf(a);
+            return !this.canSee(a, b, way, look) && this.canSee(a, b, way, {...look, clear:true});
+        },
+        
+        /*  Whether cell (x, y) would be in your sight but for what's in the air. */
+        isClouded: function(x, y) {return !!this.cellsInSight() && !!this._clouded?.has(this.key(x, y));},
+        
         /*  How piece a sees, for canSee: {vision (see visionOf), eye (how high its eyes are:
             see Terrain.eyeOf), cell(x, y) ({through (see seeThrough), ground (see
-            sightTop)})}. */
+            sightTop), air (see Gases.airThrough)}), clear (true to see through what's in the
+            air, not given else)}. */
         lookOf: function(a) {
             return {
                 vision:this.visionOf(a), eye:this.eyeOf(a),
-                cell:(x, y) => ({through:this.seeThrough(x, y), ground:this.sightTop(x, y)})
+                cell:(x, y) => ({through:this.seeThrough(x, y), ground:this.sightTop(x, y), air:this.airThrough(x, y)})
             };
         },
         
