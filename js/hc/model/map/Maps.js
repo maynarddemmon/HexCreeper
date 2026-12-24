@@ -215,6 +215,7 @@
                         pkg.effects.define(data.effects);
                         // Gods (see Prayer.js: Maynard, 12-20)
                         pkg.gods.define(data.gods);
+                        pkg.recipes.define(data.recipes);
                         
                         // Items (after the materials they're made of; their categories first,
                         // what they give their kinds)
@@ -299,6 +300,13 @@
                                     it.category, '(see itemCategories)');
                             }
                         }
+                        // (What a recipe takes and makes: see Recipes.js)
+                        for (const r of pkg.recipes.list()) {
+                            for (const id of r.with) if (!pkg.items.get(id)) console.warn('Recipe', r.id, 'takes', id, 'which there is none of');
+                            for (const id of [r.in, r.into, r.spoiled]) {
+                                if (!pkg.items.get(id)?.fluid) console.warn('Recipe', r.id, 'takes or makes', id, 'which is no fluid');
+                            }
+                        }
                         for (const e of pkg.effects.list()) {
                             for (const id of [e.wakesAt, e.rousableAt].filter(Boolean)) {
                                 if ((pkg.effects.get(id)?.bloodAlcohol ?? null) === null) {
@@ -351,6 +359,9 @@
                         pkg.defineSkills(data.skills, data.skillGroups);
                         pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
                             'The untrainedPenalties rule');
+                        for (const r of pkg.recipes.list()) {
+                            if (!pkg.skills.get(r.skill)) console.warn('Recipe', r.id, 'takes the skill', r.skill, 'which there is none of');
+                        }
                         for (const s of pkg.skills.list()) {
                             for (const sub of s.subcategories) {
                                 if (!pkg.Items.subcategoryCategory(sub)) {

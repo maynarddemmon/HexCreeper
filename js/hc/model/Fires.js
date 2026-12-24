@@ -271,7 +271,8 @@
             }
             // (Metal, in it)
             for (const it of [...this.gameMap.ground.get(k)?.inventory.items ?? []]) {
-                if (!pkg.solids.getMaterial(this.itemKind(it).material)?.metal) continue;
+                // (Nor a pot on it, to cook in: see Recipes.js)
+                if (!pkg.solids.getMaterial(this.itemKind(it).material)?.metal || it.cooking) continue;
                 // (What stacks, coins above all: one of it a turn, melted, only in so hot a fire:
                 // Maynard, 12-23)
                 if (!this.isDurable(it)) {

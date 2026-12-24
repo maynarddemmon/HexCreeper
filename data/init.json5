@@ -3,7 +3,7 @@
 	// with this one's, in this directory: each may include others in turn, so a file can
 	// be split further (environs.json5 into solids.json5, holes.json5... say). No table may
 	// be in two of them. See js/hc/model/map/Maps.js.
-	"include":["rules.json5", "environs.json5", "items.json5", "skills.json5", "entities.json5", "gods.json5"],
+	"include":["rules.json5", "environs.json5", "items.json5", "skills.json5", "entities.json5", "gods.json5", "recipes.json5"],
 	
 	// Any entry in the tables below (materials, solids, holes, floors, fixtures, items,
 	// skills, species, backgrounds, enemies; not enemy groups) may extend another in the same table:

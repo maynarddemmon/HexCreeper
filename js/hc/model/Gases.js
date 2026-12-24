@@ -252,11 +252,16 @@
         
         /*  What gives off gas in the current map does (a steam vent: see Fixtures.js, emits),
             at a turn's end, once what was there has done what it does: so it's seen coming
-            before it hurts. */
-        emitGases: function() {
+            before it hurts. What keeps itself so (a fire pit: upTo) is made up to that; with
+            only those (kept), as a map's made. */
+        emitGases: function(kept = false) {
             for (const f of this.fixturesToTick().emitters) {
-                const {gas, amount} = this.fixtureType(f).emits, much = this.emitting(f);
-                if (much > 0) this.addGas(f.x, f.y, gas, amount * much);
+                const {gas, amount, upTo} = this.fixtureType(f).emits, much = this.emitting(f);
+                if (upTo) {
+                    this.addGas(f.x, f.y, gas, Math.min(kept ? upTo : amount * much, upTo - (this.gasAt(f.x, f.y)?.[gas] ?? 0)));
+                } else if (much > 0 && !kept) {
+                    this.addGas(f.x, f.y, gas, amount * much);
+                }
             }
         },
         

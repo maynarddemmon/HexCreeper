@@ -1,0 +1,25 @@
+{
+	// Recipes (Maynard, 12-23; see js/hc/model/Recipes.js): what's made by steeping something in
+	// a liquid over a fire (Steep…, in the Inventory). Each has a name, and
+	//   skill:       the skill it takes, trained (skills.json5)
+	//   with:        what's steeped: one or another of these items
+	//   in, ml:      the fluid it's steeped in, and how much of it for each one of them
+	//   turns:       how long it takes on the fire: [min, max]
+	//   difficulty:  of the check when it's done (see rules.json5's cookDifficulty: harder on a
+	//                hot fire)
+	//   into:        the fluid it makes
+	//   spoiled:     the fluid it is if it goes wrong, or is taken off too soon
+	"recipes":{
+		// A fresh character trained in First Aid (a value of 11) makes it 55% of the time
+		"wormwood_tonic":{
+			"name":"wormwood tonic",
+			"skill":"first_aid",
+			"with":["wormwood", "dried_wormwood"],
+			"in":"water", "ml":50,
+			"turns":[15, 20],
+			"difficulty":8,
+			"into":"wormwood_tonic",
+			"spoiled":"bitter_brew"
+		}
+	}
+}

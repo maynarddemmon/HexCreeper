@@ -66,7 +66,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking,
+            pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -149,6 +149,7 @@
             this.gameMap.tileGenerator.start();
             this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
             this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
+            this.emitGases(true); // (fires that are never let go out: see Gases.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
             this.makeBridged();
@@ -330,6 +331,7 @@
                 m.tileGenerator.start();
                 this.settleSpills(m);
                 this.clearBurnt(m);
+                this.emitGases(true);
                 this.revealFixtures();
                 m.spawnGenerator.start();
             });

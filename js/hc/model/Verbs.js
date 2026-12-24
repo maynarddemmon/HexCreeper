@@ -11,7 +11,8 @@
     comes from what it can do: 'flask' (it holds fluids), 'absorbent' (a rag or sponge the
     piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
     'cell', 'fixture', and for fire (Maynard, 12-23; see Lighting.js) 'lighter' (flint and
-    steel), 'torch' (one that isn't lit) and 'flame' (one that is).
+    steel), 'torch' (one that isn't lit) and 'flame' (one that is); and 'herb', what one of its
+    recipes steeps (see Recipes.js).
     
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
@@ -41,12 +42,14 @@
             light:{src:['lighter', 'flame', 'cell'], tgt:['torch', 'cell', 'fixture']},
             snuff:{src:['flame'], tgt:null},
             // (See Cooking.js)
-            cook:{src:['food'], tgt:['cell']}
+            cook:{src:['food'], tgt:['cell']},
+            // (See Recipes.js: over the fire next to the piece)
+            steep:{src:['herb', 'food'], tgt:['flask']}
         },
         
         // Why it can't, when no other end would do: which of the reasons says most (the
         // first there is of these, else the first given)
-        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'ap', 'hands', 'airless', 'alight', 'here'];
+        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'nofire', 'steep-more', 'steep-little', 'steep-burns', 'ap', 'hands', 'airless', 'alight', 'here'];
     
     pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y, useKey:(x, y) => USE + x + ',' + y};
     
@@ -72,7 +75,7 @@
             }
             this.eachItem(p, item => {
                 const {lighter, lights, lit} = this.itemKind(item),
-                    kind = this.absorbsOf(item) ? 'absorbent' : lighter ? 'lighter' : lights ? 'torch' : lit ? 'flame' : null;
+                    kind = this.absorbsOf(item) ? 'absorbent' : lighter ? 'lighter' : lights ? 'torch' : lit ? 'flame' : this.isHerbFor(p, item) ? 'herb' : null;
                 if (kind) out.push({key:ITEM + item.id, kind, item});
             });
             // (What can be eaten, wherever it can get at it, as Eat's always been: not a
@@ -117,6 +120,8 @@
                 return this.inReach(p, thing.x, thing.y) && (role === 'src' ? this.isFlameAt(thing.x, thing.y) && this.hasTorch(p) :
                     this.canStrike(p) && !!this.lightable(thing.x, thing.y, this._litPart(thing)));
             }
+            // (What a recipe of its own steeps, and in what: see Recipes.js)
+            if (fits && verb === 'steep') return role === 'src' ? this.isHerbFor(p, thing.item) : this.isSteepable(p, thing.item);
             // (Food that cooks; a fire to cook on, with something to: see Cooking.js)
             if (fits && verb === 'cook') {
                 return role === 'src' ? this.isCookable(thing.item) :
@@ -227,6 +232,11 @@
                     problem:() => g.cookProblem(p, s.item.id, t.x, t.y), cost:() => g.actionCost(p),
                     liquid:() => null, most:() => 0, run:() => g.playerCook(p, s.item.id, t.x, t.y)
                 };
+            } else if (verb === 'steep' && t) {
+                rule = {
+                    problem:() => g.steepProblem(p, s.item.id, t.item.id), cost:() => g.actionCost(p),
+                    liquid:() => null, most:() => 0, run:() => g.playerSteep(p, s.item.id, t.item.id)
+                };
             } else if (verb === 'snuff' && !t) {
                 rule = {
                     problem:() => g.snuffProblem(p, s.item), cost:() => g.transferCost(p),
@@ -301,7 +311,7 @@
                 } else {
                     const whys = this.verbEnds(p, verb, src ? 'tgt' : 'src', key).map(e => e.problem);
                     retval = whys.includes('') ? '' : TELLING.find(why => whys.includes(why)) ?? whys[0] ??
-                        (verb === 'cook' ? src ? 'nofire' : 'nofood' : src ? 'nowhere' : verb === 'soak' ? 'noliquid' : 'dry');
+                        (verb === 'steep' ? src ? 'steep-in' : 'noherb' : verb === 'cook' ? src ? 'nofire' : 'nofood' : src ? 'nowhere' : verb === 'soak' ? 'noliquid' : 'dry');
                 }
             } else if (!this.verbThing(p, src) || (def.tgt && !this.verbThing(p, tgt))) {
                 retval = 'missing';

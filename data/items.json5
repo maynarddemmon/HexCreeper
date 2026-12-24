@@ -417,6 +417,7 @@
 		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "adjective":"sticky", "description":"Honey wine: a cup is a quarter of a liter."},
 		{"when":"alcohol > 0.03 && malt > 0.01", "name":"ale", "adjective":"beery", "description":"Ale: a mug is a quarter of a liter."},
 		{"when":"wormwood_tonic > 0.5", "name":"wormwood tonic", "adjective":"bitter", "dose":50, "description":"Wormwood tonic, watered down: it won't do much."},
+		{"when":"bitter_brew > 0.5", "name":"bitter brew", "adjective":"bitter"},
 		{"when":"holy_water > 0.5", "name":"holy water", "adjective":"blessed", "dose":50, "description":"Holy water, a little watered down: it heals."},
 		{"when":"water > 0.9 && salt_granules > 0.02", "name":"salt water", "adjective":"briny", "description":"Sea-salty water: drinking it leaves you thirstier."},
 		{"when":"water > 0.5 && slime > 0.25", "name":"brackish water", "adjective":"murky", "description":"Murky water: it quenches, a little."},
@@ -1071,6 +1072,25 @@
 			"dose":50,
 			"cures":["parasites"]
 		},
+		// ...and what it is badly made (see recipes.json5)
+		"bitter_brew":{
+			"category":"drink",
+			"name":"bitter brew",
+			"adjective":"bitter",
+			"plural":"bitter brew",
+			"description":"Water something was steeped in, too little or too much. It does nothing but taste foul.",
+			"value":0,
+			"spill":{"color":"#7a7440", "opacity":0.6},
+			"material":"water",
+			"boils":{"gas":"steam", "ml":12},
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"slip":4,
+			"evaporates":0.2,
+			"dose":250,
+			"quench":80
+		},
 		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
 		// goes into the blood (see js/hc/model/Liquids.js, Bodies), and its malt, grape
 		// or honey are a little food.
@@ -1572,6 +1592,33 @@
 		},
 		
 		// Medical (see js/hc/model/SkillUses.js)
+		// Wormwood (Maynard, 12-23), steeped for its tonic (see recipes.json5): it grows along the
+		// road from the town to the chasm, and the apothecary has it dried, as it is once it's
+		// kept a while
+		"wormwood":{
+			"category":"medical",
+			"name":"sprig of wormwood",
+			"plural":"sprigs of wormwood",
+			"inventoryIcon":"leaf",
+			"description":"Gray-green leaves, soft as felt, and bitter enough to smell. Steeped in water over a fire, by someone who knows First Aid, it makes a tonic that kills parasites. It dries, and is as good dry.",
+			"value":2,
+			"material":"vegetable",
+			"volume":20,
+			"stack":10,
+			"decay":{"byCountdown":[300, 400], "into":"dried_wormwood"}
+		},
+		"dried_wormwood":{
+			"category":"medical",
+			"name":"sprig of dried wormwood",
+			"plural":"sprigs of dried wormwood",
+			"inventoryIcon":"leaf",
+			"description":"Wormwood, dried and tied: it keeps. Steeped in water over a fire, by someone who knows First Aid, it makes a tonic that kills parasites.",
+			"value":3.4,
+			"material":"vegetable",
+			"volume":8,
+			"weight":4,
+			"stack":10
+		},
 		"bandage":{
 			"category":"medical",
 			"name":"bandage",

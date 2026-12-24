@@ -20,12 +20,14 @@
         // [verb, the end it would be] (Maynard, 12-19)
         CELL_STARTS = [['fill', 'src'], ['soak', 'src'], ['drink', 'src'], ['pour', 'tgt'], ['wring', 'tgt'], ['light', 'tgt'], ['light', 'src'], ['cook', 'tgt']],
         STARTS = {
-            flask:[['pour', 'src'], ['fill', 'tgt'], ['drink', 'src']],
+            flask:[['pour', 'src'], ['fill', 'tgt'], ['drink', 'src'], ['steep', 'tgt']],
             absorbent:[['soak', 'tgt'], ['wring', 'src'], ['drink', 'src']],
             cell:CELL_STARTS,
             fixture:CELL_STARTS,
             // (Maynard, 12-19: done to the piece itself, at once)
-            food:[['eat', 'src'], ['cook', 'src']],
+            food:[['eat', 'src'], ['cook', 'src'], ['steep', 'src']],
+            // (Maynard, 12-23: see Recipes.js)
+            herb:[['steep', 'src']],
             // (Maynard, 12-23: see Lighting.js)
             lighter:[['light', 'src']], torch:[['light', 'tgt']], flame:[['light', 'src'], ['snuff', 'src']],
             liquid:[['drink', 'src']]
@@ -1213,7 +1215,9 @@
                     const complete = !!a.src && (!def.tgt || !!a.tgt),
                         odds = a.verb === 'light' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ?
                             game.lightChance(p, game.verbThing(p, a.src), game.verbThing(p, a.tgt)) :
-                            a.verb === 'cook' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ? cookOdds(a) : null,
+                            a.verb === 'cook' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ? cookOdds(a) :
+                            a.verb === 'steep' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ?
+                            game.steepOdds(p, game.verbThing(p, a.src).item, game.verbThing(p, a.tgt).item) : null,
                         amount = a.src ? game.verbAmount(p, a.verb, a.src, a.tgt) : null,
                         most = amount?.most ?? 0, ml = Math.max(0, Math.min(most, a.ml ?? most)),
                         slot = (role, hole) => a[role] ?
@@ -1230,6 +1234,7 @@
                             tgt:slot('tgt', a.verb === 'pour' || a.verb === 'wring' ? 'say-somewhere' : 'say-something'),
                             // (How likely, with flint and steel: Maynard, 12-23, see Lighting.js)
                             odds:{text:odds === null ? '' : a.verb === 'cook' ? i18n('say-cook-odds', odds.n, odds.chance, ...odds.turns) :
+                                a.verb === 'steep' ? i18n('say-steep-odds', odds.makes, odds.n, odds.chance, ...odds.turns) :
                                 i18n('say-light-odds', odds)},
                             prep:{text:i18n(!a.tgt ? 'say-prep' : !a.tgt.startsWith('item:') ? 'say-onto' : 'say-into')}
                         },

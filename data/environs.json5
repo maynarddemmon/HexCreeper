@@ -424,7 +424,8 @@
 	//   emits: {"gas":"<gas>", "amount":n, "every":[least, most], "lasts":n}: it gives off n %
 	//     of the gas (see gases, above) over its cell at each turn's end; with "every", for
 	//     "lasts" turns (1 if not given) of each so many, each one its own (a steam vent), a
-	//     little of it the turn before.
+	//     little of it the turn before. With "upTo":n, only what makes it n % there, and it's
+	//     that from the start (a fire that's never let go out).
 	//   stopsGas: whether gas can't get past it (a shut door): a number, above 0 for yes, or
 	//     a formula (0 if not given).
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
@@ -917,6 +918,8 @@
 			"contents":[
 				{"kind":"bandage", "count":[4, 8]},
 				{"kind":"vial", "count":[2, 3], "contents":[{"kind":"wormwood_tonic", "count":50}]},
+				// (To make it from: see recipes.json5)
+				{"kind":"dried_wormwood", "count":[4, 8]},
 				{"kind":"vial", "count":[2, 4], "contents":[{"kind":"holy_water", "count":50}]},
 				{"kind":"vial", "count":[2, 4]}
 			],
@@ -954,6 +957,37 @@
 			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 3]}], "regrow":[300, 500]},
 			"fillColor":"#9a7a7a",
 			"borderColor":"#d0b0b0"
+		},
+		
+		// (Maynard, 12-23: along the road from the town to the chasm)
+		"wormwood_patch":{
+			"type":"feature",
+			"name":"Wormwood",
+			"description":"A bush of gray-green, felted leaves, by the road. It smells bitter.",
+			"height":0.7,
+			"shape":"circle", "size":0.6,
+			"coverage":0,
+			"state":{"grown":true},
+			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
+			"harvest":{"difficulty":10, "items":[{"kind":"wormwood", "count":[1, 3]}], "regrow":[300, 500]},
+			"fillColor":"#8a9a86",
+			"borderColor":"#c2cfbb"
+		},
+		
+		// A fire that's never let go out (Maynard, 12-23: in the middle of the town's square, "to
+		// cook without all the setup"), hot enough to cook on, and not to spread: "emits"' "upTo"
+		"fire_pit":{
+			"type":"feature",
+			"name":"Fire pit",
+			"description":"A ring of stones round a fire that someone always sees to: it never goes out. Cook on it.",
+			"height":0.15,
+			"shape":"circle", "size":0.75,
+			"composition":"rubble",
+			"coverage":0,
+			"moveCost":1.5,
+			"emits":{"gas":"fire", "amount":100, "upTo":35},
+			"fillColor":"#2a2624",
+			"borderColor":"#8d8a86"
 		},
 		
 		// Trees (the forest round the town): in the way, half see-through each, each its own

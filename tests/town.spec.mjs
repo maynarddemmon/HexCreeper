@@ -159,8 +159,34 @@ test('the apothecary, in the building north-east of the general store: its count
             buys:g.fixtureType(apothecary).shop.buys, core:c.mapId
         };
     });
-    expect(r).toEqual({one:1, way:[true, true], near:true, sells:['bandage', 'holy_water', 'vial', 'wormwood_tonic'], store:['bandage'],
+    expect(r).toEqual({one:1, way:[true, true], near:true, sells:['bandage', 'dried_wormwood', 'holy_water', 'vial', 'wormwood_tonic'], store:['bandage'],
         steps:2, buys:['medical', 'drink'], core:'town'});
+});
+
+test('a fire in the middle of the square, that never goes out, hot enough to cook on and not to spread; wormwood along the road to the chasm (Maynard, 12-23)', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await inTown(page, g => {
+        const map = g.gameMap, all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)), of = kind => all.filter(f => f.subtype === kind),
+            [pit] = of('fire_pit'), hot = () => Math.round(g.fireOn(pit.x, pit.y)), out = {pits:of('fire_pit').length, start:hot(), cooks:g.cooksAt(pit.x, pit.y)},
+            path = ([x, y]) => g.surfaceAt(x, y)?.id === 'dirt_path';
+        for (let i = 0; i < 5; i++) g.gasStep([map]);
+        out.kept = hot();
+        // (All round it, the square)
+        out.square = hc.hex.disk(pit.x, pit.y, 2).every(c => path([c.x, c.y]));
+        // Put out, it's lit again
+        g.addToMix(pit.x, pit.y, {water:300});
+        g.douse(pit.x, pit.y);
+        out.doused = hot() < 20;
+        for (let i = 0; i < 3; i++) g.gasStep([map]);
+        out.again = hot();
+        out.round = g.neighbors(pit.x, pit.y).every(([x, y]) => g.fireOn(x, y) < 5);
+        const wormwood = of('wormwood_patch'), core = g.getPlayerCore(), hole = [...map.terrain.values()].filter(t => map.has(t.x, t.y) && g.isHoleRecord(t));
+        out.wormwood = [wormwood.length, wormwood.every(f => g.neighbors(f.x, f.y).some(path)), wormwood.every(f => f.state.grown),
+            // (Off the way there: nearer the chasm than the square is)
+            wormwood.every(f => Math.min(...hole.map(h => g.cellDist(f, h))) < Math.min(...hole.map(h => g.cellDist(core, h))))];
+        return out;
+    });
+    expect(r).toEqual({pits:1, start:35, cooks:true, kept:35, square:true, doused:true, again:35, round:true, wormwood:[8, true, true, true]});
 });
 
 test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out from their start down a winding tunnel; your core walks through it', async ({page}) => {

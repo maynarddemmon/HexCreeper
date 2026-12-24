@@ -129,11 +129,13 @@
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage % of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
-    - emits: {"gas", "amount", "every", "lasts"}: it gives off amount % of gas over its cell at
+    - emits: {"gas", "amount", "every", "lasts", "upTo"}: it gives off amount % of gas over its cell at
       each turn's end (Maynard, 12-23: a steam vent), or with every ([least, most] turns),
       for lasts turns (1 if not given) of each so many, each one's its own number of them, from
       its cell, as is where it starts; the turn before, a little, for a warning (see
-      emitting, Gases.js).
+      emitting, Gases.js). With upTo, only so much as makes it upTo % there, and it's that
+      to begin with (Maynard, 12-23: a fire that's kept in: "it's fuel gets automatically
+      refilled").
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
     - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
@@ -359,14 +361,15 @@
             typeof v?.gas === 'string' && !!v.gas && Number.isFinite(v.perDamage) && v.perDamage > 0 ?
                 {gas:v.gas, perDamage:v.perDamage} : undefined,
         
-        /*  A kind's emits (see emits), {gas, amount, every, lasts}: null without it, undefined
+        /*  A kind's emits (see emits), {gas, amount, every, lasts, upTo}: null without it, undefined
             if it doesn't make sense (a gas that isn't known is warned of: see Maps.js). */
         parseEmits = v => {
             if (v === undefined) return null;
-            const {gas, amount, every = null, lasts = 1} = pkg.isObj(v) ? v : {};
+            const {gas, amount, every = null, lasts = 1, upTo = null} = pkg.isObj(v) ? v : {};
             return typeof gas === 'string' && !!gas && Number.isFinite(amount) && amount > 0 && isIntOfAtLeast(lasts, 1) &&
+                (upTo === null || (Number.isFinite(upTo) && upTo > 0 && upTo <= 100 && every === null)) &&
                 (every === null || (Array.isArray(every) && every.length === 2 && every.every(n => isIntOfAtLeast(n, lasts + 1)) && every[0] <= every[1])) ?
-                {gas, amount, every:every && [...every], lasts} : undefined;
+                {gas, amount, every:every && [...every], lasts, upTo} : undefined;
         },
         
         /*  A kind's holds (see holds), {fluid, capacity, refill}: null without it,
@@ -548,7 +551,7 @@
                     ['harvest', !own.harvest || !state || typeof state.grown === 'boolean',
                         'needs a state "grown" (true or false)'],
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
-                    ['emits', own.emits !== undefined, 'should be {gas, amount (above 0), every ([least, most] turns), lasts (fewer)}'],
+                    ['emits', own.emits !== undefined, 'should be {gas, amount (above 0), every ([least, most] turns), lasts (fewer), upTo (%, without every)}'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
                     ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],

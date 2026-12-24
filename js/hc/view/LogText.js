@@ -140,6 +140,8 @@
                 // (On the fire: see Cooking.js)
                 case 'cook': text = i18n('log-cook', a, e.what); break;
                 case 'cooked': text = i18n('log-cooked', upperFirst(e.what), e.got.join(', ')); break;
+                case 'steep': text = i18n('log-steep', a, e.what, e.into); break;
+                case 'boiled-dry': text = i18n('log-boiled-dry', e.what); break;
                 case 'cook-over': text = i18n('log-cook-over', e.what); break;
                 // (Lighting something, and torches: see Lighting.js)
                 case 'light':

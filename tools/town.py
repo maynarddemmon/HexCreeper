@@ -292,6 +292,8 @@ MOUNTAIN_RUN = 15.0   # how far along it the river comes down the mountains
 BANK_OVER = 0.1       # how much higher than the river a cell beside it is, at least (its water stands lower)
 DOORS = 'AEDYWV'      # a door's character, by which way it faces (the game's order, GDIRS: ne, e, se, sw, w, nw)
 GDIRS = [(1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1)]   # the game's ways, hc.hex.dirs (axial q, r)
+# Wormwood, along the road south-east to the chasm (Maynard, 12-23): (row, column)
+WORMWOOD = [(71, 60), (73, 60), (75, 65), (76, 64), (78, 69), (80, 69), (81, 73), (82, 72)]
 APOTHECARY = 3        # which of the houses is it (see main): the one north-east of the store
 SQUARE_RADIUS = 3.2   # the town square's size (world units, about)
 CAVE_PATH_BENDS = [(0.3, 3.5), (0.62, -3.5)]   # the points the path to the cave mouth goes by: how far along, how far to one side
@@ -847,6 +849,8 @@ def main(out):
         raise AssertionError('no room for the square and the store by it')
     for k in square:
         cells[k].update(path=True, clear=True)
+    # (A fire in the middle of it: Maynard, 12-23)
+    cells[sqk]['char'] = 'I'
     store = buildings[0]
     for k in square:
         cells[k]['h'] = store['level']
@@ -1047,6 +1051,8 @@ def main(out):
            for f, ch in enumerate(DOORS)},
         '@': ({'start': True, 'solid': 'stone_wall'}, 'where you start, at the store\'s counter'),
         'C': ({'solid': 'stone_wall', 'fixture': 'store_counter', 'chance': 100}, 'the general store\'s counter'),
+        'I': ({'solid': 'path', 'fixture': 'fire_pit', 'chance': 100}, 'the fire in the middle of the square, that\'s never let go out'),
+        'Y': ({'fixture': 'wormwood_patch', 'chance': 100}, 'wormwood, along the road south-east to the chasm'),
         'A': ({'solid': 'stone_wall', 'fixture': 'apothecary_counter', 'chance': 100}, 'the apothecary\'s counter'),
         'F': ({'solid': 'stone_wall', 'fixture': 'forge', 'chance': 100}, 'the smithy\'s forge'),
         'O': ({'solid': 'stone_wall', 'fixture': 'font', 'chance': 100}, 'the shrine\'s font'),
@@ -1162,6 +1168,11 @@ def main(out):
             grid.update(fit)
         else:
             print('edits left out (the paths have moved):', name, file=sys.stderr)
+    for k in WORMWOOD:
+        if grid[k] in 'tfT.':
+            grid[k] = 'Y'
+        else:
+            print('wormwood left out, on', grid[k], k, file=sys.stderr)
     # The canyon (Maynard, 12-11): a stone bridge across it, high over where the river
     # starts, from a landing cut in the rock on either side; and a trail up to each, from
     # the cove in front of the cave mouth and from the forest, rising evenly, no more than a

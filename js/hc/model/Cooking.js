@@ -6,7 +6,8 @@
     What can be cooked has "cooks", {into, burnt (the ids of what it becomes, done well and
     not), turns ([min, max]), difficulty} (see items.json5). Up to AT_ONCE of it go on at a
     time, for an action, onto the fire's cell; they're then "cooking" (item.cooking, saved
-    with it: {state, left, value (the cook's Cooking then), by (its id)}):
+    with it: {state, left, value (the cook's Cooking then), by (its id), recipe (what's
+    steeping in a flask: see Recipes.js)}):
         raw    till left turns more in a fire of COOKS % or more (it waits, if that dies
                down); it isn't fuel meanwhile. Then each is cooked, or burnt, by a roll of
                its own against the cook's value then and the cookDifficulty rule's (of its
@@ -39,7 +40,8 @@
     };
     
     /*  Whether an item's cooking, as saved, makes sense. */
-    pkg.isCooking = c => isObj(c) && [RAW, READY, OVER].includes(c.state) && isIntOfAtLeast(c.left, 0) && Number.isFinite(c.value);
+    pkg.isCooking = c => isObj(c) && [RAW, READY, OVER].includes(c.state) && isIntOfAtLeast(c.left, 0) && Number.isFinite(c.value) &&
+        (c.recipe === undefined || isId(c.recipe));
     
     pkg.Cooking = new JS.Module('Cooking', {
         /*  Whether item it could be put on a fire: it cooks, and isn't on one. */
@@ -109,7 +111,9 @@
             for (const it of [...this.gameMap.ground.get(this.key(x, y))?.inventory.items ?? []]) {
                 const c = it.cooking;
                 if (!c || c.state === OVER || --c.left > 0) continue;
-                if (c.state === READY) {
+                if (c.recipe) {
+                    if (c.state === READY) this.boilDry(x, y, it); else this.steeped(x, y, it, hot);
+                } else if (c.state === READY) {
                     Object.assign(c, {state:OVER, left:0});
                     this.logCombat({kind:'cook-over', what:this.itemLabel({...it, cooking:undefined})});
                     this.fx(x, y, i18n('fx-cook-over'), '--miss', {});
@@ -136,6 +140,11 @@
                 this.addItem(ground, done, true);
             }
             if (p && this.canUseSkill(p, SKILL)) this.earnUseXp(p, SKILL, this.cookDifficulty(kind, hot), well * 2 >= it.count);
+            this.foodIsReady(x, y, what, got);
+        },
+        
+        /*  What was on the fire at (x, y) is done: got ([labels]) of it, said so (see above). */
+        foodIsReady: function(x, y, what, got) {
             this.foodReady = (this.foodReady ?? 0) + 1; // (what goes by itself stops: see AutoPilot.js)
             this.logCombat({kind:'cooked', what, got});
             this.fx(x, y, i18n('fx-cooked'), '--gain', {});

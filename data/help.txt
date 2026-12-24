@@ -76,6 +76,7 @@ Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows,
 - Light and Heavy Armor add armor while you wear their kind; Shields adds defense while you carry one.
 - Outside a fight, a skill is a roll against how hard the job is, and you learn from it, more when it goes well:
   - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid.
+  - First Aid makes medicine as well: see Steep…, under Thirst, hunger and fatigue.
   - Lockpicking: some doors and chests are locked (a dot on them). With a lock pick, Use it to try; a pick may break.
   - Camping: lighting a fire, or a torch, with a flint and steel.
   - Cooking: fewer burnt dinners. Anyone can cook on a fire, but half of it comes out burnt.
@@ -117,8 +118,8 @@ Each goes down a little every turn and more for every action point you spend. Th
 Drink from a canteen or flask, or from a stream, pool or font next to you, and fill a flask there (a puddle a millimeter deep is enough to drink from, but too thin to fill a flask; the Inventory's hexes show the water). Ice shavings, knocked off ice walls, melt to water in a canteen or flask after a while. Eat what you find; eating or drinking does more the hungrier or thirstier you are. Salty food makes you thirstier, and some food and drink heals or hurts: the Eat or Drink tooltip says what it will do.
 Liquids mix when poured together. Brine makes you thirstier; holy water heals. Ale, wine, mead and whisky make you tipsy, then drunk, then smashed; drink enough and you pass out, and past that it can kill.
 - Rest (Shift+R): settle for 10 turns, then rest for up to 50, getting fatigue back. Doing anything, being moved or being hurt ends it.
-- Cook… (the Inventory) puts raw meat, mushrooms or crawler stalks on a fire next to you, up to 5 at a time. It takes 10 to 20 turns; the log and a bright pot over the fire say when it's ready. Take it off within 15 turns or it burns up. Cooked food fills you more and keeps longer. A small fire does it better than a blaze.
-- Raw meat may give you parasites: they take a little off the most you can eat, every few turns, till you starve. A vial of wormwood tonic, from the apothecary in the town, cures them and gives it back. Goblins needn't worry.
+- Cook… (the Inventory) puts raw meat, mushrooms or crawler stalks on a fire next to you, up to 5 at a time. It takes 10 to 20 turns; the log and a bright pot over the fire say when it's ready. Take it off within 15 turns or it burns up. Cooked food fills you more and keeps longer. A small fire does it better than a blaze; there's one always burning in the middle of the town's square.
+- Raw meat may give you parasites: they take a little off the most you can eat, every few turns, till you starve. A vial of wormwood tonic, from the apothecary in the town, cures them and gives it back. Trained in First Aid, you can make it: Steep… a sprig of wormwood in a vial of water, on a fire, 15 to 20 turns. It grows by the road from the town to the chasm, and the apothecary has it dried. Goblins needn't worry.
 - Sleep (Shift+S): as fatigue wears down, weariness builds up, lowering how rested you can get (the dimmer part of the bar), and only sleep lifts it. Asleep you see nothing, thirst and hunger slow, wounds heal, and you wake when rested, when hurt, or when a piece of yours rouses you (Use). An enemy coming into sight wakes a piece still nodding off.
 - After resting or sleeping you can't again for a while (the hourglass). Hover over an effect's icon to see what it is and how long it lasts.
 - While every piece of yours rests or sleeps, the turns go by by themselves until one is up or an enemy appears.
