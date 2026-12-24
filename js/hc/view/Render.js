@@ -923,6 +923,9 @@
             if (ps >= 22) overlays.push({p, sx, sy, s:ps, through:through?.id ?? null});
         }
         
+        // What's in the air over them (Maynard, 12-23: see RenderGL.js, layPuffs)
+        if (!win) pkg.glBoard.drawClouds(ctx);
+        
         // In attack mode, above the selected piece (over its effect icons): what it's
         // attacking with, shooting or throwing.
         if (V.mode?.id === 'attack' && sel?.owner === 'player') {

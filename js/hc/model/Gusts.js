@@ -136,7 +136,8 @@
                 moved.push(p);
             }
             for (const p of moved) if (this.pieces.has(p.id) && !this.over) this.sweptApart(p);
-            this.blowGases(from); // (see Gases.js)
+            this.raiseDust(from); // (see Gases.js)
+            this.blowGases(from);
         }
     });
 })(hc);

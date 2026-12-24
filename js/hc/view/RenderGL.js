@@ -90,9 +90,17 @@
         BUBBLE = {
             SIZE:0.06, LIFE:2, DRIFT:0.5, SLOWEST:0.03, SPREAD:0.18, COUNT:2, MORE:3, MORE_MM:1, LEAST:0.05, TINT:0.35, ALPHA:0.8
         },
-        // A cloud's haze: how strong it is, at the least, and more for each unit of it there,
-        // up to the most
-        GAS_MAX = 0.85,
+        /*  What's in the air over a cell (see layPuffs; Maynard, 12-23), drawn as PUFFS soft
+            round puffs of it: SIZE, how big each is (m across), and MORE, how much bigger
+            some are; SPREAD, how far from the cell's middle they are; LOW and HIGH, how far
+            up over its ground; OVER, from how far up they're over the pieces there, in place
+            of under them; DRIFT, how far each wanders, and PACE, how fast; DENSE, how much of
+            the ground, and OVERS, of the pieces, the thickest hides; TURN_MS, how long it
+            takes to come to what a turn's made of it. */
+        PUFF = {
+            PUFFS:5, SIZE:1.45, MORE:0.4, SPREAD:0.42, LOW:0.2, HIGH:1.7, OVER:1, DRIFT:0.14, PACE:0.35, DENSE:0.88, OVERS:0.5, TURN_MS:450
+        },
+        PUFF_FLOATS = 10,
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -229,6 +237,55 @@
                     a *= mix(0.8, 0.45 + 0.75 * smoothstep(-0.8, 1.4, sin(w * 4.0 + u_time * 1.3 + l * 6.0) + 0.6 * sin(w * 7.0 - u_time * 1.7)), smoothstep(0.0, 0.5, l));
                 }
                 color = vec4(u_color.rgb * a, 0.0); // (added to what's there)
+            }`,
+        
+        // A puff of what's in the air (see PUFF): a square lying at its height, its soft round
+        // shape, ragged and stirring, in the fragments
+        PUFF_VS = `#version 300 es
+            precision highp float;
+            ${CAMERA}
+            layout(location=0) in vec4 i_at;     // its middle, and how far across it is (m)
+            layout(location=1) in vec4 i_color;  // its color, and how strong it is
+            layout(location=2) in vec2 i_more;   // a number of its own, and how light it is there
+            out vec2 v_from;
+            out vec3 v_at;
+            flat out vec4 v_color;
+            flat out vec2 v_more;
+            void main() {
+                v_from = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+                v_at = vec3(i_at.xy + v_from * i_at.w * 0.5, min(i_at.z, u_eye.z));
+                v_color = i_color;
+                v_more = i_more;
+                gl_Position = project(v_at);
+            }`,
+        PUFF_FS = `#version 300 es
+            precision highp float;
+            ${GLOW_LIGHT}
+            in vec2 v_from;
+            in vec3 v_at;
+            flat in vec4 v_color;
+            flat in vec2 v_more;
+            out vec4 color;
+            float hash(vec2 p) {
+                p = fract(p * vec2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return fract(p.x * p.y);
+            }
+            float noise(vec2 p) {
+                vec2 i = floor(p), f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+            }
+            void main() {
+                float l = length(v_from);
+                if (l >= 1.0) discard;
+                vec2 p = v_from * 1.6 + v_more.x * vec2(17.0, 31.0);
+                float n = 0.65 * noise(p + u_time * 0.12) + 0.35 * noise(p * 2.3 - u_time * 0.17),
+                    soft = 1.0 - smoothstep(0.15, 1.0, l + 0.9 * (n - 0.45)),
+                    a = min(1.0, v_color.a * soft * (0.55 + 0.9 * n));
+                // (As much of the light there as it's light itself: dark smoke stays dark)
+                vec3 c = v_color.rgb * (0.8 + 0.4 * n) * min(vec3(1.25), 2.0 * glowOn(vec3(0.5), v_at, vec3(0.0, 0.0, 1.0), v_more.y));
+                color = vec4(min(c, vec3(1.0)) * a, a);
             }`,
         
         // A cell's column: a_v, a corner of the hex (from its middle), the part it's of (0 its
@@ -504,7 +561,9 @@
         // it: {gl, canvas, programs, buffers...}; null till it's first asked for, false if it
         // can't be, or while it's lost (see setUp). error: what went wrong the last time it
         // was drawn, if anything did (see drawOrSay)
-        S = {it:null, error:null},
+        // above: draws what's over the pieces, while the board's being drawn; cloudy: whether
+        // there's any (see drawClouds)
+        S = {it:null, error:null, above:null, cloudy:false},
         /*  What's drawn, each its own scene and tiles: the board, and the Inventory's hexes (see
             drawCells). P is the one being drawn (see drawingOf), scene and tiles its own:
             the scene as it was made: {key, x, y (its middle), rect ([x0, y0, x1, y1], world),
@@ -573,7 +632,7 @@
         const canvas = document.createElement('canvas'),
             gl = canvas.getContext('webgl2', {antialias:true, alpha:true, powerPreference:'high-performance'});
         if (!gl) return false;
-        const it = {gl, canvas, scratch:document.createElement('canvas')};
+        const it = {gl, canvas, scratch:document.createElement('canvas'), overhead:document.createElement('canvas')};
         try {
             it.cell = compile(gl, CELL_VS, CELL_FS);
             it.cellShadow = compile(gl, CELL_SHADOW_VS, SHADOW_FS);
@@ -582,6 +641,7 @@
             it.dot = compile(gl, DOT_VS, DOT_FS);
             it.line = compile(gl, LINE_VS, LINE_FS);
             it.halo = compile(gl, HALO_VS, HALO_FS);
+            it.puff = compile(gl, PUFF_VS, PUFF_FS);
             it.nothing = gl.createVertexArray(); // (a halo's point has no buffer)
         } catch (err) {
             console.error('WebGL board', err);
@@ -619,7 +679,8 @@
                 gl.vertexAttribDivisor(at, each);
             };
         const parts = P.parts = {it, shadowSize:0, warm:gl.createTexture(), cellBuffer:buffer(), meshBuffer:buffer(), tokenBuffer:buffer(), dotBuffer:buffer(), cellShape:gl.createVertexArray(),
-            meshShape:gl.createVertexArray(), tokenShape:gl.createVertexArray(), dotShape:gl.createVertexArray(), lineBuffer:buffer(), lineShape:gl.createVertexArray()};
+            meshShape:gl.createVertexArray(), tokenShape:gl.createVertexArray(), dotShape:gl.createVertexArray(), lineBuffer:buffer(), lineShape:gl.createVertexArray(),
+            puffBuffer:buffer(), puffShape:gl.createVertexArray()};
         // (Nothing's on it yet)
         scene.key = null;
         scene.stale = true;
@@ -665,6 +726,12 @@
         attr(2, 4, gl.BYTE, LINE_BYTES, 24, {normal});
         attr(3, 4, gl.UNSIGNED_BYTE, LINE_BYTES, 28, {normal});
         attr(4, 4, gl.BYTE, LINE_BYTES, 32, {normal});
+        
+        gl.bindVertexArray(parts.puffShape);
+        gl.bindBuffer(gl.ARRAY_BUFFER, parts.puffBuffer);
+        attr(0, 4, gl.FLOAT, 4 * PUFF_FLOATS, 0, {each});
+        attr(1, 4, gl.FLOAT, 4 * PUFF_FLOATS, 16, {each});
+        attr(2, 2, gl.FLOAT, 4 * PUFF_FLOATS, 32, {each});
         gl.bindVertexArray(null);
         
         parts.atlas = gl.createTexture();
@@ -1235,6 +1302,7 @@
                 return v;
             },
             line = [0, 0, 0, 0, 0, 0],
+            clouds = new Map(),
             // (Now: a tile's drawn with its own camera)
             {size} = cam;
         cellPoints.n = solidPoints.n = clearPoints.n = linePoints.n = 0;
@@ -1292,12 +1360,15 @@
                 const glow = game.itemGlow(it);
                 if (glow) out.glows.push(glowAt(glow, light, cx, cy, zTop + GLOW_LYING, dim));
             }
-            // Its marks: the clouds over it, then its highlights
-            const list = [], gases = dim ? null : game.gasAt(x, y);
-            for (const [id, n] of Object.entries(gases ?? {})) {
-                const gas = pkg.gases.get(id);
-                if (gas) list.push([gas.color, GAS_MAX * game.murkOf(gas, n)]);
+            // (What's in the air over it: see layPuffs)
+            const gases = dim || unseen ? null : game.gasAt(x, y);
+            if (gases) {
+                // (Over a chasm, about level with what's round it)
+                const over = hole ? Math.max(zTop, ...pkg.hex.dirs.map(([ex, ey]) => surfaceZ(dx0 + ex, dy0 + ey))) - 0.5 : zTop;
+                clouds.set(pkg.cellKey(dx0, dy0), {x:wx, y:wy, z:over, light, seed:x * 1.7 + y * 2.9, ...cloudOf(gases)});
             }
+            // Its marks: its highlights
+            const list = [];
             // (A color that isn't there, '', is no mark: it'd be black)
             for (const [color, a] of marks.get(k) ?? []) if (color) list.push([color, a]);
             if (marks.has(k)) taken.add(k);
@@ -1425,8 +1496,14 @@
             gl.bufferSubData(gl.ARRAY_BUFFER, solidBytes.length, clearBytes);
             out.warmAt = layWarmth(out.warm, mx, my);
         }
+        // (The clouds: from what the last turn made of them to what this one does)
+        if (scene.game !== game || scene.turn !== game.turn) {
+            // (On from the turn before: not a jump, as in glowsNow)
+            const on = scene.game === game && scene.turn === game.turn - 1;
+            Object.assign(scene, {game, turn:game.turn, turnAt:performance.now(), cloudsWere:on ? scene.clouds : null});
+        }
         Object.assign(scene, out, {
-            key, x:mx, y:my, shown:before ?? shownNow(), cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n, lines:linePoints.n, portal, taken,
+            clouds, key, x:mx, y:my, shown:before ?? shownNow(), cells:cellPoints.n, solids:solidPoints.n, clears:clearPoints.n, lines:linePoints.n, portal, taken,
             levels:shadowLevels(cellStrengths, meshStrengths),
             zLow:Number.isFinite(zLow) ? zLow : 0, zHigh:Number.isFinite(zHigh) ? zHigh : 1, tilePx:tiles.px, stale:false
         });
@@ -1537,6 +1614,50 @@
         });
     };
     
+    // What cloud parts ({gas id:%}: see Gases.js) looks like: how much it hides (0 to 1), and
+    // its color, each gas's by how much of that's its
+    const cloudOf = parts => {
+        const of = Object.entries(parts).map(([id, n]) => [pkg.gases.get(id), n]).filter(([gas]) => !!gas),
+            all = of.reduce((n, [gas, v]) => n + gas.murk * v, 0) || 1,
+            color = [0, 0, 0];
+        for (const [gas, n] of of) rgb(dataColor(gas.color, '--solid')).slice(0, 3).forEach((v, i) => {color[i] += v * gas.murk * n / all;});
+        return {hides:1 - of.reduce((n, [gas, v]) => n * (1 - game.murkOf(gas, v)), 1), color};
+    };
+    
+    /*  Lays the scene's clouds at time now, in view ([x0, y0, x1, y1], world) as puffs (see
+        PUFF) for the shaders: {n, under (how many of them are under the pieces, the first of
+        them), data}, or null if there are none. Each cell's thickens or thins to what this
+        turn made of it, and stirs, with moves animated. */
+    const layPuffs = (now, [x0, y0, x1, y1]) => {
+        const {clouds, cloudsWere:were} = scene;
+        if (!clouds?.size && !were?.size) return null;
+        const u = ANIM.on && were ? clamp((performance.now() - scene.turnAt) / PUFF.TURN_MS, 0, 1) : 1, t = ANIM.on ? now / 1000 : 0,
+            under = [], over = [], past = PUFF.SIZE,
+            // (Each puff's strength: how many lie over any one place hide as much as they should)
+            strength = (hides, most) => 1 - (1 - most * hides) ** 0.42,
+            lay = (c, hides) => {
+                if (hides < 0.01 || c.x < x0 - past || c.x > x1 + past || c.y < y0 - past || c.y > y1 + past) return;
+                for (let i = 0; i < PUFF.PUFFS; i++) {
+                    const s = c.seed * 7.13 + i * 2.399, up = ((i * 2) % PUFF.PUFFS + 0.5) / PUFF.PUFFS,
+                        r = PUFF.SPREAD * Math.sqrt((i + 0.5) / PUFF.PUFFS), h = PUFF.LOW + (PUFF.HIGH - PUFF.LOW) * up,
+                        own = Math.sin(s * 12.9898) * 43758.5453, one = own - Math.floor(own), high = h >= PUFF.OVER;
+                    (high ? over : under).push([
+                        c.x - scene.x + r * Math.cos(s) + PUFF.DRIFT * Math.sin(t * PUFF.PACE * (0.7 + one) + s),
+                        c.y - scene.y + r * Math.sin(s) + PUFF.DRIFT * Math.cos(t * PUFF.PACE * (1.3 - one) + 2 * s),
+                        c.z + h, PUFF.SIZE + PUFF.MORE * one, ...c.color, strength(hides, high ? PUFF.OVERS : PUFF.DENSE), one, c.light
+                    ]);
+                }
+            };
+        for (const [k, c] of clouds) {
+            const was = u < 1 ? were.get(k)?.hides ?? 0 : 0;
+            lay(c, was + (c.hides - was) * u);
+        }
+        if (u < 1) for (const [k, c] of were) if (!clouds.has(k)) lay(c, c.hides * (1 - u));
+        const all = [...under, ...over];
+        if (ANIM.on && P === BOARD && all.length) turning.glow = true;
+        return all.length ? {n:all.length, under:under.length, data:new Float32Array(all.flat())} : null;
+    };
+    
     // ---- Drawing ----
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
     // one being drawn was made from the same
@@ -1586,6 +1707,20 @@
             back:[...[0, 1, 2].map(i => light * (back[i] + (veil[i] - back[i]) * veil[3])), 1]
         });
         V.ctx.drawImage(S.it.canvas, 0, 0, W, H);
+        // (With the board's depths still there: what's in front of a cloud hides it)
+        S.cloudy = !!S.above;
+        if (S.above) {
+            const {canvas, overhead} = S.it, c = overhead.getContext('2d');
+            S.above();
+            if (overhead.width !== canvas.width || overhead.height !== canvas.height) {
+                overhead.width = canvas.width;
+                overhead.height = canvas.height;
+            } else {
+                c.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            c.drawImage(canvas, 0, 0);
+            S.above = null;
+        }
         drawBars(V.ctx);
         return scene.taken;
     };
@@ -1650,7 +1785,7 @@
         }
         layBubbles(now);
         layTokens(tokens);
-        const glows = glowsNow(now, view, tokens);
+        const glows = glowsNow(now, view, tokens), puffs = layPuffs(now, view);
         
         const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
         // (The board's as big as it is; the Inventory's hexes on a corner of it)
@@ -1792,6 +1927,17 @@
             gl.bindVertexArray(parts.lineShape);
             gl.drawArrays(gl.TRIANGLES, 0, scene.lines);
         }
+        // (What's in the air, but what's over the pieces: see drawClouds)
+        const drawPuffs = (from, n) => {
+            set(it.puff);
+            gl.bindVertexArray(parts.puffShape);
+            gl.depthMask(false);
+            gl.bindBuffer(gl.ARRAY_BUFFER, parts.puffBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, puffs.data.subarray(from * PUFF_FLOATS, (from + n) * PUFF_FLOATS), gl.STREAM_DRAW);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+            gl.depthMask(true);
+        };
+        if (puffs?.under) drawPuffs(0, puffs.under);
         // (The lights' own haze, over it all but what's in front)
         if (glows.length) {
             gl.bindVertexArray(it.nothing);
@@ -1804,7 +1950,26 @@
             }
             gl.depthMask(true);
         }
+        // (What's over the pieces: the board's on a picture of its own, for once they're drawn;
+        // the Inventory's hexes', with the rest)
+        const above = puffs ? puffs.n - puffs.under : 0;
+        if (P !== BOARD) {
+            if (above) drawPuffs(puffs.under, above);
+        } else {
+            S.above = above > 0 ? () => {
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                drawPuffs(puffs.under, above);
+                gl.bindVertexArray(null);
+            } : null;
+        }
         gl.bindVertexArray(null);
+    };
+    
+    /*  Draws what's in the air over the pieces (see PUFF, OVER) on c, the pieces drawn: from
+        what the board was last drawn with (see drawScene). */
+    const drawClouds = c => {
+        if (S.cloudy) c.drawImage(S.it.overhead, 0, 0, V.W, V.H);
     };
     
     // Bars across the middle of what's damaged in the scene (or always has one), how much it
@@ -1927,5 +2092,5 @@
             return out;
         };
     
-    pkg.glBoard = {on, drawScene:drawOrSay, drawCells, region, pick, bench, scene, tiles, cells:CELLS, state:S};
+    pkg.glBoard = {on, drawScene:drawOrSay, drawCells, drawClouds, region, pick, bench, scene, tiles, cells:CELLS, state:S};
 })(hc);

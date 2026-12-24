@@ -131,6 +131,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - A blast or a scream can knock you back, off a ledge or into a pit. It does the same to enemies. Strength and agility help you stand firm (tired, hungry or overloaded, you have less of both), and so does weight.
 - Broken obsidian (the Obsidian Passages) cuts whatever steps on it, unless its armor stops it. The crystals there brighten and fade as the turns go by. A bridge whose middle has fallen in has to be jumped, from what's left of it.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke. A shut door keeps a cloud out, and a gust of wind carries it off.
+- Steam vents, in the Fire Caverns, blow every 12 to 20 turns: a little steam comes first, for a turn's warning. Steam scalds, the thicker the more. Fumaroles smoke all the time.
 - Fonts hold holy water, which heals, critical wounds too.
 - Digging (Shift+D): dig down into the ground, yours or next to you, with what you have equipped: a pickaxe for rock, a sledgehammer for doors and furniture, a shovel for earth (twice as fast, and with one, Shovel moves what lies loose on a cell onto another).
 - Teleporters (purple, with rings) take a piece through to somewhere else, on this map or another. Some are switched on and off with Use.

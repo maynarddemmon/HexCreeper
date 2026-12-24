@@ -56,6 +56,9 @@
 	//              see js/hc/model/Lamps.js), {"fluid", "rate" (mL a turn, while it's worn,
 	//              held or lying on the ground), "low" (mL: with less, it flickers and
 	//              dims)}. It takes no other fluid.
+	//   blows:     for a loose material, what a gust of wind raises where it lies 10 mm deep or
+	//              more, and dry (sand; Maynard, 12-23), {"gas" (see environs.json5: gases),
+	//              "amount" (%)}.
 	//   slots:     the slots it exposes for other things to equip into, while it's equipped
 	//              (or a doll's part): {"<id>":how many}. An id is a part's ("arm": no
 	//              dot), "chest.strap" (only that), or "chest.*" (one slot for anything
@@ -1297,7 +1300,8 @@
 			"stack":1000000,
 			"fluid":true,
 			"soaks":0.1,
-			"loose":true
+			"loose":true,
+			"blows":{"gas":"blown_sand", "amount":60}
 		},
 		"obsidian_chips":{
 			"category":"material",

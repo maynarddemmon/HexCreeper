@@ -14,7 +14,8 @@
 		"loops":60, "junctionChance":10, "tangle":50, "crowding":70, "sprawl":30,
 		"cavernSizeMin":60, "cavernSizeMax":260, "tunnelWidthMin":2, "tunnelWidthMax":3,
 		"stalagmiteFrequency":20,
-		"featureTable":{"barricade":2, "chest":1, "choking_puffball":1, "healing_puffball":1},
+		// (More of them than elsewhere: vents and fumaroles, besides the usual: Maynard, 12-23)
+		"featureFrequency":9, "featureTable":{"barricade":2, "chest":1, "choking_puffball":1, "healing_puffball":1, "steam_vent":3, "fumarole":1},
 		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
 		"holeFrequency":0,
 		"collapseChance":10,

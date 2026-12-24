@@ -129,6 +129,11 @@
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage % of gas
       (a kind of gas: see Gases.js) for each point of damage it does (no more than it had
       left), round its cell (a puffball fungus).
+    - emits: {"gas", "amount", "every", "lasts"}: it gives off amount % of gas over its cell at
+      each turn's end (Maynard, 12-23: a steam vent), or with every ([least, most] turns),
+      for lasts turns (1 if not given) of each so many, each one's its own number of them, from
+      its cell, as is where it starts; the turn before, a little, for a warning (see
+      emitting, Gases.js).
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
     - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
@@ -224,6 +229,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         RAMP_REST = 3, // how far below a ramp's end, at most, ground past it holds it up (steps: see rampSupported)
+        HISS = 0.1, // how much of what it gives off a vent lets out the turn before it blows (see emits)
         CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
         FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'crack'],
@@ -353,6 +359,16 @@
             typeof v?.gas === 'string' && !!v.gas && Number.isFinite(v.perDamage) && v.perDamage > 0 ?
                 {gas:v.gas, perDamage:v.perDamage} : undefined,
         
+        /*  A kind's emits (see emits), {gas, amount, every, lasts}: null without it, undefined
+            if it doesn't make sense (a gas that isn't known is warned of: see Maps.js). */
+        parseEmits = v => {
+            if (v === undefined) return null;
+            const {gas, amount, every = null, lasts = 1} = pkg.isObj(v) ? v : {};
+            return typeof gas === 'string' && !!gas && Number.isFinite(amount) && amount > 0 && isIntOfAtLeast(lasts, 1) &&
+                (every === null || (Array.isArray(every) && every.length === 2 && every.every(n => isIntOfAtLeast(n, lasts + 1)) && every[0] <= every[1])) ?
+                {gas, amount, every:every && [...every], lasts} : undefined;
+        },
+        
         /*  A kind's holds (see holds), {fluid, capacity, refill}: null without it,
             undefined if it doesn't make sense (a fluid that isn't known is warned of once
             the data's in: see Maps.js). */
@@ -464,6 +480,7 @@
                     lock:parseLock(e.lock),
                     harvest:parseHarvest(e.harvest),
                     spores:parseSpores(e.spores),
+                    emits:parseEmits(e.emits),
                     holds:parseHolds(e.holds),
                     offerings:parseOfferings(e.offerings),
                     portal:parsePortal(e.portal),
@@ -531,6 +548,7 @@
                     ['harvest', !own.harvest || !state || typeof state.grown === 'boolean',
                         'needs a state "grown" (true or false)'],
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],
+                    ['emits', own.emits !== undefined, 'should be {gas, amount (above 0), every ([least, most] turns), lasts (fewer)}'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
                     ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
@@ -912,6 +930,17 @@
                 ...rest, color:glow.color === 'god' ? pkg.gods.get(f.god)?.color ?? '#ffffff' : glow.color,
                 wave:f.state?.spent && Number.isFinite(f.readyAt) ? {at:f.spentAt ?? f.readyAt - 1, to:f.readyAt} : cycle ? {turns:pkg.rollBetween(...cycle, rng), from:rng()} : null
             };
+        },
+        
+        /*  How much gas fixture f gives off at the end of turn turn, of its kind's amount (see
+            emits), 0 to 1. */
+        emitting: function(f, turn = this.turn) {
+            const {emits} = this.fixtureType(f);
+            if (!emits) return 0;
+            if (!emits.every) return 1;
+            const rng = pkg.makeRng(pkg.hashString('emits|' + f.x + ',' + f.y)), n = pkg.rollBetween(...emits.every, rng),
+                at = (turn + Math.floor(rng() * n)) % n;
+            return at < emits.lasts ? 1 : at === n - 1 ? HISS : 0;
         },
         
         // ---- Ramps and bridges (see ramp, above) ----
@@ -1306,7 +1335,8 @@
         
         /*  The fixtures of map m (the current one) that need looking at every turn (see
             tickFixtures, Spawners.tickSpawners): {ticking (what holds a liquid that fills
-            back up, and what goes after a countdown: see holds, duration), spawners (the
+            back up, and what goes after a countdown: see holds, duration), emitters (what
+            gives off gas: see emits), spawners (the
             creature generators), discharges (what strikes at what comes near: see
             Discharges.js)}, found again only when its fixtures have changed (see
             World.fixturesVersion: Maynard, 12-13, so a turn needn't look at every one, the
@@ -1314,14 +1344,15 @@
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], spawners = [], discharges = [];
+                const ticking = [], emitters = [], spawners = [], discharges = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
+                    if (kind.emits) emitters.push(f);
                     if (kind.spawner) spawners.push(f);
                     if (kind.discharge) discharges.push(f);
                 }
-                m._toTick = {v, ticking, spawners, discharges};
+                m._toTick = {v, ticking, emitters, spawners, discharges};
             }
             return m._toTick;
         },

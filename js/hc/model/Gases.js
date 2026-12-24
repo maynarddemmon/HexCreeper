@@ -24,6 +24,9 @@
     What fades of a kind that leaves something (smoke ash, dust dust, steam water: its leaves)
     comes down on its cell, once there's FALL mL of it there, or the cloud's gone.
     
+    Some things give one off, all the time or now and then (a steam vent: see Fixtures.js,
+    emits), and a gust raises the sand it blows over (see raiseDust).
+    
     A gust of wind carries it all CARRIED cells downwind, thinning it as it goes (see
     blowGases, Gusts.js).
     
@@ -41,6 +44,7 @@
         PUSHED = 12,    // how many cells off what there's no room for is pushed
         FALL = 50 * AREA, // how much of what's settling comes down at once, mL
         LEAST = AREA,   // ...and the least that does, as the last of a cloud goes
+        BLOWN = 10,     // how deep what a gust raises has to lie, mm
         CARRIED = 4,    // how many cells a gust carries a cloud
         STAYS = 0.1,    // ...and the share of it left behind where it was
         
@@ -177,9 +181,26 @@
         
         /*  A turn of the clouds in the maps in play, live (see above). */
         gasStep: function(live) {
-            const gases = this.world.gases;
-            if (!gases.size) return;
-            const mine = [...gases].filter(([, c]) => live.some(m => m.has(c.x, c.y)));
+            const {gases} = this.world;
+            if (gases.size) this._stirGases(live);
+            if (this.over) return;
+            for (const m of live) this.withMap(m, () => this.emitGases());
+        },
+        
+        /*  What gives off gas in the current map does (a steam vent: see Fixtures.js, emits),
+            at a turn's end, once what was there has done what it does: so it's seen coming
+            before it hurts. */
+        emitGases: function() {
+            for (const f of this.fixturesToTick().emitters) {
+                const {gas, amount} = this.fixtureType(f).emits, much = this.emitting(f);
+                if (much > 0) this.addGas(f.x, f.y, gas, amount * much);
+            }
+        },
+        
+        /** @private A turn of what's in the air (see gasStep). */
+        _stirGases: function(live) {
+            const {gases} = this.world,
+                mine = [...gases].filter(([, c]) => live.some(m => m.has(c.x, c.y)));
             // What they do to the pieces in them
             for (const [k, c] of mine) {
                 const p = this.pieces.get(this.world.board.get(k));
@@ -249,13 +270,31 @@
         
         /** @private What's settling out of cloud c (its fallen: see above) comes down on its
             cell, if there's enough of it, or gone, the cloud's gone; but not where it wouldn't
-            mix with what's there (steam's water on lava: it's lost). */
+            mix with what's there (steam's water on lava, nor ash on it: it's lost). */
         _settleGas: function(c, gone) {
             const ml = total(c.fallen);
             if (ml < FALL && !gone) return;
             const {fallen} = c;
             delete c.fallen;
+            if (Object.keys(this.mixAt(c.x, c.y) ?? {}).some(f => pkg.items.get(f)?.mixes === false)) return;
             if (ml >= LEAST && !this.pourAtProblem(c.x, c.y, {id:0, kind:pkg.liquids.LIQUID, count:ml, parts:fallen})) this.addToMix(c.x, c.y, fallen);
+        },
+        
+        /*  A gust from way from (an index into hex.dirs) raises what lies loose and dry on the
+            ground of the current map, if its kind blows (sand: see items.json5), at least
+            BLOWN mm of it, where the wind gets at it: so much of its gas over it (Maynard,
+            12-23: only for looks, so none of it's gone from there). */
+        raiseDust: function(from) {
+            const dir = pkg.hex.dirs[from];
+            for (const t of [...this.gameMap.own(this.gameMap.terrain)]) {
+                if (!t.mix || !this.isGroundRecord(t)) continue;
+                const parts = Object.entries(t.mix), wet = parts.some(([id, ml]) => ml > 0 && !pkg.items.get(id)?.loose);
+                if (wet || !this.isAiry(...this.step(t.x, t.y, ...dir))) continue;
+                for (const [id, ml] of parts) {
+                    const {blows} = pkg.items.get(id) ?? {};
+                    if (blows && ml >= BLOWN * 1000 * AREA) this.addGas(t.x, t.y, blows.gas, blows.amount);
+                }
+            }
         },
         
         /*  A gust from way from (an index into hex.dirs) carries the clouds of the current map

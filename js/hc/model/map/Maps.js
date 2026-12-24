@@ -202,6 +202,9 @@
                             if (f.spores && !pkg.gases.get(f.spores.gas)) {
                                 console.warn('Fixture', f.id, 'releases gas', f.spores.gas, 'which there is none of');
                             }
+                            if (f.emits && !pkg.gases.get(f.emits.gas)) {
+                                console.warn('Fixture', f.id, 'gives off gas', f.emits.gas, 'which there is none of');
+                            }
                             if (f.destroyInto && !pkg.fixtures.get(f.destroyInto)) {
                                 console.warn('Fixture', f.id, 'leaves fixture', f.destroyInto, 'which there is none of');
                             }
@@ -219,6 +222,11 @@
                             console.warn('itemCategories:', problem);
                         }
                         pkg.items.define(data.items);
+                        for (const it of pkg.items.list()) {
+                            if (it.blows && !pkg.gases.get(it.blows.gas)) {
+                                console.warn('Item', it.id, 'blows as gas', it.blows.gas, 'which there is none of');
+                            }
+                        }
                         for (const g of pkg.gases.list()) {
                             if (g.leaves && !pkg.items.get(g.leaves.kind)?.fluid) {
                                 console.warn('Gas', g.id, 'leaves', g.leaves.kind, 'which isn\'t a loose material or a fluid');

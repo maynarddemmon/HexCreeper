@@ -338,10 +338,10 @@
 			"fade":0.1, "spread":0.15,
 			"leaves":{"kind":"dust", "ml":1}
 		},
-		// (Maynard, 12-23. Nothing makes these yet)
+		// (Maynard, 12-23: fumaroles make smoke, and vents steam)
 		"smoke":{
 			"name":"smoke",
-			"description":"Dark, bitter smoke.", "color":"#4c4a4a", "murk":6,
+			"description":"Dark, bitter smoke.", "color":"#2f2d2e", "murk":6,
 			"fade":0.05, "spread":0.3,
 			"leaves":{"kind":"ash", "ml":0.3}
 		},
@@ -357,6 +357,13 @@
 			"description":"Dust, hanging in the air.", "color":"#a99a80", "murk":4,
 			"fade":0.2, "spread":0.2,
 			"leaves":{"kind":"dust", "ml":2}
+		},
+		// What a gust raises off drifted sand (see items.json5: sand's "blows"): it falls where
+		// it came from, near enough
+		"blown_sand":{
+			"name":"blowing sand",
+			"description":"Fine sand on the wind.", "color":"#c2a06c", "murk":3,
+			"fade":0.35, "spread":0.2
 		}
 	},
 	
@@ -393,6 +400,10 @@
 	//     (see shape).
 	//   cover: what it takes from the accuracy of a throw, shot or reach past it (when
 	//     it's in the line of fire: see js/hc/model/Attacks.js), 0 if not given; a formula.
+	//   emits: {"gas":"<gas>", "amount":n, "every":[least, most], "lasts":n}: it gives off n %
+	//     of the gas (see gases, above) over its cell at each turn's end; with "every", for
+	//     "lasts" turns (1 if not given) of each so many, each one its own (a steam vent), a
+	//     little of it the turn before.
 	//   stopsGas: whether gas can't get past it (a shut door): a number, above 0 for yes, or
 	//     a formula (0 if not given).
 	//   defense: how hard it is to hit, as a piece's defense (0 if not given; a formula):
@@ -1120,6 +1131,34 @@
 			"decay":{"byCountdown":[200, 400], "into":"choking_puffball"},
 			"fillColor":"#4a4a28",
 			"borderColor":"#6a6a40"
+		},
+		// Where the ground lets out what's under it (Maynard, 12-23, the Fire Caverns'): see
+		// "emits"
+		"steam_vent":{
+			"type":"feature",
+			"name":"Steam vent",
+			"description":"A crack in the hot rock, crusted white. Now and then it hisses, and then it blows.",
+			"height":0.15,
+			"shape":"circle", "size":0.5, "taper":0.45,
+			"composition":"scoria",
+			"coverage":0,
+			"moveCost":1.25,
+			"emits":{"gas":"steam", "amount":100, "every":[12, 20], "lasts":2},
+			"fillColor":"#6e5a50",
+			"borderColor":"#cfc4b6"
+		},
+		"fumarole":{
+			"type":"feature",
+			"name":"Fumarole",
+			"description":"A blackened hole in the rock, smoking without end.",
+			"height":0.3,
+			"shape":"circle", "size":0.55, "taper":0.5,
+			"composition":"scoria",
+			"coverage":0,
+			"moveCost":1.25,
+			"emits":{"gas":"smoke", "amount":15},
+			"fillColor":"#2a2322",
+			"borderColor":"#5a3a30"
 		},
 		
 		// Caverns' rock formations (see js/hc/model/map/tile/CavernsTileGenerator.js:

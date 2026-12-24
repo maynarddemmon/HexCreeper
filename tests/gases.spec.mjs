@@ -122,6 +122,88 @@ test('a gust carries a cloud 4 cells downwind, thinning it, to what\'s in the wa
     expect(r.walled).toEqual([0, 4, 9, 27, 0, 0, 0]);
 });
 
+test('a steam vent blows now and then, a little the turn before; a fumarole smokes all the time; emits must make sense', async ({page}) => {
+    await putFixture(page, 3, 0, 'steam_vent');
+    await putFixture(page, -4, 0, 'fumarole');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, vent = g.fixtureAt(3, 0), {every, lasts, amount} = hc.fixtures.get('steam_vent').emits,
+            on = Array.from({length:200}, (_, i) => g.emitting(vent, i)), starts = on.flatMap((v, i) => v === 1 && on[i - 1] < 1 ? [i] : []);
+        out.every = starts.slice(1).every((v, i) => v - starts[i] === starts[1] - starts[0]) && starts[1] - starts[0] >= every[0] && starts[1] - starts[0] <= every[1];
+        out.lasts = starts.slice(0, -1).every(i => on.slice(i, i + lasts).every(v => v === 1) && !on[i + lasts]);
+        out.hiss = starts.every(i => !i || on[i - 1] === 0.1);
+        g.emitting = f => f === vent ? 1 : 0;
+        g.gasStep([g.gameMap]);
+        out.blown = [g.gasAt(3, 0).steam === amount, g.gasAt(-4, 0)];
+        delete g.emitting;
+        g.world.gases.clear();
+        for (let i = 0; i < 30; i++) g.gasStep([g.gameMap]);
+        out.smoke = g.gasAt(-4, 0).smoke;
+        const ok = emits => !!hc.fixtures.parse({type:'feature', emits}, 'x');
+        out.parse = [ok({gas:'smoke', amount:5}), ok({gas:'smoke', amount:5, every:[4, 8], lasts:3}), ok({gas:'smoke'}), ok({gas:'smoke', amount:0}),
+            ok({gas:'smoke', amount:5, every:[2, 8], lasts:3}), ok({gas:'smoke', amount:5, every:4})];
+        return out;
+    });
+    expect(r.every).toBe(true);
+    expect(r.lasts).toBe(true);
+    expect(r.hiss).toBe(true);
+    expect(r.blown).toEqual([true, null]);
+    expect(r.smoke).toBeGreaterThan(30);
+    expect(r.smoke).toBeLessThan(65);
+    expect(r.parse).toEqual([true, true, false, false, false, false]);
+});
+
+test('a gust raises drifted sand, dry and where the wind gets at it, and none of it\'s gone', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, west = hc.bridges.DIR_NAMES.indexOf('w'), sand = (x, y, more = {}) => g.addToMix(x, y, {sand:60000, ...more});
+        sand(2, 0);
+        sand(2, 3, {water:5000});
+        sand(2, -3);
+        wall(1, -3);
+        g.addToMix(-4, 4, {sand:2000});
+        g.raiseDust(west);
+        const raised = [[2, 0], [2, 3], [2, -3], [-4, 4]].map(([x, y]) => g.gasAt(x, y)?.blown_sand ?? 0);
+        g.world.gases.clear();
+        g.blowGust(west);
+        return {raised, blown:g.gasAt(5, 0)?.blown_sand > 0, left:g.mixAt(2, 0).sand};
+    });
+    expect(r).toEqual({raised:[60, 0, 0, 0], blown:true, left:60000});
+});
+
+test('clouds are drawn as they are, over the board and the pieces in them, and none out of sight', {tag:'@webgl'}, async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view, out = {},
+            // (How light it is in the middle of (x, y))
+            at = (x, y) => {
+                V.panTo(...hc.hex.center(0, 0), false, 80);
+                V.stopPan();
+                V.asked = true;
+                V.render(performance.now());
+                const [sx, sy] = V.cellCenter(x, y), d = V.canvas.getContext('2d').getImageData(Math.round(sx * V.dpr) - 4, Math.round(sy * V.dpr) - 4, 9, 9).data;
+                return d.reduce((n, v, i) => i % 4 === 3 ? n : n + v, 0) / 243;
+            };
+        g.gameMap.light = 1;
+        c.inventory.items = [];
+        out.none = [at(3, 0), at(0, 0), hc.glBoard.state.cloudy];
+        g.addGas(3, 0, 'smoke', 90);
+        g.addGas(0, 0, 'smoke', 90);
+        out.smoke = [at(3, 0), at(0, 0), hc.glBoard.state.cloudy];
+        g.addEffect(c, hc.EFFECT_SLEEPING, 5);
+        g.cellsInSight();
+        at(3, 0);
+        out.asleep = hc.glBoard.state.cloudy;
+        out.error = hc.glBoard.state.error;
+        return out;
+    });
+    expect(r.error).toBe(null);
+    expect(r.none[2]).toBe(false);
+    expect(r.smoke[2]).toBe(true);
+    expect(r.smoke[0]).toBeLessThan(r.none[0] * 0.8);
+    // (The piece, less)
+    expect(r.smoke[1]).toBeLessThan(r.none[1] * 0.95);
+    expect(r.smoke[1]).toBeGreaterThan(r.none[1] * 0.4);
+    expect(r.asleep).toBe(false);
+});
+
 test('creepers are undead: neither ichor nor drowning hurts them; gases must make sense', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 4, 0), o = g.addPiece('core', 'enemy', -4, 0, null, 'orc');
