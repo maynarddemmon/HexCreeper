@@ -80,6 +80,8 @@
         splash     broken, how what it held spreads: the % of it on the cell it lands on,
                    then on each ring of cells round it (a flask's [40, 30, 30]; [100] if not
                    given: see Attacks.splash)
+        burns      for what gives light (glow) by burning a fluid held in it (a lantern's
+                   oil): {fluid, rate, low} (see Lamps.js), or null
         inventoryIcon its icon in an inventory and the Ragdoll (Maynard, 12-16; see
                    inventoryIcon): an icon's name (an SVG in ICON_DIR, its .svg left out),
                    usually its category's or subcategory's (see defineCategories), or null
@@ -361,6 +363,7 @@
                 decay = parseDecay(entry.decay),
                 spill = parseSpill(entry.spill, entry.fluid === true),
                 glow = parseGlow(entry.glow),
+                burns = pkg.parseBurns(entry.burns),
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
@@ -457,6 +460,8 @@
                     ['soaks', nonNeg(soaks) && soaks >= 0 && soaks <= 1, 'should be a number from 0 to 1'],
                     ['spill', spill !== undefined, 'should be {color, opacity, full, deep}, on a fluid'],
                     ['glow', glow !== undefined, 'should be {color, radius (m, above 0), strength}'],
+                    ['burns', burns !== undefined && (!burns || (!!glow && entry.inventory?.fluids === true)),
+                        'should be {fluid (an id), rate (mL a turn, above 0), low (mL)}, on what glows and holds fluids'],
                     ['value', value === null || nonNeg(value), 'should be ' + nonNeg.says],
                     ['slip', percent(slip) && (!slip || fluid === true), 'should be a chance (0 to 100), on a fluid'],
                     ...[['wetSlip', wetSlip, percent], ['slipDepth', slipDepth, nonNeg]].map(([k, v, ok]) =>
@@ -473,7 +478,7 @@
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
-                flow, film, evaporates, soaks, spill, glow, value, slip, wetSlip, slipDepth, solubility, crust,
+                flow, film, evaporates, soaks, spill, glow, burns, value, slip, wetSlip, slipDepth, solubility, crust,
                 residue:residue && {kind:residue.kind, share:residue.share}, innate,
                 equipsInto, slots:slots && {...slots}, sizes:sizes && [...sizes], role, parts:parts ?? [],
                 hands:equipsInto.filter(alts => alts.includes(pkg.Slots.HOLD)).length
@@ -668,11 +673,14 @@
             entry (an item id or one of those) whose when, a formula of the stats of the
             piece it's for (STAT_VARS: "str >= 14"), holds, or that's "*" (always: a
             container's, which no piece is for, has only those): {pick:[{when (null for
-            "*"), entry}]}; see rollItems. */
+            "*"), entry}]}; or {"oneOf":[entry, ...]} (Maynard, 12-23: a treasure chest's
+            magic ring, or necklace), one of them, each as likely, with a "chance" too, if
+            it's to be none at times: {oneOf:[entry...], chance}; see rollItems. */
         parseItemList = check.says(v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
                 parseEntry = e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
                     isObj(e) && Array.isArray(e.pick) ? parsePick(e.pick) :
+                    isObj(e) && Array.isArray(e.oneOf) ? parseOneOf(e) :
                     isObj(e) && typeof e.kind === 'string' ? {
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
                         ...e.chance === undefined ? {} : {chance:e.chance},
@@ -684,12 +692,17 @@
                         list.map(([when, e]) => ({when:when === '*' ? null : when, entry:parseEntry(e)})) : null;
                     return pick && pick.every(o => ok(o.entry)) ? {pick} : null;
                 },
-                ok = e => !!e && (!!e.pick || (natRange(e.count) && e.contents && e.durability !== null &&
-                    (e.chance === undefined || (nonNeg(e.chance) && e.chance >= 0 && e.chance <= 100)))),
+                parseOneOf = ({oneOf, chance}) => {
+                    const some = oneOf.map(parseEntry);
+                    return some.length && some.every(ok) ? {oneOf:some, ...chance === undefined ? {} : {chance}} : null;
+                },
+                isChance = n => n === undefined || (nonNeg(n) && n <= 100),
+                ok = e => !!e && (!!e.pick || (isChance(e.chance) &&
+                    (!!e.oneOf || (natRange(e.count) && e.contents && e.durability !== null)))),
                 items = Array.isArray(v ?? []) ? (v ?? []).map(parseEntry) : [null];
             return items.every(ok) ? items : null;
         }, 'a list of item ids, or {kind, count, contents, chance, durability}, or {pick:[[a formula of stats, or "*", ' +
-            'one of those], ...]}'),
+            'one of those], ...]}, or {oneOf:[any of those, ...], chance}'),
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
@@ -744,9 +757,10 @@
             CONSUME_EFFECTS,
             SHATTER_VARS,
             
-            /*  The entries of an item list (see parseItemList) it can give, a pick's each:
-                [{kind, ...}] (for checking the data). */
-            listEntries: list => list.flatMap(e => e.pick ? pkg.Items.listEntries(e.pick.map(o => o.entry)) : [e]),
+            /*  The entries of an item list (see parseItemList) it can give, a pick's or
+                a oneOf's each: [{kind, ...}] (for checking the data). */
+            listEntries: list => list.flatMap(e => e.pick || e.oneOf ?
+                pkg.Items.listEntries(e.oneOf ?? e.pick.map(o => o.entry)) : [e]),
             
             /*  The item categories (see category), in the order inventories list them: the
                 data's itemCategories (before the item kinds: see Maps.js), each its id, or
@@ -1165,7 +1179,11 @@
             // (A liquid's by its main fluid, Maynard, 12-15: blood with a little alcohol in it is blood)
             const main = this.isLiquid(it) ? Object.entries(it.parts).sort((a, b) => b[1] - a[1])[0]?.[0] : null,
                 of = main ? pkg.items.get(main) ?? {id:main} : k;
-            if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory)) {
+            // (A lamp takes what it burns, and nothing else: Maynard, 12-23, see Lamps.js)
+            const {burns = null} = holder.kind !== undefined ? this.itemKind(holder) : {};
+            if (burns && (!main || Object.keys(it.parts).some(f => f !== burns.fluid))) {
+                retval = 'kind';
+            } else if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory)) {
                 retval = 'kind';
             } else if (k.fluid && !limits.fluids) {
                 retval = 'fluid';
@@ -1317,13 +1335,16 @@
             wears (see Durability.js) at its entry's durability, else worn ([min, max]),
             else perfect (each rolled on its own). A pick gives its first entry whose when
             holds for holder's stats as they are now (a piece's: see Needs.statVars), or
-            that's always; with none, nothing (see pickEntry). */
+            that's always; with none, nothing (see pickEntry). A oneOf gives one of its
+            entries, rolled by rng. */
         rollItems: function(holder, list, rng, worn = null) {
-            if (list.some(e => e.pick)) {
+            if (list.some(e => e.pick || e.oneOf)) {
                 const vars = holder.stats ? this.statVars(holder) : null;
-                list = list.flatMap(e => e.pick ? [this.pickEntry(e.pick, vars)].filter(Boolean) : [e]);
-                // (A pick may give a pick)
-                if (list.some(e => e.pick)) return this.rollItems(holder, list, rng, worn);
+                list = list.flatMap(e => e.pick ? [this.pickEntry(e.pick, vars)].filter(Boolean) :
+                    !e.oneOf ? [e] : e.chance !== undefined && rng() * 100 >= e.chance ? [] :
+                        [e.oneOf[Math.floor(rng() * e.oneOf.length)]]);
+                // (A pick may give a pick, or a oneOf)
+                return this.rollItems(holder, list, rng, worn);
             }
             const wearIn = (it, range) => {
                 if (range && this.isDurable(it)) {
@@ -1451,7 +1472,11 @@
             if (!sight || sight.has(k)) return;
             w.rememberedGround.set(k, {
                 x:holder.x, y:holder.y,
-                inventory:{items:holder.inventory.items.map(({inventory:_inside, ...it}) => structuredClone(it))}
+                // (A lamp there, lit as it was: see Lamps.js)
+                inventory:{items:holder.inventory.items.map(item => {
+                    const {inventory:_inside, ...it} = item;
+                    return structuredClone(this.itemKind(item).burns ? {...it, glowSeen:this.itemGlow(item)} : it);
+                })}
             });
         },
         

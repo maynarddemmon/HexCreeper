@@ -129,6 +129,8 @@
                     text = e.hp ? i18n('log-fall', a, formatHeight(e.height), e.hp, e.roll, e.chance) :
                         i18n('log-fall-unhurt', a, formatHeight(e.height), e.roll, e.chance);
                     break;
+                case 'lamp-low': text = i18n('log-lamp-low', a, e.what, e.fuel); break;
+                case 'lamp-out': text = i18n('log-lamp-out', a, e.what, e.fuel); break;
                 case 'leap': text = i18n('log-leap', a); break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)

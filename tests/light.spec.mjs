@@ -40,18 +40,19 @@ test('a dark map is drawn darker, as dark as its light says and the darkness pre
 test('a lantern a piece of yours wears or holds lights the dark round it, not one packed away', {tag:'@webgl'}, async ({page}) => {
     await startGame(page, {realData:true});
     await clearBoard(page);
-    const worn = async on => page.evaluate(on => {
+    const worn = async (on, ml = 500) => page.evaluate(([on, ml]) => {
             const g = hc.app.game, c = g.getPlayerCore();
             c.inventory.items = [];
             if (on === null) return null;
             const it = g.makeItem('lantern');
+            g.addItem(it, g.makeItem('oil', ml), true);
             c.inventory.items.push(it);
             if (on) {
                 it.equipped = true;
                 it.at = {hold:1};
             }
             return g.lightOf(c)?.radius ?? null;
-        }, on),
+        }, [on, ml]),
         at = [[2, 0], [5, 0], [9, 0]];
     await worn(null);
     const without = await bright(page, at, {light:0.4});
@@ -69,6 +70,17 @@ test('a lantern a piece of yours wears or holds lights the dark round it, not on
         hc.view.render(2000);
         return hc.renderKit.turning.glow;
     })).toBe(false);
+    // (Low on oil, it's dimmer, and flickers: Maynard, 12-23)
+    await page.evaluate(() => {hc.cfg.ANIM.on = false;});
+    await worn(true, 10);
+    const low = await bright(page, at, {light:0.4});
+    expect(low[0]).toBeGreaterThan(without[0]);
+    expect(low[0]).toBeLessThan(lit[0]);
+    expect(await page.evaluate(() => {
+        hc.cfg.ANIM.on = true;
+        hc.view.render(2000);
+        return hc.renderKit.turning.glow;
+    })).toBe(true);
 });
 
 test('lava isn\'t dark itself, and lights what\'s round it, less further off', {tag:'@webgl'}, async ({page}) => {

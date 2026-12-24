@@ -52,6 +52,10 @@
 	//              given; 1 is bright)}: worn or held, or lying on the ground (a lantern); a
 	//              fluid's, where it's spilled (lava). It pushes back the dark of a dark map
 	//              (its file's "light"). Only for looks.
+	//   burns:     for what glows by burning a fluid it holds (Maynard, 12-23: a lantern's oil;
+	//              see js/hc/model/Lamps.js), {"fluid", "rate" (mL a turn, while it's worn,
+	//              held or lying on the ground), "low" (mL: with less, it flickers and
+	//              dims)}. It takes no other fluid.
 	//   slots:     the slots it exposes for other things to equip into, while it's equipped
 	//              (or a doll's part): {"<id>":how many}. An id is a part's ("arm": no
 	//              dot), "chest.strap" (only that), or "chest.*" (one slot for anything
@@ -1110,7 +1114,7 @@
 			"name":"oil",
 			"adjective":"oily",
 			"plural":"oil",
-			"description":"Lamp oil: it burns (later).",
+			"description":"Lamp oil: a lantern burns it.",
 			"value":4,
 			"material":"oil",
 			"volume":1,
@@ -1695,13 +1699,15 @@
 			"category":"tool",
 			"name":"lantern",
 			"inventoryIcon":"lantern",
-			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't.",
+			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't, and burns no oil. It holds half a liter, and burns a milliliter a turn; fill it as you would a flask.",
 			"value":5,
 			"material":"brass",
 			"volume":900,
 			"weight":600,
 			"equipsInto":["[hang|chest].strap"],
-			"glow":{"color":"#ffc074", "radius":7, "strength":0.55}
+			"inventory":{"capacity":1, "volume":500, "fluids":true, "volumeFactor":0},
+			"glow":{"color":"#ffc074", "radius":7, "strength":0.55},
+			"burns":{"fluid":"oil", "rate":1, "low":50}
 		},
 		"tinker_kit":{
 			"category":"tool",

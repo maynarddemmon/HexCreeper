@@ -905,6 +905,24 @@
         return [r / 255, g / 255, b / 255, a];
     };
     
+    // The turn a light that waxes and wanes was last in sight, for each out of it (dim), so it
+    // stays as bright as it was then (Maynard, 12-23: one asleep saw a font fill, and these
+    // glow by turns); null in sight. (A cell's its own in every map: see World)
+    const wavesSeen = {of:null, turns:new Map()};
+    const waveSeen = (f, dim) => {
+        const {turns} = wavesSeen, k = game.key(f.x, f.y);
+        if (wavesSeen.of !== game) {
+            wavesSeen.of = game;
+            turns.clear();
+        }
+        if (!dim) {
+            turns.delete(k);
+        } else if (!turns.has(k)) {
+            turns.set(k, game.turn);
+        }
+        return turns.get(k) ?? null;
+    };
+    
     // Fixture f (its kind's, kind), standing at (cx, cy) from the scene's middle, z0 up
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
@@ -959,7 +977,7 @@
         const glow = game.glowOf(f);
         if (glow) {
             const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
-            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, dim, seed:f.x * 1.7 + f.y * 2.9});
+            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, seen:glow.wave ? waveSeen(f, dim) : null, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
     };
@@ -1103,9 +1121,10 @@
     
     // An item's light (glow: see items.json5), its own cell's middle at (x, y, z), from the
     // scene's, where it's so light anyway (light: see ambientOf): by day, it hardly shows.
-    // Steady (a lantern's flame), so the board isn't drawn over and over for it
-    const glowAt = ({color, radius, strength}, light, x, y, z, dim = false) => ({
-        x, y, z, radius, color:rgb(dataColor(color, '--solid')).slice(0, 3).map(v => v * strength * Math.min(1, 0.2 + 2.5 * (1 - light))), restless:false, steady:true, dim, seed:0
+    // Steady (a lantern's flame), so the board isn't drawn over and over for it, but one
+    // that's burning low, which flickers (see Lamps.js)
+    const glowAt = ({color, radius, strength, flickers = false}, light, x, y, z, dim = false) => ({
+        x, y, z, radius, color:rgb(dataColor(color, '--solid')).slice(0, 3).map(v => v * strength * Math.min(1, 0.2 + 2.5 * (1 - light))), restless:false, flickers, steady:!flickers, dim, seed:0
     });
     
     /*  Lays the light the lava in the scene gives off (Maynard, 12-22; or any fluid with a
@@ -1270,7 +1289,7 @@
             ambient = hot ? Math.max(light, spill.cover) : light;
             if (hot) out.warm.push({x:dx0, y:dy0, z:zTop, share:spill.cover, glow:hot});
             if (!unseen) for (const it of lying?.inventory.items ?? []) {
-                const glow = game.itemKind(it).glow;
+                const glow = game.itemGlow(it);
                 if (glow) out.glows.push(glowAt(glow, light, cx, cy, zTop + GLOW_LYING, dim));
             }
             // Its marks: the clouds over it, then its highlights
@@ -1497,7 +1516,7 @@
             waveNow.turn = turn;
         }
         const u = clamp((now - waveNow.at) / WAVE_MS, 0, 1), eased = u * u * (3 - 2 * u),
-            levelOf = ({wave}) => !wave ? 1 : pkg.glowLevel(wave, turn - 1) * (1 - eased) + pkg.glowLevel(wave, turn) * eased;
+            levelOf = ({wave, seen}) => !wave ? 1 : seen !== null ? pkg.glowLevel(wave, seen) : pkg.glowLevel(wave, turn - 1) * (1 - eased) + pkg.glowLevel(wave, turn) * eased;
         const carried = tokens.filter(q => q.light).map(({x, y, z, h, light, map}) => glowAt(light, ambientOf(map), x - scene.x, y - scene.y, z + h * GLOW_CARRIED)),
             near = [...scene.glows ?? [], ...carried].map(q => ({q, level:levelOf(q), x:q.x + scene.x, y:q.y + scene.y}))
             .filter(({q, level, x, y}) => level > 0 && x > x0 - q.radius && x < x1 + q.radius && y > y0 - q.radius && y < y1 + q.radius);
@@ -1510,7 +1529,9 @@
         if (ANIM.on && P === BOARD && (near.some(({q}) => !q.dim && !q.steady) || u < 1 && scene.glows?.some(q => q.wave && !q.dim))) turning.glow = true;
         const t = now / 1000;
         return near.map(({q, level}) => {
-            const k = level * (!ANIM.on || q.steady ? 1 : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
+            // (Flickering, it dips now and then, and trembles: not a strobe)
+            const k = level * (!ANIM.on || q.steady ? 1 : q.flickers ?
+                0.94 - 0.4 * Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 6.1)) + 0.06 * Math.sin(t * 15) : q.restless ? 0.85 + 0.12 * Math.sin(t * 5.3 + q.seed) + 0.1 * Math.sin(t * 8.9 + 2 * q.seed) :
                 1 + 0.13 * Math.sin(t * 1.4 + q.seed));
             return {...q, color:q.color.map(v => v * k)};
         });

@@ -1334,6 +1334,9 @@
                 if (holds?.refill > 0) {
                     const room = holds.capacity - this.heldMl(t);
                     if (room > 0) {
+                        // (Out of sight, it looks as full as it did: Maynard, 12-23, a font seen
+                        // filling by a piece asleep)
+                        this.rememberFixture(t.x, t.y);
                         t.liquid ??= {};
                         t.liquid[holds.fluid] = (t.liquid[holds.fluid] ?? 0) + Math.min(room, holds.refill);
                     }

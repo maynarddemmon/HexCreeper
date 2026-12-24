@@ -199,6 +199,9 @@
                 self._ghost.style.setProperty('--rag-gin', GLYPH_IN * self._size.scale + 'px');
                 self._ghost.innerHTML = `<span class="hc-rag-gbox">${glyphHtml(info.glyph)}</span>`;
                 self._ghost.style.display = 'block';
+                // (The row pressed has focus, and is made again here: the dialog has it instead,
+                // so its keys, Space, still work after the drop: Maynard, 12-23)
+                self._root.focus({preventScroll:true});
                 self._renderAreas();
                 self._draw();
                 self._autoScroll(true);

@@ -209,9 +209,10 @@
                 // climb: see Terrain.stepCost, and for a climb, the chance of
                 // making it: SkillUses.climbChance), how high it is (and the room
                 // above it, if that's low: Terrain.headroomAt), and what lies on
-                // it.
+                // it. (Plain when it was last seen, plain still, though it's wet by now:
+                // Maynard, 12-23)
                 const floor = game.isWallRecord(tile) || game.isHoleRecord(tile) ? null :
-                    tile ? game.surfaceOf(tile) : game.surfaceAt(x, y);
+                    tile ? game.surfaceOf(tile) : game.baseSurface(game.mapAt(x, y) ?? game.gameMap);
                 if (floor) {
                     // (Times a fixture's you know of, if it isn't in the way.)
                     const [hx, hy] = [x, y],

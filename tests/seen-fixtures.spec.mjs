@@ -102,6 +102,33 @@ test('the fixtures as last seen are saved', async ({page}) => {
     expect(r).toEqual([true, ['shut'], ['open'], null, 'broken_door']);
 });
 
+test('asleep, turns go by, and nothing it saw changes: a font filling, a spill spreading over plain floor and drying (Maynard, 12-23)', async ({page}) => {
+    await putFixture(page, -2, 0, 'font');
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), font = g.fixtureAt(-2, 0),
+            {fluid} = g.fixtureType(font).holds,
+            near = hc.hex.disk(0, 0, 4),
+            look = () => near.map(({x, y}) => [hc.statusText.statusAt(x, y), g.seenFixtureAt(x, y)?.liquid?.[fluid] ?? null, g.seenTerrainAt(x, y)?.mix ?? null]);
+        g.wake = () => {};
+        font.liquid = {[fluid]:100};
+        g.addToMix(1, 1, {water:60000});
+        g.cellsInSight();
+        g.addEffect(c, hc.EFFECT_SLEEPING, 1000);
+        g.cellsInSight();
+        const before = structuredClone(look());
+        for (let i = 0; i < 12; i++) g.endPlayerTurn();
+        g.cellsInSight();
+        const after = structuredClone(look()), filled = font.liquid[fluid], spread = near.filter(({x, y}) => g.mixAt(x, y)?.water > 0).length;
+        g.removeEffect(c, hc.EFFECT_SLEEPING);
+        g.cellsInSight();
+        return {before, after, filled, spread, awake:g.seenFixtureAt(-2, 0).liquid[fluid]};
+    });
+    expect(r.after).toEqual(r.before);
+    expect(r.filled).toBeGreaterThan(100);
+    expect(r.spread).toBeGreaterThan(1);
+    expect(r.awake).toBe(r.filled);
+});
+
 test('drawn as last seen: out of sight, the door opened there is drawn as it was, shut', {tag:'@webgl'}, async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), V = hc.view,

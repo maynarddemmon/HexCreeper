@@ -492,6 +492,39 @@ test('the doll\'s as big whatever\'s done, only the window changing it; the list
     expect(Math.abs(under.y - (head.y + head.height))).toBeLessThan(1);
 });
 
+test('after something\'s dropped, or let go of nowhere, Space still ends the turn, and nothing scrolls (Maynard, 12-23)', async ({page}) => {
+    await setUp(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), helm = lay('iron_helm');
+        g.fixMaxHp?.(c, 50);
+        give('small_backpack');
+        g.equipAll(c);
+        for (let i = 0; i < 30; i++) lay('dagger');
+        return {helm:helm.id};
+    });
+    await page.keyboard.press('i');
+    const state = () => page.evaluate(() => [hc.app.game.turn, document.activeElement.closest('.hc-rag') !== null,
+            [...document.querySelectorAll('.hc-rag-scroll')].map(el => el.scrollTop)]),
+        row = page.locator(`.hc-rag-lrow[data-item="${ids.helm}"] .label`);
+    await row.scrollIntoViewIfNeeded();
+    // (Let go of over no target: its own row)
+    await dragTo(page, row, row);
+    const first = await state();
+    await page.keyboard.press(' ');
+    const [turn, inside, tops] = await state();
+    expect(turn).toBe(first[0] + 1);
+    expect(inside).toBe(true);
+    expect(tops).toEqual(first[2]);
+    await dragTo(page, row, box(page, HEAD));
+    expect(await page.evaluate(id => hc.app.game.wornItems(hc.app.game.getPlayerCore()).some(it => it.id === id), ids.helm)).toBe(true);
+    const then = await state();
+    expect(then[1]).toBe(true);
+    await page.keyboard.press(' ');
+    const last = await state();
+    expect(last[0]).toBe(then[0] + 1);
+    expect(last[2]).toEqual(then[2]);
+});
+
 test('the hexes are under the doll, scrolled to if the window\'s too short (Maynard, 12-16): dragged near the bottom, it scrolls, to drop on one', async ({page}) => {
     await setUp(page);
     // (Maynard, 12-18: the doll shorter, it fits 720 high)

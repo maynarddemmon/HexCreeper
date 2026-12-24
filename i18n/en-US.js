@@ -392,6 +392,8 @@ myt.I18N.setDictionary({
 "log-swept-apart":"$0 is swept away from $1: their link breaks.",
 "log-ramp-fell":"$0 falls $1 as the bridge gives way, for $2 HP.",
 "log-ramp-fell-in":"$0 falls into the $1 as the bridge gives way.",
+"log-lamp-low":"$0's $1 is flickering: it's low on $2.",
+"log-lamp-out":"$0's $1 goes out: there's no $2 left in it.",
 "log-leap":"$0 leaps through the air.",
 "log-fall":"$0 falls $1, taking $2 damage ($3 vs $4%).",
 "log-fall-unhurt":"$0 falls $1, unhurt ($2 vs $3%).",

@@ -404,7 +404,7 @@ test('a placed layout\'s entry may give its fixture\'s contents and lock, and an
     expect(r.bad).toEqual(['.']);
     expect(r.warnings.filter(w => !w.includes('isn\'t in the legend')).sort()).toEqual([
         'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability}, ' +
-            'or {pick:[[a formula of stats, or "*", one of those], ...]}',
+            'or {pick:[[a formula of stats, or "*", one of those], ...]}, or {oneOf:[any of those, ...], chance}',
         'Test layout: legend "b": contents: has kinds of item that aren\'t known: no_such_thing',
         'Test layout: legend "d": contents: needs a fixture that holds things (a chest)',
         'Test layout: legend "e": locked: should be true or false, with a fixture that has a lock',
@@ -515,6 +515,7 @@ test('in the Caverns: the temple out in the rock, its altar on a dais, its treas
         rows.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns_1', m => {
             hc.app.startMap(m, seed, null);
             const g = hc.app.game, T = g.gameMap.tileGenerator, cells = g.gameMap.mapCells,
+                MAGIC = ['ring_of_fire', 'ring_of_ice', 'necklace_of_acid_resistance'],
                 temple = T.placedLayouts.get('temple'), room = T.placedLayouts.get('treasure_room'),
                 site = p => T.cavern(...p.site.split(',').map(Number)),
                 altar = T.placeOf('temple/altar'),
@@ -536,12 +537,15 @@ test('in the Caverns: the temple out in the rock, its altar on a dais, its treas
                 altar:[cells.fixture(altar.x, altar.y)?.subtype, cells.terrain(altar.x, altar.y)?.top, reached(altar)],
                 treasure:chests('temple').map(f => [f.state.locked, f.inventory.items.some(it => it.kind === 'gold_coin')]).sort(),
                 within:!!room && T.layoutCells.get('treasure_room').some(([x, y]) => site(room).has(x + ',' + y)),
-                roomChests:chests('treasure_room').map(f => reached(f) || reached(cells.where(f))).every(Boolean)
+                roomChests:chests('treasure_room').map(f => reached(f) || reached(cells.where(f))).every(Boolean),
+                // (One magic thing in its locked one, none in the other: Maynard, 12-23)
+                magic:chests('treasure_room').map(f => [f.state.locked, f.inventory.items.filter(it => MAGIC.includes(it.kind)).length]).sort()
             });
         })), seed));
     }
     expect(rows).toEqual(Array(3).fill({
-        apart:true, altar:['altar', 3, true], treasure:[[false, true], [true, true]], within:true, roomChests:true
+        apart:true, altar:['altar', 3, true], treasure:[[false, true], [true, true]], within:true, roomChests:true,
+        magic:[[false, 0], [true, 1]]
     }));
 });
 

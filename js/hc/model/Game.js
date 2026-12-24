@@ -69,7 +69,7 @@
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.Attacks, pkg.Collect, pkg.Vitals,
-            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Discharges, pkg.Gusts, pkg.Risks,
+            pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
             pkg.Traits, pkg.Dolls
         ],
         
@@ -813,6 +813,7 @@
             this.tickSchedule(); // (what's due: see Schedule.js)
             this.drySoaked(live); // (see Absorbents.js)
             if (each(() => this.tickGusts())) return; // (see Gusts.js)
+            each(() => this.burnLamps()); // (see Lamps.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();
                 this.tickSpawners(); // (its creature generators: see Spawners.js)

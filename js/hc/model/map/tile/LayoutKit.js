@@ -75,7 +75,7 @@
         
         // The kinds of item a list of them (see Items.parseItemList, as made usable) has that
         // aren't known, all the way down.
-        unknownItems = list => list.flatMap(e => [...pkg.items.get(e.kind) ? [] : [e.kind], ...unknownItems(e.contents)]),
+        unknownItems = list => pkg.Items.listEntries(list).flatMap(e => [...pkg.items.get(e.kind) ? [] : [e.kind], ...unknownItems(e.contents)]),
         
         /*  Legend entry e (character ch's) as a file has it, made usable: what's wrong with it
             pushed onto problems (in words), and null if anything is. A placed layout's

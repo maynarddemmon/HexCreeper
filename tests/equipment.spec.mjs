@@ -220,6 +220,31 @@ test('an item list\'s pick gives the first entry whose formula of the piece\'s s
     expect(r.ground).toEqual(['short_sword', 'rag']);
 });
 
+test('an item list\'s oneOf gives one of its entries, each as likely, or with a chance, none at times (Maynard, 12-23)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, parse = hc.Items.parseItemList,
+            roll = (list, ...rolls) => {
+                const holder = {inventory:{items:[]}};
+                g.rollItems(holder, parse(list), () => rolls.length > 1 ? rolls.shift() : rolls[0]);
+                return holder.inventory.items.map(it => [it.kind, it.count]);
+            },
+            three = {oneOf:['dagger', {kind:'arrow', count:5}, {pick:[['*', 'club']]}]};
+        out.bad = [[{oneOf:[]}], [{oneOf:'dagger'}], [{oneOf:[{kind:3}]}], [{oneOf:['dagger'], chance:101}]].map(v => parse(v));
+        out.each = [0, 0.34, 0.99].map(n => roll([three, 'rag'], n));
+        out.chance = [roll([{...three, chance:40}], 0.5), roll([{...three, chance:40}], 0.3, 0)];
+        out.nested = roll([{oneOf:[{oneOf:['club', 'dagger']}]}], 0.9);
+        out.entries = hc.Items.listEntries(parse([three, 'rag'])).map(e => e.kind);
+        return out;
+    });
+    expect(r.bad).toEqual([null, null, null, null]);
+    expect(r.each).toEqual([[['dagger', 1], ['rag', 1]], [['arrow', 5], ['rag', 1]], [['club', 1], ['rag', 1]]]);
+    expect(r.chance).toEqual([[], [['dagger', 1]]]);
+    expect(r.nested).toEqual([['dagger', 1]]);
+    expect(r.entries).toEqual(['dagger', 'arrow', 'club', 'rag']);
+});
+
 test('a piece equips its best weapon: one it can use, not a digging tool, fitting its stats, a bow with ammo, then the most damage', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
